@@ -67,6 +67,10 @@ impl Instrument for HousedInstrument {
         self.inner.told(transport);
     }
 
+    fn asks_ahead(&self) -> bool {
+        self.inner.asks_ahead()
+    }
+
     fn ask(&mut self, frames: usize) {
         self.inner.ask(frames);
     }

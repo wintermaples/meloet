@@ -743,6 +743,8 @@ pub struct EngineMeters {
     other_errors: AtomicU64,
     record_overflows: AtomicU64,
     stream_missing: AtomicU64,
+    stretches: AtomicU64,
+    track_stretches: AtomicU64,
     sample_rate: AtomicU32,
     out_delay_us: AtomicU32,
 }
@@ -781,6 +783,8 @@ impl EngineMeters {
             other_errors: AtomicU64::new(0),
             record_overflows: AtomicU64::new(0),
             stream_missing: AtomicU64::new(0),
+            stretches: AtomicU64::new(0),
+            track_stretches: AtomicU64::new(0),
             sample_rate: AtomicU32::new(config.sample_rate),
             out_delay_us: AtomicU32::new(0),
         }
@@ -897,6 +901,19 @@ impl EngineMeters {
     /// track starts with after a jump while the song plays is not counted.
     pub fn stream_missing(&self) -> u64 {
         self.stream_missing.load(Relaxed)
+    }
+
+    /// The stretches rendered since the engine was made: the parts of the pieces between
+    /// two points that cut the song for every track.
+    pub fn stretches(&self) -> u64 {
+        self.stretches.load(Relaxed)
+    }
+
+    /// The stretches of the tracks rendered since the engine was made, over every track in
+    /// use: a track is cut at the points of the song and at its own (its notes, its mute
+    /// lane).
+    pub fn track_stretches(&self) -> u64 {
+        self.track_stretches.load(Relaxed)
     }
 
     pub(crate) fn count_xrun(&self) {
@@ -1028,8 +1045,16 @@ struct Track {
     clip_ahead: u32,
     /// The track's sound over the piece being rendered ([`Job::run`]).
     bufs: Bufs,
-    /// What its job said of the stretch rendered last, for [`Merge::add`].
-    cut: Cut,
+    /// What its job said of each of its stretches in the stretch of the song rendered last,
+    /// for [`Merge::add`] ([`Cut::pack`]): the first `cut_count`. As many as a piece has
+    /// frames, so that there is always room.
+    cuts: Box<[u32]>,
+    cut_count: usize,
+    /// The first of its stretches was begun ahead of its job ([`Job::begin`]): where it ends
+    /// in the piece, and what its effects are told.
+    begun: Option<(usize, EffectContext)>,
+    /// [`Track::step`] was done for the frame the next stretch begins on.
+    stepped: bool,
 }
 
 /// [`EngineCommand::SetFrozen`] of a track.
@@ -1258,7 +1283,10 @@ impl Track {
             frozen: Frozen::off(),
             clip_ahead: 0,
             bufs: Bufs::default(),
-            cut: Cut::Absent,
+            cuts: Box::default(),
+            cut_count: 0,
+            begun: None,
+            stepped: false,
         }
     }
 
@@ -1266,8 +1294,42 @@ impl Track {
     fn seat(max_frames: usize) -> Track {
         Track {
             bufs: Bufs::new(max_frames),
+            cuts: vec![0; max_frames].into_boxed_slice(),
             ..Track::empty()
         }
+    }
+
+    /// The job's word for the stretch that ends at `to` of the piece.
+    fn say(&mut self, to: usize, cut: Cut) {
+        self.cuts[self.cut_count] = cut.pack(to);
+        self.cut_count += 1;
+    }
+
+    /// What is due at the frame of `now` on the track, number `index`: its mute lane, then
+    /// what its sequence has for that frame. Only while the song moves.
+    fn step(&mut self, now: Now, index: usize) {
+        self.mute_lane(now, index);
+        if now.t.lane_plays(index, self.auto_silent) {
+            self.play_due(now);
+        }
+    }
+
+    /// Frames from the frame of `now` to the next one where [`Track::step`] has work, at
+    /// most `limit` and at least 1: the next event of the sequence, the next change of the
+    /// mute lane, the loop's end for a lane that reads ahead. Call it after `step`, which
+    /// works out what the lane has next.
+    fn frames_to_point(&self, now: Now, index: usize, limit: usize) -> usize {
+        let t = now.t;
+        let mut n = (limit as u64).min(self.mute_due.saturating_sub(now.frames));
+        if t.lane_plays(index, self.auto_silent) {
+            let at = now.frames + u64::from(self.lookahead);
+            n = n.min(self.due.saturating_sub(at));
+            // Where a lane that reads ahead goes round the loop by itself.
+            if self.lookahead > 0 && !self.ahead_wrapped && t.loop_active() {
+                n = n.min(t.loop_end_frame.saturating_sub(at));
+            }
+        }
+        n.max(1) as usize
     }
 
     /// The track's own instrument (the one set aside while another is tried out) takes the
@@ -1402,13 +1464,11 @@ impl Track {
     }
 
     /// The automation of a stretch of `frames` that comes before the instrument is asked for
-    /// it: the points of its parameters. True when the fader's lanes are read over the
-    /// stretch.
-    fn automate(&mut self, now: Now, frames: usize) -> bool {
+    /// it: the points of its parameters.
+    fn automate(&mut self, now: Now, frames: usize) {
         let Some(set) = self.auto.as_deref_mut() else {
-            return false;
+            return;
         };
-        let mixing = set.has_mix();
         // While another instrument is tried out in its place, the lanes of the track's
         // own are not its.
         if set.has_instrument()
@@ -1417,7 +1477,6 @@ impl Track {
         {
             set.instrument_points(&now, u64::from(self.lookahead), frames, instrument);
         }
-        mixing
     }
 
     /// The instruments of the track are told where the song is at the head of the stretch of
@@ -1854,7 +1913,6 @@ struct Now<'a> {
 
 impl<'a> Now<'a> {
     /// `frames` further on, as the transport will stand once it has rendered them.
-    #[cfg(test)]
     fn after(self, frames: usize) -> Now<'a> {
         let moved = match self.t.state.is_moving() {
             true => frames as u64,
@@ -2177,8 +2235,19 @@ pub struct Engine {
     key_silence: Box<[f32]>,
     /// The tracks some slot hears.
     key_sources: TrackSet,
-    /// The order the tracks are rendered in: each after the tracks its slots hear.
+    /// The order the tracks are added to the sums in: each after the tracks its slots hear.
     order: Box<[usize]>,
+    /// Where each track is in `order`.
+    places: Box<[u16]>,
+    /// 0 for a track whose slots hear no track before it in `order`, else one more than the
+    /// highest of those it hears there: the jobs of one level need nothing of each other.
+    levels: Box<[u16]>,
+    /// The order the tracks' jobs run in: level after level, each in the order of `order`.
+    job_order: Box<[usize]>,
+    /// Room for [`Engine::order_tracks`] to count the levels in.
+    level_counts: Box<[usize]>,
+    /// The jobs run in `order` instead (a test's way to hear that the levels change nothing).
+    jobs_in_order: bool,
     /// The metronome over the block. It joins the output after the master's meter is taken,
     /// so the meters show the song only, and the master's fader and limiter leave it alone.
     click_sum: Box<[f32]>,
@@ -2324,6 +2393,11 @@ impl Engine {
             key_silence: buffer(),
             key_sources: TrackSet::default(),
             order: (0..=config.max_tracks).collect(),
+            places: (0..=config.max_tracks).map(|i| i as u16).collect(),
+            levels: vec![0; config.max_tracks + 1].into_boxed_slice(),
+            job_order: (0..=config.max_tracks).collect(),
+            level_counts: vec![0; config.max_tracks + 2].into_boxed_slice(),
+            jobs_in_order: false,
             click_sum: buffer(),
             sample_rate: config.sample_rate as f32,
             max_frames: config.max_frames,
@@ -2411,6 +2485,13 @@ impl Engine {
     #[doc(hidden)]
     pub fn run_silence(&mut self) {
         self.skip_silence = false;
+    }
+
+    /// For tests that compare: the tracks' jobs run in the order the tracks are added to the
+    /// sums in, not level after level.
+    #[doc(hidden)]
+    pub fn run_jobs_in_order(&mut self) {
+        self.jobs_in_order = true;
     }
 
     /// What goes out is no longer cut to ±1.0: for an export, which counts the places over
@@ -3461,6 +3542,27 @@ impl Engine {
                 k += 1;
             }
         }
+        for (place, &i) in self.order.iter().enumerate() {
+            self.places[i] = place as u16;
+        }
+        // In `order` a track comes after every track before it that it hears, so their
+        // levels are known. One it hears that comes after it (a loop) is heard as silence
+        // and does not count.
+        self.level_counts.fill(0);
+        for &i in self.order.iter() {
+            let before = (self.tracks[i].hears(i, n)).filter(|&s| self.places[s] < self.places[i]);
+            let level = before.map(|s| self.levels[s] + 1).max().unwrap_or(0);
+            self.levels[i] = level;
+            self.level_counts[usize::from(level) + 1] += 1;
+        }
+        for level in 1..self.level_counts.len() {
+            self.level_counts[level] += self.level_counts[level - 1];
+        }
+        for &i in self.order.iter() {
+            let at = &mut self.level_counts[usize::from(self.levels[i])];
+            self.job_order[*at] = i;
+            *at += 1;
+        }
     }
 
     fn set_key_only(&mut self, tracks: TrackSet, ramp: u32) {
@@ -3993,8 +4095,10 @@ impl Engine {
         }
     }
 
-    /// Jumps (end of count-in, loop end) and everything due at the next frame. `frame` counts
-    /// from the start of the device block.
+    /// What changes the song for every track at the next frame: the jumps (end of count-in,
+    /// a jump that waits, loop end), the metronome's beat, the tempo point or meter change.
+    /// What is due on one track only is its job's ([`Track::step`]). `frame` counts from the
+    /// start of the device block.
     fn step_at(&mut self, frame: usize, timing: BlockTiming) {
         if !self.transport.state.is_moving() {
             return;
@@ -4072,13 +4176,6 @@ impl Engine {
             self.open_segment(frame, timing);
         }
 
-        self.mute_lanes();
-        let now = self.transport.now();
-        for (i, track) in in_use(&mut self.tracks, self.high) {
-            if now.t.lane_plays(i, track.auto_silent) {
-                track.play_due(now);
-            }
-        }
         let t = &mut self.transport;
         let beat = t.click_frame <= t.frames;
         if beat {
@@ -4111,17 +4208,8 @@ impl Engine {
         }
     }
 
-    /// The mute lanes, read where the sequences are read ([`Track::mute_lane`]).
-    fn mute_lanes(&mut self) {
-        let now = self.transport.now();
-        for (i, track) in in_use(&mut self.tracks, self.high) {
-            track.mute_lane(now, i);
-        }
-    }
-
     /// Frames from the next frame to the next one where [`Engine::step_at`] has work, at most
-    /// `limit` and at least 1. Call it after `step_at`, which works out what the lanes have
-    /// next.
+    /// `limit` and at least 1: the points that cut the song for every track.
     fn frames_to_next_point(&self, limit: usize) -> usize {
         let t = &self.transport;
         if !t.state.is_moving() {
@@ -4140,39 +4228,7 @@ impl Engine {
         if let Some((.., due)) = t.jump_due() {
             n = n.min(due.saturating_sub(t.frames));
         }
-        let audition = self.tracks.len() - 1;
-        for i in (0..self.high).chain([audition]) {
-            let track = &self.tracks[i];
-            n = n.min(track.mute_due.saturating_sub(t.frames));
-            if !t.lane_plays(i, track.auto_silent) {
-                continue;
-            }
-            let at = t.frames + u64::from(track.lookahead);
-            n = n.min(track.due.saturating_sub(at));
-            // Where a lane that reads ahead goes round the loop by itself.
-            if track.lookahead > 0 && !track.ahead_wrapped && looped {
-                n = n.min(t.loop_end_frame.saturating_sub(at));
-            }
-        }
         n.max(1) as usize
-    }
-
-    /// The automation of a stretch of `frames` that comes before the instruments are asked
-    /// for it: the points of their parameters, and where the fader's lanes are read.
-    fn automate(&mut self, frames: usize) {
-        let now = self.transport.now();
-        let mut mixing = false;
-        for (_, track) in in_use(&mut self.tracks, self.high) {
-            mixing |= track.automate(now, frames);
-        }
-        if mixing {
-            for (k, tick) in (self.scratch.ticks.iter_mut())
-                .take(frames.div_ceil(MIX_STEP))
-                .enumerate()
-            {
-                *tick = now.tick_ahead(((k + 1) * MIX_STEP).min(frames) as u64 - 1);
-            }
-        }
     }
 
     /// Renders at most `max_frames` frames. `offset` is the frame of the device block where
@@ -4217,29 +4273,31 @@ impl Engine {
         let mut from = 0;
         while from < frames {
             self.step_at(offset + from, timing);
+            let audition = self.tracks.len() - 1;
+            // The sequence of the track the arpeggio plays on comes before the arpeggio's
+            // own notes, as its job would send it at this frame.
+            if !self.arp_idle()
+                && self.transport.state.is_moving()
+                && let Some(target) = self.play_target
+                && (target < self.high || target == audition)
+            {
+                let track = &mut self.tracks[target];
+                track.step(self.transport.now(), target);
+                track.stepped = true;
+            }
             self.arp_at(offset + from, timing);
             let arp_left = self.arp_frames_left(offset + from).max(1);
             let next_point = self.frames_to_next_point(frames - from) as u64;
             let to = from + next_point.min(arp_left) as usize;
-            let told = self.transport.now().for_plugins();
-            let ctx = EffectContext {
-                tempo_bpm: told.tempo_bpm as f32,
-                transport: told,
-            };
+            let ctx = context(self.transport.now());
             piece_ctx.get_or_insert(ctx);
-            self.automate(to - from);
             self.master_auto.mark(self.transport.now(), from, to);
-            // When the song of this stretch reaches the ear through the master: an instrument
-            // outside meloet sends what it was given so that its sound comes with it.
-            let us_per_frame = 1e6 / f64::from(self.sample_rate);
-            let heard_us = self.dac_us(offset + from, timing) + f64::from(self.ear) * us_per_frame;
             if self.clock_out.busy() {
+                // When the song of this stretch reaches the ear through the master.
+                let us_per_frame = 1e6 / f64::from(self.sample_rate);
+                let heard_us =
+                    self.dac_us(offset + from, timing) + f64::from(self.ear) * us_per_frame;
                 self.clock_stretch(heard_us, us_per_frame, to - from);
-            }
-            // Every instrument that renders in another process starts on this stretch now.
-            let seats = in_use(&mut self.tracks, self.high).map(|(_, t)| t);
-            for track in seats.chain([&mut self.sample]) {
-                track.ask_at(&told, to - from, heard_us, us_per_frame);
             }
             let ramp = ramp_frames(self.sample_rate);
             let Scratch {
@@ -4252,9 +4310,8 @@ impl Engine {
                 fade_frames: fade,
                 ramp_frames: ramp,
                 clock: self.transport.now(),
-                ticks,
+                ticks: &mut *ticks,
                 input: &self.input_bus,
-                input_from: from,
                 input_live: self.input_live && self.input.is_some(),
                 stream: StreamCtx {
                     buf: stream,
@@ -4265,25 +4322,40 @@ impl Engine {
                 missing: &self.meters.stream_missing,
                 ctx,
                 span: from..to,
+                playback_us: timing.playback_us as f64,
+                offset,
+                sample_rate: self.sample_rate,
+                ear: self.ear,
                 keys: &mut self.keys,
                 written: TrackSet::default(),
                 key_sources: self.key_sources,
                 key_silence: &self.key_silence,
+                places: &self.places,
                 skip_silence: self.skip_silence,
             };
+            // Every instrument that renders in another process starts on its first stretch
+            // now, so that all of them work at the same time while the jobs run.
+            for (i, track) in in_use(&mut self.tracks, self.high) {
+                job.begin(track, i, true);
+            }
+            job.begin(&mut self.sample, usize::MAX, false);
             // The one strip that is compared and the one that is watched write to rings
             // only one strip of the engine may write to.
             let pinned = [self.listen_strip, self.watch_strip];
-            let audition = self.tracks.len() - 1;
-            for &i in self.order.iter() {
+            let jobs = match self.jobs_in_order {
+                true => &self.order,
+                false => &self.job_order,
+            };
+            for &i in jobs.iter() {
                 if i < self.high || i == audition {
                     let listen = pinned
                         .contains(&Some(MixStrip::Track(i)))
                         .then_some(&mut self.listen);
-                    job.run(&mut self.tracks[i], self.meters.tracks.get(i), i, listen);
+                    let meter = self.meters.tracks.get(i);
+                    job.run(&mut self.tracks[i], meter, i, true, listen);
                 }
             }
-            job.run(&mut self.sample, None, usize::MAX, None);
+            job.run(&mut self.sample, None, usize::MAX, false, None);
             let now = self.transport.now().stream_now(0);
             self.reference.render(from, to, now, &mut job.stream);
             let [master_l, master_r] = &mut self.sums;
@@ -4294,9 +4366,10 @@ impl Engine {
                 wants: &mut self.wants,
                 fade_frames: fade,
                 ramp_frames: ramp,
-                ticks,
-                master_l: &mut master_l[from..to],
-                master_r: &mut master_r[from..to],
+                clock: self.transport.now(),
+                ticks: &mut *ticks,
+                master_l: &mut master_l[..frames],
+                master_r: &mut master_r[..frames],
                 returns: Sent {
                     sums: &mut self.return_sums,
                     fed: &mut self.returns_fed,
@@ -4304,12 +4377,15 @@ impl Engine {
                 },
                 buses: &mut self.bus_sums,
                 span: from..to,
+                cuts: 0,
             };
             for &i in self.order.iter() {
                 if i < self.high || i == audition {
                     merge.add(&mut self.tracks[i]);
                 }
             }
+            self.meters.stretches.fetch_add(1, Relaxed);
+            (self.meters.track_stretches).fetch_add(merge.cuts, Relaxed);
             merge.add(&mut self.sample);
             (self.reference.clips).give_back(&mut self.retired_clips, &mut self.wants);
             self.click.add(&mut self.click_sum[from..to]);
@@ -4721,32 +4797,97 @@ enum Cut {
     Sound { quiet: bool, pre: bool },
 }
 
-/// One stretch of the piece, and what it takes to render a track over it into the track's
-/// own buffers. A job writes to its track, to this scratch and to the keys of its track, and
+impl Cut {
+    const KIND: u32 = 24;
+    const QUIET: u32 = 1 << 26;
+    const PRE: u32 = 1 << 27;
+
+    /// With the frame of the piece the stretch ends on, in one word (`Track::cuts`).
+    fn pack(self, to: usize) -> u32 {
+        debug_assert!(to < 1 << Cut::KIND);
+        let kind = match self {
+            Cut::Absent => 0,
+            Cut::NotFinite => 1,
+            Cut::Unheard => 2,
+            Cut::Sound { quiet, pre } => {
+                3 | if quiet { Cut::QUIET >> Cut::KIND } else { 0 }
+                    | if pre { Cut::PRE >> Cut::KIND } else { 0 }
+            }
+        };
+        to as u32 | kind << Cut::KIND
+    }
+
+    fn unpack(word: u32) -> (usize, Cut) {
+        let cut = match word >> Cut::KIND & 3 {
+            0 => Cut::Absent,
+            1 => Cut::NotFinite,
+            2 => Cut::Unheard,
+            _ => Cut::Sound {
+                quiet: word & Cut::QUIET != 0,
+                pre: word & Cut::PRE != 0,
+            },
+        };
+        ((word & ((1 << Cut::KIND) - 1)) as usize, cut)
+    }
+}
+
+/// What the effects are told of the song at the frame of `now`.
+fn context(now: Now) -> EffectContext {
+    let told = now.for_plugins();
+    EffectContext {
+        tempo_bpm: told.tempo_bpm as f32,
+        transport: told,
+    }
+}
+
+/// Where each [`MIX_STEP`] of a stretch of `frames` from the frame of `now` ends, for the
+/// lanes of a fader or a send.
+fn mix_ticks(ticks: &mut [f64], now: Now, frames: usize) {
+    for (k, tick) in (ticks.iter_mut())
+        .take(frames.div_ceil(MIX_STEP))
+        .enumerate()
+    {
+        *tick = now.tick_ahead(((k + 1) * MIX_STEP).min(frames) as u64 - 1);
+    }
+}
+
+/// One stretch of the song in the piece (between two points that cut it for every track),
+/// and what it takes to render a track over it into the track's own buffers. The track is
+/// cut into its own stretches inside it, at its notes and its mute lane. A job writes to its track, to this scratch and to the keys of its track, and
 /// to no ring: what it has for a ring stays on the track until [`Merge::add`].
 struct Job<'a> {
     bufs: &'a mut [Box<[f32]>; 6],
     fade_frames: u32,
     /// [`RAMP_S`] in frames: how long a fader's lane takes to go the whole way.
     ramp_frames: u32,
+    /// The transport at the head of the stretch.
     clock: Now<'a>,
-    /// Where each [`MIX_STEP`] of the stretch ends ([`Engine::automate`]).
-    ticks: &'a [f64],
-    /// The input's channels over the piece; the stretch begins at `input_from`.
+    /// Room for where each [`MIX_STEP`] of a track's stretch ends ([`mix_ticks`]).
+    ticks: &'a mut [f64],
+    /// The input's channels over the piece.
     input: &'a [Box<[f32]>; MAX_INPUT_CHANNELS],
-    input_from: usize,
     input_live: bool,
     stream: StreamCtx<'a>,
     missing: &'a AtomicU64,
+    /// What the effects are told at the head of the stretch.
     ctx: EffectContext,
     /// The stretch, in the piece.
     span: std::ops::Range<usize>,
-    /// Each track after its fader, for the slots that hear it ([`EngineCommand::SetKey`]),
-    /// and the tracks that have given theirs in this stretch.
+    /// When the device block reaches the DAC, the frame of it the piece begins on, and what
+    /// the master holds the song back by: for when a frame is heard ([`Job::heard_us`]).
+    playback_us: f64,
+    offset: usize,
+    sample_rate: f32,
+    ear: u32,
+    /// Each track after its fader over the piece, for the slots that hear it
+    /// ([`EngineCommand::SetKey`]), and the tracks that have given theirs in this stretch:
+    /// theirs holds the whole stretch once their job is done, zeros where they were silent.
     keys: &'a mut [[Box<[f32]>; 2]],
     written: TrackSet,
     key_sources: TrackSet,
     key_silence: &'a [f32],
+    /// [`Engine::places`]: a slot hears only a track that comes before its own.
+    places: &'a [u16],
     /// [`Engine::skip_silence`].
     skip_silence: bool,
 }
@@ -4760,14 +4901,19 @@ struct Merge<'a> {
     wants: &'a mut Producer<StreamWant>,
     fade_frames: u32,
     ramp_frames: u32,
-    ticks: &'a [f64],
+    /// The transport at the head of the stretch.
+    clock: Now<'a>,
+    /// Room for where each [`MIX_STEP`] of a track's stretch ends, for the lanes of its sends.
+    ticks: &'a mut [f64],
+    /// The master, the returns and the buses of the folders over the piece; the stretch is
+    /// `span` of it.
     master_l: &'a mut [f32],
     master_r: &'a mut [f32],
-    /// What goes to each return, over the piece; the stretch is `span` of it.
     returns: Sent<'a>,
-    /// What goes to the bus of each folder, over the piece; the stretch is `span` of it.
     buses: &'a mut [[Box<[f32]>; 2]],
     span: std::ops::Range<usize>,
+    /// The stretches of tracks added so far.
+    cuts: u64,
 }
 
 /// Every sample is 0.0 or -0.0.
@@ -4776,22 +4922,95 @@ fn silent(samples: &[f32]) -> bool {
 }
 
 impl Job<'_> {
-    /// Renders `track` over the stretch, with what fades out on it, and takes it through its
-    /// strip up to its meter. `index`: the track's number, for what its sequence and clips
-    /// may do now. `listen`: for the strip that is compared or watched, and no other.
+    /// When frame `at` of the piece reaches the ear through the master (CLOCK_MONOTONIC µs),
+    /// and the µs of a frame.
+    fn heard_us(&self, at: usize) -> (f64, f64) {
+        let rate = f64::from(self.sample_rate);
+        let us_per_frame = 1e6 / rate;
+        let dac_us = self.playback_us + (self.offset + at) as f64 * 1e6 / rate;
+        (dac_us + f64::from(self.ear) * us_per_frame, us_per_frame)
+    }
+
+    /// The head of the stretch of `track` that begins at frame `at` of the piece: what is
+    /// due there on the track, how far its stretch goes (to its next point, or to the end
+    /// of the song's stretch), the automation of its instrument, and the word to its
+    /// instruments. Returns where the stretch ends and what its effects are told. `lane`:
+    /// the seat has a sequence and a mute lane (the sample seat has none).
+    fn head(
+        &mut self,
+        track: &mut Track,
+        index: usize,
+        lane: bool,
+        at: usize,
+    ) -> (usize, EffectContext) {
+        let now = self.clock.after(at - self.span.start);
+        let mut frames = self.span.end - at;
+        if lane && now.t.state.is_moving() {
+            if !std::mem::take(&mut track.stepped) {
+                track.step(now, index);
+            }
+            frames = track.frames_to_point(now, index, frames);
+        }
+        let ctx = match at == self.span.start {
+            true => self.ctx,
+            false => context(now),
+        };
+        track.automate(now, frames);
+        let (heard_us, us_per_frame) = self.heard_us(at);
+        track.ask_at(&ctx.transport, frames, heard_us, us_per_frame);
+        (at + frames, ctx)
+    }
+
+    /// Before the jobs of the stretch run: a track whose instrument renders in another
+    /// process is taken to the head of its first stretch, so that the instrument works
+    /// while other tracks are rendered. Its job goes on from there.
+    fn begin(&mut self, track: &mut Track, index: usize, lane: bool) {
+        if (track.instrument.as_ref()).is_some_and(|instrument| instrument.asks_ahead()) {
+            track.begun = Some(self.head(track, index, lane, self.span.start));
+        }
+    }
+
+    /// Renders `track` over the stretch of the song, cut into the track's own stretches:
+    /// each with what fades out on it, through its strip up to its meter, and what is to be
+    /// said of it for [`Merge::add`]. `index`: the track's number, for what its sequence and
+    /// clips may do now. `listen`: for the strip that is compared or watched, and no other.
     fn run(
         &mut self,
         track: &mut Track,
         meter: Option<&[AtomicU32; 2]>,
         index: usize,
-        listen: Option<&mut ListenAid>,
+        lane: bool,
+        mut listen: Option<&mut ListenAid>,
     ) {
         // Out of the track while the track is worked on; an empty box is not allocated.
         let mut bufs = std::mem::take(&mut track.bufs);
-        track.cut = self.render(track, &mut bufs, meter, index, listen);
+        track.cut_count = 0;
+        let mut begun = track.begun.take();
+        let mut at = self.span.start;
+        while at < self.span.end {
+            let (to, ctx) = match begun.take() {
+                Some(head) => head,
+                None => self.head(track, index, lane, at),
+            };
+            let listen = listen.as_deref_mut();
+            let cut = self.render(track, &mut bufs, meter, index, listen, at..to, ctx);
+            // The slots that hear the track hear the whole stretch of the song: zeros where
+            // it gave nothing, once it has given something (see also in `render`).
+            if matches!(cut, Cut::Absent | Cut::NotFinite)
+                && self.written.contains(index)
+                && let Some([key_l, key_r]) = self.keys.get_mut(index)
+            {
+                key_l[at..to].fill(0.0);
+                key_r[at..to].fill(0.0);
+            }
+            track.say(to, cut);
+            at = to;
+        }
         track.bufs = bufs;
     }
 
+    /// One stretch of the track, `span` of the piece.
+    #[allow(clippy::too_many_arguments)]
     fn render(
         &mut self,
         track: &mut Track,
@@ -4799,14 +5018,17 @@ impl Job<'_> {
         meter: Option<&[AtomicU32; 2]>,
         index: usize,
         listen: Option<&mut ListenAid>,
+        span: std::ops::Range<usize>,
+        ctx: EffectContext,
     ) -> Cut {
-        let frames = self.span.len();
+        let frames = span.len();
+        let clock = self.clock.after(span.start - self.span.start);
         let [_, _, old_l, old_r, dry_l, dry_r] = &mut *self.bufs;
         let Bufs {
             out: [left, right],
             pre: [pre_l, pre_r],
         } = bufs;
-        let (left, right) = (&mut left[self.span.clone()], &mut right[self.span.clone()]);
+        let (left, right) = (&mut left[span.clone()], &mut right[span.clone()]);
         let aside_fading = track.aside_left > 0;
         let fading = track.fade_left > 0 || aside_fading;
         let baked = track.frozen.baked();
@@ -4816,11 +5038,11 @@ impl Job<'_> {
                 left,
                 right,
                 self.input,
-                self.input_from,
+                span.start,
                 self.input_live,
                 self.ramp_frames,
                 track.voice_fx.as_deref_mut(),
-                &self.ctx,
+                &ctx,
             ),
             (None, Some(instrument)) if !full => {
                 if self.skip_silence && instrument.resting() {
@@ -4866,8 +5088,8 @@ impl Job<'_> {
             }
         }
         if track.clips.is_active() && !track.frozen.known {
-            self.stream.now = self.clock.stream_now(track.clip_ahead);
-            let plays = self.clock.t.clips_play(index, track.auto_silent);
+            self.stream.now = clock.stream_now(track.clip_ahead);
+            let plays = clock.t.clips_play(index, track.auto_silent);
             let missing = track.clips.render(left, right, plays, &mut self.stream);
             if missing > 0 {
                 self.missing.fetch_add(u64::from(missing), Relaxed);
@@ -4881,6 +5103,18 @@ impl Job<'_> {
         // is left out, and so is a slot that silence would not change.
         let quiet = self.skip_silence && !baked && silent(left) && silent(right);
 
+        // A slot hears a track that has given its sound in this stretch of the song and comes
+        // before this one in the order of the tracks; any other is silence to it.
+        let mut heard = TrackSet::EMPTY;
+        if let Some(&me) = self.places.get(index) {
+            for source in track.strip.keys() {
+                if self.written.contains(source)
+                    && self.places.get(source).is_some_and(|place| *place < me)
+                {
+                    heard.insert(source);
+                }
+            }
+        }
         let mut io = Io {
             left: &mut *left,
             right: &mut *right,
@@ -4888,17 +5122,16 @@ impl Job<'_> {
             spare_r: old_r,
             dry_l,
             dry_r,
-            ctx: self.ctx,
+            ctx,
             fade_frames: self.fade_frames,
             keys: Keys {
                 bufs: &*self.keys,
-                written: self.written,
+                written: heard,
                 silence: self.key_silence,
-                from: 0,
+                from: span.start,
             },
             listen,
         };
-        let clock = self.clock;
         let auto = (track.auto.as_deref_mut()).map(|set| SlotAuto { set, clock: &clock });
         let quiet = if full {
             quiet
@@ -4910,13 +5143,13 @@ impl Job<'_> {
             let (baked_l, baked_r) = (&mut old_l[..frames], &mut old_r[..frames]);
             baked_l.fill(0.0);
             baked_r.fill(0.0);
-            self.stream.now = self.clock.stream_now(track.clip_ahead);
+            self.stream.now = clock.stream_now(track.clip_ahead);
             let moving = self.stream.now.is_some();
             let mut ready = false;
             if track.clips.is_active() {
                 // At its full level over the whole stretch.
                 ready = track.clips.ready(moving);
-                let plays = self.clock.t.clips_play(index, track.auto_silent);
+                let plays = clock.t.clips_play(index, track.auto_silent);
                 let missing = (track.clips).render(baked_l, baked_r, plays, &mut self.stream);
                 if missing > 0 {
                     self.missing.fetch_add(u64::from(missing), Relaxed);
@@ -4941,10 +5174,13 @@ impl Job<'_> {
         }
         // The sound before the fader, for the sends taken there.
         let pre = track.strip.wants_pre();
-        let (pre_l, pre_r) = (&mut pre_l[self.span.clone()], &mut pre_r[self.span.clone()]);
+        let (pre_l, pre_r) = (&mut pre_l[span.clone()], &mut pre_r[span.clone()]);
         if pre {
             pre_l.copy_from_slice(left);
             pre_r.copy_from_slice(right);
+        }
+        if (track.auto.as_deref()).is_some_and(|set| set.has_level()) {
+            mix_ticks(self.ticks, clock, frames);
         }
         let (mut peak, finite) =
             Job::level(track, left, right, self.ticks, self.ramp_frames, quiet);
@@ -4956,12 +5192,23 @@ impl Job<'_> {
         }
         // A track that gave nothing is heard by the slots as silence.
         if self.key_sources.contains(index)
-            && !quiet
             && let Some([key_l, key_r]) = self.keys.get_mut(index)
         {
-            key_l[..frames].copy_from_slice(left);
-            key_r[..frames].copy_from_slice(right);
-            self.written.insert(index);
+            if quiet {
+                if self.written.contains(index) {
+                    key_l[span.clone()].fill(0.0);
+                    key_r[span.clone()].fill(0.0);
+                }
+            } else {
+                if !self.written.contains(index) {
+                    // What came before in this stretch of the song was silence.
+                    key_l[self.span.start..span.start].fill(0.0);
+                    key_r[self.span.start..span.start].fill(0.0);
+                    self.written.insert(index);
+                }
+                key_l[span.clone()].copy_from_slice(left);
+                key_r[span.clone()].copy_from_slice(right);
+            }
         }
         if !track.heard.steady() {
             peak = [0.0; 2];
@@ -5019,15 +5266,28 @@ impl Job<'_> {
 }
 
 impl Merge<'_> {
-    /// Adds what the job of `track` left over the stretch to the master or the bus the track
-    /// goes to and to the returns it sends to, and hands to the rings what the job could
-    /// not: the instrument, the effects and the clip table that have faded out, and what the
-    /// clips want of the read-ahead thread.
+    /// Adds what the job of `track` left over the stretch of the song to the master or the
+    /// bus the track goes to and to the returns it sends to, and hands to the rings what the
+    /// job could not: the instrument, the effects and the clip table that have faded out,
+    /// and what the clips want of the read-ahead thread.
     fn add(&mut self, track: &mut Track) {
         retire_faded(track, self.retired);
         track.strip.give_back(self.retired_effects);
         track.clips.give_back(self.retired_clips, self.wants);
-        let (quiet, pre) = match track.cut {
+        let bufs = std::mem::take(&mut track.bufs);
+        let mut at = self.span.start;
+        for k in 0..track.cut_count {
+            let (to, cut) = Cut::unpack(track.cuts[k]);
+            self.cut(track, &bufs, at..to, cut);
+            at = to;
+        }
+        self.cuts += track.cut_count as u64;
+        track.bufs = bufs;
+    }
+
+    /// One stretch of the track, `span` of the piece, of which its job said `cut`.
+    fn cut(&mut self, track: &mut Track, bufs: &Bufs, span: std::ops::Range<usize>, cut: Cut) {
+        let (quiet, pre) = match cut {
             Cut::NotFinite => return,
             Cut::Absent | Cut::Unheard => {
                 track.route.left = 0;
@@ -5035,13 +5295,15 @@ impl Merge<'_> {
             }
             Cut::Sound { quiet, pre } => (quiet, pre),
         };
-        let frames = self.span.len();
-        let bufs = std::mem::take(&mut track.bufs);
-        let [left, right] = sides(&bufs.out, &self.span);
+        let frames = span.len();
+        let [left, right] = sides(&bufs.out, &span);
         let targets = Targets {
-            master: [&mut *self.master_l, &mut *self.master_r],
+            master: [
+                &mut self.master_l[span.clone()],
+                &mut self.master_r[span.clone()],
+            ],
             buses: &mut *self.buses,
-            span: self.span.clone(),
+            span: span.clone(),
             fade: self.fade_frames,
         };
         if quiet {
@@ -5049,10 +5311,14 @@ impl Merge<'_> {
         } else {
             targets.route(&mut track.route, left, right);
         }
+        if (track.auto.as_deref()).is_some_and(|set| (0..RETURNS).any(|bus| set.has_send(bus))) {
+            let now = self.clock.after(span.start - self.span.start);
+            mix_ticks(self.ticks, now, frames);
+        }
         let sound = Sound {
             post: [left, right],
-            pre: pre.then(|| sides(&bufs.pre, &self.span)),
-            span: self.span.clone(),
+            pre: pre.then(|| sides(&bufs.pre, &span)),
+            span,
             quiet,
         };
         for bus in 0..RETURNS {
@@ -5065,7 +5331,6 @@ impl Merge<'_> {
                 self.ramp_frames,
             );
         }
-        track.bufs = bufs;
     }
 
     /// What the track sends to return `bus`, as [`Job::level`] does it.

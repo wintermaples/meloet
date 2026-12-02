@@ -236,8 +236,11 @@ fn time_per_block() {
     println!("48 kHz, {BLOCK} frames ({block_us:.0} us), {pack}");
     println!("block time in % of the block's length: mean, median, 99th percentile");
     println!(
-        "{:>6} {:>8} {:>8} {:>8} {:>8} {:>8} {:>8}",
-        "tracks", "stopped", "median", "p99", "playing", "median", "p99"
+        "stretches a block while playing: of the song, and of a track (the mean over the tracks)"
+    );
+    println!(
+        "{:>6} {:>8} {:>8} {:>8} {:>8} {:>8} {:>8} {:>9} {:>9}",
+        "tracks", "stopped", "median", "p99", "playing", "median", "p99", "stretches", "a track"
     );
     let counts: Vec<usize> = match std::env::var("MELOET_TRACKS") {
         Ok(list) => list.split(',').filter_map(|n| n.parse().ok()).collect(),
@@ -250,13 +253,20 @@ fn time_per_block() {
         let stopped = time(&mut parts, 2000);
         send(&mut parts, EngineCommand::Play { from: 0 });
         time(&mut parts, 200);
-        let playing = time(&mut parts, if tracks > 256 { 400 } else { 2000 });
+        let blocks = if tracks > 256 { 400 } else { 2000 };
+        let meters = parts.handle.meters().clone();
+        let before = (meters.stretches(), meters.track_stretches());
+        let playing = time(&mut parts, blocks);
+        let stretches = (meters.stretches() - before.0) as f64 / blocks as f64;
+        // The audition seat is cut with the tracks.
+        let a_track =
+            (meters.track_stretches() - before.1) as f64 / blocks as f64 / (tracks + 1) as f64;
         let [a, b, c, d, e, f] = [stopped, playing].concat()[..] else {
             unreachable!()
         };
         let pct = |us: f64| us / block_us * 100.0;
         println!(
-            "{tracks:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2}",
+            "{tracks:>6} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2} {stretches:>9.2} {a_track:>9.2}",
             pct(a),
             pct(b),
             pct(c),

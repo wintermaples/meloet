@@ -108,6 +108,10 @@ impl Instrument for Outside {
         self.open = false;
     }
 
+    fn asks_ahead(&self) -> bool {
+        true
+    }
+
     fn ask_at(&mut self, _frames: usize, send_us: f64) {
         if self.open {
             self.push(OutsideItem::At(send_us));

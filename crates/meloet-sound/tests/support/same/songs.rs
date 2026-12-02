@@ -1488,3 +1488,116 @@ fn swaps(rig: &mut Rig, _: &Kit) {
     rig.stop();
     rig.run(0.4);
 }
+
+// --- A track beside another one (docs/architecture.md 27-41): what the first track sounds
+// like must not depend on what the second one plays. The second track's fader is all the way
+// down, so only how it cuts the work could be heard. ---
+
+fn beside_setup(rig: &mut Rig, ramp: bool) {
+    let mut line = timeline(11_000);
+    if ramp {
+        line.head_ramp = true;
+        line.tempo_points = vec![
+            TempoPoint {
+                tick: BAR,
+                tempo: Tempo::from_centi(18_000).unwrap(),
+                ramp: true,
+            },
+            TempoPoint {
+                tick: 2 * BAR,
+                tempo: Tempo::from_centi(9_000).unwrap(),
+                ramp: false,
+            },
+        ];
+    }
+    rig.map(&line);
+    // Down before anything is on the track: an empty track's fader moves at once.
+    rig.send(EngineCommand::SetStrip {
+        strip: MixStrip::Track(1),
+        gain: 0.0,
+        pan: 0.0,
+    });
+    rig.run(0.1);
+    rig.instrument(0, lead());
+    rig.instrument(1, kit());
+    strip(rig, 0, -6.0, 0.2);
+    rig.sequence(0, notes(0, 3 * BAR, Q, Q / 3, &[60, 67, 64, 72]));
+    rig.builtin(MixStrip::Track(0), 0, K::Eq4, &[(eq4::HIGH_GAIN, 4.0)]);
+    rig.builtin(MixStrip::Track(0), 1, K::Compressor, &[]);
+    let follows = [
+        (delay::SYNC, 1.0),
+        (delay::INTERVAL_STEP, 2.0),
+        (delay::FEEDBACK, 45.0),
+        (delay::MIX, 40.0),
+    ];
+    rig.builtin(MixStrip::Track(0), 2, K::Delay, &follows);
+    rig.lanes(
+        0,
+        vec![
+            insert_lane(2, delay::MIX, K::Delay, &[(0, 0.2), (2 * BAR, 0.8)]),
+            lane(AutoTarget::Pan, false, &[(0, 0.2), (2 * BAR, 0.8)]),
+            lane(AutoTarget::Volume, false, &[(0, 0.5), (BAR, 0.9)]),
+        ],
+    );
+    knobs(rig, 0, [0.7, 0.3, 0.5, 0.6]);
+    set_loop(rig, 0, 3 * BAR);
+}
+
+/// Many short notes off the first track's grid.
+fn beside_busy(rig: &mut Rig) {
+    rig.sequence(1, notes(7, 3 * BAR, Q / 4 + 3, Q / 9, &[36, 42, 38, 46]));
+}
+
+fn beside_run(rig: &mut Rig) {
+    play(rig, 0);
+    rig.run(7.0);
+    rig.stop();
+    rig.run(0.5);
+}
+
+fn beside_alone(rig: &mut Rig, _: &Kit) {
+    beside_setup(rig, false);
+    beside_run(rig);
+}
+
+fn beside_mix(rig: &mut Rig, _: &Kit) {
+    beside_setup(rig, false);
+    beside_busy(rig);
+    beside_run(rig);
+}
+
+fn beside_ramp_alone(rig: &mut Rig, _: &Kit) {
+    beside_setup(rig, true);
+    beside_run(rig);
+}
+
+fn beside_ramp_mix(rig: &mut Rig, _: &Kit) {
+    beside_setup(rig, true);
+    beside_busy(rig);
+    beside_run(rig);
+}
+
+fn beside_ramp_solo(rig: &mut Rig, _: &Kit) {
+    beside_setup(rig, true);
+    beside_busy(rig);
+    rig.silent(&[1]);
+    beside_run(rig);
+}
+
+/// Pairs of songs that are to sound the same: in each, the second track plays nothing, plays
+/// many notes, or is silenced by a solo.
+#[allow(dead_code)]
+pub fn beside() -> Vec<[Song; 2]> {
+    let one = |name, play| song(name, Mode::Live, 2, play);
+    vec![
+        [one("alone", beside_alone), one("mix", beside_mix)],
+        [
+            one("ramp-alone", beside_ramp_alone),
+            one("ramp-mix", beside_ramp_mix),
+        ],
+        [
+            one("ramp-solo", beside_ramp_solo),
+            one("ramp-mix", beside_ramp_mix),
+        ],
+    ]
+}

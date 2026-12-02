@@ -19,6 +19,7 @@ struct Desk {
     fed: u8,
     buses: Box<[[Box<[f32]>; 2]]>,
     ticks: Box<[f64]>,
+    transport: Transport,
     retired: Producer<Box<dyn Instrument>>,
     instruments: Consumer<Box<dyn Instrument>>,
     retired_effects: Producer<Box<dyn Effect>>,
@@ -41,6 +42,7 @@ impl Desk {
             fed: 0,
             buses: (0..FOLDER_BUSES).map(|_| [buffer(), buffer()]).collect(),
             ticks: vec![0.0; PIECE].into_boxed_slice(),
+            transport: Transport::new(48_000),
             retired,
             instruments,
             retired_effects,
@@ -51,7 +53,16 @@ impl Desk {
         }
     }
 
+    /// The track's job said the same of `span` as it said last.
     fn add(&mut self, track: &mut Track, span: std::ops::Range<usize>) {
+        let (_, cut) = Cut::unpack(track.cuts[0]);
+        track.cut_count = 0;
+        track.say(span.end, cut);
+        self.merge(track, span);
+    }
+
+    /// What the track's job said stands, from the head of `span`.
+    fn merge(&mut self, track: &mut Track, span: std::ops::Range<usize>) {
         let [master_l, master_r] = &mut self.master;
         let mut merge = Merge {
             retired: &mut self.retired,
@@ -60,9 +71,10 @@ impl Desk {
             wants: &mut self.wants,
             fade_frames: 480,
             ramp_frames: 960,
-            ticks: &self.ticks,
-            master_l: &mut master_l[span.clone()],
-            master_r: &mut master_r[span.clone()],
+            clock: self.transport.now(),
+            ticks: &mut self.ticks,
+            master_l,
+            master_r,
             returns: Sent {
                 sums: &mut self.returns,
                 fed: &mut self.fed,
@@ -70,6 +82,7 @@ impl Desk {
             },
             buses: &mut self.buses,
             span,
+            cuts: 0,
         };
         merge.add(track);
     }
@@ -89,8 +102,53 @@ fn left_by_a_job(value: f32, cut: Cut) -> Track {
     for side in track.bufs.out.iter_mut().chain(&mut track.bufs.pre) {
         side.fill(value);
     }
-    track.cut = cut;
+    track.say(PIECE, cut);
     track
+}
+
+#[test]
+fn what_a_job_says_fits_in_a_word() {
+    let mut all = vec![Cut::Absent, Cut::NotFinite, Cut::Unheard];
+    for (quiet, pre) in [(false, false), (false, true), (true, false), (true, true)] {
+        all.push(Cut::Sound { quiet, pre });
+    }
+    for cut in all {
+        for to in [1, 7, 256, 65_536, (1 << 24) - 1] {
+            assert_eq!(Cut::unpack(cut.pack(to)), (to, cut));
+        }
+    }
+    // A seat has room for a stretch at every frame of a piece.
+    assert_eq!(Track::seat(PIECE).cuts.len(), PIECE);
+}
+
+/// A track cut into several stretches of its own inside one stretch of the song: each is
+/// added as its job said, where it lies.
+#[test]
+fn each_stretch_of_a_track_is_added_as_its_job_said() {
+    let mut desk = Desk::new(4);
+    let mut track = left_by_a_job(0.25, HEARD);
+    track.strip.set_sends(send_a(0.5), 0, 0);
+    track.route.set(Some(0), 100);
+    track.cut_count = 0;
+    track.say(16, HEARD);
+    track.say(24, QUIET);
+    track.say(40, Cut::NotFinite);
+    track.say(41, HEARD);
+    track.say(PIECE, QUIET);
+    // The stretch of the song begins at frame 8 of the piece.
+    desk.merge(&mut track, 8..PIECE);
+    let heard = |i: usize| (8..16).contains(&i) || i == 40;
+    for i in 0..PIECE {
+        let both = desk.master[0][i] + desk.buses[0][0][i];
+        let want = if heard(i) { 0.25 } else { 0.0 };
+        assert!((both - want).abs() < 1e-6, "frame {i}: {both}");
+        let sent = desk.returns[0][0][i];
+        assert_eq!(sent, if heard(i) { 0.125 } else { 0.0 }, "frame {i}");
+    }
+    // The way's fade went on over the stretches that sounded and the quiet ones: 8 + 8 +
+    // 1 + 23 frames, not over the one that was not a number.
+    assert_eq!(track.route.left, 100 - 40);
+    assert_eq!(track.bufs.out[0].len(), PIECE);
 }
 
 fn send_a(gain: f32) -> [f32; RETURNS] {

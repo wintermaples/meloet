@@ -354,6 +354,10 @@ impl Instrument for PluginInstrument {
         self.0.told = *transport;
     }
 
+    fn asks_ahead(&self) -> bool {
+        true
+    }
+
     fn ask(&mut self, frames: usize) {
         self.0.ask(frames);
     }

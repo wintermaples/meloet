@@ -1,0 +1,71 @@
+# The same checks as on a developer's PC: scripts/check-all.sh with no flags.
+# Tests that need a keyboard, PipeWire or an output are #[ignore] and do not run here.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The versions of packaging/Dockerfile and docs/development/ubuntu.md.
+  RUST_VERSION: 1.100.0
+  NODE_VERSION: 26.13.1
+  CARGO_DENY_VERSION: 0.20.2
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      # The debug builds with and without dev-hooks fill many GB under target/.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v7
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential pkg-config curl \
+            libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev \
+            libasound2-dev libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev libudev-dev \
+            liblilv-dev libdbus-1-dev
+
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+          rustup default "$RUST_VERSION"
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo-deny (used by licenses/check.mjs)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: npm ci
+        working-directory: ui
+        run: npm ci
+
+      - name: scripts/check-all.sh
+        run: scripts/check-all.sh

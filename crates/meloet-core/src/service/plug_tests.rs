@@ -18,6 +18,8 @@ use super::*;
 use crate::plugins::hosts::{ProcessInfo, wait};
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TracksCommand;
 use plughost::wait_for;
 
 pub(super) const PATIENCE: Duration = Duration::from_secs(60);
@@ -170,7 +172,7 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
     });
 
     // Saved: the states the plugins have now are in the file, and the core did not wait.
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     let state = state_when(&core, "saved", |s| s.song.file == SongFile::Saved);
     let path = root.join("songs").join(&state.song.name);
     let path = path.join(format!(
@@ -197,7 +199,7 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
     );
 
     // A new song: the engine hands the plugins back and their processes end.
-    core.send(Command::NewSong);
+    core.send(Command::Song(SongCommand::NewSong));
     wait_for(PATIENCE, || core.processes().is_empty().then_some(()))
         .unwrap_or_else(|| panic!("the processes stay: {:?}", core.processes()));
     for process in &processes {
@@ -207,7 +209,7 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
 
     // Opened: both are loaded again, the sine with the level it was saved with.
     *lock(&pick) = Some(path);
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     let state = state_when(&core, "opened", |s| {
         plugin_of(s, 1) == Some(PluginState::Ready) && master_plugin(s) == Some(PluginState::Ready)
     });
@@ -263,7 +265,7 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
     let state = core.snapshot().state;
     assert_eq!(state.song.tracks[1].instrument(), InstrumentKind::Sine);
     assert_eq!(state.song.tracks[1].name, "Fake Sine", "the name stays");
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     state_when(&core, "back", |s| {
         plugin_of(s, 1) == Some(PluginState::Ready)
     });
@@ -425,7 +427,7 @@ fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
         "quieter: {first:?} {changed:?}"
     );
 
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     let state = state_when(&core, "saved", |s| s.song.file == SongFile::Saved);
     let path = root.join("songs").join(&state.song.name);
     let path = path.join(format!(
@@ -440,11 +442,11 @@ fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
     eprintln!("the state in the file: {} bytes", in_file.state.len());
     assert!(in_file.state.len() > 1000);
 
-    core.send(Command::NewSong);
+    core.send(Command::Song(SongCommand::NewSong));
     wait_for(PATIENCE, || core.processes().is_empty().then_some(()))
         .unwrap_or_else(|| panic!("the process stays: {:?}", core.processes()));
     *lock(&pick) = Some(path);
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     state_when(&core, "opened", |s| {
         plugin_of(s, 1) == Some(PluginState::Ready)
     });
@@ -525,7 +527,7 @@ fn a_duplicated_track_starts_its_plugins_from_the_ones_that_sound() {
     });
     let steps = core.snapshot().state.song.undo_count;
 
-    core.send(Command::DuplicateTrack { track });
+    core.send(Command::Tracks(TracksCommand::DuplicateTrack { track }));
     let state = state_when(&core, "the copy is read", |s| {
         plugin_of(s, 2) == Some(PluginState::Ready) && slot_state(s, 2) == Some(PluginState::Ready)
     });
@@ -547,11 +549,11 @@ fn a_duplicated_track_starts_its_plugins_from_the_ones_that_sound() {
         "each copy in the process of its plugin"
     );
 
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     wait_for(PATIENCE, || (slots(&core) == [1, 1]).then_some(()))
         .unwrap_or_else(|| panic!("{:?}", core.processes()));
     assert_eq!(core.level(core.track_plugin(1)), 0.25);
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     state_when(&core, "the copy is back", |s| {
         plugin_of(s, 2) == Some(PluginState::Ready) && slot_state(s, 2) == Some(PluginState::Ready)
     });
@@ -620,7 +622,7 @@ fn surge_xt_a_duplicated_track_sounds_the_same() {
     eprintln!("changed: {changed:?}");
     assert!(changed.hz > first.hz * 1.5, "{first:?} {changed:?}");
 
-    core.send(Command::DuplicateTrack { track });
+    core.send(Command::Tracks(TracksCommand::DuplicateTrack { track }));
     state_when(&core, "the copy is read", |s| {
         plugin_of(s, 2) == Some(PluginState::Ready)
     });
@@ -631,13 +633,13 @@ fn surge_xt_a_duplicated_track_sounds_the_same() {
     assert!(near(copy.rms, changed.rms, 0.15), "{changed:?} {copy:?}");
 
     // Taken back and done again: the song has the state the copy started from.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     wait_for(PATIENCE, || {
         let slots: usize = core.processes().iter().map(|p| p.slots.len()).sum();
         (slots == 1).then_some(())
     })
     .unwrap_or_else(|| panic!("{:?}", core.processes()));
-    core.send(Command::Redo);
+    core.send(Command::Song(SongCommand::Redo));
     state_when(&core, "the copy is back", |s| {
         plugin_of(s, 2) == Some(PluginState::Ready)
     });

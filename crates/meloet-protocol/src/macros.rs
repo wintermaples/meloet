@@ -66,7 +66,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, HistoryRow, StatusMessage, StepName, StepWhat};
+    use crate::{Command, HistoryRow, SongCommand, StatusMessage, StepName, StepWhat};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -79,20 +79,20 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::KeepMacro {
+            Command::Song(SongCommand::KeepMacro {
                 steps: vec![12, 14],
                 name: "上に重ねて弱く".into(),
-            },
+            }),
             json!({"type": "keepMacro", "steps": [12, 14], "name": "上に重ねて弱く"}),
         );
         both_ways(
-            Command::RunMacro {
+            Command::Song(SongCommand::RunMacro {
                 name: "上に重ねて弱く".into(),
-            },
+            }),
             json!({"type": "runMacro", "name": "上に重ねて弱く"}),
         );
         both_ways(
-            Command::DeleteMacro { name: "a".into() },
+            Command::Song(SongCommand::DeleteMacro { name: "a".into() }),
             json!({"type": "deleteMacro", "name": "a"}),
         );
     }

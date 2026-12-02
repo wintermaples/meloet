@@ -2,7 +2,8 @@ use meloet_model::automation::LaneId;
 use meloet_model::{StepKind, TrackId};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Command, IndexRange, LanePoints, LaneRef, MixerCommand,
-    StatusMessage, StripRef, TimelineCommand, TrackRef, TransportState,
+    SongCommand, StatusMessage, StripRef, TimelineCommand, TrackRef, TransportCommand,
+    TransportState,
 };
 
 use crate::play::tests::{cmd, hear, ready, status};
@@ -174,12 +175,12 @@ fn the_engine_gets_the_lanes_that_move_and_not_one_at_rest() {
     let effects = cmd(m, gain(-6.0, true));
     assert!(resting(m, VOLUME));
     assert_eq!(sent_lanes(&effects), [vec![]]);
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(
         sent_lanes(&effects),
         [vec![(Target::Volume, vec![(0, 0.5), (BAR, 0.25)])]]
     );
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     let effects = cmd(
         m,
         Command::Automation(AutomationCommand::RestoreLane {
@@ -236,8 +237,8 @@ fn a_mute_lane_takes_the_place_of_the_mute_put_by_hand() {
     assert!(m.view().song.tracks[0].muted);
     assert_eq!(silent(&effects), [vec![seat]], "{effects:?}");
     assert_eq!(steps(m).len(), before + 1);
-    cmd(m, Command::Undo);
-    let effects = cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(silent(&effects), [vec![seat]], "no point: the hand's mute");
 }
 
@@ -274,7 +275,7 @@ fn m_on_a_mute_lane_that_mutes_lets_the_track_play() {
     assert_eq!(steps(m).len(), before + 1);
     assert!(matches!(last_step(m), StepKind::RestLane { .. }));
     // Under a lane that plays the track, with the hand's mute off: a mute and the rest.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let lane = lane_id(m, mute);
     cmd(
         m,
@@ -388,14 +389,14 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
     assert_eq!(moved.points, [IndexRange { start: 1, end: 2 }]);
 
     // Undo: the points, their id and the selection as they were.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(lane_id(m, VOLUME), third_id);
     let back = m.view().automation.selected.unwrap();
     assert_eq!(
         (back.lane_id, back.points),
         (third_id, vec![IndexRange { start: 1, end: 2 }])
     );
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     let id = lane_id(m, VOLUME);
     cmd(
         m,
@@ -425,7 +426,7 @@ fn lanes_and_points_are_steps_and_the_selection_comes_back_with_undo() {
         }),
     );
     assert!(m.view().song.tracks[0].lanes.is_empty());
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks[0].lanes.len(), 1);
 }
 
@@ -498,10 +499,10 @@ fn a_hand_on_a_moving_fader_rests_its_lane_with_the_value_in_one_step() {
         Some(StatusMessage::AutomationRestored { .. })
     ));
     // Undo takes back the restore, the value, then the value and the rest together.
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(resting(m, VOLUME));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(!resting(m, VOLUME));
     assert_eq!(track_gain(m), Some(0.0));
 }
@@ -539,7 +540,7 @@ fn the_lanes_of_the_step_come_before_the_hand_lets_go() {
     assert!(resting(m, VOLUME));
     assert_eq!(order(&effects), ["lanes", "let go"], "a rest");
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     cmd(
         m,
         Command::Automation(AutomationCommand::SetLaneWrite {
@@ -548,7 +549,7 @@ fn the_lanes_of_the_step_come_before_the_hand_lets_go() {
             on: true,
         }),
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     play_at(m, 1_000, (2 * Q) as f64);
     cmd(m, gain(-6.0, false));
     play_at(m, 2_000, (2 * Q + Q / 4) as f64);
@@ -569,7 +570,7 @@ fn a_typed_value_rests_the_lane_while_writing_too() {
             on: true,
         }),
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     play_at(m, 1_000, (2 * Q) as f64);
     cmd(m, gain(-6.0, true));
     assert!(resting(m, VOLUME));
@@ -593,7 +594,7 @@ fn writing_puts_what_was_heard_where_it_was_heard_and_is_one_step() {
         }),
     );
     assert_eq!(m.view().automation.armed, [volume_ref()]);
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     play_at(m, 1_000, (2 * Q) as f64);
     assert!(matches!(
         status(m),
@@ -638,7 +639,7 @@ fn writing_puts_what_was_heard_where_it_was_heard_and_is_one_step() {
     assert!(m.view().automation.writing.is_empty());
     assert!(!resting(m, VOLUME));
     // Undo brings the lane back as it was.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(points(m, VOLUME), [(0, 0.5), (8 * BAR, 0.5)]);
 }
 
@@ -654,13 +655,13 @@ fn stopping_ends_the_writing_and_the_rest_of_the_drag_goes_nowhere() {
             on: true,
         }),
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     play_at(m, 1_000, (2 * Q) as f64);
     let before = steps(m).len();
     cmd(m, gain(-6.0, false));
     play_at(m, 2_000, (2 * Q + Q / 4) as f64);
     cmd(m, gain(-6.0, false));
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(
         steps(m).len(),
         before + 1,
@@ -680,12 +681,12 @@ fn a_loop_written_over_is_kept_pass_by_pass() {
     with_volume_lane(m);
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 3,
-        },
+        }),
     );
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     cmd(
         m,
         Command::Automation(AutomationCommand::SetLaneWrite {
@@ -694,7 +695,7 @@ fn a_loop_written_over_is_kept_pass_by_pass() {
             on: true,
         }),
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     let lap = |m: &mut Model, t: u64, tick: f64, lap: u32| {
         hear(m, t, tick, TransportState::Playing, lap);
     };
@@ -749,13 +750,13 @@ fn the_mute_writes_a_point_or_rests() {
             on: true,
         }),
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     play_at(m, 1_000, 1000.0);
     cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert_eq!(points(m, mute), [(0, 0.0), (1000, 1.0)]);
     assert!(!m.view().song.tracks[0].muted, "the mute itself stays");
     // Stopped where the lane mutes (M is lit): the press lets the track play.
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     assert!(!m.view().song.tracks[0].muted);
     assert!(resting(m, mute));
@@ -817,8 +818,8 @@ mod random {
     use meloet_model::effects::{EffectKind, compressor};
     use meloet_model::{Song, StripId, TrackId, mixer};
     use meloet_protocol::{
-        AutoTarget, AutomationCommand, Command, EffectsCommand, MixerCommand, SendBus, StripRef,
-        TransportState,
+        AutoTarget, AutomationCommand, Command, EffectsCommand, MixerCommand, SendBus, SongCommand,
+        StripRef, TransportCommand, TransportState,
     };
 
     use crate::play::tests::{cmd, hear, ready};
@@ -849,7 +850,7 @@ mod random {
             .unwrap()
             .doc;
         let insert = song.doc.insert(strip, 0).unwrap().id.0;
-        cmd(m, Command::OpenSong);
+        cmd(m, Command::Song(SongCommand::OpenSong));
         let path = PathBuf::from("/nowhere/曲/曲.meloet");
         m.handle(Input::SongFilePicked(Some(path.clone())));
         m.handle(Input::SongRead {
@@ -957,10 +958,10 @@ mod random {
                 16 => Command::Mixer(MixerCommand::CancelMixPreview),
                 17 => {
                     playing = !playing;
-                    Command::PlayStop
+                    Command::Transport(TransportCommand::PlayStop)
                 }
-                18 => Command::Undo,
-                _ => Command::Redo,
+                18 => Command::Song(SongCommand::Undo),
+                _ => Command::Song(SongCommand::Redo),
             };
             let made = m.play().steps().len();
             cmd(m, command);
@@ -976,7 +977,7 @@ mod random {
             (m.play().song().doc.check_lanes()).unwrap_or_else(|e| panic!("round {round}: {e}"));
         }
         if playing {
-            cmd(m, Command::PlayStop);
+            cmd(m, Command::Transport(TransportCommand::PlayStop));
         }
         use meloet_model::{AutoTarget as T, StepKind as K};
         let (t, v) = (TrackId(1), T::Volume);
@@ -1011,7 +1012,7 @@ mod random {
         assert_eq!(back.session.folded_lanes, song.session.folded_lanes);
         // Every step taken back: no lane is left.
         for _ in 0..3000 {
-            cmd(m, Command::Undo);
+            cmd(m, Command::Song(SongCommand::Undo));
         }
         assert!(m.play().song().doc.tracks[0].automation.is_empty());
     }
@@ -1021,7 +1022,7 @@ mod plugins {
     use meloet_model::{AutoTarget as Target, PluginPlace, StepKind, TrackId};
     use meloet_protocol::{
         AutoTarget, AutomationCommand, Command, EffectsCommand, LaneRef, LaneView, PluginsCommand,
-        TransportState,
+        SongCommand, TransportState,
     };
 
     use crate::feed::EngineOp;
@@ -1164,7 +1165,7 @@ mod plugins {
         assert_eq!(last, Some(StepKind::PluginWindow { place }));
         assert!(level_lane(&r).resting);
         assert!(r.m.view().automation.held.is_empty());
-        r.cmd(Command::Undo);
+        r.cmd(Command::Song(SongCommand::Undo));
         r.settle();
         assert!(!level_lane(&r).resting);
         assert_eq!(r.host.plugins[&surge], FRESH);
@@ -1253,7 +1254,10 @@ mod plugins {
         r.said(surge, PluginSaid::WindowTouches { touches: 1 });
         r.said(surge, PluginSaid::WindowLeft);
         r.settle();
-        for command in [Command::Undo, Command::Redo] {
+        for command in [
+            Command::Song(SongCommand::Undo),
+            Command::Song(SongCommand::Redo),
+        ] {
             let effects = r.cmd(command);
             assert!(
                 (effects.iter()).any(|e| matches!(e, Effect::SetPluginState { .. })),
@@ -1304,7 +1308,7 @@ mod plugins {
             })
         );
         assert!(level_lane(&r).resting);
-        r.cmd(Command::Undo);
+        r.cmd(Command::Song(SongCommand::Undo));
         r.settle();
         assert!(!level_lane(&r).resting);
     }

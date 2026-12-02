@@ -23,11 +23,11 @@ fn the_new_commands() {
         json!({"type": "openPianoRoll", "track": 3}),
     );
     both_ways(
-        Command::SetAiLink { on: true },
+        Command::Ai(AiCommand::SetAiLink { on: true }),
         json!({"type": "setAiLink", "on": true}),
     );
     both_ways(
-        Command::SetAiLink { on: false },
+        Command::Ai(AiCommand::SetAiLink { on: false }),
         json!({"type": "setAiLink", "on": false}),
     );
 }

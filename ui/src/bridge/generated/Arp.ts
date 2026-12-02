@@ -3,7 +3,7 @@ import type { ArpRate } from "./ArpRate";
 import type { ArpShape } from "./ArpShape";
 
 /**
- * The settings of a track's arpeggio (`TrackView::arp`, `Command::SetArp`). Part of the song.
+ * The settings of a track's arpeggio (`TrackView::arp`, `KeysCommand::SetArp`). Part of the song.
  * Only what the keyboards play goes through it (MIDI keyboards and 「キーで弾く」); the notes
  * of the song, the auditions and the chord sheet's do not.
  */

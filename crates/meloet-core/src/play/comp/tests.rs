@@ -5,8 +5,8 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, CompPiece, SelectMode, SelectedParams, StepName, StretchChange, TickSpan,
-    TimelineCommand,
+    Command, CompPiece, SelectMode, SelectedParams, SongCommand, StepName, StretchChange, TickSpan,
+    TimelineCommand, TracksCommand, TransportCommand,
 };
 
 use super::super::tests::{cmd, ready};
@@ -159,12 +159,12 @@ fn a_comp_is_one_step_by_take_ids_and_undo_brings_the_song_back() {
     cmd(m, Command::ClearComp { clip: CLIP });
     assert_eq!(steps(m), 2, "no comp to take away");
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(doc(m), with);
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(doc(m), before);
     assert_eq!(clips_sent(&effects), 1);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(doc(m), with);
     assert_eq!(comp(m), THREE);
 }
@@ -207,7 +207,7 @@ fn what_does_not_fit_the_clip_does_nothing() {
     // While counting in or recording nothing changes.
     set(m, WHOLE, &THREE);
     let with = (doc(m), steps(m));
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     set(m, WHOLE, &[(0, TAKES[1])]);
     cmd(m, Command::ClearComp { clip: CLIP });
@@ -242,7 +242,10 @@ fn takes_cuts_and_lengths_with_a_comp() {
     assert_eq!((doc(m), steps(m)), before);
 
     // S at bar 2, inside the second piece: each half has its pieces, from its own start.
-    cmd(m, Command::Locate { tick: 2 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 2 * BAR }),
+    );
     cmd(m, Command::SplitClips);
     assert_eq!(
         comps(m),
@@ -251,7 +254,7 @@ fn takes_cuts_and_lengths_with_a_comp() {
             (2 * BAR, 4 * BAR, vec![(0, TAKES[1]), (BAR, TAKES[2])]),
         ]
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(comps(m), [(0, 4 * BAR, THREE.to_vec())]);
 
     // The length typed shorter: the pieces stay inside the clip.
@@ -270,7 +273,7 @@ fn takes_cuts_and_lengths_with_a_comp() {
         comps(m),
         [(0, 2 * BAR, vec![(0, TAKES[0]), (BAR, TAKES[1])])]
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
 
     // T: the next take whole, and the comp is gone, in one step.
     let before = steps(m);
@@ -279,7 +282,7 @@ fn takes_cuts_and_lengths_with_a_comp() {
     assert_eq!(comp(m), []);
     assert_eq!(m.view().song.tracks[1].clips[0].take_id, TAKES[0]);
     assert!(tune_usable(m));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(comp(m), THREE);
     assert_eq!(m.view().song.tracks[1].clips[0].take_id, TAKES[2]);
 }
@@ -315,7 +318,7 @@ fn sections_cut_the_comp() {
             (3 * BAR, 5 * BAR, vec![(0, TAKES[1]), (BAR, TAKES[2])]),
         ]
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(comps(m), [(0, 4 * BAR, THREE.to_vec())]);
 
     // The section of bar 2 goes: the rest closes up, each part with its pieces.
@@ -330,7 +333,7 @@ fn sections_cut_the_comp() {
             (2 * BAR, 3 * BAR, vec![(0, TAKES[2])]),
         ]
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
 
     // The section is played twice: the copy has the pieces of the section.
     cmd(
@@ -373,7 +376,10 @@ fn copies_of_the_clip_and_of_the_track_have_the_comp() {
             (4 * BAR, 8 * BAR, THREE.to_vec())
         ]
     );
-    cmd(m, Command::DuplicateTrack { track: 3 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 3 }),
+    );
     let copy = &m.view().song.tracks[2];
     let comp: Vec<_> = copy.clips[0]
         .comp

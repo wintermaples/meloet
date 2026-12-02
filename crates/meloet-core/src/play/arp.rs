@@ -70,8 +70,8 @@ pub(crate) fn arp_of(arp: &Arp) -> meloet_model::Arp {
 mod tests {
     use meloet_model::record::{HeldControls, RecEventKind};
     use meloet_protocol::{
-        Arp, ArpRate, ArpShape, Command, StepName, StepWhat, TakeNotes, TimelineCommand,
-        TransportState,
+        Arp, ArpRate, ArpShape, Command, KeysCommand, SongCommand, StepName, StepWhat, TakeNotes,
+        TimelineCommand, TracksCommand, TransportCommand, TransportState,
     };
 
     use super::super::recent::{HeldNow, Played};
@@ -126,7 +126,10 @@ mod tests {
         let steps = m.view().song.undo_count;
         let arp = up_down();
         assert_eq!(
-            ops(cmd(&mut m, Command::SetArp { track, arp })),
+            ops(cmd(
+                &mut m,
+                Command::Keys(KeysCommand::SetArp { track, arp })
+            )),
             [told(0, arp)]
         );
         assert_eq!(arp_of(&m, 0), arp);
@@ -135,18 +138,33 @@ mod tests {
         assert!(matches!(last_row(&m).1, StepWhat::Track { .. }));
 
         // The same again is no step.
-        assert_eq!(cmd(&mut m, Command::SetArp { track, arp }), []);
+        assert_eq!(
+            cmd(&mut m, Command::Keys(KeysCommand::SetArp { track, arp })),
+            []
+        );
         assert_eq!(m.view().song.undo_count, steps + 1);
 
         let off = Arp { on: false, ..arp };
         assert_eq!(
-            ops(cmd(&mut m, Command::SetArp { track, arp: off })),
+            ops(cmd(
+                &mut m,
+                Command::Keys(KeysCommand::SetArp { track, arp: off })
+            )),
             [told(0, off)]
         );
-        assert_eq!(ops(cmd(&mut m, Command::Undo)), [told(0, arp)]);
-        assert_eq!(ops(cmd(&mut m, Command::Undo)), [told(0, Arp::default())]);
+        assert_eq!(
+            ops(cmd(&mut m, Command::Song(SongCommand::Undo))),
+            [told(0, arp)]
+        );
+        assert_eq!(
+            ops(cmd(&mut m, Command::Song(SongCommand::Undo))),
+            [told(0, Arp::default())]
+        );
         assert_eq!(arp_of(&m, 0), Arp::default());
-        assert_eq!(ops(cmd(&mut m, Command::Redo)), [told(0, arp)]);
+        assert_eq!(
+            ops(cmd(&mut m, Command::Song(SongCommand::Redo))),
+            [told(0, arp)]
+        );
         assert_eq!(arp_of(&m, 0), arp);
 
         // An engine made anew is told again.
@@ -161,20 +179,32 @@ mod tests {
             octaves: 9,
             ..up_down()
         };
-        cmd(&mut m, Command::SetArp { track, arp: wide });
+        cmd(
+            &mut m,
+            Command::Keys(KeysCommand::SetArp { track, arp: wide }),
+        );
         assert_eq!(arp_of(&m, 0).octaves, 3);
         let none = Arp {
             octaves: 0,
             ..up_down()
         };
-        cmd(&mut m, Command::SetArp { track, arp: none });
+        cmd(
+            &mut m,
+            Command::Keys(KeysCommand::SetArp { track, arp: none }),
+        );
         assert_eq!(arp_of(&m, 0).octaves, 1);
 
         let steps = m.view().song.undo_count;
         let arp = Arp::default();
-        assert_eq!(cmd(&mut m, Command::SetArp { track: 999, arp }), []);
+        assert_eq!(
+            cmd(
+                &mut m,
+                Command::Keys(KeysCommand::SetArp { track: 999, arp })
+            ),
+            []
+        );
         // A vocal track has none.
-        cmd(&mut m, Command::AddVocalTrack);
+        cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
         let view = m.view();
         let vocal = view.song.tracks.last().unwrap();
         let steps_now = view.song.undo_count;
@@ -182,10 +212,10 @@ mod tests {
         let on = up_down();
         let effects = cmd(
             &mut m,
-            Command::SetArp {
+            Command::Keys(KeysCommand::SetArp {
                 track: vocal.id,
                 arp: on,
-            },
+            }),
         );
         assert_eq!(ops(effects), []);
         assert_eq!(m.view().song.undo_count, steps_now);
@@ -197,10 +227,16 @@ mod tests {
         let mut m = ready();
         let track = m.view().song.tracks[0].id;
         let arp = up_down();
-        cmd(&mut m, Command::SetCountIn { bars: 1 });
-        cmd(&mut m, Command::Record);
+        cmd(
+            &mut m,
+            Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+        );
+        cmd(&mut m, Command::Transport(TransportCommand::Record));
         assert_eq!(m.view().transport.state, TransportState::CountIn);
-        assert_eq!(cmd(&mut m, Command::SetArp { track, arp }), []);
+        assert_eq!(
+            cmd(&mut m, Command::Keys(KeysCommand::SetArp { track, arp })),
+            []
+        );
         started(&mut m);
         m.set_now(
             S,
@@ -212,7 +248,10 @@ mod tests {
         );
         m.handle(Input::Tick);
         assert_eq!(m.view().transport.state, TransportState::Recording);
-        assert_eq!(cmd(&mut m, Command::SetArp { track, arp }), []);
+        assert_eq!(
+            cmd(&mut m, Command::Keys(KeysCommand::SetArp { track, arp })),
+            []
+        );
         assert_eq!(arp_of(&m, 0), Arp::default());
     }
 
@@ -221,17 +260,26 @@ mod tests {
         let mut m = ready();
         let track = m.view().song.tracks[0].id;
         let arp = up_down();
-        cmd(&mut m, Command::SetArp { track, arp });
-        let effects = ops(cmd(&mut m, Command::DuplicateTrack { track }));
+        cmd(&mut m, Command::Keys(KeysCommand::SetArp { track, arp }));
+        let effects = ops(cmd(
+            &mut m,
+            Command::Tracks(TracksCommand::DuplicateTrack { track }),
+        ));
         assert!(effects.contains(&told(1, arp)), "{effects:?}");
         assert_eq!(arp_of(&m, 1), arp);
 
         // The copy goes and another track takes its seat: the engine emptied the seat, and
         // is told nothing of an arpeggio that is off.
         let copy = m.view().song.tracks[1].id;
-        let effects = ops(cmd(&mut m, Command::DeleteTrack { track: copy }));
+        let effects = ops(cmd(
+            &mut m,
+            Command::Tracks(TracksCommand::DeleteTrack { track: copy }),
+        ));
         assert!(effects.contains(&EngineOp::ClearSeat { seat: 1 }));
-        let effects = ops(cmd(&mut m, Command::DuplicateTrack { track }));
+        let effects = ops(cmd(
+            &mut m,
+            Command::Tracks(TracksCommand::DuplicateTrack { track }),
+        ));
         assert!(effects.contains(&told(1, arp)), "{effects:?}");
     }
 
@@ -251,16 +299,19 @@ mod tests {
         let track = m.view().song.tracks[0].id;
         cmd(
             &mut m,
-            Command::SetArp {
+            Command::Keys(KeysCommand::SetArp {
                 track,
                 arp: Arp {
                     on: true,
                     ..Arp::default()
                 },
-            },
+            }),
         );
-        cmd(&mut m, Command::SetCountIn { bars: 0 });
-        cmd(&mut m, Command::Record);
+        cmd(
+            &mut m,
+            Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+        );
+        cmd(&mut m, Command::Transport(TransportCommand::Record));
         started(&mut m);
         // Sixteenths of an arpeggio, each said a little before it is heard.
         let said = [(60, 0.0), (64, 480.0), (67, 960.0), (60, 1440.0)];
@@ -277,7 +328,7 @@ mod tests {
                 lap: 0,
             }),
         );
-        cmd(&mut m, Command::Record);
+        cmd(&mut m, Command::Transport(TransportCommand::Record));
         report(
             &mut m,
             RecordReport::Stopped {
@@ -318,14 +369,14 @@ mod tests {
                 on: arp_on,
                 ..Arp::default()
             };
-            cmd(&mut m, Command::SetArp { track, arp });
+            cmd(&mut m, Command::Keys(KeysCommand::SetArp { track, arp }));
             let items = vec![still(0, S, on(60)), still(0, S + 100_000, off(60))];
             assert_eq!(m.handle(Input::Played { items, held: chord }), []);
             // More than two bars later (4 s at 120).
             let items = vec![still(0, 9 * S, on(72)), still(0, 9 * S + 100_000, off(72))];
             assert_eq!(m.handle(Input::Played { items, held: chord }), []);
             m.set_now(10 * S, None);
-            cmd(&mut m, Command::KeepPlayed);
+            cmd(&mut m, Command::Transport(TransportCommand::KeepPlayed));
             let keys: Vec<u8> = notes(&m).0.iter().map(|n| n.0).collect();
             if arp_on {
                 // Nothing was down in between: the second note began a new phrase.

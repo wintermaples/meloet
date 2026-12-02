@@ -1,4 +1,6 @@
-use meloet_protocol::{Command, SelectMode, TakeNotes, TickSpan, TransportState};
+use meloet_protocol::{
+    Command, SelectMode, SongCommand, TakeNotes, TickSpan, TransportCommand, TransportState,
+};
 
 use super::tests::{cmd, event, off, on, ready, record_once, report, started};
 use super::*;
@@ -31,7 +33,7 @@ fn stop(m: &mut Model, tick: f64, lap: u32) -> Vec<Effect> {
             lap,
         }),
     );
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -46,10 +48,10 @@ fn stop(m: &mut Model, tick: f64, lap: u32) -> Vec<Effect> {
 fn punch_bar_two(m: &mut Model) {
     cmd(
         m,
-        Command::SetPunchRange {
+        Command::Transport(TransportCommand::SetPunchRange {
             start: BAR,
             end: 2 * BAR,
-        },
+        }),
     );
     assert!(m.view().song.punch_on, "a range drawn turns it on");
 }
@@ -66,7 +68,7 @@ fn four_bars(m: &mut Model) {
         ],
         (4 * BAR) as f64,
     );
-    cmd(m, Command::Locate { tick: 0 });
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
 }
 
 fn spans(m: &Model) -> Vec<(u64, u64, u32, u32)> {
@@ -89,8 +91,11 @@ fn punch_turned_on_with_no_range_makes_one_and_neither_is_a_step() {
         (m.view().song.punch_on, m.view().song.punch_range),
         (false, None)
     );
-    cmd(m, Command::Locate { tick: BAR + 700 });
-    cmd(m, Command::TogglePunch);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: BAR + 700 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::TogglePunch));
     let two_bars = Some(TickSpan {
         start: BAR,
         end: 3 * BAR,
@@ -101,13 +106,13 @@ fn punch_turned_on_with_no_range_makes_one_and_neither_is_a_step() {
         "2 bars from the bar of the play line"
     );
     // Off keeps the range, and on again does not make another.
-    cmd(m, Command::TogglePunch);
-    cmd(m, Command::Locate { tick: 0 });
+    cmd(m, Command::Transport(TransportCommand::TogglePunch));
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
     assert_eq!(
         (m.view().song.punch_on, m.view().song.punch_range),
         (false, two_bars)
     );
-    cmd(m, Command::TogglePunch);
+    cmd(m, Command::Transport(TransportCommand::TogglePunch));
     assert_eq!(m.view().song.punch_range, two_bars);
 
     let drawn = TickSpan {
@@ -116,14 +121,17 @@ fn punch_turned_on_with_no_range_makes_one_and_neither_is_a_step() {
     };
     cmd(
         m,
-        Command::SetPunchRange {
+        Command::Transport(TransportCommand::SetPunchRange {
             start: drawn.start,
             end: drawn.end,
-        },
+        }),
     );
     assert_eq!(m.view().song.punch_range, Some(drawn));
     for (start, end) in [(BAR, BAR), (2 * BAR, BAR)] {
-        cmd(m, Command::SetPunchRange { start, end });
+        cmd(
+            m,
+            Command::Transport(TransportCommand::SetPunchRange { start, end }),
+        );
         assert_eq!(m.view().song.punch_range, Some(drawn), "an empty range");
     }
     assert_eq!(m.view().song.undo_count, 0);
@@ -136,18 +144,18 @@ fn punch_that_changes_nothing_leaves_the_song_saved() {
     let m = &mut ready();
     cmd(
         m,
-        Command::SetPunchRange {
+        Command::Transport(TransportCommand::SetPunchRange {
             start: BAR,
             end: BAR,
-        },
+        }),
     );
     assert!(!m.play().has_unsaved_changes(), "an empty range");
     cmd(
         m,
-        Command::SetPunchRange {
+        Command::Transport(TransportCommand::SetPunchRange {
             start: BAR,
             end: 2 * BAR,
-        },
+        }),
     );
     assert!(m.play().has_unsaved_changes());
 }
@@ -164,7 +172,7 @@ fn punch_turned_on_with_clips_selected_takes_their_span() {
             mode: SelectMode::Replace,
         },
     );
-    cmd(m, Command::TogglePunch);
+    cmd(m, Command::Transport(TransportCommand::TogglePunch));
     assert_eq!(
         m.view().song.punch_range,
         Some(TickSpan {
@@ -177,11 +185,17 @@ fn punch_turned_on_with_clips_selected_takes_their_span() {
 #[test]
 fn the_range_and_the_switch_wait_while_recording() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
-    cmd(m, Command::TogglePunch);
-    cmd(m, Command::SetPunchRange { start: 0, end: BAR });
+    cmd(m, Command::Transport(TransportCommand::TogglePunch));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetPunchRange { start: 0, end: BAR }),
+    );
     assert_eq!(
         (m.view().song.punch_on, m.view().song.punch_range),
         (false, None)
@@ -197,7 +211,7 @@ fn a_punch_cuts_the_clip_at_the_range_and_fills_it_as_one_step() {
     punch_bar_two(m);
     let steps = m.view().song.undo_count;
 
-    let said = ops(&cmd(m, Command::Record));
+    let said = ops(&cmd(m, Command::Transport(TransportCommand::Record)));
     assert_eq!(
         said,
         [
@@ -255,11 +269,11 @@ fn a_punch_cuts_the_clip_at_the_range_and_fills_it_as_one_step() {
     assert_eq!(clips[2].take_id, whole.take_id);
     assert_eq!(m.view().arrange.selected_clip, Some(clips[1].id));
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let back = m.view().song.tracks[0].clips.clone();
     assert_eq!(spans(m), [(0, 4 * BAR, 1, 1)]);
     assert_eq!((back[0].id, back[0].take_id), (whole.id, whole.take_id));
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().song.tracks[0].clips, clips);
 }
 
@@ -269,7 +283,7 @@ fn a_punch_with_nothing_played_inside_changes_nothing() {
     four_bars(m);
     punch_bar_two(m);
     let before = m.view().song.clone();
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     event(m, on(60), 1, 500.0, 0);
     event(m, off(60), 2, 900.0, 0);
@@ -282,9 +296,12 @@ fn a_punch_with_nothing_played_inside_changes_nothing() {
 #[test]
 fn a_punch_on_an_empty_place_makes_a_clip_of_the_range() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     punch_bar_two(m);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     event(m, on(60), 1, (BAR + 10) as f64, 0);
     // Stopped inside the range with the key down.
@@ -301,15 +318,18 @@ fn with_the_loop_each_pass_inside_the_range_is_a_take_and_nothing_goes_on_top() 
     // The loop is bars 1 and 2; the range is bar 2.
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 3,
-        },
+        }),
     );
-    cmd(m, Command::SetOverdub { on: true });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetOverdub { on: true }),
+    );
     punch_bar_two(m);
     let steps = m.view().song.undo_count;
-    let said = ops(&cmd(m, Command::Record));
+    let said = ops(&cmd(m, Command::Transport(TransportCommand::Record)));
     assert!(
         matches!(&said[..], [EngineOp::RecordRange { .. }, EngineOp::Record { muted, .. }]
             if muted.contains(0)),
@@ -351,7 +371,7 @@ fn with_the_loop_each_pass_inside_the_range_is_a_take_and_nothing_goes_on_top() 
     );
     let clip = m.view().song.tracks[0].clips[1].clone();
     assert_eq!(notes_of(m, clip.take_id), [(30, 10, 71)]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(spans(m), [(0, 4 * BAR, 1, 1)]);
 }
 
@@ -361,14 +381,14 @@ fn a_range_the_loop_never_comes_to_keeps_nothing() {
     four_bars(m);
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 3,
             to_bar: 4,
-        },
+        }),
     );
     punch_bar_two(m);
     let before = m.view().song.clone();
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     assert_eq!(lives(&event(m, on(60), 1, (2 * BAR + 10) as f64, 0)), 0);
     event(m, off(60), 2, (2 * BAR + 90) as f64, 0);
@@ -381,12 +401,12 @@ fn without_punch_the_range_does_nothing() {
     let m = &mut ready();
     cmd(
         m,
-        Command::SetPunchRange {
+        Command::Transport(TransportCommand::SetPunchRange {
             start: BAR,
             end: 2 * BAR,
-        },
+        }),
     );
-    cmd(m, Command::TogglePunch);
+    cmd(m, Command::Transport(TransportCommand::TogglePunch));
     assert!(!m.view().song.punch_on);
     let effects = record_once(m, &[(60, 10.0, 90.0)], 500.0);
     assert!(

@@ -1,5 +1,5 @@
 use meloet_model::playback::PlayKind;
-use meloet_protocol::{Command, StepWhat, TransportState};
+use meloet_protocol::{Command, SongCommand, StepWhat, TransportCommand, TransportState};
 
 use super::tests::{cmd, event, off, on, ready, report, started};
 use super::*;
@@ -65,22 +65,28 @@ fn lap_changed(m: &mut Model, lap: u32) {
 
 fn stop(m: &mut Model, t_us: u64, tick: f64, lap: u32) {
     m.set_now(t_us, None);
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     report(m, RecordReport::Stopped { t_us, tick, lap });
 }
 
 /// A one-bar loop over bar 1, no count-in, and 「重ねる」 as given.
 fn looping(overdub: bool) -> Model {
     let mut m = ready();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 2,
-        },
+        }),
     );
-    cmd(&mut m, Command::SetOverdub { on: overdub });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetOverdub { on: overdub }),
+    );
     m
 }
 
@@ -98,7 +104,7 @@ fn last_row_what(m: &Model) -> StepWhat {
 #[test]
 fn each_pass_with_notes_is_a_step_and_sounds_from_the_next_pass() {
     let m = &mut looping(true);
-    let ops_of_record = ops(&cmd(m, Command::Record));
+    let ops_of_record = ops(&cmd(m, Command::Transport(TransportCommand::Record)));
     assert!(
         matches!(&ops_of_record[..], [EngineOp::Record { muted, .. }] if *muted == TrackSet::default()),
         "the track plays while it records: {ops_of_record:?}"
@@ -161,7 +167,7 @@ fn each_pass_with_notes_is_a_step_and_sounds_from_the_next_pass() {
     assert!(m.view().transport.recording.is_none());
 
     // Undo takes away the last pass only.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let back = the_clip(m);
     assert_eq!((back.id, back.takes, back.note_count), (clip.id, 1, 2));
 }
@@ -169,7 +175,7 @@ fn each_pass_with_notes_is_a_step_and_sounds_from_the_next_pass() {
 #[test]
 fn a_key_held_over_the_end_of_a_pass_goes_into_that_pass() {
     let m = &mut looping(true);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     tick(m, 1, 10.0, 0);
     event(m, on(60), 2, (BAR - 100) as f64, 0);
@@ -190,8 +196,11 @@ fn a_key_held_over_the_end_of_a_pass_goes_into_that_pass() {
 #[test]
 fn without_a_loop_the_recording_adds_to_the_clip_as_one_step() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     event(m, on(60), 1, 100.0, 0);
     event(m, off(60), 2, 300.0, 0);
@@ -200,9 +209,12 @@ fn without_a_loop_the_recording_adds_to_the_clip_as_one_step() {
     assert_eq!((first.start, first.end, first.takes), (0, BAR, 1));
     let steps = m.view().song.undo_count;
 
-    cmd(m, Command::SetOverdub { on: true });
-    cmd(m, Command::Locate { tick: 0 });
-    let o = ops(&cmd(m, Command::Record));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetOverdub { on: true }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
+    let o = ops(&cmd(m, Command::Transport(TransportCommand::Record)));
     assert!(matches!(&o[..], [EngineOp::Record { muted, .. }] if *muted == TrackSet::default()));
     assert_eq!(m.view().transport.recording.unwrap().clip, Some(first.id));
     started(m);
@@ -220,20 +232,23 @@ fn without_a_loop_the_recording_adds_to_the_clip_as_one_step() {
     );
     assert_ne!(clip.take_id, first.take_id, "a new take in the same place");
     assert_eq!(last_row_what(m), StepWhat::Take { number: 1 });
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(the_clip(m), first);
 }
 
 #[test]
 fn turning_it_on_or_off_while_recording_works_from_the_next_pass() {
     let m = &mut looping(false);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let steps = m.view().song.undo_count;
     tick(m, 1, 10.0, 0);
     event(m, on(60), 2, 100.0, 0);
     event(m, off(60), 3, 200.0, 0);
-    cmd(m, Command::SetOverdub { on: true });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetOverdub { on: true }),
+    );
     assert!(
         !m.view().transport.recording.unwrap().overdub,
         "not this pass"
@@ -255,7 +270,10 @@ fn turning_it_on_or_off_while_recording_works_from_the_next_pass() {
     // Pass 2 adds to that take.
     event(m, on(62), 6, 300.0, 1);
     event(m, off(62), 7, 400.0, 1);
-    cmd(m, Command::SetOverdub { on: false });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetOverdub { on: false }),
+    );
     lap_changed(m, 2);
     let over = tick(m, 8, 10.0, 2);
     assert_eq!(m.view().song.undo_count, steps + 2);
@@ -281,7 +299,10 @@ fn the_switch_is_a_setting_and_no_step() {
     let m = &mut ready();
     assert!(!m.view().transport.overdub);
     let steps = m.view().song.undo_count;
-    let effects = cmd(m, Command::SetOverdub { on: true });
+    let effects = cmd(
+        m,
+        Command::Transport(TransportCommand::SetOverdub { on: true }),
+    );
     assert!(m.view().transport.overdub);
     assert_eq!(m.view().song.undo_count, steps);
     let saved: Vec<_> = (effects.iter())
@@ -292,8 +313,12 @@ fn the_switch_is_a_setting_and_no_step() {
         .collect();
     assert_eq!(saved, [true]);
     assert!(
-        !(cmd(m, Command::SetOverdub { on: true }).iter())
-            .any(|e| matches!(e, Effect::SaveSettings(_))),
+        !(cmd(
+            m,
+            Command::Transport(TransportCommand::SetOverdub { on: true })
+        )
+        .iter())
+        .any(|e| matches!(e, Effect::SaveSettings(_))),
         "the same again saves nothing"
     );
     let again = Model::new(Settings {

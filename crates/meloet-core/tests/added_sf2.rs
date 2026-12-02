@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
     AddedFileRef, AppState, Band, Command, FileDropView, GmFamily, MissingRef, MissingView,
-    ShelfMode, SongFile, SoundRef, SoundView, StandIn, StatusMessage,
+    ShelfMode, SongCommand, SongFile, SoundRef, SoundView, StandIn, StatusMessage, TracksCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -239,9 +239,9 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
         matches!(said, Some(StatusMessage::InstrumentReplacedSound { .. })),
         "{said:?}"
     );
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
 
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     let state = state_when(&core, "saved", |s| s.song.file == SongFile::Saved);
     let name = state.song.name.clone();
     let path = root
@@ -263,7 +263,7 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
     assert_eq!(state.library.sf2.len(), 1, "read from meloet's folder");
     assert_eq!(state.library.opened_sf2, None);
     *pick.lock().unwrap() = Some(path.clone());
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     let state = state_when(&core, "opened", |s| s.song.tracks.len() == 3);
     assert!(
         state
@@ -283,7 +283,7 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
     // A PC without the file: the tracks sound as the sine wave, and it is said.
     let (core, pick) = start(&root, "sf2-of-another-pc");
     *pick.lock().unwrap() = Some(path);
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     let state = state_when(&core, "opened without the file", |s| {
         s.song.tracks.len() == 3
     });
@@ -316,7 +316,7 @@ fn presets_go_on_tracks_are_saved_and_are_missing_on_a_pc_without_the_file() {
     assert_eq!(state.song.undo_count, 0, "the song did not change");
     // 「曲から外す」 does nothing for a file that is there.
     let missing = MissingRef::Sf2 { file: RICH.into() };
-    core.send(Command::RemoveMissing { missing });
+    core.send(Command::Tracks(TracksCommand::RemoveMissing { missing }));
     assert_eq!(core.snapshot().state.song.undo_count, 0);
     drop(core);
     let _ = std::fs::remove_dir_all(root);

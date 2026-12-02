@@ -8,7 +8,7 @@ use meloet_protocol::TYPED_KEYBOARD_ID;
 use super::{KeyboardView, Model};
 
 impl Model {
-    /// Whether 「キーで弾く」 is on: the service plays `Command::TypedKey` only then.
+    /// Whether 「キーで弾く」 is on: the service plays `KeysCommand::TypedKey` only then.
     pub fn typed_keys(&self) -> bool {
         self.typed.is_some()
     }

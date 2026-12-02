@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use meloet_model::TrackColor;
 use meloet_protocol::{
-    AutoTarget, AutomationCommand, Command, HeardPieceView, LaneHome, SectionJumpView,
-    StatusMessage, StepName, StepWhat, TimelineCommand, TransportState,
+    AutoTarget, AutomationCommand, Command, HeardPieceView, LaneHome, SectionJumpView, SongCommand,
+    StatusMessage, StepName, StepWhat, TimelineCommand, TransportCommand, TransportState,
 };
 
 use crate::feed::EngineOp;
@@ -66,7 +66,10 @@ fn song() -> (Model, [u32; 3]) {
             bpm: 120.0,
         }),
     );
-    cmd(&mut m, Command::Locate { tick: BAR });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: BAR }),
+    );
     (m, ids)
 }
 
@@ -223,7 +226,7 @@ fn a_box_dragged_moves_all_it_holds_as_one_step() {
         ops.iter()
             .any(|op| matches!(op, EngineOp::Automation { .. }))
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.play().song().doc.tracks, before.0.tracks);
     assert_eq!(m.play().song().doc.markers, before.0.markers);
     assert_eq!(m.play().song().doc.timeline, before.0.timeline);
@@ -244,7 +247,7 @@ fn a_box_dragged_moves_all_it_holds_as_one_step() {
     assert_eq!(row.name, StepName::CopySection);
     let got: Vec<u8> = keys(&m).iter().map(|k| k.1).collect();
     assert_eq!(got, [60, 61, 62, 63, 64, 65, 62, 63]);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // Nothing moves: no step.
     for before_box in [Some(c), None] {
@@ -280,7 +283,7 @@ fn another_order_is_one_step_and_a_box_has_a_color() {
         (row.name, row.what),
         (StepName::ReorderSections, StepWhat::None)
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(boxes(&m).len(), 3);
     // The order the song has, and none: no step.
     for order in [vec![a, b, c], vec![], vec![a, 9_999]] {
@@ -396,7 +399,7 @@ fn another_order_is_heard_and_the_song_stays_as_it_is() {
 
     // The stop ends it: the engine has the song again, where it was.
     hear(&mut m, 300, (3 * BAR) as f64, TransportState::Playing, 0);
-    let o = cmd(&mut m, Command::PlayStop);
+    let o = cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     let mut back = told.clone();
     back.take(&o);
     assert_eq!(back, home);
@@ -424,7 +427,7 @@ fn another_order_is_heard_and_the_song_stays_as_it_is() {
 fn a_step_and_undo_end_what_is_heard_and_the_engine_has_the_song() {
     for change in [
         Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
-        Command::Undo,
+        Command::Song(SongCommand::Undo),
         Command::Timeline(TimelineCommand::ReorderSections { order: vec![2, 1] }),
         Command::Timeline(TimelineCommand::EndHearSections),
     ] {
@@ -526,8 +529,11 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
     assert_eq!(m.view().transport.position, 4 * BAR);
     assert_eq!(m.view().timeline.sections.jump, None);
 
-    cmd(&mut m, Command::Locate { tick: 0 });
-    cmd(&mut m, Command::PlayStop);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     hear(&mut m, 1_000, (BAR + Q) as f64, TransportState::Playing, 0);
     let o = cmd(
         &mut m,
@@ -596,10 +602,10 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
     // The loop's end comes before the bar's: there.
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 2,
-        },
+        }),
     );
     hear(&mut m, 6_000, Q as f64, TransportState::Playing, 0);
     let o = cmd(
@@ -614,7 +620,10 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
         }]
     );
     // A move of the position forgets it, and so does a stop.
-    cmd(&mut m, Command::Locate { tick: 2 * Q });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 2 * Q }),
+    );
     assert_eq!(m.view().timeline.sections.jump, None);
     hear(&mut m, 7_000, (2 * Q) as f64, TransportState::Playing, 0);
     cmd(
@@ -622,7 +631,7 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
         Command::Timeline(TimelineCommand::JumpToSection { marker: c }),
     );
     assert!(m.view().timeline.sections.jump.is_some());
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(m.view().timeline.sections.jump, None);
     // While another order is heard a box does nothing.
     cmd(
@@ -643,10 +652,13 @@ fn a_box_pressed_while_playing_is_a_jump_at_the_end_of_the_bar() {
 #[test]
 fn the_position_moved_and_a_recording_asked_for_end_what_is_heard_first() {
     for (change, position) in [
-        (Command::Locate { tick: 3 * BAR }, 3 * BAR),
-        (Command::GoToStart, 0),
-        (Command::Record, BAR),
-        (Command::ToggleLoop, BAR),
+        (
+            Command::Transport(TransportCommand::Locate { tick: 3 * BAR }),
+            3 * BAR,
+        ),
+        (Command::Transport(TransportCommand::GoToStart), 0),
+        (Command::Transport(TransportCommand::Record), BAR),
+        (Command::Transport(TransportCommand::ToggleLoop), BAR),
     ] {
         let what = format!("{change:?}");
         let (mut m, [a, _, c]) = song();

@@ -19,7 +19,7 @@ track: number,
 clip: number, 
 /**
  * The clip's file is not found (`AudioClipState::Missing`): the notice with 「さがす…」
- * (`Command::FindAudio`) and 「曲から外す」 (`Command::RemoveMissing`) in place of the
+ * (`Command::FindAudio`) and 「曲から外す」 (`TracksCommand::RemoveMissing`) in place of the
  * groups.
  */
 missing: MissingAudioView | null, 

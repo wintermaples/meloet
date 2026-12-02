@@ -1,7 +1,7 @@
 use meloet_model::MAX_TICK;
 use meloet_protocol::{
-    Command, SectionUse, SelectMode, StatusMessage, StepName, StepWhat, TimelineCommand,
-    TimelineRef,
+    Command, SectionUse, SelectMode, SongCommand, StatusMessage, StepName, StepWhat,
+    TimelineCommand, TimelineRef, TransportCommand,
 };
 
 use super::super::StepKind;
@@ -52,7 +52,10 @@ fn song() -> (Model, u32, u32) {
     m.set_now(200, None);
     let a = mark(&mut m, 0, "イントロ");
     let b = mark(&mut m, 2 * BAR, "A メロ");
-    cmd(&mut m, Command::Locate { tick: BAR });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: BAR }),
+    );
     (m, a, b)
 }
 
@@ -145,7 +148,7 @@ fn a_section_is_copied_right_after_it_as_one_step() {
 
     // Undo: the song and the selection as they were. Redo: the copy again, nothing selected.
     let after = m.play().song().doc.clone();
-    let o = cmd(&mut m, Command::Undo);
+    let o = cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(sequences(&o).len(), 1);
     let doc = m.play().song().doc.clone();
     assert_eq!(
@@ -158,7 +161,7 @@ fn a_section_is_copied_right_after_it_as_one_step() {
     let v = m.view();
     assert_eq!(v.arrange.selected_clips, [clip]);
     assert_eq!(v.timeline.selected, Some(TimelineRef::Marker { id: a }));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(m.play().song().doc, after);
     assert!(m.view().arrange.selected_clips.is_empty());
     assert_eq!(m.view().timeline.selected, None);
@@ -197,7 +200,7 @@ fn a_section_goes_and_what_follows_comes_up() {
         assert!(o.iter().all(|e| !matches!(e, Effect::Engine(_))));
         assert_eq!((m.play().song().doc.clone(), steps(&m)), now);
     }
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let doc = m.play().song().doc.clone();
     assert_eq!(
         meloet_model::Doc {
@@ -227,10 +230,10 @@ fn empty_bars_go_in_before_a_marker() {
     );
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 2,
             to_bar: 4,
-        },
+        }),
     );
     let o = cmd(
         &mut m,
@@ -332,8 +335,11 @@ fn nothing_while_counting_in_or_recording() {
             Command::Timeline(TimelineCommand::InsertSpace { marker, bars: 4 }),
         ]
     };
-    cmd(&mut m, Command::SetCountIn { bars: 1 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     for command in commands(a) {
         cmd(&mut m, command);
         assert_eq!((m.play().song().doc.clone(), steps(&m)), now);

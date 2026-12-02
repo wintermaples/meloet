@@ -1,7 +1,7 @@
 use meloet_model::{Bus, Gain, OutTo};
 use meloet_protocol::{
-    Command, MixerCommand, OutputName, OutputRef, SendBus, StatusMessage, StepName, StepWhat,
-    StripName, StripRef,
+    Command, MixerCommand, OutputName, OutputRef, SendBus, SongCommand, StatusMessage, StepName,
+    StepWhat, StripName, StripRef, TracksCommand, TransportCommand,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -120,11 +120,11 @@ fn a_return_is_added_and_taken_away_as_one_step_each() {
             .any(|op| matches!(op, EngineOp::Sends { seat: 1, sends, .. }
         if sends[Bus::C.index()] == Gain::SILENT))
     );
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(letters(m).len(), 3);
     assert_eq!(m.view().song.tracks[1].sends[2], Some(-6.0));
     assert_eq!(m.view().song.returns[2].gain_db, Some(-3.0));
-    go(m, e, Command::Redo);
+    go(m, e, Command::Song(SongCommand::Redo));
     assert_eq!(letters(m).len(), 2);
 
     // A and B stay; a return that is not there takes nothing.
@@ -202,10 +202,10 @@ fn a_send_goes_before_the_fader_as_one_step() {
     assert_eq!(steps(m), before + 1);
     go(m, e, pre(false));
     assert_eq!(last_row(m).0, StepName::SendAfterFader);
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert!(m.view().song.tracks[1].sends_pre[1]);
     // Also while recording, as the send's level.
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let effects = cmd(m, pre(false));
     e.take(&effects);
@@ -216,7 +216,11 @@ fn a_send_goes_before_the_fader_as_one_step() {
 fn a_track_goes_where_the_person_put_it() {
     let (mut m, mut e) = rig();
     let (m, e) = (&mut m, &mut e);
-    go(m, e, Command::GroupTracks { tracks: vec![2] });
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::GroupTracks { tracks: vec![2] }),
+    );
     let f = folder_ids(m)[0];
     let out = |m: &Model, at: usize| m.view().song.tracks[at].output;
     assert_eq!(out(m, 0), OutputRef::Master);
@@ -255,13 +259,17 @@ fn a_track_goes_where_the_person_put_it() {
     assert_eq!(steps(m), before);
 
     // The folder ungrouped: the choices that named it go with it, in that step.
-    go(m, e, Command::UngroupFolder { folder: f });
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::UngroupFolder { folder: f }),
+    );
     assert_eq!(out(m, 2), OutputRef::Master);
     assert_eq!(m.play().song().doc.tracks[2].output, None);
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(out(m, 2), to_folder(f));
-    go(m, e, Command::Undo);
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!((out(m, 1), out(m, 2)), (to_folder(f), OutputRef::Master));
     FakeEngine::new(m).check(m, "a new engine");
 }
@@ -274,9 +282,9 @@ fn a_bus_goes_into_another_and_a_ring_is_refused_with_a_word() {
         go(
             m,
             e,
-            Command::GroupTracks {
+            Command::Tracks(TracksCommand::GroupTracks {
                 tracks: vec![track],
-            },
+            }),
         );
     }
     let f = folder_ids(m);
@@ -315,15 +323,19 @@ fn a_bus_goes_into_another_and_a_ring_is_refused_with_a_word() {
     assert_eq!(steps(m), before);
 
     // The folder in the middle goes: what went into it goes to the master, in that step.
-    go(m, e, Command::UngroupFolder { folder: f[1] });
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::UngroupFolder { folder: f[1] }),
+    );
     assert_eq!(view(m, 0).0, OutputRef::Master);
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(view(m, 0).0, to_folder(f[1]));
     assert_eq!(view(m, 1).0, to_folder(f[2]));
     FakeEngine::new(m).check(m, "a new engine");
 
     // Not while counting in or recording.
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let before = steps(m);
     cmd(m, set(f[0], OutputRef::Master));
@@ -348,9 +360,9 @@ fn a_chain_turned_around_in_one_jump_is_told_without_a_ring() {
         go(
             m,
             e,
-            Command::GroupTracks {
+            Command::Tracks(TracksCommand::GroupTracks {
                 tracks: vec![track],
-            },
+            }),
         );
     }
     let f = folder_ids(m);
@@ -378,7 +390,7 @@ fn a_chain_turned_around_in_one_jump_is_told_without_a_ring() {
 /// 「ここまで戻す」 on row `index`.
 fn jump(m: &Model, index: u32) -> Command {
     let step = m.history_rows(index, index).pop().map_or(0, |r| r.step);
-    Command::HistoryJump { index, step }
+    Command::Song(SongCommand::HistoryJump { index, step })
 }
 
 #[test]
@@ -421,7 +433,7 @@ fn a_return_that_goes_takes_its_effect_and_what_was_chosen_on_it() {
     // Back with undo, its effect made again.
     let steps = steps(m);
     while m.view().song.returns.len() < 3 {
-        go(m, e, Command::Undo);
+        go(m, e, Command::Song(SongCommand::Undo));
         assert!(m.view().song.undo_count < steps);
     }
     assert_eq!(slots(m).unwrap()[1], effect);
@@ -510,12 +522,12 @@ fn random_routing_with_undo_redo_and_jumps_keeps_the_engine_with_the_song() {
                     bus: bus(&mut rng),
                     pre: rng.below(2) == 0,
                 }),
-                4 => Command::GroupTracks {
+                4 => Command::Tracks(TracksCommand::GroupTracks {
                     tracks: vec![track(&mut rng)],
-                },
-                5 => Command::UngroupFolder {
+                }),
+                5 => Command::Tracks(TracksCommand::UngroupFolder {
                     folder: folder(&mut rng),
-                },
+                }),
                 6 => Command::Mixer(MixerCommand::SetTrackOutput {
                     track: track(&mut rng),
                     to: to(&mut rng),
@@ -524,8 +536,8 @@ fn random_routing_with_undo_redo_and_jumps_keeps_the_engine_with_the_song() {
                     folder: folder(&mut rng),
                     to: to(&mut rng),
                 }),
-                9 => Command::Undo,
-                10 => Command::Redo,
+                9 => Command::Song(SongCommand::Undo),
+                10 => Command::Song(SongCommand::Redo),
                 _ => {
                     let total = before + m.view().song.redo_count;
                     jump(m, 1 + rng.below(u64::from(total)) as u32)
@@ -564,9 +576,9 @@ fn the_book_tells_a_new_engine_the_sends_and_the_ways_of_the_buses() {
             go(
                 m,
                 e,
-                Command::GroupTracks {
+                Command::Tracks(TracksCommand::GroupTracks {
                     tracks: vec![track],
-                },
+                }),
             ),
         );
     }
@@ -602,7 +614,14 @@ fn the_book_tells_a_new_engine_the_sends_and_the_ways_of_the_buses() {
         assert!(crate::feed::mixbook::command(op).is_some());
     }
     // A folder that goes takes its way out of the book.
-    note(book, go(m, e, Command::UngroupFolder { folder: f[2] }));
+    note(
+        book,
+        go(
+            m,
+            e,
+            Command::Tracks(TracksCommand::UngroupFolder { folder: f[2] }),
+        ),
+    );
     let left = (book.ops().iter())
         .filter(|op| matches!(op, EngineOp::FolderOut { .. }))
         .count();

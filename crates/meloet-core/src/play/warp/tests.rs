@@ -6,7 +6,8 @@ use meloet_model::{
     TrackId, TrackKind, WarpMap, WarpMarker,
 };
 use meloet_protocol::{
-    Command, OnsetsState, SelectedParams, StatusMessage, StepName, WarpMarkerView, WarpView,
+    Command, OnsetsState, SelectedParams, SongCommand, StatusMessage, StepName, WarpMarkerView,
+    WarpView,
 };
 
 use super::super::tests::{cmd, ready};
@@ -288,11 +289,11 @@ fn a_dragged_onset_goes_to_the_tick_and_its_neighbours_stay() {
     assert!((tick_of(&m, last) - (4 * Q) as f64).abs() < 0.1);
 
     // Undo twice: the first take again, no markers.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(markers(&m).len(), 3);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((take(&m), markers(&m)), (TAKE, vec![]));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(take(&m), new);
 }
 
@@ -489,9 +490,9 @@ fn a_warped_clip_has_audio_made_for_it_and_the_markers_are_in_its_key() {
     drag(&mut m, new, late, (2 * Q) as f64 + 40.0);
     let other = plan_of(&m).unwrap();
     assert_ne!(other.key, plan.key);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(plan_of(&m).unwrap().key, plan.key);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(plan_of(&m).is_none());
 }
 

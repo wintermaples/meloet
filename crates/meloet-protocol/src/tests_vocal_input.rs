@@ -76,20 +76,23 @@ fn vocal_inputs_are_the_models_in_the_same_order() {
 #[test]
 fn vocal_command_json_shape() {
     for (command, json) in [
-        (Command::AddVocalTrack, json!({"type": "addVocalTrack"})),
         (
-            Command::SetVocalInput {
+            Command::Tracks(TracksCommand::AddVocalTrack),
+            json!({"type": "addVocalTrack"}),
+        ),
+        (
+            Command::Tracks(TracksCommand::SetVocalInput {
                 track: 6,
                 input: VocalInput::Stereo12,
-            },
+            }),
             json!({"type": "setVocalInput", "track": 6, "input": "stereo12"}),
         ),
         (
-            Command::ToggleVocalArm { track: 6 },
+            Command::Tracks(TracksCommand::ToggleVocalArm { track: 6 }),
             json!({"type": "toggleVocalArm", "track": 6}),
         ),
         (
-            Command::ToggleMonitor { track: 6 },
+            Command::Tracks(TracksCommand::ToggleMonitor { track: 6 }),
             json!({"type": "toggleMonitor", "track": 6}),
         ),
         (

@@ -2,7 +2,7 @@
 //! adds nothing. Duplicate, bounce, patterns and imported audio have their own tests.
 
 use meloet_model::BuiltinInstrument;
-use meloet_protocol::{Command, InstrumentKind, ShelfMode, StatusMessage};
+use meloet_protocol::{Command, InstrumentKind, ShelfMode, StatusMessage, TracksCommand};
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument, AiRefusal};
 use crate::play::MAX_TRACKS;
@@ -13,8 +13,8 @@ use crate::state::{Input, Model};
 fn full() -> Model {
     let mut m = ready();
     open_song(&mut m, song_of(MAX_TRACKS - 2));
-    cmd(&mut m, Command::AddVocalTrack);
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);
     m
 }
@@ -28,7 +28,7 @@ fn tracks_and_steps(m: &Model) -> (usize, u32) {
 fn a_vocal_track_past_the_last_is_said() {
     let m = &mut full();
     let before = tracks_and_steps(m);
-    cmd(m, Command::AddVocalTrack);
+    cmd(m, Command::Tracks(TracksCommand::AddVocalTrack));
     assert_eq!(status(m), Some(StatusMessage::TooManyTracks));
     assert_eq!(tracks_and_steps(m), before);
 }
@@ -68,7 +68,9 @@ fn the_ais_track_past_the_last_is_refused_and_said() {
     assert_eq!(status(m), Some(StatusMessage::TooManyTracks));
     assert_eq!(tracks_and_steps(m), before);
 
-    m.handle(Input::Ai(AiAsk::Screen(Command::AddVocalTrack)));
+    m.handle(Input::Ai(AiAsk::Screen(Command::Tracks(
+        TracksCommand::AddVocalTrack,
+    ))));
     assert!(matches!(
         m.take_ai_answer(),
         Some(AiAnswer::Refused(AiRefusal::TooManyTracks))

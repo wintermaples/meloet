@@ -1,4 +1,7 @@
-use meloet_protocol::{Command, HistoryRow, MixerCommand, SendBus, StepName, StepPlace, StepWhat};
+use meloet_protocol::{
+    Command, HistoryRow, MixerCommand, SendBus, SongCommand, StepName, StepPlace, StepWhat,
+    TransportCommand,
+};
 
 use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
 use crate::feed::EngineOp;
@@ -102,11 +105,11 @@ fn saving_and_switching_sets_are_one_step_each_and_undo_takes_them_back() {
     assert_eq!((d.undo_count, d.step), (steps + 9, None));
 
     // Undo brings back the mutes, not the solo (it is no step).
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(flags(m), [(false, false), (true, false), (false, false)]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     for _ in 0..9 {
-        cmd(m, Command::Undo);
+        cmd(m, Command::Song(SongCommand::Undo));
     }
     let back = m.ai_song();
     assert_eq!(back.undo_count, steps);
@@ -145,7 +148,7 @@ fn a_name_taken_a_set_not_there_and_deleting() {
         ask(m, delete()).0,
         AiAnswer::Refused(AiRefusal::NoSuchMuteSet("A".into()))
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.ai_song().song.doc.mute_sets.len(), 1);
     assert_eq!(m.ai_song().undo_count, steps);
 }
@@ -166,7 +169,7 @@ fn a_song_opened_or_saved_heads_the_recent_list() {
     assert_eq!(m.ai_song().recent, std::slice::from_ref(&path));
 
     // Saved as another song: it comes first.
-    cmd(m, Command::SaveSongAs);
+    cmd(m, Command::Song(SongCommand::SaveSongAs));
     let other = std::path::PathBuf::from("/nowhere/別/別.meloet");
     m.handle(Input::SaveAsPicked(Some("/nowhere/別".into())));
     let effects = m.handle(Input::SongSaved {
@@ -175,7 +178,7 @@ fn a_song_opened_or_saved_heads_the_recent_list() {
     });
     assert_eq!(kept(&effects), Some(vec![other.clone(), path.clone()]));
     // Saved again over it: the list is as it was, and is not written.
-    cmd(m, Command::SaveSong);
+    cmd(m, Command::Song(SongCommand::SaveSong));
     let effects = m.handle(Input::SongSaved {
         path: other.clone(),
         name: "別".into(),
@@ -318,15 +321,15 @@ fn the_screen_saves_recalls_renames_and_deletes_a_set_as_one_step_each() {
     assert_eq!(sets(m), [set("サビ", true)]);
 
     // Undo brings the names back, redo takes them again.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(names(m), ["サビ", "クール"]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(names(m), ["爽快", "クール"]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(flags(m), [(true, false), (false, false), (false, true)]);
-    cmd(m, Command::Redo);
-    cmd(m, Command::Redo);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
+    cmd(m, Command::Song(SongCommand::Redo));
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(names(m), ["サビ"]);
     assert_eq!(current(m), before + 3);
 }
@@ -338,7 +341,7 @@ fn the_screen_changes_no_set_while_recording() {
     cmd(m, screen_save("A"));
     cmd(m, Command::Mixer(MixerCommand::ToggleMute { track: 1 }));
     let before = (m.ai_song().song.doc.mute_sets.clone(), current(m));
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     for command in [
         screen_save("B"),
@@ -399,6 +402,6 @@ fn the_ai_renames_a_set_by_the_rule_of_a_save() {
         AiAnswer::Refused(AiRefusal::Cannot(_))
     ));
     assert_eq!(m.ai_song().undo_count, steps + 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(names(m), ["A", "B"]);
 }

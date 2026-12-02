@@ -7,6 +7,7 @@ use super::*;
 use crate::feed::EngineOp;
 use crate::play::Play;
 use crate::settings::ClickSettings;
+use meloet_protocol::TransportCommand;
 
 fn fresh() -> Model {
     Model::new(Settings::default())
@@ -19,12 +20,14 @@ fn set(
     when: Option<ClickWhen>,
     commit: bool,
 ) -> Vec<Effect> {
-    m.handle(Input::Command(Command::SetClick {
-        volume_db,
-        sound,
-        when,
-        commit,
-    }))
+    m.handle(Input::Command(Command::Transport(
+        TransportCommand::SetClick {
+            volume_db,
+            sound,
+            when,
+            commit,
+        },
+    )))
 }
 
 fn shown(m: &Model) -> ClickSettings {
@@ -226,7 +229,7 @@ fn the_engine_gets_a_gain_and_the_sound() {
 #[test]
 fn it_is_taken_while_recording() {
     let mut m = super::tests::playing();
-    m.handle(Input::Command(Command::Record));
+    m.handle(Input::Command(Command::Transport(TransportCommand::Record)));
     assert!(m.play.busy(), "{:?}", m.view().transport.state);
     let effects = set(&mut m, None, None, Some(ClickWhen::RecordingOnly), true);
     assert_eq!(told(&effects).len(), 1);

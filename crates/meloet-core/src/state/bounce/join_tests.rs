@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use meloet_model::{Doc, ImportedAudio, NewAudio};
 use meloet_protocol::{
-    ClipField, Command, ExportFailure, StatusMessage, StepName, TimelineCommand, TrackView,
+    ClipField, Command, ExportFailure, SongCommand, StatusMessage, StepName, TimelineCommand,
+    TrackView, TracksCommand, TransportCommand,
 };
 
 use super::*;
@@ -25,7 +26,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 /// bars 1, 2 and 4. Returns the track and the clips.
 fn model() -> (Model, u32, [u32; 3]) {
     let mut m = ready();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     cmd(
         &mut m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
@@ -259,11 +263,11 @@ fn vocal_clips_are_one_once_the_file_is_written_and_undo_and_redo_go_back_and_fo
 
     let after = doc(&m);
     for _ in 0..2 {
-        let effects = cmd(&mut m, Command::Undo);
+        let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
         assert!(!works(&effects), "the file is not written again");
         same(&doc(&m), &was);
         assert_eq!(m.view().arrange.selected_clips, picked);
-        let effects = cmd(&mut m, Command::Redo);
+        let effects = cmd(&mut m, Command::Song(SongCommand::Redo));
         assert!(!works(&effects));
         same(&doc(&m), &after);
         assert_eq!(m.view().arrange.selected_clips, [b]);
@@ -290,7 +294,7 @@ fn nothing_is_joined_with_one_clip_a_clip_between_keys_among_them_or_while_recor
     }
     assert_eq!(steps(&m), before);
 
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
     let effects = cmd(&mut m, Command::JoinClips { clips: vec![a, b] });
     assert!(asked(&effects).is_none() && !joining(&m));
@@ -300,7 +304,7 @@ fn nothing_is_joined_with_one_clip_a_clip_between_keys_among_them_or_while_recor
         lap: 0,
     };
     m.set_now(100, Some(heard));
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     report(
         &mut m,
         RecordReport::Stopped {
@@ -420,7 +424,7 @@ fn clips_that_changed_meanwhile_keep_the_song_as_it_is_and_the_file_goes() {
     assert_eq!(newest(&m), StepName::DeleteClips);
 
     // The song's tempo is another.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let job = join(&mut m, &[a, b]).job.id;
     cmd(
         &mut m,
@@ -431,14 +435,14 @@ fn clips_that_changed_meanwhile_keep_the_song_as_it_is_and_the_file_goes() {
     assert_eq!(newest(&m), StepName::SetTempo);
 
     // What does not touch the clips does not matter.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let job = join(&mut m, &[a, b]).job.id;
     cmd(
         &mut m,
-        Command::RenameTrack {
+        Command::Tracks(TracksCommand::RenameTrack {
             track: 1,
             name: "ベース".into(),
-        },
+        }),
     );
     let effects = written(&mut m, job, "歌 23.wav", 2);
     assert!(dropped(&effects).is_empty());

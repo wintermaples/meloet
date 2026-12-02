@@ -1,6 +1,8 @@
 use meloet_midi::Button;
 use meloet_model::Gain;
-use meloet_protocol::{Command, MixerCommand, TransportState};
+use meloet_protocol::{
+    Command, MixerCommand, SongCommand, TracksCommand, TransportCommand, TransportState,
+};
 
 use super::Heard;
 use crate::play::mix::tests::three_tracks;
@@ -55,17 +57,33 @@ fn same_as_command(setup: fn(&mut Model), button: Button, command: impl Into<Com
 
 #[test]
 fn transport_buttons_send_the_commands_of_the_keys() {
-    same_as_command(|_| {}, Button::Record, Command::Record);
-    same_as_command(|_| {}, Button::Cycle, Command::ToggleLoop);
-    same_as_command(|_| {}, Button::Middle, Command::ToggleLoop);
+    same_as_command(
+        |_| {},
+        Button::Record,
+        Command::Transport(TransportCommand::Record),
+    );
+    same_as_command(
+        |_| {},
+        Button::Cycle,
+        Command::Transport(TransportCommand::ToggleLoop),
+    );
+    same_as_command(
+        |_| {},
+        Button::Middle,
+        Command::Transport(TransportCommand::ToggleLoop),
+    );
     same_as_command(
         |m| {
-            cmd(m, Command::ToggleLoop);
+            cmd(m, Command::Transport(TransportCommand::ToggleLoop));
         },
         Button::Cycle,
-        Command::ToggleLoop,
+        Command::Transport(TransportCommand::ToggleLoop),
     );
-    same_as_command(|_| {}, Button::Play, Command::PlayStop);
+    same_as_command(
+        |_| {},
+        Button::Play,
+        Command::Transport(TransportCommand::PlayStop),
+    );
 }
 
 #[test]
@@ -79,7 +97,10 @@ fn play_only_starts_and_stop_only_stops() {
     press(m, Button::Stop);
     assert_eq!(state(m), TransportState::Stopped);
 
-    cmd(m, Command::SetCountIn { bars: 0 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     press(m, Button::Record);
     assert_eq!(state(m), TransportState::Recording);
     assert!(press(m, Button::Play).is_empty());
@@ -96,10 +117,16 @@ fn left_and_right_go_a_bar_to_the_heads_of_bars() {
     assert_eq!(position(m), 2 * BAR);
     press(m, Button::Left);
     assert_eq!(position(m), BAR);
-    cmd(m, Command::Locate { tick: BAR + 100 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: BAR + 100 }),
+    );
     press(m, Button::Rewind);
     assert_eq!(position(m), BAR, "inside a bar: to its head");
-    cmd(m, Command::Locate { tick: BAR + 100 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: BAR + 100 }),
+    );
     press(m, Button::Right);
     assert_eq!(position(m), 2 * BAR);
     press(m, Button::Left);
@@ -159,10 +186,10 @@ fn up_and_down_select_the_next_track_and_stop_at_the_ends() {
     three_tracks(m);
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     press(m, Button::Down);
     assert_eq!(selected(m), Some(2));
@@ -205,7 +232,7 @@ fn the_fader_moves_the_selected_track_only_after_it_reached_its_level() {
     fader(m, 1_000_000, 80);
     tick(m, 1_500_000);
     assert_eq!(undo_count(m), 2);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(gain_db(m, 0), want);
 }
 
@@ -215,10 +242,10 @@ fn another_track_selected_waits_for_the_fader_again() {
     three_tracks(m);
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     fader(m, 0, 102);
     fader(m, 10, 60);

@@ -1,7 +1,9 @@
 //! 「キーで弾く」 in the rules: the PC keyboard is a keyboard of the list while it is on.
 
 use meloet_midi::Keyboard;
-use meloet_protocol::{ChooserView, Command, StatusMessage, TYPED_KEYBOARD_ID};
+use meloet_protocol::{
+    ChooserView, Command, KeysCommand, StatusMessage, TYPED_KEYBOARD_ID, TransportCommand,
+};
 
 use super::tests::playing;
 use super::*;
@@ -16,7 +18,7 @@ fn keyboard(n: i32) -> Keyboard {
 }
 
 fn typed(m: &mut Model, on: bool) -> Vec<Effect> {
-    m.handle(Input::Command(Command::TypedKeys { on }))
+    m.handle(Input::Command(Command::Keys(KeysCommand::TypedKeys { on })))
 }
 
 fn typed_id() -> Option<String> {
@@ -67,11 +69,11 @@ fn the_pc_keyboard_is_in_the_list_after_the_keyboards_only_while_on() {
     // A key changes nothing in the rules, and leaves the notice.
     let notice = Some(StatusMessage::NothingToKeep);
     m.notice = notice.clone();
-    let typed_key = Command::TypedKey {
+    let typed_key = Command::Keys(KeysCommand::TypedKey {
         note: 60,
         down: true,
         t_us: 1,
-    };
+    });
     assert_eq!(m.handle(Input::Command(typed_key)), []);
     assert_eq!(m.view().status.message, notice);
     m.notice = None;
@@ -134,7 +136,7 @@ fn the_pc_keyboard_alone_is_a_keyboard_for_the_chooser_and_nothing_is_lost_when_
 #[test]
 fn the_switch_is_taken_while_recording_and_the_recording_line_stays() {
     let mut m = playing();
-    let take = m.handle(Input::Command(Command::Record));
+    let take = m.handle(Input::Command(Command::Transport(TransportCommand::Record)));
     assert!(!take.is_empty());
     let before = m.view().status.message;
     assert!(

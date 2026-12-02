@@ -9,7 +9,7 @@ use std::sync::Arc;
 use meloet_model::{PluginRef, roll};
 use meloet_protocol::{
     Command, EffectRef, EffectsCommand, INSERT_SLOTS, MacroNo, MacroOn, MixerCommand,
-    QuantizeAlign, StatusMessage, StripRef,
+    QuantizeAlign, SongCommand, StatusMessage, StripRef, TracksCommand, TransportCommand,
 };
 
 use super::Play;
@@ -43,8 +43,8 @@ fn only_heard(command: &Command) -> bool {
             | C::Effects(EffectsCommand::SetEqBand { commit: false, .. })
             | C::Effects(EffectsCommand::SetSoundKnob { commit: false, .. })
             | C::Mixer(MixerCommand::SetVoiceStrength { commit: false, .. })
-            | C::SetMonitorEffects { commit: false, .. }
-            | C::SetClick { commit: false, .. }
+            | C::Tracks(TracksCommand::SetMonitorEffects { commit: false, .. })
+            | C::Transport(TransportCommand::SetClick { commit: false, .. })
     )
 }
 
@@ -81,7 +81,10 @@ impl Play {
     pub(crate) fn macro_sees(&self, command: &Command) -> Option<Seen> {
         use Command as C;
         let act = match command {
-            C::Undo | C::Redo | C::HistoryJump { .. } | C::RunMacro { .. } => return None,
+            C::Song(SongCommand::Undo)
+            | C::Song(SongCommand::Redo)
+            | C::Song(SongCommand::HistoryJump { .. })
+            | C::Song(SongCommand::RunMacro { .. }) => return None,
             _ if only_heard(command) => return None,
             C::ShelfConfirm => match (self.shelf.mode, &self.shelf.effect) {
                 (Mode::InsertEffect(strip, slot), Some(chosen)) => {

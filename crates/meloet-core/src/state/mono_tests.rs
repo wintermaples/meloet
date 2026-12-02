@@ -5,6 +5,7 @@ use meloet_analysis::live::Wants;
 
 use super::tests::{HP_NODE, playing};
 use super::*;
+use meloet_protocol::TransportCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -61,7 +62,7 @@ fn a_stream_that_opens_is_told_again_and_meloet_starts_with_it_off() {
 #[test]
 fn it_may_be_turned_while_counting_in_or_recording() {
     let mut m = playing();
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
     assert_eq!(
         cmd(&mut m, Command::SetMonoListen { on: true }),

@@ -26,17 +26,17 @@ fn the_recovery_file_question() {
         json!({"id": 4, "kind": "deleteRecovery", "title": "はじめての曲", "previous": false}),
     );
     both_ways(
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog: 4,
             answer: SongAnswer::Delete,
-        },
+        }),
         json!({"type": "answerSongDialog", "dialog": 4, "answer": "delete"}),
     );
     both_ways(
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog: 4,
             answer: SongAnswer::Keep,
-        },
+        }),
         json!({"type": "answerSongDialog", "dialog": 4, "answer": "keep"}),
     );
 }

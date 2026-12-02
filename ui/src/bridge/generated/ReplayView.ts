@@ -2,7 +2,7 @@
 import type { ReplayNote } from "./ReplayNote";
 
 /**
- * `PianoRollView::replay`: what `Command::ReplayPlayed` would do to the shown take
+ * `PianoRollView::replay`: what `TransportCommand::ReplayPlayed` would do to the shown take
  * (`PianoRollView::take`) now. There only once the playing is over (the song stopped, or
  * the keys went to something else), so it does not move under the eyes.
  */

@@ -19,7 +19,7 @@ use meloet_core::pcm::PcmFile;
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
     AppState, Command, ExportChange, ExportCheck, ExportCommand, ExportRunView, ExportTail,
-    RecordFormat,
+    RecordFormat, SongCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -342,7 +342,7 @@ fn how_fast_a_song_is_exported() {
         }
     }));
     let serial = core.snapshot().state.song.serial;
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     let state = state_when(&core, "the song is open and its audio is read", |s| {
         s.song.serial != serial
             && s.audio_work.jobs.is_empty()

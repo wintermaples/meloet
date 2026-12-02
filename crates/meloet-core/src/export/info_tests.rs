@@ -9,7 +9,7 @@ use meloet_export::info::{PictureKind, PictureProblem, SongInfo};
 use meloet_export::test_help::picture;
 use meloet_protocol::{
     Command, ExportChange, ExportCommand, ExportFormat, ExportLoudness, ExportTail, RecordFormat,
-    StatusMessage,
+    SongCommand, StatusMessage,
 };
 
 use super::fixture::{BAR, Place, RATE, song as fixture_song};
@@ -128,7 +128,7 @@ fn the_title_is_the_songs_name_until_typed_and_goes_with_the_song() {
     assert_eq!(dialog(&m).title, "歌");
     // …and not for another one.
     effects(&mut m, Command::Export(ExportCommand::CloseExport));
-    effects(&mut m, Command::NewSong);
+    effects(&mut m, Command::Song(SongCommand::NewSong));
     let asked = m
         .view()
         .workspace
@@ -137,10 +137,10 @@ fn the_title_is_the_songs_name_until_typed_and_goes_with_the_song() {
         .id;
     effects(
         &mut m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog: asked,
             answer: meloet_protocol::SongAnswer::DontSave,
-        },
+        }),
     );
     effects(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(dialog(&m).title, m.view().song.name);

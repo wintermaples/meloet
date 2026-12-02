@@ -7,7 +7,7 @@ use super::Play;
 use crate::state::Effect;
 
 impl Play {
-    /// `Command::SetOutside`: one step, nothing while counting in or recording.
+    /// `KeysCommand::SetOutside`: one step, nothing while counting in or recording.
     pub fn set_outside(
         &mut self,
         track: u32,
@@ -23,7 +23,7 @@ impl Play {
         }
     }
 
-    /// `Command::PrepareOutsideRecording`: the vocal track that records the device's sound
+    /// `KeysCommand::PrepareOutsideRecording`: the vocal track that records the device's sound
     /// back, with its ● lit. The selection stays, so the keys still play the device. Returns
     /// what the status line says.
     pub fn prepare_outside_recording(

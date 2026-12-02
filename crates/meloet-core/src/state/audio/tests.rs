@@ -11,7 +11,10 @@ use crate::audiofiles::keeper::{Growing, SourceState};
 use crate::peaks::{PeakBuilder, PeaksPlace};
 use crate::state::Input;
 use meloet_protocol::EffectsCommand;
+use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 const BAR: u64 = 4 * Q;
@@ -27,7 +30,10 @@ fn status(m: &Model) -> Option<StatusMessage> {
 /// A model with a stream open at 48 kHz.
 fn model() -> Model {
     let mut m = crate::play::tests::ready().with_cache_dir(Some("/cache/meloet".into()));
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     m
 }
 
@@ -106,7 +112,7 @@ fn clips(m: &Model) -> Vec<(u32, ClipView)> {
 }
 
 fn vocal_track(m: &mut Model) -> u32 {
-    cmd(m, Command::AddVocalTrack);
+    cmd(m, Command::Tracks(TracksCommand::AddVocalTrack));
     m.view().song.tracks.last().unwrap().id
 }
 
@@ -169,7 +175,7 @@ fn one_file_let_go_of_over_a_vocal_track_goes_there_as_one_step() {
     );
     let rows = m.history_rows(steps + 1, steps + 1);
     assert_eq!(rows[0].name, StepName::ImportAudio);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(clips(&m).is_empty());
     assert!(m.view().song.tracks.iter().any(|t| t.id == vocal));
 }
@@ -279,7 +285,7 @@ fn several_files_go_apart_or_in_a_row_as_one_step() {
         })
     ));
     assert!(all.iter().all(|(_, c)| c.audio.as_ref().unwrap().resampled));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((clips(&m).len(), m.view().song.tracks.len()), (0, 2));
 
     // In a row: on the track, one after the other.
@@ -348,7 +354,10 @@ fn files_that_do_not_read_bring_nothing_in() {
 fn the_menu_asks_the_pc_for_files_and_puts_them_at_the_play_line() {
     let mut m = model();
     let vocal = vocal_track(&mut m);
-    cmd(&mut m, Command::Locate { tick: 2 * BAR });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 2 * BAR }),
+    );
     let effects = cmd(&mut m, Command::ImportAudio { track: None });
     assert!(effects.contains(&Effect::PickAudio { many: true }));
     // Put away: nothing.
@@ -378,10 +387,10 @@ fn the_menu_asks_the_pc_for_files_and_puts_them_at_the_play_line() {
     let keys = m.view().song.tracks[0].id;
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: keys,
             from_arm: false,
-        },
+        }),
     );
     cmd(&mut m, Command::ImportAudio { track: None });
     let effects = m.handle(Input::AudioPicked(vec!["/in/c.wav".into()]));
@@ -444,7 +453,10 @@ fn a_clip_is_cut_at_the_play_line_and_its_values_are_steps() {
     );
 
     // S with the clip selected and the line inside it.
-    cmd(&mut m, Command::Locate { tick: BAR });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: BAR }),
+    );
     cmd(&mut m, Command::SplitClips);
     let all = clips(&m);
     assert_eq!(all.len(), 2);
@@ -485,7 +497,10 @@ fn a_clip_is_cut_at_the_play_line_and_its_values_are_steps() {
             mode: SelectMode::Replace,
         },
     );
-    cmd(&mut m, Command::Locate { tick: Q });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: Q }),
+    );
     cmd(&mut m, Command::SplitClips);
     assert_eq!(clips(&m).len(), 3);
 
@@ -692,9 +707,9 @@ fn a_missing_file_is_said_looked_for_and_taken_out() {
     );
     cmd(
         &mut m,
-        Command::RemoveMissing {
+        Command::Tracks(TracksCommand::RemoveMissing {
             missing: MissingRef::Audio { audio },
-        },
+        }),
     );
     assert_eq!(clips(&m).len(), 1);
 
@@ -702,9 +717,9 @@ fn a_missing_file_is_said_looked_for_and_taken_out() {
     states(&mut m, uid, SourceState::Missing);
     cmd(
         &mut m,
-        Command::RemoveMissing {
+        Command::Tracks(TracksCommand::RemoveMissing {
             missing: MissingRef::Audio { audio },
-        },
+        }),
     );
     assert!(clips(&m).is_empty());
     assert_eq!(undo_count(&m), steps + 1);
@@ -712,7 +727,7 @@ fn a_missing_file_is_said_looked_for_and_taken_out() {
         m.history_rows(steps + 1, steps + 1)[0].name,
         StepName::RemoveMissing
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(clips(&m).len(), 1);
 }
 
@@ -759,7 +774,10 @@ fn another_song_is_watched_anew_and_its_missing_files_are_said() {
     let mut effects = Vec::new();
     m.replace_song(song, false, &mut effects);
     // (A command, as opening a song is: what was said before is gone.)
-    let effects = cmd(&mut m, Command::Locate { tick: 0 });
+    let effects = cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 0 }),
+    );
     let serial = (effects.iter())
         .find_map(|e| match e {
             Effect::WatchAudio {
@@ -903,13 +921,13 @@ fn the_rows_of_stretching_and_pitch_are_steps_and_the_tempo_is_found() {
     stretch(&mut m, id, Row::Semitones { semitones: -99.0 });
     assert_eq!(rows(&m).semitones, -12);
     // Each of them comes back with undo.
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(rows(&m).keep_formant);
     assert_eq!((rows(&m).semitones, rows(&m).cents), (2, -50));
 
     // While a recording counts in or runs, nothing changes.
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_ne!(
         m.view().transport.state,
         meloet_protocol::TransportState::Stopped
@@ -1003,20 +1021,20 @@ fn tuning_is_a_step_with_the_songs_scale_of_that_moment() {
     stretch(&mut m, id + 1_000, Row::TuneScale);
     assert_eq!(undo_count(&m), steps + 3);
     // Undo and redo, step by step.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(tune(&m).map(|t| (t.root, t.strength)), Some((9, 100)));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(tune(&m), Some(a_minor));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(tune(&m), None);
-    cmd(&mut m, Command::Redo);
-    cmd(&mut m, Command::Redo);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
+    cmd(&mut m, Command::Song(SongCommand::Redo));
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(tune(&m), Some(d_dorian));
     // To 0 the scale goes with it.
     stretch(&mut m, id, Row::TuneStrength { percent: -3.0 });
     assert_eq!((tune(&m), undo_count(&m)), (None, steps + 4));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // With several clips it does nothing.
     cmd(
@@ -1029,7 +1047,7 @@ fn tuning_is_a_step_with_the_songs_scale_of_that_moment() {
     assert_eq!(tune(&m), Some(d_dorian));
 
     // While a recording counts in or runs, nothing changes.
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_ne!(
         m.view().transport.state,
         meloet_protocol::TransportState::Stopped
@@ -1176,7 +1194,7 @@ fn two_or_more_vocal_clips_change_together_as_one_step() {
     let row = m.history_rows(steps + 1, steps + 1)[0].clone();
     assert_eq!(row.name, StepName::SetClipGain);
     assert_eq!(row.what, meloet_protocol::StepWhat::Clips { count: 2 });
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((gain(&m, a), gain(&m, b)), (0.0, 10.0));
     // The selection is back with the undo.
     assert_eq!(m.view().arrange.selected_clips, [a, b]);
@@ -1196,7 +1214,7 @@ fn two_or_more_vocal_clips_change_together_as_one_step() {
     );
     assert_eq!((gain(&m, a), gain(&m, b)), (-60.0, -60.0));
     assert_eq!(panel(&m).unwrap().gain_db, Some(-60.0));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // A value typed: both get it, as one step; typed again it is no step.
     cmd(
@@ -1310,7 +1328,7 @@ fn audio_the_disk_did_not_give_in_time_is_said_once_until_the_song_stops() {
     // Stopped: nothing to say.
     m.handle(Input::DiskTooSlow);
     assert_ne!(status(&m), Some(StatusMessage::DiskTooSlow));
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(m.view().transport.state != meloet_protocol::TransportState::Stopped);
     m.handle(Input::DiskTooSlow);
     assert_eq!(status(&m), Some(StatusMessage::DiskTooSlow));
@@ -1325,8 +1343,8 @@ fn audio_the_disk_did_not_give_in_time_is_said_once_until_the_song_stops() {
     m.handle(Input::DiskTooSlow);
     assert_ne!(status(&m), Some(StatusMessage::DiskTooSlow));
     // Stopped and played again: said again.
-    cmd(&mut m, Command::PlayStop);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     m.handle(Input::DiskTooSlow);
     assert_eq!(status(&m), Some(StatusMessage::DiskTooSlow));
 }
@@ -1383,7 +1401,7 @@ fn a_copied_section_cuts_an_audio_clip_and_tells_the_engine_its_clips() {
         )),
         "the audio table is the same"
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let back: Vec<ClipView> = clips(&m).into_iter().map(|(_, c)| c).collect();
     assert_eq!(back, [clip]);
 }

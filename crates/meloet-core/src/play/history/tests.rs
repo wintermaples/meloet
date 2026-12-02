@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use meloet_model::effects::EffectKind;
 use meloet_model::{Bus, ClipEdge, InsertId, MarkerId};
 use meloet_protocol::{
-    AutomationCommand, Command, MixerCommand, SendBus, SendBus as ProtocolBus, StripRef,
-    TimelineCommand,
+    AutomationCommand, Command, MixerCommand, SendBus, SendBus as ProtocolBus, SongCommand,
+    StripRef, TimelineCommand,
 };
 
 use super::*;
@@ -735,8 +735,8 @@ fn the_history_section_counts_and_the_rows_say_what_each_step_did() {
     );
 
     // Undo moves 「いまここ」 only: the rows and their numbers stay.
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let undone = m.view().history;
     assert_eq!((undone.total, undone.redo, undone.current), (3, 2, 1));
     assert_eq!(undone.newest, h.newest);
@@ -762,10 +762,10 @@ fn the_history_section_counts_and_the_rows_say_what_each_step_did() {
     let before = m.view();
     cmd(
         &mut m,
-        Command::HistoryJump {
+        Command::Song(SongCommand::HistoryJump {
             index: 1,
             step: new[0].step,
-        },
+        }),
     );
     let jumped = m.view().history;
     assert_eq!((jumped.total, jumped.redo, jumped.current), (2, 1, 1));
@@ -773,10 +773,10 @@ fn the_history_section_counts_and_the_rows_say_what_each_step_did() {
     assert_eq!(m.history_rows(1, 100), new);
     cmd(
         &mut m,
-        Command::HistoryJump {
+        Command::Song(SongCommand::HistoryJump {
             index: 2,
             step: new[1].step,
-        },
+        }),
     );
     assert_eq!(
         (&m.view().song, &m.view().history),

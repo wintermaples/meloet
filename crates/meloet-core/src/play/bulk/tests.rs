@@ -1,4 +1,4 @@
-use meloet_protocol::{Command, IndexRange, StatusMessage, TakeNotes};
+use meloet_protocol::{Command, IndexRange, SongCommand, StatusMessage, TakeNotes};
 
 use crate::play::tests::{cmd, ready, record_once, status};
 use crate::state::Model;
@@ -79,7 +79,7 @@ fn each_tool_is_one_step_keeps_the_selection_and_undoes() {
         assert_ne!(notes(m).notes, before.notes, "{tool:?}");
         // The third note is not picked.
         assert_eq!(notes(m).notes[2], before.notes[2]);
-        cmd(m, Command::Undo);
+        cmd(m, Command::Song(SongCommand::Undo));
         assert_eq!(shown_take(m), take);
         assert_eq!(notes(m).notes, before.notes, "{tool:?}");
         assert_eq!(
@@ -247,7 +247,7 @@ fn each_shaping_is_one_step_keeps_the_selection_and_undoes() {
             "{shape:?}: two notes stay selected"
         );
         assert_ne!(notes(m).notes, before.notes, "{shape:?}");
-        cmd(m, Command::Undo);
+        cmd(m, Command::Song(SongCommand::Undo));
         assert_eq!(shown_take(m), take);
         assert_eq!(notes(m).notes, before.notes, "{shape:?}");
     }

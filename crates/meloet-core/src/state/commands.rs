@@ -1,12 +1,19 @@
 //! Where every intent is done: what comes before any of them, then one arm for each.
 
+use meloet_protocol::KeysCommand;
+
 use super::*;
 
+mod ai;
 mod automation;
 mod effects;
+mod keys;
 mod mixer;
 mod plugins;
+mod song;
 mod timeline;
+mod tracks;
+mod transport;
 
 impl Model {
     /// What every intent does first, whatever it is, in this order.
@@ -19,7 +26,7 @@ impl Model {
             Command::SetViewport { .. }
                 | Command::Audition { .. }
                 | Command::AuditionOff
-                | Command::TypedKey { .. }
+                | Command::Keys(KeysCommand::TypedKey { .. })
         ) {
             self.notice = None;
             self.new_song_unsaid = false;
@@ -44,10 +51,11 @@ impl Model {
             Command::Mixer(c) => self.mixer_command(c, effects),
             Command::Effects(c) => self.effects_command(c, effects),
             Command::Plugins(c) => self.plugins_command(c, effects),
-            Command::KeepPlayed => self.notice = self.play.keep_played(effects),
-            Command::TypedKeys { on } => self.set_typed_keys(on),
-            // Played by the service before it comes here (`service/typed.rs`).
-            Command::TypedKey { .. } => {}
+            Command::Transport(c) => self.transport_command(c, can_play, effects),
+            Command::Keys(c) => self.keys_command(c, effects),
+            Command::Ai(c) => self.ai_command(c, effects),
+            Command::Song(c) => self.song_command(c, effects),
+            Command::Tracks(c) => return self.tracks_command(c, effects),
             Command::SetNoteGlow { on } if on == self.note_glow => {}
             Command::SetNoteGlow { on } => {
                 self.note_glow = on;
@@ -226,49 +234,10 @@ impl Model {
                     }
                 }
             }
-            Command::PlayStop => self.play.play_stop(can_play, effects),
-            Command::Record => {
-                let input = self.open_input();
-                let setup = input.map(|i| (i, self.sound.record_format, self.latency_x_us()));
-                self.notice = self.play.record(can_play, setup, effects);
-            }
-            Command::GoToStart => self.play.go_to_start(effects),
-            Command::Locate { tick } => self.play.locate(tick, effects),
-            Command::SetCountIn { bars } => {
-                if self.play.set_count_in(bars) {
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::ToggleMetronome => {
-                self.play.toggle_metronome(effects);
-                effects.push(Effect::SaveSettings(self.settings()));
-            }
-            Command::ToggleLoop => self.play.toggle_loop(effects),
-            Command::TogglePunch => self.play.toggle_punch(),
-            Command::SetPunchRange { start, end } => self.play.set_punch_range(start, end),
-            Command::SetLoop { from_bar, to_bar } => self.play.set_loop(from_bar, to_bar, effects),
             Command::SelectClip { clip } => {
                 let before = self.play.selected_vocal();
                 self.play.select_clip(clip);
                 self.no_input_if_vocal_selected(before);
-            }
-            Command::SelectTrack { track, from_arm } => {
-                if let Some(n) = self.play.select_track(track, from_arm) {
-                    self.notice = Some(n);
-                }
-                if self.play.selected_vocal().is_some() && !self.has_input() {
-                    self.notice = Some(StatusMessage::NoInput);
-                }
-            }
-            Command::DeleteTrack { track } => {
-                if let Some(n) = self.play.delete_track(track, effects) {
-                    self.notice = Some(n);
-                }
-            }
-            Command::RenameTrack { track, name } => self.play.rename_track(track, &name, effects),
-            Command::MoveTrack { track, to } => self.play.move_track(track, to, effects),
-            Command::SetTrackColor { track, color } => {
-                self.play.set_track_color(track, color, effects);
             }
             Command::ToggleFavorite { instrument } => {
                 let favorite = instruments::builtin_of(instrument);
@@ -308,26 +277,6 @@ impl Model {
                 }
             }
             // Vocal tracks, the input and the latency (`state/vocal.rs`).
-            Command::AddVocalTrack => {
-                let has_input = self.has_input();
-                self.notice = self.play.add_vocal_track(has_input, effects);
-            }
-            Command::SetVocalInput { track, input } => {
-                self.play
-                    .set_vocal_input(track, super::model_vocal_input(input), effects);
-            }
-            Command::ToggleVocalArm { track } => {
-                let has_input = self.has_input();
-                self.notice = self.play.toggle_vocal_arm(track, has_input);
-            }
-            Command::ToggleKeysArm { track } => self.notice = self.play.toggle_keys_arm(track),
-            Command::SetKeysFrom { track, keyboard } => self.play.set_keys_from(track, keyboard),
-            Command::SetMonitorEffects {
-                track,
-                effects,
-                commit,
-            } => self.play.set_monitor_effects(track, effects, commit),
-            Command::ToggleMonitor { track } => self.toggle_monitor(track),
             Command::SettingsSelectInput { input } => self.settings_select_input(input, effects),
             Command::SettingsSetBuffer { frames } => self.settings_set_buffer(frames, effects),
             Command::SettingsSetSampleRate { hz } => self.settings_set_sample_rate(hz, effects),
@@ -433,52 +382,10 @@ impl Model {
                     self.notice = Some(n);
                 }
             }
-            Command::SetOverdub { on } => {
-                if self.play.overdub() != on {
-                    self.play.set_overdub(on);
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::SetAiLink { on } => {
-                if self.ai.set(on) {
-                    effects.push(Effect::SaveSettings(self.settings()));
-                    effects.push(Effect::AiLink(on));
-                }
-            }
-            Command::SetVelocityFixed { on, value } => {
-                let fixed = VelocityFixed {
-                    on,
-                    value: value.clamp(1, 127),
-                };
-                if fixed != self.velocity_fixed {
-                    self.velocity_fixed = fixed;
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::SaveSongAs => self.save_song_as(effects),
-            Command::Quit => self.close_requested(effects),
             Command::DeleteSelected => self.play.delete_selected(effects),
             Command::StepTake { delta } => self.notice = self.play.step_take(delta, effects),
             Command::DeleteTake { clip } => self.play.delete_take(clip, effects),
             Command::DeleteOtherTakes { clip } => self.play.delete_other_takes(clip, effects),
-            Command::HistoryJump { index, step } => {
-                self.commit_knobs(effects);
-                self.notice = self.play.history_jump(index, step, effects);
-            }
-            Command::Undo => {
-                self.commit_knobs(effects);
-                self.notice = self.play.undo(effects);
-            }
-            Command::Redo => {
-                self.commit_knobs(effects);
-                self.notice = self.play.redo(effects);
-            }
-            Command::NewSong => self.new_song(effects),
-            Command::OpenSong => self.open_song(effects),
-            Command::SaveSong => self.save_song(effects),
-            Command::AnswerSongDialog { dialog, answer } => {
-                self.answer_song_dialog(dialog, answer, effects);
-            }
             Command::SelectNotes { take, notes, mode } => {
                 self.play.select_notes(take, notes, mode);
             }
@@ -643,8 +550,6 @@ impl Model {
                     range,
                 });
             }
-            Command::DiscardRecovered => self.discard_recovered(effects),
-            Command::ShowRecoveryFile => self.show_recovery_file(effects),
             Command::ShelfSelectSound { sound } => match sound {
                 Some(SoundRef::Builtin { instrument }) => {
                     let instrument = Some(instrument);
@@ -750,39 +655,6 @@ impl Model {
                     self.drop_cancelled = true;
                 }
             }
-            Command::RemoveMissing { missing } => {
-                // Only what a notice names: what this PC has is taken out in the usual ways.
-                let doc = &self.play.song().doc;
-                let notices = added::missing(doc, &self.library_view(), self.plugins.home());
-                let named = notices.iter().any(|notice| match (notice, &missing) {
-                    (MissingView::Sf2 { file, .. }, MissingRef::Sf2 { file: f }) => file == f,
-                    (MissingView::Plugin { key, .. }, MissingRef::Plugin { key: k }) => key == k,
-                    (MissingView::Sfz { file, .. }, MissingRef::Sfz { file: f }) => file == f,
-                    _ => false,
-                });
-                let missing = match &missing {
-                    MissingRef::Sf2 { file } => Missing::Sf2(file),
-                    MissingRef::Sfz { file } => Missing::Sfz(file),
-                    MissingRef::Plugin { key } => Missing::Plugin(key),
-                    MissingRef::Audio { audio } => {
-                        self.remove_missing_audio(*audio, effects);
-                        return None;
-                    }
-                };
-                if named {
-                    self.play.remove_missing(missing, effects);
-                }
-            }
-            Command::SetClick {
-                volume_db,
-                sound,
-                when,
-                commit,
-            } => {
-                if self.play.set_click(volume_db, sound, when, commit, effects) {
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
             Command::ScaleVelocity {
                 take,
                 notes,
@@ -826,13 +698,6 @@ impl Model {
             Command::AddNotesAt { take, notes } => {
                 self.notice = self.play.add_notes_at(take, &notes, effects);
             }
-            Command::DuplicateTrack { track } => {
-                if let Some(n) = self.play.duplicate_track(track, effects) {
-                    self.notice = Some(n);
-                }
-            }
-            Command::OpenRecent { id } => self.open_recent(id, effects),
-            Command::ClearRecent => self.clear_recent(effects),
             Command::NormalizeClips { clips } => self.ask_clip_work(&clips, false, effects),
             Command::ReverseClips { clips } => self.ask_clip_work(&clips, true, effects),
             Command::OpenUserGuide => {
@@ -845,8 +710,6 @@ impl Model {
             Command::SetCheckUpdates { on } => self.set_check_updates(on, effects),
             Command::OpenReleasePage => self.open_release_page(effects),
             Command::DismissNewVersion => self.dismiss_new_version(),
-
-            Command::SetArp { track, arp } => self.play.set_arp(track, arp, effects),
 
             Command::SetSpectrum { on } if on == self.spectrum => {}
             Command::SetSpectrum { on } => {
@@ -907,31 +770,8 @@ impl Model {
             }
             Command::SetStepInput { on } => self.play.set_step_input(on),
             Command::StepPlayLine { forward } => self.play.step_play_line(forward, effects),
-            Command::LearnKnob { target } => self.learn_knob(target, effects),
-            Command::CancelKnobLearn => self.cancel_knob_learn(),
-            Command::RemoveKnobTie { channel, cc } => {
-                self.play.remove_knob_tie(channel, cc, effects);
-            }
-            Command::GroupTracks { tracks } => self.play.group_tracks(&tracks, effects),
-            Command::UngroupFolder { folder } => self.play.ungroup_folder(folder, effects),
-            Command::PlaceTrack { track, to, folder } => {
-                self.play.place_track(track, to, folder, effects);
-            }
-            Command::RenameFolder { folder, name } => {
-                self.play.rename_folder(folder, &name, effects);
-            }
-            Command::FoldFolder { folder, folded } => self.play.fold_folder(folder, folded),
-            Command::ToggleFolderMute { folder } => self.play.toggle_folder_mute(folder, effects),
-            Command::ToggleFolderSolo { folder } => self.play.toggle_folder_solo(folder),
             Command::ExportSettings => self.export_settings(effects),
             Command::ImportSettings => self.import_settings(effects),
-            Command::ImportMidi => self.import_midi(effects),
-            Command::AnswerMidiImport { ask, take_timeline } => {
-                self.answer_midi_import(ask, take_timeline, effects);
-            }
-            Command::CancelMidiImport => {
-                self.cancel_midi_import();
-            }
             Command::SetBandSizes { sizes } => {
                 let mut changed = false;
                 for size in sizes {
@@ -985,28 +825,6 @@ impl Model {
                 self.play.align_voice_blobs(clip, take, &blobs, effects)
             }
             Command::SetVoiceLead { track } => self.play.set_voice_lead(track),
-            Command::HearProposal { proposal, parts } => {
-                self.play.hear_proposal(proposal, &parts);
-            }
-            Command::HearProposalSong => self.play.hear_proposal_song(),
-            Command::EndHearProposal => {
-                self.play.end_hear_proposal();
-            }
-            Command::AcceptProposal { proposal, parts } => {
-                // The one place where parts of an AI's proposal become a step (made as the
-                // AI link's, inside). What comes back names the proposal, the parts and the
-                // song before the step.
-                let _taken = self.play.accept_proposal(proposal, &parts, effects);
-            }
-            Command::DropProposals { proposal } => self.play.drop_proposals(proposal),
-            Command::SetReplay { on } => {
-                if self.play.replay() != on && self.play.set_replay(on) {
-                    effects.push(Effect::SaveSettings(self.settings()));
-                }
-            }
-            Command::ReplayPlayed => self.notice = self.play.replay_played(effects),
-            Command::SetFrozen { track, on } => self.set_frozen(track, on, effects),
-            Command::EndStandIn { track } => self.play.end_stand_in(track),
             Command::AddMaterialFolder => self.add_material_folder(effects),
             Command::RemoveMaterialFolder { folder } => {
                 self.remove_material_folder(folder, effects);
@@ -1059,15 +877,6 @@ impl Model {
             Command::CancelRemoveAddedFile => {
                 self.cancel_remove_added();
             }
-            Command::KeepTemplate { from, name } => {
-                self.say(|p| p.keep_template(from, &name, effects));
-            }
-            Command::AddTrackFromTemplate { id } => self.say(|p| p.add_track_from(id, effects)),
-            Command::PutEffectChain { id, strip } => {
-                self.say(|p| p.put_effect_chain(id, strip, effects));
-            }
-            Command::NewSongFromTemplate { id } => self.new_song_from(id, effects),
-            Command::DeleteTemplate { id } => self.play.delete_template(id, effects),
             Command::CompareTake { clip, number } => {
                 self.play.compare_take(clip, number);
             }
@@ -1086,9 +895,6 @@ impl Model {
             Command::ExtractGroove { clip } => self.play.extract_groove(clip, effects),
             Command::DeleteGroove { id } => self.play.delete_groove(id, effects),
             Command::SetGrooveParent { track } => self.play.set_groove_parent(track, effects),
-            Command::OpenAiRecord => self.open_ai_record(),
-            Command::CloseAiRecord => self.close_ai_record(),
-            Command::SetAiNoteOnExport { on } => self.set_ai_note_on_export(on),
             Command::SetSingGuide { guide } => self.play.set_sing_guide(guide),
             Command::OpenRetakeList { track } => self.play.open_retake_list(track),
             Command::CloseRetakeList => self.play.close_retake_list(),
@@ -1096,11 +902,6 @@ impl Model {
                 self.retake_line(line, record, can_play, effects)
             }
             Command::SetKeepHabit { keep } => self.play.set_keep_habit(keep),
-            Command::KeepMacro { steps, name } => {
-                self.notice = self.play.keep_macro(&steps, &name, effects);
-            }
-            Command::RunMacro { name } => self.run_macro(&name, effects),
-            Command::DeleteMacro { name } => self.delete_macro(&name, effects),
             Command::OpenTakeTable { clip } => self.play.open_take_table(clip),
             Command::CloseTakeTable => {
                 self.play.close_take_table(effects);
@@ -1115,19 +916,6 @@ impl Model {
             Command::SetEarSpeed { percent } => self.set_ear_speed(percent),
             Command::SetEarFocus { focus } => self.set_ear_focus(focus),
             Command::PlayEarCopy { on } => self.play_ear_copy(on, can_play),
-            Command::SetOutside {
-                track,
-                channel,
-                early_ms,
-            } => self.play.set_outside(track, channel, early_ms, effects),
-            Command::SetMidiClock { port } => self.set_midi_clock(port, effects),
-            Command::PrepareOutsideRecording { track } => {
-                if let Some(said) = self.play.prepare_outside_recording(track, effects) {
-                    self.notice = Some(said);
-                }
-            }
-            Command::PointForAi { note } => self.point_for_ai(&note),
-            Command::ClearAiPoint => self.clear_ai_point(),
         }
         None
     }

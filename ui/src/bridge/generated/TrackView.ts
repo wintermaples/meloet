@@ -100,11 +100,11 @@ lanes: Array<LaneView>,
  */
 clips: Array<ClipView>, 
 /**
- * 「アルペジオ」 (`Command::SetArp`). Off for a vocal track.
+ * 「アルペジオ」 (`KeysCommand::SetArp`). Off for a vocal track.
  */
 arp: Arp, 
 /**
- * 「効果 ▾」 of a vocal track as the song keeps it (`Command::SetMonitorEffects`; the
+ * 「効果 ▾」 of a vocal track as the song keeps it (`TracksCommand::SetMonitorEffects`; the
  * values of a drag are not in here). `None` for a keys track.
  */
 monitorEffects: MonitorEffects | null, 

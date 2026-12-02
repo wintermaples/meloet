@@ -1,4 +1,4 @@
-//! 「フリーズ」, the ❄ of a keys track (`Command::SetFrozen`, `EndStandIn`;
+//! 「フリーズ」, the ❄ of a keys track (`TracksCommand::SetFrozen`, `EndStandIn`;
 //! `TrackView::freeze`). A frozen track sounds from its baked sound (what it gave through
 //! its instrument and its inserts) with its plugins stopped; the fader, the pan, the sends
 //! and the output stay live. The same baked sound stands in by itself for a track that is
@@ -20,7 +20,7 @@ pub enum FreezeState {
     /// Frozen: the baked sound is what sounds, and its plugins are stopped.
     Frozen,
     /// Not frozen: the baked sound stands in by itself, the plugins stay
-    /// (`FreezeView::stand_in` says why). `Command::EndStandIn` brings them back.
+    /// (`FreezeView::stand_in` says why). `TracksCommand::EndStandIn` brings them back.
     StandIn,
 }
 
@@ -75,7 +75,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StatusMessage, StepName, TrackRef};
+    use crate::{Command, StatusMessage, StepName, TrackRef, TracksCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -88,11 +88,11 @@ mod tests {
     #[test]
     fn the_commands_the_view_and_the_messages() {
         both_ways(
-            Command::SetFrozen { track: 3, on: true },
+            Command::Tracks(TracksCommand::SetFrozen { track: 3, on: true }),
             json!({"type": "setFrozen", "track": 3, "on": true}),
         );
         both_ways(
-            Command::EndStandIn { track: 3 },
+            Command::Tracks(TracksCommand::EndStandIn { track: 3 }),
             json!({"type": "endStandIn", "track": 3}),
         );
         both_ways(

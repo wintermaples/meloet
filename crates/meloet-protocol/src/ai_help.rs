@@ -9,9 +9,9 @@
 //!   one of the `MADE_*`); the piano roll draws a small mark on the notes that are not
 //!   `MADE_PERSON` while 「ピアノロールに印を出す」 is on (kept by the screen).
 //! - `AppState::ai_help.record` is the record counted, while its box is open
-//!   (`Command::OpenAiRecord`, `CloseAiRecord`); `text` is the note on the use of AI.
+//!   (`AiCommand::OpenAiRecord`, `CloseAiRecord`); `text` is the note on the use of AI.
 //! - `AppState::ai_help.note_on_export`: 「AI の使い方の申告も書く」 of the export dialog
-//!   (`Command::SetAiNoteOnExport`). While on, every export of the dialog that ends well
+//!   (`AiCommand::SetAiNoteOnExport`). While on, every export of the dialog that ends well
 //!   also writes `text` as a file beside what it wrote: 「曲名（AI の使い方）.txt」 beside
 //!   one file, 「AI の使い方.txt」 in the folder of several. Kept while meloet runs.
 //!
@@ -128,7 +128,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Command;
+    use crate::{AiCommand, Command};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -140,10 +140,16 @@ mod tests {
 
     #[test]
     fn the_shapes() {
-        both_ways(Command::OpenAiRecord, json!({"type": "openAiRecord"}));
-        both_ways(Command::CloseAiRecord, json!({"type": "closeAiRecord"}));
         both_ways(
-            Command::SetAiNoteOnExport { on: true },
+            Command::Ai(AiCommand::OpenAiRecord),
+            json!({"type": "openAiRecord"}),
+        );
+        both_ways(
+            Command::Ai(AiCommand::CloseAiRecord),
+            json!({"type": "closeAiRecord"}),
+        );
+        both_ways(
+            Command::Ai(AiCommand::SetAiNoteOnExport { on: true }),
             json!({"type": "setAiNoteOnExport", "on": true}),
         );
         let counts = AiCounts {

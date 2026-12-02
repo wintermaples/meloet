@@ -20,7 +20,10 @@ use crate::play::{AUDITION_SEAT, RecordReport};
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::MixerCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
@@ -202,13 +205,13 @@ fn a_plugin_is_read_before_it_is_tried_and_enter_makes_its_track() {
     assert_eq!(track_names(&m), ["ピアノ", "Surge XT", "Surge XT 2"]);
 
     // Undo takes the track and its plugin away; redo loads it again as the song has it.
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(matches!(
         &ops(&effects)[..],
         [EngineOp::ClearSeat { .. }, ..]
     ));
     assert_eq!(m.plugin_tickets().len(), 1);
-    let again = one_load(&cmd(&mut m, Command::Redo));
+    let again = one_load(&cmd(&mut m, Command::Song(SongCommand::Redo)));
     assert_eq!(plugin_state(&m, 2), Some(PluginState::Loading));
     loaded(&mut m, again);
     assert_eq!(plugin_state(&m, 2), Some(PluginState::Ready));
@@ -309,7 +312,7 @@ fn a_track_gets_a_plugin_in_place_of_its_sound_and_cancel_gives_it_back() {
     );
     assert_eq!(m.view().song.undo_count, 1);
     // Undo: the piano is back and the plugin is handed back by the engine.
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(matches!(
         &ops(&effects)[..],
         [
@@ -393,11 +396,14 @@ fn a_plugin_effect_goes_into_a_slot_is_loaded_and_comes_out_again() {
     assert_eq!(ops(&effects), std::slice::from_ref(&emptied));
     assert!(m.plugin_tickets().is_empty());
     // Undo loads it again; undo of the fader and of the insert takes it out again.
-    let again = one_load(&cmd(&mut m, Command::Undo));
+    let again = one_load(&cmd(&mut m, Command::Song(SongCommand::Undo)));
     assert_ne!(again, ticket);
     loaded(&mut m, again);
-    cmd(&mut m, Command::Undo);
-    assert_eq!(ops(&cmd(&mut m, Command::Undo)), [emptied]);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    assert_eq!(
+        ops(&cmd(&mut m, Command::Song(SongCommand::Undo))),
+        [emptied]
+    );
 
     // A plugin can go onto a return and the master too.
     for strip in [StripRef::Master, StripRef::Return { bus: SendBus::B }] {
@@ -557,11 +563,11 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
             order: vec![zam()],
         })
     );
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert!(loads(&effects).is_empty());
     assert!(m.plugin_tickets().contains(&(place(0), ticket)));
     assert_eq!(selected_plugin(m).slot, comp);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
 
     // Opening the mixer names it; once it has stopped, it is named as stopped, and
     // 「とばす」 does nothing for it.
@@ -662,7 +668,7 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     );
 
     // Undo: the plugin is loaded again with the state the song has, passed by as it was.
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     let again = one_load(&effects);
     assert!(ops(&effects).contains(&EngineOp::Bypass {
         strip: strip_seat,
@@ -691,7 +697,7 @@ fn a_plugin_is_selected_passed_by_moved_and_replaced_as_an_effect_of_meloet_is()
     let on_return = one_load(&cmd(m, Command::ShelfConfirm));
     loaded(m, on_return);
     assert_eq!(m.view().song.returns[0].inserts(), [None; 4]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(
         m.view().song.returns[0].inserts()[0],
         Some(EffectKind::Reverb)
@@ -722,8 +728,11 @@ fn a_plugin_that_stops_does_not_stop_the_recording() {
         .is_empty()
     );
 
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
     event(&mut m, on(60), 10, 0.0, 0);
     let effects = m.handle(Input::PluginStopped { ticket });
@@ -750,7 +759,7 @@ fn a_plugin_that_stops_does_not_stop_the_recording() {
         lap: 0,
     };
     m.set_now(100, Some(heard));
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     report(
         &mut m,
         RecordReport::Stopped {
@@ -827,7 +836,7 @@ fn a_plugin_that_stops_does_not_stop_the_recording() {
         .is_empty()
     );
     // Undo brings the plugin back, loaded anew.
-    let again = one_load(&cmd(&mut m, Command::Undo));
+    let again = one_load(&cmd(&mut m, Command::Song(SongCommand::Undo)));
     assert_ne!(again, ticket);
     assert_eq!(m.view().song.undo_count, 2);
 }
@@ -926,7 +935,7 @@ fn song_with_missing() -> Song {
 }
 
 fn opened(m: &mut Model, song: Song) -> Vec<Effect> {
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -1106,7 +1115,8 @@ fn an_opened_song_says_which_sf2_file_is_not_found_and_it_can_be_taken_out() {
     );
     assert_eq!(m.view().shelf.available.len(), 31);
 
-    let remove = |m: &mut Model, missing| cmd(m, Command::RemoveMissing { missing });
+    let remove =
+        |m: &mut Model, missing| cmd(m, Command::Tracks(TracksCommand::RemoveMissing { missing }));
     let file = MissingRef::Sf2 { file: TINY.into() };
     let effects = remove(&mut m, file.clone());
     assert!(matches!(
@@ -1134,8 +1144,8 @@ fn an_opened_song_says_which_sf2_file_is_not_found_and_it_can_be_taken_out() {
     assert_eq!(view.song.tracks[1].slots[0], None);
     assert!(matches!(view.song.tracks[1].sound, SoundView::Plugin(_)));
     assert_eq!((view.song.undo_count, view.shelf.missing.len()), (2, 1));
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().shelf.missing.len(), 3);
     assert_eq!(m.play().song().doc, {
         let mut doc = song_with_missing().doc;
@@ -1452,7 +1462,7 @@ fn stars_and_the_format_of_a_row_are_settings() {
 #[test]
 fn what_changes_while_a_save_goes_on_is_not_saved() {
     let (mut m, ticket, _) = with_surge();
-    let effects = cmd(&mut m, Command::SaveSong);
+    let effects = cmd(&mut m, Command::Song(SongCommand::SaveSong));
     assert!(matches!(&effects[..], [Effect::SaveSong { .. }]));
     assert_eq!(m.plugin_tickets().len(), 1);
     assert_eq!(m.plugin_tickets()[0].1, ticket);
@@ -1467,7 +1477,7 @@ fn what_changes_while_a_save_goes_on_is_not_saved() {
     });
     assert_eq!(m.view().song.file, SongFile::Changed);
     assert!(m.recovery_waiting());
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.file, SongFile::Saved);
 }
 

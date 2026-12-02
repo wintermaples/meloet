@@ -1,5 +1,6 @@
 use meloet_protocol::{
-    Command, IndexRange, StepName, StepWhat, TakeCompareView, TakeNotes, TakePairView,
+    Command, IndexRange, SongCommand, StepName, StepWhat, TakeCompareView, TakeNotes, TakePairView,
+    TransportCommand,
 };
 
 use crate::play::tests::{cmd, ready, record_once};
@@ -37,7 +38,10 @@ fn three_takes() -> Model {
         phrase(Some(Q + 200.0), 65),
         phrase(None, 64),
     ] {
-        cmd(&mut m, Command::Locate { tick: 0 });
+        cmd(
+            &mut m,
+            Command::Transport(TransportCommand::Locate { tick: 0 }),
+        );
         record_once(&mut m, &notes, 3.0 * Q);
     }
     let c = clip(&m);
@@ -187,10 +191,10 @@ fn taking_is_one_step_with_a_new_take_in_place() {
     );
     assert_eq!(m.view().song.undo_count, steps + 1);
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clip(m), c);
     assert_eq!(compare(m).unwrap().only_theirs, [1]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(clip(m).take_id, after.take_id);
 }
 
@@ -255,7 +259,7 @@ fn the_middle_is_one_step_and_a_new_take_at_the_end() {
     assert_eq!(row.name, StepName::MedianTake);
     assert_eq!(row.what, StepWhat::Take { number: 4 });
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clip(m), c);
 
     // An old take, a number the clip does not have, and one take only.
@@ -291,17 +295,17 @@ fn the_compare_ends_when_its_take_is_shown_or_gone() {
     assert_eq!(compare(m).unwrap().number, 1);
     cmd(m, Command::DeleteOtherTakes { clip: c.id });
     assert_eq!(compare(m), None);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(compare(m).unwrap().number, 1);
     // Another song: its ids are its own.
-    cmd(m, Command::NewSong);
+    cmd(m, Command::Song(SongCommand::NewSong));
     let dialog = m.view().workspace.song_dialog.unwrap().id;
     cmd(
         m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog,
             answer: meloet_protocol::SongAnswer::DontSave,
-        },
+        }),
     );
     assert_eq!(m.view().song.tracks[0].clips.len(), 0);
     assert_eq!(compare(m), None);

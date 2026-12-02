@@ -25,7 +25,7 @@ use meloet_ai::{AiLink, CoreLink};
 use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
 use meloet_plugin::surge::presets::{self, Roots};
-use meloet_protocol::Command;
+use meloet_protocol::{AiCommand, Command, SongCommand};
 use serde_json::{Value, json};
 
 fn waiting<T>(what: &str, most: Duration, mut look: impl FnMut() -> Option<T>) -> T {
@@ -123,7 +123,7 @@ fn live_core(name: &str) -> (Running, Client, String, String) {
     );
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
-    core.send(Command::SetAiLink { on: true });
+    core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("the socket", || socket.exists());
     let r = Running { core, socket };
     let mut c = Client::start(&r.socket);
@@ -270,7 +270,7 @@ fn requirement_1_factory_patches_listed_loaded_saved_and_kept() {
         patiently("the old patch back", || {
             (patch_now(&mut c, &at).0 == old).then_some(())
         });
-        r.core.send(Command::Redo);
+        r.core.send(Command::Song(SongCommand::Redo));
         patiently("the new patch again", || {
             (patch_now(&mut c, &at).0 == "Sinlead").then_some(())
         });

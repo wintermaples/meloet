@@ -7,6 +7,7 @@ use meloet_protocol::{AppState, StatusMessage};
 
 use super::*;
 use crate::settings::temp_dir;
+use meloet_protocol::SongCommand;
 
 fn wait(core: &Core, what: &str, done: impl Fn(&AppState) -> bool) -> AppState {
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -64,7 +65,7 @@ fn a_track_turned_into_audio_goes_into_the_song_and_a_cancel_leaves_no_file() {
     );
 
     // Undo leaves the file in the work place, as a recording's.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     wait(&core, "undone", |s| s.song.tracks.len() == 1);
     assert_eq!(files(&work), std::slice::from_ref(&file));
 

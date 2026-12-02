@@ -11,7 +11,10 @@ use meloet_protocol::{
 use super::*;
 use crate::settings::MeasuredLatency;
 use crate::vocalrec::Marks;
+use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 const OUT: &str = "card:out";
 const OUT_NODE: &str = "alsa_output.card";
@@ -71,7 +74,7 @@ fn running(inputs: Vec<Endpoint>) -> Model {
 /// With a vocal track added (track 2, id 4... whatever id it got) and the input open.
 fn with_vocal(channels: u8) -> (Model, u32) {
     let mut m = running(vec![mic(channels)]);
-    let effects = cmd(&mut m, Command::AddVocalTrack);
+    let effects = cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     assert!(
         effects.contains(&Effect::OpenInput {
             node_name: MIC_NODE.into(),
@@ -113,7 +116,7 @@ fn a_vocal_track_is_added_selected_and_armed_and_the_keys_stay_where_they_were()
     assert_eq!(m.view().inputs.chosen.as_deref(), Some(MIC));
     let undo = m.view().song.undo_count;
 
-    let effects = cmd(&mut m, Command::AddVocalTrack);
+    let effects = cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let view = m.view();
     assert_eq!(view.song.tracks.len(), 2);
     let track = &view.song.tracks[1];
@@ -166,17 +169,17 @@ fn a_vocal_track_is_added_selected_and_armed_and_the_keys_stay_where_they_were()
     assert!(m.view().inputs.open);
 
     // A second one: 「歌 2」.
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     assert_eq!(m.view().song.tracks[2].name, "歌 2");
     assert_eq!(m.view().song.keys_target, Some(1));
 
     // Selecting the piano again closes nothing: both vocal tracks keep their ●.
     let effects = cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     assert!(!effects.contains(&Effect::CloseInput));
     assert_eq!(m.play.song().session.last_keys, None);
@@ -187,13 +190,16 @@ fn the_input_is_open_only_while_a_vocal_track_is_selected_or_armed() {
     let (mut m, id) = with_vocal(2);
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     assert!(m.view().inputs.open, "its ● is still on");
-    let effects = cmd(&mut m, Command::ToggleVocalArm { track: id });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleVocalArm { track: id }),
+    );
     assert!(effects.contains(&Effect::CloseInput), "{effects:?}");
     assert!(!m.view().inputs.open);
     assert!(matches!(
@@ -204,10 +210,10 @@ fn the_input_is_open_only_while_a_vocal_track_is_selected_or_armed() {
     // Selecting it turns the ● on again (spec 3, 24-C) and opens the input.
     let effects = cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: id,
             from_arm: false,
-        },
+        }),
     );
     assert!(matches!(
         vocal(&m, id),
@@ -222,7 +228,13 @@ fn the_input_is_open_only_while_a_vocal_track_is_selected_or_armed() {
     assert_eq!(m.play.song().session.last_keys, Some(TrackId(1)));
 
     // A keys track's ● is not a vocal one's.
-    assert!(cmd(&mut m, Command::ToggleVocalArm { track: 1 }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Tracks(TracksCommand::ToggleVocalArm { track: 1 })
+        )
+        .is_empty()
+    );
 
     // The output goes away: the input goes with it, and comes back with it.
     let effects = m.handle(devices(vec![mic(2)]));
@@ -243,7 +255,7 @@ fn no_input_is_said_and_shown() {
     let unplugged = endpoint(MIC, MIC_NODE, Availability::No, Some(2));
     let mut m = running(vec![unplugged]);
     assert_eq!(m.view().inputs.chosen, None);
-    let effects = cmd(&mut m, Command::AddVocalTrack);
+    let effects = cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     assert_eq!(status(&m), Some(StatusMessage::NoInput));
     assert!(
         !effects
@@ -260,7 +272,7 @@ fn no_input_is_said_and_shown() {
         }
     ));
     // R: the piano is recorded, and the line says why the voice is not.
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(
         !effects
             .iter()
@@ -282,10 +294,10 @@ fn no_input_is_said_and_shown() {
     let (mut m, id) = with_vocal(1);
     cmd(
         &mut m,
-        Command::SetVocalInput {
+        Command::Tracks(TracksCommand::SetVocalInput {
             track: id,
             input: meloet_protocol::VocalInput::Stereo12,
-        },
+        }),
     );
     assert!(matches!(
         vocal(&m, id),
@@ -331,7 +343,10 @@ fn the_monitor_is_heard_only_with_the_arm_on_and_says_how_late_it_is_once() {
         round_us: 8_000,
         monitor_us: 13_300,
     })));
-    let effects = cmd(&mut m, Command::ToggleMonitor { track: id });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: id }),
+    );
     assert_eq!(
         status(&m),
         Some(StatusMessage::MonitorFirstOn {
@@ -347,24 +362,45 @@ fn the_monitor_is_heard_only_with_the_arm_on_and_says_how_late_it_is_once() {
     assert_eq!(m.view().song.undo_count, 1, "no step");
 
     // The ● off: silent, with the monitor still on.
-    let effects = cmd(&mut m, Command::ToggleVocalArm { track: id });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleVocalArm { track: id }),
+    );
     assert!(matches!(&voices(&effects)[..], [(_, Some(v))] if !v.on));
-    let effects = cmd(&mut m, Command::ToggleVocalArm { track: id });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleVocalArm { track: id }),
+    );
     assert!(matches!(&voices(&effects)[..], [(_, Some(v))] if v.on));
 
     // Off and on again: nothing is said the second time.
-    cmd(&mut m, Command::ToggleMonitor { track: id });
-    cmd(&mut m, Command::ToggleMonitor { track: id });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: id }),
+    );
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: id }),
+    );
     assert!(!matches!(
         status(&m),
         Some(StatusMessage::MonitorFirstOn { .. })
     ));
-    assert!(cmd(&mut m, Command::ToggleMonitor { track: 1 }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Tracks(TracksCommand::ToggleMonitor { track: 1 })
+        )
+        .is_empty()
+    );
 
     // The track goes: its seat is emptied, which takes the voice with it.
     let at = (m.view().song.tracks.iter()).position(|t| t.id == id);
     let seat = at.and_then(|at| m.track_seats()[at]).expect("a seat");
-    let effects = cmd(&mut m, Command::DeleteTrack { track: id });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: id }),
+    );
     let cleared = Effect::Engine(EngineOp::ClearSeat { seat });
     assert!(effects.contains(&cleared), "{effects:?}");
     assert!(
@@ -404,10 +440,10 @@ fn the_piano_roll_opens_on_a_vocal_track_and_the_mic_can_be_too_loud() {
     assert_eq!(status(&m), Some(StatusMessage::MicTooLoud));
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     cmd(
         &mut m,
@@ -430,7 +466,7 @@ fn started(m: &mut Model, from: u64) {
 /// Starts a recording from the head at 96 (a bar is 2.5 s, 120000 frames): the files are
 /// there, and the song rolls 12000 frames (less a quarter) into them.
 fn record_vocals(m: &mut Model) -> Vec<Effect> {
-    let effects = cmd(m, Command::Record);
+    let effects = cmd(m, Command::Transport(TransportCommand::Record));
     let names = (effects.iter())
         .find_map(|e| match e {
             Effect::StartVocalRecording { files, .. } => {
@@ -545,7 +581,7 @@ fn the_keys_and_the_voice_are_recorded_together_as_one_step() {
         lap: 0,
         routes: 1,
     }));
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     let effects = m.handle(Input::Record(RecordReport::Stopped {
         t_us: 12,
         tick: 4.0 * Q as f64,
@@ -602,28 +638,34 @@ fn the_keys_and_the_voice_are_recorded_together_as_one_step() {
     );
 
     // Undo takes both away, redo brings both back.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let doc = &m.play.song().doc;
     assert!(doc.audio.is_empty());
     assert!(doc.tracks.iter().all(|t| t.clips.is_empty()));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(m.play.song().doc.audio.len(), 1);
 }
 
 #[test]
 fn only_the_voice_is_recorded_when_there_is_no_keys_track_and_a_loop_makes_takes() {
     let (mut m, id) = with_vocal(2);
-    cmd(&mut m, Command::DeleteTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
     assert_eq!(m.view().song.keys_target, None);
     assert!(m.view().transport.can_record);
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 1,
-        },
+        }),
     );
-    cmd(&mut m, Command::ToggleMonitor { track: id });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: id }),
+    );
 
     record_vocals(&mut m);
     assert_eq!(m.view().transport.recording, None);
@@ -647,7 +689,7 @@ fn only_the_voice_is_recorded_when_there_is_no_keys_track_and_a_loop_makes_takes
     // The wave of the lap going on: from the loop's start, with the file's frame there.
     let rec = m.view().transport.recording_vocals[0].clone();
     assert_eq!((rec.from, rec.first_frame), (0, Some(252_000)));
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     m.handle(Input::Record(RecordReport::Stopped {
         t_us: 1,
         tick: 2.0 * Q as f64,
@@ -686,8 +728,11 @@ fn only_the_voice_is_recorded_when_there_is_no_keys_track_and_a_loop_makes_takes
 #[test]
 fn a_recording_stopped_before_it_rolls_leaves_no_file() {
     let (mut m, _) = with_vocal(2);
-    cmd(&mut m, Command::SetCountIn { bars: 1 });
-    let effects = cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+    );
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     let Some(Effect::StartVocalRecording { files, .. }) = effects
         .iter()
         .find(|e| matches!(e, Effect::StartVocalRecording { .. }))
@@ -723,7 +768,7 @@ fn a_recording_stopped_before_it_rolls_leaves_no_file() {
             ..Marks::default()
         }
     );
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     let effects = m.handle(Input::Record(RecordReport::Stopped {
         t_us: 1,
         tick: -900.0,
@@ -740,8 +785,11 @@ fn a_recording_stopped_before_it_rolls_leaves_no_file() {
     assert!(!m.play.busy());
 
     // Files that could not be made: the keys are recorded all the same.
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     m.handle(Input::VocalsNotStarted);
     assert!(m.view().transport.recording_vocals.is_empty());
@@ -751,7 +799,7 @@ fn a_recording_stopped_before_it_rolls_leaves_no_file() {
         status(&m),
         Some(StatusMessage::VocalsNotRecorded { keys: true })
     );
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     let effects = m.handle(Input::Record(RecordReport::Stopped {
         t_us: 1,
         tick: 100.0,
@@ -776,9 +824,12 @@ fn a_recording_stopped_before_it_rolls_leaves_no_file() {
 #[test]
 fn a_recording_of_vocals_alone_whose_files_cannot_be_made_stops_and_says_so() {
     let (mut m, _) = with_vocal(2);
-    cmd(&mut m, Command::DeleteTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
     assert_eq!(m.view().song.keys_target, None);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     let effects = m.handle(Input::VocalsNotStarted);
     assert!(
@@ -922,7 +973,7 @@ fn the_latency_is_what_the_pc_says_until_it_is_measured_or_typed() {
     assert_eq!(effects, [Effect::LatencyListen(true), Effect::LatencyClick]);
     assert!(!m.view().transport.can_record);
     assert!(
-        cmd(&mut m, Command::Record).is_empty(),
+        cmd(&mut m, Command::Transport(TransportCommand::Record)).is_empty(),
         "not while measuring"
     );
     for (n, x) in [4_400.0, 4_410.0, 4_405.0, 4_395.0].into_iter().enumerate() {
@@ -961,13 +1012,13 @@ fn the_latency_is_what_the_pc_says_until_it_is_measured_or_typed() {
     assert_eq!(m.latency_x_us(), 4_402);
 
     // A recording is placed with it.
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(
         effects
             .iter()
             .any(|e| matches!(e, Effect::StartVocalRecording { x_us: 4_402, .. }))
     );
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     m.handle(Input::Record(RecordReport::Stopped {
         t_us: 1,
         tick: 0.0,
@@ -1077,7 +1128,7 @@ fn the_monitor_of_a_sink_can_stand_in_for_the_input() {
         node_name: OUT_NODE.into(),
         sample_rate: 48_000,
     });
-    let effects = cmd(&mut m, Command::AddVocalTrack);
+    let effects = cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     assert!(effects.contains(&Effect::OpenInput {
         node_name: "some-sink".into(),
         sink_monitor: true
@@ -1128,7 +1179,7 @@ fn what_a_recording_skipped_is_told_while_it_goes_on_and_after() {
             dropped: 0
         })
     );
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     m.handle(Input::Record(RecordReport::Stopped {
         t_us: 12,
         tick: 4.0 * Q as f64,
@@ -1165,7 +1216,10 @@ fn what_a_recording_skipped_is_told_while_it_goes_on_and_after() {
 #[test]
 fn a_voice_recorded_when_the_output_goes_away_says_the_take_it_left() {
     let (mut m, id) = with_vocal(1);
-    cmd(&mut m, Command::DeleteTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
     record_vocals(&mut m);
     m.set_now(
         2_000_000,
@@ -1214,11 +1268,14 @@ fn every_track_that_records_is_told_to_the_engine_as_not_playing() {
     };
     // The piano, and three vocal tracks: the ● of the second is off.
     let (mut m, _) = with_vocal(2);
-    cmd(&mut m, Command::AddVocalTrack);
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let off = m.view().song.tracks[2].id;
     if matches!(vocal(&m, off), TrackKindView::Vocal { armed: true, .. }) {
-        cmd(&mut m, Command::ToggleVocalArm { track: off });
+        cmd(
+            &mut m,
+            Command::Tracks(TracksCommand::ToggleVocalArm { track: off }),
+        );
     }
     let armed: Vec<bool> = (m.view().song.tracks.iter())
         .map(|t| matches!(t.kind, TrackKindView::Vocal { armed: true, .. }))
@@ -1227,10 +1284,10 @@ fn every_track_that_records_is_told_to_the_engine_as_not_playing() {
     let seats = m.play.track_seats();
 
     // R from a stop: the keys track and the two vocal tracks with their ● on.
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_eq!(muted(&effects), set(&[seats[0], seats[1], seats[3]]));
     assert_eq!(m.view().transport.recording_vocals.len(), 2);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     m.handle(Input::Record(RecordReport::Stopped {
         t_us: 0,
         tick: 0.0,
@@ -1240,8 +1297,8 @@ fn every_track_that_records_is_told_to_the_engine_as_not_playing() {
     assert!(m.view().transport.recording.is_none());
 
     // R while the song plays: the same.
-    cmd(&mut m, Command::PlayStop);
-    let effects = cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(
         matches!(
             effects.iter().find(|e| matches!(e, Effect::Engine(_))),
@@ -1253,9 +1310,9 @@ fn every_track_that_records_is_told_to_the_engine_as_not_playing() {
 
     // No input: only the keys track records, and the vocal tracks play on.
     let mut m = running(vec![endpoint(MIC, MIC_NODE, Availability::No, Some(2))]);
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let seats = m.play.track_seats();
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_eq!(muted(&effects), set(&[seats[0]]));
 }
 
@@ -1318,7 +1375,7 @@ fn a_vocal_recording_opens_the_retake_list_when_the_song_has_lyrics() {
             );
         }
         record_vocals(&mut m);
-        cmd(&mut m, Command::PlayStop);
+        cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
         m.handle(Input::Record(RecordReport::Stopped {
             t_us: 12,
             tick: 4.0 * Q as f64,

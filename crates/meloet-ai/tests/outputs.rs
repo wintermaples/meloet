@@ -25,7 +25,7 @@ use meloet_core::{Core, CoreOptions};
 use meloet_model::{
     Gain, InstrumentRef, OutputSetting, PluginOutputs, PluginRef, Song, Track, TrackId,
 };
-use meloet_protocol::{AiPort, Command, PluginState, SoundView};
+use meloet_protocol::{AiCommand, AiPort, Command, PluginState, SoundView};
 use serde_json::{Value, json};
 
 /// The fake instrument of the plugin host with four output sets: "a" a stereo pair, "b"
@@ -484,7 +484,7 @@ fn plugged(name: &str, places: Vec<PathBuf>, fake: bool) -> (Arc<Core>, Client, 
     let socket = options.socket_path().unwrap();
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
-    core.send(Command::SetAiLink { on: true });
+    core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     let c = Client::start(&socket);
     (core, c, runtime)

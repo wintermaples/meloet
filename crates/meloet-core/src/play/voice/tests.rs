@@ -6,8 +6,8 @@ use meloet_model::{
     TrackKind,
 };
 use meloet_protocol::{
-    Band, Command, PitchFix, PitchMethod, SelectMode, StatusMessage, StepName, StretchChange,
-    VoicePitch, VoiceState, VoiceView,
+    Band, Command, PitchFix, PitchMethod, SelectMode, SongCommand, StatusMessage, StepName,
+    StretchChange, TracksCommand, TransportCommand, VoicePitch, VoiceState, VoiceView,
 };
 use meloet_stretch::PitchTrack;
 
@@ -266,13 +266,13 @@ fn moving_a_blob_is_one_step_with_a_new_take_and_undo_brings_the_old_one_back() 
     fix(&mut m, now, &[FIRST], PitchFix::Move { cents: 1 });
     assert_eq!((steps(&m), take(&m)), (3, now), "nothing changes");
 
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((take(&m), fixes(&m)), (new, vec![(SECOND, -100, 0)]));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((take(&m), fixes(&m)), (TAKE, Vec::new()));
     assert!(m.voice_pitch(TAKE).is_some());
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(take(&m), new);
 }
 
@@ -371,7 +371,7 @@ fn a_drag_puts_each_blob_on_a_key_then_moves_it_by_rows() {
     fix(&mut m, now, &[FIRST, SECOND], change);
     let most = BlobFix::CENTS_MAX;
     assert_eq!(fixes(&m), [(FIRST, -most, 0), (SECOND, -most, 0)]);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(fixes(&m)[0], (FIRST, most, 0));
 
     // The clip a semitone and 30 cents up: 59.7 sounds at 61.0 (C♯), 62.4 at 63.7 (nearest
@@ -404,7 +404,7 @@ fn a_blob_halfway_between_two_keys_goes_to_the_lower_one() {
     let mut m = shown_with(Voice::new(48_000, 48_000, track));
     fix(&mut m, TAKE, &[FIRST], PitchFix::ToKey { semitones: 0 });
     assert_eq!(fixes(&m), [(FIRST, -50, 0)]);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     fix(&mut m, TAKE, &[FIRST], PitchFix::ToKey { semitones: 2 });
     assert_eq!(fixes(&m), [(FIRST, 150, 0)]);
 }
@@ -412,7 +412,7 @@ fn a_blob_halfway_between_two_keys_goes_to_the_lower_one() {
 #[test]
 fn nothing_is_fixed_while_recording() {
     let mut m = shown();
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     fix(&mut m, TAKE, &[FIRST], PitchFix::Move { cents: 100 });
     assert_eq!(fixes(&m), []);
@@ -449,10 +449,10 @@ fn the_method_is_one_step_and_undo_brings_it_back() {
     method(&mut m, PitchMethod::Stretch);
     assert_eq!(steps(&m), 1);
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(shape_method(&m), meloet_model::PitchMethod::Psola);
     assert_eq!(view(&m).unwrap().method, PitchMethod::Psola);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(view(&m).unwrap().method, PitchMethod::Stretch);
 
     // A fixed clip whose engine changes is sent to the engine again (its sound is made
@@ -478,7 +478,7 @@ fn the_method_is_not_changed_while_recording_nor_for_a_clip_that_is_not_there() 
         },
     );
     assert_eq!(steps(&m), 0);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     method(&mut m, PitchMethod::Stretch);
     assert_eq!(shape_method(&m), meloet_model::PitchMethod::Psola);
@@ -549,12 +549,15 @@ fn e_on_a_vocal_track_shows_its_chosen_clip_else_the_one_under_the_play_line_els
     let mut m = three_clips();
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 3,
             from_arm: false,
-        },
+        }),
     );
-    cmd(&mut m, Command::Locate { tick: 5 * BAR });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 5 * BAR }),
+    );
     let effects = toggle_roll(&mut m);
     assert!(roll_open(&m));
     assert_ne!(
@@ -570,14 +573,20 @@ fn e_on_a_vocal_track_shows_its_chosen_clip_else_the_one_under_the_play_line_els
     assert!(!roll_open(&m));
 
     // Past the last clip: the first one.
-    cmd(&mut m, Command::Locate { tick: 20 * BAR });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 20 * BAR }),
+    );
     toggle_roll(&mut m);
     assert_eq!(roll_clip(&m), Some(CLIP));
     toggle_roll(&mut m);
 
     // A chosen clip comes first: the one clicked, else the first of those in a box.
     cmd(&mut m, Command::SelectClip { clip: Some(35) });
-    cmd(&mut m, Command::Locate { tick: 5 * BAR });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 5 * BAR }),
+    );
     toggle_roll(&mut m);
     assert_eq!(roll_clip(&m), Some(35));
     toggle_roll(&mut m);
@@ -589,7 +598,10 @@ fn e_on_a_vocal_track_shows_its_chosen_clip_else_the_one_under_the_play_line_els
         },
     );
     assert_eq!(m.view().arrange.selected_clip, None);
-    cmd(&mut m, Command::Locate { tick: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 0 }),
+    );
     toggle_roll(&mut m);
     assert_eq!(roll_clip(&m), Some(34));
     assert_eq!(m.view().arrange.selected_clips, [34, 35]);
@@ -601,10 +613,10 @@ fn a_vocal_clip_chosen_while_the_piano_roll_is_open_is_shown_there() {
     let keys = m.play().song().doc.tracks[0].id.0;
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: keys,
             from_arm: false,
-        },
+        }),
     );
     toggle_roll(&mut m);
     assert!(roll_open(&m));

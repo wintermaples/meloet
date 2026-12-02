@@ -6,7 +6,7 @@ use meloet_model::playback::{PlayEvent, track_events};
 use meloet_model::{Bus, Channel, Doc, Gain, Insert, InstrumentRef, Pan, Sends, StripId, TrackId};
 use meloet_protocol::{
     Band, Command, EffectKind, EffectsCommand, InsertRef, InstrumentKind, MixerCommand, SendBus,
-    ShelfMode, StripRef, TimelineCommand,
+    ShelfMode, SongCommand, StripRef, TimelineCommand, TracksCommand, TransportCommand,
 };
 
 use super::{AUDITION_SEAT, MAX_TRACKS};
@@ -608,22 +608,30 @@ fn a_track_keeps_its_seat_and_its_instrument_when_others_move_or_go() {
         engine.check(m, &ctx);
     };
 
-    step(m, &mut engine, Command::MoveTrack { track: 3, to: 0 });
+    step(
+        m,
+        &mut engine,
+        Command::Tracks(TracksCommand::MoveTrack { track: 3, to: 0 }),
+    );
     assert_eq!(track_ids(m), [3, 1, 2]);
     assert_eq!(m.track_seats(), [Some(2), Some(0), Some(1)]);
     assert_eq!(engine.owns(m), first, "the same instruments, not new ones");
 
-    step(m, &mut engine, Command::DeleteTrack { track: 1 });
+    step(
+        m,
+        &mut engine,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
     assert_eq!(m.track_seats(), [Some(2), Some(1)]);
     for command in [
-        Command::RenameTrack {
+        Command::Tracks(TracksCommand::RenameTrack {
             track: 2,
             name: "うら".into(),
-        },
-        Command::SetTrackColor { track: 3, color: 5 },
+        }),
+        Command::Tracks(TracksCommand::SetTrackColor { track: 3, color: 5 }),
         Command::Mixer(MixerCommand::ToggleMute { track: 2 }),
         Command::Mixer(MixerCommand::ToggleSolo { track: 3 }),
-        Command::MoveTrack { track: 2, to: 0 },
+        Command::Tracks(TracksCommand::MoveTrack { track: 2, to: 0 }),
     ] {
         step(m, &mut engine, command);
     }
@@ -634,7 +642,7 @@ fn a_track_keeps_its_seat_and_its_instrument_when_others_move_or_go() {
     // Undo back to the three tracks: the two that stayed still have their instruments, the
     // one that was gone has a new one, on the seat that was free.
     for _ in 0..6 {
-        step(m, &mut engine, Command::Undo);
+        step(m, &mut engine, Command::Song(SongCommand::Undo));
     }
     assert_eq!(track_ids(m), [1, 2, 3]);
     assert_eq!(m.track_seats(), [Some(0), Some(1), Some(2)]);
@@ -662,9 +670,11 @@ fn the_keys_sound_on_the_seat_of_the_selected_track() {
             .all(|now| before.values().all(|b| b.0 != now.0))
     );
     assert_eq!(engine.target(), Some(0));
-    let select = |track| Command::SelectTrack {
-        track,
-        from_arm: false,
+    let select = |track| {
+        Command::Tracks(TracksCommand::SelectTrack {
+            track,
+            from_arm: false,
+        })
     };
     let effects = cmd(m, select(3));
     assert_eq!(
@@ -673,21 +683,33 @@ fn the_keys_sound_on_the_seat_of_the_selected_track() {
     );
     engine.take(&effects);
     // The track moves; its seat, and so the target, stays.
-    let effects = cmd(m, Command::MoveTrack { track: 3, to: 0 });
+    let effects = cmd(
+        m,
+        Command::Tracks(TracksCommand::MoveTrack { track: 3, to: 0 }),
+    );
     assert_eq!(effects, []);
     // The selected track goes: the one that takes its place is played.
-    engine.take(&cmd(m, Command::DeleteTrack { track: 3 }));
+    engine.take(&cmd(
+        m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 3 }),
+    ));
     engine.check(m, "deleted");
     assert_eq!(engine.target(), Some(0));
-    engine.take(&cmd(m, Command::DeleteTrack { track: 1 }));
-    engine.take(&cmd(m, Command::DeleteTrack { track: 2 }));
+    engine.take(&cmd(
+        m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    ));
+    engine.take(&cmd(
+        m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 2 }),
+    ));
     engine.check(m, "no tracks");
     assert_eq!(
         engine.target(),
         None,
         "a song with no tracks: the keys play nothing"
     );
-    engine.take(&cmd(m, Command::Undo));
+    engine.take(&cmd(m, Command::Song(SongCommand::Undo)));
     engine.check(m, "one back");
     assert_eq!(engine.target(), Some(0));
 
@@ -785,21 +807,21 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                     });
                     go(Command::ShelfConfirm);
                 }
-                2 => go(Command::DeleteTrack {
+                2 => go(Command::Tracks(TracksCommand::DeleteTrack {
                     track: some_track(&mut rng),
-                }),
-                3 => go(Command::MoveTrack {
+                })),
+                3 => go(Command::Tracks(TracksCommand::MoveTrack {
                     track: some_track(&mut rng),
                     to: rng.below(ids.len() as u64 + 1) as u32,
-                }),
-                4 => go(Command::RenameTrack {
+                })),
+                4 => go(Command::Tracks(TracksCommand::RenameTrack {
                     track: some_track(&mut rng),
                     name: format!("名前 {}", rng.below(5)),
-                }),
-                5 => go(Command::SetTrackColor {
+                })),
+                5 => go(Command::Tracks(TracksCommand::SetTrackColor {
                     track: some_track(&mut rng),
                     color: rng.below(7) as u8,
-                }),
+                })),
                 6 | 7 => {
                     // Another instrument from the shelf.
                     let track = some_track(&mut rng);
@@ -816,17 +838,17 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                     }
                     go(Command::ShelfConfirm);
                 }
-                8 | 9 => go(Command::Undo),
-                10 => go(Command::Redo),
+                8 | 9 => go(Command::Song(SongCommand::Undo)),
+                10 => go(Command::Song(SongCommand::Redo)),
                 11 => {
                     let track = some_track(&mut rng);
                     go(match rng.below(3) {
                         0 => Command::Mixer(MixerCommand::ToggleMute { track }),
                         1 => Command::Mixer(MixerCommand::ToggleSolo { track }),
-                        _ => Command::SelectTrack {
+                        _ => Command::Tracks(TracksCommand::SelectTrack {
                             track,
                             from_arm: false,
-                        },
+                        }),
                     });
                 }
                 12 => {
@@ -834,7 +856,9 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                     go(Command::ShelfCancel);
                     if !ids.is_empty() {
                         let at = (4 * Q) as f64 * rng.below(8) as f64;
-                        go(Command::Locate { tick: at as u64 });
+                        go(Command::Transport(TransportCommand::Locate {
+                            tick: at as u64,
+                        }));
                         record_at = Some(at);
                     }
                 }
@@ -943,9 +967,9 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
                         go(Command::ShelfConfirm);
                     }
                 }
-                21 => go(Command::DuplicateTrack {
+                21 => go(Command::Tracks(TracksCommand::DuplicateTrack {
                     track: some_track(&mut rng),
-                }),
+                })),
                 _ => go(match rng.below(3) {
                     0 => Command::Mixer(MixerCommand::CancelMixPreview),
                     n => Command::Mixer(MixerCommand::ToggleReturnMute {
@@ -1007,7 +1031,7 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
             }
         }
         while m.view().song.undo_count > 0 {
-            engine.take(&cmd(m, Command::Undo));
+            engine.take(&cmd(m, Command::Song(SongCommand::Undo)));
         }
         engine.check(m, "all undone");
         assert_eq!(
@@ -1016,7 +1040,7 @@ fn random_track_edits_undo_and_redo_keep_the_engine_with_the_song() {
             "seed {seed}: all undone"
         );
         while m.view().song.redo_count > 0 {
-            engine.take(&cmd(m, Command::Redo));
+            engine.take(&cmd(m, Command::Song(SongCommand::Redo)));
         }
         engine.check(m, "all redone");
         assert_eq!(
@@ -1076,7 +1100,10 @@ fn a_song_takes_no_more_tracks_than_the_engine_has_seats() {
         Some(meloet_protocol::StatusMessage::TrackAdded { .. })
     ));
     // With one track gone there is room again, on the seat that came free.
-    engine.take(&cmd(m, Command::DeleteTrack { track: 1 }));
+    engine.take(&cmd(
+        m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    ));
     engine.take(&cmd(m, Command::ShelfConfirm));
     engine.check(m, "room again");
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);

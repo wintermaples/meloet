@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use meloet_protocol::{Command, StatusMessage};
+use meloet_protocol::{AiCommand, Command, KeysCommand, StatusMessage, TransportCommand};
 
 use super::{Effect, Model};
 use crate::settings_file::{self, SettingsFile};
@@ -90,21 +90,21 @@ impl Model {
                 Command::SetSpectrum { on: s.spectrum },
                 Command::SetLyricsLane { on: s.lyrics.lane },
                 Command::SetLyricsBig { on: s.lyrics.big },
-                Command::SetClick {
+                Command::Transport(TransportCommand::SetClick {
                     volume_db: Some(s.click.volume_db),
                     sound: Some(s.click.sound),
                     when: Some(s.click.when),
                     commit: true,
-                },
-                Command::SetCountIn {
+                }),
+                Command::Transport(TransportCommand::SetCountIn {
                     bars: s.count_in_bars,
-                },
-                Command::SetVelocityFixed {
+                }),
+                Command::Keys(KeysCommand::SetVelocityFixed {
                     on: s.velocity_fixed,
                     value: s.fixed_velocity,
-                },
-                Command::SetOverdub { on: s.overdub },
-                Command::SetAiLink { on: s.ai_link },
+                }),
+                Command::Transport(TransportCommand::SetOverdub { on: s.overdub }),
+                Command::Ai(AiCommand::SetAiLink { on: s.ai_link }),
                 Command::SetCheckUpdates {
                     on: s.check_updates,
                 },
@@ -117,7 +117,10 @@ impl Model {
                 self.command(command, effects);
             }
             if self.play.metronome() != s.metronome {
-                self.command(Command::ToggleMetronome, effects);
+                self.command(
+                    Command::Transport(TransportCommand::ToggleMetronome),
+                    effects,
+                );
             }
             if self.language != s.language {
                 let before = self.language();

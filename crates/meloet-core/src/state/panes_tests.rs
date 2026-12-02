@@ -5,6 +5,7 @@ use meloet_protocol::BandSize;
 
 use super::*;
 use crate::layout::PaneSizes;
+use meloet_protocol::SongCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -45,7 +46,7 @@ fn a_dragged_height_is_a_setting_and_no_step() {
     assert_eq!(cmd(&mut m, sizes(&[(Band::PianoRoll, Some(400.0))])), []);
 
     // Kept for the next song.
-    cmd(&mut m, Command::NewSong);
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     assert_eq!(m.view().workspace.layout.lower[0].height, 560.0);
 
     // The double click: automatic again.

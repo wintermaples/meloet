@@ -6,7 +6,7 @@
  */
 export type MidiAskView = { 
 /**
- * New for every question; `Command::AnswerMidiImport` names it.
+ * New for every question; `SongCommand::AnswerMidiImport` names it.
  */
 id: number, 
 /**

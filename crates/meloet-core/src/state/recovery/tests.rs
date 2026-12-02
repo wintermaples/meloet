@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use meloet_model::{Song, StepKind};
 use meloet_protocol::{
-    Command, Hint, RecoveryCause, RecoveryView, SongAnswer, SongDialogKind, SongFile,
-    StatusMessage, TimelineCommand,
+    Command, Hint, RecoveryCause, RecoveryView, SongAnswer, SongCommand, SongDialogKind, SongFile,
+    StatusMessage, TimelineCommand, TransportCommand,
 };
 use meloet_songfile::recovery;
 
@@ -79,7 +79,10 @@ fn recovery_view(m: &Model) -> Option<RecoveryView> {
 /// A button of the song dialog up now.
 fn answer(m: &mut Model, answer: SongAnswer) -> Vec<Effect> {
     let dialog = m.view().workspace.song_dialog.expect("a song dialog").id;
-    cmd(m, Command::AnswerSongDialog { dialog, answer })
+    cmd(
+        m,
+        Command::Song(SongCommand::AnswerSongDialog { dialog, answer }),
+    )
 }
 
 /// Writes and removes the recovery file in `dir` as the writer thread does.
@@ -101,7 +104,7 @@ fn on_disk(dir: &Path, effects: &[Effect]) {
 
 /// Saves the way the core thread does; returns the effects that came after.
 fn save(m: &mut Model, songs: &Path) -> Vec<Effect> {
-    let mut effects = cmd(m, Command::SaveSong);
+    let mut effects = cmd(m, Command::Song(SongCommand::SaveSong));
     let mut after = Vec::new();
     while let Some(i) = effects
         .iter()
@@ -146,8 +149,16 @@ fn a_change_is_written_when_the_hands_rest_for_two_seconds() {
     assert!(writes(&tick(m, 9_000_000)).is_empty(), "written once");
 
     // A change that brings the song back to its file leaves nothing unsaved to write.
-    at(m, 10_000_000, Input::Command(Command::Undo));
-    at(m, 10_000_001, Input::Command(Command::Undo));
+    at(
+        m,
+        10_000_000,
+        Input::Command(Command::Song(SongCommand::Undo)),
+    );
+    at(
+        m,
+        10_000_001,
+        Input::Command(Command::Song(SongCommand::Undo)),
+    );
     assert_eq!(file(m), SongFile::NeverSaved);
     assert!(writes(&tick(m, 20_000_000)).is_empty());
 }
@@ -160,10 +171,17 @@ fn nothing_is_written_while_recording_and_the_take_is_written_after() {
         1_000_000,
         Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
-    cmd(m, Command::SetCountIn { bars: 0 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     // The change still waits when the recording starts: it is written at once, so that a
     // start after meloet ended in the middle finds the song the voice was recorded over.
-    let record = at(m, 1_500_000, Input::Command(Command::Record));
+    let record = at(
+        m,
+        1_500_000,
+        Input::Command(Command::Transport(TransportCommand::Record)),
+    );
     assert_eq!(writes(&record), [(100.0, RecoveryCause::Sudden, false)]);
     started(m);
     event(m, on(60), 10, 100.0, 0);
@@ -177,7 +195,7 @@ fn nothing_is_written_while_recording_and_the_take_is_written_after() {
             lap: 0,
         }),
     );
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     let stopped = report(
         m,
         RecordReport::Stopped {
@@ -202,11 +220,18 @@ fn nothing_is_written_while_recording_and_the_take_is_written_after() {
 #[test]
 fn every_recording_over_a_waiting_change_writes_it_first() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    at(m, 1_000_000, Input::Command(Command::Record));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    at(
+        m,
+        1_000_000,
+        Input::Command(Command::Transport(TransportCommand::Record)),
+    );
     started(m);
     m.set_now(1_100_000, None);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -221,7 +246,11 @@ fn every_recording_over_a_waiting_change_writes_it_first() {
         2_000_000,
         Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
-    let record = at(m, 2_500_000, Input::Command(Command::Record));
+    let record = at(
+        m,
+        2_500_000,
+        Input::Command(Command::Transport(TransportCommand::Record)),
+    );
     assert_eq!(writes(&record), [(100.0, RecoveryCause::Sudden, false)]);
 }
 
@@ -251,10 +280,10 @@ fn saving_removes_the_file_and_so_does_closing_without_saving() {
     let dialog = m.view().workspace.song_dialog.unwrap().id;
     let effects = cmd(
         m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog,
             answer: SongAnswer::DontSave,
-        },
+        }),
     );
     assert_eq!(removes(&effects), 1);
     assert!(effects.contains(&Effect::Exit));
@@ -273,14 +302,14 @@ fn a_new_song_lets_the_file_go() {
         1_000_000,
         Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
-    cmd(m, Command::NewSong);
+    cmd(m, Command::Song(SongCommand::NewSong));
     let dialog = m.view().workspace.song_dialog.unwrap().id;
     let effects = cmd(
         m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog,
             answer: SongAnswer::DontSave,
-        },
+        }),
     );
     assert_eq!(removes(&effects), 1);
     assert!(writes(&tick(m, 9_000_000)).is_empty());
@@ -327,8 +356,11 @@ fn the_pc_ending_writes_over_a_file_written_every_now_and_then() {
 #[test]
 fn the_pc_ending_stops_a_recording_and_writes_the_take() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     event(m, on(60), 10, 100.0, 0);
     m.set_now(
@@ -448,7 +480,7 @@ fn dont_restore_is_the_second_step_and_undo_goes_back_through_both() {
     let (mut m, _) = start_from(&dir);
     let m = &mut m;
 
-    let effects = cmd(m, Command::DiscardRecovered);
+    let effects = cmd(m, Command::Song(SongCommand::DiscardRecovered));
     assert_eq!(removes(&effects), 0, "asked first");
     let effects = answer(m, SongAnswer::Keep);
     assert_eq!(
@@ -473,16 +505,16 @@ fn dont_restore_is_the_second_step_and_undo_goes_back_through_both() {
         "nothing unsaved to write"
     );
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(song(m), changed);
     assert_eq!(file(m), SongFile::Changed);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_saved(m, &saved);
     assert_eq!(file(m), SongFile::Saved);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(song(m), changed);
     // Once more: the song as saved, before the recovered step, which matches the file.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_saved(m, &saved);
     assert_eq!(file(m), SongFile::Saved);
     assert_eq!(m.view().song.undo_count, 0);
@@ -491,13 +523,13 @@ fn dont_restore_is_the_second_step_and_undo_goes_back_through_both() {
         "nothing unsaved to write"
     );
     // And forward through both again.
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(song(m), changed);
     assert_eq!(file(m), SongFile::Changed);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_saved(m, &saved);
     assert_eq!(file(m), SongFile::Saved);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(song(m), changed);
     assert_eq!(file(m), SongFile::Changed);
 
@@ -517,7 +549,11 @@ fn dont_restore_asks_whether_the_file_goes_too() {
     let (mut m, _) = start_from(&dir);
     let m = &mut m;
 
-    let effects = at(m, 1_000_000, Input::Command(Command::DiscardRecovered));
+    let effects = at(
+        m,
+        1_000_000,
+        Input::Command(Command::Song(SongCommand::DiscardRecovered)),
+    );
     assert_eq!(removes(&effects), 0);
     let d = m.view().workspace.song_dialog.expect("asked");
     assert_eq!(
@@ -532,10 +568,10 @@ fn dont_restore_asks_whether_the_file_goes_too() {
     let effects = at(
         m,
         1_000_001,
-        Input::Command(Command::AnswerSongDialog {
+        Input::Command(Command::Song(SongCommand::AnswerSongDialog {
             dialog: d.id,
             answer: SongAnswer::Delete,
-        }),
+        })),
     );
     assert_eq!(removes(&effects), 1);
     on_disk(&dir, &effects);
@@ -551,7 +587,11 @@ fn dont_restore_asks_whether_the_file_goes_too() {
     );
 
     // Undo still brings the changes back, unsaved, and they are written again.
-    at(m, 70_000_000, Input::Command(Command::Undo));
+    at(
+        m,
+        70_000_000,
+        Input::Command(Command::Song(SongCommand::Undo)),
+    );
     assert_eq!(song(m), changed);
     assert_eq!(file(m), SongFile::Changed);
     assert!(writes(&tick(m, 70_000_000 + QUIET_US - 1)).is_empty());
@@ -569,7 +609,7 @@ fn esc_on_the_question_keeps_the_file() {
     saved_then_changed(&dir, &songs);
     let (mut m, _) = start_from(&dir);
     let m = &mut m;
-    cmd(m, Command::DiscardRecovered);
+    cmd(m, Command::Song(SongCommand::DiscardRecovered));
     let effects = cmd(m, Command::Back);
     assert_eq!(removes(&effects), 0);
     assert_eq!(m.view().workspace.song_dialog, None);
@@ -590,14 +630,14 @@ fn the_serial_goes_up_on_coming_back_on_dont_restore_and_on_undo_over_them() {
     let m = &mut m;
     let serial = |m: &Model| m.view().song.serial;
     assert_eq!(serial(m), first + 1);
-    cmd(m, Command::DiscardRecovered);
+    cmd(m, Command::Song(SongCommand::DiscardRecovered));
     assert_eq!(serial(m), first + 2);
     // Undo and redo over these two steps go between the recovered and the saved song.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(serial(m), first + 3);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(serial(m), first + 4);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(serial(m), first + 5);
     let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
 }
@@ -639,13 +679,13 @@ fn a_new_song_never_saved_comes_back_and_dont_restore_empties_it() {
             takes: 1,
         })
     );
-    cmd(m, Command::DiscardRecovered);
+    cmd(m, Command::Song(SongCommand::DiscardRecovered));
     assert_eq!(song(m).doc.tracks, new_song_without_pack().doc.tracks);
     assert_eq!(file(m), SongFile::NeverSaved);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(song(m), *written);
     assert_eq!(file(m), SongFile::Changed);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(song(m).doc.tracks, new_song_without_pack().doc.tracks);
     assert_eq!(file(m), SongFile::NeverSaved);
     let _ = fs::remove_dir_all(dir);
@@ -687,14 +727,18 @@ fn an_unreadable_file_opens_the_song_last_saved_and_is_kept() {
     assert!(!file_path.exists());
 
     assert_eq!(
-        cmd(m, Command::ShowRecoveryFile),
+        cmd(m, Command::Song(SongCommand::ShowRecoveryFile)),
         [Effect::ShowFile(kept[0].clone())]
     );
     assert!(
         recovery_view(m).is_some(),
         "showing the file keeps the hint"
     );
-    assert_eq!(cmd(m, Command::DiscardRecovered), [], "no 戻さない here");
+    assert_eq!(
+        cmd(m, Command::Song(SongCommand::DiscardRecovered)),
+        [],
+        "no 戻さない here"
+    );
     cmd(m, Command::DismissHint);
     assert_eq!(recovery_view(m), None);
     assert!(kept[0].exists());
@@ -754,13 +798,20 @@ fn the_recovery_hint_waits_behind_the_output_chooser() {
 #[test]
 fn a_recording_over_a_song_that_is_written_already_writes_nothing_more() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     // Nothing changed: nothing to write.
-    let record = at(m, 1_000_000, Input::Command(Command::Record));
+    let record = at(
+        m,
+        1_000_000,
+        Input::Command(Command::Transport(TransportCommand::Record)),
+    );
     assert!(writes(&record).is_empty());
     started(m);
     m.set_now(1_100_000, None);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -776,7 +827,11 @@ fn a_recording_over_a_song_that_is_written_already_writes_nothing_more() {
         Input::Command(Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 })),
     );
     assert_eq!(writes(&tick(m, 2_000_000 + QUIET_US)).len(), 1);
-    let record = at(m, 9_000_000, Input::Command(Command::Record));
+    let record = at(
+        m,
+        9_000_000,
+        Input::Command(Command::Transport(TransportCommand::Record)),
+    );
     assert!(writes(&record).is_empty(), "the file holds the song");
 }
 
@@ -901,10 +956,10 @@ fn a_file_handed_at_the_start_asks_about_the_song_brought_back_first() {
     );
     cmd(
         m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog: d.id,
             answer: SongAnswer::Cancel,
-        },
+        }),
     );
     assert_eq!(song(m), changed);
     assert!(recovery_view(m).is_some(), "still brought back");
@@ -918,10 +973,10 @@ fn a_file_handed_at_the_start_asks_about_the_song_brought_back_first() {
     let d = m.view().workspace.song_dialog.expect("asked");
     let effects = cmd(
         m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog: d.id,
             answer: SongAnswer::DontSave,
-        },
+        }),
     );
     let read = effects.into_iter().find_map(|e| match e {
         Effect::ReadSong { path, previous } => Some((path, previous)),

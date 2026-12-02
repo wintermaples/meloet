@@ -43,10 +43,10 @@ pub enum TrackKindView {
         /// The PC's input has the channels `input` names. False: 「入口なし ▾」 (gray.8), also
         /// with no input at all (`InputsView::chosen` is `None`).
         input_ready: bool,
-        /// The ● (`Command::ToggleVocalArm`; selecting the track turns it on too). R records
+        /// The ● (`TracksCommand::ToggleVocalArm`; selecting the track turns it on too). R records
         /// to every vocal track that has it, whichever track is selected (spec 3, 24-C).
         armed: bool,
-        /// 「モニター」 (`Command::ToggleMonitor`). The voice goes to the output only while
+        /// 「モニター」 (`TracksCommand::ToggleMonitor`). The voice goes to the output only while
         /// `armed` is on as well.
         monitor: bool,
     },

@@ -318,7 +318,7 @@ impl Model {
         effects.push(Effect::LatencyListen(false));
     }
 
-    /// `Command::ToggleMonitor`: the first time a monitor is turned on, the status line says
+    /// `TracksCommand::ToggleMonitor`: the first time a monitor is turned on, the status line says
     /// how late the voice comes back.
     pub(super) fn toggle_monitor(&mut self, track: u32) {
         if self.play.toggle_monitor(track) == Some(true) && !self.monitor_said {

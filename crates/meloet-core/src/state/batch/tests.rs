@@ -1,7 +1,10 @@
 //! A batch of the AI link: one step, or nothing. And what "no change" is.
 
 use meloet_model::{Doc, Note, TrackId};
-use meloet_protocol::{Command, MixerCommand, SendBus, StripRef, TimelineCommand, TimelineRef};
+use meloet_protocol::{
+    Command, MixerCommand, SendBus, SongCommand, StripRef, TimelineCommand, TimelineRef,
+    TracksCommand, TransportCommand,
+};
 
 use crate::ai::rule::testing::{add_marker, create_clip, delete_clips, set_tempo, write_clip};
 use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
@@ -83,10 +86,10 @@ fn gain(track: u32, db: f32) -> Command {
 }
 
 fn rename(track: u32, name: &str) -> Command {
-    Command::RenameTrack {
+    Command::Tracks(TracksCommand::RenameTrack {
         track,
         name: name.into(),
-    }
+    })
 }
 
 /// An intent of the person.
@@ -192,7 +195,7 @@ fn a_batch_is_one_step_and_undo_and_redo_go_over_all_of_it() {
         assert_eq!(undone.undo_count, 1);
         assert_eq!(counts(m), (1, 1));
         assert_eq!(doc(m), before);
-        m.handle(Input::Command(Command::Redo));
+        m.handle(Input::Command(Command::Song(SongCommand::Redo)));
         assert_eq!(counts(m), (2, 0));
         assert_eq!(doc(m), after);
         let now = doc(m);
@@ -236,7 +239,7 @@ fn a_batch_taken_back_leaves_no_trace() {
     assert_eq!(m.play.history_rows(1, 9), rows);
     assert_eq!(m.ai_song().unsaved, unsaved);
     // Nothing of the batch is there to redo.
-    m.handle(Input::Command(Command::Redo));
+    m.handle(Input::Command(Command::Song(SongCommand::Redo)));
     assert_eq!(doc(m), before);
     // The batch is closed.
     assert_eq!(refused(m, screen(7, rename(t, "x"))), AiRefusal::BatchLost);
@@ -260,7 +263,7 @@ fn the_step_that_could_be_redone_can_be_redone_after_a_batch_taken_back() {
     assert_eq!(counts(m), (1, 1));
     assert_eq!(doc(m), before);
     assert_eq!(m.play.history_rows(1, 9), rows);
-    m.handle(Input::Command(Command::Redo));
+    m.handle(Input::Command(Command::Song(SongCommand::Redo)));
     assert_eq!(doc(m), end);
     assert_eq!(counts(m), (2, 0));
 
@@ -278,12 +281,12 @@ fn the_step_that_could_be_redone_can_be_redone_after_a_batch_taken_back() {
     assert_eq!(doc(m), start);
     assert_eq!(m.play.history_rows(1, 9), rows);
     assert_eq!(m.view().history.newest, newest);
-    person(m, Command::Redo);
+    person(m, Command::Song(SongCommand::Redo));
     assert_eq!(doc(m), before);
-    person(m, Command::Redo);
+    person(m, Command::Song(SongCommand::Redo));
     assert_eq!(doc(m), end);
     assert_eq!(counts(m), (2, 0));
-    person(m, Command::Undo);
+    person(m, Command::Song(SongCommand::Undo));
     assert_eq!(doc(m), before);
 }
 
@@ -389,7 +392,7 @@ fn a_change_that_did_not_wait_ends_the_batch_where_it_is() {
     // The person's undo of a step of the batch.
     done(m, AiAsk::Begin { batch: 3 });
     done(m, screen(3, gain(t, -5.0)));
-    past(m, Command::Undo);
+    past(m, Command::Song(SongCommand::Undo));
     assert_eq!(refused(m, screen(3, rename(t, "e"))), AiRefusal::BatchLost);
     assert_eq!(
         refused(m, AiAsk::Rollback { batch: 3 }),
@@ -401,8 +404,8 @@ fn a_change_that_did_not_wait_ends_the_batch_where_it_is() {
     done(m, AiAsk::Begin { batch: 4 });
     done(m, screen(4, gain(t, -7.0)));
     done(m, screen(4, rename(t, "f")));
-    past(m, Command::Undo);
-    past(m, Command::Redo);
+    past(m, Command::Song(SongCommand::Undo));
+    past(m, Command::Song(SongCommand::Redo));
     done(m, screen(4, rename(t, "g")));
     done(m, AiAsk::Commit { batch: 4 });
     assert_eq!(counts(m), (8, 0));
@@ -438,12 +441,12 @@ fn undoing_a_batch_brings_back_what_was_selected_before_it() {
     done(m, AiAsk::Commit { batch: 1 });
     assert!(m.view().arrange.selected_clips.is_empty());
 
-    m.handle(Input::Command(Command::Undo));
+    m.handle(Input::Command(Command::Song(SongCommand::Undo)));
     assert_eq!(m.view().arrange.selected_clips, [a]);
     assert_eq!(m.view().arrange.selected_clip, Some(a));
-    m.handle(Input::Command(Command::Redo));
+    m.handle(Input::Command(Command::Song(SongCommand::Redo)));
     assert!(m.view().arrange.selected_clips.is_empty());
-    m.handle(Input::Command(Command::Undo));
+    m.handle(Input::Command(Command::Song(SongCommand::Undo)));
     assert_eq!(m.view().arrange.selected_clips, [a]);
 
     // Taken back: selected as before it, too.
@@ -469,10 +472,10 @@ fn solo_and_the_loop_switch_go_back_with_the_batch() {
         screen(1, Command::Mixer(MixerCommand::ToggleSolo { track: t })),
     );
     assert_eq!(solo.step, None);
-    let looped = Command::SetLoop {
+    let looped = Command::Transport(TransportCommand::SetLoop {
         from_bar: 1,
         to_bar: 3,
-    };
+    });
     assert!(done(m, screen(1, looped)).step.is_some());
     assert_eq!(session(m), (true, true));
     done(m, AiAsk::Rollback { batch: 1 });
@@ -553,7 +556,10 @@ fn after_a_batch_taken_back_what_waited_meets_the_song_as_it_was() {
     let before = doc(m);
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, rename(t, "a")));
-    done(m, screen(1, Command::DeleteTrack { track: t }));
+    done(
+        m,
+        screen(1, Command::Tracks(TracksCommand::DeleteTrack { track: t })),
+    );
     assert!(doc(m).tracks.iter().all(|track| track.id.0 != t));
     // On the track the batch has deleted.
     person(m, Command::Mixer(MixerCommand::ToggleMute { track: t }));
@@ -566,8 +572,8 @@ fn after_a_batch_taken_back_what_waited_meets_the_song_as_it_was() {
     let now = doc(m);
     assert!(now.tracks[0].muted);
     assert_eq!(now.tracks[0].name, before.tracks[0].name);
-    person(m, Command::Undo);
-    person(m, Command::Undo);
+    person(m, Command::Song(SongCommand::Undo));
+    person(m, Command::Song(SongCommand::Undo));
     assert_eq!(doc(m), before);
 }
 
@@ -577,7 +583,7 @@ fn the_persons_undo_during_a_batch_takes_back_the_whole_batch_afterwards() {
     done(m, set_tempo(90.0));
     let before = doc(m);
     mix_and_write(m);
-    person(m, Command::Undo);
+    person(m, Command::Song(SongCommand::Undo));
     assert_eq!(counts(m), (8, 0), "not a step of the batch");
     let after = doc(m);
     done(m, AiAsk::Commit { batch: 7 });
@@ -585,7 +591,7 @@ fn the_persons_undo_during_a_batch_takes_back_the_whole_batch_afterwards() {
     assert_eq!(serve(m).0, 1);
     assert_eq!(counts(m), (1, 1));
     assert_eq!(doc(m), before);
-    person(m, Command::Redo);
+    person(m, Command::Song(SongCommand::Redo));
     assert_eq!(doc(m), after);
 }
 
@@ -595,7 +601,7 @@ fn a_recording_asked_for_during_a_batch_starts_after_it() {
     let t = track(m);
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, gain(t, -3.0)));
-    person(m, Command::Record);
+    person(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.ai_song().busy, None);
     done(m, screen(1, rename(t, "a")));
     let closed = done(m, AiAsk::Commit { batch: 1 });
@@ -613,7 +619,7 @@ fn a_recording_that_did_not_wait_keeps_the_batch_from_being_taken_back() {
     let t = track(m);
     done(m, AiAsk::Begin { batch: 1 });
     done(m, screen(1, gain(t, -3.0)));
-    past(m, Command::Record);
+    past(m, Command::Transport(TransportCommand::Record));
     let busy = m.ai_song().busy.expect("counting in or recording");
     assert_eq!(refused(m, screen(1, rename(t, "a"))), AiRefusal::Busy(busy));
     assert_eq!(
@@ -670,7 +676,7 @@ fn a_batch_left_open_is_closed_and_taken_back_and_what_waited_is_served() {
     let wrote = done(m, AiAsk::Screen(rename(t, "e")));
     assert_eq!(wrote.undo_count, 2);
     assert_eq!(doc(m).tracks[0].name, "e");
-    person(m, Command::Undo);
+    person(m, Command::Song(SongCommand::Undo));
     assert_eq!(doc(m).tracks[0].name, before.tracks[0].name);
 }
 
@@ -791,7 +797,7 @@ fn what_makes_no_step_does_not_wait() {
 #[test]
 fn no_batch_begins_while_meloet_records_or_asks_about_the_song() {
     let m = &mut crate::state::tests::playing();
-    person(m, Command::Record);
+    person(m, Command::Transport(TransportCommand::Record));
     let busy = m.ai_song().busy.expect("counting in or recording");
     assert_eq!(refused(m, AiAsk::Begin { batch: 1 }), AiRefusal::Busy(busy));
 
@@ -799,7 +805,7 @@ fn no_batch_begins_while_meloet_records_or_asks_about_the_song() {
     let m = &mut Model::new(Settings::default());
     let t = track(m);
     done(m, AiAsk::Screen(rename(t, "a")));
-    person(m, Command::NewSong);
+    person(m, Command::Song(SongCommand::NewSong));
     assert!(m.view().workspace.song_dialog.is_some());
     assert_eq!(refused(m, AiAsk::Begin { batch: 1 }), AiRefusal::FilesBusy);
 }
@@ -816,7 +822,7 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
     for same in [
         gain(t, -3.0),
         rename(t, &name),
-        Command::MoveTrack { track: t, to: 0 },
+        Command::Tracks(TracksCommand::MoveTrack { track: t, to: 0 }),
         Command::Mixer(MixerCommand::SetPan {
             strip: StripRef::Track { id: t },
             pan: 0,
@@ -845,7 +851,10 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
         AiRefusal::NoSuchTrack(none)
     );
     assert_eq!(
-        screen(m, Command::DeleteTrack { track: none }),
+        screen(
+            m,
+            Command::Tracks(TracksCommand::DeleteTrack { track: none })
+        ),
         AiRefusal::NoSuchTrack(none)
     );
     let split = Command::SplitClipAt { clip: 999, tick: 0 };
@@ -870,7 +879,7 @@ fn the_song_as_it_is_already_is_no_failure_and_a_wrong_name_is_one() {
             target: TimelineRef::MeterChange { bar: 5 },
         }),
         // Not an intent of the AI link.
-        Command::SaveSong,
+        Command::Song(SongCommand::SaveSong),
         Command::DeleteSelected,
     ] {
         let refusal = screen(m, wrong.clone());
@@ -907,7 +916,7 @@ fn the_line_said_before_is_not_taken_for_the_answer() {
     let m = &mut Model::new(Settings::default());
     let t = track(m);
     done(m, AiAsk::Screen(gain(t, -3.0)));
-    m.handle(Input::Command(Command::Undo));
+    m.handle(Input::Command(Command::Song(SongCommand::Undo)));
     let said = m.view().status;
     assert!(said.message.is_some(), "the line says what was undone");
     done(m, AiAsk::Screen(gain(t, -3.0)));
@@ -921,12 +930,15 @@ fn the_line_said_before_is_not_taken_for_the_answer() {
 #[test]
 fn the_loop_switched_on_by_its_range_is_a_change_with_no_step() {
     let m = &mut Model::new(Settings::default());
-    let range = Command::SetLoop {
+    let range = Command::Transport(TransportCommand::SetLoop {
         from_bar: 1,
         to_bar: 3,
-    };
+    });
     assert!(done(m, AiAsk::Screen(range.clone())).step.is_some());
-    done(m, AiAsk::Screen(Command::ToggleLoop));
+    done(
+        m,
+        AiAsk::Screen(Command::Transport(TransportCommand::ToggleLoop)),
+    );
     assert!(!m.ai_song().song.session.loop_on);
     let on = done(m, AiAsk::Screen(range.clone()));
     assert_eq!((on.step, on.undo_count), (None, 1));

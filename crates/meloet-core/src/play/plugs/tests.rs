@@ -3,8 +3,8 @@ use std::collections::{BTreeSet, HashMap};
 use meloet_model::{Doc, InstrumentRef, StepKind, StripId, TrackId};
 use meloet_protocol::{
     Band, Command, EffectKind, EffectRef, EffectsCommand, InsertRef, InstrumentKind, MixerCommand,
-    ParamRef, PluginSlotRef, PluginsCommand, SelectedParams, SendBus, ShelfMode, SoundRef,
-    StripRef,
+    ParamRef, PluginSlotRef, PluginsCommand, SelectedParams, SendBus, ShelfMode, SongCommand,
+    SoundRef, StripRef, TracksCommand,
 };
 use meloet_soundfiles::sf2store::Sf2Key;
 
@@ -538,9 +538,9 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                     commands.push(Command::ShelfConfirm);
                 }
                 6 => commands.push(Command::Effects(EffectsCommand::RemoveEffect { insert })),
-                7 => commands.push(Command::DeleteTrack { track }),
-                8..=10 => commands.push(Command::Undo),
-                11 => commands.push(Command::Redo),
+                7 => commands.push(Command::Tracks(TracksCommand::DeleteTrack { track })),
+                8..=10 => commands.push(Command::Song(SongCommand::Undo)),
+                11 => commands.push(Command::Song(SongCommand::Redo)),
                 12 | 13 => {
                     if !mini.asked.is_empty() {
                         let at = rng.below(mini.asked.len() as u64) as usize;
@@ -570,7 +570,7 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
                     },
                 }),
                 // 「トラックを複製」, also while the person is in a window of the track.
-                19 => commands.push(Command::DuplicateTrack { track }),
+                19 => commands.push(Command::Tracks(TracksCommand::DuplicateTrack { track })),
                 20..=22 => commands.push(Command::Effects(EffectsCommand::ToggleBypass {
                     insert: held,
                 })),
@@ -811,11 +811,21 @@ fn random_plugins_and_presets_with_undo_and_redo_keep_the_engine_with_the_book()
         let count = m.view().song.undo_count;
         steps += count;
         for _ in 0..count {
-            go(m, mini, Input::Command(Command::Undo), "undo all");
+            go(
+                m,
+                mini,
+                Input::Command(Command::Song(SongCommand::Undo)),
+                "undo all",
+            );
         }
         assert_eq!(m.view().song.undo_count, 0);
         for _ in 0..count {
-            go(m, mini, Input::Command(Command::Redo), "redo all");
+            go(
+                m,
+                mini,
+                Input::Command(Command::Song(SongCommand::Redo)),
+                "redo all",
+            );
         }
         assert_eq!(held(&m.play().song().doc), last, "seed {seed}");
         while !mini.asked.is_empty() {
@@ -1033,7 +1043,7 @@ fn a_copy_gets_a_state_only_where_the_plugin_that_said_it_is() {
     r.host.plugins.insert(second, [0.9, 1.0, 1.0]);
 
     // Their states are asked for; before they come, the second goes above the first.
-    r.cmd(Command::DuplicateTrack { track });
+    r.cmd(Command::Tracks(TracksCommand::DuplicateTrack { track }));
     let strip = StripRef::Track { id: track };
     let insert = InsertRef { strip, slot: 1 };
     r.cmd(Command::Effects(EffectsCommand::MoveInsert {
@@ -1100,9 +1110,9 @@ fn the_step_of_confirm_holds_what_was_changed_in_the_tried_plugin() {
     assert_eq!(r.host.plugins[&surge], [0.9, 0.0, 0.0]);
     assert_eq!(r.host.states_put, 0, "the plugin has it already");
     // Undo takes the track away; redo brings it back with that state.
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(state_in_song(&r, new), None);
-    let effects = r.cmd(Command::Redo);
+    let effects = r.cmd(Command::Song(SongCommand::Redo));
     assert_eq!(state_in_song(&r, new), Some(turned.clone()));
     let again = loads(&effects);
     assert_eq!(again.len(), 1, "{effects:?}");
@@ -1117,8 +1127,8 @@ fn the_step_of_confirm_holds_what_was_changed_in_the_tried_plugin() {
     r.settle();
     assert_eq!(r.undo_count(), steps + 1, "one step");
     assert_eq!(state_in_song(&r, track), Some(turned.clone()));
-    r.cmd(Command::Undo);
-    let effects = r.cmd(Command::Redo);
+    r.cmd(Command::Song(SongCommand::Undo));
+    let effects = r.cmd(Command::Song(SongCommand::Redo));
     assert_eq!(loads(&effects)[0].2, PlugState::Bytes(turned));
 
     // Tried with nothing changed: the song has it "as it starts", as before.
@@ -1151,14 +1161,17 @@ fn with_no_answer_or_a_step_before_it_the_step_of_confirm_stays_as_it_was() {
     r.cmd(Command::ShelfConfirm);
     let new = new_track(&r, &before);
     let name = "B".to_owned();
-    r.cmd(Command::RenameTrack { track: new, name });
+    r.cmd(Command::Tracks(TracksCommand::RenameTrack {
+        track: new,
+        name,
+    }));
     r.settle();
     assert_eq!(r.undo_count(), steps + 3);
     let place = PluginPlace::Instrument(TrackId(new));
     let window = StepKind::PluginWindow { place };
     assert_eq!(r.m.play().steps().last(), Some(&window));
     assert_eq!(state_in_song(&r, new), Some(state_of([0.9, 0.0, 0.0])));
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(state_in_song(&r, new), Some(Arc::from(&[][..])));
     assert_eq!(r.host.plugins[&surge], FRESH, "as it started");
 
@@ -1168,8 +1181,8 @@ fn with_no_answer_or_a_step_before_it_the_step_of_confirm_stays_as_it_was() {
     tried_and_turned(&mut r, ShelfMode::NewTrack);
     r.cmd(Command::ShelfConfirm);
     let new = new_track(&r, &before);
-    r.cmd(Command::Undo);
-    r.cmd(Command::Redo);
+    r.cmd(Command::Song(SongCommand::Undo));
+    r.cmd(Command::Song(SongCommand::Redo));
     r.settle();
     assert_eq!(state_in_song(&r, new), Some(Arc::from(&[][..])));
 }

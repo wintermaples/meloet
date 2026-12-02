@@ -23,8 +23,8 @@ use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, MidiOptions, monotonic_us};
 use meloet_model::{Meter, MeterChange, Tempo, TempoMap, TempoPoint, Timeline};
 use meloet_protocol::{
-    AppState, Command, TakeNotes, Telemetry, TimelineCommand, TimelineView, TransportReading,
-    TransportState,
+    AppState, Command, TakeNotes, Telemetry, TimelineCommand, TimelineView, TransportCommand,
+    TransportReading, TransportState,
 };
 
 pub const TICKS_PER_BEAT: f64 = meloet_model::TICKS_PER_QUARTER as f64;
@@ -421,11 +421,17 @@ fn take(
     keep: bool,
 ) -> Outcome {
     let (start, moving) = if keep {
-        (Command::PlayStop, TransportState::Playing)
+        (
+            Command::Transport(TransportCommand::PlayStop),
+            TransportState::Playing,
+        )
     } else {
-        (Command::Record, TransportState::Recording)
+        (
+            Command::Transport(TransportCommand::Record),
+            TransportState::Recording,
+        )
     };
-    core.send(Command::GoToStart);
+    core.send(Command::Transport(TransportCommand::GoToStart));
     if let Some(bpm) = run.bpm {
         core.send(Command::Timeline(TimelineCommand::SetTempo { bpm }));
     }
@@ -533,7 +539,7 @@ fn take(
         wait_for(core, "the play stopped", Duration::from_secs(3), |s| {
             s.transport.state == TransportState::Stopped && s.transport.can_keep_played
         });
-        core.send(Command::KeepPlayed);
+        core.send(Command::Transport(TransportCommand::KeepPlayed));
     }
     wait_for(
         core,

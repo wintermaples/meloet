@@ -14,6 +14,7 @@ use super::added_tests::rigged;
 use super::*;
 use crate::play::AUDITION_SEAT;
 use crate::play::tests::{cmd, status};
+use meloet_protocol::TracksCommand;
 
 const KIT: &str = "Room Kit.sfz";
 const KEYS: &str = "Upright.sfz";
@@ -250,9 +251,9 @@ fn a_song_with_an_sfz_file_this_pc_does_not_have() {
     let steps = m.view().history.total;
     cmd(
         &mut m,
-        Command::RemoveMissing {
+        Command::Tracks(TracksCommand::RemoveMissing {
             missing: MissingRef::Sfz { file: KEYS.into() },
-        },
+        }),
     );
     let view = m.view();
     assert!(matches!(

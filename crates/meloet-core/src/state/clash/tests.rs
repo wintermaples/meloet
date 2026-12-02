@@ -9,7 +9,7 @@ use meloet_model::{Doc, InstrumentRef, Language, Note, Song, TICKS_PER_QUARTER, 
 use meloet_protocol::{
     CLASH_ABSENT, CLASH_CUT_DB, CLASH_DUCK_DB, CLASH_NOBODY, ClashFix, ClashState, Command,
     EffectKind, EffectsCommand, ExportCommand, InsertRef, MixerCommand, SelectedParams, ShelfMode,
-    StatusMessage, StepName, StripRef,
+    SongCommand, StatusMessage, StepName, StripRef, TracksCommand,
 };
 
 use super::CLASH_JOBS;
@@ -286,13 +286,16 @@ fn the_map_says_when_the_song_changed_and_goes_with_the_song_or_the_track() {
         Command::Mixer(MixerCommand::ToggleMute { track: t.b.0 }),
     );
     assert!(m.view().clash.unwrap().stale);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(!m.view().clash.unwrap().stale);
-    cmd(&mut m, Command::DeleteTrack { track: t.a.0 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: t.a.0 }),
+    );
     assert_eq!(m.view().clash, None);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(m.view().clash.is_some());
-    cmd(&mut m, Command::NewSong);
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     assert_eq!(m.view().clash, None);
 }
 
@@ -365,8 +368,8 @@ fn a_cut_puts_an_eq_with_the_band_or_a_band_in_the_eq_there_is() {
     let eq = insert_of(&m, t.b, 0).unwrap();
     assert_eq!(eq.value(eq4::band(5).unwrap().freq), Some(1000.0));
     // One undo takes each away.
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(insert_of(&m, t.b, 0).is_none());
 }
 

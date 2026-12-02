@@ -3,8 +3,8 @@
 use meloet_model::{LaneHome as Home, StepKind, StripId};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, BarSpan, Command, ExportCommand, FADE_OUT_BARS_MAX, IndexRange,
-    LaneHome, LanePoints, LaneRef, MixerCommand, StatusMessage, StepName, StepPlace, StepWhat,
-    StripRef, TimelineCommand, TransportState,
+    LaneHome, LanePoints, LaneRef, MixerCommand, SongCommand, StatusMessage, StepName, StepPlace,
+    StepWhat, StripRef, TimelineCommand, TransportCommand, TransportState,
 };
 
 use super::{BAR, Q, VOLUME, last_step, play_at, steps};
@@ -163,7 +163,7 @@ fn the_master_takes_a_lane_of_its_volume_and_no_other() {
     );
     assert!(m.view().automation.folded.is_empty());
     assert_eq!(steps(m).len(), count);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(m.view().song.master.lanes.is_empty());
 }
 
@@ -234,11 +234,11 @@ fn points_of_the_masters_lane_are_steps_the_engine_hears_and_undo_brings_the_sel
         Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
     );
     assert!(sent(&effects).is_empty());
-    cmd(m, Command::Undo);
-    let effects = cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(sent(&effects), [vec![(0, 0.5), (BAR, 0.25)]]);
     assert_eq!(selected(m), before_move);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     cmd(
         m,
         Command::Automation(AutomationCommand::DeleteAutoPoints {
@@ -273,7 +273,7 @@ fn a_deleted_lane_leaves_the_masters_fader_where_the_line_was() {
     assert_eq!(sent(&effects), [vec![]]);
     assert_eq!(master_gain(m), Some(-6.0));
     assert!(m.view().song.master.lanes.is_empty());
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(master_gain(m), Some(0.0));
     assert_eq!(lane(m).points, 2);
 }
@@ -340,10 +340,10 @@ fn a_hand_on_the_masters_fader_rests_its_lane_with_the_value_in_one_step() {
         }
     );
     // Undo takes back the restore, the value, then the value and the rest together.
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(lane(m).resting);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(!lane(m).resting);
     assert_eq!(master_gain(m), Some(0.0));
     // The tracks' faders have nothing to do with it.
@@ -370,7 +370,7 @@ fn esc_and_a_typed_value_on_the_masters_fader() {
         }),
     );
     assert_eq!(m.view().automation.armed, [master_ref()]);
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     play_at(m, 1_000, (2 * Q) as f64);
     cmd(m, gain(-6.0, true));
     assert!(lane(m).resting);
@@ -390,7 +390,7 @@ fn writing_on_the_masters_fader_is_one_step_where_it_was_heard() {
             on: true,
         }),
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     play_at(m, 1_000, (2 * Q) as f64);
     assert_eq!(status(m), Some(StatusMessage::MasterAutomationWriting));
     let before = steps(m).len();
@@ -428,10 +428,10 @@ fn writing_on_the_masters_fader_is_one_step_where_it_was_heard() {
     }
     assert!(!lane(m).resting);
     // Stopping turns 「● 書く」 off.
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     hear(m, 4_000, (3 * Q) as f64, TransportState::Stopped, 0);
     assert!(m.view().automation.armed.is_empty());
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(points(m), [(0, 0.5), (8 * BAR, 0.5)]);
 }
 
@@ -503,19 +503,19 @@ fn a_fade_out_is_one_step_at_the_songs_end() {
         assert_eq!(steps(m).len(), before + 3);
     }
     // Undo, three times, takes the lane away again; each brings back the lane as it was.
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(sent(&effects), [vec![(3 * BAR, fader), (4 * BAR, 0.0)]]);
     assert_eq!(points(m), [(3 * BAR, fader), (4 * BAR, 0.0)]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(points(m), [(2 * BAR, fader), (4 * BAR, 0.0)]);
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(sent(&effects), [vec![]]);
     assert!(m.view().song.master.lanes.is_empty());
-    let effects = cmd(m, Command::Redo);
+    let effects = cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(sent(&effects), [vec![(2 * BAR, fader), (4 * BAR, 0.0)]]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(points(m), [(3 * BAR, fader), (4 * BAR, 0.0)]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(points(m), [(0, fader), (4 * BAR, 0.0)]);
 }
 
@@ -595,11 +595,11 @@ fn a_fade_out_again_over_points_drawn_by_hand_is_one_step() {
     assert_eq!(points(m), [(BAR, 0.5), (4 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(BAR, 0.5), (4 * BAR, 0.0)]]);
     assert_eq!(steps(m).len(), before + 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(points(m), drawn);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(points(m), [(BAR, 0.5), (4 * BAR, 0.0)]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     // A shorter one, on the lane's last line: from the drawn point's value; the points
     // before the start stay.
     let shorter = [
@@ -616,9 +616,9 @@ fn a_fade_out_again_over_points_drawn_by_hand_is_one_step() {
     assert_eq!(points(m), shorter);
     assert_eq!(sent(&effects), [shorter.to_vec()]);
     assert_eq!(steps(m).len(), before + 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(points(m), drawn);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(points(m), shorter);
 }
 
@@ -636,8 +636,11 @@ fn a_fade_out_needs_a_clip_and_a_song_that_is_not_recording() {
     assert!(m.view().song.master.lanes.is_empty());
 
     let m = &mut with_clip();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     crate::play::tests::started(m);
     let before = steps(m).len();
     cmd(
@@ -675,11 +678,11 @@ fn a_fade_out_starts_where_the_master_sounds_and_wakes_a_lane_at_rest() {
     assert_eq!(points(m), [(2 * BAR, 0.8), (4 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(2 * BAR, 0.8), (4 * BAR, 0.0)]]);
     // One step: undo brings the rest and the old points back together.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(lane(m).resting);
     assert_eq!(points(m), [(3 * BAR, 0.6), (4 * BAR, 0.0)]);
     // A lane that moves, with the fade on it: from the value before that fade.
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     cmd(
         m,
         Command::Automation(AutomationCommand::AddFadeOut { bars: 1 }),
@@ -712,7 +715,7 @@ fn empty_bars_put_into_the_song_move_the_fade_with_its_end() {
     assert_eq!(points(m), [(6 * BAR, fader), (8 * BAR, 0.0)]);
     assert_eq!(sent(&effects), [vec![(6 * BAR, fader), (8 * BAR, 0.0)]]);
     assert_ne!(lane(m).lane_id, before);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(points(m), [(2 * BAR, fader), (4 * BAR, 0.0)]);
     assert_eq!(lane(m).lane_id, before);
     m.play().song().doc.check_lanes().unwrap();
@@ -760,7 +763,7 @@ fn the_song_keeps_the_masters_lane_and_its_fold_through_the_file() {
     let back = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
     assert!(!back.session.master_lane_folded);
     // Undo brings the lane back unfolded: the fold is no part of a step.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(m.view().automation.folded.is_empty());
 }
 

@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use meloet_model::effects::EffectKind;
 use meloet_model::{Gain, Song, StripId, TrackId, mixer};
 use meloet_protocol::{
-    Command, SongAnswer, StatusMessage, StepName, StepWhat, StripRef, TemplateFrom, TemplateKind,
+    Command, SongAnswer, SongCommand, StatusMessage, StepName, StepWhat, StripRef, TemplateFrom,
+    TemplateKind, TracksCommand,
 };
 
 use crate::play::tests::{cmd, ready, status};
@@ -16,7 +17,7 @@ use crate::templates::Templates;
 const T1: TrackId = TrackId(1);
 
 fn opened(m: &mut Model, song: Song) {
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -55,7 +56,10 @@ fn saved(effects: &[Effect]) -> Option<Templates> {
 
 fn keep(m: &mut Model, from: TemplateFrom, name: &str) -> Vec<Effect> {
     let name = name.to_owned();
-    cmd(m, Command::KeepTemplate { from, name })
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::KeepTemplate { from, name }),
+    )
 }
 
 fn id_of(m: &Model, kind: TemplateKind) -> u32 {
@@ -82,7 +86,10 @@ fn keeping_is_no_step_and_is_written() {
         strip: StripRef::Track { id: 77 },
     };
     assert!(saved(&keep(m, none, "x")).is_none());
-    let effects = cmd(m, Command::DeleteTemplate { id: view[0].id });
+    let effects = cmd(
+        m,
+        Command::Tracks(TracksCommand::DeleteTemplate { id: view[0].id }),
+    );
     assert_eq!(saved(&effects).map(|t| t.list().len()), Some(0));
     assert!(m.view().library.templates.list.is_empty());
 }
@@ -93,7 +100,10 @@ fn a_track_from_a_template_is_one_step_at_the_end_and_selected() {
     opened(m, set_up());
     keep(m, TemplateFrom::Track { track: 1 }, "いつもの");
     let id = id_of(m, TemplateKind::Track);
-    cmd(m, Command::AddTrackFromTemplate { id });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::AddTrackFromTemplate { id }),
+    );
     let view = m.view();
     assert_eq!(view.song.tracks.len(), 2);
     let made = view.song.tracks[1].clone();
@@ -104,10 +114,13 @@ fn a_track_from_a_template_is_one_step_at_the_end_and_selected() {
     let row = &m.history_rows(1, 1)[0];
     assert_eq!(row.name, StepName::AddTrackFromTemplate);
     assert!(matches!(&row.what, StepWhat::Track { track } if track.name == made.name));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks.len(), 1);
     // Nothing for an id that is not a track template.
-    cmd(m, Command::AddTrackFromTemplate { id: 99 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::AddTrackFromTemplate { id: 99 }),
+    );
     assert_eq!(m.view().song.undo_count, 0);
 }
 
@@ -124,10 +137,10 @@ fn a_chain_goes_into_the_free_slots_or_says_it_does_not_fit() {
     // The master: a limiter in slot 0, three free.
     cmd(
         m,
-        Command::PutEffectChain {
+        Command::Tracks(TracksCommand::PutEffectChain {
             id,
             strip: StripRef::Master,
-        },
+        }),
     );
     let view = m.view();
     let master = &view.song.master.slots;
@@ -138,10 +151,10 @@ fn a_chain_goes_into_the_free_slots_or_says_it_does_not_fit() {
     // Again: one free slot left.
     cmd(
         m,
-        Command::PutEffectChain {
+        Command::Tracks(TracksCommand::PutEffectChain {
             id,
             strip: StripRef::Master,
-        },
+        }),
     );
     assert_eq!(
         status(m),
@@ -156,16 +169,16 @@ fn a_new_song_from_a_template_has_its_mixer_and_tempo_and_no_clips() {
     opened(m, set_up());
     keep(m, TemplateFrom::Song, "バンド");
     let id = id_of(m, TemplateKind::Song);
-    cmd(m, Command::AddVocalTrack);
+    cmd(m, Command::Tracks(TracksCommand::AddVocalTrack));
     // Something unsaved: asked first.
-    cmd(m, Command::NewSongFromTemplate { id });
+    cmd(m, Command::Song(SongCommand::NewSongFromTemplate { id }));
     let dialog = m.view().workspace.song_dialog.expect("asked");
     cmd(
         m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog: dialog.id,
             answer: SongAnswer::DontSave,
-        },
+        }),
     );
     let view = m.view();
     assert_eq!(view.song.tracks.len(), 1);
@@ -180,6 +193,9 @@ fn a_new_song_from_a_template_has_its_mixer_and_tempo_and_no_clips() {
     assert_eq!(tempo, meloet_model::Tempo::from_centi(12_000).unwrap());
     // Nothing for an id that is not a song template.
     let before = m.play().song().clone();
-    cmd(m, Command::NewSongFromTemplate { id: 99 });
+    cmd(
+        m,
+        Command::Song(SongCommand::NewSongFromTemplate { id: 99 }),
+    );
     assert_eq!(*m.play().song(), before);
 }

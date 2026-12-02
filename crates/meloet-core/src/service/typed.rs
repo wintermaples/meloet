@@ -1,4 +1,4 @@
-//! 「キーで弾く」: the keys of the PC keyboard (`Command::TypedKey`), played on the core
+//! 「キーで弾く」: the keys of the PC keyboard (`KeysCommand::TypedKey`), played on the core
 //! thread as the MIDI thread plays a keyboard's (`play_key`): into the engine through a ring
 //! of their own ([`meloet_engine::EngineHandle::typed_in`], read with the MIDI ring in the
 //! order the keys were played), into the held keys of the meters, and to the screen at once.

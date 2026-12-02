@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use meloet_core::ai::AiSong;
 use meloet_model::{Folder, FolderId, TrackId};
-use meloet_protocol::Command;
+use meloet_protocol::{Command, TracksCommand};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -198,7 +198,10 @@ impl Tools {
             )));
         }
         let first = TrackId(ids[0]);
-        let d = check!(self.ask_screen(Command::GroupTracks { tracks: ids }).await);
+        let d = check!(
+            self.ask_screen(Command::Tracks(TracksCommand::GroupTracks { tracks: ids }))
+                .await
+        );
         let after = check!(self.read().await);
         let mut value = done_value(&d);
         value["folder"] = match after.song.doc.folder_of(first) {
@@ -228,7 +231,9 @@ impl Tools {
         check!(self.allowed());
         let read = check!(self.read().await);
         let folder = check!(folder_of(&read, &a.folder)).id.0;
-        Ok(self.screen(Command::UngroupFolder { folder }).await)
+        Ok(self
+            .screen(Command::Tracks(TracksCommand::UngroupFolder { folder }))
+            .await)
     }
 
     /// Gives a folder another name, as one undo step.
@@ -251,7 +256,12 @@ impl Tools {
             return Ok(self.no_change().await);
         }
         let folder = f.id.0;
-        Ok(self.screen(Command::RenameFolder { folder, name }).await)
+        Ok(self
+            .screen(Command::Tracks(TracksCommand::RenameFolder {
+                folder,
+                name,
+            }))
+            .await)
     }
 
     /// Puts a track into a folder (right below the folder's last track) or, with `folder`
@@ -292,11 +302,11 @@ impl Tools {
             // It was the folder's only track: it stays where it is.
             None => (doc.tracks.iter()).position(|t| t.id == track).unwrap_or(0),
         };
-        let command = Command::PlaceTrack {
+        let command = Command::Tracks(TracksCommand::PlaceTrack {
             track: track.0,
             to: to as u32,
             folder: into.map(|f| f.0),
-        };
+        });
         let d = check!(self.ask_screen(command).await);
         let after = check!(self.read().await);
         let mut value = done_value(&d);

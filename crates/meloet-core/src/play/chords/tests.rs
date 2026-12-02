@@ -1,6 +1,7 @@
 use meloet_protocol::{
-    ChordAt, ChordName, ChordQuality as Q, ClipView, Command, KeyName, NoteAt, ScaleMode, StepName,
-    StepWhat, TakeNotes, TimelineCommand, TimelineRef, TrackRef, TransportState,
+    ChordAt, ChordName, ChordQuality as Q, ClipView, Command, KeyName, NoteAt, ScaleMode,
+    SongCommand, StepName, StepWhat, TakeNotes, TimelineCommand, TimelineRef, TrackRef,
+    TransportCommand, TransportState,
 };
 
 use super::super::tests::{cmd, ready, status};
@@ -85,11 +86,11 @@ fn a_chord_goes_to_the_head_of_its_beat_and_is_selected() {
     add(m, 0, name(12, Q::Major));
     add(m, 2 * BAR + BEAT + 100, name(0, Q::Major));
     assert_eq!(steps(m), 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(lane(m).is_empty());
     assert_eq!(m.view().timeline.selected, None);
     assert!(!m.view().workspace.layout.chords_lane);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().timeline.selected, Some(TimelineRef::Chord { id }));
 }
 
@@ -230,7 +231,7 @@ fn a_following_track_moves_with_a_changed_chord() {
         keys_of(m, &clip),
         [(0, 60), (0, 64), (0, 67), (BAR, 65), (BAR, 69), (BAR, 72)]
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips(m)[0].take_id, take);
     // Off: the notes stay.
     cmd(
@@ -322,7 +323,7 @@ fn a_progression_is_its_notes_and_its_chords_in_one_step() {
     let row = m.history_rows(0, 20).last().unwrap().clone();
     assert_eq!(row.name, StepName::PlaceProgression);
     assert_eq!(row.what, StepWhat::Chords { count: 2 });
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(lane(m).len(), 1);
     assert!(keys_of(m, &clips(m)[0]).is_empty());
 }
@@ -332,7 +333,7 @@ fn nothing_changes_while_counting_in() {
     let m = &mut with_notes();
     add(m, 0, name(0, Q::Major));
     let id = id_at(m, 0);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let n = steps(m);
     for command in [

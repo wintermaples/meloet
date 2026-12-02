@@ -53,13 +53,14 @@ recordingVocals: Array<VocalRecordingView>,
  */
 recordingFaults: RecordingFaults | null, 
 /**
- * 「重ねる」 (`Command::SetOverdub`).
+ * 「重ねる」 (`TransportCommand::SetOverdub`).
  */
 overdub: boolean, 
 /**
  * 「音量」 of the metronome, as kept with the PC's settings
  * (`CLICK_VOLUME_MIN_DB..=CLICK_VOLUME_MAX_DB`; 0 is the click as it always was). The
- * value heard during a drag (`Command::SetClick` with `commit: false`) is not in here.
+ * value heard during a drag (`TransportCommand::SetClick` with `commit: false`) is not in
+ * here.
  */
 clickVolumeDb: number, 
 /**
@@ -72,7 +73,7 @@ clickSound: ClickSound,
 clickWhen: ClickWhen, 
 /**
  * 「さっきのを残す」 can be pressed: something was played on the keys target track
- * since the last time it was let go (`Command::KeepPlayed`). Changes only when that
+ * since the last time it was let go (`TransportCommand::KeepPlayed`). Changes only when that
  * turns, not with every key.
  */
 canKeepPlayed: boolean, 

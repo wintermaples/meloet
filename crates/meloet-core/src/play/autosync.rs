@@ -379,15 +379,18 @@ mod tests {
 
     #[test]
     fn another_song_leaves_no_lane_of_the_one_before_on_its_seats() {
-        use meloet_protocol::{Command, SongAnswer};
+        use meloet_protocol::{Command, SongAnswer, SongCommand};
         let m = &mut ready();
         with_volume_lane(m);
-        cmd(m, Command::NewSong);
+        cmd(m, Command::Song(SongCommand::NewSong));
         let dialog = (m.view().workspace.song_dialog)
             .expect("the song has changes")
             .id;
         let answer = SongAnswer::DontSave;
-        let effects = cmd(m, Command::AnswerSongDialog { dialog, answer });
+        let effects = cmd(
+            m,
+            Command::Song(SongCommand::AnswerSongDialog { dialog, answer }),
+        );
         let play = m.play();
         let mut seats: Vec<usize> = (play.doc().tracks.iter())
             .filter_map(|t| play.seats.of(t.id))

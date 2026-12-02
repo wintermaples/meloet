@@ -27,7 +27,7 @@ fn note_of(text: &str) -> String {
 }
 
 impl Model {
-    /// `Command::PointForAi`. Not while the AI link is off.
+    /// `AiCommand::PointForAi`. Not while the AI link is off.
     pub(super) fn point_for_ai(&mut self, note: &str) {
         if !self.ai.on {
             return;
@@ -41,7 +41,7 @@ impl Model {
         self.notice = Some(StatusMessage::PointedForAi);
     }
 
-    /// `Command::ClearAiPoint`.
+    /// `AiCommand::ClearAiPoint`.
     pub(super) fn clear_ai_point(&mut self) {
         self.ai_point.held = None;
     }

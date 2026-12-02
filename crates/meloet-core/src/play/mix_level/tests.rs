@@ -7,7 +7,7 @@ use meloet_model::mix_snapshots::{Mix, mix_diff};
 use meloet_model::{Doc, Gain, TickRange};
 use meloet_protocol::{
     BarSpan, Command, ExportTail, MixFrom, MixLevelState, MixLevelView, MixMatchOver, MixerCommand,
-    StripRef, TimelineCommand,
+    StripRef, TimelineCommand, TransportCommand,
 };
 
 use meloet_model::record::HeldControls;
@@ -321,10 +321,10 @@ fn a_change_of_the_song_measures_anew_and_an_earlier_number_is_not_taken() {
     let effects = cmd(
         m,
         e,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 3,
             to_bar: 5,
-        },
+        }),
     );
     let again = one_job(&effects);
     assert_eq!(again.span, TickRange::new(0, 8 * BAR).unwrap());
@@ -386,10 +386,10 @@ fn the_stretch_is_the_loop_while_it_is_on_else_8_bars_from_the_bar_of_the_play_l
     cmd(
         m,
         e,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 2,
             to_bar: 4,
-        },
+        }),
     );
     assert!(m.view().song.loop_on);
     let from = step(m, 1);
@@ -402,13 +402,13 @@ fn the_stretch_is_the_loop_while_it_is_on_else_8_bars_from_the_bar_of_the_play_l
     assert_eq!(level(m).over, MixMatchOver::Loop);
     cmd(m, e, Command::Mixer(MixerCommand::EndListenMix));
 
-    cmd(m, e, Command::ToggleLoop);
+    cmd(m, e, Command::Transport(TransportCommand::ToggleLoop));
     cmd(
         m,
         e,
-        Command::Locate {
+        Command::Transport(TransportCommand::Locate {
             tick: 5 * BAR + 700,
-        },
+        }),
     );
     let job = one_job(&cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from })));
     assert_eq!(job.span, TickRange::new(5 * BAR, 13 * BAR).unwrap());
@@ -469,8 +469,12 @@ fn the_mix_that_is_the_songs_is_not_measured_and_nothing_starts_while_recording(
     assert_eq!(level(m).state, MixLevelState::Idle);
     cmd(m, e, Command::Mixer(MixerCommand::EndListenMix));
 
-    cmd(m, e, Command::SetCountIn { bars: 0 });
-    cmd(m, e, Command::Record);
+    cmd(
+        m,
+        e,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, e, Command::Transport(TransportCommand::Record));
     go(
         m,
         e,
@@ -484,7 +488,7 @@ fn the_mix_that_is_the_songs_is_not_measured_and_nothing_starts_while_recording(
     let from = step(m, 1);
     assert!(jobs(&cmd(m, e, Command::Mixer(MixerCommand::ListenMix { from }))).is_empty());
     assert_eq!(level(m).state, MixLevelState::Measuring { percent: 0 });
-    cmd(m, e, Command::Record);
+    cmd(m, e, Command::Transport(TransportCommand::Record));
     let stopped = RecordReport::Stopped {
         t_us: 100,
         tick: 0.0,

@@ -21,17 +21,20 @@ where
 
 #[test]
 fn the_commands_of_the_keys() {
-    both_ways(Command::KeepPlayed, json!({"type": "keepPlayed"}));
     both_ways(
-        Command::TypedKeys { on: true },
+        Command::Transport(TransportCommand::KeepPlayed),
+        json!({"type": "keepPlayed"}),
+    );
+    both_ways(
+        Command::Keys(KeysCommand::TypedKeys { on: true }),
         json!({"type": "typedKeys", "on": true}),
     );
     both_ways(
-        Command::TypedKey {
+        Command::Keys(KeysCommand::TypedKey {
             note: 60,
             down: true,
             t_us: 123_456_789,
-        },
+        }),
         json!({"type": "typedKey", "note": 60, "down": true, "tUs": 123_456_789}),
     );
     both_ways(

@@ -4,8 +4,8 @@
 //! strip, the effects of one strip, the tempo …; `WorkspaceView::proposals`).
 //!
 //! The person hears the song with parts of a proposal in place of the song
-//! (`Command::HearProposal`; listening only, no step, nothing saved, the song and the export
-//! never see it), and takes the parts they want as one step (`Command::AcceptProposal`,
+//! (`AiCommand::HearProposal`; listening only, no step, nothing saved, the song and the export
+//! never see it), and takes the parts they want as one step (`AiCommand::AcceptProposal`,
 //! `StepName::AcceptProposal`). What is taken is what was heard with those parts, as far as
 //! a part can be heard (`ProposalPartView::heard`).
 
@@ -66,7 +66,7 @@ pub struct ProposalPartView {
     /// The parts (indexes of `ProposalView::parts`) that go with this one: taking or
     /// hearing it takes them too.
     pub needs: Vec<u32>,
-    /// `Command::HearProposal` lets it be heard. `false`: it is only seen after it is taken
+    /// `AiCommand::HearProposal` lets it be heard. `false`: it is only seen after it is taken
     /// (a new track, another instrument, a name …).
     pub heard: bool,
 }
@@ -81,7 +81,7 @@ pub struct ProposalView {
     pub parts: Vec<ProposalPartView>,
 }
 
-/// A proposal is being heard in place of the song. It ends with `Command::EndHearProposal`,
+/// A proposal is being heard in place of the song. It ends with `AiCommand::EndHearProposal`,
 /// `Back`, `AcceptProposal`, `DropProposals` of it, another listen-only state, a new audio
 /// stream, and when the song changes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -122,7 +122,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{BarSpan, Command, MixLevelState, MixMatchOver, StepName};
+    use crate::{AiCommand, BarSpan, Command, MixLevelState, MixMatchOver, StepName};
 
     fn both_ways<T>(value: T, json: serde_json::Value)
     where
@@ -135,30 +135,33 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::HearProposal {
+            Command::Ai(AiCommand::HearProposal {
                 proposal: 2,
                 parts: vec![0, 3],
-            },
+            }),
             json!({"type": "hearProposal", "proposal": 2, "parts": [0, 3]}),
         );
         both_ways(
-            Command::HearProposalSong,
+            Command::Ai(AiCommand::HearProposalSong),
             json!({"type": "hearProposalSong"}),
         );
-        both_ways(Command::EndHearProposal, json!({"type": "endHearProposal"}));
         both_ways(
-            Command::AcceptProposal {
+            Command::Ai(AiCommand::EndHearProposal),
+            json!({"type": "endHearProposal"}),
+        );
+        both_ways(
+            Command::Ai(AiCommand::AcceptProposal {
                 proposal: 2,
                 parts: vec![1],
-            },
+            }),
             json!({"type": "acceptProposal", "proposal": 2, "parts": [1]}),
         );
         both_ways(
-            Command::DropProposals { proposal: None },
+            Command::Ai(AiCommand::DropProposals { proposal: None }),
             json!({"type": "dropProposals", "proposal": null}),
         );
         both_ways(
-            Command::DropProposals { proposal: Some(1) },
+            Command::Ai(AiCommand::DropProposals { proposal: Some(1) }),
             json!({"type": "dropProposals", "proposal": 1}),
         );
     }

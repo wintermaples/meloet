@@ -1,4 +1,4 @@
-use meloet_protocol::{ClipEdge, ClipSpot, Command, SelectMode};
+use meloet_protocol::{ClipEdge, ClipSpot, Command, SelectMode, SongCommand, TransportCommand};
 
 use super::tests::{cmd, ready, record_once, report, started, status};
 use super::*;
@@ -68,7 +68,7 @@ fn a_move_is_one_step_and_selects_the_clip() {
         },
     );
     assert_eq!(m.view().song.undo_count, steps + 1);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips(m)[0].start, c.start);
 }
 
@@ -102,7 +102,7 @@ fn a_copy_and_a_duplicate_are_selected_and_shown() {
     cmd(m, Command::DuplicateClips { clips: vec![c.id] });
     assert_eq!(m.view().song.undo_count, steps);
     // Undo takes the copy away, and the piano roll with it.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips(m).len(), 2);
     assert_eq!(m.view().arrange.piano_roll_clip, None);
 }
@@ -148,8 +148,11 @@ fn a_trim_keeps_the_notes_in_place_and_tells_the_screen_the_offset() {
 fn nothing_changes_clips_while_recording() {
     let (mut m, c) = one_clip();
     let m = &mut m;
-    cmd(m, Command::Locate { tick: 4 * BAR });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let before = m.view().song;
     for command in [
@@ -185,7 +188,7 @@ fn nothing_changes_clips_while_recording() {
         cmd(m, command);
     }
     assert_eq!(m.view().song, before);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -195,7 +198,7 @@ fn nothing_changes_clips_while_recording() {
         },
     );
     // Playing: taken, and the engine hears the track again.
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     let effects = cmd(
         m,
         Command::TrimClip {
@@ -539,8 +542,11 @@ fn repeat_is_one_step_selects_the_copies_and_comes_back_with_undo() {
 fn repeat_is_refused_while_recording_and_past_the_song_end_is_an_overlap() {
     let (mut m, c) = one_clip();
     let m = &mut m;
-    cmd(m, Command::Locate { tick: 4 * BAR });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let before = m.view().song;
     cmd(
@@ -551,7 +557,7 @@ fn repeat_is_refused_while_recording_and_past_the_song_end_is_an_overlap() {
         },
     );
     assert_eq!(m.view().song, before);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {

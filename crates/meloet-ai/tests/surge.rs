@@ -18,7 +18,7 @@ use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
 use meloet_model::PluginRef;
 use meloet_plugin::surge::presets::{self, Roots};
-use meloet_protocol::{AiPort, Command};
+use meloet_protocol::{AiCommand, AiPort, Command, SongCommand};
 use serde_json::{Value, json};
 
 const SINE: &str = "lv2:urn:meloet:fake:sine";
@@ -47,7 +47,7 @@ fn running_with_plugins(name: &str, places: Vec<PathBuf>, fake: bool) -> Running
     let core = Arc::new(Core::start(core_options));
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
-    core.send(Command::SetAiLink { on: true });
+    core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("the socket", || socket.exists());
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }
@@ -420,7 +420,7 @@ fn real_vibrato_presets_and_effect_types() {
         patiently("undo", || {
             routings(&mut c, &at, "a_pitch").is_empty().then_some(())
         });
-        r.core.send(Command::Redo);
+        r.core.send(Command::Song(SongCommand::Redo));
         patiently("redo", || {
             let now = routings(&mut c, &at, "a_pitch");
             (now.len() == 1 && now[0]["depth"] == 0.5).then_some(())
@@ -647,7 +647,7 @@ fn live_core(name: &str) -> (Running, Client, String, String) {
     );
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
-    core.send(Command::SetAiLink { on: true });
+    core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("the socket", || socket.exists());
     let r = Running { core, socket };
     let mut c = Client::start(&r.socket);

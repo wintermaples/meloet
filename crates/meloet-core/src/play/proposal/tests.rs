@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use meloet_model::proposal::{PartKey, PartKind, PartOf};
 use meloet_model::{Doc, Gain, Note, StripId, TrackId};
 use meloet_protocol::{
-    Command, EffectKind, EffectsCommand, MixLevelState, MixerCommand, ProposalPartKind,
-    ProposalsView, ShelfMode, StepName, StripRef,
+    AiCommand, Command, EffectKind, EffectsCommand, MixLevelState, MixerCommand, ProposalPartKind,
+    ProposalsView, ShelfMode, SongCommand, StepName, StripRef, TransportCommand,
 };
 
 use crate::ai::rule::testing::{add_marker, set_tempo, write_track as write};
@@ -301,10 +301,10 @@ fn the_parts_asked_for_are_heard_and_the_song_again_afterwards() {
     let tempo = PartKey::new(PartOf::Song, PartKind::Tempo);
 
     // Notes of track 2 and the tempo.
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![2, 3],
-    });
+    }));
     let view = r.proposals().unwrap();
     let heard = view.heard.clone().expect("heard");
     assert_eq!((heard.id, heard.then), (id, true));
@@ -317,10 +317,10 @@ fn the_parts_asked_for_are_heard_and_the_song_again_afterwards() {
     assert_eq!(r.m.play().listen_now().changes, []);
 
     // The fader too: laid over the song's, the song's value untouched.
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0, 1, 2, 3, 4],
-    });
+    }));
     assert_eq!(r.proposals().unwrap().heard.unwrap().parts, [0, 1, 2, 3]);
     let s1 = StripId::Track(TrackId(1));
     assert_eq!(r.m.play().listen_now().gain(s1), Some(Gain::from_db(-6.0)));
@@ -330,17 +330,17 @@ fn the_parts_asked_for_are_heard_and_the_song_again_afterwards() {
     );
 
     // 「今の曲」: the song is heard, the proposal still compared.
-    r.cmd(Command::HearProposalSong);
+    r.cmd(Command::Ai(AiCommand::HearProposalSong));
     assert_eq!(r.told, home);
     assert_eq!(r.m.play().listen_now().changes, []);
     assert!(!r.proposals().unwrap().heard.unwrap().then);
 
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0],
-    });
+    }));
     assert_ne!(r.told, home);
-    r.cmd(Command::EndHearProposal);
+    r.cmd(Command::Ai(AiCommand::EndHearProposal));
     assert_eq!(r.told, home);
     assert_eq!(r.proposals().unwrap().heard, None);
     assert!(r.m.play().listening().is_none());
@@ -353,10 +353,10 @@ fn esc_ends_the_hearing_and_keeps_the_proposal() {
     let mut r = rig();
     let home = r.told.clone();
     let id = r.propose(mixed_batch());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0, 1],
-    });
+    }));
     r.cmd(Command::Back);
     assert_eq!(r.told, home);
     let view = r.proposals().expect("it still waits");
@@ -370,14 +370,14 @@ fn taking_parts_is_one_step_that_makes_what_those_parts_are() {
     let (song, steps) = (r.doc(), r.steps());
     let id = r.propose(mixed_batch());
     let other = r.propose(vec![fader(T1, -20.0)]);
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0, 1],
-    });
-    r.cmd(Command::AcceptProposal {
+    }));
+    r.cmd(Command::Ai(AiCommand::AcceptProposal {
         proposal: id,
         parts: vec![1, 2],
-    });
+    }));
     assert_eq!(r.steps(), steps + 1);
     assert_eq!(r.proposals(), None, "every proposal is closed");
     assert!(r.m.play().listening().is_none());
@@ -396,7 +396,7 @@ fn taking_parts_is_one_step_that_makes_what_those_parts_are() {
     assert_eq!(now, r.told_anew());
 
     // Undo: the song from before, and nothing waits again.
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(r.doc(), song);
     assert_eq!(r.proposals(), None);
 
@@ -444,10 +444,10 @@ fn what_is_taken_is_marked_as_the_ais_and_what_is_not_taken_leaves_no_mark() {
     ]);
     // Waiting, a proposal marks nothing in the song.
     assert_eq!(r.doc(), song);
-    r.cmd(Command::AcceptProposal {
+    r.cmd(Command::Ai(AiCommand::AcceptProposal {
         proposal: id,
         parts: vec![0, 1],
-    });
+    }));
     let doc = r.doc();
     let marks = |doc: &Doc| -> Vec<(u64, Made)> {
         let clip = &doc.track(TrackId(1)).unwrap().clips[0];
@@ -474,10 +474,10 @@ fn what_is_taken_is_marked_as_the_ais_and_what_is_not_taken_leaves_no_mark() {
         commit: true,
     }));
     assert_eq!(fader_of(&r.doc()), Made::AiEdited);
-    r.cmd(Command::Undo);
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
+    r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(r.doc(), song, "undo brings the marks back");
-    r.cmd(Command::Redo);
+    r.cmd(Command::Song(SongCommand::Redo));
     assert_eq!(r.doc(), doc);
 }
 
@@ -487,15 +487,15 @@ fn taking_nothing_or_an_unknown_proposal_does_nothing() {
     let (song, steps) = (r.doc(), r.steps());
     let id = r.propose(mixed_batch());
     for (proposal, parts) in [(id, vec![]), (id, vec![99]), (id + 7, vec![0])] {
-        r.cmd(Command::AcceptProposal { proposal, parts });
+        r.cmd(Command::Ai(AiCommand::AcceptProposal { proposal, parts }));
         assert_eq!(r.doc(), song);
         assert_eq!(r.steps(), steps);
         assert_eq!(r.proposals().unwrap().list.len(), 1);
     }
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id + 7,
         parts: vec![0],
-    });
+    }));
     assert_eq!(r.proposals().unwrap().heard, None);
 }
 
@@ -504,10 +504,10 @@ fn a_step_makes_the_proposals_stale_and_undo_makes_them_usable_again() {
     let mut r = rig();
     let home = r.told.clone();
     let id = r.propose(mixed_batch());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0, 2, 3],
-    });
+    }));
     assert_ne!(r.told, home);
 
     // A step by the person, made while the proposal is heard.
@@ -526,15 +526,15 @@ fn a_step_makes_the_proposals_stale_and_undo_makes_them_usable_again() {
 
     // Stale: neither heard nor taken.
     let (song, steps) = (r.doc(), r.steps());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0],
-    });
+    }));
     assert_eq!(r.proposals().unwrap().heard, None);
-    r.cmd(Command::AcceptProposal {
+    r.cmd(Command::Ai(AiCommand::AcceptProposal {
         proposal: id,
         parts: vec![0],
-    });
+    }));
     assert_eq!((r.doc(), r.steps()), (song, steps));
     let AiAnswer::Proposals(read) = r.ask(AiAsk::Proposals) else {
         panic!("read")
@@ -542,12 +542,12 @@ fn a_step_makes_the_proposals_stale_and_undo_makes_them_usable_again() {
     assert_eq!((read[0].end, read[0].stale), (None, true));
 
     // Back on the song they were made from.
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     assert!(!r.proposals().unwrap().stale);
-    r.cmd(Command::AcceptProposal {
+    r.cmd(Command::Ai(AiCommand::AcceptProposal {
         proposal: id,
         parts: vec![0],
-    });
+    }));
     assert_eq!(r.steps(), steps);
     assert_eq!(r.proposals(), None);
     let clip = r.doc().track(TrackId(1)).unwrap().clips[0].clone();
@@ -583,16 +583,16 @@ fn dropping_one_or_all_leaves_the_song_as_it_was() {
     let (song, steps, home) = (r.doc(), r.steps(), r.told.clone());
     let a = r.propose(vec![write(2, vec![note(0, 40)])]);
     let b = r.propose(vec![fader(T1, -6.0)]);
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: a,
         parts: vec![0],
-    });
-    r.cmd(Command::DropProposals { proposal: Some(a) });
+    }));
+    r.cmd(Command::Ai(AiCommand::DropProposals { proposal: Some(a) }));
     let view = r.proposals().unwrap();
     assert_eq!(view.list.iter().map(|p| p.id).collect::<Vec<_>>(), [b]);
     assert_eq!(view.heard, None);
     assert_eq!(r.told, home);
-    r.cmd(Command::DropProposals { proposal: None });
+    r.cmd(Command::Ai(AiCommand::DropProposals { proposal: None }));
     assert_eq!(r.proposals(), None);
     assert_eq!((r.doc(), r.steps()), (song, steps));
     let AiAnswer::Proposals(read) = r.ask(AiAsk::Proposals) else {
@@ -611,10 +611,10 @@ fn dropping_one_or_all_leaves_the_song_as_it_was() {
 fn another_song_drops_the_proposals() {
     let mut r = rig();
     let id = r.propose(mixed_batch());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0],
-    });
+    }));
     let mut effects = Vec::new();
     let song = meloet_model::Song::new_default();
     r.m.play_mut().replace_song(song, false, &mut effects);
@@ -629,10 +629,10 @@ fn another_batch_while_one_is_heard_ends_the_hearing_and_keeps_both() {
     let mut r = rig();
     let home = r.told.clone();
     let a = r.propose(vec![write(2, vec![note(0, 40)])]);
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: a,
         parts: vec![0],
-    });
+    }));
     let b = r.propose(vec![write(3, vec![note(0, 43)])]);
     let view = r.proposals().unwrap();
     assert_eq!(view.list.iter().map(|p| p.id).collect::<Vec<_>>(), [a, b]);
@@ -646,10 +646,10 @@ fn another_listen_only_state_takes_the_place_of_the_proposal() {
     let mut r = rig();
     let home = r.told.clone();
     let id = r.propose(mixed_batch());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0, 3],
-    });
+    }));
     r.cmd(Command::Effects(EffectsCommand::CompareInsert {
         insert: meloet_protocol::InsertRef { strip: T1, slot: 0 },
     }));
@@ -666,14 +666,14 @@ fn a_new_stream_is_told_the_song() {
     let mut r = rig();
     let home = r.told.clone();
     let id = r.propose(mixed_batch());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0, 3],
-    });
+    }));
     assert_eq!(r.told_anew(), home);
     assert!(r.m.play().listening().is_none());
     // And nothing is told twice afterwards.
-    let effects = r.cmd(Command::EndHearProposal);
+    let effects = r.cmd(Command::Ai(AiCommand::EndHearProposal));
     assert!(
         !(effects.iter()).any(|e| matches!(e, Effect::Engine(EngineOp::Sequence { .. }))),
         "{effects:?}"
@@ -684,10 +684,10 @@ fn a_new_stream_is_told_the_song() {
 fn the_two_are_measured_by_rendering_the_song_and_what_is_heard() {
     let mut r = rig();
     let id = r.propose(mixed_batch());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![1],
-    });
+    }));
     let level = r.proposals().unwrap().heard.unwrap().level;
     assert!(level.matched);
     assert!(matches!(level.state, MixLevelState::Measuring { .. }));
@@ -704,7 +704,7 @@ fn the_two_are_measured_by_rendering_the_song_and_what_is_heard() {
     let level = r.proposals().unwrap().heard.unwrap().level;
     assert_eq!(level.louder_db, Some(-4.5));
     assert_eq!(r.m.play().listen_now().trim, None);
-    r.cmd(Command::HearProposalSong);
+    r.cmd(Command::Ai(AiCommand::HearProposalSong));
     assert_eq!(r.m.play().listen_now().trim, Some(Gain::from_db(-4.5)));
     r.cmd(Command::Mixer(MixerCommand::SetListenMixMatch {
         on: false,
@@ -712,10 +712,10 @@ fn the_two_are_measured_by_rendering_the_song_and_what_is_heard() {
     assert_eq!(r.m.play().listen_now().trim, None);
 
     // Parts that cannot be heard: nothing to measure.
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![4],
-    });
+    }));
     let heard = r.proposals().unwrap().heard.unwrap();
     assert_eq!(heard.parts, [] as [u32; 0]);
     assert_eq!(heard.level.state, MixLevelState::Idle);
@@ -727,11 +727,11 @@ fn recording_is_into_the_song() {
     let mut r = rig();
     let home = r.told.clone();
     let id = r.propose(mixed_batch());
-    r.cmd(Command::HearProposal {
+    r.cmd(Command::Ai(AiCommand::HearProposal {
         proposal: id,
         parts: vec![0, 3],
-    });
-    r.cmd(Command::Record);
+    }));
+    r.cmd(Command::Transport(TransportCommand::Record));
     assert_eq!(r.told, home);
     assert!(r.m.play().listening().is_none());
     assert_eq!(r.proposals().unwrap().heard, None);

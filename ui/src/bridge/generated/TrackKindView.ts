@@ -11,12 +11,12 @@ export type TrackKindView = { "kind": "keys" } | { "kind": "vocal", input: Vocal
  */
 inputReady: boolean, 
 /**
- * The ● (`Command::ToggleVocalArm`; selecting the track turns it on too). R records
+ * The ● (`TracksCommand::ToggleVocalArm`; selecting the track turns it on too). R records
  * to every vocal track that has it, whichever track is selected (spec 3, 24-C).
  */
 armed: boolean, 
 /**
- * 「モニター」 (`Command::ToggleMonitor`). The voice goes to the output only while
+ * 「モニター」 (`TracksCommand::ToggleMonitor`). The voice goes to the output only while
  * `armed` is on as well.
  */
 monitor: boolean, };

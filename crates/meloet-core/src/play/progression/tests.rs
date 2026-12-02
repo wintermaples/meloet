@@ -1,4 +1,4 @@
-use meloet_protocol::{ClipView, Command, NoteAt, TakeNotes};
+use meloet_protocol::{ClipView, Command, NoteAt, SongCommand, TakeNotes};
 
 use crate::play::tests::{cmd, ready};
 use crate::state::Model;
@@ -82,7 +82,7 @@ fn the_notes_are_one_step_the_clip_grows_and_notes_there_stay() {
         .map(|r| r.end - r.start)
         .sum();
     assert_eq!(sel, 18);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let back = clips(m)[0].clone();
     assert_eq!((back.end, back.take_id), (4 * BAR, clip.take_id));
 }

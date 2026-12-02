@@ -4,7 +4,10 @@ use meloet_engine::ROUTE_TARGET;
 use meloet_model::ControlValue;
 use meloet_model::record::HeldControls;
 use meloet_model::song::CC_SUSTAIN;
-use meloet_protocol::{Command, KeysRecordingView, StatusMessage, TransportState};
+use meloet_protocol::{
+    Command, KeysCommand, KeysRecordingView, SongCommand, StatusMessage, TracksCommand,
+    TransportCommand, TransportState,
+};
 
 use super::tests::{cmd, hear, off, on, open_song, ready, report, song_of};
 use super::*;
@@ -35,12 +38,15 @@ fn routes(effects: &[Effect]) -> Vec<EngineOp> {
 fn model(tracks: usize) -> Model {
     let mut m = ready();
     open_song(&mut m, song_of(tracks));
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     m
 }
 
 fn arm(m: &mut Model, track: u32) -> Vec<Effect> {
-    cmd(m, Command::ToggleKeysArm { track })
+    cmd(m, Command::Keys(KeysCommand::ToggleKeysArm { track }))
 }
 
 /// (armed, by hand) of every track.
@@ -81,7 +87,7 @@ fn key(m: &mut Model, kind: RecEventKind, tick: f64, lap: u32, routes: u16) {
 fn stop(m: &mut Model, tick: f64, lap: u32) {
     let t_us = 100_000_000;
     m.set_now(t_us, None);
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     report(m, RecordReport::Stopped { t_us, tick, lap });
 }
 
@@ -109,14 +115,14 @@ fn until_an_arm_is_set_by_hand_the_arm_is_the_keys_targets_and_no_routes_are_tol
     assert_eq!(arms(&m), [(true, false), (false, false), (false, false)]);
     let effects = cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: true,
-        },
+        }),
     );
     assert_eq!(arms(&m), [(false, false), (true, false), (false, false)]);
     assert_eq!(routes(&effects), []);
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_eq!(routes(&effects), []);
     let t = m.view().transport;
     assert_eq!(t.recording.map(|r| r.track), Some(2));
@@ -138,10 +144,10 @@ fn the_first_arm_by_hand_keeps_the_targets_and_each_arm_is_a_switch_from_then_on
     // Selecting a track moves no arm now: the selected one sounds and is not recorded.
     let effects = cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
     assert_eq!(arms(&m), [(true, true), (false, false), (true, true)]);
     assert_eq!(
@@ -172,17 +178,17 @@ fn two_keys_tracks_record_their_own_keyboards_in_one_pass_as_one_step() {
     arm(&mut m, 3);
     cmd(
         &mut m,
-        Command::SetKeysFrom {
+        Command::Keys(KeysCommand::SetKeysFrom {
             track: 1,
             keyboard: Some("kb1".into()),
-        },
+        }),
     );
     let effects = cmd(
         &mut m,
-        Command::SetKeysFrom {
+        Command::Keys(KeysCommand::SetKeysFrom {
             track: 3,
             keyboard: Some("kb2".into()),
-        },
+        }),
     );
     assert_eq!(
         routes(&effects),
@@ -193,7 +199,7 @@ fn two_keys_tracks_record_their_own_keyboards_in_one_pass_as_one_step() {
     );
     let undo = m.view().song.undo_count;
 
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(
         ops(&effects).contains(&EngineOp::Record {
             from: 0,
@@ -221,10 +227,10 @@ fn two_keys_tracks_record_their_own_keyboards_in_one_pass_as_one_step() {
     arm(&mut m, 2);
     cmd(
         &mut m,
-        Command::SetKeysFrom {
+        Command::Keys(KeysCommand::SetKeysFrom {
             track: 3,
             keyboard: None,
-        },
+        }),
     );
     assert_eq!(arms(&m), [(true, true), (false, false), (true, true)]);
     assert_eq!(
@@ -283,9 +289,9 @@ fn two_keys_tracks_record_their_own_keyboards_in_one_pass_as_one_step() {
     assert_eq!(picked, [doc.track(TrackId(1)).unwrap().clips[0].id.0]);
     assert_eq!(m.view().transport.recording_keys, []);
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((takes(&m, 1).len(), takes(&m, 3).len()), (0, 0));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!((takes(&m, 1).len(), takes(&m, 3).len()), (1, 1));
 }
 
@@ -298,7 +304,7 @@ fn a_keys_target_without_an_arm_sounds_and_is_not_recorded() {
     assert_eq!(arms(&m), [(false, false), (true, true), (true, true)]);
     assert!(m.view().transport.can_record);
 
-    let effects = cmd(&mut m, Command::Record);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(
         ops(&effects).contains(&EngineOp::Record {
             from: 0,
@@ -338,7 +344,7 @@ fn one_keys_track_that_is_not_the_target_is_said_as_a_recording_of_that_track() 
     let mut m = model(2);
     arm(&mut m, 2);
     arm(&mut m, 1);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     assert_eq!(
         m.view().status.message,
@@ -359,7 +365,7 @@ fn one_keys_track_that_is_not_the_target_is_said_as_a_recording_of_that_track() 
 fn a_recording_nobody_played_into_leaves_no_step() {
     let mut m = model(2);
     arm(&mut m, 2);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     stop(&mut m, BAR as f64, 0);
     assert_eq!(m.view().song.undo_count, 0);
@@ -373,13 +379,13 @@ fn every_pass_of_a_loop_is_a_take_on_each_track_and_the_stop_is_one_step() {
     arm(&mut m, 2);
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 2,
-        },
+        }),
     );
     let undo = m.view().song.undo_count;
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     key(&mut m, on(60), 100.0, 0, ROUTE_TARGET);
     key(&mut m, off(60), 200.0, 0, ROUTE_TARGET);
@@ -409,16 +415,19 @@ fn every_pass_of_a_loop_is_a_take_on_each_track_and_the_stop_is_one_step() {
 fn with_overdub_the_other_tracks_notes_go_on_top_of_what_they_hold_when_it_stops() {
     let mut m = model(2);
     arm(&mut m, 2);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     key(&mut m, on(72), 100.0, 0, ALSO_0);
     key(&mut m, off(72), 200.0, 0, ALSO_0);
     stop(&mut m, BAR as f64, 0);
     assert_eq!(takes(&m, 2), [vec![(72, 100, 100)]]);
 
-    cmd(&mut m, Command::GoToStart);
-    cmd(&mut m, Command::SetOverdub { on: true });
-    let effects = cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::GoToStart));
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetOverdub { on: true }),
+    );
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
     let muted = ops(&effects).into_iter().find_map(|op| match op {
         EngineOp::Record { muted, .. } => Some(muted),
         _ => None,
@@ -438,12 +447,12 @@ fn with_punch_only_what_is_played_inside_the_range_is_kept_on_every_track() {
     arm(&mut m, 2);
     cmd(
         &mut m,
-        Command::SetPunchRange {
+        Command::Transport(TransportCommand::SetPunchRange {
             start: BAR,
             end: 2 * BAR,
-        },
+        }),
     );
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     for (routes, key_no) in [(ROUTE_TARGET, 60), (ALSO_0, 72)] {
         key(&mut m, on(key_no), 100.0, 0, routes);
@@ -461,7 +470,7 @@ fn with_punch_only_what_is_played_inside_the_range_is_kept_on_every_track() {
 fn keys_held_when_the_keyboards_are_lost_end_there_on_every_track() {
     let mut m = model(2);
     arm(&mut m, 2);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m, 0);
     key(&mut m, on(60), 100.0, 0, ROUTE_TARGET);
     key(&mut m, on(72), 200.0, 0, ALSO_0);
@@ -485,11 +494,14 @@ fn a_ninth_arm_is_refused_and_a_track_that_is_deleted_loses_its_arm() {
     );
     assert_eq!(arms(&m).iter().filter(|a| a.0).count(), 8);
     // The keys target is one of the eight: seven others take keyboards.
-    cmd(&mut m, Command::DeleteTrack { track: 8 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 8 }),
+    );
     assert_eq!(arms(&m).iter().filter(|a| a.0).count(), 7);
     arm(&mut m, 9);
     assert_eq!(arms(&m).iter().filter(|a| a.0).count(), 8);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let back = m.view().song.tracks;
     let eighth = back.iter().find(|t| t.id == 8).expect("back");
     assert!(
@@ -506,10 +518,10 @@ fn the_keyboard_of_a_track_is_shown_by_name_and_as_missing_while_it_is_not_plugg
     let saved = m.view().song.file;
     cmd(
         &mut m,
-        Command::SetKeysFrom {
+        Command::Keys(KeysCommand::SetKeysFrom {
             track: 2,
             keyboard: Some("kb1".into()),
-        },
+        }),
     );
     let k = keys(&m, 1);
     assert_eq!(
@@ -532,15 +544,15 @@ fn the_keyboard_of_a_track_is_shown_by_name_and_as_missing_while_it_is_not_plugg
         (Some("kb1"), Some("kb1"), false)
     );
     // A vocal track has none, and takes none.
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let vocal = m.view().song.tracks[2].id;
     assert_eq!(m.view().song.tracks[2].keys_in, None);
     cmd(
         &mut m,
-        Command::SetKeysFrom {
+        Command::Keys(KeysCommand::SetKeysFrom {
             track: vocal,
             keyboard: Some("kb1".into()),
-        },
+        }),
     );
     arm(&mut m, vocal);
     assert_eq!(m.play().song().keys_from(TrackId(vocal)), None);
@@ -559,10 +571,10 @@ fn what_the_shelf_tries_out_is_played_by_every_keyboard() {
     };
     let effects = cmd(
         &mut m,
-        Command::SetKeysFrom {
+        Command::Keys(KeysCommand::SetKeysFrom {
             track: 1,
             keyboard: Some("kb1".into()),
-        },
+        }),
     );
     assert_eq!(routes(&effects), std::slice::from_ref(&chosen));
     let mode = ShelfMode::NewTrack;

@@ -2,6 +2,6 @@
 import type { StripRef } from "./StripRef";
 
 /**
- * What `Command::KeepTemplate` keeps.
+ * What `TracksCommand::KeepTemplate` keeps.
  */
 export type TemplateFrom = { "kind": "track", track: number, } | { "kind": "chain", strip: StripRef, } | { "kind": "song" };

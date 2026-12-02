@@ -39,7 +39,7 @@ impl Model {
         self.outside.clock.as_ref().map(|c| c.port.clone())
     }
 
-    /// `Command::SetMidiClock`. A port that is not there now is not taken.
+    /// `KeysCommand::SetMidiClock`. A port that is not there now is not taken.
     pub(super) fn set_midi_clock(&mut self, port: Option<String>, effects: &mut Vec<Effect>) {
         let setting = match port {
             Some(id) => {

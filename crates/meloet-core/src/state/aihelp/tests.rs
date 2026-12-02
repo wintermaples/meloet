@@ -5,7 +5,9 @@ use std::path::PathBuf;
 
 use meloet_model::made::{Made, Thing};
 use meloet_model::{Doc, Note, StripId, TrackId};
-use meloet_protocol::{AiCounts, Command, ExportCommand, MixerCommand, StripRef};
+use meloet_protocol::{
+    AiCommand, AiCounts, Command, ExportCommand, MixerCommand, SongCommand, StripRef,
+};
 
 use crate::ai::rule::testing::write_track;
 use crate::ai::{AiAnswer, AiAsk, AiDone};
@@ -107,14 +109,14 @@ fn asks_of_the_ai_link_and_intents_of_the_screen_on_one_song() {
     assert_eq!(doc(m).made.of(volume), AiEdited);
 
     // Undo goes back through all of it, and redo forward.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(doc(m).made.of(volume), Ai);
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(marks(m), [(60, Ai), (64, Ai), (67, Ai)]);
     assert_eq!(doc(m).made.of(volume), Person);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(marks(m), [(60, Ai), (65, AiEdited), (67, Ai)]);
 
     // What the person does after an ask is the person's again.
@@ -154,9 +156,9 @@ fn a_batch_of_the_ai_link_is_one_step_of_the_ai_links() {
     let closed = done(m, AiAsk::Commit { batch: 3 });
     assert_eq!(closed.undo_count, 2);
     assert_eq!(marks(m), [(60, Person), (64, Ai), (67, Ai)]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(marks(m), [(60, Person)]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(marks(m), [(60, Person), (64, Ai), (67, Ai)]);
 }
 
@@ -165,7 +167,7 @@ fn the_box_shows_the_record_while_it_is_open() {
     let m = &mut Model::new(Settings::default());
     done(m, write_track(1, vec![note(0, 60), note(480, 64)]));
     assert_eq!(m.view().ai_help.record, None);
-    cmd(m, Command::OpenAiRecord);
+    cmd(m, Command::Ai(AiCommand::OpenAiRecord));
     let record = m.view().ai_help.record.expect("the record");
     let notes = AiCounts {
         person: 0,
@@ -192,7 +194,7 @@ fn the_box_shows_the_record_while_it_is_open() {
     assert_eq!((record.notes.ai, record.notes.ai_edited), (1, 1));
     // Opening and closing it is no step.
     let steps = m.view().history.total;
-    cmd(m, Command::CloseAiRecord);
+    cmd(m, Command::Ai(AiCommand::CloseAiRecord));
     assert_eq!(m.view().ai_help.record, None);
     assert_eq!(m.view().history.total, steps);
 }
@@ -257,7 +259,7 @@ fn the_note_is_written_beside_an_export_only_while_the_switch_is_on() {
     assert!(!m.view().ai_help.note_on_export);
     assert_eq!(notes_of(&export(m)), []);
 
-    cmd(m, Command::SetAiNoteOnExport { on: true });
+    cmd(m, Command::Ai(AiCommand::SetAiNoteOnExport { on: true }));
     assert!(m.view().ai_help.note_on_export);
     let name = m.view().song.name;
     let written = notes_of(&export(m));

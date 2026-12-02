@@ -9,7 +9,7 @@ Every part shows its states by the same rules. The samples below are real size.
 | Normal | bg gray.4, border gray.6, text gray.9 |
 | Hover | border gray.8, text gray.10 |
 | Pressed | bg gray.2, border gray.8 |
-| On | bg accent, border accent.ink, text accent.fg (user; before: border and text accent) |
+| On | bg accent, border accent.ink, text accent.fg (user) |
 | Disabled | border gray.5, text gray.7, cannot be pressed |
 | Keyboard focus | a 1px gray.10 line, 1px outside |
 | Broken | border and text rec |

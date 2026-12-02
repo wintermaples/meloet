@@ -27,6 +27,9 @@ meloet-smf = { path = "crates/meloet-smf" }
 meloet-export = { path = "crates/meloet-export" }
 # The `=` pins are the versions the audio and plugin paths were measured with; raise them only after measuring again.
 alsa = "=0.11.0"
+# Plugin states in song files (meloet_songfile::base64). Only `alloc`: without `simd-unsafe`
+# the crate forbids unsafe code.
+base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
 cpal = { version = "=0.18.2", default-features = false, features = ["pipewire"] }
 dbus = "0.9.12"
 dirs = "7.0.0"

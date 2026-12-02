@@ -2,7 +2,7 @@
 import type { SamplePlaying } from "./SamplePlaying";
 
 /**
- * The pattern the ▶ plays (`Command::PlayPattern`), as `SoundSampleView` for a sound.
+ * The pattern the ▶ plays (`NotesCommand::PlayPattern`), as `SoundSampleView` for a sound.
  */
 export type PatternSampleView = { id: string, 
 /**

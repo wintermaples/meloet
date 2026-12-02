@@ -20,33 +20,33 @@ where
 #[test]
 fn the_patterns_of_the_piano_roll() {
     both_ways(
-        Command::PlayPattern {
+        Command::Notes(NotesCommand::PlayPattern {
             id: "shuffle".into(),
             track: Some(3),
-        },
+        }),
         json!({"type": "playPattern", "id": "shuffle", "track": 3}),
     );
     both_ways(
-        Command::PlayPattern {
+        Command::Notes(NotesCommand::PlayPattern {
             id: "shuffle".into(),
             track: None,
-        },
+        }),
         json!({"type": "playPattern", "id": "shuffle", "track": null}),
     );
     both_ways(
-        Command::AddPattern {
+        Command::Notes(NotesCommand::AddPattern {
             take: Some(6),
             id: "tomFill".into(),
             start: 7680,
-        },
+        }),
         json!({"type": "addPattern", "take": 6, "id": "tomFill", "start": 7680}),
     );
     both_ways(
-        Command::AddPattern {
+        Command::Notes(NotesCommand::AddPattern {
             take: None,
             id: "breakbeat".into(),
             start: 0,
-        },
+        }),
         json!({"type": "addPattern", "take": null, "id": "breakbeat", "start": 0}),
     );
     for gone in ["shelfSelectPattern", "placePattern"] {

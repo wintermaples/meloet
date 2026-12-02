@@ -5,6 +5,8 @@ use super::*;
 use crate::play::tests::{report, started};
 use crate::play::{Heard, RecordReport};
 use crate::state::Input;
+use meloet_protocol::ArrangeCommand;
+use meloet_protocol::AudioCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
 use meloet_protocol::TransportCommand;
@@ -30,7 +32,7 @@ fn model() -> Model {
 /// A file of `seconds` at 48 kHz brought in at the play line, on a new vocal track.
 /// Returns its clip.
 fn bring(m: &mut Model, name: &str, seconds: u64) -> u32 {
-    cmd(m, Command::ImportAudio { track: None });
+    cmd(m, Command::Audio(AudioCommand::ImportAudio { track: None }));
     let effects = m.handle(Input::AudioPicked(vec![PathBuf::from("/in").join(name)]));
     let ticket = (effects.iter())
         .find_map(|e| match e {
@@ -132,9 +134,9 @@ fn normalize_measures_first_and_is_one_step_when_the_answer_comes() {
     let before = steps(&m);
     let effects = cmd(
         &mut m,
-        Command::NormalizeClips {
+        Command::Audio(AudioCommand::NormalizeClips {
             clips: vec![b, 9_999, a, b],
-        },
+        }),
     );
     let (ticket, played) = measured(&effects);
     // In the order asked, each once; an id of nothing is passed over.
@@ -171,7 +173,10 @@ fn normalize_measures_first_and_is_one_step_when_the_answer_comes() {
     assert!((gain(&m, b) - 5.02).abs() < 1e-4);
 
     // Too quiet to reach −1 dBFS: up to +12, and told.
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a] }),
+    );
     let (ticket, _) = measured(&effects);
     m.handle(Input::Audio(AudioNews::Measured {
         ticket,
@@ -183,7 +188,10 @@ fn normalize_measures_first_and_is_one_step_when_the_answer_comes() {
         Some(StatusMessage::NormalizeLimited { count: 1 })
     );
     // A file that could not be read: nothing, and it is said.
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![b] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![b] }),
+    );
     let (ticket, _) = measured(&effects);
     let steps_now = steps(&m);
     m.handle(Input::Audio(AudioNews::Measured {
@@ -193,7 +201,10 @@ fn normalize_measures_first_and_is_one_step_when_the_answer_comes() {
     assert_eq!(steps(&m), steps_now);
     assert_eq!(status(&m), Some(StatusMessage::ClipWorkFailed { count: 1 }));
     // One read and one not: the one read is a step, and the other is said first.
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a, b] }),
+    );
     let (ticket, _) = measured(&effects);
     m.handle(Input::Audio(AudioNews::Measured {
         ticket,
@@ -207,19 +218,25 @@ fn an_answer_for_a_clip_that_changed_since_does_nothing() {
     let mut m = model();
     let a = bring(&mut m, "歌 1.wav", 2);
     let b = bring(&mut m, "歌 2.wav", 2);
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a, b] }),
+    );
     let (ticket, _) = measured(&effects);
     // `a` is trimmed and `b` deleted while the files are read.
     cmd(
         &mut m,
-        Command::TrimClip {
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip: a,
             edge: meloet_protocol::ClipEdge::Start,
             ticks: 1_920,
-        },
+        }),
     );
-    cmd(&mut m, Command::SelectClip { clip: Some(b) });
-    cmd(&mut m, Command::DeleteSelected);
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(b) }),
+    );
+    cmd(&mut m, Command::Arrange(ArrangeCommand::DeleteSelected));
     let before = steps(&m);
     m.handle(Input::Audio(AudioNews::Measured {
         ticket,
@@ -232,7 +249,10 @@ fn an_answer_for_a_clip_that_changed_since_does_nothing() {
     ));
 
     // Undone back to where it was measured: then it goes in.
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a] }),
+    );
     let (ticket, _) = measured(&effects);
     cmd(&mut m, Command::Song(SongCommand::Undo));
     cmd(&mut m, Command::Song(SongCommand::Undo));
@@ -243,7 +263,10 @@ fn an_answer_for_a_clip_that_changed_since_does_nothing() {
     assert_eq!(gain(&m, a), 0.0);
 
     // Another song: the answer is for the one before.
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a] }),
+    );
     let (ticket, _) = measured(&effects);
     cmd(&mut m, Command::Song(SongCommand::NewSong));
     let dialog = m
@@ -272,14 +295,17 @@ fn an_answer_for_a_clip_that_changed_since_does_nothing() {
 fn nothing_is_asked_while_recording_and_an_answer_waits_for_it_to_end() {
     let mut m = model();
     let a = bring(&mut m, "歌 1.wav", 2);
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a] }),
+    );
     let (ticket, _) = measured(&effects);
     cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
     assert_ne!(m.view().transport.state, TransportState::Stopped);
     for command in [
-        Command::NormalizeClips { clips: vec![a] },
-        Command::ReverseClips { clips: vec![a] },
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a] }),
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a] }),
     ] {
         let effects = cmd(&mut m, command);
         assert!(
@@ -322,7 +348,10 @@ fn reverse_puts_a_new_take_in_one_step_once_the_files_are_made() {
     let b = bring(&mut m, "歌 2.wav", 2);
     let before = steps(&m);
     let old = clip(&m, a);
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a, b] }),
+    );
     let (ticket, played, taken) = asked_to_reverse(&effects);
     assert_eq!(played.len(), 2);
     // Named as a recording names its file, with the numbers the step gives.
@@ -339,13 +368,19 @@ fn reverse_puts_a_new_take_in_one_step_once_the_files_are_made() {
     assert_ne!(played[0].1, played[1].1);
     assert_eq!(taken, ["歌 1.wav", "歌 2.wav"]);
     // A clip that waits for its file is not asked again.
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a] }),
+    );
     assert!(
         !effects
             .iter()
             .any(|e| matches!(e, Effect::ReverseAudio { .. }))
     );
-    let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::NormalizeClips { clips: vec![a] }),
+    );
     assert!(
         !effects
             .iter()
@@ -370,7 +405,10 @@ fn reverse_puts_a_new_take_in_one_step_once_the_files_are_made() {
     assert_eq!((audio.first_frame, audio.frames), (0, 96_000));
     assert_eq!(status(&m), None);
     // Asked again now: the new take.
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a] }),
+    );
     let (_, again, taken) = asked_to_reverse(&effects);
     assert_eq!(again[0].0.take.0, new.take_id);
     assert!(taken.contains(&audio.file));
@@ -387,7 +425,10 @@ fn a_backwards_file_that_could_not_be_written_is_said() {
     let a = bring(&mut m, "歌 1.wav", 2);
     let b = bring(&mut m, "歌 2.wav", 2);
     let before = steps(&m);
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a, b] }),
+    );
     let (ticket, played, _) = asked_to_reverse(&effects);
     m.handle(Input::Audio(AudioNews::Reversed {
         ticket,
@@ -396,7 +437,10 @@ fn a_backwards_file_that_could_not_be_written_is_said() {
     assert_eq!(steps(&m), before);
     assert_eq!(status(&m), Some(StatusMessage::ClipWorkFailed { count: 2 }));
     // One made and one not: the one made is a step, and the other is said.
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a, b] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a, b] }),
+    );
     let (ticket, again, _) = asked_to_reverse(&effects);
     assert_eq!(again, played);
     let mut files = made(&again);
@@ -410,17 +454,20 @@ fn a_backwards_file_that_could_not_be_written_is_said() {
 fn a_late_reverse_for_a_clip_that_shows_another_take_does_nothing() {
     let mut m = model();
     let a = bring(&mut m, "歌 1.wav", 2);
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a] }),
+    );
     let (ticket, played, _) = asked_to_reverse(&effects);
     // Moved a bar on: the tempo is the same there, so it plays the same frames.
     cmd(
         &mut m,
-        Command::MoveClips {
+        Command::Arrange(ArrangeCommand::MoveClips {
             clips: vec![a],
             ticks: 7_680,
             tracks: 0,
             copy: false,
-        },
+        }),
     );
     let start = clip(&m, a).start;
     m.handle(Input::Audio(AudioNews::Reversed {
@@ -431,7 +478,10 @@ fn a_late_reverse_for_a_clip_that_shows_another_take_does_nothing() {
     assert_eq!(clip(&m, a).start, start);
 
     // The file could not be made, or the clip is longer now: nothing.
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a] }),
+    );
     let (ticket, played, _) = asked_to_reverse(&effects);
     let before = steps(&m);
     m.handle(Input::Audio(AudioNews::Reversed {
@@ -439,16 +489,19 @@ fn a_late_reverse_for_a_clip_that_shows_another_take_does_nothing() {
         files: vec![None],
     }));
     assert_eq!(steps(&m), before);
-    let effects = cmd(&mut m, Command::ReverseClips { clips: vec![a] });
+    let effects = cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ReverseClips { clips: vec![a] }),
+    );
     let (ticket, played_too, _) = asked_to_reverse(&effects);
     assert_eq!(played_too[0].0, played[0].0);
     cmd(
         &mut m,
-        Command::TrimClip {
+        Command::Arrange(ArrangeCommand::TrimClip {
             clip: a,
             edge: meloet_protocol::ClipEdge::End,
             ticks: 1_920,
-        },
+        }),
     );
     let before = steps(&m);
     m.handle(Input::Audio(AudioNews::Reversed {

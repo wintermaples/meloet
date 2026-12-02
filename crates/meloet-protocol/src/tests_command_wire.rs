@@ -318,3 +318,63 @@ fn command_json_round_trips() {
         );
     }
 }
+
+/// `Command::read` finds an intent's feature by the names serde reads in each feature's enum:
+/// those must be every name of the wire, each in one feature only.
+#[test]
+fn every_intent_name_is_in_one_feature() {
+    let features = command::feature_names();
+    for (feature, names) in &features {
+        assert!(!names.is_empty(), "{feature} reads no name");
+    }
+    let mut all: Vec<&str> = features
+        .iter()
+        .flat_map(|(_, names)| names.iter().copied())
+        .collect();
+    let count = all.len();
+    all.sort_unstable();
+    all.dedup();
+    assert_eq!(all.len(), count, "a name is in two features");
+    let mut wire: Vec<&str> = (MEMBERS.lines())
+        .filter(|l| !l.is_empty())
+        .map(intent_name)
+        .collect();
+    wire.sort_unstable();
+    assert_eq!(all, wire);
+}
+
+/// What `MELOET_PIPE`, `MELOET_COMMANDS` and the screen's `send` answer for JSON that is no
+/// intent: serde alone says only that no feature took it.
+#[test]
+fn an_intent_that_does_not_read_says_why() {
+    let read =
+        |text: &str| Command::read(&serde_json::from_str::<serde_json::Value>(text).unwrap());
+
+    let gain = r#"{"type":"setGain","strip":{"kind":"master"},"db":null,"commit":true}"#;
+    assert_eq!(read(gain), Ok(serde_json::from_str(gain).unwrap()));
+
+    let unknown = read(r#"{"type":"setGian","strip":{"kind":"master"},"db":null,"commit":true}"#);
+    assert_eq!(unknown, Err("no intent is named `setGian`".to_owned()));
+
+    let short = read(r#"{"type":"setGain","strip":{"kind":"master"},"db":null}"#).unwrap_err();
+    assert!(
+        short.starts_with("`setGain`: ") && short.contains("`commit`"),
+        "{short}"
+    );
+
+    let wrong = read(r#"{"type":"setGain","strip":{"kind":"master"},"db":"-6","commit":true}"#);
+    let wrong = wrong.unwrap_err();
+    assert!(
+        wrong.starts_with("`setGain`: ") && wrong.contains("\"-6\""),
+        "{wrong}"
+    );
+
+    for text in [
+        r#"{"strip":{"kind":"master"}}"#,
+        r#""playStop""#,
+        r#"{"type":true}"#,
+    ] {
+        let none = read(text).unwrap_err();
+        assert!(none.starts_with("not an intent: "), "{text}: {none}");
+    }
+}

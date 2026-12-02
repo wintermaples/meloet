@@ -29,7 +29,7 @@ export type ShelfView = { mode: ShelfMode,
  */
 available: Array<InstrumentKind>, 
 /**
- * The row that is auditioned: the keys sound with it (`Command::ShelfSelectSound`).
+ * The row that is auditioned: the keys sound with it (`ShelfCommand::ShelfSelectSound`).
  */
 selectedSound: SoundRef | null, 
 /**
@@ -44,12 +44,12 @@ currentSound: SoundRef | null,
 loadingSound: SoundRef | null, 
 /**
  * The sample that is playing, or is about to once its sound is read
- * (`Command::PlaySampleOf`). `None` again when it ends.
+ * (`ShelfCommand::PlaySampleOf`). `None` again when it ends.
  */
 soundSample: SoundSampleView | null, 
 /**
  * `InsertEffect` and `ReplaceEffect` mode: the chosen row
- * (`Command::ShelfChooseEffect`).
+ * (`ShelfCommand::ShelfChooseEffect`).
  */
 chosenEffect: EffectRef | null, 
 /**
@@ -94,7 +94,7 @@ notYet: Array<InstrumentKind>,
  */
 pickedFavorite: number | null, 
 /**
- * The material chosen (`Command::SelectMaterial`) and its trial; `None` also while the
+ * The material chosen (`ShelfCommand::SelectMaterial`) and its trial; `None` also while the
  * shelf is closed.
  */
 material: MaterialPickView | null, 

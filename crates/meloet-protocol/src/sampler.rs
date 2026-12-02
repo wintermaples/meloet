@@ -35,7 +35,7 @@ pub enum SamplerLayout {
     Beats,
 }
 
-/// The values of a sound on every key, as `Command::SetSamplerKeys` takes them back. Values
+/// The values of a sound on every key, as `ShelfCommand::SetSamplerKeys` takes them back. Values
 /// that do not fit are brought inside the piece (the start before the end, the loop between
 /// them, each at least 64 frames).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -100,7 +100,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, SoundName, SoundRef, SoundView, StatusMessage, StepName};
+    use crate::{Command, ShelfCommand, SoundName, SoundRef, SoundView, StatusMessage, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -181,30 +181,30 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::MakeSampler {
+            Command::Shelf(ShelfCommand::MakeSampler {
                 clip: 31,
                 layout: SamplerLayout::Onsets,
-            },
+            }),
             json!({"type": "makeSampler", "clip": 31, "layout": "onsets"}),
         );
         both_ways(
-            Command::MakeSamplerFromFile {
+            Command::Shelf(ShelfCommand::MakeSamplerFromFile {
                 layout: SamplerLayout::Keys,
-            },
+            }),
             json!({"type": "makeSamplerFromFile", "layout": "keys"}),
         );
         both_ways(
-            Command::SetSamplerLayout {
+            Command::Shelf(ShelfCommand::SetSamplerLayout {
                 track: 3,
                 layout: SamplerLayout::Beats,
-            },
+            }),
             json!({"type": "setSamplerLayout", "track": 3, "layout": "beats"}),
         );
         both_ways(
-            Command::SetSamplerKeys {
+            Command::Shelf(ShelfCommand::SetSamplerKeys {
                 track: 3,
                 keys: keys(),
-            },
+            }),
             json!({"type": "setSamplerKeys", "track": 3, "keys": {"start": 0, "end": 48000,
                    "looped": [12000, 36000], "root": 60, "attackMs": 2, "decayMs": 300,
                    "sustain": 80, "releaseMs": 300}}),

@@ -8,8 +8,8 @@ use meloet_model::effects::{EffectKind as ModelEffect, dynamic_eq, eq4};
 use meloet_model::{Doc, InstrumentRef, Language, Note, Song, TICKS_PER_QUARTER, TrackId, edit};
 use meloet_protocol::{
     CLASH_ABSENT, CLASH_CUT_DB, CLASH_DUCK_DB, CLASH_NOBODY, ClashFix, ClashState, Command,
-    EffectKind, EffectsCommand, ExportCommand, InsertRef, MixerCommand, SelectedParams, ShelfMode,
-    SongCommand, StatusMessage, StepName, StripRef, TracksCommand,
+    EffectKind, EffectsCommand, ExportCommand, InsertRef, MixerCommand, SelectedParams,
+    ShelfCommand, ShelfMode, SongCommand, StatusMessage, StepName, StripRef, TracksCommand,
 };
 
 use super::CLASH_JOBS;
@@ -412,13 +412,16 @@ fn add(m: &mut Model, track: TrackId, slot: u8, effect: EffectKind) {
     let strip = StripRef::Track { id: track.0 };
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::InsertEffect { strip, slot },
-        },
+        }),
     );
     let effect = Some(effect);
-    cmd(m, Command::ShelfSelectEffect { effect });
-    cmd(m, Command::ShelfConfirm);
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
 }
 
 #[test]

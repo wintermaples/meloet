@@ -7,8 +7,9 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, CompPiece, GuideChoice, RetakeLate, RetakeOff, SongCommand, TakeCell, TakeColumn,
-    TakeHeard, TakeTableState, TakeTableView, TickSpan, TransportCommand, TransportState,
+    ArrangeCommand, AudioCommand, Command, CompPiece, GuideChoice, RetakeLate, RetakeOff,
+    SongCommand, TakeCell, TakeColumn, TakeHeard, TakeTableState, TakeTableView, TickSpan,
+    TransportCommand, TransportState, WorkspaceCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -194,7 +195,10 @@ fn asked(effects: &[Effect]) -> Vec<VoiceKey> {
 /// The table open with every voice found.
 fn open(lyrics: bool) -> Model {
     let mut m = song(lyrics);
-    cmd(&mut m, Command::OpenTakeTable { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::OpenTakeTable { clip: CLIP }),
+    );
     for take in 0..3 {
         heard(&mut m, take);
     }
@@ -228,13 +232,16 @@ fn told_comps(effects: &[Effect]) -> Vec<Vec<(u64, usize)>> {
 
 fn hear(m: &mut Model, from: u64, take: u32) -> Vec<Effect> {
     let clip = CLIP;
-    cmd(m, Command::HearTakeLine { clip, from, take })
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::HearTakeLine { clip, from, take }),
+    )
 }
 
 fn choose(m: &mut Model, pieces: &[(u64, u32)]) -> Vec<Effect> {
     cmd(
         m,
-        Command::SetComp {
+        Command::Audio(AudioCommand::SetComp {
             clip: CLIP,
             span: TickSpan {
                 start: 0,
@@ -243,7 +250,7 @@ fn choose(m: &mut Model, pieces: &[(u64, u32)]) -> Vec<Effect> {
             pieces: (pieces.iter())
                 .map(|&(from, take)| CompPiece { from, take })
                 .collect(),
-        },
+        }),
     )
 }
 
@@ -280,15 +287,21 @@ const NOT_SUNG: TakeCell = TakeCell {
 #[test]
 fn the_table_asks_for_the_voices_one_at_a_time_and_is_no_step() {
     let mut m = song(true);
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     let undo = m.view().song.undo_count;
     let file = m.view().song.file;
     assert_eq!(m.view().workspace.take_table, None);
     // Not for a clip that is not there.
-    cmd(&mut m, Command::OpenTakeTable { clip: 999 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::OpenTakeTable { clip: 999 }),
+    );
     assert_eq!(m.view().workspace.take_table, None);
 
-    let effects = cmd(&mut m, Command::OpenTakeTable { clip: CLIP });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::OpenTakeTable { clip: CLIP }),
+    );
     assert_eq!(asked(&effects), [key(0)]);
     let t = table(&m);
     assert_eq!(
@@ -311,18 +324,24 @@ fn the_table_asks_for_the_voices_one_at_a_time_and_is_no_step() {
     assert_eq!(m.view().song.undo_count, undo, "not a step");
     assert_eq!(m.view().song.file, file, "not part of the song");
 
-    cmd(&mut m, Command::CloseTakeTable);
+    cmd(&mut m, Command::Arrange(ArrangeCommand::CloseTakeTable));
     assert_eq!(m.view().workspace.take_table, None);
     // Open again: the voices are asked for anew only when the piano roll's book let go of
     // them, and the table comes as it was.
-    cmd(&mut m, Command::OpenTakeTable { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::OpenTakeTable { clip: CLIP }),
+    );
     assert_eq!(table(&m).state, TakeTableState::Ready);
 }
 
 #[test]
 fn a_take_that_does_not_read_has_empty_cells() {
     let mut m = song(true);
-    cmd(&mut m, Command::OpenTakeTable { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::OpenTakeTable { clip: CLIP }),
+    );
     heard(&mut m, 0);
     let effects = m.handle(Input::VoiceListened {
         key: key(1),
@@ -402,9 +421,9 @@ fn without_a_guide_only_clipped_places_are_marked() {
     let mut m = open(true);
     cmd(
         &mut m,
-        Command::SetSingGuide {
+        Command::Audio(AudioCommand::SetSingGuide {
             guide: GuideChoice::Off,
-        },
+        }),
     );
     let t = table(&m);
     assert!(!t.guide);
@@ -593,10 +612,13 @@ fn what_is_heard_ends_when_the_song_stops_the_table_closes_or_the_line_is_moved(
     // Esc closes the table before a band, and stops what is heard.
     hear(&mut m, CUT, TAKES[1]);
     let band = meloet_protocol::Band::Mixer;
-    cmd(&mut m, Command::ToggleBand { band });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band }),
+    );
     let open = |m: &Model| m.view().workspace.layout.lower.len();
     assert_eq!(open(&m), 1);
-    let effects = cmd(&mut m, Command::Back);
+    let effects = cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     let ops = engine(&effects);
     assert!(matches!(ops[0], EngineOp::Stop { .. }), "{ops:?}");
     assert_eq!(told_comps(&effects), [vec![]]);
@@ -605,7 +627,10 @@ fn what_is_heard_ends_when_the_song_stops_the_table_closes_or_the_line_is_moved(
     assert_eq!(m.view().transport.state, TransportState::Stopped);
 
     // The play line put somewhere by hand: the song plays on from there, as it is.
-    cmd(&mut m, Command::OpenTakeTable { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::OpenTakeTable { clip: CLIP }),
+    );
     hear(&mut m, CUT, TAKES[1]);
     let effects = cmd(
         &mut m,
@@ -618,7 +643,7 @@ fn what_is_heard_ends_when_the_song_stops_the_table_closes_or_the_line_is_moved(
     // Another song: the table closes.
     let same = m.play().song().clone();
     m.play_mut().replace_song(same, false, &mut Vec::new());
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert_eq!(m.view().workspace.take_table, None);
 }
 
@@ -643,7 +668,10 @@ fn a_cell_chosen_while_it_is_heard_tells_the_engine_once() {
 #[test]
 fn a_cell_that_cannot_be_heard_does_nothing() {
     let mut m = song(true);
-    cmd(&mut m, Command::OpenTakeTable { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::OpenTakeTable { clip: CLIP }),
+    );
     // Still listening: no rows.
     assert!(engine(&hear(&mut m, 0, TAKES[0])).is_empty());
     for take in 0..3 {
@@ -653,11 +681,11 @@ fn a_cell_that_cannot_be_heard_does_nothing() {
     assert!(engine(&hear(&mut m, 0, TAKES[2])).is_empty());
     assert!(engine(&hear(&mut m, BAR, TAKES[0])).is_empty());
     assert!(engine(&hear(&mut m, CUT, 999)).is_empty());
-    let other = Command::HearTakeLine {
+    let other = Command::Arrange(ArrangeCommand::HearTakeLine {
         clip: 999,
         from: 0,
         take: TAKES[0],
-    };
+    });
     assert!(engine(&cmd(&mut m, other)).is_empty());
     assert_eq!(table(&m).heard, None);
     // Nothing while recording.
@@ -682,7 +710,10 @@ fn a_recording_started_while_a_cell_is_heard_gets_the_songs_clips() {
 #[test]
 fn the_table_closes_when_its_clip_has_one_take_left() {
     let mut m = open(true);
-    cmd(&mut m, Command::DeleteOtherTakes { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip: CLIP }),
+    );
     assert_eq!(m.view().workspace.take_table, None);
     cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().workspace.take_table, None, "it stays closed");

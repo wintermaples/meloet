@@ -1,7 +1,7 @@
 use meloet_protocol::{
-    ChordAt, ChordName, ChordQuality as Q, ClipView, Command, KeyName, NoteAt, ScaleMode,
-    SongCommand, StepName, StepWhat, TakeNotes, TimelineCommand, TimelineRef, TrackRef,
-    TransportCommand, TransportState,
+    ArrangeCommand, ChordAt, ChordName, ChordQuality as Q, ClipView, Command, KeyName, NoteAt,
+    NotesCommand, ScaleMode, SongCommand, StepName, StepWhat, TakeNotes, TimelineCommand,
+    TimelineRef, TrackRef, TransportCommand, TransportState, WorkspaceCommand,
 };
 
 use super::super::tests::{cmd, ready, status};
@@ -64,11 +64,17 @@ fn triad(start: u64, keys: [u8; 3]) -> Vec<NoteAt> {
 /// The piano's clip of bars 1–4, with a C triad in each of its first two bars.
 fn with_notes() -> Model {
     let mut m = ready();
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
     let take = m.view().piano_roll.take;
     let mut notes = triad(0, [60, 64, 67]);
     notes.extend(triad(BAR, [60, 64, 67]));
-    cmd(&mut m, Command::AddNotesAt { take, notes });
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::AddNotesAt { take, notes }),
+    );
     m
 }
 
@@ -286,7 +292,10 @@ fn reading_the_notes_puts_their_chords_in_the_lane() {
 #[test]
 fn a_progression_is_its_notes_and_its_chords_in_one_step() {
     let mut m = ready();
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
     let take = m.view().piano_roll.take;
     let m = &mut m;
     add(m, 3 * BAR, name(2, Q::Minor));
@@ -370,7 +379,10 @@ fn the_lane_setting_shows_the_lane_and_is_kept() {
     let m = &mut ready();
     let height = m.view().workspace.layout.arrange_height;
     assert!(!m.view().workspace.layout.chords_lane);
-    let effects = cmd(m, Command::SetChordsLane { on: true });
+    let effects = cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::SetChordsLane { on: true }),
+    );
     assert!(m.view().workspace.chords_lane);
     assert!(m.view().workspace.layout.chords_lane);
     assert_eq!(m.view().workspace.layout.arrange_height, height);

@@ -1,4 +1,6 @@
-use meloet_protocol::{ClipView, Command, NoteAt, SongCommand, TakeNotes};
+use meloet_protocol::{
+    ArrangeCommand, ClipView, Command, NoteAt, NotesCommand, SongCommand, TakeNotes,
+};
 
 use crate::play::tests::{cmd, ready};
 use crate::state::Model;
@@ -41,17 +43,20 @@ fn chords(from: u64, bars: u64) -> Vec<NoteAt> {
 /// A clip of bars 1–4 shown in the piano roll, with one note at its start.
 fn one_clip() -> (Model, ClipView) {
     let mut m = ready();
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
     let take = m.view().piano_roll.take;
     cmd(
         &mut m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take,
             start: 0,
             length: Q,
             key: 72,
             velocity: 90,
-        },
+        }),
     );
     let clip = clips(&m)[0].clone();
     (m, clip)
@@ -65,10 +70,10 @@ fn the_notes_are_one_step_the_clip_grows_and_notes_there_stay() {
     let n = steps(m);
     cmd(
         m,
-        Command::AddNotesAt {
+        Command::Notes(NotesCommand::AddNotesAt {
             take: Some(clip.take_id),
             notes: chords(0, 6),
-        },
+        }),
     );
     assert_eq!(steps(m), n + 1);
     let now = clips(m)[0].clone();
@@ -93,25 +98,25 @@ fn nothing_is_put_from_where_the_next_clip_is_hit() {
     let m = &mut m;
     cmd(
         m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: 1,
             tick: 6 * BAR + Q,
-        },
+        }),
     );
     assert_eq!(clips(m)[1].start, 6 * BAR);
     cmd(
         m,
-        Command::SelectClip {
+        Command::Arrange(ArrangeCommand::SelectClip {
             clip: Some(clip.id),
-        },
+        }),
     );
     let n = steps(m);
     cmd(
         m,
-        Command::AddNotesAt {
+        Command::Notes(NotesCommand::AddNotesAt {
             take: Some(clip.take_id),
             notes: chords(0, 8),
-        },
+        }),
     );
     assert_eq!(steps(m), n + 1);
     let now = clips(m)[0].clone();
@@ -128,14 +133,14 @@ fn an_old_take_or_nothing_left_does_nothing() {
     let n = steps(m);
     cmd(
         m,
-        Command::AddNotesAt {
+        Command::Notes(NotesCommand::AddNotesAt {
             take: Some(clip.take_id + 1000),
             notes: chords(0, 2),
-        },
+        }),
     );
     cmd(
         m,
-        Command::AddNotesAt {
+        Command::Notes(NotesCommand::AddNotesAt {
             take: Some(clip.take_id),
             notes: vec![NoteAt {
                 start: 0,
@@ -143,14 +148,14 @@ fn an_old_take_or_nothing_left_does_nothing() {
                 key: 200,
                 velocity: 100,
             }],
-        },
+        }),
     );
     cmd(
         m,
-        Command::AddNotesAt {
+        Command::Notes(NotesCommand::AddNotesAt {
             take: Some(clip.take_id),
             notes: Vec::new(),
-        },
+        }),
     );
     assert_eq!(steps(m), n);
     // A note given twice is written once; velocity 0 is 1.
@@ -159,10 +164,10 @@ fn an_old_take_or_nothing_left_does_nothing() {
     twice[0].velocity = 0;
     cmd(
         m,
-        Command::AddNotesAt {
+        Command::Notes(NotesCommand::AddNotesAt {
             take: Some(clip.take_id),
             notes: twice,
-        },
+        }),
     );
     assert_eq!(steps(m), n + 1);
     let notes = TakeNotes::decode(&m.take_notes(clips(m)[0].take_id).unwrap()).unwrap();

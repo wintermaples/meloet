@@ -8,8 +8,8 @@ use lofty::tag::{Accessor, TagType};
 use meloet_export::info::{PictureKind, PictureProblem, SongInfo};
 use meloet_export::test_help::picture;
 use meloet_protocol::{
-    Command, ExportChange, ExportCommand, ExportFormat, ExportLoudness, ExportTail, RecordFormat,
-    SongCommand, StatusMessage,
+    Command, ExportChange, ExportCommand, ExportFormat, ExportLoudness, ExportTail, NotesCommand,
+    RecordFormat, SongCommand, StatusMessage,
 };
 
 use super::fixture::{BAR, Place, RATE, song as fixture_song};
@@ -47,13 +47,13 @@ fn song(settings: Settings) -> Model {
         home: Some(PathBuf::from("/home/me")),
         usual: Some(PathBuf::from("/home/me/音楽")),
     });
-    m.handle(Input::Command(Command::AddNote {
+    m.handle(Input::Command(Command::Notes(NotesCommand::AddNote {
         take: None,
         start: 0,
         length: 480,
         key: 60,
         velocity: 100,
-    }));
+    })));
     m
 }
 

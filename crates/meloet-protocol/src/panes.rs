@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::Band;
 
-/// A size of `Command::SetBandSizes`, px at 100 %: the height of a lower band, or the width
-/// of the right panel (`Band::Shelf` and `Band::Params` share its place and its width).
+/// A size of `WorkspaceCommand::SetBandSizes`, px at 100 %: the height of a lower band, or the
+/// width of the right panel (`Band::Shelf` and `Band::Params` share its place and its width).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -21,7 +21,7 @@ pub struct BandSize {
 mod tests {
     use serde_json::json;
 
-    use crate::{Command, LayoutView, LowerBandView, MeterSize};
+    use crate::{Command, LayoutView, LowerBandView, MeterSize, WorkspaceCommand};
 
     use super::*;
 
@@ -36,7 +36,7 @@ mod tests {
     #[test]
     fn the_command() {
         both_ways(
-            Command::SetBandSizes {
+            Command::Workspace(WorkspaceCommand::SetBandSizes {
                 sizes: vec![
                     BandSize {
                         band: Band::PianoRoll,
@@ -47,7 +47,7 @@ mod tests {
                         size: None,
                     },
                 ],
-            },
+            }),
             json!({
                 "type": "setBandSizes",
                 "sizes": [

@@ -15,9 +15,9 @@
 use std::path::Path;
 
 use meloet_protocol::{
-    AutomationCommand, ClipField, Command, EffectRef, EffectsCommand, KeysCommand, MACRO_NAME_MAX,
-    MACRO_STEPS_MAX, MacroOn, MacroView, MacrosView, MixerCommand, StripRef, TimelineCommand,
-    TracksCommand,
+    ArrangeCommand, AudioCommand, AutomationCommand, ClipField, Command, EffectRef, EffectsCommand,
+    KeysCommand, MACRO_NAME_MAX, MACRO_STEPS_MAX, MacroOn, MacroView, MacrosView, MixerCommand,
+    NotesCommand, StripRef, TimelineCommand, TracksCommand,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -54,8 +54,8 @@ pub enum On {
 pub enum Act {
     /// An intent as the screen sent it, the ids `on` names set to 0 or left empty.
     Intent { on: On, intent: Command },
-    /// `Command::Quantize` with the settings of the quantize panel it was done with
-    /// (`settings` is that `Command::SetQuantize`): the panel's settings now are not the
+    /// `NotesCommand::Quantize` with the settings of the quantize panel it was done with
+    /// (`settings` is that `NotesCommand::SetQuantize`): the panel's settings now are not the
     /// macro's, and stay as they are.
     Quantize { settings: Command },
     /// An effect put in from the shelf: it goes into the first free slot of the strip.
@@ -105,43 +105,43 @@ fn strip_named(command: &Command) -> Option<StripRef> {
 pub fn on_of(command: &Command) -> Option<On> {
     use Command as C;
     Some(match command {
-        C::MoveNotes { .. }
-        | C::ResizeNotes { .. }
-        | C::DeleteNotes { .. }
-        | C::ChangeVelocity { .. }
-        | C::Quantize { .. }
-        | C::Unquantize { .. }
-        | C::SetNotesField { .. }
-        | C::MatchVelocity { .. }
-        | C::MatchLength { .. }
-        | C::ScaleVelocity { .. }
-        | C::RampVelocity { .. }
-        | C::RandomVelocity { .. }
-        | C::Legato { .. }
-        | C::ShapeNotes { .. } => On::Notes,
-        C::MoveClips { .. }
-        | C::DuplicateClips { .. }
-        | C::RepeatClips { .. }
-        | C::ShiftClipGains { .. }
-        | C::SetClipGains { .. }
-        | C::SetClipsStretch { .. }
-        | C::JoinClips { .. }
-        | C::NormalizeClips { .. }
-        | C::ReverseClips { .. } => On::Clips,
+        C::Notes(NotesCommand::MoveNotes { .. })
+        | C::Notes(NotesCommand::ResizeNotes { .. })
+        | C::Notes(NotesCommand::DeleteNotes { .. })
+        | C::Notes(NotesCommand::ChangeVelocity { .. })
+        | C::Notes(NotesCommand::Quantize { .. })
+        | C::Notes(NotesCommand::Unquantize { .. })
+        | C::Notes(NotesCommand::SetNotesField { .. })
+        | C::Notes(NotesCommand::MatchVelocity { .. })
+        | C::Notes(NotesCommand::MatchLength { .. })
+        | C::Notes(NotesCommand::ScaleVelocity { .. })
+        | C::Notes(NotesCommand::RampVelocity { .. })
+        | C::Notes(NotesCommand::RandomVelocity { .. })
+        | C::Notes(NotesCommand::Legato { .. })
+        | C::Notes(NotesCommand::ShapeNotes { .. }) => On::Notes,
+        C::Arrange(ArrangeCommand::MoveClips { .. })
+        | C::Arrange(ArrangeCommand::DuplicateClips { .. })
+        | C::Arrange(ArrangeCommand::RepeatClips { .. })
+        | C::Audio(AudioCommand::ShiftClipGains { .. })
+        | C::Audio(AudioCommand::SetClipGains { .. })
+        | C::Audio(AudioCommand::SetClipsStretch { .. })
+        | C::Arrange(ArrangeCommand::JoinClips { .. })
+        | C::Audio(AudioCommand::NormalizeClips { .. })
+        | C::Audio(AudioCommand::ReverseClips { .. }) => On::Clips,
         // Where a clip starts is a place of the song.
-        C::SetClipField {
+        C::Audio(AudioCommand::SetClipField {
             field: ClipField::Start,
             ..
-        } => return None,
-        C::TrimClip { .. }
-        | C::RenameClip { .. }
-        | C::SetClipField { .. }
-        | C::SetClipStretch { .. }
-        | C::DeleteTake { .. }
-        | C::DeleteOtherTakes { .. }
-        | C::ClearComp { .. }
-        | C::ClearLevel { .. }
-        | C::SetPitchMethod { .. } => On::EachClip,
+        }) => return None,
+        C::Arrange(ArrangeCommand::TrimClip { .. })
+        | C::Arrange(ArrangeCommand::RenameClip { .. })
+        | C::Audio(AudioCommand::SetClipField { .. })
+        | C::Audio(AudioCommand::SetClipStretch { .. })
+        | C::Arrange(ArrangeCommand::DeleteTake { .. })
+        | C::Arrange(ArrangeCommand::DeleteOtherTakes { .. })
+        | C::Audio(AudioCommand::ClearComp { .. })
+        | C::Audio(AudioCommand::ClearLevel { .. })
+        | C::Audio(AudioCommand::SetPitchMethod { .. }) => On::EachClip,
         C::Tracks(TracksCommand::RenameTrack { .. })
         | C::Tracks(TracksCommand::SetTrackColor { .. })
         | C::Mixer(MixerCommand::ToggleMute { .. })
@@ -235,8 +235,8 @@ fn with_ids(
 }
 
 /// The step of a macro the intent `command` becomes: its ids taken out. `None` when it
-/// cannot be done to another selection. `Command::Quantize` and the shelf's
-/// `Command::ShelfConfirm` are shaped by who knows the panel's settings and the shelf
+/// cannot be done to another selection. `NotesCommand::Quantize` and the shelf's
+/// `ShelfCommand::ShelfConfirm` are shaped by who knows the panel's settings and the shelf
 /// ([`Act::Quantize`], [`Act::AddEffect`]).
 pub fn shape(command: &Command) -> Option<Act> {
     let on = on_of(command)?;
@@ -257,9 +257,10 @@ pub fn shape_add_effect(strip: StripRef, slot: u8, effect: EffectRef) -> Option<
     })
 }
 
-/// [`Act::Quantize`] with `settings`; `None` when they are not a `Command::SetQuantize`.
+/// [`Act::Quantize`] with `settings`; `None` when they are not a `NotesCommand::SetQuantize`.
 pub fn shape_quantize(settings: Command) -> Option<Act> {
-    matches!(settings, Command::SetQuantize { .. }).then_some(Act::Quantize { settings })
+    matches!(settings, Command::Notes(NotesCommand::SetQuantize { .. }))
+        .then_some(Act::Quantize { settings })
 }
 
 impl Act {
@@ -291,11 +292,11 @@ impl Act {
             Act::Quantize { .. } => false,
             Act::Intent { intent, .. } => matches!(
                 intent,
-                C::MoveNotes { copy: true, .. }
-                    | C::MoveClips { copy: true, .. }
-                    | C::DuplicateClips { .. }
-                    | C::RepeatClips { .. }
-                    | C::JoinClips { .. }
+                C::Notes(NotesCommand::MoveNotes { copy: true, .. })
+                    | C::Arrange(ArrangeCommand::MoveClips { copy: true, .. })
+                    | C::Arrange(ArrangeCommand::DuplicateClips { .. })
+                    | C::Arrange(ArrangeCommand::RepeatClips { .. })
+                    | C::Arrange(ArrangeCommand::JoinClips { .. })
                     | C::Tracks(TracksCommand::DuplicateTrack { .. })
                     | C::Tracks(TracksCommand::AddVocalTrack)
             ),
@@ -308,7 +309,7 @@ impl Act {
         match self {
             Act::Intent { on, intent } => {
                 // `Quantize` alone would be done with whatever the panel says then.
-                if matches!(intent, Command::Quantize { .. }) {
+                if matches!(intent, Command::Notes(NotesCommand::Quantize { .. })) {
                     return None;
                 }
                 shape(&intent).filter(|act| matches!(act, Act::Intent { on: o, .. } if *o == on))

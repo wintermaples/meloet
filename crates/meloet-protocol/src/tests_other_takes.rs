@@ -20,7 +20,7 @@ where
 #[test]
 fn the_command() {
     both_ways(
-        Command::DeleteOtherTakes { clip: 4 },
+        Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip: 4 }),
         json!({"type": "deleteOtherTakes", "clip": 4}),
     );
 }

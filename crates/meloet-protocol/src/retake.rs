@@ -1,5 +1,5 @@
 //! The guide line for singing and 「歌い直しリスト」 (docs/architecture.md 27-21;
-//! `WorkspaceView::sing_guide`, `WorkspaceView::retake`, `Command::SetSingGuide`,
+//! `WorkspaceView::sing_guide`, `WorkspaceView::retake`, `AudioCommand::SetSingGuide`,
 //! `OpenRetakeList`, `CloseRetakeList`, `RetakeLine`).
 //!
 //! 「お手本」 is a keys track whose notes are the melody to sing. While the piano roll shows a
@@ -16,7 +16,7 @@ pub const RETAKE_OFF_CENTS: i32 = 35;
 /// An entry this many ms or more late is listed.
 pub const RETAKE_LATE_MS: u32 = 60;
 
-/// 「お手本」 (`Command::SetSingGuide`).
+/// 「お手本」 (`AudioCommand::SetSingGuide`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -92,7 +92,7 @@ pub struct RetakeLate {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RetakeRow {
-    /// `LyricView::id`: `Command::RetakeLine` names the line by it.
+    /// `LyricView::id`: `AudioCommand::RetakeLine` names the line by it.
     pub line: u32,
     /// The line's ticks (to the next line; the last one four bars).
     pub start: u64,
@@ -129,7 +129,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Command;
+    use crate::{AudioCommand, Command};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -142,33 +142,36 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SetSingGuide {
+            Command::Audio(AudioCommand::SetSingGuide {
                 guide: GuideChoice::Track { track: 3 },
-            },
+            }),
             json!({"type": "setSingGuide", "guide": {"kind": "track", "track": 3}}),
         );
         both_ways(
-            Command::SetSingGuide {
+            Command::Audio(AudioCommand::SetSingGuide {
                 guide: GuideChoice::Auto,
-            },
+            }),
             json!({"type": "setSingGuide", "guide": {"kind": "auto"}}),
         );
         both_ways(
-            Command::SetSingGuide {
+            Command::Audio(AudioCommand::SetSingGuide {
                 guide: GuideChoice::Off,
-            },
+            }),
             json!({"type": "setSingGuide", "guide": {"kind": "off"}}),
         );
         both_ways(
-            Command::OpenRetakeList { track: 6 },
+            Command::Audio(AudioCommand::OpenRetakeList { track: 6 }),
             json!({"type": "openRetakeList", "track": 6}),
         );
-        both_ways(Command::CloseRetakeList, json!({"type": "closeRetakeList"}));
         both_ways(
-            Command::RetakeLine {
+            Command::Audio(AudioCommand::CloseRetakeList),
+            json!({"type": "closeRetakeList"}),
+        );
+        both_ways(
+            Command::Audio(AudioCommand::RetakeLine {
                 line: 12,
                 record: true,
-            },
+            }),
             json!({"type": "retakeLine", "line": 12, "record": true}),
         );
     }

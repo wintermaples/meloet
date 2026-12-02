@@ -13,6 +13,6 @@ export type UnaddView = {
  */
 notNow: Array<AddedFileRef>, 
 /**
- * The small dialog put up by `Command::RemoveAddedFile` for a file the open song uses.
+ * The small dialog put up by `ShelfCommand::RemoveAddedFile` for a file the open song uses.
  */
 ask: UnaddAskView | null, };

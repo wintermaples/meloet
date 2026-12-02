@@ -2,7 +2,8 @@ use meloet_model::effects::{EffectKind as ModelEffect, delay, limiter, reverb};
 use meloet_model::{Bus, Gain, Insert, InsertId, Pan, Song, StripId, TrackId};
 use meloet_protocol::{
     Command, EffectKind, EffectsCommand, InsertRef, InstrumentKind, MixerCommand, SendBus,
-    ShelfMode, SongAnswer, SongCommand, StripRef, TracksCommand, TransportCommand, TransportState,
+    ShelfCommand, ShelfMode, SongAnswer, SongCommand, StripRef, TracksCommand, TransportCommand,
+    TransportState,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -57,9 +58,13 @@ fn at(strip: StripRef, slot: u8) -> InsertRef {
 
 fn add(m: &mut Model, e: &mut FakeEngine, strip: StripRef, slot: u8, effect: EffectKind) {
     let mode = ShelfMode::InsertEffect { strip, slot };
-    go(m, e, Command::OpenShelf { mode });
+    go(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(effect);
-    go(m, e, Command::ShelfSelectEffect { effect });
+    go(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
 }
 
 /// Opens `song` as if read from a file, leaving what is not saved behind.
@@ -234,7 +239,7 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
 
     // An effect goes in, with the mix a reverb starts with on a track; the others stay.
     add(m, e, T1, 2, EffectKind::Reverb);
-    let ops = go(m, e, Command::ShelfConfirm);
+    let ops = go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     let id = e.strip(m, S1).inserts[2].as_ref().unwrap().1.id;
     let mut on_a_track = Insert::new(id, ModelEffect::Reverb);
     on_a_track.set(reverb::MIX, 30.0);
@@ -247,11 +252,11 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
         }]
     );
     add(m, e, MASTER, 1, EffectKind::Delay);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     let on_master = e.strip(m, StripId::Master).inserts[1].clone().unwrap().1;
     assert_eq!(on_master.value(delay::MIX), Some(30.0));
     add(m, e, A, 1, EffectKind::Delay);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     let on_return = e.strip(m, SA).inserts[1].clone().unwrap().1;
     assert_eq!(on_return, Insert::new(on_return.id, ModelEffect::Delay));
     assert_eq!(e.effects_made, made + 3);
@@ -282,7 +287,7 @@ fn an_effect_is_made_only_when_its_slot_gets_another_kind() {
 fn moving_tracks_sends_nothing_and_a_deleted_track_comes_back_with_its_strip() {
     let (m, e) = &mut rig();
     add(m, e, T2, 0, EffectKind::Eq4);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     go(m, e, gain(T2, -5.0, true));
     let eq = e.strip(m, S2).inserts[0].clone().unwrap();
     let made = e.effects_made;
@@ -348,11 +353,13 @@ fn a_fader_does_not_send_the_notes_again() {
 #[test]
 fn an_auditioned_instrument_sends_as_its_track_will() {
     let (m, e) = &mut rig();
-    let select = |kind| Command::ShelfSelect {
-        instrument: Some(kind),
+    let select = |kind| {
+        Command::Shelf(ShelfCommand::ShelfSelect {
+            instrument: Some(kind),
+        })
     };
     let mode = ShelfMode::NewTrack;
-    go(m, e, Command::OpenShelf { mode });
+    go(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let ops = go(m, e, select(InstrumentKind::StudioKit));
     assert!(ops.contains(&EngineOp::Sends {
         seat: AUDITION_SEAT,
@@ -364,7 +371,7 @@ fn an_auditioned_instrument_sends_as_its_track_will() {
     go(m, e, select(InstrumentKind::WarmPad));
 
     // Enter: the new seat has its sends before the instrument moves onto it.
-    let ops = go(m, e, Command::ShelfConfirm);
+    let ops = go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     let sends = ops.iter().position(|op| {
         *op == EngineOp::Sends {
             seat: 3,
@@ -383,7 +390,7 @@ fn an_auditioned_instrument_sends_as_its_track_will() {
 
     // Esc on a row: the audition seat is emptied, and its strip with it.
     go(m, e, select(InstrumentKind::Organ));
-    let ops = go(m, e, Command::ShelfCancel);
+    let ops = go(m, e, Command::Shelf(ShelfCommand::ShelfCancel));
     assert_eq!(ops.len(), 2, "the target and the seat: {ops:?}");
     go(m, e, select(InstrumentKind::Organ));
     assert_eq!(e.audition_strip().sends[0], db(-15.0));
@@ -393,7 +400,7 @@ fn an_auditioned_instrument_sends_as_its_track_will() {
 fn another_song_sends_what_differs_and_keeps_the_effects_that_stay() {
     let (m, e) = &mut rig();
     add(m, e, T1, 0, EffectKind::Compressor);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     go(m, e, gain(MASTER, -2.0, true));
     let limiter = e.strip(m, StripId::Master).inserts[0].clone().unwrap();
     let delay = e.strip(m, SB).inserts[0].clone().unwrap();
@@ -461,9 +468,9 @@ fn the_engine_hears_the_mixer_while_recording() {
 fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
     let (m, e) = &mut rig();
     add(m, e, T1, 0, EffectKind::Eq4);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     add(m, e, T1, 1, EffectKind::Compressor);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     let eq = e.strip(m, S1).inserts[0].clone().unwrap();
     let made = e.effects_made;
     let strip = StripSeat::Track(0);
@@ -525,10 +532,14 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
 
     // Replaced: a new effect, heard; undo makes the old one anew, passed by as it was.
     let mode = ShelfMode::ReplaceEffect { strip: T1, slot: 2 };
-    go(m, e, Command::OpenShelf { mode });
+    go(m, e, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(EffectKind::Reverb);
-    go(m, e, Command::ShelfSelectEffect { effect });
-    let ops = go(m, e, Command::ShelfConfirm);
+    go(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    let ops = go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     let id = e.strip(m, S1).inserts[2].as_ref().unwrap().1.id;
     let mut reverb = Insert::new(id, ModelEffect::Reverb);
     reverb.set(reverb::MIX, 30.0);
@@ -565,9 +576,9 @@ fn passing_by_and_moving_tell_the_engine_and_make_no_effect() {
 fn what_is_passed_by_and_the_order_come_back_from_the_file_and_for_a_new_engine() {
     let (m, e) = &mut rig();
     add(m, e, T2, 0, EffectKind::Eq4);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     add(m, e, T2, 1, EffectKind::Chorus);
-    go(m, e, Command::ShelfConfirm);
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
     go(
         m,
         e,

@@ -16,8 +16,6 @@ pub enum KeysCommand {
     /// every key played sounds and is recorded at `value`, and `Event::Note` and the telemetry's
     /// velocity carry `value`, so the input meter reads it.
     SetVelocityFixed { on: bool, value: u8 },
-    // Protocol 32. As for protocol 31: each of them that changes the song is
-    // one step, and does nothing while counting in or recording.
     /// 「キーで弾く」, Mod K, and Esc while it is on: the PC keyboard plays as one more
     /// keyboard (`KeyboardsView::typed_keys`). Off at start and not kept in the settings;
     /// off lets go of every key it holds. Not a step.
@@ -31,8 +29,6 @@ pub enum KeysCommand {
     /// recorded key takes its place from it. Nothing while `typed_keys` is off, nor for a
     /// `note` above 127.
     TypedKey { note: u8, down: bool, t_us: u64 },
-    // Protocol 33. As before: each of them that changes the song is
-    // one step, and does nothing while counting in or recording.
     /// 「アルペジオ」 of the input band (on the keys target), its small window, and the mark
     /// above 「音源」 on the mixer strip: the track's arpeggio becomes `arp` (`TrackView::arp`),
     /// as one step for each command (「アルペジオを変える」). `octaves` is put into

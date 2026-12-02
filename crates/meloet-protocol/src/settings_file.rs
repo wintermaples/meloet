@@ -1,9 +1,9 @@
-//! The settings file (user): `Command::ExportSettings`,
-//! `Command::ImportSettings` and their notices.
+//! The settings file (user): `WorkspaceCommand::ExportSettings`,
+//! `WorkspaceCommand::ImportSettings` and their notices.
 
 use serde_json::json;
 
-use crate::{Command, StatusMessage};
+use crate::{Command, StatusMessage, WorkspaceCommand};
 
 fn both_ways<T>(v: T, json: serde_json::Value)
 where
@@ -15,8 +15,14 @@ where
 
 #[test]
 fn the_commands_and_the_notices() {
-    both_ways(Command::ExportSettings, json!({"type": "exportSettings"}));
-    both_ways(Command::ImportSettings, json!({"type": "importSettings"}));
+    both_ways(
+        Command::Workspace(WorkspaceCommand::ExportSettings),
+        json!({"type": "exportSettings"}),
+    );
+    both_ways(
+        Command::Workspace(WorkspaceCommand::ImportSettings),
+        json!({"type": "importSettings"}),
+    );
     both_ways(
         StatusMessage::SettingsExported,
         json!({"id": "settingsExported"}),

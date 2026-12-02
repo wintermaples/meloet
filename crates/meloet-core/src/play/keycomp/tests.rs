@@ -1,6 +1,6 @@
 use meloet_protocol::{
-    Command, IndexRange, SongCommand, StepName, StepWhat, TakeCompareView, TakeNotes, TakePairView,
-    TransportCommand,
+    ArrangeCommand, Command, IndexRange, NotesCommand, SongCommand, StepName, StepWhat,
+    TakeCompareView, TakeNotes, TakePairView, TransportCommand,
 };
 
 use crate::play::tests::{cmd, ready, record_once};
@@ -58,10 +58,10 @@ fn comparing_shows_what_differs_and_is_not_a_step() {
     assert_eq!(compare(m), None);
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id,
             number: Some(2),
-        },
+        }),
     );
     let got = compare(m).unwrap();
     assert_eq!(got.number, 2);
@@ -79,36 +79,36 @@ fn comparing_shows_what_differs_and_is_not_a_step() {
     for number in [3, 0, 4] {
         cmd(
             m,
-            Command::CompareTake {
+            Command::Notes(NotesCommand::CompareTake {
                 clip: c.id,
                 number: Some(number),
-            },
+            }),
         );
         assert_eq!(compare(m), None, "{number}");
     }
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id + 1000,
             number: Some(1),
-        },
+        }),
     );
     assert_eq!(compare(m), None);
 
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id,
             number: Some(1),
-        },
+        }),
     );
     assert_eq!(compare(m).unwrap().only_theirs, [1]);
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id,
             number: None,
-        },
+        }),
     );
     assert_eq!(compare(m), None);
 }
@@ -117,14 +117,14 @@ fn comparing_shows_what_differs_and_is_not_a_step() {
 fn a_late_note_is_a_changed_pair() {
     let m = &mut three_takes();
     let c = clip(m);
-    cmd(m, Command::StepTake { delta: 1 });
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
     assert_eq!(clip(m).take, 1);
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id,
             number: Some(2),
-        },
+        }),
     );
     let got = compare(m).unwrap();
     assert_eq!(
@@ -145,21 +145,21 @@ fn taking_is_one_step_with_a_new_take_in_place() {
     let c = clip(m);
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id,
             number: Some(1),
-        },
+        }),
     );
     let other = compare(m).unwrap().other;
     let steps = m.view().song.undo_count;
     cmd(
         m,
-        Command::TakeFromTake {
+        Command::Notes(NotesCommand::TakeFromTake {
             take: c.take_id,
             other,
             mine: vec![],
             theirs: vec![1],
-        },
+        }),
     );
     let after = clip(m);
     assert_eq!(m.view().song.undo_count, steps + 1);
@@ -182,12 +182,12 @@ fn taking_is_one_step_with_a_new_take_in_place() {
     // An intent aimed at the take from before does nothing.
     cmd(
         m,
-        Command::TakeFromTake {
+        Command::Notes(NotesCommand::TakeFromTake {
             take: c.take_id,
             other,
             mine: vec![0],
             theirs: vec![],
-        },
+        }),
     );
     assert_eq!(m.view().song.undo_count, steps + 1);
 
@@ -212,12 +212,12 @@ fn taking_from_what_is_not_a_take_of_the_clip_does_nothing() {
     ] {
         cmd(
             m,
-            Command::TakeFromTake {
+            Command::Notes(NotesCommand::TakeFromTake {
                 take: c.take_id,
                 other,
                 mine,
                 theirs,
-            },
+            }),
         );
         assert_eq!(m.view().song.undo_count, steps);
         assert_eq!(clip(m), c);
@@ -230,18 +230,18 @@ fn the_middle_is_one_step_and_a_new_take_at_the_end() {
     let c = clip(m);
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id,
             number: Some(1),
-        },
+        }),
     );
     let steps = m.view().song.undo_count;
     cmd(
         m,
-        Command::MedianTake {
+        Command::Notes(NotesCommand::MedianTake {
             take: c.take_id,
             numbers: vec![1, 2, 3],
-        },
+        }),
     );
     let after = clip(m);
     assert_eq!(m.view().song.undo_count, steps + 1);
@@ -270,7 +270,10 @@ fn the_middle_is_one_step_and_a_new_take_at_the_end() {
         (c.take_id, vec![2]),
         (c.take_id, vec![2, 2]),
     ] {
-        cmd(m, Command::MedianTake { take, numbers });
+        cmd(
+            m,
+            Command::Notes(NotesCommand::MedianTake { take, numbers }),
+        );
         assert_eq!(clip(m), c);
     }
 }
@@ -281,19 +284,22 @@ fn the_compare_ends_when_its_take_is_shown_or_gone() {
     let c = clip(m);
     cmd(
         m,
-        Command::CompareTake {
+        Command::Notes(NotesCommand::CompareTake {
             clip: c.id,
             number: Some(1),
-        },
+        }),
     );
     assert!(compare(m).is_some());
     // Take 1 shown: nothing to compare with. Take 2 shown: compared with take 1 again.
-    cmd(m, Command::StepTake { delta: 1 });
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
     assert_eq!(clip(m).take, 1);
     assert_eq!(compare(m), None);
-    cmd(m, Command::StepTake { delta: 1 });
+    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
     assert_eq!(compare(m).unwrap().number, 1);
-    cmd(m, Command::DeleteOtherTakes { clip: c.id });
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::DeleteOtherTakes { clip: c.id }),
+    );
     assert_eq!(compare(m), None);
     cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(compare(m).unwrap().number, 1);

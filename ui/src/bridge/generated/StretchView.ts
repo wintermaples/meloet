@@ -3,8 +3,8 @@ import type { TuneView } from "./TuneView";
 
 /**
  * The group 「のび縮み ・ 音の高さ」 of the panel 「選んだクリップ」, as the song has it (spec
- * 3, 28-A and Y22), and the marks beside the clip's name. `Command::SetClipStretch` and
- * `Command::FindSourceTempo` change it.
+ * 3, 28-A and Y22), and the marks beside the clip's name. `AudioCommand::SetClipStretch` and
+ * `AudioCommand::FindSourceTempo` change it.
  */
 export type StretchView = { 
 /**

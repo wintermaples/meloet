@@ -7,7 +7,7 @@ import type { GrooveView } from "./GrooveView";
  */
 export type GroovesView = { 
 /**
- * What the next `Command::Quantize` uses. A kept groove that is gone shows as `Grid`.
+ * What the next `NotesCommand::Quantize` uses. A kept groove that is gone shows as `Grid`.
  */
 choice: GrooveChoice, 
 /**

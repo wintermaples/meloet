@@ -3,7 +3,9 @@
 
 use std::path::PathBuf;
 
-use meloet_protocol::{AiCommand, Command, KeysCommand, StatusMessage, TransportCommand};
+use meloet_protocol::{
+    AiCommand, Command, KeysCommand, StatusMessage, TransportCommand, WorkspaceCommand,
+};
 
 use super::{Effect, Model};
 use crate::settings_file::{self, SettingsFile};
@@ -84,12 +86,12 @@ impl Model {
         let from = effects.len();
         if let Some(s) = file.settings {
             let commands = [
-                Command::SetScale { percent: s.scale },
-                Command::SetTheme { theme: s.theme },
-                Command::SetNoteGlow { on: s.note_glow },
-                Command::SetSpectrum { on: s.spectrum },
-                Command::SetLyricsLane { on: s.lyrics.lane },
-                Command::SetLyricsBig { on: s.lyrics.big },
+                Command::Workspace(WorkspaceCommand::SetScale { percent: s.scale }),
+                Command::Workspace(WorkspaceCommand::SetTheme { theme: s.theme }),
+                Command::Workspace(WorkspaceCommand::SetNoteGlow { on: s.note_glow }),
+                Command::Workspace(WorkspaceCommand::SetSpectrum { on: s.spectrum }),
+                Command::Workspace(WorkspaceCommand::SetLyricsLane { on: s.lyrics.lane }),
+                Command::Workspace(WorkspaceCommand::SetLyricsBig { on: s.lyrics.big }),
                 Command::Transport(TransportCommand::SetClick {
                     volume_db: Some(s.click.volume_db),
                     sound: Some(s.click.sound),
@@ -105,13 +107,13 @@ impl Model {
                 }),
                 Command::Transport(TransportCommand::SetOverdub { on: s.overdub }),
                 Command::Ai(AiCommand::SetAiLink { on: s.ai_link }),
-                Command::SetCheckUpdates {
+                Command::Workspace(WorkspaceCommand::SetCheckUpdates {
                     on: s.check_updates,
-                },
-                Command::SettingsSetRecordFormat {
+                }),
+                Command::Workspace(WorkspaceCommand::SettingsSetRecordFormat {
                     format: s.sound.record_format,
-                },
-                Command::SetTuner { on: s.tuner },
+                }),
+                Command::Workspace(WorkspaceCommand::SetTuner { on: s.tuner }),
             ];
             for command in commands {
                 self.command(command, effects);

@@ -329,7 +329,7 @@ impl Model {
         }
     }
 
-    /// `Command::SettingsSelectInput`.
+    /// `WorkspaceCommand::SettingsSelectInput`.
     pub(super) fn settings_select_input(
         &mut self,
         input: Option<String>,
@@ -344,7 +344,7 @@ impl Model {
         }
     }
 
-    /// `Command::SettingsSetBuffer`.
+    /// `WorkspaceCommand::SettingsSetBuffer`.
     pub(super) fn settings_set_buffer(&mut self, frames: u32, effects: &mut Vec<Effect>) {
         let busy = self.play.busy();
         if !busy && BUFFER_CHOICES.contains(&frames) && self.sound.buffer != frames {
@@ -353,7 +353,7 @@ impl Model {
         }
     }
 
-    /// `Command::SettingsSetSampleRate`.
+    /// `WorkspaceCommand::SettingsSetSampleRate`.
     pub(super) fn settings_set_sample_rate(&mut self, hz: u32, effects: &mut Vec<Effect>) {
         let busy = self.play.busy();
         if !busy && SAMPLE_RATE_CHOICES.contains(&hz) && self.sound.sample_rate != hz {
@@ -362,7 +362,7 @@ impl Model {
         }
     }
 
-    /// `Command::SettingsSetRecordFormat`.
+    /// `WorkspaceCommand::SettingsSetRecordFormat`.
     pub(super) fn settings_set_record_format(
         &mut self,
         format: RecordFormat,
@@ -375,7 +375,7 @@ impl Model {
         }
     }
 
-    /// `Command::SettingsSetManualLatency`.
+    /// `WorkspaceCommand::SettingsSetManualLatency`.
     pub(super) fn settings_set_manual_latency(
         &mut self,
         ms: Option<f32>,
@@ -392,14 +392,14 @@ impl Model {
         }
     }
 
-    /// `Command::OpenLatencyMeasure`.
+    /// `WorkspaceCommand::OpenLatencyMeasure`.
     pub(super) fn open_latency_measure(&mut self) {
         if !self.play.is_moving() && self.latency.is_none() {
             self.latency = Some(LatencyDialog::default());
         }
     }
 
-    /// `Command::StartLatencyMeasure`.
+    /// `WorkspaceCommand::StartLatencyMeasure`.
     pub(super) fn start_latency_measure(&mut self, effects: &mut Vec<Effect>) {
         let ready = self.open_input().is_some();
         let moving = self.play.is_moving();
@@ -416,7 +416,7 @@ impl Model {
         }
     }
 
-    /// `Command::StopLatencyMeasure`.
+    /// `WorkspaceCommand::StopLatencyMeasure`.
     pub(super) fn stop_latency_measure(&mut self, effects: &mut Vec<Effect>) {
         if let Some(dialog) = self.latency.as_mut().filter(|d| d.measuring) {
             dialog.measuring = false;
@@ -426,7 +426,7 @@ impl Model {
         }
     }
 
-    /// `Command::UseMeasuredLatency`.
+    /// `WorkspaceCommand::UseMeasuredLatency`.
     pub(super) fn use_measured_latency(&mut self, effects: &mut Vec<Effect>) {
         let done = (self.latency.as_ref()).and_then(|d| match (d.measuring, d.measure) {
             (false, Some(Measured::Done { x_us })) => Some(x_us),
@@ -448,15 +448,15 @@ impl Model {
         }
     }
 
-    /// `Command::CloseLatencyMeasure`.
+    /// `WorkspaceCommand::CloseLatencyMeasure`.
     pub(super) fn close_latency_measure(&mut self, effects: &mut Vec<Effect>) {
         if self.latency.take().is_some_and(|d| d.measuring) {
             effects.push(Effect::LatencyListen(false));
         }
     }
 
-    /// `Command::ToggleBand` of the piano roll while a vocal track is selected and the piano
-    /// roll is closed: it opens on one of that track's clips.
+    /// `WorkspaceCommand::ToggleBand` of the piano roll while a vocal track is selected and the
+    /// piano roll is closed: it opens on one of that track's clips.
     pub(super) fn opens_on_vocal(&self) -> bool {
         self.play.selected_vocal().is_some()
             && !(self.bands).bottom_is_open(crate::layout::BottomBand::PianoRoll)

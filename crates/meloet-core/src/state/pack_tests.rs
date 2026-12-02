@@ -5,6 +5,7 @@ use meloet_protocol::{PackFailure, PackFetchView, StandIn};
 use meloet_soundfiles::fetch::{Job, Numbers, Outlook, PackNews};
 
 use super::*;
+use meloet_protocol::ShelfCommand;
 
 fn sampled() -> Vec<B> {
     B::all()
@@ -102,7 +103,7 @@ fn the_first_start_asks_and_starts_with_the_grand_piano_as_the_sine_wave() {
 #[test]
 fn the_answer_fetches_and_each_instrument_sounds_as_it_comes() {
     let mut m = first_start(Settings::default());
-    let effects = cmd(&mut m, Command::FetchPack);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack));
     assert_eq!(asked(&effects), [PackAsk::Job(Job::Fetch { round: 1 })]);
     assert_eq!(saved(&effects), Some(true), "the answer is kept");
     let view = m.view().sounds;
@@ -115,7 +116,7 @@ fn the_answer_fetches_and_each_instrument_sounds_as_it_comes() {
         }
     ));
     // A second 「取りにいく」 while fetching does nothing.
-    assert!(cmd(&mut m, Command::FetchPack).is_empty());
+    assert!(cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack)).is_empty());
 
     let numbers = Numbers {
         done: 1_000_000,
@@ -190,7 +191,7 @@ fn the_answer_fetches_and_each_instrument_sounds_as_it_comes() {
         Some(StatusMessage::PackFetched { count: 6 })
     );
     assert!(
-        asked(&cmd(&mut m, Command::FetchPack)).is_empty(),
+        asked(&cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack))).is_empty(),
         "nothing to fetch"
     );
 }
@@ -198,7 +199,7 @@ fn the_answer_fetches_and_each_instrument_sounds_as_it_comes() {
 #[test]
 fn a_failure_is_said_and_later_and_stop_put_the_band_away() {
     let mut m = first_start(Settings::default());
-    cmd(&mut m, Command::FetchPack);
+    cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack));
     let numbers = Numbers {
         done: 92_000_000,
         total: 240_000_000,
@@ -226,7 +227,7 @@ fn a_failure_is_said_and_later_and_stop_put_the_band_away() {
         })
     );
     // 「続きから」 starts a new round from what is there.
-    let effects = cmd(&mut m, Command::FetchPack);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack));
     assert_eq!(asked(&effects), [PackAsk::Job(Job::Fetch { round: 2 })]);
     assert!(matches!(
         m.view().sounds.fetch,
@@ -236,7 +237,7 @@ fn a_failure_is_said_and_later_and_stop_put_the_band_away() {
         }
     ));
     // 「やめる」.
-    let effects = cmd(&mut m, Command::StopPackFetch);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::StopPackFetch));
     assert_eq!(asked(&effects), [PackAsk::Stop { round: 2 }]);
     assert_eq!(saved(&effects), Some(false), "the next start asks again");
     assert_eq!(m.view().sounds.fetch, PackFetchView::Idle);
@@ -249,7 +250,7 @@ fn a_failure_is_said_and_later_and_stop_put_the_band_away() {
     }));
     assert_eq!(m.view().sounds.fetch, PackFetchView::Idle);
     // A broken pack: a new song starts with the sine wave (85).
-    let effects = cmd(&mut m, Command::FetchPack);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack));
     assert_eq!(asked(&effects), [PackAsk::Job(Job::Fetch { round: 4 })]);
     m.handle(Input::Pack(PackNews::Failed {
         round: 4,
@@ -261,16 +262,16 @@ fn a_failure_is_said_and_later_and_stop_put_the_band_away() {
         InstrumentRef::SINE
     );
     // 「あとで」 after a failure.
-    let effects = cmd(&mut m, Command::PackLater);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::PackLater));
     assert_eq!(saved(&effects), Some(false));
     assert_eq!(m.view().sounds.fetch, PackFetchView::Idle);
-    assert!(cmd(&mut m, Command::PackLater).is_empty());
+    assert!(cmd(&mut m, Command::Shelf(ShelfCommand::PackLater)).is_empty());
 }
 
 #[test]
 fn later_asks_again_at_the_next_start_and_a_kept_answer_goes_on() {
     let mut m = first_start(Settings::default());
-    let effects = cmd(&mut m, Command::PackLater);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::PackLater));
     assert_eq!(saved(&effects), Some(false));
     assert!(!m.view().sounds.ask);
     assert_ne!(m.view().status.message, Some(StatusMessage::PackAsking));
@@ -302,7 +303,7 @@ fn a_new_pack_is_said_once_and_fetched_on_the_answer() {
     let view = m.view().sounds;
     assert!(!view.ask);
     assert_eq!((view.have, view.total), (31, 31));
-    assert!(asked(&cmd(&mut m, Command::FetchPack)).is_empty());
+    assert!(asked(&cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack))).is_empty());
     m.handle(Input::Pack(PackNews::NewPack {
         bytes: 12_000_000,
         pack_bytes: 241_000_000,
@@ -314,7 +315,7 @@ fn a_new_pack_is_said_once_and_fetched_on_the_answer() {
         view.status.message,
         Some(StatusMessage::NewPack { bytes: 12_000_000 })
     );
-    let effects = cmd(&mut m, Command::FetchPack);
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack));
     assert_eq!(asked(&effects), [PackAsk::Job(Job::Fetch { round: 1 })]);
     // A newer version of an instrument that is here is read again; no 「鳴るようになりました」.
     m.handle(Input::SoundLoaded(B::GrandPiano));
@@ -345,6 +346,6 @@ fn without_a_fetching_thread_the_pack_counts_as_there() {
         m.play().song().doc.tracks[0].instrument,
         InstrumentRef::SINE
     );
-    assert!(asked(&cmd(&mut m, Command::FetchPack)).is_empty());
+    assert!(asked(&cmd(&mut m, Command::Shelf(ShelfCommand::FetchPack))).is_empty());
     assert!(asked(&m.handle(Input::ScreenUp)).is_empty());
 }

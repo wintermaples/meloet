@@ -9,7 +9,7 @@ import type { PackFetchView } from "./PackFetchView";
 export type SoundsView = { 
 /**
  * The band asks "音の素材（約 240 MB）を取りにいきます" with 「取りにいく」
- * (`Command::FetchPack`) and 「あとで」 (`Command::PackLater`): something of the pack is
+ * (`ShelfCommand::FetchPack`) and 「あとで」 (`ShelfCommand::PackLater`): something of the pack is
  * missing and the person has not answered yet, at the first start and at each start
  * after 「あとで」. False again once answered. The screen puts it after the hints of
  * flows 1 to 4: while one of them is up it waits.

@@ -4,8 +4,8 @@ use meloet_model::{Bus, Gain, Pan, StripId, TrackId};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Band, BarSpan, Command, EffectKind, EffectName, EffectRef,
     EffectsCommand, InsertRef, MixerCommand, NamedInsert, ParamEnd, ParamRef, SelectedParams,
-    SendBus, ShelfMode, SongCommand, SongFile, SoundName, StatusMessage, StripRef, TracksCommand,
-    TransportCommand, TransportState,
+    SendBus, ShelfCommand, ShelfMode, SongCommand, SongFile, SoundName, StatusMessage, StripRef,
+    TracksCommand, TransportCommand, TransportState, WorkspaceCommand,
 };
 
 use super::Preview;
@@ -288,10 +288,16 @@ fn an_insert_is_selected_and_the_panel_opens_in_front() {
     assert_eq!(status(m), said(Some(BarSpan { from: 5, to: 9 })));
     cmd(m, Command::Transport(TransportCommand::PlayStop));
     // Not while the panel is closed.
-    cmd(m, Command::ToggleBand { band: Band::Params });
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Params }),
+    );
     assert_ne!(status(m), said(Some(BarSpan { from: 5, to: 9 })));
     assert!(m.view().params.selected.is_some(), "it stays selected");
-    cmd(m, Command::ToggleBand { band: Band::Params });
+    cmd(
+        m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Params }),
+    );
 
     cmd(
         m,
@@ -332,16 +338,16 @@ fn an_effect_goes_in_from_the_shelf_and_comes_out() {
             slot: 0,
         },
     ] {
-        cmd(m, Command::OpenShelf { mode });
+        cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
         assert!(m.view().workspace.layout.right_open.is_empty());
     }
-    cmd(m, Command::OpenShelf { mode: slot });
+    cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode: slot }));
     let shelf = m.view().shelf;
     assert_eq!((shelf.mode, shelf.selected_effect()), (slot, None));
     assert_eq!(m.view().workspace.layout.right_front, Some(Band::Shelf));
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(undo_count(m), 0, "no row chosen");
-    let choose = |effect| Command::ShelfSelectEffect { effect };
+    let choose = |effect| Command::Shelf(ShelfCommand::ShelfSelectEffect { effect });
     cmd(m, choose(Some(EffectKind::Eq4)));
     cmd(m, choose(Some(EffectKind::Compressor)));
     assert_eq!(
@@ -351,7 +357,7 @@ fn an_effect_goes_in_from_the_shelf_and_comes_out() {
     assert_eq!(undo_count(m), 0, "nothing is in the song before Enter");
     assert!(m.view().transport.can_record);
 
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let state = m.view();
     assert_eq!(
         state.song.tracks[0].inserts(),
@@ -377,7 +383,7 @@ fn an_effect_goes_in_from_the_shelf_and_comes_out() {
 
     // The shelf waiting for a slot that an undo or redo fills goes back to the instruments.
     cmd(m, Command::Song(SongCommand::Undo));
-    cmd(m, Command::OpenShelf { mode: slot });
+    cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode: slot }));
     cmd(m, choose(Some(EffectKind::Chorus)));
     cmd(m, Command::Song(SongCommand::Redo));
     let shelf = m.view().shelf;
@@ -420,17 +426,17 @@ fn a_deleted_track_takes_its_selected_insert_along() {
     let m = &mut ready();
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::InsertEffect { strip: T1, slot: 0 },
-        },
+        }),
     );
     cmd(
         m,
-        Command::ShelfSelectEffect {
+        Command::Shelf(ShelfCommand::ShelfSelectEffect {
             effect: Some(EffectKind::Delay),
-        },
+        }),
     );
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     cmd(
         m,
         Command::Effects(EffectsCommand::SelectParam { param: Some(3) }),
@@ -509,17 +515,17 @@ fn the_mixer_works_while_recording() {
     );
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::InsertEffect { strip: T1, slot: 0 },
-        },
+        }),
     );
     cmd(
         m,
-        Command::ShelfSelectEffect {
+        Command::Shelf(ShelfCommand::ShelfSelectEffect {
             effect: Some(EffectKind::Chorus),
-        },
+        }),
     );
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let state = m.view();
     assert_eq!(state.transport.state, TransportState::CountIn);
     assert_eq!(state.song.undo_count, 5);
@@ -529,7 +535,7 @@ fn the_mixer_works_while_recording() {
     assert_eq!(state.params.selected.builtin().effect, EffectKind::Chorus);
 
     // Instruments are not tried while recording, and nothing is undone.
-    let shelf = |mode| Command::OpenShelf { mode };
+    let shelf = |mode| Command::Shelf(ShelfCommand::OpenShelf { mode });
     assert!(cmd(m, shelf(ShelfMode::NewTrack)).is_empty());
     cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.undo_count, 5);
@@ -567,10 +573,13 @@ fn passed_by(m: &Model, strip: StripRef) -> [bool; 4] {
 /// Puts `effect` into an empty slot from the shelf.
 fn put(m: &mut Model, strip: StripRef, slot: u8, effect: EffectKind) {
     let mode = ShelfMode::InsertEffect { strip, slot };
-    cmd(m, Command::OpenShelf { mode });
+    cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let effect = Some(effect);
-    cmd(m, Command::ShelfSelectEffect { effect });
-    cmd(m, Command::ShelfConfirm);
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
 }
 
 fn selected_at(m: &Model) -> (InsertRef, EffectKind, Option<u32>) {
@@ -746,7 +755,10 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
 
     // The shelf, open for a slot of the strip, stays with that slot.
     let replace = |slot| ShelfMode::ReplaceEffect { strip: T1, slot };
-    cmd(m, Command::OpenShelf { mode: replace(2) });
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::OpenShelf { mode: replace(2) }),
+    );
     let insert = at(T1, 2);
     cmd(
         m,
@@ -754,7 +766,10 @@ fn an_insert_moves_inside_its_strip_and_what_names_it_goes_along() {
     );
     assert_eq!(m.view().shelf.mode, replace(0));
     let empty = |slot| ShelfMode::InsertEffect { strip: T1, slot };
-    cmd(m, Command::OpenShelf { mode: empty(1) });
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::OpenShelf { mode: empty(1) }),
+    );
     let insert = at(T1, 3);
     cmd(
         m,
@@ -811,11 +826,11 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
             slot: 0,
         },
     ] {
-        cmd(m, Command::OpenShelf { mode });
+        cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
         assert!(m.view().workspace.layout.right_open.is_empty());
     }
     let mode = ShelfMode::ReplaceEffect { strip: A, slot: 0 };
-    cmd(m, Command::OpenShelf { mode });
+    cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     let shelf = m.view().shelf;
     assert_eq!(m.view().workspace.layout.right_front, Some(Band::Shelf));
     assert_eq!((shelf.mode, shelf.chosen_effect), (mode, None));
@@ -826,16 +841,16 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
     assert!(m.view().transport.can_record, "nothing is tried");
 
     // No row, and the row of what it holds already: no step, and the shelf waits.
-    let choose = |effect| Command::ShelfSelectEffect { effect };
-    cmd(m, Command::ShelfConfirm);
+    let choose = |effect| Command::Shelf(ShelfCommand::ShelfSelectEffect { effect });
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     cmd(m, choose(Some(EffectKind::Reverb)));
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(undo_count(m), steps);
     assert_eq!(m.view().shelf.mode, mode);
 
     cmd(m, choose(Some(EffectKind::Delay)));
     assert_eq!(undo_count(m), steps, "nothing is in the song before Enter");
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(
         status(m),
         Some(StatusMessage::InsertReplaced {
@@ -877,7 +892,7 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
     );
 
     // The shelf waiting for a slot that is emptied goes back to the instruments.
-    cmd(m, Command::OpenShelf { mode });
+    cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     cmd(m, choose(Some(EffectKind::Chorus)));
     cmd(
         m,
@@ -905,9 +920,9 @@ fn an_effect_is_replaced_from_the_shelf_and_undo_brings_the_old_one_back_as_it_w
     );
     cmd(m, Command::Transport(TransportCommand::Record));
     crate::play::tests::started(m);
-    cmd(m, Command::OpenShelf { mode });
+    cmd(m, Command::Shelf(ShelfCommand::OpenShelf { mode }));
     cmd(m, choose(Some(EffectKind::Chorus)));
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(
         m.view().song.returns[0].inserts()[0],
         Some(EffectKind::Chorus)
@@ -1052,7 +1067,7 @@ fn a_typed_value_is_read_brought_into_range_or_turned_down() {
 #[test]
 fn opening_the_mixer_says_once_what_is_passed_by() {
     let m = &mut ready();
-    let mixer = Command::ToggleBand { band: Band::Mixer };
+    let mixer = Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer });
     let open = |m: &Model| {
         let lower = m.view().workspace.layout.lower;
         lower.iter().any(|b| b.band == Band::Mixer)
@@ -1202,17 +1217,17 @@ fn an_effect_taken_out_says_how_many_lanes_went_with_it() {
     assert_eq!(m.view().song.tracks[0].lanes.len(), 3);
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::ReplaceEffect { strip: T1, slot: 0 },
-        },
+        }),
     );
     cmd(
         m,
-        Command::ShelfSelectEffect {
+        Command::Shelf(ShelfCommand::ShelfSelectEffect {
             effect: Some(EffectKind::Delay),
-        },
+        }),
     );
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     assert_eq!(
         status(m),
         Some(StatusMessage::InsertReplaced {

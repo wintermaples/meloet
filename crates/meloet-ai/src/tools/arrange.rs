@@ -3,7 +3,9 @@
 
 use meloet_core::ai::AiAsk;
 use meloet_model::TempoMap;
-use meloet_protocol::{ClipField, Command, StretchChange, TracksCommand};
+use meloet_protocol::{
+    ArrangeCommand, AudioCommand, ClipField, Command, StretchChange, TracksCommand,
+};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -261,14 +263,14 @@ impl Tools {
         check!(self.allowed());
         check!(clips_ok(&a.clips));
         Ok(self
-            .screen(Command::MoveClips {
+            .screen(Command::Arrange(ArrangeCommand::MoveClips {
                 clips: a.clips,
                 ticks: a
                     .ticks
                     .clamp(-(crate::MAX_TICK as i64), crate::MAX_TICK as i64),
                 tracks: a.tracks.clamp(-63, 63),
                 copy: false,
-            })
+            }))
             .await)
     }
 
@@ -287,7 +289,9 @@ impl Tools {
         check!(self.allowed());
         check!(clips_ok(&a.clips));
         Ok(self
-            .screen(Command::DuplicateClips { clips: a.clips })
+            .screen(Command::Arrange(ArrangeCommand::DuplicateClips {
+                clips: a.clips,
+            }))
             .await)
     }
 
@@ -308,7 +312,10 @@ impl Tools {
         let map = TempoMap::new(&read.song.doc.timeline);
         let tick = check!(at_or_tick(&map, a.at.as_deref(), a.tick));
         Ok(self
-            .screen(Command::SplitClipAt { clip: a.clip, tick })
+            .screen(Command::Arrange(ArrangeCommand::SplitClipAt {
+                clip: a.clip,
+                tick,
+            }))
             .await)
     }
 
@@ -328,7 +335,11 @@ impl Tools {
         if a.clips.len() < 2 || a.clips.len() > MAX_CLIPS {
             return Ok(failed(format!("give 2 to {MAX_CLIPS} clips")));
         }
-        Ok(self.screen(Command::JoinClips { clips: a.clips }).await)
+        Ok(self
+            .screen(Command::Arrange(ArrangeCommand::JoinClips {
+                clips: a.clips,
+            }))
+            .await)
     }
 
     /// Shows another take of a clip, as one undo step.
@@ -376,11 +387,11 @@ impl Tools {
             FieldArg::Length => ClipField::Length,
         };
         Ok(self
-            .screen(Command::SetClipField {
+            .screen(Command::Audio(AudioCommand::SetClipField {
                 clip: a.clip,
                 field,
                 value: a.value,
-            })
+            }))
             .await)
     }
 
@@ -427,10 +438,10 @@ impl Tools {
             return Ok(failed("the value must be a number"));
         }
         Ok(self
-            .screen(Command::SetClipStretch {
+            .screen(Command::Audio(AudioCommand::SetClipStretch {
                 clip: a.clip,
                 change,
-            })
+            }))
             .await)
     }
 

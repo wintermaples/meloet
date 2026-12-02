@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use meloet_analysis::live::Wants;
 use meloet_model::Song;
-use meloet_protocol::{Command, MixerCommand};
+use meloet_protocol::{Command, MixerCommand, WorkspaceCommand};
 
 use super::super::tests::{HP_NODE, playing};
 use super::super::{Effect, Input, Model};
@@ -267,10 +267,10 @@ fn the_analysis_measures_the_song_while_a_reference_is_ready() {
     let mut m = playing();
     cmd(
         &mut m,
-        Command::SetViewport {
+        Command::Workspace(WorkspaceCommand::SetViewport {
             width: 1920.0,
             height: 1080.0,
-        },
+        }),
     );
     let wants = |loudness, reference| Wants {
         spectrum: true,
@@ -293,7 +293,10 @@ fn the_analysis_measures_the_song_while_a_reference_is_ready() {
     );
     assert_eq!(m.analysis_wants(), wants(true, true));
     // Without the bars in the top band, its bars are not worked.
-    cmd(&mut m, Command::SetSpectrum { on: false });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetSpectrum { on: false }),
+    );
     assert_eq!(
         m.analysis_wants(),
         Wants {

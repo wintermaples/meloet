@@ -1,7 +1,7 @@
 use meloet_model::BuiltinInstrument as B;
 use meloet_protocol::{
-    Band, ClipView, Command, SongCommand, StatusMessage, StepName, TakeNotes, TransportCommand,
-    TransportState,
+    ArrangeCommand, Band, ClipView, Command, NotesCommand, SongCommand, StatusMessage, StepName,
+    TakeNotes, TransportCommand, TransportState, WorkspaceCommand,
 };
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument};
@@ -71,8 +71,14 @@ fn selected(m: &Model) -> u32 {
 /// on with the play line at the song's head.
 fn with_clip() -> (Model, ClipView) {
     let mut m = ready();
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
-    cmd(&mut m, Command::SetStepInput { on: true });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetStepInput { on: true }),
+    );
     assert!(on(&m));
     let clip = clips(&m, 0)[0].clone();
     assert_eq!((clip.start, clip.end), (0, 4 * BAR));
@@ -158,49 +164,73 @@ fn the_grid_as_set_triplets_too_and_the_arrows() {
     let m = &mut m;
     cmd(
         m,
-        Command::SetGrid {
+        Command::Notes(NotesCommand::SetGrid {
             division: 8,
             triplet: true,
-        },
+        }),
     );
     let third = Q / 3;
     chord(m, &[60]);
     assert_eq!(line(m), third);
     let notes = notes_of(m, &clips(m, 0)[0]);
     assert_eq!(notes[0].2, third, "an eighth triplet long");
-    cmd(m, Command::StepPlayLine { forward: true });
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: true }),
+    );
     assert_eq!(line(m), 2 * third);
-    cmd(m, Command::StepPlayLine { forward: false });
-    cmd(m, Command::StepPlayLine { forward: false });
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: false }),
+    );
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: false }),
+    );
     assert_eq!(line(m), 0);
-    cmd(m, Command::StepPlayLine { forward: false });
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: false }),
+    );
     assert_eq!(line(m), 0, "not before the song's head");
     // Off the grid: to the line before or after.
     cmd(
         m,
         Command::Transport(TransportCommand::Locate { tick: third + 10 }),
     );
-    cmd(m, Command::StepPlayLine { forward: true });
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: true }),
+    );
     assert_eq!(line(m), 2 * third);
     cmd(
         m,
         Command::Transport(TransportCommand::Locate { tick: third + 10 }),
     );
-    cmd(m, Command::StepPlayLine { forward: false });
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: false }),
+    );
     assert_eq!(line(m), third);
     // A bar.
     cmd(
         m,
-        Command::SetGrid {
+        Command::Notes(NotesCommand::SetGrid {
             division: 0,
             triplet: false,
-        },
+        }),
     );
-    cmd(m, Command::StepPlayLine { forward: true });
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: true }),
+    );
     assert_eq!(line(m), BAR);
     // Off, the arrows do nothing.
-    cmd(m, Command::SetStepInput { on: false });
-    cmd(m, Command::StepPlayLine { forward: true });
+    cmd(m, Command::Notes(NotesCommand::SetStepInput { on: false }));
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: true }),
+    );
     assert_eq!(line(m), BAR);
 }
 
@@ -233,11 +263,11 @@ fn with_no_clip_shown_the_notes_go_on_the_play_target_track() {
     let m = &mut m;
     cmd(
         m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
-    cmd(m, Command::SetStepInput { on: true });
+    cmd(m, Command::Notes(NotesCommand::SetStepInput { on: true }));
     assert!(on(m));
     assert!(clips(m, 0).is_empty());
     cmd(
@@ -276,18 +306,18 @@ fn not_while_the_song_moves_and_off_when_play_starts() {
     let n = steps(m);
     chord(m, &[60]);
     assert_eq!(steps(m), n);
-    cmd(m, Command::SetStepInput { on: true });
+    cmd(m, Command::Notes(NotesCommand::SetStepInput { on: true }));
     assert!(!on(m), "not while playing");
     cmd(m, Command::Transport(TransportCommand::PlayStop));
     assert!(!on(m), "it stays off after the stop");
-    cmd(m, Command::SetStepInput { on: true });
+    cmd(m, Command::Notes(NotesCommand::SetStepInput { on: true }));
     assert!(on(m));
     // The band closed: off.
     cmd(
         m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     assert!(!on(m));
 }
@@ -312,8 +342,14 @@ fn the_line_stays_when_it_was_moved_or_the_chord_undone_meanwhile() {
     let (mut m, _) = with_clip();
     let m = &mut m;
     key(m, 60, true);
-    cmd(m, Command::StepPlayLine { forward: true });
-    cmd(m, Command::StepPlayLine { forward: true });
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: true }),
+    );
+    cmd(
+        m,
+        Command::Notes(NotesCommand::StepPlayLine { forward: true }),
+    );
     key(m, 60, false);
     assert_eq!(line(m), 2 * SIXTEENTH, "where the arrows put it");
     cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
@@ -354,12 +390,12 @@ fn the_scale_lock_holds_as_for_the_write_tool() {
     let m = &mut m;
     cmd(
         m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 0,
             mode: meloet_protocol::ScaleMode::Major,
             lock: true,
             highlight: true,
-        },
+        }),
     );
     let n = steps(m);
     key(m, 61, true);
@@ -388,8 +424,14 @@ fn kit_with_clip() -> (Model, usize) {
         other => panic!("{other:?}"),
     };
     let id = m.view().song.tracks[number as usize - 1].id;
-    cmd(&mut m, Command::CreateClip { track: id, tick: 0 });
-    cmd(&mut m, Command::SetStepInput { on: true });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: id, tick: 0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::SetStepInput { on: true }),
+    );
     (m, number as usize - 1)
 }
 
@@ -399,12 +441,12 @@ fn drum_rows_take_their_keys_scale_or_not() {
     let m = &mut m;
     cmd(
         m,
-        Command::SetMusicalScale {
+        Command::Notes(NotesCommand::SetMusicalScale {
             root: 0,
             mode: meloet_protocol::ScaleMode::Major,
             lock: true,
             highlight: true,
-        },
+        }),
     );
     chord(m, &[36, 42]);
     chord(m, &[38, 42]);
@@ -435,7 +477,7 @@ fn what_is_played_while_on_is_not_kept_to_keep_later() {
     };
     played(m, 1_000);
     assert!(!m.view().transport.can_keep_played);
-    cmd(m, Command::SetStepInput { on: false });
+    cmd(m, Command::Notes(NotesCommand::SetStepInput { on: false }));
     played(m, 2_000);
     assert!(m.view().transport.can_keep_played, "kept again once off");
 }

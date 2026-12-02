@@ -7,7 +7,7 @@ import type { RetakeOff } from "./RetakeOff";
  */
 export type RetakeRow = { 
 /**
- * `LyricView::id`: `Command::RetakeLine` names the line by it.
+ * `LyricView::id`: `AudioCommand::RetakeLine` names the line by it.
  */
 line: number, 
 /**

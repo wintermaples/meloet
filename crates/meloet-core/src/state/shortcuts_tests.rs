@@ -3,16 +3,17 @@
 use meloet_protocol::Shortcut;
 
 use super::*;
+use meloet_protocol::WorkspaceCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
 }
 
 fn set(id: &str, key: Option<&str>) -> Command {
-    Command::SetShortcut {
+    Command::Workspace(WorkspaceCommand::SetShortcut {
         id: id.into(),
         key: key.map(str::to_owned),
-    }
+    })
 }
 
 fn kept(effects: &[Effect]) -> Vec<&Settings> {
@@ -54,8 +55,21 @@ fn a_key_is_kept_shown_and_given_back() {
     );
     assert_eq!(kept(&cmd(&mut m, set("menu.importMidi", None))).len(), 1);
     assert_eq!(shown(&m), [("menu.mixer".into(), "Shift+X".into())]);
-    assert_eq!(kept(&cmd(&mut m, Command::ResetShortcuts)).len(), 1);
-    assert!(kept(&cmd(&mut m, Command::ResetShortcuts)).is_empty());
+    assert_eq!(
+        kept(&cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::ResetShortcuts)
+        ))
+        .len(),
+        1
+    );
+    assert!(
+        kept(&cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::ResetShortcuts)
+        ))
+        .is_empty()
+    );
     assert!(shown(&m).is_empty());
     assert_eq!(m.view().history.total, 0, "no step");
 }

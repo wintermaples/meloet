@@ -7,7 +7,7 @@ use common::*;
 
 use std::path::PathBuf;
 
-use meloet_protocol::{Command, MixerCommand};
+use meloet_protocol::{Command, MixerCommand, NotesCommand};
 use serde_json::{Value, json};
 
 fn note(at: &str, key: u32) -> Value {
@@ -34,13 +34,13 @@ fn the_record_tells_what_the_tools_and_the_person_made() {
 
     // The person writes a note at the screen; the tools write two more and set a fader,
     // and a batch pans the track and writes a fourth note.
-    r.core.send(Command::AddNote {
+    r.core.send(Command::Notes(NotesCommand::AddNote {
         take: None,
         start: 0,
         length: 480,
         key: 60,
         velocity: 100,
-    });
+    }));
     wait_for("the person's note", || steps(&r) == 1);
     ok(
         &mut c,

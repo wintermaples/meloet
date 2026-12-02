@@ -81,7 +81,7 @@ impl Play {
         view
     }
 
-    /// `Command::FixPedal`.
+    /// `NotesCommand::FixPedal`.
     pub fn fix_pedal(&mut self, take: u32, spots: &[u32], effects: &mut Vec<Effect>) {
         let Some(clip) = self.aimed(take) else {
             return;

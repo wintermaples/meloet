@@ -14,7 +14,7 @@ selectedClips: Array<number>,
 selectedClip: number | null, 
 /**
  * The clip the piano roll shows: the one clicked last, kept after it is unselected, or
- * the vocal clip `Command::ToggleBand` picked when it opened the piano roll.
+ * the vocal clip `WorkspaceCommand::ToggleBand` picked when it opened the piano roll.
  */
 pianoRollClip: number | null, 
 /**
@@ -27,7 +27,7 @@ clipboardClips: number,
  */
 clipboardKind: ClipKind | null, 
 /**
- * The vocal track whose row is 160 high (`Command::SetTallTrack`; spec 3 「歌のトラックで
+ * The vocal track whose row is 160 high (`ArrangeCommand::SetTallTrack`; spec 3 「歌のトラックで
  * ピアノロールをひらこうとしたとき」), by `TrackView::id`. `None` again when the track is
  * deleted or another song comes. Not saved, and no step.
  */

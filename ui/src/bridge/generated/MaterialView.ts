@@ -33,6 +33,6 @@ tempoCenti: number | null, tempoGuessed: boolean,
  */
 key: MaterialKey | null, 
 /**
- * The star of the shelf (`Command::ToggleMaterialStar`).
+ * The star of the shelf (`ShelfCommand::ToggleMaterialStar`).
  */
 star: boolean, };

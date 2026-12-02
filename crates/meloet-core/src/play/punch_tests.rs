@@ -1,5 +1,6 @@
 use meloet_protocol::{
-    Command, SelectMode, SongCommand, TakeNotes, TickSpan, TransportCommand, TransportState,
+    ArrangeCommand, Command, SelectMode, SongCommand, TakeNotes, TickSpan, TransportCommand,
+    TransportState,
 };
 
 use super::tests::{cmd, event, off, on, ready, record_once, report, started};
@@ -167,10 +168,10 @@ fn punch_turned_on_with_clips_selected_takes_their_span() {
     let clip = m.view().song.tracks[0].clips[0].clone();
     cmd(
         m,
-        Command::SelectClips {
+        Command::Arrange(ArrangeCommand::SelectClips {
             clips: vec![clip.id],
             mode: SelectMode::Replace,
-        },
+        }),
     );
     cmd(m, Command::Transport(TransportCommand::TogglePunch));
     assert_eq!(

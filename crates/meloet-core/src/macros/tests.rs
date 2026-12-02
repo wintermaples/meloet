@@ -3,8 +3,12 @@ use serde_json::json;
 
 use super::*;
 use crate::settings::temp_dir;
+use meloet_protocol::ArrangeCommand;
+use meloet_protocol::AudioCommand;
 use meloet_protocol::EffectsCommand;
 use meloet_protocol::MixerCommand;
+use meloet_protocol::NotesCommand;
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
 use meloet_protocol::TracksCommand;
@@ -44,21 +48,21 @@ fn set_param(strip: StripRef, slot: u8) -> Command {
 
 #[test]
 fn a_note_intent_loses_its_take_and_notes_and_gets_the_selected_ones() {
-    let made = Command::MoveNotes {
+    let made = Command::Notes(NotesCommand::MoveNotes {
         take: 12,
         notes: vec![0, 1, 2],
         ticks: 0,
         keys: 12,
         copy: true,
-    };
+    });
     let kept = shape(&made).unwrap();
-    let blank = Command::MoveNotes {
+    let blank = Command::Notes(NotesCommand::MoveNotes {
         take: 0,
         notes: vec![],
         ticks: 0,
         keys: 12,
         copy: true,
-    };
+    });
     let step = Act::Intent {
         on: On::Notes,
         intent: blank,
@@ -66,40 +70,42 @@ fn a_note_intent_loses_its_take_and_notes_and_gets_the_selected_ones() {
     assert_eq!(kept, step);
     assert_eq!(kept.needs(), Some(MacroOn::Notes));
     assert!(kept.makes());
-    let aimed = Command::MoveNotes {
+    let aimed = Command::Notes(NotesCommand::MoveNotes {
         take: 41,
         notes: vec![2, 5],
         ticks: 0,
         keys: 12,
         copy: true,
-    };
+    });
     assert_eq!(again(&made), vec![aimed]);
 }
 
 #[test]
 fn clip_intents_go_to_the_selected_clips_one_by_one_when_they_name_one() {
-    let made = Command::MoveClips {
+    let made = Command::Arrange(ArrangeCommand::MoveClips {
         clips: vec![1],
         ticks: 7680,
         tracks: 0,
         copy: true,
-    };
-    let aimed = Command::MoveClips {
+    });
+    let aimed = Command::Arrange(ArrangeCommand::MoveClips {
         clips: vec![7, 9],
         ticks: 7680,
         tracks: 0,
         copy: true,
-    };
+    });
     assert_eq!(again(&made), vec![aimed]);
-    let made = Command::TrimClip {
+    let made = Command::Arrange(ArrangeCommand::TrimClip {
         clip: 1,
         edge: ClipEdge::End,
         ticks: -960,
-    };
-    let trim = |clip| Command::TrimClip {
-        clip,
-        edge: ClipEdge::End,
-        ticks: -960,
+    });
+    let trim = |clip| {
+        Command::Arrange(ArrangeCommand::TrimClip {
+            clip,
+            edge: ClipEdge::End,
+            ticks: -960,
+        })
     };
     assert_eq!(again(&made), vec![trim(7), trim(9)]);
     assert_eq!(shape(&made).unwrap().needs(), Some(MacroOn::Clips));
@@ -156,12 +162,12 @@ fn track_and_strip_intents_go_to_the_selected_track_and_the_master_stays() {
 fn with_nothing_selected_a_step_has_no_intent() {
     let nothing = Target::default();
     for made in [
-        Command::Legato {
+        Command::Notes(NotesCommand::Legato {
             take: 1,
             notes: vec![0],
-        },
-        Command::DuplicateClips { clips: vec![1] },
-        Command::ClearComp { clip: 1 },
+        }),
+        Command::Arrange(ArrangeCommand::DuplicateClips { clips: vec![1] }),
+        Command::Audio(AudioCommand::ClearComp { clip: 1 }),
         Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
         set_param(track(1), 0),
     ] {
@@ -175,10 +181,10 @@ fn with_nothing_selected_a_step_has_no_intent() {
         notes: vec![],
         ..target()
     };
-    let Some(Act::Intent { on, intent }) = shape(&Command::Legato {
+    let Some(Act::Intent { on, intent }) = shape(&Command::Notes(NotesCommand::Legato {
         take: 1,
         notes: vec![0],
-    }) else {
+    })) else {
         panic!();
     };
     assert_eq!(aim(on, &intent, &no_notes, &Slots::new()), vec![]);
@@ -187,19 +193,19 @@ fn with_nothing_selected_a_step_has_no_intent() {
 #[test]
 fn intents_of_a_place_or_a_thing_of_one_song_are_no_steps_of_a_macro() {
     let not = [
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: Some(1),
             start: 0,
             length: 10,
             key: 60,
             velocity: 100,
-        },
-        Command::PasteNotes { at: 0 },
-        Command::SetClipField {
+        }),
+        Command::Notes(NotesCommand::PasteNotes { at: 0 }),
+        Command::Audio(AudioCommand::SetClipField {
             clip: 1,
             field: ClipField::Start,
             value: 0.0,
-        },
+        }),
         Command::Mixer(MixerCommand::SetGain {
             strip: StripRef::Folder { id: 4 },
             db: None,
@@ -208,17 +214,17 @@ fn intents_of_a_place_or_a_thing_of_one_song_are_no_steps_of_a_macro() {
         Command::Tracks(TracksCommand::MoveTrack { track: 1, to: 3 }),
         Command::Song(SongCommand::Undo),
         Command::Song(SongCommand::RunMacro { name: "a".into() }),
-        Command::ShelfConfirm,
-        Command::DeleteSelected,
+        Command::Shelf(ShelfCommand::ShelfConfirm),
+        Command::Arrange(ArrangeCommand::DeleteSelected),
     ];
     for command in not {
         assert_eq!(shape(&command), None, "{command:?}");
     }
-    let length = Command::SetClipField {
+    let length = Command::Audio(AudioCommand::SetClipField {
         clip: 1,
         field: ClipField::Length,
         value: 960.0,
-    };
+    });
     assert!(shape(&length).is_some());
     assert_eq!(
         shape_add_effect(StripRef::Folder { id: 1 }, 0, comp()),
@@ -276,24 +282,24 @@ fn a_slot_an_effect_of_this_run_went_into_is_where_the_next_steps_go() {
 }
 
 fn quantize_settings() -> Command {
-    Command::SetQuantize {
+    Command::Notes(NotesCommand::SetQuantize {
         division: 16,
         triplet: false,
         strength: 80,
         swing: 0,
         align: QuantizeAlign::Start,
-    }
+    })
 }
 
 fn kept() -> Macros {
     let mut macros = Macros::default();
-    let up = shape(&Command::MoveNotes {
+    let up = shape(&Command::Notes(NotesCommand::MoveNotes {
         take: 12,
         notes: vec![0],
         ticks: 0,
         keys: 12,
         copy: true,
-    });
+    }));
     let quantize = shape_quantize(quantize_settings());
     assert!(macros.keep("重ねる".into(), vec![up.unwrap(), quantize.unwrap()]));
     let add = shape_add_effect(track(1), 0, comp()).unwrap();
@@ -391,10 +397,10 @@ fn ids_written_into_a_file_by_hand_are_taken_out() {
          "effect": {"kind": "builtin", "effect": "reverb"}},
     ]}]});
     let read = from_value(file).unwrap();
-    let blank = Command::Legato {
+    let blank = Command::Notes(NotesCommand::Legato {
         take: 0,
         notes: vec![],
-    };
+    });
     let acts = &read.list()[0].acts;
     assert_eq!(
         acts[0],

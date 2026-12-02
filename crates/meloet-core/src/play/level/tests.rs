@@ -6,8 +6,8 @@ use meloet_model::{
     TakeId, TempoMap, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, EvenLevelAsk, LevelInto, LevelPointView, LevelingView, SelectedParams, SongCommand,
-    StatusMessage, StepName, StepWhat,
+    ArrangeCommand, AudioCommand, Command, EvenLevelAsk, LevelInto, LevelPointView, LevelingView,
+    SelectedParams, SongCommand, StatusMessage, StepName, StepWhat,
 };
 
 use super::super::tests::{cmd, ready, status};
@@ -81,7 +81,10 @@ fn song() -> Model {
     song.doc.audio = Arc::new(vec![source]);
     song.doc.next_id = 40;
     m.play_mut().replace_song(song, false, &mut Vec::new());
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     m
 }
 
@@ -167,11 +170,11 @@ fn points_are_put_moved_and_taken_away_one_step_each() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::AddLevelPoint {
+        Command::Audio(AudioCommand::AddLevelPoint {
             clip: CLIP,
             tick: Q,
             db: 3.0,
-        },
+        }),
     );
     assert_eq!(line(&m), [pt(0, 0.0), pt(Q, 3.0), pt(4 * BAR, 0.0)]);
     assert_eq!(steps(&m), 1);
@@ -186,37 +189,40 @@ fn points_are_put_moved_and_taken_away_one_step_each() {
 
     cmd(
         &mut m,
-        Command::MoveLevelPoint {
+        Command::Audio(AudioCommand::MoveLevelPoint {
             clip: CLIP,
             from: Q,
             tick: 2 * Q,
             db: -4.5,
-        },
+        }),
     );
     assert_eq!(line(&m)[1], pt(2 * Q, -4.5));
     assert_eq!(last_row(&m).name, StepName::MoveLevelPoint);
     // A point the line does not have: nothing.
     cmd(
         &mut m,
-        Command::MoveLevelPoint {
+        Command::Audio(AudioCommand::MoveLevelPoint {
             clip: CLIP,
             from: Q,
             tick: 3 * Q,
             db: 0.0,
-        },
+        }),
     );
     assert_eq!(steps(&m), 2);
 
     cmd(
         &mut m,
-        Command::DeleteLevelPoint {
+        Command::Audio(AudioCommand::DeleteLevelPoint {
             clip: CLIP,
             tick: 0,
-        },
+        }),
     );
     assert_eq!(line(&m), [pt(2 * Q, -4.5), pt(4 * BAR, 0.0)]);
     assert_eq!(last_row(&m).name, StepName::DeleteLevelPoint);
-    cmd(&mut m, Command::ClearLevel { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::ClearLevel { clip: CLIP }),
+    );
     assert!(line(&m).is_empty());
     assert_eq!(last_row(&m).name, StepName::ClearLevel);
     assert_eq!(steps(&m), 4);
@@ -229,10 +235,10 @@ fn the_words_are_measured_once_and_the_line_is_one_step() {
     let mut m = song();
     let effects = cmd(
         &mut m,
-        Command::EvenLevel {
+        Command::Audio(AudioCommand::EvenLevel {
             clip: CLIP,
             ask: ask(LevelInto::Clip),
-        },
+        }),
     );
     assert_eq!(
         asks(&effects),
@@ -246,10 +252,10 @@ fn the_words_are_measured_once_and_the_line_is_one_step() {
     // Asked again meanwhile: nothing more.
     let again = cmd(
         &mut m,
-        Command::EvenLevel {
+        Command::Audio(AudioCommand::EvenLevel {
             clip: CLIP,
             ask: ask(LevelInto::Clip),
-        },
+        }),
     );
     assert!(asks(&again).is_empty());
     assert_eq!(steps(&m), 0);
@@ -283,13 +289,13 @@ fn the_words_are_measured_once_and_the_line_is_one_step() {
     // Half as strong: the words are kept, nothing is asked for again.
     let effects = cmd(
         &mut m,
-        Command::EvenLevel {
+        Command::Audio(AudioCommand::EvenLevel {
             clip: CLIP,
             ask: EvenLevelAsk {
                 strength: 50,
                 ..ask(LevelInto::Clip)
             },
-        },
+        }),
     );
     assert!(asks(&effects).is_empty());
     assert_eq!(steps(&m), 2);
@@ -301,18 +307,18 @@ fn a_clip_that_changed_meanwhile_is_left_alone_and_silence_says_so() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::EvenLevel {
+        Command::Audio(AudioCommand::EvenLevel {
             clip: CLIP,
             ask: ask(LevelInto::Clip),
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::SetClipField {
+        Command::Audio(AudioCommand::SetClipField {
             clip: CLIP,
             field: meloet_protocol::ClipField::Length,
             value: (2 * BAR) as f64,
-        },
+        }),
     );
     let before = steps(&m);
     m.handle(Input::LevelListened {
@@ -325,10 +331,10 @@ fn a_clip_that_changed_meanwhile_is_left_alone_and_silence_says_so() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::EvenLevel {
+        Command::Audio(AudioCommand::EvenLevel {
             clip: CLIP,
             ask: ask(LevelInto::Clip),
-        },
+        }),
     );
     m.handle(Input::LevelListened {
         key: KEY,
@@ -343,10 +349,10 @@ fn a_clip_that_changed_meanwhile_is_left_alone_and_silence_says_so() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::EvenLevel {
+        Command::Audio(AudioCommand::EvenLevel {
             clip: CLIP,
             ask: ask(LevelInto::Clip),
-        },
+        }),
     );
     m.handle(Input::LevelListened {
         key: KEY,
@@ -366,10 +372,10 @@ fn into_the_lane_the_accompaniment_is_rendered_and_measured_first() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::EvenLevel {
+        Command::Audio(AudioCommand::EvenLevel {
             clip: CLIP,
             ask: ask(LevelInto::TrackVolume),
-        },
+        }),
     );
     let effects = m.handle(Input::LevelListened {
         key: KEY,
@@ -464,11 +470,11 @@ fn the_engine_gets_the_line_in_song_frames() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::AddLevelPoint {
+        Command::Audio(AudioCommand::AddLevelPoint {
             clip: CLIP,
             tick: Q,
             db: -6.0,
-        },
+        }),
     );
     let doc = &m.play().song().doc;
     let map = TempoMap::new(&doc.timeline);

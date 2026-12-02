@@ -2,6 +2,6 @@
 import type { StrumFrom } from "./StrumFrom";
 
 /**
- * What `Command::ShapeNotes` does to the notes.
+ * What `NotesCommand::ShapeNotes` does to the notes.
  */
 export type NoteShape = { "kind": "strum", ms: number, from: StrumFrom, } | { "kind": "jitter", ms: number, seed: number, } | { "kind": "transpose", semitones: number, } | { "kind": "mirror" } | { "kind": "reverse" };

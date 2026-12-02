@@ -19,7 +19,7 @@ track: number,
 clip: number, 
 /**
  * The clip's file is not found (`AudioClipState::Missing`): the notice with 「さがす…」
- * (`Command::FindAudio`) and 「曲から外す」 (`TracksCommand::RemoveMissing`) in place of the
+ * (`AudioCommand::FindAudio`) and 「曲から外す」 (`TracksCommand::RemoveMissing`) in place of the
  * groups.
  */
 missing: MissingAudioView | null, 
@@ -28,7 +28,7 @@ missing: MissingAudioView | null,
  */
 tuneUsable: boolean, 
 /**
- * `Some` while 「ワープ」 is on (`Command::ShowWarp`) and the file is there.
+ * `Some` while 「ワープ」 is on (`AudioCommand::ShowWarp`) and the file is there.
  */
 warp: WarpView | null, 
 /**

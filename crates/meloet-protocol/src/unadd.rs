@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// An added file, as `Command::RemoveAddedFile` and `UnaddView` name it.
+/// An added file, as `ShelfCommand::RemoveAddedFile` and `UnaddView` name it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -41,7 +41,7 @@ pub struct UnaddView {
     /// or recording and while files are being added; else the ones a sound is being read
     /// from.
     pub not_now: Vec<AddedFileRef>,
-    /// The small dialog put up by `Command::RemoveAddedFile` for a file the open song uses.
+    /// The small dialog put up by `ShelfCommand::RemoveAddedFile` for a file the open song uses.
     pub ask: Option<UnaddAskView>,
 }
 
@@ -60,7 +60,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StatusMessage};
+    use crate::{Command, ShelfCommand, StatusMessage};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -79,15 +79,15 @@ mod tests {
         assert_eq!(file.name(), "FluidR3_GM.sf2");
         both_ways(file.clone(), named.clone());
         both_ways(
-            Command::RemoveAddedFile { file: file.clone() },
+            Command::Shelf(ShelfCommand::RemoveAddedFile { file: file.clone() }),
             json!({"type": "removeAddedFile", "file": named}),
         );
         both_ways(
-            Command::ConfirmRemoveAddedFile { file: file.clone() },
+            Command::Shelf(ShelfCommand::ConfirmRemoveAddedFile { file: file.clone() }),
             json!({"type": "confirmRemoveAddedFile", "file": named}),
         );
         both_ways(
-            Command::CancelRemoveAddedFile,
+            Command::Shelf(ShelfCommand::CancelRemoveAddedFile),
             json!({"type": "cancelRemoveAddedFile"}),
         );
         both_ways(

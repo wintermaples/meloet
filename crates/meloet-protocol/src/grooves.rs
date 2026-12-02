@@ -1,10 +1,10 @@
 //! Grooves (spec 3; docs/architecture.md 27-23).
 //!
-//! The quantize panel's 「型」 (`PianoRollView::grooves`, `Command::SetGroove`) says what the
-//! next `Command::Quantize` pulls the notes toward in place of the grid: a groove built into
-//! meloet, one taken out of a clip and kept in the song (`Command::ExtractGroove`,
-//! `Command::DeleteGroove`), or the sounds of the track marked 「ノリの親」
-//! (`Command::SetGrooveParent`). A groove is in ticks per grid cell, so it means the same at
+//! The quantize panel's 「型」 (`PianoRollView::grooves`, `NotesCommand::SetGroove`) says what the
+//! next `NotesCommand::Quantize` pulls the notes toward in place of the grid: a groove built into
+//! meloet, one taken out of a clip and kept in the song (`NotesCommand::ExtractGroove`,
+//! `NotesCommand::DeleteGroove`), or the sounds of the track marked 「ノリの親」
+//! (`NotesCommand::SetGrooveParent`). A groove is in ticks per grid cell, so it means the same at
 //! any tempo.
 
 use serde::{Deserialize, Serialize};
@@ -47,7 +47,7 @@ pub struct GrooveView {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GroovesView {
-    /// What the next `Command::Quantize` uses. A kept groove that is gone shows as `Grid`.
+    /// What the next `NotesCommand::Quantize` uses. A kept groove that is gone shows as `Grid`.
     pub choice: GrooveChoice,
     /// 「強さも寄せる」: with a built-in or a kept groove, the velocities go toward it too.
     pub velocity: bool,
@@ -59,7 +59,7 @@ pub struct GroovesView {
     pub parent: Option<u32>,
 }
 
-/// Why `Command::ExtractGroove` kept nothing (`StatusMessage::GrooveNotTaken`).
+/// Why `NotesCommand::ExtractGroove` kept nothing (`StatusMessage::GrooveNotTaken`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -77,7 +77,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StatusMessage, StepName};
+    use crate::{Command, NotesCommand, StatusMessage, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -90,38 +90,38 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SetGroove {
+            Command::Notes(NotesCommand::SetGroove {
                 choice: GrooveChoice::Builtin {
                     id: "swing16".into(),
                 },
                 velocity: true,
-            },
+            }),
             json!({
                 "type": "setGroove", "choice": {"kind": "builtin", "id": "swing16"},
                 "velocity": true,
             }),
         );
         both_ways(
-            Command::SetGroove {
+            Command::Notes(NotesCommand::SetGroove {
                 choice: GrooveChoice::Parent,
                 velocity: false,
-            },
+            }),
             json!({"type": "setGroove", "choice": {"kind": "parent"}, "velocity": false}),
         );
         both_ways(
-            Command::ExtractGroove { clip: 7 },
+            Command::Notes(NotesCommand::ExtractGroove { clip: 7 }),
             json!({"type": "extractGroove", "clip": 7}),
         );
         both_ways(
-            Command::DeleteGroove { id: 31 },
+            Command::Notes(NotesCommand::DeleteGroove { id: 31 }),
             json!({"type": "deleteGroove", "id": 31}),
         );
         both_ways(
-            Command::SetGrooveParent { track: Some(2) },
+            Command::Notes(NotesCommand::SetGrooveParent { track: Some(2) }),
             json!({"type": "setGrooveParent", "track": 2}),
         );
         both_ways(
-            Command::SetGrooveParent { track: None },
+            Command::Notes(NotesCommand::SetGrooveParent { track: None }),
             json!({"type": "setGrooveParent", "track": null}),
         );
     }

@@ -6,19 +6,19 @@ import type { OnsetsState } from "./OnsetsState";
  */
 export type WarpView = { 
 /**
- * The shown take (`ClipView::take_id`): what `Command::MoveWarpMarker`,
- * `Command::SnapOnsets` and `Command::ClearWarp` take.
+ * The shown take (`ClipView::take_id`): what `AudioCommand::MoveWarpMarker`,
+ * `AudioCommand::SnapOnsets` and `AudioCommand::ClearWarp` take.
  */
 take: number, state: OnsetsState, 
 /**
  * The onsets of the take's audio, in frames of the file at its own rate, in order;
- * none until `state` is `ready`. `Command::MoveWarpMarker` names an onset by its frame.
+ * none until `state` is `ready`. `AudioCommand::MoveWarpMarker` names an onset by its frame.
  */
 onsets: Array<number>, 
 /**
  * 「テンポの見立て 92.40」: the tempo the spacing of the onsets suggests, in hundredths
  * of a quarter note a minute, of "twice as fast" and "half as fast" the one nearer the
  * song's tempo. `None` while the onsets are not there and where they keep no beat.
- * 「さがす」 (`Command::FindSourceTempo`) takes it.
+ * 「さがす」 (`AudioCommand::FindSourceTempo`) takes it.
  */
 tempoGuessCenti: number | null, };

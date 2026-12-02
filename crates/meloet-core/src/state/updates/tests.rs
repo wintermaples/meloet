@@ -3,6 +3,7 @@
 use super::super::tests::playing;
 use super::super::*;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -37,11 +38,17 @@ fn the_look_goes_out_once_after_the_greeting() {
     assert_eq!(asked(&m.handle(Input::ScreenUp)), 1);
     assert_eq!(asked(&m.handle(Input::ScreenUp)), 0);
     assert_eq!(
-        asked(&cmd(&mut m, Command::SetCheckUpdates { on: false })),
+        asked(&cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: false })
+        )),
         0
     );
     assert_eq!(
-        asked(&cmd(&mut m, Command::SetCheckUpdates { on: true })),
+        asked(&cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: true })
+        )),
         0
     );
 }
@@ -55,7 +62,10 @@ fn switched_off_it_never_goes_out() {
     assert_eq!(asked(&m.handle(Input::ScreenUp)), 0);
     assert!(!m.view().updates.check);
     // Turned on later in the run: it goes out then, and the switch is kept.
-    let effects = cmd(&mut m, Command::SetCheckUpdates { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: true }),
+    );
     assert_eq!(asked(&effects), 1);
     assert!(
         effects
@@ -64,7 +74,13 @@ fn switched_off_it_never_goes_out() {
     );
     assert!(m.view().updates.check);
     // The same value again is nothing.
-    assert_eq!(cmd(&mut m, Command::SetCheckUpdates { on: true }), []);
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: true })
+        ),
+        []
+    );
 }
 
 #[test]
@@ -74,7 +90,10 @@ fn turned_on_before_the_greeting_it_waits_for_it() {
         ..Settings::default()
     });
     assert_eq!(
-        asked(&cmd(&mut m, Command::SetCheckUpdates { on: true })),
+        asked(&cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: true })
+        )),
         0
     );
     assert_eq!(asked(&m.handle(Input::ScreenUp)), 1);
@@ -87,7 +106,13 @@ fn a_new_version_is_said_while_stopped_and_in_about() {
     assert_eq!(view.updates.new_version.as_deref(), Some("0.4.0"));
     assert!(said(&m));
     // 「あとで」: gone from the status line for this run, still in 「meloet について」.
-    assert_eq!(cmd(&mut m, Command::DismissNewVersion), []);
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::DismissNewVersion)
+        ),
+        []
+    );
     assert!(!said(&m));
     assert_eq!(m.view().updates.new_version.as_deref(), Some("0.4.0"));
     // It is not a step and changes nothing of the song.
@@ -98,12 +123,18 @@ fn a_new_version_is_said_while_stopped_and_in_about() {
 fn the_page_of_the_release_opens_in_the_browser() {
     let mut m = playing();
     assert_eq!(
-        cmd(&mut m, Command::OpenReleasePage),
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::OpenReleasePage)
+        ),
         [],
         "nothing found yet"
     );
     let mut m = found();
-    let effects = cmd(&mut m, Command::OpenReleasePage);
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenReleasePage),
+    );
     assert_eq!(
         effects,
         [Effect::OpenUrl(
@@ -143,13 +174,26 @@ fn not_in_the_count_in() {
 #[test]
 fn switched_off_what_was_found_is_hidden_and_on_again_it_is_back() {
     let mut m = found();
-    cmd(&mut m, Command::SetCheckUpdates { on: false });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: false }),
+    );
     assert_eq!(m.view().updates.new_version, None);
     assert!(!said(&m));
-    assert_eq!(cmd(&mut m, Command::OpenReleasePage), [], "nothing shown");
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::OpenReleasePage)
+        ),
+        [],
+        "nothing shown"
+    );
     // On again: no second look, and 「meloet について」 has its line again.
     assert_eq!(
-        asked(&cmd(&mut m, Command::SetCheckUpdates { on: true })),
+        asked(&cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: true })
+        )),
         0
     );
     assert_eq!(m.view().updates.new_version.as_deref(), Some("0.4.0"));
@@ -158,20 +202,35 @@ fn switched_off_what_was_found_is_hidden_and_on_again_it_is_back() {
     // An answer that comes while off is kept for when it is on again.
     let mut m = playing();
     m.handle(Input::ScreenUp);
-    cmd(&mut m, Command::SetCheckUpdates { on: false });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: false }),
+    );
     m.handle(Input::NewVersion("0.4.0".into()));
     assert_eq!(m.view().updates.new_version, None);
     assert!(!said(&m));
-    cmd(&mut m, Command::SetCheckUpdates { on: true });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: true }),
+    );
     assert_eq!(m.view().updates.new_version.as_deref(), Some("0.4.0"));
 }
 
 #[test]
 fn put_away_it_stays_away_after_off_and_on_again() {
     let mut m = found();
-    cmd(&mut m, Command::DismissNewVersion);
-    cmd(&mut m, Command::SetCheckUpdates { on: false });
-    cmd(&mut m, Command::SetCheckUpdates { on: true });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::DismissNewVersion),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetCheckUpdates { on: true }),
+    );
     assert!(!said(&m));
     assert_eq!(m.view().updates.new_version.as_deref(), Some("0.4.0"));
 }

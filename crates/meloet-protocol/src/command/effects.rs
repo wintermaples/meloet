@@ -16,6 +16,7 @@ pub enum EffectsCommand {
     /// there and `param` the parameter's place in its table (`EFFECT_PARAMS`); when the slot
     /// holds another effect by now, or none, the command is dropped. `value` is in the
     /// parameter's own unit: a step is its number from 0, a switch 0 or 1.
+    /// `commit`: as for the mixer's fader (the section above `MixerCommand::SetGain`).
     SetParam {
         insert: InsertRef,
         effect: EffectKind,

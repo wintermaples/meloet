@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use meloet_model::NewAudio;
 use meloet_protocol::{
-    Command, ExportCommand, ExportFailure, ExportTail, RecordFormat, SongAnswer, SongCommand,
-    StatusMessage, StepName, TimelineCommand, TrackKindView, TrackRef, TrackView, TracksCommand,
-    TransportCommand, TransportState,
+    ArrangeCommand, AudioCommand, Command, ExportCommand, ExportFailure, ExportTail, RecordFormat,
+    SongAnswer, SongCommand, StatusMessage, StepName, TimelineCommand, TrackKindView, TrackRef,
+    TrackView, TracksCommand, TransportCommand, TransportState,
 };
 
 use super::*;
@@ -31,13 +31,16 @@ fn model() -> (Model, u32, u32) {
         &mut m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
     );
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
     cmd(
         &mut m,
-        Command::CreateClip {
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip {
             track: 1,
             tick: 8 * BAR,
-        },
+        }),
     );
     let clips: Vec<u32> = tracks(&m)[0].clips.iter().map(|c| c.id).collect();
     (m, clips[0], clips[1])
@@ -176,7 +179,10 @@ fn stop_recording(m: &mut Model) {
 fn a_track_turned_into_audio_is_one_step_on_a_new_track_and_undo_takes_it_back() {
     let (mut m, _, second) = model();
     let before = steps(&m);
-    let ask = bounce(&mut m, Command::BounceTrack { track: 1 });
+    let ask = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    );
     let job = &ask.job;
     // From the first clip's start to the last clip's end, the track alone, with its tail.
     let end = tracks(&m)[0].clips[1].end;
@@ -265,26 +271,29 @@ fn clips_of_one_track_from_the_earliest_start_to_the_latest_end() {
     let (mut m, first, second) = model();
     let ask = bounce(
         &mut m,
-        Command::BounceToAudio {
+        Command::Audio(AudioCommand::BounceToAudio {
             clips: vec![second, 9_999, first],
-        },
+        }),
     );
     assert_eq!(ask.job.span.start(), 0);
     assert_eq!(ask.job.span.end(), tracks(&m)[0].clips[1].end);
-    cmd(&mut m, Command::CancelBounce);
+    cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
 
     let ask = bounce(
         &mut m,
-        Command::BounceToAudio {
+        Command::Audio(AudioCommand::BounceToAudio {
             clips: vec![second],
-        },
+        }),
     );
     assert_eq!(ask.job.span.start(), 8 * BAR);
-    cmd(&mut m, Command::CancelBounce);
+    cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
 
     // No keys clip: nothing.
     for clips in [vec![], vec![9_999]] {
-        let effects = cmd(&mut m, Command::BounceToAudio { clips });
+        let effects = cmd(
+            &mut m,
+            Command::Audio(AudioCommand::BounceToAudio { clips }),
+        );
         assert!(asked(&effects).is_none());
         assert_eq!(status(&m), None);
     }
@@ -301,9 +310,9 @@ fn clips_of_two_tracks_do_nothing() {
     let copy = t[1].clips[0].id;
     let effects = cmd(
         &mut m,
-        Command::BounceToAudio {
+        Command::Audio(AudioCommand::BounceToAudio {
             clips: vec![first, copy],
-        },
+        }),
     );
     assert!(asked(&effects).is_none());
     assert!(shown(&m).is_none());
@@ -314,8 +323,8 @@ fn not_while_recording_nor_while_another_job_runs() {
     let (mut m, first, _) = model();
     record(&mut m);
     for command in [
-        Command::BounceTrack { track: 1 },
-        Command::BounceToAudio { clips: vec![first] },
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+        Command::Audio(AudioCommand::BounceToAudio { clips: vec![first] }),
     ] {
         assert!(asked(&cmd(&mut m, command)).is_none());
     }
@@ -325,30 +334,54 @@ fn not_while_recording_nor_while_another_job_runs() {
     // A track with no clip says so; a vocal track does nothing.
     cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let vocal = tracks(&m)[1].id;
-    assert!(asked(&cmd(&mut m, Command::BounceTrack { track: vocal })).is_none());
+    assert!(
+        asked(&cmd(
+            &mut m,
+            Command::Audio(AudioCommand::BounceTrack { track: vocal })
+        ))
+        .is_none()
+    );
     assert_eq!(status(&m), None);
 
     // Another bounce, or the export's dialog.
-    bounce(&mut m, Command::BounceTrack { track: 1 });
-    assert!(asked(&cmd(&mut m, Command::BounceToAudio { clips: vec![first] })).is_none());
+    bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    );
+    assert!(
+        asked(&cmd(
+            &mut m,
+            Command::Audio(AudioCommand::BounceToAudio { clips: vec![first] })
+        ))
+        .is_none()
+    );
     assert_eq!(status(&m), Some(StatusMessage::BounceBusy));
     // The export waits: its dialog does not open.
     cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(status(&m), Some(StatusMessage::ExportWaitsForBounce));
     assert!(m.view().export.dialog.is_none());
-    cmd(&mut m, Command::CancelBounce);
+    cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
     assert_eq!(status(&m), Some(StatusMessage::BounceCancelled));
 
     cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert!(m.view().export.dialog.is_some());
-    assert!(asked(&cmd(&mut m, Command::BounceTrack { track: 1 })).is_none());
+    assert!(
+        asked(&cmd(
+            &mut m,
+            Command::Audio(AudioCommand::BounceTrack { track: 1 })
+        ))
+        .is_none()
+    );
     // The open dialog is what the status line says over it.
     assert_eq!(m.notice, Some(StatusMessage::BounceBusy));
     assert!(shown(&m).is_none());
     cmd(&mut m, Command::Export(ExportCommand::CloseExport));
 
     // The worker finds the AI link's export running.
-    let ask = bounce(&mut m, Command::BounceTrack { track: 1 });
+    let ask = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    );
     m.handle(Input::BounceBusy { job: ask.job.id });
     assert_eq!(status(&m), Some(StatusMessage::BounceBusy));
     assert!(shown(&m).is_none());
@@ -357,13 +390,28 @@ fn not_while_recording_nor_while_another_job_runs() {
 #[test]
 fn a_track_with_no_clip_and_a_full_song_say_so() {
     let mut m = ready();
-    assert!(asked(&cmd(&mut m, Command::BounceTrack { track: 1 })).is_none());
+    assert!(
+        asked(&cmd(
+            &mut m,
+            Command::Audio(AudioCommand::BounceTrack { track: 1 })
+        ))
+        .is_none()
+    );
     assert_eq!(status(&m), Some(StatusMessage::NothingToBounce));
 
     crate::play::tests::open_song(&mut m, crate::play::tests::song_of(MAX_TRACKS));
-    cmd(&mut m, Command::CreateClip { track: 1, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track: 1, tick: 0 }),
+    );
     assert_eq!(tracks(&m).len(), MAX_TRACKS);
-    assert!(asked(&cmd(&mut m, Command::BounceTrack { track: 1 })).is_none());
+    assert!(
+        asked(&cmd(
+            &mut m,
+            Command::Audio(AudioCommand::BounceTrack { track: 1 })
+        ))
+        .is_none()
+    );
     assert_eq!(status(&m), Some(StatusMessage::TooManyTracks));
 }
 
@@ -373,8 +421,13 @@ fn cancel_makes_no_step_and_takes_the_file_away_whenever_it_comes() {
     let before = steps(&m);
 
     // While it renders: the job is let go of; a file it wrote all the same is taken away.
-    let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
-    let effects = cmd(&mut m, Command::CancelBounce);
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    )
+    .job
+    .id;
+    let effects = cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
     assert!(effects.contains(&Effect::Export(ExportAsk::Drop { job })));
     assert_eq!(status(&m), Some(StatusMessage::BounceCancelled));
     assert!(shown(&m).is_none());
@@ -383,18 +436,28 @@ fn cancel_makes_no_step_and_takes_the_file_away_whenever_it_comes() {
     assert_eq!(dropped(&effects), [format!(".bounce-1-{job}.wav")]);
 
     // While the file is taken in: the answer is taken away.
-    let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    )
+    .job
+    .id;
     to_take(&m.handle(finished(job))).unwrap();
-    cmd(&mut m, Command::CancelBounce);
+    cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
     let effects = m.handle(taken(job, Some(audio("ピアノ（音） 12.wav", 20))));
     assert_eq!(dropped(&effects), ["ピアノ（音） 12.wav"]);
 
     // While the step waits for a recording to end.
-    let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    )
+    .job
+    .id;
     record(&mut m);
     made(&mut m, job, "ピアノ（音） 14.wav");
     assert_eq!(shown(&m).map(|b| b.percent), Some(99));
-    let effects = cmd(&mut m, Command::CancelBounce);
+    let effects = cmd(&mut m, Command::Audio(AudioCommand::CancelBounce));
     assert_eq!(dropped(&effects), ["ピアノ（音） 14.wav"]);
     stop_recording(&mut m);
     assert_eq!(tracks(&m).len(), 1);
@@ -408,7 +471,12 @@ fn cancel_makes_no_step_and_takes_the_file_away_whenever_it_comes() {
 #[test]
 fn the_step_waits_for_a_recording_to_end() {
     let (mut m, _, _) = model();
-    let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    )
+    .job
+    .id;
     record(&mut m);
     let effects = made(&mut m, job, "ピアノ（音） 12.wav");
     assert!(dropped(&effects).is_empty());
@@ -428,7 +496,12 @@ fn a_track_that_is_gone_or_another_song_throws_the_audio_away() {
     );
     let other = tracks(&m)[1].id;
 
-    let job = bounce(&mut m, Command::BounceTrack { track: other }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: other }),
+    )
+    .job
+    .id;
     cmd(
         &mut m,
         Command::Tracks(TracksCommand::DeleteTrack { track: other }),
@@ -442,13 +515,23 @@ fn a_track_that_is_gone_or_another_song_throws_the_audio_away() {
 
     // Undo past the request takes the track away too.
     cmd(&mut m, Command::Song(SongCommand::Undo));
-    let job = bounce(&mut m, Command::BounceTrack { track: other }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: other }),
+    )
+    .job
+    .id;
     cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(tracks(&m).iter().all(|t| t.id != other));
     made(&mut m, job, "ピアノ 2（音） 31.wav");
     assert_eq!(status(&m), Some(StatusMessage::BounceGone));
 
-    let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    )
+    .job
+    .id;
     cmd(&mut m, Command::Song(SongCommand::NewSong));
     let dialog = m.view().workspace.song_dialog.expect("changes").id;
     cmd(
@@ -469,7 +552,12 @@ fn a_track_that_is_gone_or_another_song_throws_the_audio_away() {
 fn a_job_that_fails_says_why_and_leaves_the_song() {
     let (mut m, _, _) = model();
     let before = steps(&m);
-    let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    )
+    .job
+    .id;
     let reason = ExportFailure::Plugin {
         name: "Surge XT".into(),
     };
@@ -481,7 +569,12 @@ fn a_job_that_fails_says_why_and_leaves_the_song() {
     assert!(shown(&m).is_none());
 
     // The file could not be taken in.
-    let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    )
+    .job
+    .id;
     to_take(&m.handle(finished(job))).unwrap();
     m.handle(taken(job, None));
     assert_eq!(

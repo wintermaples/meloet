@@ -101,17 +101,16 @@ fn parse_commands(text: &str) -> Result<Vec<(u64, Command)>, String> {
     entries
         .into_iter()
         .enumerate()
-        .map(|(index, mut entry)| {
+        .map(|(index, entry)| {
             let after_ms = entry
                 .get("afterMs")
                 .and_then(serde_json::Value::as_u64)
                 .ok_or(format!("entry {index}: afterMs must be a whole number"))?;
             let command = entry
-                .get_mut("command")
-                .map(serde_json::Value::take)
+                .get("command")
                 .ok_or(format!("entry {index}: no command"))?;
-            let command = serde_json::from_value(command)
-                .map_err(|e| format!("entry {index}: command: {e}"))?;
+            let command =
+                Command::read(command).map_err(|e| format!("entry {index}: command: {e}"))?;
             Ok((after_ms, command))
         })
         .collect()
@@ -294,25 +293,22 @@ enum PipeLine {
 }
 
 fn parse_pipe_line(line: &str) -> Result<PipeLine, String> {
-    let mut entry: serde_json::Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
+    let entry: serde_json::Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
     if let Some(js) = entry.get("js").and_then(serde_json::Value::as_str) {
         return Ok(PipeLine::Js(js.to_string()));
     }
     if let Some(path) = entry.get("shot").and_then(serde_json::Value::as_str) {
         return Ok(PipeLine::Shot(PathBuf::from(path)));
     }
-    let command = entry
-        .get_mut("command")
-        .map(serde_json::Value::take)
-        .ok_or("no js, shot or command")?;
-    serde_json::from_value(command)
+    let command = entry.get("command").ok_or("no js, shot or command")?;
+    Command::read(command)
         .map(|command| PipeLine::Command(Box::new(command)))
         .map_err(|e| format!("command: {e}"))
 }
 
 #[cfg(test)]
 mod tests {
-    use meloet_protocol::Command;
+    use meloet_protocol::{Command, WorkspaceCommand};
 
     use super::{
         PipeLine, Script, parse_commands, parse_page_scripts, parse_pipe_line, parse_script,
@@ -336,8 +332,11 @@ mod tests {
         assert_eq!(
             parse_commands(text),
             Ok(vec![
-                (800, Command::ChooserConfirm),
-                (0, Command::OpenSettings { advanced: true }),
+                (800, Command::Workspace(WorkspaceCommand::ChooserConfirm)),
+                (
+                    0,
+                    Command::Workspace(WorkspaceCommand::OpenSettings { advanced: true })
+                ),
             ])
         );
         assert_eq!(parse_commands("[]"), Ok(vec![]));
@@ -378,7 +377,9 @@ mod tests {
     fn pipe_lines() {
         assert_eq!(
             parse_pipe_line(r#"{"command": {"type": "back"}}"#),
-            Ok(PipeLine::Command(Box::new(Command::Back)))
+            Ok(PipeLine::Command(Box::new(Command::Workspace(
+                WorkspaceCommand::Back
+            ))))
         );
         assert_eq!(
             parse_pipe_line(r#"{"js": "a()"}"#),
@@ -396,6 +397,16 @@ mod tests {
         ] {
             assert!(parse_pipe_line(bad).is_err(), "{bad}");
         }
+        assert_eq!(
+            parse_pipe_line(r#"{"command": {"type": "noSuchThing"}}"#),
+            Err("command: no intent is named `noSuchThing`".to_string())
+        );
+        let short = r#"{"command": {"type": "setGain", "strip": {"kind": "master"}, "db": null}}"#;
+        let said = parse_pipe_line(short).unwrap_err();
+        assert!(
+            said.starts_with("command: `setGain`: ") && said.contains("`commit`"),
+            "{said}"
+        );
     }
 
     #[test]
@@ -406,7 +417,10 @@ mod tests {
             Some(r#"[{"afterMs": 5, "command": {"type": "back"}}]"#),
             Some(" 2500 "),
         );
-        assert_eq!(script.commands, vec![(5, Command::Back)]);
+        assert_eq!(
+            script.commands,
+            vec![(5, Command::Workspace(WorkspaceCommand::Back))]
+        );
         assert_eq!(script.exit_after_ms, Some(2500));
         assert!(complaints.is_empty());
 

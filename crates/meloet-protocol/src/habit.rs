@@ -1,8 +1,8 @@
 //! A quantize that keeps the player's habit (spec 3;
 //! docs/architecture.md 27-31).
 //!
-//! 「クセを残す」 of the quantize panel (`PianoRollView::habit`, `Command::SetKeepHabit`) makes
-//! the next `Command::Quantize` put right only the one-off part of each note's timing error:
+//! 「クセを残す」 of the quantize panel (`PianoRollView::habit`, `NotesCommand::SetKeepHabit`) makes
+//! the next `NotesCommand::Quantize` put right only the one-off part of each note's timing error:
 //! a note stays as far from its target as the habit of its cell says. While it is on, Rust
 //! sends 「タイミングのクセ」 of the shown clip as a small chart.
 
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct HabitView {
-    /// What the next `Command::Quantize` does.
+    /// What the next `NotesCommand::Quantize` does.
     pub keep: bool,
     /// The habit of the notes of `ArrangeView::piano_roll_clip`, measured where they were
     /// played, against what the quantize settings aim them at. `None` while `keep` is off,
@@ -62,7 +62,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Command;
+    use crate::{Command, NotesCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -75,7 +75,7 @@ mod tests {
     #[test]
     fn the_command() {
         both_ways(
-            Command::SetKeepHabit { keep: true },
+            Command::Notes(NotesCommand::SetKeepHabit { keep: true }),
             json!({"type": "setKeepHabit", "keep": true}),
         );
     }

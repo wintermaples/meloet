@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use meloet_model::{Song, StepKind};
 use meloet_protocol::{
     Command, Hint, RecoveryCause, RecoveryView, SongAnswer, SongCommand, SongDialogKind, SongFile,
-    StatusMessage, TimelineCommand, TransportCommand,
+    StatusMessage, TimelineCommand, TransportCommand, WorkspaceCommand,
 };
 use meloet_songfile::recovery;
 
@@ -457,7 +457,7 @@ fn the_start_brings_the_song_back_unsaved_with_the_hint() {
 
     // Playing and recording leave the hint up.
     record_once(m, &[(64, 0.0, 100.0)], BAR as f64);
-    cmd(m, Command::DismissHint);
+    cmd(m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert!(matches!(
         recovery_view(m),
         Some(RecoveryView::Recovered { .. })
@@ -610,7 +610,7 @@ fn esc_on_the_question_keeps_the_file() {
     let (mut m, _) = start_from(&dir);
     let m = &mut m;
     cmd(m, Command::Song(SongCommand::DiscardRecovered));
-    let effects = cmd(m, Command::Back);
+    let effects = cmd(m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(removes(&effects), 0);
     assert_eq!(m.view().workspace.song_dialog, None);
     assert_eq!(status(m), Some(StatusMessage::RecoveryDiscarded));
@@ -739,7 +739,7 @@ fn an_unreadable_file_opens_the_song_last_saved_and_is_kept() {
         [],
         "no 戻さない here"
     );
-    cmd(m, Command::DismissHint);
+    cmd(m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert_eq!(recovery_view(m), None);
     assert!(kept[0].exists());
     let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
@@ -770,7 +770,7 @@ fn the_hint_about_sound_waits_behind_the_recovery_hint() {
     fs::write(dir.join(recovery::FILE_NAME), b"x").unwrap();
     let (mut m, _) = start_from(&dir);
     assert_eq!(m.view().workspace.hint, None);
-    cmd(&mut m, Command::DismissHint);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::DismissHint));
     assert_eq!(m.view().workspace.recovery, None);
     assert_eq!(m.view().workspace.hint, Some(Hint::EmptyArrange));
     let _ = fs::remove_dir_all(dir);

@@ -3,6 +3,7 @@
 
 use super::tests::playing;
 use super::*;
+use meloet_protocol::ArrangeCommand;
 use meloet_protocol::MixerCommand;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TracksCommand;
@@ -43,7 +44,10 @@ fn once_a_play_until_it_is_closed_or_the_next_play() {
     found(&mut m, 2.06, false);
     assert_eq!(status(&m), loud(5.6, 6, true));
     // It stays over other operations, after their notices, and over the stop.
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(status(&m), loud(5.6, 6, true));
     cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(!m.play.is_moving());
@@ -86,7 +90,10 @@ fn another_song_puts_it_away() {
     let serial = m.play.serial();
     cmd(&mut m, Command::Song(SongCommand::NewSong));
     assert_ne!(m.play.serial(), serial, "a new song is in place");
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_ne!(status(&m), loud(7.0, 7, true));
 }
 
@@ -115,7 +122,10 @@ fn found_while_recording_it_is_said_once_the_recording_is_over() {
         lap: 0,
     }));
     assert!(!m.play.busy());
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(status(&m), loud(6.0, 6, true));
 }
 

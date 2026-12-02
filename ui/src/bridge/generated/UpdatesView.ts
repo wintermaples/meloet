@@ -5,12 +5,12 @@
  */
 export type UpdatesView = { 
 /**
- * The switch (`Command::SetCheckUpdates`). A meloet setting, on until the person turns
- * it off; while off meloet does not ask the internet.
+ * The switch (`WorkspaceCommand::SetCheckUpdates`). A meloet setting, on until the person
+ * turns it off; while off meloet does not ask the internet.
  */
 check: boolean, 
 /**
  * A version newer than this meloet was found ("0.4.0"): 「meloet について」 says so.
- * `Command::DismissNewVersion` does not take it away.
+ * `WorkspaceCommand::DismissNewVersion` does not take it away.
  */
 newVersion: string | null, };

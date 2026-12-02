@@ -83,7 +83,7 @@ fn a_clip_that_follows_json_shape() {
 
 #[test]
 fn follow_tempo_commands_json_shape() {
-    let stretch = |change| Command::SetClipStretch { clip: 9, change };
+    let stretch = |change| Command::Audio(AudioCommand::SetClipStretch { clip: 9, change });
     for (command, json) in [
         (
             stretch(StretchChange::Follow { on: true }),
@@ -111,7 +111,7 @@ fn follow_tempo_commands_json_shape() {
                    "change": {"kind": "keepFormant", "on": false}}),
         ),
         (
-            Command::FindSourceTempo { clip: 9 },
+            Command::Audio(AudioCommand::FindSourceTempo { clip: 9 }),
             json!({"type": "findSourceTempo", "clip": 9}),
         ),
     ] {

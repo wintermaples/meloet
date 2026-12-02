@@ -17,7 +17,7 @@ fn signed(v: i64) -> i32 {
 }
 
 impl Play {
-    /// `Command::SetKeepHabit`.
+    /// `NotesCommand::SetKeepHabit`.
     pub fn set_keep_habit(&mut self, keep: bool) {
         let q = &mut self.song.session.roll.quantize;
         *q = q.with_habit(keep);

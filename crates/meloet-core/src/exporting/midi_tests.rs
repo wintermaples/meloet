@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use meloet_model::{Song, TickRange, TrackId};
 use meloet_protocol::{
     Command, ExportChange, ExportCheck, ExportCommand, ExportFailure, ExportFormat,
-    ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, ExportRange, ExportRunView, RecordFormat,
-    SongCommand, TracksCommand,
+    ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, ExportRange, ExportRunView, NotesCommand,
+    RecordFormat, SongCommand, TracksCommand,
 };
 use meloet_smf::smf;
 use meloet_smf::test_help::{BAR, Parts, song};
@@ -46,13 +46,13 @@ fn midi_is_the_last_format_and_keeps_the_choices_of_audio_and_its_own() {
     });
     cmd(
         &mut m,
-        Command::AddNote {
+        Command::Notes(NotesCommand::AddNote {
             take: None,
             start: 0,
             length: 480,
             key: 60,
             velocity: 100,
-        },
+        }),
     );
     cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     let d = dialog(&m);

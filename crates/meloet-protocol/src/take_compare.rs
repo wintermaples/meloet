@@ -1,9 +1,9 @@
 //! Keys takes compared note by note (docs/architecture.md 27-22).
 //!
 //! The piano roll shows a keys clip's take against another take of the same clip
-//! (`Command::CompareTake`, not a step, not saved): Rust pairs the notes
+//! (`NotesCommand::CompareTake`, not a step, not saved): Rust pairs the notes
 //! (`meloet_model::notes::keycomp`) and says here which differ. 「こちらをもらう」
-//! (`Command::TakeFromTake`) and 「真ん中をとる」 (`Command::MedianTake`) are one step each.
+//! (`NotesCommand::TakeFromTake`) and 「真ん中をとる」 (`NotesCommand::MedianTake`) are one step each.
 
 use serde::{Deserialize, Serialize};
 
@@ -47,7 +47,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, StepName};
+    use crate::{Command, NotesCommand, StepName};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -60,33 +60,33 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::CompareTake {
+            Command::Notes(NotesCommand::CompareTake {
                 clip: 31,
                 number: Some(4),
-            },
+            }),
             json!({"type": "compareTake", "clip": 31, "number": 4}),
         );
         both_ways(
-            Command::CompareTake {
+            Command::Notes(NotesCommand::CompareTake {
                 clip: 31,
                 number: None,
-            },
+            }),
             json!({"type": "compareTake", "clip": 31, "number": null}),
         );
         both_ways(
-            Command::TakeFromTake {
+            Command::Notes(NotesCommand::TakeFromTake {
                 take: 40,
                 other: 44,
                 mine: vec![1, 2],
                 theirs: vec![7],
-            },
+            }),
             json!({"type": "takeFromTake", "take": 40, "other": 44, "mine": [1, 2], "theirs": [7]}),
         );
         both_ways(
-            Command::MedianTake {
+            Command::Notes(NotesCommand::MedianTake {
                 take: 40,
                 numbers: vec![1, 2, 4],
-            },
+            }),
             json!({"type": "medianTake", "take": 40, "numbers": [1, 2, 4]}),
         );
     }

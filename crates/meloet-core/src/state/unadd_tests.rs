@@ -5,14 +5,19 @@ use meloet_protocol::{AddedFileRef, MissingView, ShelfMode, SoundRef, StandIn, U
 use super::added_tests::{TINY, rigged, sf2};
 use super::*;
 use crate::play::tests::{cmd, started, status};
+use meloet_protocol::ShelfCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn tiny_ref() -> AddedFileRef {
     AddedFileRef::Sf2 { file: TINY.into() }
 }
 
 fn remove(m: &mut Model) -> Vec<Effect> {
-    cmd(m, Command::RemoveAddedFile { file: tiny_ref() })
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::RemoveAddedFile { file: tiny_ref() }),
+    )
 }
 
 fn removes(effects: &[Effect]) -> bool {
@@ -23,11 +28,14 @@ fn removes(effects: &[Effect]) -> bool {
 fn track_with(m: &mut Model, sound: SoundRef) -> u32 {
     cmd(
         m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
-    cmd(m, Command::ShelfSelectSound { sound: Some(sound) });
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::ShelfSelectSound { sound: Some(sound) }),
+    );
     let SoundRef::Sf2 { bank, program, .. } = m.view().shelf.loading_sound.unwrap() else {
         panic!("not an SF2 preset");
     };
@@ -36,14 +44,17 @@ fn track_with(m: &mut Model, sound: SoundRef) -> u32 {
         bank,
         program,
     }));
-    cmd(m, Command::ShelfConfirm);
+    cmd(m, Command::Shelf(ShelfCommand::ShelfConfirm));
     m.view().song.tracks.last().unwrap().id
 }
 
 #[test]
 fn a_file_no_track_uses_is_removed_at_once_with_its_stars_and_no_step() {
     let mut m = rigged();
-    cmd(&mut m, Command::ToggleFavoriteSound { sound: sf2(0, 0) });
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ToggleFavoriteSound { sound: sf2(0, 0) }),
+    );
     assert!(m.view().shelf.favorite_sounds.contains(&sf2(0, 0)));
     let undo = m.view().song.undo_count;
 
@@ -89,22 +100,37 @@ fn a_file_the_song_uses_is_asked_about_first_and_its_tracks_stand_in_after() {
     );
     assert_eq!(view.library.sf2.len(), 1);
     // 「やめる」 and Esc put it away.
-    cmd(&mut m, Command::CancelRemoveAddedFile);
+    cmd(&mut m, Command::Shelf(ShelfCommand::CancelRemoveAddedFile));
     assert_eq!(m.view().shelf.unadd.ask, None);
     remove(&mut m);
-    cmd(&mut m, Command::Back);
+    cmd(&mut m, Command::Workspace(WorkspaceCommand::Back));
     assert_eq!(m.view().shelf.unadd.ask, None);
     // 「外す」 for another file, or with no dialog up: nothing.
     let other = AddedFileRef::Sf2 {
         file: "Other.sf2".into(),
     };
-    assert!(cmd(&mut m, Command::ConfirmRemoveAddedFile { file: other }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Shelf(ShelfCommand::ConfirmRemoveAddedFile { file: other })
+        )
+        .is_empty()
+    );
     let file = tiny_ref();
-    assert!(cmd(&mut m, Command::ConfirmRemoveAddedFile { file }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Shelf(ShelfCommand::ConfirmRemoveAddedFile { file })
+        )
+        .is_empty()
+    );
 
     remove(&mut m);
     let file = tiny_ref();
-    let effects = cmd(&mut m, Command::ConfirmRemoveAddedFile { file });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ConfirmRemoveAddedFile { file }),
+    );
     // The store forgets the file before the seats get their instruments made anew.
     let gone = effects
         .iter()
@@ -158,15 +184,15 @@ fn nothing_is_removed_while_it_is_read_added_or_recorded() {
     // A preset of it is being read.
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::ShelfSelectSound {
+        Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(sf2(0, 24)),
-        },
+        }),
     );
     assert_eq!(files(&m), [tiny_ref()]);
     assert!(remove(&mut m).is_empty());
@@ -176,7 +202,7 @@ fn nothing_is_removed_while_it_is_read_added_or_recorded() {
         program: 24,
     }));
     assert!(files(&m).is_empty());
-    cmd(&mut m, Command::ShelfCancel);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfCancel));
 
     // A file is being added.
     m.handle(Input::Sf2Picked(Some("/home/a/New.sf2".into())));
@@ -204,15 +230,15 @@ fn the_sound_tried_from_the_file_ends_when_it_is_removed() {
     let mut m = rigged();
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::NewTrack,
-        },
+        }),
     );
     cmd(
         &mut m,
-        Command::ShelfSelectSound {
+        Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(sf2(8, 24)),
-        },
+        }),
     );
     m.handle(Input::Sf2Loaded(Sf2Key {
         file: TINY.into(),
@@ -260,28 +286,43 @@ fn keys_info() -> meloet_soundfiles::sfzstore::SfzInfo {
 #[test]
 fn an_sfz_file_the_song_uses_is_asked_about_and_removed_with_its_star() {
     let mut m = rigged().with_sfz(vec![keys_info()]);
-    cmd(&mut m, Command::ToggleFavoriteSound { sound: sfz_sound() });
     cmd(
         &mut m,
-        Command::OpenShelf {
-            mode: ShelfMode::NewTrack,
-        },
+        Command::Shelf(ShelfCommand::ToggleFavoriteSound { sound: sfz_sound() }),
     );
     cmd(
         &mut m,
-        Command::ShelfSelectSound {
+        Command::Shelf(ShelfCommand::OpenShelf {
+            mode: ShelfMode::NewTrack,
+        }),
+    );
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ShelfSelectSound {
             sound: Some(sfz_sound()),
-        },
+        }),
     );
     // Being read: not now.
     assert_eq!(m.view().shelf.unadd.not_now, [keys_ref()]);
-    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Shelf(ShelfCommand::RemoveAddedFile { file: keys_ref() })
+        )
+        .is_empty()
+    );
     m.handle(Input::Sf2Loaded(Sf2Key::sfz(KEYS)));
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     let track = m.view().song.tracks.last().unwrap().id;
     let undo = m.view().song.undo_count;
 
-    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Shelf(ShelfCommand::RemoveAddedFile { file: keys_ref() })
+        )
+        .is_empty()
+    );
     assert_eq!(
         m.view().shelf.unadd.ask,
         Some(UnaddAskView {
@@ -289,7 +330,10 @@ fn an_sfz_file_the_song_uses_is_asked_about_and_removed_with_its_star() {
             tracks: vec![track],
         })
     );
-    let effects = cmd(&mut m, Command::ConfirmRemoveAddedFile { file: keys_ref() });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ConfirmRemoveAddedFile { file: keys_ref() }),
+    );
     let gone = (effects.iter()).position(|e| *e == Effect::RemoveSf2(KEYS.into()));
     let made = effects.iter().position(|e| {
         matches!(
@@ -332,7 +376,13 @@ fn an_sfz_file_the_song_uses_is_asked_about_and_removed_with_its_star() {
             tracks: 1
         })
     );
-    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Shelf(ShelfCommand::RemoveAddedFile { file: keys_ref() })
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -347,7 +397,13 @@ fn an_sfz_file_being_added_holds_removing_back_until_it_is_answered() {
     m.handle(Input::Sf2Picked(Some("/home/a/Upright.sfz".into())));
     m.handle(Input::FilesDropped(vec!["/home/a/Pad.sfz".into()]));
     assert_eq!(files(&m), all);
-    assert!(cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() }).is_empty());
+    assert!(
+        cmd(
+            &mut m,
+            Command::Shelf(ShelfCommand::RemoveAddedFile { file: keys_ref() })
+        )
+        .is_empty()
+    );
     m.handle(Input::SfzAdded(Box::new(keys_info())));
     m.handle(Input::SfzNotAdded {
         file: "Kit.sfz".into(),
@@ -361,7 +417,10 @@ fn an_sfz_file_being_added_holds_removing_back_until_it_is_answered() {
     assert!(files(&m).is_empty());
 
     // Nothing uses it: removed at once.
-    let effects = cmd(&mut m, Command::RemoveAddedFile { file: keys_ref() });
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::RemoveAddedFile { file: keys_ref() }),
+    );
     assert!(
         effects.contains(&Effect::RemoveSf2(KEYS.into())),
         "{effects:?}"

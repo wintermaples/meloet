@@ -24,7 +24,7 @@ use crate::maker::MakerJob;
 use crate::peaks::PeaksPlace;
 use crate::state::Effect;
 
-/// The volume of `Command::ShiftClipGains` and `Command::SetClipGains`.
+/// The volume of `AudioCommand::ShiftClipGains` and `AudioCommand::SetClipGains`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ClipGains {
     By(f64),
@@ -283,7 +283,7 @@ impl Play {
         })
     }
 
-    /// `Command::SetClipField`. Returns the notice to show.
+    /// `AudioCommand::SetClipField`. Returns the notice to show.
     pub fn set_clip_field(
         &mut self,
         clip: u32,
@@ -319,7 +319,7 @@ impl Play {
         }
     }
 
-    /// `Command::SetClipStretch`: one row of 「のび縮み ・ 音の高さ」, one step.
+    /// `AudioCommand::SetClipStretch`: one row of 「のび縮み ・ 音の高さ」, one step.
     pub fn set_clip_stretch(
         &mut self,
         clip: u32,
@@ -415,7 +415,7 @@ impl Play {
         })
     }
 
-    /// `Command::ShiftClipGains` (39-B) and `Command::SetClipGains` (40-A): the volume of
+    /// `AudioCommand::ShiftClipGains` (39-B) and `AudioCommand::SetClipGains` (40-A): the volume of
     /// every vocal clip of `clips`, moved by `by_db` or set to `db`, as one step. Each stops
     /// at the ends of its range.
     pub fn set_clip_gains(&mut self, clips: &[u32], gain: ClipGains, effects: &mut Vec<Effect>) {
@@ -444,7 +444,7 @@ impl Play {
         );
     }
 
-    /// `Command::SetClipsStretch`: one row of 「まとめて変える」 for every vocal clip of
+    /// `AudioCommand::SetClipsStretch`: one row of 「まとめて変える」 for every vocal clip of
     /// `clips`, as one step. 「この音のテンポ」 is for one clip only: nothing.
     pub fn set_clips_stretch(
         &mut self,
@@ -521,7 +521,7 @@ impl Play {
         }
     }
 
-    /// `Command::FindSourceTempo`. Returns the notice to show.
+    /// `AudioCommand::FindSourceTempo`. Returns the notice to show.
     pub fn find_source_tempo(
         &mut self,
         clip: u32,

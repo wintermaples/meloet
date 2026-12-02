@@ -24,7 +24,9 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, EffectKind, EffectsCommand, InsertRef, StepName, StripRef};
+    use crate::{
+        Command, EffectKind, EffectsCommand, InsertRef, StepName, StripRef, WorkspaceCommand,
+    };
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -78,7 +80,7 @@ mod tests {
                 "band": 5}),
         );
         both_ways(
-            Command::SetEqSpectrum { on: false },
+            Command::Workspace(WorkspaceCommand::SetEqSpectrum { on: false }),
             json!({"type": "setEqSpectrum", "on": false}),
         );
     }

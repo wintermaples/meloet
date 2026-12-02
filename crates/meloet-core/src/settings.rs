@@ -22,17 +22,17 @@ pub struct Settings {
     /// Its name as last seen, for the status line when the output is not in the list at all.
     pub output_name: Option<String>,
     pub scale: u16,
-    /// 「表示 ▸ テーマ ▸」 (`Command::SetTheme`).
+    /// 「表示 ▸ テーマ ▸」 (`WorkspaceCommand::SetTheme`).
     pub theme: Theme,
-    /// 「表示 ▸ 鳴っている音を光らせる」 (`Command::SetNoteGlow`).
+    /// 「表示 ▸ 鳴っている音を光らせる」 (`WorkspaceCommand::SetNoteGlow`).
     pub note_glow: bool,
     /// 「作者」 of 「曲の情報」 of the export.
     pub export_artist: String,
-    /// 「表示 ▸ 音の動きを見せる」 (`Command::SetSpectrum`).
+    /// 「表示 ▸ 音の動きを見せる」 (`WorkspaceCommand::SetSpectrum`).
     pub spectrum: bool,
     /// 「表示 ▸ 歌詞の帯」 and 「表示 ▸ 再生中に歌詞を大きく出す」.
     pub lyrics: LyricsSettings,
-    /// 「ことば / Language」 (`Command::SetLanguage`). `None`: not chosen yet, the
+    /// 「ことば / Language」 (`WorkspaceCommand::SetLanguage`). `None`: not chosen yet, the
     /// PC's language decides.
     pub language: Option<Language>,
     pub metronome: bool,
@@ -48,7 +48,7 @@ pub struct Settings {
     pub overdub: bool,
     /// 「AI とつなぐ」 of the advanced settings (`AiCommand::SetAiLink`).
     pub ai_link: bool,
-    /// 「新しい版をたしかめる」 (`Command::SetCheckUpdates`).
+    /// 「新しい版をたしかめる」 (`WorkspaceCommand::SetCheckUpdates`).
     pub check_updates: bool,
     /// The starred instruments of the shelf.
     pub favorites: Vec<BuiltinInstrument>,
@@ -59,17 +59,17 @@ pub struct Settings {
     /// 「取りにいく」 was answered for the sound pack and its fetch is not over: the next start
     /// goes on with it. 「あとで」 and 「やめる」 take it back, so the next start asks again.
     pub pack_fetch: bool,
-    /// 「チューナー」 of the input meter (`Command::SetTuner`).
+    /// 「チューナー」 of the input meter (`WorkspaceCommand::SetTuner`).
     pub tuner: bool,
-    /// The sizes chosen by dragging borders (user; `Command::SetBandSizes`).
+    /// The sizes chosen by dragging borders (user; `WorkspaceCommand::SetBandSizes`).
     pub panes: crate::layout::PaneSizes,
-    /// 「表示 ▸ コードの帯」 (`Command::SetChordsLane`).
+    /// 「表示 ▸ コードの帯」 (`WorkspaceCommand::SetChordsLane`).
     pub chords_lane: bool,
-    /// The keys set in 「キーの一覧」 (`Command::SetShortcut`).
+    /// The keys set in 「キーの一覧」 (`WorkspaceCommand::SetShortcut`).
     pub shortcuts: crate::shortcuts::Shortcuts,
     /// The materials of the shelf.
     pub materials: MaterialSettings,
-    /// 「スペクトル」 of the drawn EQ (`Command::SetEqSpectrum`).
+    /// 「スペクトル」 of the drawn EQ (`WorkspaceCommand::SetEqSpectrum`).
     pub eq_spectrum: bool,
     /// Where the MIDI clock goes (`KeysCommand::SetMidiClock`).
     pub midi_clock: Option<MidiClockSetting>,
@@ -210,9 +210,9 @@ pub const DEFAULT_COUNT_IN_BARS: u8 = 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LyricsSettings {
-    /// 「表示 ▸ 歌詞の帯」 (`Command::SetLyricsLane`): the lane even in a song with no lines.
+    /// 「表示 ▸ 歌詞の帯」 (`WorkspaceCommand::SetLyricsLane`): the lane even in a song with no lines.
     pub lane: bool,
-    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`Command::SetLyricsBig`).
+    /// 「表示 ▸ 再生中に歌詞を大きく出す」 (`WorkspaceCommand::SetLyricsBig`).
     pub big: bool,
 }
 

@@ -7,6 +7,7 @@ use meloet_model::{TrackId, VocalInput};
 use super::*;
 use meloet_protocol::TracksCommand;
 use meloet_protocol::TransportCommand;
+use meloet_protocol::WorkspaceCommand;
 
 const OUT: &str = "card:out";
 const OUT_NODE: &str = "alsa_output.card";
@@ -65,7 +66,10 @@ fn the_tuner_is_a_setting_off_at_first_and_not_a_step() {
     assert_eq!(m.analysis_wants().tuner, None);
     let undo = m.view().song.undo_count;
 
-    let effects = cmd(&mut m, Command::SetTuner { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetTuner { on: true }),
+    );
     assert!(
         matches!(&effects[..], [Effect::SaveSettings(s)] if s.tuner),
         "{effects:?}"
@@ -76,9 +80,18 @@ fn the_tuner_is_a_setting_off_at_first_and_not_a_step() {
         m.analysis_wants().tuner,
         Some((TrackId(id), VocalInput::Mono1))
     );
-    assert_eq!(cmd(&mut m, Command::SetTuner { on: true }), []);
+    assert_eq!(
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::SetTuner { on: true })
+        ),
+        []
+    );
 
-    let effects = cmd(&mut m, Command::SetTuner { on: false });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetTuner { on: false }),
+    );
     assert!(matches!(&effects[..], [Effect::SaveSettings(s)] if !s.tuner));
     assert_eq!(m.analysis_wants().tuner, None);
 
@@ -165,7 +178,10 @@ fn it_is_switched_while_recording_too() {
     m.handle(Input::VocalsStarted { names });
     assert!(m.play.busy());
 
-    let effects = cmd(&mut m, Command::SetTuner { on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SetTuner { on: true }),
+    );
     assert!(matches!(&effects[..], [Effect::SaveSettings(s)] if s.tuner));
     assert!(m.view().workspace.tuner);
     assert_eq!(m.analysis_wants().tuner.map(|(t, _)| t.0), Some(id));

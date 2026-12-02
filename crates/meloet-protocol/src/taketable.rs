@@ -1,12 +1,12 @@
 //! The take table, 「歌詞の行 × テイク」 of a vocal clip (docs/architecture.md
-//! 27-33; `WorkspaceView::take_table`, `Command::OpenTakeTable`, `CloseTakeTable`,
+//! 27-33; `WorkspaceView::take_table`, `ArrangeCommand::OpenTakeTable`, `CloseTakeTable`,
 //! `HearTakeLine`).
 //!
 //! A row is a lyric line that reaches into the clip (phrases split at silence when none
 //! does), a column a take. Every take is cut at the same places, a row's `from` and `to`,
 //! which are where the lines start, moved to a nearby silence (`meloet_model`'s
 //! `audio::comp::table`). A cell says what was measured of that take in that row, with the
-//! measures of 「歌い直しリスト」. Choosing a cell is `Command::SetComp` with the pieces the
+//! measures of 「歌い直しリスト」. Choosing a cell is `AudioCommand::SetComp` with the pieces the
 //! clip plays and the row laid over them (one step); hearing one is `HearTakeLine`, which
 //! is not a step and changes nothing of the song.
 
@@ -80,7 +80,7 @@ pub struct TakeRow {
     pub cells: Vec<TakeCell>,
 }
 
-/// The cell that is heard (`Command::HearTakeLine`).
+/// The cell that is heard (`ArrangeCommand::HearTakeLine`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
@@ -117,7 +117,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::Command;
+    use crate::{ArrangeCommand, Command};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -130,16 +130,19 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::OpenTakeTable { clip: 31 },
+            Command::Arrange(ArrangeCommand::OpenTakeTable { clip: 31 }),
             json!({"type": "openTakeTable", "clip": 31}),
         );
-        both_ways(Command::CloseTakeTable, json!({"type": "closeTakeTable"}));
         both_ways(
-            Command::HearTakeLine {
+            Command::Arrange(ArrangeCommand::CloseTakeTable),
+            json!({"type": "closeTakeTable"}),
+        );
+        both_ways(
+            Command::Arrange(ArrangeCommand::HearTakeLine {
                 clip: 31,
                 from: 7_587,
                 take: 34,
-            },
+            }),
             json!({"type": "hearTakeLine", "clip": 31, "from": 7587, "take": 34}),
         );
     }

@@ -1,4 +1,4 @@
-//! 「ノートを加工する」 of the piano roll's right panel: `Command::ShapeNotes`.
+//! 「ノートを加工する」 of the piano roll's right panel: `NotesCommand::ShapeNotes`.
 
 use serde::{Deserialize, Serialize};
 
@@ -9,7 +9,7 @@ pub const STRUM_MS_MAX: u16 = 200;
 pub const JITTER_MS_MIN: u8 = 1;
 pub const JITTER_MS_MAX: u8 = 50;
 
-/// What `Command::ShapeNotes` does to the notes.
+/// What `NotesCommand::ShapeNotes` does to the notes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(
@@ -24,7 +24,7 @@ pub enum NoteShape {
     /// reach its end keeps its length). One step (「ストラム」).
     Strum { ms: u16, from: StrumFrom },
     /// 「ゆれ」 「かける」: each start moves by a whole number of ms from −`ms` to +`ms`
-    /// (1..=50), from (`seed`, the note's index) as `Command::RandomVelocity`'s. Lengths stay.
+    /// (1..=50), from (`seed`, the note's index) as `NotesCommand::RandomVelocity`'s. Lengths stay.
     /// One step (「タイミングをゆらす」).
     Jitter { ms: u8, seed: u32 },
     /// 「移調」: the keys move by `semitones` together, stopping where the first of them would
@@ -53,7 +53,7 @@ pub enum StrumFrom {
 mod tests {
     use serde_json::{Value, json};
 
-    use crate::{Command, NoteShape, StepName, StrumFrom};
+    use crate::{Command, NoteShape, NotesCommand, StepName, StrumFrom};
 
     fn both_ways<T>(v: T, json: Value)
     where
@@ -88,14 +88,14 @@ mod tests {
             both_ways(shape, json);
         }
         both_ways(
-            Command::ShapeNotes {
+            Command::Notes(NotesCommand::ShapeNotes {
                 take: 6,
                 notes: vec![0, 2],
                 shape: NoteShape::Strum {
                     ms: 5,
                     from: StrumFrom::Bottom,
                 },
-            },
+            }),
             json!({"type": "shapeNotes", "take": 6, "notes": [0, 2],
                    "shape": {"kind": "strum", "ms": 5, "from": "bottom"}}),
         );

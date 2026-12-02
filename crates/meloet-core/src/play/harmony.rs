@@ -10,7 +10,7 @@ use super::{MAX_TRACKS, Play};
 use crate::state::Effect;
 
 impl Play {
-    /// `Command::MakeHarmony`. Returns the notice to show.
+    /// `AudioCommand::MakeHarmony`. Returns the notice to show.
     pub fn make_harmony(
         &mut self,
         clip: u32,

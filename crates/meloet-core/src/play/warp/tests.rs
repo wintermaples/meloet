@@ -6,8 +6,8 @@ use meloet_model::{
     TrackId, TrackKind, WarpMap, WarpMarker,
 };
 use meloet_protocol::{
-    Command, OnsetsState, SelectedParams, SongCommand, StatusMessage, StepName, WarpMarkerView,
-    WarpView,
+    ArrangeCommand, AudioCommand, Command, OnsetsState, SelectedParams, SongCommand, StatusMessage,
+    StepName, WarpMarkerView, WarpView,
 };
 
 use super::super::tests::{cmd, ready};
@@ -127,8 +127,11 @@ fn asks(effects: &[Effect]) -> Vec<OnsetAsk> {
 /// The song with the clip selected, 「ワープ」 on and its onsets found.
 fn shown() -> Model {
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
-    cmd(&mut m, Command::ShowWarp { on: true });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
+    cmd(&mut m, Command::Audio(AudioCommand::ShowWarp { on: true }));
     let done = OnsetsDone::Found(onsets(&m));
     m.handle(Input::OnsetsListened { key: KEY, done });
     m
@@ -159,23 +162,26 @@ fn steps(m: &Model) -> u32 {
 fn drag(m: &mut Model, take: u32, onset: u64, tick: f64) -> Vec<Effect> {
     cmd(
         m,
-        Command::MoveWarpMarker {
+        Command::Audio(AudioCommand::MoveWarpMarker {
             clip: CLIP,
             take,
             onset,
             tick,
-        },
+        }),
     )
 }
 
 #[test]
 fn the_onsets_are_asked_for_only_while_warp_is_on() {
     let mut m = song();
-    let effects = cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
+    let effects = cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
     assert!(asks(&effects).is_empty());
     assert_eq!(view(&m), None);
 
-    let effects = cmd(&mut m, Command::ShowWarp { on: true });
+    let effects = cmd(&mut m, Command::Audio(AudioCommand::ShowWarp { on: true }));
     assert_eq!(
         asks(&effects),
         [OnsetAsk {
@@ -208,21 +214,27 @@ fn the_onsets_are_asked_for_only_while_warp_is_on() {
     );
 
     // Off: the panel has no onsets; on again: they are still here.
-    cmd(&mut m, Command::ShowWarp { on: false });
+    cmd(&mut m, Command::Audio(AudioCommand::ShowWarp { on: false }));
     assert_eq!(view(&m), None);
-    let effects = cmd(&mut m, Command::ShowWarp { on: true });
+    let effects = cmd(&mut m, Command::Audio(AudioCommand::ShowWarp { on: true }));
     assert!(asks(&effects).is_empty());
     assert_eq!(view(&m).unwrap().state, OnsetsState::Ready);
     // No clip selected: nothing to show.
-    cmd(&mut m, Command::SelectClip { clip: None });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: None }),
+    );
     assert_eq!(view(&m), None);
 }
 
 #[test]
 fn audio_that_does_not_read_is_not_asked_for_again() {
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
-    cmd(&mut m, Command::ShowWarp { on: true });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
+    cmd(&mut m, Command::Audio(AudioCommand::ShowWarp { on: true }));
     let done = OnsetsDone::Unreadable;
     let effects = m.handle(Input::OnsetsListened { key: KEY, done });
     assert!(asks(&effects).is_empty());
@@ -231,8 +243,11 @@ fn audio_that_does_not_read_is_not_asked_for_again() {
 
     // Given up for other ones: asked for again when they are wanted.
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
-    cmd(&mut m, Command::ShowWarp { on: true });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
+    cmd(&mut m, Command::Audio(AudioCommand::ShowWarp { on: true }));
     let done = OnsetsDone::GivenUp;
     let effects = m.handle(Input::OnsetsListened { key: KEY, done });
     assert_eq!(asks(&effects).len(), 1);
@@ -307,12 +322,12 @@ fn what_is_no_drag() {
     drag(&mut m, TAKE, found.frames[1], f64::INFINITY);
     cmd(
         &mut m,
-        Command::MoveWarpMarker {
+        Command::Audio(AudioCommand::MoveWarpMarker {
             clip: 999,
             take: TAKE,
             onset: found.frames[1],
             tick: 0.0,
-        },
+        }),
     );
     // To where it sounds already.
     let now = tick_of(&m, found.frames[1]);
@@ -355,11 +370,11 @@ fn snapping_puts_every_onset_on_the_grid_as_one_step() {
     let found = onsets(&m);
     cmd(
         &mut m,
-        Command::SnapOnsets {
+        Command::Audio(AudioCommand::SnapOnsets {
             clip: CLIP,
             take: TAKE,
             grid: Q,
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
     let row = &m.history_rows(1, 1)[0];
@@ -376,22 +391,22 @@ fn snapping_puts_every_onset_on_the_grid_as_one_step() {
     let new = take(&m);
     cmd(
         &mut m,
-        Command::SnapOnsets {
+        Command::Audio(AudioCommand::SnapOnsets {
             clip: CLIP,
             take: new,
             grid: Q,
-        },
+        }),
     );
     assert_eq!(steps(&m), 1);
     // A grid that is none, an old take.
     for (take, grid) in [(new, 0), (new, 64 * Q), (TAKE, Q / 2)] {
         cmd(
             &mut m,
-            Command::SnapOnsets {
+            Command::Audio(AudioCommand::SnapOnsets {
                 clip: CLIP,
                 take,
                 grid,
-            },
+            }),
         );
     }
     assert_eq!(steps(&m), 1);
@@ -399,20 +414,20 @@ fn snapping_puts_every_onset_on_the_grid_as_one_step() {
     // 「ワープを消す」 is a step too; with no markers it does nothing.
     cmd(
         &mut m,
-        Command::ClearWarp {
+        Command::Audio(AudioCommand::ClearWarp {
             clip: CLIP,
             take: new,
-        },
+        }),
     );
     assert_eq!((steps(&m), markers(&m)), (2, vec![]));
     assert_eq!(m.history_rows(2, 2)[0].name, StepName::ClearWarp);
     let cleared = take(&m);
     cmd(
         &mut m,
-        Command::ClearWarp {
+        Command::Audio(AudioCommand::ClearWarp {
             clip: CLIP,
             take: cleared,
-        },
+        }),
     );
     assert_eq!(steps(&m), 2);
 }
@@ -425,11 +440,11 @@ fn a_coarse_grid_takes_the_stronger_of_two_onsets() {
     // is; the three others would all go to bar 2. The strongest of them (the third) does.
     cmd(
         &mut m,
-        Command::SnapOnsets {
+        Command::Audio(AudioCommand::SnapOnsets {
             clip: CLIP,
             take: TAKE,
             grid: BAR,
-        },
+        }),
     );
     // The take ends before the clip does: its end is what stays.
     let end = KEY.frames;
@@ -499,8 +514,11 @@ fn a_warped_clip_has_audio_made_for_it_and_the_markers_are_in_its_key() {
 #[test]
 fn the_tempo_the_onsets_suggest_is_shown_and_found() {
     let mut m = song();
-    cmd(&mut m, Command::SelectClip { clip: Some(CLIP) });
-    cmd(&mut m, Command::ShowWarp { on: true });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    );
+    cmd(&mut m, Command::Audio(AudioCommand::ShowWarp { on: true }));
     let done = OnsetsDone::Found(Onsets {
         tempo: Some(92.4),
         ..onsets(&m)
@@ -509,7 +527,10 @@ fn the_tempo_the_onsets_suggest_is_shown_and_found() {
     assert_eq!(view(&m).unwrap().tempo_guess_centi, Some(9_240));
 
     // 「さがす」 takes it: the length of the take alone says nothing near it.
-    cmd(&mut m, Command::FindSourceTempo { clip: CLIP });
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::FindSourceTempo { clip: CLIP }),
+    );
     let (_, clip) = m.play().song().doc.clip(ClipId(CLIP)).unwrap();
     let sync = clip.active_audio().unwrap().take.sync.clone().unwrap();
     assert_eq!(sync.tempo.centi(), 9_240);

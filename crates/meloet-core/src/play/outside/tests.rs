@@ -6,8 +6,8 @@ use std::sync::Arc;
 use meloet_midi::OutPort;
 use meloet_model::{InstrumentRef, OutsideRef, TrackId};
 use meloet_protocol::{
-    Command, FreezeBlocked, KeysCommand, ShelfMode, SongCommand, SoundRef, SoundView,
-    StatusMessage, StepName, TracksCommand,
+    ArrangeCommand, Command, FreezeBlocked, KeysCommand, ShelfCommand, ShelfMode, SongCommand,
+    SoundRef, SoundView, StatusMessage, StepName, TracksCommand,
 };
 
 use super::super::tests::{cmd, ready};
@@ -37,20 +37,23 @@ fn with_outside() -> (Model, u32) {
     let track = m.view().song.tracks[0].id;
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::Replace { track },
-        },
+        }),
     );
     let pick = Some(SoundRef::Outside { port: PORT.into() });
     // Tried on the seat while chosen (the keys play the device), kept on Enter.
-    let e = cmd(&mut m, Command::ShelfSelectSound { sound: pick });
+    let e = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ShelfSelectSound { sound: pick }),
+    );
     let tried = e.iter().any(|e| {
         matches!(e, Effect::Engine(EngineOp::TryInstrument {
             instrument: InstrumentRef::Outside(o), ..
         }) if &*o.port == PORT)
     });
     assert!(tried, "the seat tries the outside device: {e:?}");
-    cmd(&mut m, Command::ShelfConfirm);
+    cmd(&mut m, Command::Shelf(ShelfCommand::ShelfConfirm));
     (m, track)
 }
 
@@ -132,12 +135,15 @@ fn a_port_that_is_not_there_is_no_row() {
     let track = m.view().song.tracks[0].id;
     cmd(
         &mut m,
-        Command::OpenShelf {
+        Command::Shelf(ShelfCommand::OpenShelf {
             mode: ShelfMode::Replace { track },
-        },
+        }),
     );
     let pick = Some(SoundRef::Outside { port: PORT.into() });
-    cmd(&mut m, Command::ShelfSelectSound { sound: pick });
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ShelfSelectSound { sound: pick }),
+    );
     assert_eq!(m.view().shelf.selected_sound, None);
 }
 
@@ -148,7 +154,10 @@ fn an_outside_track_cannot_be_frozen() {
     let t = view.song.tracks.iter().find(|t| t.id == track).unwrap();
     // A clip, so that only the device is what stops it.
     let _ = t;
-    cmd(&mut m, Command::CreateClip { track, tick: 0 });
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip { track, tick: 0 }),
+    );
     let view = m.view();
     let t = view.song.tracks.iter().find(|t| t.id == track).unwrap();
     assert_eq!(t.freeze.unwrap().blocked, Some(FreezeBlocked::Outside));

@@ -1,5 +1,6 @@
 //! The keys the person set for operations in 「キーの一覧」
-//! (`Command::SetShortcut`, `Command::ResetShortcuts`, `WorkspaceView::shortcuts`).
+//! (`WorkspaceCommand::SetShortcut`, `WorkspaceCommand::ResetShortcuts`,
+//! `WorkspaceView::shortcuts`).
 //!
 //! An operation is named by the command palette's id (`ui/src/components/palette/operations.ts`);
 //! a key is written as the screen writes it (`"Mod+Shift+K"`). Rust keeps both as text and
@@ -28,7 +29,7 @@ mod tests {
     use serde_json::json;
 
     use super::Shortcut;
-    use crate::Command;
+    use crate::{Command, WorkspaceCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -48,19 +49,22 @@ mod tests {
             json!({"id": "menu.mixer", "key": "Shift+M"}),
         );
         both_ways(
-            Command::SetShortcut {
+            Command::Workspace(WorkspaceCommand::SetShortcut {
                 id: "menu.importMidi".into(),
                 key: Some("Mod+Shift+I".into()),
-            },
+            }),
             json!({"type": "setShortcut", "id": "menu.importMidi", "key": "Mod+Shift+I"}),
         );
         both_ways(
-            Command::SetShortcut {
+            Command::Workspace(WorkspaceCommand::SetShortcut {
                 id: "menu.mixer".into(),
                 key: None,
-            },
+            }),
             json!({"type": "setShortcut", "id": "menu.mixer", "key": null}),
         );
-        both_ways(Command::ResetShortcuts, json!({"type": "resetShortcuts"}));
+        both_ways(
+            Command::Workspace(WorkspaceCommand::ResetShortcuts),
+            json!({"type": "resetShortcuts"}),
+        );
     }
 }

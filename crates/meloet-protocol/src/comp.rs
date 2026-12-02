@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AudioClipState, ScaleMode, SourceTempoView};
 
-/// A part of a comp (`ClipView::comp`, `Command::SetComp`): from `from` to the `from` of the
+/// A part of a comp (`ClipView::comp`, `AudioCommand::SetComp`): from `from` to the `from` of the
 /// next piece (the clip's end for the last), take `take` sounds. The pieces are in the order
 /// of `from`, the first at 0, and two pieces next to each other have different takes. Seams
 /// are crossfaded over 10 ms.

@@ -2,8 +2,8 @@
 import type { Band } from "./Band";
 
 /**
- * A size of `Command::SetBandSizes`, px at 100 %: the height of a lower band, or the width
- * of the right panel (`Band::Shelf` and `Band::Params` share its place and its width).
+ * A size of `WorkspaceCommand::SetBandSizes`, px at 100 %: the height of a lower band, or the
+ * width of the right panel (`Band::Shelf` and `Band::Params` share its place and its width).
  */
 export type BandSize = { band: Band, 
 /**

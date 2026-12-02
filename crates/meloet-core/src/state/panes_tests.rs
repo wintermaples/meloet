@@ -6,17 +6,18 @@ use meloet_protocol::BandSize;
 use super::*;
 use crate::layout::PaneSizes;
 use meloet_protocol::SongCommand;
+use meloet_protocol::WorkspaceCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
 }
 
 fn sizes(sizes: &[(Band, Option<f32>)]) -> Command {
-    Command::SetBandSizes {
+    Command::Workspace(WorkspaceCommand::SetBandSizes {
         sizes: (sizes.iter())
             .map(|&(band, size)| BandSize { band, size })
             .collect(),
-    }
+    })
 }
 
 fn saved(effects: &[Effect]) -> PaneSizes {
@@ -29,7 +30,10 @@ fn saved(effects: &[Effect]) -> PaneSizes {
 #[test]
 fn a_dragged_height_is_a_setting_and_no_step() {
     let mut m = Model::new(Settings::default());
-    cmd(&mut m, Command::ToggleBand { band: Band::Mixer });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer }),
+    );
     let before = m.view();
     assert_eq!(before.workspace.layout.lower[0].height, 616.0);
     assert_eq!(before.workspace.layout.lower_smallest, [516.0]);
@@ -70,33 +74,39 @@ fn the_sizes_come_back_from_the_settings() {
     assert_eq!((l.right_width, l.right_width_max), (500.0, 576.0));
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::PianoRoll,
-        },
+        }),
     );
     let l = m.view().workspace.layout;
     assert_eq!(l.lower[0].height, 400.0);
     assert_eq!(l.lower_smallest, [292.0]);
     // A width is taken while a right panel is open, for either panel: they share the place.
     assert_eq!(cmd(&mut m, sizes(&[(Band::Shelf, Some(400.0))])), []);
-    cmd(&mut m, Command::ToggleBand { band: Band::Params });
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Params }),
+    );
     let effects = cmd(&mut m, sizes(&[(Band::Params, Some(450.0))]));
     assert_eq!(saved(&effects).right, Some(450.0));
     assert_eq!(m.view().workspace.layout.right_width, 450.0);
     // Two bands at once, as the release of a drag sends them; what fits only.
-    cmd(&mut m, Command::ToggleBand { band: Band::Params });
     cmd(
         &mut m,
-        Command::SetViewport {
-            width: 1280.0,
-            height: 1080.0,
-        },
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Params }),
     );
     cmd(
         &mut m,
-        Command::ToggleBand {
+        Command::Workspace(WorkspaceCommand::SetViewport {
+            width: 1280.0,
+            height: 1080.0,
+        }),
+    );
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::ToggleBand {
             band: Band::History,
-        },
+        }),
     );
     let effects = cmd(
         &mut m,

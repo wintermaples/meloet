@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
-    AppState, ClipView, Command, SongAnswer, SongCommand, SongFile, StepName, TimelineCommand,
+    AppState, AudioCommand, ClipView, Command, SongAnswer, SongCommand, SongFile, StepName,
+    TimelineCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -115,7 +116,7 @@ fn normalize_and_reverse_a_clip_and_keep_it_through_a_save() {
     let (core, pick) = start(&root);
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
     pick.lock().unwrap().audio = vec![wav.clone()];
-    core.send(Command::ImportAudio { track: None });
+    core.send(Command::Audio(AudioCommand::ImportAudio { track: None }));
     let state = state_when(&core, "the file is in", |s| the_clip(s).is_some());
     let first = the_clip(&state).unwrap();
     assert_eq!((first.start, first.end), (0, 7_680));
@@ -124,9 +125,9 @@ fn normalize_and_reverse_a_clip_and_keep_it_through_a_save() {
     let steps = state.history.current;
 
     // −0.4 is the loudest: −7.96 dBFS, so the volume is +6.96 dB.
-    core.send(Command::NormalizeClips {
+    core.send(Command::Audio(AudioCommand::NormalizeClips {
         clips: vec![first.id],
-    });
+    }));
     let state = state_when(&core, "the clip is normalized", |s| {
         s.history.current == steps + 1
     });
@@ -144,9 +145,9 @@ fn normalize_and_reverse_a_clip_and_keep_it_through_a_save() {
     );
 
     // Backwards: a new file and a new take in the same place; the volume stays.
-    core.send(Command::ReverseClips {
+    core.send(Command::Audio(AudioCommand::ReverseClips {
         clips: vec![first.id],
-    });
+    }));
     let state = state_when(&core, "the clip is reversed", |s| {
         s.history.current == steps + 2
     });
@@ -166,9 +167,9 @@ fn normalize_and_reverse_a_clip_and_keep_it_through_a_save() {
     assert_eq!(std::fs::read(&kept).unwrap(), original);
 
     // Twice: the samples of the file it all came from, in another file.
-    core.send(Command::ReverseClips {
+    core.send(Command::Audio(AudioCommand::ReverseClips {
         clips: vec![first.id],
-    });
+    }));
     let state = state_when(&core, "the clip is reversed again", |s| {
         s.history.current == steps + 3
     });

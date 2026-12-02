@@ -2,7 +2,7 @@ use meloet_model::{PluginPlace, StepKind, TrackId};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Band, Command, EffectsCommand, InsertRef, LaneName,
     MixerCommand, PluginWindowKind, PluginsCommand, SongCommand, StepName, StepWhat, StripRef,
-    TimelineCommand,
+    TimelineCommand, WorkspaceCommand,
 };
 
 use super::*;
@@ -313,9 +313,9 @@ fn the_range_of_a_clamped_plugin_value_is_joined_in_the_language_of_the_page() {
     let mut r = Rig::new();
     let (_, track, slot) = r.surge();
     r.cmd(Command::Effects(EffectsCommand::SelectInstrument { track }));
-    r.cmd(Command::SetLanguage {
+    r.cmd(Command::Workspace(WorkspaceCommand::SetLanguage {
         language: meloet_protocol::Language::En,
-    });
+    }));
     r.settle();
     let table = r.selected().table.unwrap();
     let param = ParamRef::Plugin {
@@ -392,7 +392,9 @@ fn a_typed_value_is_read_by_the_plugin_and_a_row_is_chosen_by_the_plugins_number
 
     // A row is chosen by the plugin's own number for it; the status line names it while
     // the panel is open.
-    r.cmd(Command::ToggleBand { band: Band::Params });
+    r.cmd(Command::Workspace(WorkspaceCommand::ToggleBand {
+        band: Band::Params,
+    }));
     r.cmd(Command::Effects(EffectsCommand::SelectParam {
         param: Some(MODE),
     }));

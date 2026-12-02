@@ -5,6 +5,19 @@
 //! The audio thread never allocates, never frees, never locks. Everything crossing the thread
 //! boundary goes through `rtrb` rings or atomics.
 
+#[cfg(not(any(target_os = "linux", windows)))]
+compile_error!("meloet-engine is written for Linux and Windows only");
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as imp;
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as imp;
+
 mod analysis;
 mod automation;
 mod clipplay;

@@ -1,6 +1,8 @@
 //! The watcher when the PipeWire daemon goes away, on a daemon of the test's own (never the one
 //! of the person using the PC). Run with `-- --ignored`; needs `pipewire` and `wireplumber`.
 
+#![cfg(target_os = "linux")]
+
 #[path = "../../meloet-engine/tests/private_pw/mod.rs"]
 mod private_pw;
 

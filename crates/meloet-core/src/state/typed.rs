@@ -29,8 +29,7 @@ impl Model {
                 id: TYPED_KEYBOARD_ID.into(),
                 name: String::new(),
                 port_name: String::new(),
-                client: -1,
-                port: -1,
+                address: String::new(),
             });
         } else {
             self.typed = None;

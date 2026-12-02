@@ -157,13 +157,7 @@ fn phrase_for(name: &str) -> Vec<(f64, f64, u8, u8)> {
 
 /// Resident memory of this process in MiB.
 fn rss_mib() -> f64 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let kb = status
-        .lines()
-        .find_map(|line| line.strip_prefix("VmRSS:"))
-        .and_then(|rest| rest.split_whitespace().next())
-        .and_then(|kb| kb.parse::<f64>().ok());
-    kb.unwrap_or(0.0) / 1024.0
+    meloet_sound::memory::resident_bytes().unwrap_or(0) as f64 / (1024.0 * 1024.0)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

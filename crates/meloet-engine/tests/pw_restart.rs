@@ -1,5 +1,7 @@
 //! The output stream when the PipeWire daemon goes away, on a daemon of the test's own (never
 //! the one of the person using the PC). Run with `-- --ignored`; needs the `pipewire` program.
+
+#![cfg(target_os = "linux")]
 #![allow(
     clippy::disallowed_methods,
     reason = "the test thread is the control side; it may sleep"

@@ -20,8 +20,7 @@ fn port() -> OutPort {
         id: PORT.into(),
         name: "reface DX".into(),
         port_name: "reface DX MIDI 1".into(),
-        client: 24,
-        port: 0,
+        address: "24:0".into(),
     }
 }
 

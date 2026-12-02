@@ -1,6 +1,8 @@
 //! Tests against the real ALSA sequencer (/dev/snd/seq). Where it cannot be opened they pass
 //! without checking anything and say so on stderr.
 
+#![cfg(target_os = "linux")]
+
 use std::process::Command;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
@@ -459,7 +461,8 @@ fn real_keystation_is_added_with_its_first_port_for_keys_and_the_second_for_butt
     let mine: Vec<_> = seen.iter().filter(|k| k.name == NAME).collect();
     assert_eq!(mine.len(), 1, "{seen:?}");
     let k = mine[0];
-    assert_eq!(k.port, 0);
+    let (client, port) = k.address.split_once(':').unwrap();
+    assert_eq!(port, "0");
     eprintln!("label: {}   id: {}", k.label(), k.id);
     assert!(
         seen.iter()
@@ -478,7 +481,7 @@ fn real_keystation_is_added_with_its_first_port_for_keys_and_the_second_for_butt
         PortSubscribeIter::new(
             &seq,
             Addr {
-                client: k.client,
+                client: client.parse().unwrap(),
                 port,
             },
             QuerySubsType::READ,

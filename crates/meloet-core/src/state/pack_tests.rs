@@ -33,8 +33,7 @@ fn keyboard() -> Input {
         id: "kb".into(),
         name: "Keystation".into(),
         port_name: "MIDI 1".into(),
-        client: 20,
-        port: 0,
+        address: "20:0".into(),
     })
 }
 

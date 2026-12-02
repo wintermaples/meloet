@@ -9,7 +9,7 @@ publish.workspace = true
 # The development and measuring hooks: the MELOET_* places, the measurements, the test keyboards,
 # the test server of the sound pack. Not in the build that is handed out
 # (docs/architecture.md 23-11).
-dev-hooks = ["meloet-midi/dev-hooks", "meloet-engine/dev-hooks"]
+dev-hooks = ["meloet-midi/dev-hooks", "meloet-engine/dev-hooks", "meloet-songfile/dev-hooks"]
 
 [dependencies]
 meloet-analysis = { workspace = true }
@@ -20,6 +20,7 @@ meloet-model = { workspace = true }
 meloet-os = { workspace = true }
 meloet-plugin = { workspace = true }
 meloet-protocol = { workspace = true }
+meloet-songfile = { workspace = true }
 meloet-sound = { workspace = true }
 meloet-stretch = { workspace = true }
 serde = { workspace = true }
@@ -48,6 +49,8 @@ lofty = { version = "=0.25.5" }
 meloet-core = { path = ".", features = ["dev-hooks"] }
 # The export's engine is watched for memory taken in its blocks, as the playing one is.
 meloet-engine = { workspace = true, features = ["rt-check"] }
+# Songs the tests build on, from the song file's own tests (`meloet_songfile::test_help`).
+meloet-songfile = { workspace = true, features = ["test-help"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # The tests look at the plugin windows as a person's desktop has them.

@@ -9,7 +9,6 @@ use meloet_protocol::{
 use super::super::tests::{cmd, hear, ready, record_once, started, status};
 use super::super::{EngineOp, Heard, StepKind};
 use super::*;
-use crate::songfile;
 use crate::state::Model;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
@@ -1453,7 +1452,7 @@ fn random_commands_undo_and_redo_come_back_to_the_same_songs_and_selections() {
             );
             if round % 50 == 0 {
                 let song = m.play().song();
-                let back = songfile::decode(&songfile::encode(song)).unwrap();
+                let back = meloet_songfile::decode(&meloet_songfile::encode(song)).unwrap();
                 assert_eq!(&back, song, "{ctx}: saved and opened");
             }
         }

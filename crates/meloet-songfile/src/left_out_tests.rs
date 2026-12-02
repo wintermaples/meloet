@@ -5,8 +5,8 @@
 use meloet_model::{Arp, ArpRate, ArpShape, CompPiece, SoundKnob, SoundKnobs, Tune};
 use serde_json::{Value, json};
 
-use super::vocal_tests::vocal_song;
 use super::*;
+use crate::test_help::vocal_song;
 
 const BAR: u64 = 4 * meloet_model::TICKS_PER_QUARTER;
 

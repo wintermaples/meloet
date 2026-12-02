@@ -55,8 +55,8 @@ mod tests {
     use meloet_model::{MonitorFx, TrackId};
     use serde_json::{Value, json};
 
-    use super::super::vocal_tests::vocal_song;
     use super::super::{decode, encode};
+    use crate::test_help::vocal_song;
 
     const VOCAL: TrackId = TrackId(40);
 

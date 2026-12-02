@@ -39,7 +39,7 @@ fn keyed_song(m: &mut Model) {
             voice: None,
         }));
     }
-    crate::songfile::renumber_inserts(&mut song.doc);
+    meloet_songfile::test_help::renumber_inserts(&mut song.doc);
     cmd(m, Command::OpenSong);
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));

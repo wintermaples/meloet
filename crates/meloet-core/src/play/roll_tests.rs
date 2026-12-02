@@ -13,7 +13,6 @@ use meloet_protocol::{
 
 use super::tests::{cmd, ready, record_once, report, started, status};
 use super::*;
-use crate::songfile;
 use crate::state::Effect;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
@@ -611,7 +610,7 @@ fn random_edits_undo_and_redo_come_back_to_the_same_songs() {
             given.saw(&p.song().doc, None, &ctx);
             check(&p, &takes_of, &ctx);
             if round % 50 == 49 {
-                let back = songfile::decode(&songfile::encode(p.song())).unwrap();
+                let back = meloet_songfile::decode(&meloet_songfile::encode(p.song())).unwrap();
                 assert_eq!(&back, p.song(), "{ctx}: saved and opened");
                 saved_negative += p
                     .song()
@@ -1466,7 +1465,7 @@ fn edited_takes_and_settings_come_back_from_the_file() {
     );
     p.set_grid(0, false);
     p.set_musical_scale(7, ScaleMode::MinorPentatonic, true, false);
-    let back = songfile::decode(&songfile::encode(p.song())).unwrap();
+    let back = meloet_songfile::decode(&meloet_songfile::encode(p.song())).unwrap();
     assert_eq!(&back, p.song());
     let mut again = fresh(back);
     again.select_clip(Some(p.song().doc.tracks[0].clips[0].id.0));

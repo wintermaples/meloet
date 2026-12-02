@@ -1,7 +1,10 @@
 //! The song file: its JSON shape, and how it is written so that a crash at any moment leaves
-//! `<name>.meloet` whole, either as it was or as it is now.
+//! `<name>.meloet` whole, either as it was or as it is now. With it the recovery file
+//! ([`recovery`]), which wraps the same shape, and the thread that writes it.
 //!
-//! The shape lives here and not in `meloet-model`, which stays free of serde and files.
+//! The shape lives here and not in `meloet-model`, which stays free of serde and files. Not
+//! here: when a song is saved or the recovery file written, and what the start offers (the
+//! rules in `meloet-core`), nor anything of the screen.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
@@ -26,14 +29,14 @@ use meloet_os::fs::{sync_dir, write_synced};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
-pub const FORMAT: &str = "meloet-song";
+pub(crate) const FORMAT: &str = "meloet-song";
 /// The shape this meloet writes. 7 has fields that a meloet of
 /// version 6 would drop without a word when it saves; it reads every field of 6 the same way.
 pub const VERSION: u32 = 7;
 /// The oldest shape this meloet reads. 6: 1920 ticks to a quarter note, and the tempo is
 /// quarter notes a minute whatever the meter. The versions before it (480 ticks, the tempo in
 /// beats of the meter) do not read.
-pub const OLDEST_VERSION: u32 = 6;
+pub(crate) const OLDEST_VERSION: u32 = 6;
 pub const EXTENSION: &str = "meloet";
 
 #[derive(Debug)]
@@ -650,7 +653,7 @@ fn bool_or_false<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
 /// A number in the parameter's unit, the name of a step, or a switch.
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
-pub(crate) enum ParamFile {
+pub enum ParamFile {
     Switch(bool),
     Number(f32),
     Step(String),
@@ -658,7 +661,7 @@ pub(crate) enum ParamFile {
 }
 
 /// A value of the parameter as the file writes it.
-pub(crate) fn param_file(spec: &ParamSpec, v: f32) -> ParamFile {
+pub fn param_file(spec: &ParamSpec, v: f32) -> ParamFile {
     match spec.shape {
         ParamShape::Continuous => ParamFile::Number(v),
         ParamShape::Steps(names) => ParamFile::Step(names[v as usize].into()),
@@ -668,7 +671,7 @@ pub(crate) fn param_file(spec: &ParamSpec, v: f32) -> ParamFile {
 
 /// The value the file gives the parameter; `None` for one of another shape. Not brought into
 /// range.
-pub(crate) fn param_value(spec: &ParamSpec, file: ParamFile) -> Option<f32> {
+pub fn param_value(spec: &ParamSpec, file: ParamFile) -> Option<f32> {
     match (spec.shape, file) {
         (ParamShape::Continuous, ParamFile::Number(v)) => Some(v),
         (ParamShape::Steps(names), ParamFile::Step(step)) => {
@@ -891,15 +894,8 @@ fn give_insert_ids(doc: &mut Doc, taken: impl Fn(u32) -> bool) -> Option<()> {
     Some(())
 }
 
-/// Test help: gives every insert of `doc` an id from `doc.next_id`, as a file that has none is
-/// read. For songs put together by hand around a new song, whose inserts have the ids 1 to 3.
 #[cfg(test)]
-pub(crate) fn renumber_inserts(doc: &mut Doc) {
-    for insert in inserts_mut(doc) {
-        insert.id = NO_INSERT_ID;
-    }
-    give_insert_ids(doc, |_| false).expect("ids are left");
-}
+use test_help::renumber_inserts;
 
 fn target_json(track: &Track, target: AutoTarget) -> serde_json::Value {
     use serde_json::json;
@@ -1218,7 +1214,7 @@ mod sampler;
 mod sfz;
 
 /// Base64 with the usual alphabet and padding: how a plugin's state sits in the JSON.
-pub(crate) mod base64 {
+pub mod base64 {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
     pub fn encode(bytes: &[u8]) -> String {
@@ -2569,7 +2565,7 @@ pub fn save_new_with(
 }
 
 /// The name of the file of a song named `song`, as the first save names it.
-pub(crate) fn file_name_for(song: &str) -> String {
+pub fn file_name_for(song: &str) -> String {
     format!("{}.{EXTENSION}", folder_name(song))
 }
 
@@ -2630,9 +2626,12 @@ mod multiband_tests;
 mod outputs;
 #[cfg(test)]
 mod punch_tests;
+pub mod recovery;
 mod routing;
 #[cfg(test)]
 mod routing_tests;
+#[cfg(any(test, feature = "test-help"))]
+pub mod test_help;
 #[cfg(test)]
 mod tests;
 mod ties;

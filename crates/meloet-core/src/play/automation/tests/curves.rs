@@ -4,11 +4,11 @@ use meloet_model::{Curve, CurveKind, StepKind, TrackId};
 use meloet_protocol::{
     AutoCurve, AutoShape, Command, CurveKind as Kind, IndexRange, LaneCurve, LanePoints, StepName,
 };
+use meloet_songfile::ReadError;
 
 use super::{BAR, Q, VOLUME, lane_id, last_step, points, steps};
 use crate::play::EngineOp;
 use crate::play::tests::{cmd, ready};
-use crate::songfile::{self, ReadError};
 use crate::state::{Effect, Model};
 
 const MODEL_VOLUME: meloet_model::AutoTarget = meloet_model::AutoTarget::Volume;
@@ -236,12 +236,12 @@ fn scaling_points_is_one_step_and_keeps_them_selected() {
 fn the_song_file_keeps_the_curves_and_leaves_them_out_when_there_are_none() {
     let m = &mut with_points(&[(0, 0.2), (BAR, 0.8), (2 * BAR, 0.4)]);
     let straight: serde_json::Value =
-        serde_json::from_slice(&songfile::encode(m.play().song())).unwrap();
+        serde_json::from_slice(&meloet_songfile::encode(m.play().song())).unwrap();
     let lane = &straight["song"]["tracks"][0]["automation"][0];
     assert!(lane.get("curves").is_none(), "{lane}");
     cmd(m, bend(lane_id(m, VOLUME), 0, Kind::Bend, -0.25));
     cmd(m, bend(lane_id(m, VOLUME), 1, Kind::S, 1.0));
-    let bytes = songfile::encode(m.play().song());
+    let bytes = meloet_songfile::encode(m.play().song());
     let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["version"], 7);
     let written = &v["song"]["tracks"][0]["automation"][0]["curves"];
@@ -252,7 +252,7 @@ fn the_song_file_keeps_the_curves_and_leaves_them_out_when_there_are_none() {
         written[1],
         serde_json::json!({"at": 1, "amount": 1.0, "s": true})
     );
-    let read = songfile::decode(&bytes).unwrap();
+    let read = meloet_songfile::decode(&bytes).unwrap();
     let (was, now) = (
         &m.play().song().doc.tracks[0].automation[0],
         &read.doc.tracks[0].automation[0],
@@ -264,11 +264,11 @@ fn the_song_file_keeps_the_curves_and_leaves_them_out_when_there_are_none() {
 #[test]
 fn curves_that_cannot_be_break_the_song() {
     let m = &mut with_points(&[(0, 0.2), (BAR, 0.8), (2 * BAR, 0.4)]);
-    let bytes = songfile::encode(m.play().song());
+    let bytes = meloet_songfile::encode(m.play().song());
     let with = |curves: serde_json::Value| {
         let mut v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         v["song"]["tracks"][0]["automation"][0]["curves"] = curves;
-        songfile::decode(&serde_json::to_vec(&v).unwrap())
+        meloet_songfile::decode(&serde_json::to_vec(&v).unwrap())
     };
     use serde_json::json;
     let read = with(json!([{"at": 1, "amount": -1.0}])).unwrap();

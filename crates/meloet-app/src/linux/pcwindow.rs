@@ -82,7 +82,7 @@ pub fn pick(
     }
     if pick == Pick::SongFile {
         let filter = gtk::FileFilter::new();
-        let ending = meloet_core::songfile::EXTENSION;
+        let ending = meloet_songfile::EXTENSION;
         for pattern in patterns(&[ending]) {
             filter.add_pattern(&pattern);
         }

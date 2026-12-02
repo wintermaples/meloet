@@ -6,7 +6,6 @@ use meloet_protocol::{
 };
 
 use crate::play::tests::{cmd, hear, ready, status};
-use crate::songfile;
 use crate::state::Model;
 
 const T1: StripRef = StripRef::Track { id: 1 };
@@ -782,13 +781,13 @@ fn a_song_keeps_its_lanes_and_folds_through_the_file() {
     cmd(m, gain(-6.0, false));
     cmd(m, gain(-6.0, true));
     let song = m.play().song().clone();
-    let bytes = songfile::encode(&song);
+    let bytes = meloet_songfile::encode(&song);
     let text = String::from_utf8(bytes.clone()).unwrap();
     assert!(
         text.contains(r#""resting":true,"step":false,"target":{"kind":"volume"}"#),
         "{text}"
     );
-    let back = songfile::decode(&bytes).unwrap();
+    let back = meloet_songfile::decode(&bytes).unwrap();
     let lanes = |s: &meloet_model::Song| {
         (s.doc.tracks[0].automation.iter())
             .map(|l| (l.target, l.step, l.resting, l.points.clone()))
@@ -817,7 +816,6 @@ mod random {
     use meloet_protocol::{AutoTarget, Command, SendBus, StripRef, TransportState};
 
     use crate::play::tests::{cmd, hear, ready};
-    use crate::songfile;
     use crate::state::{Input, Model};
 
     use super::Q;
@@ -1002,7 +1000,7 @@ mod random {
         }
         let song = m.play().song().clone();
         assert!(!lanes(&song).is_empty(), "the test made lanes");
-        let back = songfile::decode(&songfile::encode(&song)).unwrap();
+        let back = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
         assert_eq!(lanes(&back), lanes(&song));
         assert_eq!(back.session.folded_lanes, song.session.folded_lanes);
         // Every step taken back: no lane is left.
@@ -1303,7 +1301,7 @@ mod plugins {
 }
 
 mod file {
-    use crate::songfile::{self, ReadError};
+    use meloet_songfile::ReadError;
 
     fn song(automation: &str) -> Vec<u8> {
         let head = r#"{"format":"meloet-song","version":6,"app":"t","song":{"name":"x",
@@ -1319,7 +1317,7 @@ mod file {
 
     #[test]
     fn what_is_not_understood_is_skipped_and_what_breaks_a_rule_is_broken() {
-        let read = songfile::decode(&song(
+        let read = meloet_songfile::decode(&song(
             r#"[{"target":{"kind":"pan"},"step":false,"resting":true,"points":[[0,0.5],[960,1]]},
                {"target":{"kind":"insert","insert":5,"param":"ratio"},"step":true,
                 "points":[[0,0.2]]},
@@ -1343,7 +1341,10 @@ mod file {
             r#"[{"target":{"kind":"pan"},"points":[]},{"target":{"kind":"pan"},"points":[]}]"#,
         ] {
             assert!(
-                matches!(songfile::decode(&song(bad)), Err(ReadError::Broken(_))),
+                matches!(
+                    meloet_songfile::decode(&song(bad)),
+                    Err(ReadError::Broken(_))
+                ),
                 "{bad}"
             );
         }

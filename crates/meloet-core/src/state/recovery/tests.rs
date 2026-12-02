@@ -5,16 +5,15 @@ use meloet_model::{Song, StepKind};
 use meloet_protocol::{
     Command, Hint, RecoveryCause, RecoveryView, SongAnswer, SongDialogKind, SongFile, StatusMessage,
 };
+use meloet_songfile::recovery;
 
-use super::QUIET_US;
+use super::{QUIET_US, cause_file};
 use crate::play::tests::{
     cmd, event, new_song_without_pack, on, ready, record_once, report, started, status,
 };
 use crate::play::{Heard, RecordReport};
-use crate::recovery;
 use crate::service::{recovery_start, save_song};
 use crate::settings::temp_dir;
-use crate::songfile;
 use crate::state::{Effect, Input, Model};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
@@ -88,7 +87,11 @@ fn on_disk(dir: &Path, effects: &[Effect]) {
         match effect {
             Effect::WriteRecovery {
                 song, path, cause, ..
-            } => recovery::write(dir, &recovery::encode(song, path.as_deref(), *cause, 1)).unwrap(),
+            } => recovery::write(
+                dir,
+                &recovery::encode(song, path.as_deref(), cause_file(*cause), 1),
+            )
+            .unwrap(),
             Effect::RemoveRecovery => recovery::remove(dir).unwrap(),
             _ => {}
         }
@@ -380,7 +383,7 @@ fn saved_then_changed(dir: &Path, songs: &Path) -> (Song, Song, PathBuf) {
     };
     recovery::write(
         dir,
-        &recovery::encode(&song, path.as_deref(), cause, 1_794_750_060_000),
+        &recovery::encode(&song, path.as_deref(), cause_file(cause), 1_794_750_060_000),
     )
     .unwrap();
     (saved, *song, path.unwrap())
@@ -430,7 +433,7 @@ fn the_start_brings_the_song_back_unsaved_with_the_hint() {
     // Saving puts it away, and the song goes where it came from.
     assert_eq!(removes(&save(m, &songs)), 1);
     assert_eq!(recovery_view(m), None);
-    assert_eq!(songfile::read(&path).unwrap(), song(m));
+    assert_eq!(meloet_songfile::read(&path).unwrap(), song(m));
     let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
 }
 
@@ -499,7 +502,7 @@ fn dont_restore_is_the_second_step_and_undo_goes_back_through_both() {
 
     // Saved again: the file has the song brought back.
     save(m, &songs);
-    assert_eq!(songfile::read(&path).unwrap(), changed);
+    assert_eq!(meloet_songfile::read(&path).unwrap(), changed);
     let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
 }
 
@@ -616,7 +619,7 @@ fn a_new_song_never_saved_comes_back_and_dont_restore_empties_it() {
     };
     recovery::write(
         &dir,
-        &recovery::encode(&written, None, RecoveryCause::Sudden, 7),
+        &recovery::encode(&written, None, cause_file(RecoveryCause::Sudden), 7),
     )
     .unwrap();
 
@@ -841,7 +844,7 @@ fn a_kept_recording_is_written_at_once_and_its_note_stays_until_then() {
     assert_eq!(again.play.song().doc.audio.len(), 1);
     recovery::write(
         &dir,
-        &recovery::encode(song, path.as_deref(), RecoveryCause::Sudden, 1),
+        &recovery::encode(song, path.as_deref(), cause_file(RecoveryCause::Sudden), 1),
     )
     .unwrap();
     assert!(note.exists());
@@ -880,7 +883,7 @@ fn a_file_handed_at_the_start_asks_about_the_song_brought_back_first() {
     let (dir, songs) = (temp_dir("recovery-given"), temp_dir("recovery-given-songs"));
     let (_, changed, path) = saved_then_changed(&dir, &songs);
     let other = songs.join("other.meloet");
-    songfile::save(&other, &Song::new_default()).unwrap();
+    meloet_songfile::save(&other, &Song::new_default()).unwrap();
     let (mut m, _) = start_from(&dir);
     let m = &mut m;
     m.handle(Input::OpenGiven(other.clone()));

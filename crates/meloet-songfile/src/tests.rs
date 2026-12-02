@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use meloet_model::effects;
 
 use super::*;
-use crate::settings::temp_dir;
+use crate::test_help::temp_dir;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
@@ -773,7 +773,7 @@ fn a_save_killed_at_any_moment_leaves_a_whole_song() {
         let path = dir.join(format!("{round}/曲.meloet"));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         let mut child = Command::new(&exe)
-            .args(["--exact", "songfile::tests::crash_child", "--nocapture"])
+            .args(["--exact", "tests::crash_child", "--nocapture"])
             .args(["--test-threads", "1"])
             .env(CRASH_CHILD, &path)
             .stdout(Stdio::piped())

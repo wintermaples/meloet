@@ -53,8 +53,8 @@ mod tests {
     use meloet_model::TrackId;
     use serde_json::{Value, json};
 
-    use super::super::vocal_tests::vocal_song;
     use super::super::{decode, encode};
+    use crate::test_help::vocal_song;
 
     const VOCAL: TrackId = TrackId(40);
     const KEYS: TrackId = TrackId(1);

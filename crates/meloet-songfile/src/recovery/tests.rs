@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use meloet_model::{Clip, ClipId, ClipTake, Doc, Note, Take, TakeId};
 
 use super::*;
-use crate::settings::temp_dir;
+use crate::test_help::temp_dir;
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
@@ -47,7 +47,7 @@ pub(crate) fn song_with_notes(name: &str, notes: u64) -> Song {
         next_id: 3,
         ..song.doc
     };
-    crate::songfile::renumber_inserts(&mut song.doc);
+    crate::test_help::renumber_inserts(&mut song.doc);
     song
 }
 
@@ -55,26 +55,21 @@ pub(crate) fn song_with_notes(name: &str, notes: u64) -> Song {
 fn a_song_comes_back_with_its_path_cause_and_time() {
     let song = song_with_notes("はじめての曲", 30);
     let path = Path::new("/home/x/ミュージック/はじめての曲/はじめての曲.meloet");
-    let bytes = encode(
-        &song,
-        Some(path),
-        RecoveryCause::PcEnding,
-        1_794_750_060_000,
-    );
+    let bytes = encode(&song, Some(path), Cause::PcEnding, 1_794_750_060_000);
     let back = decode(&bytes).unwrap();
     assert_eq!(back.song, song);
     assert_eq!(back.path.as_deref(), Some(path));
-    assert_eq!(back.cause, RecoveryCause::PcEnding);
+    assert_eq!(back.cause, Cause::PcEnding);
     assert_eq!(back.written_ms, 1_794_750_060_000);
 
-    let never = decode(&encode(&song, None, RecoveryCause::Sudden, 1)).unwrap();
-    assert_eq!((never.path, never.cause), (None, RecoveryCause::Sudden));
+    let never = decode(&encode(&song, None, Cause::Sudden, 1)).unwrap();
+    assert_eq!((never.path, never.cause), (None, Cause::Sudden));
 }
 
 #[test]
 fn the_shape_on_disk_wraps_a_song_file() {
     let song = song_with_notes("x", 2);
-    let bytes = encode(&song, None, RecoveryCause::Sudden, 5);
+    let bytes = encode(&song, None, Cause::Sudden, 5);
     assert_eq!(bytes.last(), Some(&b'\n'));
     let v: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(v["format"], "meloet-recovery");
@@ -82,7 +77,7 @@ fn the_shape_on_disk_wraps_a_song_file() {
     assert_eq!(v["writtenMs"], 5);
     assert_eq!(v["cause"], "sudden");
     assert_eq!(v["path"], serde_json::Value::Null);
-    let file: serde_json::Value = serde_json::from_slice(&songfile::encode(&song)).unwrap();
+    let file: serde_json::Value = serde_json::from_slice(&crate::encode(&song)).unwrap();
     assert_eq!(v["song"], file);
 }
 
@@ -90,7 +85,7 @@ fn the_shape_on_disk_wraps_a_song_file() {
 fn a_file_of_version_2_with_a_song_of_version_6_still_reads() {
     let song = song_with_notes("x", 2);
     let mut v: serde_json::Value =
-        serde_json::from_slice(&encode(&song, None, RecoveryCause::Sudden, 5)).unwrap();
+        serde_json::from_slice(&encode(&song, None, Cause::Sudden, 5)).unwrap();
     v["version"] = 2.into();
     v["song"]["version"] = 6.into();
     let back = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
@@ -102,7 +97,7 @@ fn a_file_of_version_2_with_a_song_of_version_6_still_reads() {
 fn a_file_that_does_not_read_still_tells_the_song_file_when_its_head_reads() {
     let song = song_with_notes("x", 2);
     let path = Path::new("/m/x/x.meloet");
-    let good = encode(&song, Some(path), RecoveryCause::Sudden, 1);
+    let good = encode(&song, Some(path), Cause::Sudden, 1);
     let mut v: serde_json::Value = serde_json::from_slice(&good).unwrap();
 
     v["song"]["song"]["tempo"] = 1.into();
@@ -176,14 +171,14 @@ fn the_writer_does_the_jobs_in_order_and_tells_when_done() {
     writer.write(
         Box::new(song_with_notes("1", 3)),
         None,
-        RecoveryCause::Sudden,
+        Cause::Sudden,
         Vec::new(),
         Vec::new(),
     );
     writer.write(
         Box::new(song_with_notes("2", 3)),
         None,
-        RecoveryCause::PcEnding,
+        Cause::PcEnding,
         vec![tx.clone()],
         Vec::new(),
     );
@@ -191,13 +186,13 @@ fn the_writer_does_the_jobs_in_order_and_tells_when_done() {
     let back = decode(&fs::read(dir.join(FILE_NAME)).unwrap()).unwrap();
     assert_eq!(
         (back.song.doc.name.as_str(), back.cause),
-        ("2", RecoveryCause::PcEnding)
+        ("2", Cause::PcEnding)
     );
 
     writer.write(
         Box::new(song_with_notes("3", 3)),
         None,
-        RecoveryCause::Sudden,
+        Cause::Sudden,
         Vec::new(),
         Vec::new(),
     );
@@ -224,7 +219,7 @@ fn the_writer_says_written_only_when_the_file_is_written() {
         writer.write(
             Box::new(song_with_notes(name, 3)),
             None,
-            RecoveryCause::Sudden,
+            Cause::Sudden,
             vec![done],
             vec![written],
         );
@@ -256,11 +251,7 @@ fn time_to_write_ten_thousand_notes() {
     let mut times = Vec::new();
     for _ in 0..5 {
         let started = Instant::now();
-        write(
-            &dir,
-            &encode(&song, None, RecoveryCause::PcEnding, now_ms()),
-        )
-        .unwrap();
+        write(&dir, &encode(&song, None, Cause::PcEnding, now_ms())).unwrap();
         times.push(started.elapsed());
     }
     let size = fs::metadata(dir.join(FILE_NAME)).unwrap().len();
@@ -291,7 +282,7 @@ fn crash_child() {
             encode(
                 &song_with_notes(&n.to_string(), CRASH_NOTES),
                 None,
-                RecoveryCause::Sudden,
+                Cause::Sudden,
                 u64::from(n),
             )
         })

@@ -18,7 +18,7 @@ fn the_shells_own_listening_is_not_the_screens_greeting() {
     let given = root.join("曲.meloet");
     let mut song = Song::new_default();
     song.doc.name = "曲".into();
-    songfile::save(&given, &song).unwrap();
+    meloet_songfile::save(&given, &song).unwrap();
     let mut waiting = options(&root);
     if let Some(plugins) = waiting.plugins.as_mut() {
         plugins.wait_for_screen = true;

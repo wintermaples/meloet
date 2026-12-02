@@ -9,7 +9,6 @@ use meloet_protocol::{
 use super::{BAR, Q, VOLUME, last_step, play_at, steps};
 use crate::play::EngineOp;
 use crate::play::tests::{cmd, hear, ready, record_once, status};
-use crate::songfile;
 use crate::state::{Effect, Model};
 
 const MASTER: LaneHome = LaneHome::Master;
@@ -675,8 +674,8 @@ fn the_song_keeps_the_masters_lane_and_its_fold_through_the_file() {
     );
     let song = m.play().song().clone();
     assert!(song.session.master_lane_folded);
-    let bytes = songfile::encode(&song);
-    let back = songfile::decode(&bytes).unwrap();
+    let bytes = meloet_songfile::encode(&song);
+    let back = meloet_songfile::decode(&bytes).unwrap();
     let held = |s: &meloet_model::Song| {
         (s.doc.master_lanes.iter())
             .map(|l| (l.target, l.step, l.resting, l.points.clone()))
@@ -697,7 +696,7 @@ fn the_song_keeps_the_masters_lane_and_its_fold_through_the_file() {
     assert!(m.view().automation.folded.is_empty());
     let mut song = m.play().song().clone();
     song.session.master_lane_folded = true;
-    let back = songfile::decode(&songfile::encode(&song)).unwrap();
+    let back = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
     assert!(!back.session.master_lane_folded);
     // Undo brings the lane back unfolded: the fold is no part of a step.
     cmd(m, Command::Undo);

@@ -6,8 +6,8 @@ use meloet_model::StripId;
 use meloet_model::voice::{self, VoiceChoice, VoicePreset};
 use serde_json::{Value, json};
 
-use super::vocal_tests::vocal_song;
 use super::*;
+use crate::test_help::vocal_song;
 
 /// `vocal_song` with 「ラップ」 at 85 % on the vocal track, its EQ changed by hand, and an
 /// insert of the person's own after the chain.

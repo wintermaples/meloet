@@ -12,7 +12,6 @@ use crate::play::tests::{
 use crate::play::{EngineOp, Heard, RecordReport};
 use crate::service::{read_song, save_song};
 use crate::settings::temp_dir;
-use crate::songfile;
 use crate::state::{Effect, Input, Model};
 
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
@@ -311,9 +310,14 @@ fn save_as_makes_a_folder_where_picked_and_takes_its_name() {
     assert_eq!(m.song_path(), Some(path.as_path()));
     assert_eq!(m.view().song.name, "夏の曲");
     assert_eq!(file(m), SongFile::Saved);
-    assert_eq!(songfile::read(&path).unwrap(), song(m));
+    assert_eq!(meloet_songfile::read(&path).unwrap(), song(m));
     assert_eq!(
-        songfile::read(&first).unwrap().doc.timeline.tempo.centi(),
+        meloet_songfile::read(&first)
+            .unwrap()
+            .doc
+            .timeline
+            .tempo
+            .centi(),
         10_000,
         "the first file stays as it was"
     );
@@ -322,10 +326,15 @@ fn save_as_makes_a_folder_where_picked_and_takes_its_name() {
     cmd(m, Command::SetTempo { bpm: 120.0 });
     w.cmd(m, Command::SaveSong);
     assert_eq!(
-        songfile::read(&path).unwrap().doc.timeline.tempo.centi(),
+        meloet_songfile::read(&path)
+            .unwrap()
+            .doc
+            .timeline
+            .tempo
+            .centi(),
         12_000
     );
-    assert!(songfile::previous_path(&path).exists());
+    assert!(meloet_songfile::previous_path(&path).exists());
 
     // A name that is taken gets " 2", and so does the song; the extension typed is dropped.
     w.pick_save_as = Some(other.join("夏の曲.meloet"));
@@ -431,7 +440,7 @@ fn a_place_that_cannot_be_written_asks_for_another() {
     assert_eq!(file(m), SongFile::Saved);
     let path = other.join("はじめての曲/はじめての曲.meloet");
     assert_eq!(m.song_path(), Some(path.as_path()));
-    assert_eq!(songfile::read(&path).unwrap(), song(m));
+    assert_eq!(meloet_songfile::read(&path).unwrap(), song(m));
     fs::set_permissions(&w.songs, fs::Permissions::from_mode(0o755)).unwrap();
     let _ = fs::remove_dir_all(other);
 }
@@ -441,12 +450,12 @@ fn write_two_versions(dir: &Path) -> PathBuf {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let mut song = Song::new_default();
     song.doc.name = "曲".into();
-    songfile::save(&path, &song).unwrap();
+    meloet_songfile::save(&path, &song).unwrap();
     song.doc =
         meloet_model::edit::set_tempo(&song.doc, meloet_model::Tempo::from_centi(14_000).unwrap())
             .unwrap()
             .doc;
-    songfile::save(&path, &song).unwrap();
+    meloet_songfile::save(&path, &song).unwrap();
     path
 }
 
@@ -479,7 +488,12 @@ fn a_broken_file_offers_the_copy_before() {
     w.cmd(m, Command::SaveSong);
     assert_eq!(file(m), SongFile::Saved);
     assert_eq!(
-        songfile::read(&path).unwrap().doc.timeline.tempo.centi(),
+        meloet_songfile::read(&path)
+            .unwrap()
+            .doc
+            .timeline
+            .tempo
+            .centi(),
         9_600
     );
 }
@@ -506,7 +520,7 @@ fn a_file_from_a_newer_meloet_counts_as_broken() {
     let w = &mut World::new("flow-newer");
     let path = write_two_versions(&w.songs);
     let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    v["version"] = (songfile::VERSION + 1).into();
+    v["version"] = (meloet_songfile::VERSION + 1).into();
     fs::write(&path, serde_json::to_vec(&v).unwrap()).unwrap();
     let m = &mut ready();
     w.pick_file = Some(path);
@@ -559,7 +573,7 @@ fn a_new_song_asks_first() {
     assert_eq!(song(m), new_song_without_pack());
     assert_eq!(file(m), SongFile::NeverSaved);
     assert_eq!(m.song_path(), None);
-    let saved = songfile::read(&w.songs.join("はじめての曲/はじめての曲.meloet")).unwrap();
+    let saved = meloet_songfile::read(&w.songs.join("はじめての曲/はじめての曲.meloet")).unwrap();
     assert_eq!(saved.doc.timeline.tempo.centi(), 10_000);
     assert!(matches!(status(m), Some(StatusMessage::NewSong { .. })));
 }
@@ -681,7 +695,7 @@ fn closing_while_recording_stops_and_keeps_the_take_first() {
     assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
     w.answer(m, SongAnswer::Save);
     assert!(w.exited);
-    let saved = songfile::read(&w.songs.join("はじめての曲/はじめての曲.meloet")).unwrap();
+    let saved = meloet_songfile::read(&w.songs.join("はじめての曲/はじめての曲.meloet")).unwrap();
     assert_eq!(saved.doc.tracks[0].clips.len(), 1);
 }
 
@@ -979,7 +993,7 @@ fn a_handed_file_asks_first_about_unsaved_changes() {
 
     w.input(m, Input::OpenGiven(path.clone()));
     w.answer(m, SongAnswer::Save);
-    let saved = songfile::read(&w.songs.join("はじめての曲/はじめての曲.meloet")).unwrap();
+    let saved = meloet_songfile::read(&w.songs.join("はじめての曲/はじめての曲.meloet")).unwrap();
     assert_eq!(saved.doc.timeline.tempo.centi(), 10_000, "saved first");
     assert_eq!(m.song_path(), Some(path.as_path()));
     assert_eq!(m.view().timeline.tempo_bpm, 140.0);

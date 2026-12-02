@@ -2,8 +2,8 @@
 
 use serde_json::{Value, json};
 
-use super::vocal_tests::vocal_song;
 use super::*;
+use crate::test_help::vocal_song;
 use meloet_model::{ClipLevel, LevelPoint};
 
 fn pt(tick: u64, db: f64) -> LevelPoint {

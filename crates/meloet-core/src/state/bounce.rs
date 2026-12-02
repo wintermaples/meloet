@@ -374,7 +374,7 @@ impl Model {
     /// After every input: asks what is to be asked, makes the step once the song may change,
     /// and takes out of the work place what nothing uses.
     pub(super) fn bounce_follow(&mut self, effects: &mut Vec<Effect>) {
-        let free = !self.play.busy() && !self.ai_batch_open();
+        let free = !self.play.busy() && !self.batch_open();
         if let Some(b) = &mut self.bounce.now {
             match std::mem::replace(&mut b.phase, Phase::Taking) {
                 Phase::Written(temp) => {

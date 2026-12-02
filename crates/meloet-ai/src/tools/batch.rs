@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use meloet_core::ai::{
-    AiAnswer, AiAsk, AiLevels, AiMeasure, AiOutputLevels, AiOutputsMeasure, AiProposal,
-    AiProposalEnd, AiRefusal, AiRender, AiRendered, AiSong,
+    AiAnswer, AiAsk, AiLevels, AiMeasure, AiOutputLevels, AiOutputsMeasure, AiRefusal, AiRender,
+    AiRendered, AiSong, ProposalEnd, ProposalTold,
 };
 use meloet_protocol::AiPort;
 use rmcp::handler::server::tool::ToolCallContext;
@@ -349,14 +349,14 @@ impl Tools {
 }
 
 /// A proposal as `proposals` and `propose_changes` tell it.
-fn proposal_json(p: &AiProposal) -> Value {
+fn proposal_json(p: &ProposalTold) -> Value {
     let state = match (p.end, p.stale) {
         (None, false) => "waiting",
         (None, true) => "waiting_stale",
-        (Some(AiProposalEnd::Accepted), _) => "accepted",
-        (Some(AiProposalEnd::Declined), _) => "dropped_by_person",
-        (Some(AiProposalEnd::AnotherTaken), _) => "dropped_another_taken",
-        (Some(AiProposalEnd::SongChanged), _) => "dropped_song_changed",
+        (Some(ProposalEnd::Accepted), _) => "accepted",
+        (Some(ProposalEnd::Declined), _) => "dropped_by_person",
+        (Some(ProposalEnd::AnotherTaken), _) => "dropped_another_taken",
+        (Some(ProposalEnd::SongChanged), _) => "dropped_song_changed",
     };
     let parts: Vec<Value> = (p.parts.iter())
         .map(|part| match part.taken {

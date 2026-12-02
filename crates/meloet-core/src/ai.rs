@@ -696,7 +696,7 @@ pub enum AiParams {
 
 /// Where the name of a key comes from, best first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AiKeySource {
+pub enum KeyNameSource {
     /// meloet's own kit: the names of the drum piano roll's rows.
     Builtin,
     /// The name of the sample an SF2 zone plays there (SF2 has no names for keys).
@@ -711,18 +711,18 @@ pub enum AiKeySource {
 
 /// One key that has a name or a sound.
 #[derive(Debug, Clone, PartialEq)]
-pub struct AiKey {
+pub struct KeyEntry {
     pub key: u8,
     pub name: Option<String>,
     /// The id of a built-in kit's drum ("kick"), as the song's model names it.
     pub id: Option<&'static str>,
     /// Whether a note on it makes a sound; `None`: not known.
     pub sounds: Option<bool>,
-    pub source: AiKeySource,
+    pub source: KeyNameSource,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AiKeyNote {
+pub enum KeyMapNote {
     /// The sound pack of this PC does not have the instrument: it plays a sine wave.
     NotInstalled,
     /// Its samples are not in memory yet: silent until they are.
@@ -738,19 +738,19 @@ pub enum AiKeyNote {
 /// The keys of a track's sound. Whatever is not known yet is answered as well as it can be
 /// (a General MIDI guess, keys not known to sound), so every map is a whole answer.
 #[derive(Debug, Clone, PartialEq)]
-pub struct AiKeyMap {
+pub struct KeyMap {
     pub sound: InstrumentRef,
     /// A drum kit, or another sound whose keys are different sounds.
     pub kit: bool,
     /// Where the names come from, as far as one of them does.
-    pub source: AiKeySource,
+    pub source: KeyNameSource,
     /// No name is a guess.
     pub certain: bool,
     /// Keys with a name or a sound, lowest first.
-    pub keys: Vec<AiKey>,
+    pub keys: Vec<KeyEntry>,
     /// The lowest and the highest key that sound, when known.
     pub range: Option<(u8, u8)>,
-    pub notes: Vec<AiKeyNote>,
+    pub notes: Vec<KeyMapNote>,
     /// The file of an SF2 `sound`, whose zones name its keys better: read off the core thread
     /// with `crate::play::keynames::read_sf2`. Not for showing.
     pub sf2_path: Option<PathBuf>,
@@ -867,7 +867,7 @@ pub enum AiAnswer {
     Done(Box<AiDone>),
     Params(AiParams),
     /// What the keys of a track's sound are.
-    KeyNames(Box<AiKeyMap>),
+    KeyNames(Box<KeyMap>),
     State(AiState),
     Preset(PresetSaid),
     Refused(AiRefusal),
@@ -875,24 +875,24 @@ pub enum AiAnswer {
     Pointed(Option<Box<crate::ai_point::AiPointed>>),
     /// Those that ended (a few are kept), the oldest first, then those that
     /// wait.
-    Proposals(Vec<AiProposal>),
+    Proposals(Vec<ProposalTold>),
     Voice(Box<AiVoice>),
 }
 
 /// A proposal as the AI reads of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AiProposal {
+pub struct ProposalTold {
     pub id: u32,
-    pub parts: Vec<AiProposalPart>,
+    pub parts: Vec<ProposalPartTold>,
     /// `None`: it waits for the person.
-    pub end: Option<AiProposalEnd>,
+    pub end: Option<ProposalEnd>,
     /// It waits, and the song is not the one it was made from now: it cannot be taken
     /// until the song is that one again.
     pub stale: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AiProposalPart {
+pub struct ProposalPartTold {
     /// The strip and the kind in words (`track 2 "Bass": notes (+24 −0 ~0)`).
     pub what: String,
     /// Whether the person took it; `None` while it waits, and for a proposal dropped.
@@ -900,8 +900,8 @@ pub struct AiProposalPart {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AiProposalEnd {
-    /// The person took parts of it (`AiProposalPart::taken`): they are one step.
+pub enum ProposalEnd {
+    /// The person took parts of it (`ProposalPartTold::taken`): they are one step.
     Accepted,
     /// The person dropped it.
     Declined,
@@ -1104,8 +1104,6 @@ pub struct AiLevels {
     pub muted: Vec<u32>,
     pub analysis: Option<Box<AiAnalysis>>,
 }
-
-pub mod heard;
 
 /// How far the voice of a take is found ([`AiAsk::Voice`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,0 +1,152 @@
+//! A batch of steps that become one step or are taken back (`crate::play::batch`), and the
+//! inputs that wait while one is open (docs/architecture.md 24-16 A). The AI link opens and
+//! closes them (`AiAsk::Begin`, `Commit`, `Rollback`, `Propose`; `state/ai.rs`).
+
+use std::collections::VecDeque;
+
+use super::{Effect, Input, Model, PluginSaid, StateAsk};
+use crate::play::batch::BatchMark;
+
+/// A batch with no ask for this long was left open by an asker that is gone: meloet closes
+/// it and takes it back. The asks of a batch follow each other within milliseconds.
+const BATCH_IDLE_US: u64 = 2_000_000;
+
+/// How many inputs wait for an open batch at most: one more, and the batch is closed and
+/// taken back rather than an input let go.
+const HELD: usize = 256;
+
+/// The open batch (`AiAsk::Begin`).
+#[derive(Debug)]
+pub(super) struct Batch {
+    pub(super) id: u64,
+    pub(super) mark: BatchMark,
+    /// `Play::song_place` after the batch's last ask: any other place, and someone else has
+    /// changed the song or its history.
+    pub(super) place: (u32, u64),
+    /// When its last ask came, on the clock of [`Model::set_now`].
+    pub(super) asked_us: u64,
+}
+
+/// What an input does while a batch is open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Hold {
+    /// It neither changes the song or its history nor depends on one that waits.
+    Pass,
+    /// It may change the song or its history: it waits for the batch to be closed.
+    Wait,
+    /// meloet is asked to end: the batch is taken back, then it is served after what waits.
+    End,
+}
+
+fn hold_of(input: &Input) -> Hold {
+    match input {
+        Input::Command(_)
+        | Input::KeyboardButton(_)
+        | Input::KeyboardFader { .. }
+        | Input::KeyboardKnob { .. }
+        | Input::KnobLearned { .. }
+        | Input::OpenGiven(_)
+        | Input::Audio(_) => Hold::Wait,
+        Input::PluginSaid { said, .. } if !answers_only(said) => Hold::Wait,
+        Input::CloseRequested | Input::PcEnding => Hold::End,
+        _ => Hold::Pass,
+    }
+}
+
+/// What a plugin says that makes no step and stands in no order with what does: answers to
+/// asks, and values to show. The rest (its window, a parameter moved by hand, its state)
+/// can end in a step.
+fn answers_only(said: &PluginSaid) -> bool {
+    matches!(
+        said,
+        PluginSaid::Editor(_)
+            | PluginSaid::Outputs(_)
+            | PluginSaid::Param(_)
+            | PluginSaid::ParamsChanged
+            | PluginSaid::Params { .. }
+            | PluginSaid::KeyNames(_)
+            | PluginSaid::Texts { .. }
+            | PluginSaid::State {
+                ask: StateAsk::Read,
+                ..
+            }
+    )
+}
+
+#[derive(Debug, Default)]
+pub(super) struct BatchSide {
+    pub(super) open: Option<Batch>,
+    /// The inputs that wait for the open batch, in the order they came.
+    held: VecDeque<Input>,
+    /// How many inputs ever waited, and how many of them were taken to be served.
+    held_in: u64,
+    held_out: u64,
+    /// The last batch meloet closed by itself and took back.
+    pub(super) taken_back: Option<u64>,
+}
+
+impl Model {
+    pub(super) fn batch_open(&self) -> bool {
+        self.batch.open.is_some()
+    }
+
+    /// When the open batch counts as left open.
+    pub(super) fn batch_due_us(&self) -> Option<u64> {
+        (self.batch.open.as_ref()).map(|b| b.asked_us.saturating_add(BATCH_IDLE_US))
+    }
+
+    /// meloet closes the open batch by itself: what it did is taken back, where it can be.
+    fn end_batch(&mut self, effects: &mut Vec<Effect>) {
+        if let Some(left) = self.batch.open.take()
+            && self.play.rewind_batch(left.mark, left.place, effects)
+        {
+            self.batch.taken_back = Some(left.id);
+        }
+    }
+
+    /// Before every input: `input` when it is to be handled now. While a batch is open,
+    /// what may change the song or its history waits instead, so that the batch can still
+    /// become one step or be taken back; it is served in the order it came once the batch
+    /// is closed ([`Model::take_held`]). A batch left open, one that more waits for than
+    /// can, and one open when meloet is asked to end are closed and taken back here.
+    pub(super) fn hold_for_batch(
+        &mut self,
+        input: Input,
+        effects: &mut Vec<Effect>,
+    ) -> Option<Input> {
+        if self.batch_due_us().is_some_and(|at| at <= self.now_us) {
+            self.end_batch(effects);
+        }
+        let hold = hold_of(&input);
+        // What waits already goes first.
+        if hold == Hold::Pass || (self.batch.open.is_none() && self.batch.held.is_empty()) {
+            return Some(input);
+        }
+        if hold == Hold::End || self.batch.held.len() >= HELD {
+            self.end_batch(effects);
+        }
+        self.batch.held.push_back(input);
+        self.batch.held_in += 1;
+        None
+    }
+
+    /// The next input that waited for a batch, once none is open, as an [`Input::Held`] to
+    /// handle now.
+    pub fn take_held(&mut self) -> Option<Input> {
+        if self.batch.open.is_some() {
+            return None;
+        }
+        let held = self.batch.held.pop_front()?;
+        self.batch.held_out += 1;
+        Some(Input::Held(Box::new(held)))
+    }
+
+    /// How many inputs ever waited for a batch, and how many of them were taken to be
+    /// served: the input that made the first number `n` is served once the second is `n`.
+    pub fn held_counts(&self) -> (u64, u64) {
+        (self.batch.held_in, self.batch.held_out)
+    }
+}
+
+#[cfg(test)]
+mod tests;

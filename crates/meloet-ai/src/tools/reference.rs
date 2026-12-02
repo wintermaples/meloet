@@ -4,7 +4,6 @@
 
 use std::path::PathBuf;
 
-use meloet_core::ai::heard::{AiHeardError, AiHeardFile, hear_file};
 use meloet_core::ai::{AiAnalysisAsk, AiBandLayout, AiBandLevel};
 use rmcp::model::{CallToolResult, RequestMetaObject};
 use rmcp::{
@@ -17,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::analyze::{BandsArg, lufs, measure_ask};
 use super::{Tools, closing, db, done, failed, levels_value, path_ok};
+use crate::heard::{AiHeardError, AiHeardFile, hear_file};
 
 const HOW_TO_READ: &str = "share_percent is a band's part of all the energy; \
     balance_difference_db is 10·log10 of the song's share over the reference's in that band, \

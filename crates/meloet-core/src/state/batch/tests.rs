@@ -748,7 +748,7 @@ fn what_makes_no_step_does_not_wait() {
         said(PluginSaid::ParamsChanged),
         said(PluginSaid::KeyNames(None)),
         said(PluginSaid::State {
-            ask: StateAsk::Ai,
+            ask: StateAsk::Read,
             state: None,
         }),
     ] {

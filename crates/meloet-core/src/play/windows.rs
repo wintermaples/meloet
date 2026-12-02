@@ -344,7 +344,7 @@ impl Play {
                 }
             }
             StateAsk::Base
-            | StateAsk::Ai
+            | StateAsk::Read
             | StateAsk::Param { .. }
             | StateAsk::Copy(_)
             | StateAsk::Confirm { .. }

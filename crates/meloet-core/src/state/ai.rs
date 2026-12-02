@@ -11,86 +11,21 @@ use meloet_model::{
 };
 use meloet_protocol::{AiLinkView, AiPort, SoundRef, StatusMessage};
 
-use super::{Effect, Input, Model, PluginSaid, StateAsk};
+use super::batch::Batch;
+use super::{Effect, Model};
 use crate::ai::{
     AiAnswer, AiAsk, AiBusy, AiDone, AiEffect, AiInstrument, AiMeasure, AiOutcome,
     AiOutputsMeasure, AiRefusal, AiRender, AiRenderWhat, AiSong, batchable, capture_longest_s,
     screen_allowed, screen_no_step,
 };
 use crate::exporting::{ExportJob, ExportTarget, Measuring};
-use crate::play::ai::{AiMark, AiPoints, AiPut, AiWrote};
+use crate::play::ai::{AiPoints, AiPut, AiWrote};
 use crate::play::proposal::NoProposal;
 use meloet_protocol::PROPOSALS_MAX;
 use meloet_protocol::{ExportLoudness, ExportTail};
 
 /// Outcomes of asks with a ticket that are kept for the AI link to read.
 const OUTCOMES: usize = 16;
-
-/// A batch with no ask for this long was left open by an asker that is gone: meloet closes
-/// it and takes it back. The asks of a batch follow each other within milliseconds.
-const BATCH_IDLE_US: u64 = 2_000_000;
-
-/// How many inputs wait for an open batch at most: one more, and the batch is closed and
-/// taken back rather than an input let go.
-const HELD: usize = 256;
-
-/// The open batch of the AI link (`AiAsk::Begin`).
-#[derive(Debug)]
-struct Batch {
-    id: u64,
-    mark: AiMark,
-    /// `Play::ai_place` after the batch's last ask: any other place, and someone else has
-    /// changed the song or its history.
-    place: (u32, u64),
-    /// When its last ask came, on the clock of [`Model::set_now`].
-    asked_us: u64,
-}
-
-/// What an input does while a batch is open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Hold {
-    /// It neither changes the song or its history nor depends on one that waits.
-    Pass,
-    /// It may change the song or its history: it waits for the batch to be closed.
-    Wait,
-    /// meloet is asked to end: the batch is taken back, then it is served after what waits.
-    End,
-}
-
-fn hold_of(input: &Input) -> Hold {
-    match input {
-        Input::Command(_)
-        | Input::KeyboardButton(_)
-        | Input::KeyboardFader { .. }
-        | Input::KeyboardKnob { .. }
-        | Input::KnobLearned { .. }
-        | Input::OpenGiven(_)
-        | Input::Audio(_) => Hold::Wait,
-        Input::PluginSaid { said, .. } if !answers_only(said) => Hold::Wait,
-        Input::CloseRequested | Input::PcEnding => Hold::End,
-        _ => Hold::Pass,
-    }
-}
-
-/// What a plugin says that makes no step and stands in no order with what does: answers to
-/// asks, and values to show. The rest (its window, a parameter moved by hand, its state)
-/// can end in a step.
-fn answers_only(said: &PluginSaid) -> bool {
-    matches!(
-        said,
-        PluginSaid::Editor(_)
-            | PluginSaid::Outputs(_)
-            | PluginSaid::Param(_)
-            | PluginSaid::ParamsChanged
-            | PluginSaid::Params { .. }
-            | PluginSaid::KeyNames(_)
-            | PluginSaid::Texts { .. }
-            | PluginSaid::State {
-                ask: StateAsk::Ai,
-                ..
-            }
-    )
-}
 
 /// A track a measurement renders alone: its number and name in the song, and whether the
 /// song mutes it.
@@ -108,14 +43,6 @@ pub(super) struct AiSide {
     outcomes: VecDeque<(u64, AiOutcome)>,
     /// Files being brought in for the AI link: the audio side's ticket and the AI's.
     imports: Vec<(u64, u64)>,
-    batch: Option<Batch>,
-    /// The inputs that wait for the open batch, in the order they came.
-    held: VecDeque<Input>,
-    /// How many inputs ever waited, and how many of them were taken to be served.
-    held_in: u64,
-    held_out: u64,
-    /// The last batch meloet closed by itself and took back.
-    taken_back: Option<u64>,
 }
 
 impl AiSide {
@@ -220,16 +147,16 @@ impl Model {
                 Err(refused) => AiAnswer::Refused(refused),
             },
             AiAsk::Pointed => AiAnswer::Pointed(self.ai_pointed_now().map(Box::new)),
-            AiAsk::KeyNames { track } => match self.play.ai_key_names(track, &self.catalog) {
+            AiAsk::KeyNames { track } => match self.play.key_map(track, &self.catalog) {
                 Ok(map) => AiAnswer::KeyNames(Box::new(map)),
                 Err(refused) => AiAnswer::Refused(refused),
             },
-            AiAsk::PluginState { place } => match self.play.ai_plugin_state(place, effects) {
+            AiAsk::PluginState { place } => match self.play.read_plugin_state(place, effects) {
                 Ok(state) => AiAnswer::State(state),
                 Err(refused) => AiAnswer::Refused(refused),
             },
-            AiAsk::Proposals => AiAnswer::Proposals(self.play.ai_proposals()),
-            AiAsk::StatePut { ticket } => match self.play.ai_state_put_end(ticket) {
+            AiAsk::Proposals => AiAnswer::Proposals(self.play.proposals_told()),
+            AiAsk::StatePut { ticket } => match self.play.state_put_end(ticket) {
                 Ok(state) => AiAnswer::State(state),
                 Err(refused) => AiAnswer::Refused(refused),
             },
@@ -268,7 +195,7 @@ impl Model {
 
     /// States the AI link put into plugins were taken, or not.
     pub(super) fn ai_puts_ended(&mut self) {
-        for (ticket, outcome) in self.play.take_ai_puts_ended() {
+        for (ticket, outcome) in self.play.take_puts_ended() {
             self.ai.ended(ticket, outcome);
         }
     }
@@ -331,67 +258,10 @@ impl Model {
         }
     }
 
-    pub(super) fn ai_batch_open(&self) -> bool {
-        self.ai.batch.is_some()
-    }
-
-    /// When the open batch counts as left open.
-    pub(super) fn ai_batch_due_us(&self) -> Option<u64> {
-        (self.ai.batch.as_ref()).map(|b| b.asked_us.saturating_add(BATCH_IDLE_US))
-    }
-
-    /// meloet closes the open batch by itself: what it did is taken back, where it can be.
-    fn ai_end_batch(&mut self, effects: &mut Vec<Effect>) {
-        if let Some(left) = self.ai.batch.take()
-            && self.play.ai_rewind(left.mark, left.place, effects)
-        {
-            self.ai.taken_back = Some(left.id);
-        }
-    }
-
-    /// Before every input: `input` when it is to be handled now. While a batch is open,
-    /// what may change the song or its history waits instead, so that the batch can still
-    /// become one step or be taken back; it is served in the order it came once the batch
-    /// is closed ([`Model::take_held`]). A batch left open, one that more waits for than
-    /// can, and one open when meloet is asked to end are closed and taken back here.
-    pub(super) fn ai_hold(&mut self, input: Input, effects: &mut Vec<Effect>) -> Option<Input> {
-        if self.ai_batch_due_us().is_some_and(|at| at <= self.now_us) {
-            self.ai_end_batch(effects);
-        }
-        let hold = hold_of(&input);
-        // What waits already goes first.
-        if hold == Hold::Pass || (self.ai.batch.is_none() && self.ai.held.is_empty()) {
-            return Some(input);
-        }
-        if hold == Hold::End || self.ai.held.len() >= HELD {
-            self.ai_end_batch(effects);
-        }
-        self.ai.held.push_back(input);
-        self.ai.held_in += 1;
-        None
-    }
-
-    /// The next input that waited for a batch, once none is open, as an [`Input::Held`] to
-    /// handle now.
-    pub fn take_held(&mut self) -> Option<Input> {
-        if self.ai.batch.is_some() {
-            return None;
-        }
-        let held = self.ai.held.pop_front()?;
-        self.ai.held_out += 1;
-        Some(Input::Held(Box::new(held)))
-    }
-
-    /// How many inputs ever waited for a batch, and how many of them were taken to be
-    /// served: the input that made the first number `n` is served once the second is `n`.
-    pub fn held_counts(&self) -> (u64, u64) {
-        (self.ai.held_in, self.ai.held_out)
-    }
-
     /// A write, or an ask about the batch: while a batch is open, only its own asks are
     /// taken.
     fn ai_in_turn(&mut self, ask: AiAsk, effects: &mut Vec<Effect>) -> Result<AiDone, AiRefusal> {
-        let open = self.ai.batch.as_ref().map(|b| b.id);
+        let open = self.batch.open.as_ref().map(|b| b.id);
         match ask {
             AiAsk::Begin { .. } if open.is_some() => Err(AiRefusal::BatchOpen),
             AiAsk::Begin { batch } => {
@@ -402,25 +272,25 @@ impl Model {
                 if !self.song_free() {
                     return Err(AiRefusal::FilesBusy);
                 }
-                self.ai.batch = Some(Batch {
+                self.batch.open = Some(Batch {
                     id: batch,
-                    mark: self.play.ai_mark(),
-                    place: self.play.ai_place(),
+                    mark: self.play.mark_batch(),
+                    place: self.play.song_place(),
                     asked_us: self.now_us,
                 });
                 Ok(self.ai_done(None))
             }
             AiAsk::InBatch { batch, ask } => {
-                let place = self.play.ai_place();
-                if (self.ai.batch.as_ref()).is_none_or(|b| b.id != batch || b.place != place) {
+                let place = self.play.song_place();
+                if (self.batch.open.as_ref()).is_none_or(|b| b.id != batch || b.place != place) {
                     return Err(AiRefusal::BatchLost);
                 }
                 if !batchable(&ask) {
                     return Err(AiRefusal::NotInBatch);
                 }
                 let done = self.ai_write(*ask, effects);
-                if let Some(b) = &mut self.ai.batch {
-                    b.place = self.play.ai_place();
+                if let Some(b) = &mut self.batch.open {
+                    b.place = self.play.song_place();
                     b.asked_us = self.now_us;
                 }
                 match done {
@@ -430,7 +300,7 @@ impl Model {
                 }
             }
             // meloet has taken it back already.
-            AiAsk::Rollback { batch } if open.is_none() && self.ai.taken_back == Some(batch) => {
+            AiAsk::Rollback { batch } if open.is_none() && self.batch.taken_back == Some(batch) => {
                 Ok(self.ai_done(None))
             }
             AiAsk::Commit { batch } | AiAsk::Rollback { batch } | AiAsk::Propose { batch }
@@ -440,12 +310,12 @@ impl Model {
             }
             // The song the batch made is kept, and the batch taken back.
             AiAsk::Propose { .. } => {
-                let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
+                let b = self.batch.open.take().ok_or(AiRefusal::BatchLost)?;
                 if let Some(busy) = self.ai_busy() {
                     return Err(AiRefusal::Busy(busy));
                 }
                 let to = self.play.song().doc.clone();
-                if !self.play.ai_rewind(b.mark, b.place, effects) {
+                if !self.play.rewind_batch(b.mark, b.place, effects) {
                     return Err(AiRefusal::BatchLost);
                 }
                 match self.play.propose(to) {
@@ -461,8 +331,8 @@ impl Model {
                 }
             }
             AiAsk::Commit { .. } => {
-                let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
-                let merged = self.play.ai_merge(&b.mark, b.place);
+                let b = self.batch.open.take().ok_or(AiRefusal::BatchLost)?;
+                let merged = self.play.merge_batch(&b.mark, b.place);
                 let row = b.mark.undo_count() + 1;
                 let step = (merged > 0)
                     .then(|| self.play.history_rows(row, row).pop())
@@ -470,11 +340,11 @@ impl Model {
                 Ok(self.ai_done(step))
             }
             AiAsk::Rollback { .. } => {
-                let b = self.ai.batch.take().ok_or(AiRefusal::BatchLost)?;
+                let b = self.batch.open.take().ok_or(AiRefusal::BatchLost)?;
                 if let Some(busy) = self.ai_busy() {
                     return Err(AiRefusal::Busy(busy));
                 }
-                if !self.play.ai_rewind(b.mark, b.place, effects) {
+                if !self.play.rewind_batch(b.mark, b.place, effects) {
                     return Err(AiRefusal::BatchLost);
                 }
                 Ok(self.ai_done(None))
@@ -569,7 +439,7 @@ impl Model {
                 no_step = screen_no_step(&command);
                 // What the line said before is not what it says of this intent.
                 let said_before = self.notice.take();
-                let was = (self.play.changes(), self.play.ai_session());
+                let was = (self.play.changes(), self.play.session_switches());
                 match command {
                     meloet_protocol::Command::ToggleMute { track } => {
                         self.play.ai_toggle_mute(track, effects);
@@ -588,7 +458,7 @@ impl Model {
                     self.notice = said_before;
                 }
                 if self.play.undo_count() == before {
-                    if was == (self.play.changes(), self.play.ai_session()) {
+                    if was == (self.play.changes(), self.play.session_switches()) {
                         return Err(self.play.ai_why_not(&command, said));
                     }
                     // The loop switched on by its range, or the name of the marker just
@@ -686,7 +556,7 @@ impl Model {
             }
             AiAsk::SetPluginState { place, state } => {
                 let ticket = self.ai.last_ticket + 1;
-                (self.play).ai_put_plugin_state(place, state, ticket, effects)?;
+                (self.play).put_plugin_state(place, state, ticket, effects)?;
                 let taken = self.ai.ticket();
                 debug_assert_eq!(taken, ticket);
                 return Ok(AiDone {
@@ -817,7 +687,7 @@ impl Model {
     /// second engine at a time), nor while a batch is open (its asks would find meloet
     /// exporting).
     fn ai_render_free(&self) -> Result<(), AiRefusal> {
-        if self.ai.batch.is_some() {
+        if self.batch.open.is_some() {
             return Err(AiRefusal::BatchOpen);
         }
         if let Some(busy) = self.ai_busy() {
@@ -1160,9 +1030,6 @@ fn clip_doc(song: &Doc, clip: u32, effects: bool) -> Result<(Doc, TickRange), Ai
     };
     Ok((doc, span))
 }
-
-#[cfg(test)]
-mod batch_tests;
 
 #[cfg(test)]
 mod tests {

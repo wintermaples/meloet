@@ -206,16 +206,6 @@ impl AutoSet {
         }
     }
 
-    pub(crate) fn has_mix(&self) -> bool {
-        (self.lanes.iter()).any(|r| {
-            !r.held
-                && matches!(
-                    r.lane.target,
-                    AutoTarget::Volume | AutoTarget::Pan | AutoTarget::Send(_)
-                )
-        })
-    }
-
     pub(crate) fn has_level(&self) -> bool {
         (self.lanes.iter())
             .any(|r| !r.held && matches!(r.lane.target, AutoTarget::Volume | AutoTarget::Pan))

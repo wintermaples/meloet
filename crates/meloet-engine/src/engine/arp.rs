@@ -396,6 +396,12 @@ impl Engine {
         self.arp.forget();
     }
 
+    /// [`Engine::arp_at`] has nothing to do: no key is held for the arpeggio and none of its
+    /// notes sounds.
+    pub(super) fn arp_idle(&self) -> bool {
+        self.arp.sounding.is_none() && self.arp.pattern.is_empty()
+    }
+
     /// The keys play another track, or the track's instrument is gone: nothing is left of
     /// the pattern. The instrument is not told (it got `AllNotesOff`, or is no longer there).
     pub(super) fn arp_forget(&mut self) {

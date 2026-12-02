@@ -153,6 +153,12 @@ pub trait Instrument: Send {
     /// while the engine goes through its tracks. No `event` comes between this and the
     /// `render` it announces; a `render` may also come unannounced.
     fn ask(&mut self, _frames: usize) {}
+    /// Whether the instrument renders somewhere else and is to be asked before the engine
+    /// goes through its tracks ([`Instrument::ask`]): a plugin in another process, a synth
+    /// outside meloet. Read on the audio thread.
+    fn asks_ahead(&self) -> bool {
+        false
+    }
     // round 14 X2
     /// [`Instrument::ask`] with the time (CLOCK_MONOTONIC µs) at which an instrument whose
     /// sound is made outside meloet is to be told the events that came before it, so that

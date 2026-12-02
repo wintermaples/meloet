@@ -444,13 +444,13 @@ fn run(
 /// the slots that hear one of them are to have them (「何の音で下げるか」, round 13 P2).
 #[derive(Clone, Copy)]
 pub(crate) struct Keys<'a> {
-    /// Left and right of each track, from the head of the stretch.
+    /// Left and right of each track, over the piece.
     pub bufs: &'a [[Box<[f32]>; 2]],
-    /// The tracks whose sound is in `bufs` for this stretch.
+    /// The tracks whose sound in `bufs` the slots of this strip hear now.
     pub written: TrackSet,
-    /// What a slot hears of a track that has given nothing in this stretch.
+    /// What a slot hears of any other track.
     pub silence: &'a [f32],
-    /// Where the sound of the `Io` begins in the stretch.
+    /// Where the sound of the `Io` begins in the piece.
     pub from: usize,
 }
 

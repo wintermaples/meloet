@@ -151,6 +151,8 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
 
     // Where the listener was when each key was sent, by keyboard.
     let mut heard: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+    // How long each send took, in ms: the key was in meloet's queue when it returned.
+    let mut took_ms: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
     let beat_s = 60.0 / BPM;
     for i in 0..beats {
         let beat = f64::from(FIRST_BEAT + i) * Q;
@@ -169,7 +171,9 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
                 note: NOTES[k],
                 velocity: 1,
             };
-            sent[k] = keys[k].send(event).expect("send the key");
+            let (before, after) = keys[k].send_timed(event).expect("send the key");
+            sent[k] = before;
+            took_ms[k].push((after - before) as f64 / 1000.0);
         }
         std::thread::sleep(Duration::from_secs_f64(beat_s * 0.4));
         for k in 0..2 {
@@ -205,6 +209,7 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
     assert_eq!(state.song.undo_count, steps + 1, "one pass is one step");
     let ticks_per_ms = map.tick_at(1.0005) - map.tick_at(0.9995);
     let mut landed: [Vec<u64>; 2] = [Vec::new(), Vec::new()];
+    let mut receiver_late_ms: Vec<f64> = Vec::new();
     for k in 0..2 {
         let notes = notes_of(&core, &state, tracks[k]);
         assert!(
@@ -221,6 +226,7 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
         for (i, ((_, tick), heard)) in notes.iter().zip(&heard[k]).enumerate() {
             // Half a tick from the rounding to whole ticks, plus one millisecond.
             let off = *tick as f64 - heard;
+            receiver_late_ms.push(off / ticks_per_ms - took_ms[k][i]);
             assert!(
                 off.abs() < 0.5 + ticks_per_ms,
                 "track {}: the key of beat {i} is {off} ticks off",
@@ -229,6 +235,11 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
         }
         landed[k] = notes.into_iter().map(|n| n.1).collect();
     }
+    eprintln!(
+        "two keyboards, {beats} beats: stamped by the receiver more than 0.5 ms after the send returned: {} keys; the latest {:.3} ms",
+        receiver_late_ms.iter().filter(|l| **l > 0.5).count(),
+        receiver_late_ms.iter().copied().fold(f64::MIN, f64::max)
+    );
     // Two keys a known time apart are that far apart in the song, on two tracks.
     let mut worst = 0.0f64;
     for i in 0..beats as usize {

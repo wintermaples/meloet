@@ -289,6 +289,7 @@ fn judged(keys: &[(f64, [f64; 2], f64)]) -> Outcome {
                 planned_at_send: beat as f64,
                 target_us: 0.0,
                 send_late_us: 0.0,
+                send_took_us: 0.0,
                 heard_around_send: around.map(at),
                 heard_later: at(later).0,
                 recorded_tick: Some(recorded as u64),

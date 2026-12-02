@@ -10,9 +10,8 @@
 name = "leaf"
 alone = true
 modules = [
-    "ai_point", "convert", "hub", "language", "layout", "macros", "midi", "patterns",
-    "pcm", "peaks", "plugins", "recent", "render_threads", "shortcuts", "tooloud",
-    "updates",
+    "ai_point", "convert", "hub", "language", "layout", "macros", "midi", "patterns", "pcm",
+    "peaks", "plugins", "recent", "render_threads", "shortcuts", "tooloud", "updates",
 ]
 
 # Data, files and the threads that read and write them: each module holds its types and its
@@ -20,10 +19,10 @@ modules = [
 [[layers]]
 name = "library"
 modules = [
-    "added", "ai", "aihelp", "audiofiles", "catalog", "earcopy", "instruments",
-    "level", "made", "maker", "materials", "measure", "onsets", "plugin_favorites", "presets",
-    "readahead", "reference", "samplerstore", "settings", "settings_file",
-    "sf2store", "sfzstore", "sounds", "templates", "vocalrec", "voice",
+    "added", "ai", "aihelp", "audiofiles", "catalog", "earcopy", "instruments", "level", "made",
+    "maker", "materials", "measure", "onsets", "plugin_favorites", "presets", "readahead",
+    "reference", "samplerstore", "settings", "settings_file", "sf2store", "sfzstore", "sounds",
+    "templates", "vocalrec", "voice",
 ]
 
 # The pure rules: `Model` (state) and the song side of it, `Play`.

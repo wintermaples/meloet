@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks make_song.py against the rules songfile.rs reads by. usage: python3 -I tools/measure/test_make_song.py"""
+"""Checks make_song.py against the rules crates/meloet-songfile/src/lib.rs reads by. usage: python3 -I tools/measure/test_make_song.py"""
 import importlib.util, os, sys
 
 here = os.path.dirname(os.path.abspath(__file__))

@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn the_edges_are_those_of_the_octave_bands() {
         // Base 10: an octave is 10^(3/10); the edges lie half an octave above 125, 500 and
-        // 2000 Hz (nominal), as `meloet_core::export::analysis::bands` cuts them.
+        // 2000 Hz (nominal), as `meloet_analysis::hearing::bands` cuts them.
         let g = 10f64.powf(0.3);
         for (edge, x) in CLASH_EDGES_HZ.iter().zip([-3, -1, 1]) {
             let mid = 1000.0 * g.powi(x);

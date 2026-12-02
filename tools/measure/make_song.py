@@ -52,7 +52,7 @@ from its start, with values (the place of the knob, 0..1) from --seed. --lane-re
 lanes rest (spec 3, 17-A). --lane-tracks: only the tracks of these places (from 1, in the
 order of the tracks) get the lanes.
 
-The shape is crates/meloet-core/src/songfile.rs, version 6 (a tempo is quarter notes a minute
+The shape is crates/meloet-songfile/src/lib.rs, version 6 (a tempo is quarter notes a minute
 whatever the meter). Without --tracks the track has the sine and the mixer is left out (read
 as a new song's). The clip starts at the song's start
 and is --bars bars of 4/4 long. Notes are spread over the clip in start order, keys 48..84,
@@ -64,7 +64,7 @@ import argparse, hashlib, json, os, random, sys
 TICKS_PER_QUARTER = 1920
 TICKS_PER_BAR = 4 * TICKS_PER_QUARTER
 TRACK, CLIP, TAKE = 1, 2, 3
-# crates/meloet-core/src/songfile.rs, VERSION.
+# crates/meloet-songfile/src/lib.rs, VERSION.
 VERSION = 6
 NO_TIMELINE = {"headRamp": False, "tempoPoints": [], "meterChanges": [], "markers": [], "loop": None}
 LENGTHS = [TICKS_PER_QUARTER // 4, TICKS_PER_QUARTER // 2, TICKS_PER_QUARTER, 2 * TICKS_PER_QUARTER]
@@ -322,7 +322,7 @@ def lane_tracks(text):
 
 
 def with_lanes(made, words, count, resting, seed, only=None):
-    """The automation lanes (crates/meloet-core/src/songfile.rs, `LaneFile`). An insert a lane
+    """The automation lanes (crates/meloet-songfile/src/lib.rs, `LaneFile`). An insert a lane
     names gets an id of its own, from `nextId`."""
     doc = made["song"]
     for i, track in enumerate(doc["tracks"]):

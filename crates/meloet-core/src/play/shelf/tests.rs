@@ -24,7 +24,8 @@ fn rig() -> (Model, FakeEngine) {
     (m, engine)
 }
 
-fn go(m: &mut Model, engine: &mut FakeEngine, command: Command) {
+fn go(m: &mut Model, engine: &mut FakeEngine, command: impl Into<Command>) {
+    let command: Command = command.into();
     let ctx = format!("{command:?}");
     engine.take(&cmd(m, command));
     engine.check(m, &ctx);

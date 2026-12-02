@@ -20,8 +20,8 @@ fn asks(effects: Vec<Effect>) -> Vec<ExportAsk> {
         .collect()
 }
 
-fn cmd(m: &mut Model, command: Command) -> Vec<ExportAsk> {
-    asks(m.handle(Input::Command(command)))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<ExportAsk> {
+    asks(m.handle(Input::Command(command.into())))
 }
 
 fn set(m: &mut Model, change: ExportChange) -> Vec<ExportAsk> {

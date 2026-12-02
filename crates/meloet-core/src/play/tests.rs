@@ -101,8 +101,8 @@ pub(crate) fn ready() -> Model {
     m
 }
 
-pub(crate) fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+pub(crate) fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn seats<const N: usize>(seats: [usize; N]) -> TrackSet {

@@ -23,8 +23,8 @@ use crate::state::{Effect, Input, Model};
 const BAR: u64 = 7_680;
 const SECOND: u64 = 1_000_000;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn asks(effects: &[Effect]) -> Vec<&ExportAsk> {

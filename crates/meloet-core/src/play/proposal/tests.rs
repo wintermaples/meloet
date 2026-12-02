@@ -74,8 +74,8 @@ impl Rig {
         effects
     }
 
-    fn cmd(&mut self, command: Command) -> Vec<Effect> {
-        self.go(Input::Command(command))
+    fn cmd(&mut self, command: impl Into<Command>) -> Vec<Effect> {
+        self.go(Input::Command(command.into()))
     }
 
     fn ask(&mut self, ask: AiAsk) -> AiAnswer {

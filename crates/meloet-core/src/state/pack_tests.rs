@@ -52,8 +52,8 @@ fn first_start(settings: Settings) -> Model {
     m
 }
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn saved(effects: &[Effect]) -> Option<bool> {

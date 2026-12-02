@@ -44,7 +44,7 @@ fn undo_count(m: &Model) -> u32 {
 }
 
 /// A button does what its command does, on a model in the same state.
-fn same_as_command(setup: fn(&mut Model), button: Button, command: Command) {
+fn same_as_command(setup: fn(&mut Model), button: Button, command: impl Into<Command>) {
     let (a, b) = (&mut ready(), &mut ready());
     setup(a);
     setup(b);

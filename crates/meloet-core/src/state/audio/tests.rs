@@ -14,8 +14,8 @@ use crate::state::Input;
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 const BAR: u64 = 4 * Q;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn status(m: &Model) -> Option<StatusMessage> {

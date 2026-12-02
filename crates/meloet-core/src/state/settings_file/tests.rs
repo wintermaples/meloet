@@ -10,8 +10,8 @@ use crate::settings::Settings;
 use crate::settings_file::tests::{kept_favorites, kept_presets, mine};
 use crate::settings_file::{SettingsFile, from_text, to_text};
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn status(m: &Model) -> Option<StatusMessage> {

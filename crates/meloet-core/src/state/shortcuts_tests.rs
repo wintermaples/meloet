@@ -4,8 +4,8 @@ use meloet_protocol::Shortcut;
 
 use super::*;
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn set(id: &str, key: Option<&str>) -> Command {

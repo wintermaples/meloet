@@ -6024,6 +6024,8 @@ mod tests_click_scales_tools;
 #[cfg(test)]
 mod tests_clip_edits;
 #[cfg(test)]
+mod tests_command_wire;
+#[cfg(test)]
 mod tests_dialog_questions;
 #[cfg(test)]
 mod tests_drum_patterns;

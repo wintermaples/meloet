@@ -129,12 +129,12 @@ impl Model {
         self.export.view(&self.export_scene())
     }
 
-    pub(super) fn export_command(&mut self, command: &Command, effects: &mut Vec<Effect>) {
-        if let (Command::ShowExported, Some(path)) = (command, self.export.exported()) {
+    pub(super) fn export_command(&mut self, command: Command, effects: &mut Vec<Effect>) {
+        if let (Command::ShowExported, Some(path)) = (&command, self.export.exported()) {
             effects.push(Effect::ShowFile(path.to_path_buf()));
             return;
         }
-        if let (Command::PlayExported, Some(path)) = (command, self.export.played()) {
+        if let (Command::PlayExported, Some(path)) = (&command, self.export.played()) {
             effects.push(Effect::OpenFile(path.to_path_buf()));
             return;
         }
@@ -151,11 +151,11 @@ impl Model {
             self.notice = Some(meloet_protocol::StatusMessage::ExportWaitsForBounce);
             return;
         }
-        self.plan_pack(Some(command));
+        self.plan_pack(Some(&command));
         let mut export = std::mem::take(&mut self.export);
         let mut asks = Vec::new();
         let artist = export.artist().to_owned();
-        export.command(command, &self.export_scene(), &mut asks);
+        export.command(&command, &self.export_scene(), &mut asks);
         self.export = export;
         effects.extend(asks.into_iter().map(Effect::Export));
         // 「作者」 is kept with the PC's settings.

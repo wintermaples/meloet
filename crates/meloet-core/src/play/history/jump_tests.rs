@@ -108,8 +108,8 @@ impl World {
         effects
     }
 
-    fn cmd(&mut self, command: Command, ctx: &str) -> Vec<Effect> {
-        self.go(Input::Command(command), ctx)
+    fn cmd(&mut self, command: impl Into<Command>, ctx: &str) -> Vec<Effect> {
+        self.go(Input::Command(command.into()), ctx)
     }
 
     /// Every load is answered and every answer of a plugin has come.
@@ -776,7 +776,7 @@ fn undo_redo_and_a_jump_say_what_the_rows_say() {
     assert_eq!(m.view().history.current, 3);
 }
 
-fn m_after(m: &mut Model, command: Command) -> &Model {
+fn m_after(m: &mut Model, command: impl Into<Command>) -> &Model {
     cmd(m, command);
     m
 }

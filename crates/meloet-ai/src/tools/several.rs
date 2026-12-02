@@ -37,17 +37,24 @@ impl Drop for Begun {
 
 impl Tools {
     /// A screen's intent as one step; "no change" is the success it is elsewhere.
-    pub(super) async fn ask_screen(&self, command: Command) -> Result<AiDone, CallToolResult> {
-        self.ask(AiAsk::Screen(command)).await
+    pub(super) async fn ask_screen(
+        &self,
+        command: impl Into<Command>,
+    ) -> Result<AiDone, CallToolResult> {
+        self.ask(AiAsk::Screen(command.into())).await
     }
 
     /// A toggle of the screen's for the state `on`, as `screen_when`.
     pub(super) async fn ask_screen_when(
         &self,
-        command: Command,
+        command: impl Into<Command>,
         on: bool,
     ) -> Result<AiDone, CallToolResult> {
-        self.ask(AiAsk::ScreenWhen { command, on }).await
+        self.ask(AiAsk::ScreenWhen {
+            command: command.into(),
+            on,
+        })
+        .await
     }
 
     /// `asks` as ONE step, in order: all of them, or none when one is refused (then the

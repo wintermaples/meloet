@@ -23,8 +23,8 @@ fn done(m: &mut Model, ask: AiAsk) -> AiDone {
     }
 }
 
-fn cmd(m: &mut Model, command: Command) -> Vec<Effect> {
-    m.handle(Input::Command(command))
+fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
+    m.handle(Input::Command(command.into()))
 }
 
 fn note(start: u64, key: u8) -> Note {

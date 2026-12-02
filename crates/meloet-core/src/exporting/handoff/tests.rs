@@ -1,8 +1,8 @@
 use meloet_model::{Meter, Tempo, TempoMap, edit, lyrics, timeline};
+use meloet_smf::smf;
 
 use super::*;
 use crate::export::fixture::{BAR, song};
-use crate::midi::smf;
 
 fn ask(doc: &Doc, language: Language) -> Ask<'_> {
     Ask {

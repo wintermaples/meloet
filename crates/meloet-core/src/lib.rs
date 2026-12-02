@@ -28,7 +28,6 @@ pub mod maker;
 pub mod materials;
 #[cfg(feature = "dev-hooks")]
 pub mod measure;
-pub mod midi;
 pub mod onsets;
 mod patterns;
 pub mod pcm;

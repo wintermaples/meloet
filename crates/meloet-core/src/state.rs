@@ -417,7 +417,7 @@ pub enum Input {
     MidiRead {
         name: String,
         origin: u64,
-        file: Option<Box<crate::midi::smf::Smf>>,
+        file: Option<Box<meloet_smf::smf::Smf>>,
     },
     /// From the telemetry thread: the insert compared under `serial` makes the sound this many
     /// dB louder (`meloet_analysis::live::Readings::compare`).
@@ -908,7 +908,7 @@ pub enum Effect {
     ReadSettingsFile(PathBuf),
     /// The PC's open window for a MIDI file. Answer with [`Input::MidiPicked`].
     PickMidi,
-    /// Read the MIDI file at `path` (`midi::import::read_path`), to go in at `origin`.
+    /// Read the MIDI file at `path` (`meloet_smf::import::read_path`), to go in at `origin`.
     /// Answer with [`Input::MidiRead`].
     ReadMidi {
         path: PathBuf,
@@ -1613,9 +1613,9 @@ impl Model {
                     .count() as u32;
                 let first_midi = paths
                     .iter()
-                    .find(|p| crate::midi::import::looks_like_midi(p));
+                    .find(|p| meloet_smf::import::looks_like_midi(p));
                 let midi = (paths.iter())
-                    .filter(|p| crate::midi::import::looks_like_midi(p))
+                    .filter(|p| meloet_smf::import::looks_like_midi(p))
                     .count() as u32;
                 let first = first_audio.or(first_midi).or(paths.first());
                 // Several MIDI files at once go nowhere (user).
@@ -1624,7 +1624,7 @@ impl Model {
                     .filter(|p| meloet_sounds::sfzstore::looks_like_sfz(p))
                     .count() as u32;
                 self.file_drop = first.map(|path| FileDropView {
-                    name: crate::midi::import::file_name(path),
+                    name: meloet_smf::import::file_name(path),
                     addable: sf2 + audio + midi_in + sfz > 0,
                     files: paths.len() as u32,
                     sf2,
@@ -1657,7 +1657,7 @@ impl Model {
                     let (audio, paths): (Vec<PathBuf>, Vec<PathBuf>) =
                         (paths.into_iter()).partition(|p| audiofiles::looks_like_audio(p));
                     let (mut midi, paths): (Vec<PathBuf>, Vec<PathBuf>) =
-                        (paths.into_iter()).partition(|p| crate::midi::import::looks_like_midi(p));
+                        (paths.into_iter()).partition(|p| meloet_smf::import::looks_like_midi(p));
                     if midi.len() > 1 {
                         midi.clear();
                     }

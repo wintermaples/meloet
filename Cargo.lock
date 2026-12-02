@@ -2352,6 +2352,7 @@ dependencies = [
  "meloet-os",
  "meloet-plugin",
  "meloet-protocol",
+ "meloet-smf",
  "meloet-songfile",
  "rmcp",
  "schemars 1.2.3",
@@ -2409,6 +2410,7 @@ dependencies = [
  "meloet-os",
  "meloet-plugin",
  "meloet-protocol",
+ "meloet-smf",
  "meloet-songfile",
  "meloet-sound",
  "meloet-sounds",
@@ -2509,6 +2511,14 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "meloet-smf"
+version = "0.7.0"
+dependencies = [
+ "meloet-model",
+ "meloet-os",
 ]
 
 [[package]]

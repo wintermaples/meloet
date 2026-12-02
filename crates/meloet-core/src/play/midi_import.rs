@@ -1,12 +1,12 @@
 //! A MIDI file brought in from the screen, as one step (docs/architecture.md
-//! 27-5). The edit itself is [`crate::midi::import::import_edit`].
+//! 27-5). The edit itself is [`meloet_smf::import::import_edit`].
 
 use meloet_model::TempoMap;
 use meloet_protocol::StatusMessage;
+use meloet_smf::import::{self, ImportRefused};
+use meloet_smf::smf::Smf;
 
 use super::{ClipPick, MAX_TRACKS, Play};
-use crate::midi::import::{self, ImportRefused};
-use crate::midi::smf::Smf;
 use crate::state::Effect;
 
 /// The file's start and the song's where the file goes, when they differ (the question of

@@ -652,7 +652,7 @@ pub struct AiSong {
     /// said them; a track whose plugin is not loaded (yet) is not here.
     pub instrument_sets: Vec<(TrackId, Arc<[OutputSet]>)>,
     /// The tracks whose instrument plugin is loaded and names its keys: kits, as the screen
-    /// shows them (`midi::midi_file` writes them on channel 10).
+    /// shows them (`meloet_smf::midi_file` writes them on channel 10).
     pub plugin_kits: Vec<TrackId>,
 }
 

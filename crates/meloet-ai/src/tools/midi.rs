@@ -6,10 +6,10 @@ use std::io::Write;
 use std::path::Path;
 
 use meloet_core::ai::{AiAsk, AiNote, AiPlace, AiRefusal, AiSong};
-use meloet_core::midi::import::{self, read_path as read_file};
-use meloet_core::midi::smf::{self, OutFile, Smf, SmfNote, SmfTrack};
-use meloet_core::midi::{self, midi_file};
 use meloet_model::{ClipId, TICKS_PER_QUARTER, TempoMap};
+use meloet_smf::import::{self, read_path as read_file};
+use meloet_smf::midi_file;
+use meloet_smf::smf::{self, OutFile, Smf, SmfNote, SmfTrack};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -184,7 +184,7 @@ fn write_file(path: &Path, bytes: &[u8], overwrite: bool) -> std::io::Result<()>
         let mut file = (std::fs::OpenOptions::new().write(true).create_new(true)).open(path)?;
         return file.write_all(bytes);
     }
-    midi::write_beside(path, bytes)
+    meloet_smf::write_beside(path, bytes)
 }
 
 /// What export_midi writes, made from the song as it was read.
@@ -549,6 +549,6 @@ mod tests {
             .collect();
         assert_eq!(channels, [10, 1]);
         let written: Vec<_> = (export.file.tracks.iter()).map(|t| t.channel).collect();
-        assert_eq!(written, [midi::DRUM_CHANNEL, 0]);
+        assert_eq!(written, [meloet_smf::DRUM_CHANNEL, 0]);
     }
 }

@@ -4055,12 +4055,12 @@ impl Worker {
                         }
                     }
                     Effect::ReadMidi { path, origin } => {
-                        let read = crate::midi::import::read_path(&path);
+                        let read = meloet_smf::import::read_path(&path);
                         if let Err(why) = &read {
                             eprintln!("meloet: {why}");
                         }
                         inputs.push_back(Input::MidiRead {
-                            name: crate::midi::import::file_name(&path),
+                            name: meloet_smf::import::file_name(&path),
                             origin,
                             file: read.ok().map(Box::new),
                         });

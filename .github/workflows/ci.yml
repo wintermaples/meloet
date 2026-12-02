@@ -70,5 +70,9 @@ jobs:
         working-directory: ui
         run: npm ci
 
+      # The UI build lists the crates with `cargo metadata --offline`, so all of them must be here first.
+      - name: cargo fetch
+        run: cargo fetch --locked
+
       - name: scripts/check-all.sh
         run: scripts/check-all.sh

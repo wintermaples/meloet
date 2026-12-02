@@ -16,7 +16,7 @@ use meloet_ai::{AiLink, CoreLink};
 use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
 use meloet_model::PluginPlace;
-use meloet_protocol::{AiPort, Command};
+use meloet_protocol::{AiCommand, AiPort, Command, SongCommand};
 use serde_json::{Value, json};
 
 const SINE: &str = "lv2:urn:meloet:fake:sine";
@@ -45,7 +45,7 @@ fn running_with_plugins(name: &str, places: Vec<PathBuf>, env: bool) -> Running 
     let core = Arc::new(Core::start(core_options));
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
-    core.send(Command::SetAiLink { on: true });
+    core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("the socket", || socket.exists());
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }
@@ -175,7 +175,7 @@ fn a_plugins_state_is_read_put_back_undone_saved_and_a_broken_one_changes_nothin
         ok(&mut c, "get_plugin_state", at.clone())["sha256"],
         moved["sha256"]
     );
-    r.core.send(Command::Redo);
+    r.core.send(Command::Song(SongCommand::Redo));
     wait_for("the redo", || steps(&r) == steps0 + 2);
     let again = patiently("the plugin to have it again", || {
         let now = ok(&mut c, "get_plugin_state", at.clone());
@@ -380,7 +380,7 @@ fn real_plugins_take_their_state_back() {
             patiently("undo", || {
                 (near(value_of(&mut c), moved) && sha_of(&mut c) == moved_sha).then_some(())
             });
-            r.core.send(Command::Redo);
+            r.core.send(Command::Song(SongCommand::Redo));
             patiently("redo", || {
                 (near(value_of(&mut c), was) && sha_of(&mut c) == sha(&first)).then_some(())
             });

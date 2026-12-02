@@ -3,7 +3,7 @@ import type { SongDialogKind } from "./SongDialogKind";
 
 export type SongDialogView = { 
 /**
- * New for every dialog put up; `Command::AnswerSongDialog` names it.
+ * New for every dialog put up; `SongCommand::AnswerSongDialog` names it.
  */
 id: number, kind: SongDialogKind, 
 /**

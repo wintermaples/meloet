@@ -1120,11 +1120,20 @@ fn command_json_shape() {
     assert_eq!(c, Command::SettingsSelectOutput { output: "x".into() });
 
     for (command, json) in [
-        (Command::PlayStop, json!({"type": "playStop"})),
-        (Command::Record, json!({"type": "record"})),
-        (Command::GoToStart, json!({"type": "goToStart"})),
         (
-            Command::Locate { tick: 4 * BAR },
+            Command::Transport(TransportCommand::PlayStop),
+            json!({"type": "playStop"}),
+        ),
+        (
+            Command::Transport(TransportCommand::Record),
+            json!({"type": "record"}),
+        ),
+        (
+            Command::Transport(TransportCommand::GoToStart),
+            json!({"type": "goToStart"}),
+        ),
+        (
+            Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
             json!({"type": "locate", "tick": 4 * BAR}),
         ),
         (
@@ -1136,35 +1145,41 @@ fn command_json_shape() {
             json!({"type": "setMeter", "num": 6, "den": 8}),
         ),
         (
-            Command::SetCountIn { bars: 2 },
+            Command::Transport(TransportCommand::SetCountIn { bars: 2 }),
             json!({"type": "setCountIn", "bars": 2}),
         ),
-        (Command::ToggleMetronome, json!({"type": "toggleMetronome"})),
-        (Command::ToggleLoop, json!({"type": "toggleLoop"})),
         (
-            Command::SetLoop {
+            Command::Transport(TransportCommand::ToggleMetronome),
+            json!({"type": "toggleMetronome"}),
+        ),
+        (
+            Command::Transport(TransportCommand::ToggleLoop),
+            json!({"type": "toggleLoop"}),
+        ),
+        (
+            Command::Transport(TransportCommand::SetLoop {
                 from_bar: 5,
                 to_bar: 9,
-            },
+            }),
             json!({"type": "setLoop", "fromBar": 5, "toBar": 9}),
         ),
         (
-            Command::DeleteTrack { track: 3 },
+            Command::Tracks(TracksCommand::DeleteTrack { track: 3 }),
             json!({"type": "deleteTrack", "track": 3}),
         ),
         (
-            Command::RenameTrack {
+            Command::Tracks(TracksCommand::RenameTrack {
                 track: 3,
                 name: "うら".into(),
-            },
+            }),
             json!({"type": "renameTrack", "track": 3, "name": "うら"}),
         ),
         (
-            Command::MoveTrack { track: 3, to: 0 },
+            Command::Tracks(TracksCommand::MoveTrack { track: 3, to: 0 }),
             json!({"type": "moveTrack", "track": 3, "to": 0}),
         ),
         (
-            Command::SetTrackColor { track: 3, color: 5 },
+            Command::Tracks(TracksCommand::SetTrackColor { track: 3, color: 5 }),
             json!({"type": "setTrackColor", "track": 3, "color": 5}),
         ),
         (
@@ -1221,30 +1236,39 @@ fn command_json_shape() {
             Command::DeleteTake { clip: 4 },
             json!({"type": "deleteTake", "clip": 4}),
         ),
-        (Command::Undo, json!({"type": "undo"})),
-        (Command::Redo, json!({"type": "redo"})),
-        (Command::NewSong, json!({"type": "newSong"})),
-        (Command::OpenSong, json!({"type": "openSong"})),
-        (Command::SaveSong, json!({"type": "saveSong"})),
+        (Command::Song(SongCommand::Undo), json!({"type": "undo"})),
+        (Command::Song(SongCommand::Redo), json!({"type": "redo"})),
         (
-            Command::AnswerSongDialog {
+            Command::Song(SongCommand::NewSong),
+            json!({"type": "newSong"}),
+        ),
+        (
+            Command::Song(SongCommand::OpenSong),
+            json!({"type": "openSong"}),
+        ),
+        (
+            Command::Song(SongCommand::SaveSong),
+            json!({"type": "saveSong"}),
+        ),
+        (
+            Command::Song(SongCommand::AnswerSongDialog {
                 dialog: 3,
                 answer: SongAnswer::DontSave,
-            },
+            }),
             json!({"type": "answerSongDialog", "dialog": 3, "answer": "dontSave"}),
         ),
         (
-            Command::AnswerSongDialog {
+            Command::Song(SongCommand::AnswerSongDialog {
                 dialog: 4,
                 answer: SongAnswer::ChooseLocation,
-            },
+            }),
             json!({"type": "answerSongDialog", "dialog": 4, "answer": "chooseLocation"}),
         ),
         (
-            Command::AnswerSongDialog {
+            Command::Song(SongCommand::AnswerSongDialog {
                 dialog: 5,
                 answer: SongAnswer::OpenPrevious,
-            },
+            }),
             json!({"type": "answerSongDialog", "dialog": 5, "answer": "openPrevious"}),
         ),
         (
@@ -1500,10 +1524,10 @@ fn piano_roll_command_json_shape() {
         ),
         (Command::SelectAllClips, json!({"type": "selectAllClips"})),
         (
-            Command::SelectTrack {
+            Command::Tracks(TracksCommand::SelectTrack {
                 track: 2,
                 from_arm: true,
-            },
+            }),
             json!({"type": "selectTrack", "track": 2, "fromArm": true}),
         ),
         (
@@ -1540,10 +1564,10 @@ fn piano_roll_command_json_shape() {
                    "range": "−8192〜+8191"}),
         ),
         (
-            Command::SetVelocityFixed {
+            Command::Keys(KeysCommand::SetVelocityFixed {
                 on: true,
                 value: 90,
-            },
+            }),
             json!({"type": "setVelocityFixed", "on": true, "value": 90}),
         ),
         (
@@ -1563,8 +1587,11 @@ fn piano_roll_command_json_shape() {
             json!({"type": "clampValue", "field": "playPosition", "value": "9. 4. 479",
                    "range": "1. 1. 000〜999. 4. 479"}),
         ),
-        (Command::SaveSongAs, json!({"type": "saveSongAs"})),
-        (Command::Quit, json!({"type": "quit"})),
+        (
+            Command::Song(SongCommand::SaveSongAs),
+            json!({"type": "saveSongAs"}),
+        ),
+        (Command::Song(SongCommand::Quit), json!({"type": "quit"})),
         (
             Command::TrimClip {
                 clip: 3,
@@ -2252,11 +2279,11 @@ fn recovery_json_shape() {
     }
     for (command, json) in [
         (
-            Command::DiscardRecovered,
+            Command::Song(SongCommand::DiscardRecovered),
             json!({"type": "discardRecovered"}),
         ),
         (
-            Command::ShowRecoveryFile,
+            Command::Song(SongCommand::ShowRecoveryFile),
             json!({"type": "showRecoveryFile"}),
         ),
     ] {
@@ -2342,17 +2369,17 @@ fn added_things_json_shape() {
         (Command::AddSf2, json!({"type": "addSf2"})),
         (Command::CancelFileDrop, json!({"type": "cancelFileDrop"})),
         (
-            Command::RemoveMissing {
+            Command::Tracks(TracksCommand::RemoveMissing {
                 missing: MissingRef::Sf2 {
                     file: "Old Keys.sf2".into(),
                 },
-            },
+            }),
             json!({"type": "removeMissing", "missing": {"kind": "sf2", "file": "Old Keys.sf2"}}),
         ),
         (
-            Command::RemoveMissing {
+            Command::Tracks(TracksCommand::RemoveMissing {
                 missing: MissingRef::Plugin { key: MVERB.into() },
-            },
+            }),
             json!({"type": "removeMissing", "missing": {"kind": "plugin", "key": MVERB}}),
         ),
     ] {
@@ -4052,10 +4079,10 @@ fn automation_and_history_command_json_shape() {
                    "target": {"kind": "send", "bus": "a"}}),
         ),
         (
-            Command::HistoryJump {
+            Command::Song(SongCommand::HistoryJump {
                 index: 11,
                 step: 14,
-            },
+            }),
             json!({"type": "historyJump", "index": 11, "step": 14}),
         ),
     ];

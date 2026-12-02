@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use meloet_protocol::{
     Command, EXPORT_WAVE_BARS, ExportChange, ExportCheck, ExportCommand, ExportFailure,
     ExportFormat, ExportLoudness, ExportRange, ExportRunView, ExportSolo, ExportTail, ExportView,
-    MixerCommand, RecordFormat, StatusMessage, TickSpan, TrackRef,
+    MixerCommand, RecordFormat, StatusMessage, TickSpan, TrackRef, TracksCommand, TransportCommand,
 };
 
 use super::{ExportAsk, ExportDirs, ExportJob, ExportNews, ExportTarget};
@@ -283,10 +283,12 @@ fn only_what_changes_the_audio_starts_the_check_anew() {
 #[test]
 fn the_loop_is_a_range_once_the_song_has_one() {
     let mut m = song();
-    m.handle(Input::Command(Command::SetLoop {
-        from_bar: 2,
-        to_bar: 3,
-    }));
+    m.handle(Input::Command(Command::Transport(
+        TransportCommand::SetLoop {
+            from_bar: 2,
+            to_bar: 3,
+        },
+    )));
     let looped = m.view().song.loop_range.unwrap();
     cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     assert_eq!(export(&m).dialog.unwrap().loop_range, Some(looped));
@@ -496,7 +498,9 @@ fn an_export_runs_in_the_status_line_and_ends() {
     assert_eq!(effects, [Effect::OpenFile(path.clone())]);
     assert_eq!(export(&m), done);
     // The next thing the person does puts the line away.
-    m.handle(Input::Command(Command::ToggleMetronome));
+    m.handle(Input::Command(Command::Transport(
+        TransportCommand::ToggleMetronome,
+    )));
     assert_eq!(export(&m), ExportView::default());
     assert!(
         m.handle(Input::Command(Command::Export(ExportCommand::ShowExported)))
@@ -640,8 +644,8 @@ fn an_empty_song_has_nothing_to_export() {
 #[test]
 fn the_check_names_the_soloed_tracks_and_the_job_stays() {
     let mut m = song();
-    cmd(&mut m, Command::AddVocalTrack);
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let tracks = m.view().song.tracks.clone();
     assert_eq!(tracks.len(), 3);
     cmd(&mut m, Command::Export(ExportCommand::OpenExport));

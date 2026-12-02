@@ -209,9 +209,9 @@ fn audio_clip_commands_json_shape() {
             json!({"type": "findAudio", "audio": 31}),
         ),
         (
-            Command::RemoveMissing {
+            Command::Tracks(TracksCommand::RemoveMissing {
                 missing: MissingRef::Audio { audio: 31 },
-            },
+            }),
             json!({"type": "removeMissing", "missing": {"kind": "audio", "audio": 31}}),
         ),
     ] {

@@ -22,7 +22,8 @@ use std::time::{Duration, Instant};
 
 use meloet_core::{Core, CoreOptions};
 use meloet_protocol::{
-    AppState, AudioJobKind, Command, StretchChange, TimelineCommand, TrackKindView, TransportState,
+    AppState, AudioJobKind, Command, SongCommand, StretchChange, TimelineCommand, TrackKindView,
+    TracksCommand, TransportCommand, TransportState,
 };
 use record_timing::wait_for;
 
@@ -85,14 +86,14 @@ fn kept_song(state: &Path, takes: usize) -> serde_json::Value {
 
 /// Records from the head for `ms`, after a bar of count-in.
 fn record(core: &Core, clips: usize, ms: u64) {
-    core.send(Command::GoToStart);
+    core.send(Command::Transport(TransportCommand::GoToStart));
     std::thread::sleep(Duration::from_millis(300));
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     wait_for(core, "it records", Duration::from_secs(10), |s| {
         s.transport.state == TransportState::Recording && !s.transport.recording_vocals.is_empty()
     });
     std::thread::sleep(Duration::from_millis(ms));
-    core.send(Command::PlayStop);
+    core.send(Command::Transport(TransportCommand::PlayStop));
     wait_for(
         core,
         "the voice is in the song",
@@ -190,7 +191,7 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
         s.audio.running && s.audio.actual_frames == Some(buffer)
     });
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }));
-    core.send(Command::AddVocalTrack);
+    core.send(Command::Tracks(TracksCommand::AddVocalTrack));
     wait_for(&core, "the input opens", Duration::from_secs(10), |s| {
         s.inputs.open
             && (s.song.tracks.iter()).any(|t| {
@@ -218,7 +219,7 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
     assert!(made_files(&cache).is_empty());
 
     // The song slows down to 96. The clip follows: its audio is made.
-    core.send(Command::ToggleMetronome);
+    core.send(Command::Transport(TransportCommand::ToggleMetronome));
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: 96.0 }));
     wait_for(
         &core,
@@ -241,8 +242,10 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
 
     // The clip, onto a second vocal track, at 96: its six beats take 3.75 s now.
     let first = vocal_tracks(&core.snapshot().state)[0].0;
-    core.send(Command::AddVocalTrack);
-    core.send(Command::ToggleVocalArm { track: first });
+    core.send(Command::Tracks(TracksCommand::AddVocalTrack));
+    core.send(Command::Tracks(TracksCommand::ToggleVocalArm {
+        track: first,
+    }));
     wait_for(
         &core,
         "only the second track records",
@@ -278,7 +281,7 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
     assert_eq!(both.len(), 2);
     assert!(both.contains(&made[0]));
     // And at 96 again what was made for the first is still there: nothing is made.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     std::thread::sleep(Duration::from_millis(800));
     let now = core.snapshot().state;
     assert_eq!((making(&now), ratio(&now)), (0, Some(0.8)));
@@ -298,8 +301,8 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
         .unwrap();
     let counts = core.made_counts();
     assert_eq!((counts.waiting, counts.playing), (0, 1));
-    core.send(Command::GoToStart);
-    core.send(Command::PlayStop);
+    core.send(Command::Transport(TransportCommand::GoToStart));
+    core.send(Command::Transport(TransportCommand::PlayStop));
     wait_for(&core, "it plays", Duration::from_secs(5), |s| {
         s.transport.state == TransportState::Playing
     });
@@ -318,14 +321,14 @@ fn follow_the_tempo(root: &Path, buffer: u32, attempt: u32) -> Option<(Vec<f64>,
     core.send(Command::SetClipStretch { clip, change });
     laid_over(1, "the pitched audio comes in");
     assert_eq!(made_files(&cache).len(), 3);
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     laid_over(2, "the audio from before comes back");
     assert_eq!(made_files(&cache).len(), 3);
     assert_eq!(
         core.snapshot().state.transport.state,
         TransportState::Playing
     );
-    core.send(Command::PlayStop);
+    core.send(Command::Transport(TransportCommand::PlayStop));
     drop(core);
     if let Some(faults) = faults {
         eprintln!("buffer {buffer}: the input skipped ({faults:?}); once more");

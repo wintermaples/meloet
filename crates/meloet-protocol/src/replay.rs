@@ -1,8 +1,8 @@
 //! 「弾き直し」: replaying replaces only what was replayed (docs/architecture.md 27-30).
 //!
-//! With 「弾き直し」 on (`Command::SetReplay`, next to 「重ねる」), a recording on a keys
+//! With 「弾き直し」 on (`TransportCommand::SetReplay`, next to 「重ねる」), a recording on a keys
 //! clip goes into its shown take in place of the old notes it replays
-//! (`meloet_model::record::replay`). `Command::ReplayPlayed` does the same with what was
+//! (`meloet_model::record::replay`). `TransportCommand::ReplayPlayed` does the same with what was
 //! played without recording. The notes that go are said ahead: `PianoRollView::replay` for
 //! what was played, `ServerMessage::ReplayGoing` for the recording going on.
 
@@ -13,10 +13,10 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ReplayModeView {
-    /// 「弾き直し」 (`Command::SetReplay`). Never on together with
+    /// 「弾き直し」 (`TransportCommand::SetReplay`). Never on together with
     /// `TransportView::overdub`.
     pub on: bool,
-    /// 「さっきのを、弾き直しとして入れる」 can be pressed (`Command::ReplayPlayed`):
+    /// 「さっきのを、弾き直しとして入れる」 can be pressed (`TransportCommand::ReplayPlayed`):
     /// something was played along with the song on the keys target track. Changes only
     /// when that turns, not with every key.
     pub can_put_played: bool,
@@ -33,7 +33,7 @@ pub struct ReplayNote {
     pub velocity: u8,
 }
 
-/// `PianoRollView::replay`: what `Command::ReplayPlayed` would do to the shown take
+/// `PianoRollView::replay`: what `TransportCommand::ReplayPlayed` would do to the shown take
 /// (`PianoRollView::take`) now. There only once the playing is over (the song stopped, or
 /// the keys went to something else), so it does not move under the eyes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,7 +67,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::{Command, ServerMessage, StepName};
+    use crate::{Command, ServerMessage, StepName, TransportCommand};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -80,10 +80,13 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SetReplay { on: true },
+            Command::Transport(TransportCommand::SetReplay { on: true }),
             json!({"type": "setReplay", "on": true}),
         );
-        both_ways(Command::ReplayPlayed, json!({"type": "replayPlayed"}));
+        both_ways(
+            Command::Transport(TransportCommand::ReplayPlayed),
+            json!({"type": "replayPlayed"}),
+        );
     }
 
     #[test]

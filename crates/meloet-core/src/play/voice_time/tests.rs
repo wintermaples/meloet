@@ -5,7 +5,7 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, FileClock, TakeId, TrackColor, TrackId,
     TrackKind, WarpMarker,
 };
-use meloet_protocol::{BlobPart, Command, StepName, VoiceLeadView, VoiceState};
+use meloet_protocol::{BlobPart, Command, SongCommand, StepName, VoiceLeadView, VoiceState};
 use meloet_stretch::PitchTrack;
 
 use super::super::tests::{cmd, ready};
@@ -212,9 +212,9 @@ fn a_dragged_blob_is_one_step_with_a_new_take_and_undo_brings_the_old_one_back()
     drag(&mut m, TAKE, &[A], BlobPart::Whole, A, 0.0);
     assert_eq!((steps(&m), take(&m)), (1, new));
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((take(&m), warp(&m)), (TAKE, vec![]));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(take(&m), new);
     assert_eq!(warp(&m).len(), 2);
 
@@ -429,7 +429,7 @@ fn the_chosen_heads_go_to_the_heads_of_the_lead_in_one_step() {
     let now = take(&m);
     align(&mut m, now, &[A, B]);
     assert_eq!(steps(&m), 1);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((take(&m), warp(&m)), (TAKE, vec![]));
 
     // Only the chosen one moves.

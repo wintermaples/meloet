@@ -3,7 +3,8 @@ use meloet_model::edit::{NewTake, add_recording, add_track};
 use meloet_model::notes::song_notes;
 use meloet_model::{ClipId, FileClock, InstrumentRef, Language, NewAudio, Note, TempoMap, TrackId};
 use meloet_protocol::{
-    Command, GrooveChoice, GrooveRefused, StatusMessage, StepName, StepWhat, TransportState,
+    Command, GrooveChoice, GrooveRefused, SongCommand, StatusMessage, StepName, StepWhat,
+    TracksCommand, TransportCommand, TransportState,
 };
 
 use super::super::tests::{cmd, ready};
@@ -212,7 +213,7 @@ fn the_panel_lists_the_grooves_and_takes_only_a_choice_that_names_one() {
         status(&m),
         Some(StatusMessage::Quantized { count: 2, .. })
     ));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     choose(&mut m, GrooveChoice::Grid);
     assert_eq!(m.view().piano_roll.grooves.choice, GrooveChoice::Grid);
 }
@@ -259,7 +260,7 @@ fn a_groove_taken_out_of_a_keys_clip_is_one_step_and_the_chosen_one() {
     assert_eq!(g.stored[1].name, format!("{name} 2"));
     assert_eq!(g.choice, GrooveChoice::Stored { id: g.stored[1].id });
     // Undone: it is gone, and the 型 that named it is the grid.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let g = m.view().piano_roll.grooves;
     assert_eq!(g.stored.len(), 1);
     assert_eq!(g.choice, GrooveChoice::Grid);
@@ -273,7 +274,7 @@ fn a_groove_taken_out_of_a_keys_clip_is_one_step_and_the_chosen_one() {
     let row = m.history_rows(3, 3).pop().unwrap();
     assert_eq!(row.name, StepName::DeleteGroove);
     assert_eq!(row.what, StepWhat::Name { name });
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().piano_roll.grooves.stored.len(), 1);
 }
 
@@ -366,11 +367,14 @@ fn the_parent_is_a_step_and_the_bass_follows_it() {
     let row = m.history_rows(4, 4).pop().unwrap();
     assert_eq!(row.name, StepName::SetGrooveParent { on: false });
     // Undo brings the mark back, not the choice (a setting).
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().piano_roll.grooves.parent, Some(bass.0));
 
     // The parent deleted: no parent.
-    cmd(&mut m, Command::DeleteTrack { track: bass.0 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: bass.0 }),
+    );
     assert_eq!(m.view().piano_roll.grooves.parent, None);
 }
 
@@ -385,7 +389,13 @@ fn a_groove_of_audio_waits_for_the_onsets() {
     assert_eq!(asked[0].key.uid, [5; 16]);
     assert_eq!((steps(&m), status(&m)), (0, None));
     // Nothing is asked twice while it is listened to.
-    assert!(asks(&cmd(&mut m, Command::ToggleMetronome)).is_empty());
+    assert!(
+        asks(&cmd(
+            &mut m,
+            Command::Transport(TransportCommand::ToggleMetronome)
+        ))
+        .is_empty()
+    );
 
     let frames = vec![
         frame_of(&m, loop_clip, 25),
@@ -472,7 +482,7 @@ fn a_job_given_up_is_asked_for_again_and_one_whose_take_is_gone_is_dropped() {
     assert_eq!(steps(&m), before);
     assert!(m.play().song().doc.grooves.stored.is_empty());
     // Undo brings the clip back, not the job.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(m.play().song().doc.grooves.stored.is_empty());
     assert_eq!(steps(&m), before - 1);
 }
@@ -594,8 +604,11 @@ fn nothing_while_recording() {
         drum_clip,
         ..
     } = song();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Recording);
     cmd(&mut m, Command::ExtractGroove { clip: drum_clip.0 });
     cmd(

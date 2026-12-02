@@ -140,7 +140,7 @@ pub enum Input {
         cc: u8,
         value: u8,
     },
-    /// The first knob turned while `Command::LearnKnob` waited.
+    /// The first knob turned while `KeysCommand::LearnKnob` waited.
     KnobLearned {
         channel: u8,
         cc: u8,

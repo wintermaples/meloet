@@ -390,7 +390,7 @@ pub enum InsertEffectView {
 pub enum MissingView {
     /// "曲で使っている FluidR3_GM.sf2 が見つかりません。2 本のトラックはサイン波で鳴らして
     /// います。" with 「SF2 を足す…」 (`Command::AddSf2`) and 「曲から外す」
-    /// (`Command::RemoveMissing`).
+    /// (`TracksCommand::RemoveMissing`).
     Sf2 {
         file: String,
         /// How many tracks use a preset of it.
@@ -416,7 +416,7 @@ pub enum MissingView {
     Sfz { file: String, tracks: u32 },
 }
 
-/// What `Command::RemoveMissing` names.
+/// What `TracksCommand::RemoveMissing` names.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(

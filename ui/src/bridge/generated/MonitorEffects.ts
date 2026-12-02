@@ -2,7 +2,7 @@
 
 /**
  * 「リバーブ」 and 「明るさ」 of a vocal track (`TrackView::monitor_effects`,
- * `Command::SetMonitorEffects`). Only what is heard through 「モニター」 gets them (the built-in
+ * `TracksCommand::SetMonitorEffects`). Only what is heard through 「モニター」 gets them (the built-in
  * reverb laid on top of the voice, and a high shelf); the recording stays as it came in, and
  * neither delays the voice. Kept per vocal track in the song; changing them is not a step.
  */

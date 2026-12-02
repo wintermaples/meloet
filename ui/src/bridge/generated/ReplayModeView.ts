@@ -5,12 +5,12 @@
  */
 export type ReplayModeView = { 
 /**
- * 「弾き直し」 (`Command::SetReplay`). Never on together with
+ * 「弾き直し」 (`TransportCommand::SetReplay`). Never on together with
  * `TransportView::overdub`.
  */
 on: boolean, 
 /**
- * 「さっきのを、弾き直しとして入れる」 can be pressed (`Command::ReplayPlayed`):
+ * 「さっきのを、弾き直しとして入れる」 can be pressed (`TransportCommand::ReplayPlayed`):
  * something was played along with the song on the keys target track. Changes only
  * when that turns, not with every key.
  */

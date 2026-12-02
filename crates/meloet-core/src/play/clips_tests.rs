@@ -3,7 +3,8 @@
 use meloet_model::song::{Clip, ClipTake, ClipTakes, Track};
 use meloet_model::{AudioId, AudioShape, AudioSource, AudioTake, TrackColor, TrackKind};
 use meloet_protocol::{
-    Band, ClipView, Command, HistoryRow, IndexRange, ScaleMode, StatusMessage, StepName, StepWhat,
+    Band, ClipView, Command, HistoryRow, IndexRange, ScaleMode, SongCommand, StatusMessage,
+    StepName, StepWhat, TracksCommand, TransportCommand,
 };
 
 use super::tests::{cmd, ready, record_once, started, status};
@@ -158,9 +159,9 @@ fn a_clip_name_is_one_step_on_keys_and_vocal_clips() {
         },
     );
     assert_eq!(steps(m), 2);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips_of(m, 0)[0].name, c.name);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(clips_of(m, 0)[0].name, "サビ");
 
     three_tracks(m);
@@ -180,7 +181,10 @@ fn a_cut_at_a_place_selects_the_right_half() {
     let m = &mut ready();
     record_once(m, &[(60, 0.0, 100.0)], BAR as f64);
     let c = clips_of(m, 0)[0].clone();
-    cmd(m, Command::Locate { tick: 3 * Q });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 3 * Q }),
+    );
     cmd(
         m,
         Command::SplitClipAt {
@@ -226,7 +230,7 @@ fn a_cut_at_a_place_selects_the_right_half() {
         },
     );
     assert_eq!(steps(m), 2);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips_of(m, 0).len(), 1);
 }
 
@@ -265,10 +269,10 @@ fn joined_clips_become_the_first_one_selected_and_undo_brings_them_back() {
         (row.name, row.what),
         (StepName::JoinClips, StepWhat::Clips { count: 2 })
     );
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips_of(m, 0), before);
     assert_eq!(m.view().arrange.selected_clips, [a, b]);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(clips_of(m, 0).len(), 1);
 }
 
@@ -348,8 +352,8 @@ fn a_clip_made_on_an_empty_place_is_selected_and_opens_the_piano_roll() {
     create(m, 9, 0);
     assert_eq!(steps(m), 2);
 
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(clips_of(m, 1).is_empty());
     assert_eq!(m.view().arrange.piano_roll_clip, None);
 }
@@ -360,9 +364,15 @@ fn nothing_of_the_clips_changes_while_recording() {
     create(m, 1, 0);
     create(m, 1, 6 * BAR);
     let [a, b] = [0, 1].map(|i| clips_of(m, 0)[i].id);
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Locate { tick: 12 * BAR });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 12 * BAR }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     let n = steps(m);
     for command in [
@@ -461,9 +471,9 @@ fn the_chord_stamp_is_one_step_and_keeps_keys_outside_the_locked_scale() {
     );
     assert_eq!(steps(m), 3);
     assert_eq!(clips_of(m, 0)[0].end, 5 * BAR);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips_of(m, 0)[0].end, 4 * BAR);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(clips_of(m, 0)[0].take_id, c.take_id);
 }
 
@@ -491,7 +501,7 @@ fn the_chord_stamp_with_no_clip_shown_makes_one() {
     );
     let notes = TakeNotes::decode(&m.take_notes(c.take_id).unwrap()).unwrap();
     assert!(notes.notes.iter().all(|n| n.velocity == 1));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(clips_of(m, 0).is_empty());
 }
 
@@ -512,13 +522,16 @@ fn open_in_the_piano_roll_shows_the_clip_under_the_play_line_or_none() {
         },
     );
     assert!(!open_bands(m).contains(&Band::PianoRoll));
-    cmd(m, Command::Locate { tick: 2 * BAR });
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Transport(TransportCommand::Locate { tick: 2 * BAR }),
+    );
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
     let n = steps(m);
 
@@ -541,7 +554,10 @@ fn open_in_the_piano_roll_shows_the_clip_under_the_play_line_or_none() {
     assert_eq!(m.play().song().session.play_target, Some(TrackId(2)));
 
     // The end of a clip is not in it.
-    cmd(m, Command::Locate { tick: 4 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
+    );
     open_roll(m, 1);
     assert_eq!(m.view().arrange.piano_roll_clip, None);
     assert_eq!(m.play().song().session.play_target, Some(TrackId(1)));
@@ -571,14 +587,17 @@ fn open_in_the_piano_roll_while_recording_keeps_the_track() {
     let b = clips_of(m, 1)[0].id;
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Locate { tick: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     open_roll(m, 2);
     assert_eq!(m.play().song().session.play_target, Some(TrackId(1)));
@@ -589,9 +608,11 @@ fn open_in_the_piano_roll_while_recording_keeps_the_track() {
 fn a_click_on_a_vocal_clip_selects_its_track_as_its_head_does() {
     let m = &mut ready();
     three_tracks(m);
-    let select = |track| Command::SelectTrack {
-        track,
-        from_arm: false,
+    let select = |track| {
+        Command::Tracks(TracksCommand::SelectTrack {
+            track,
+            from_arm: false,
+        })
     };
     cmd(m, select(2));
     cmd(m, Command::SelectClip { clip: Some(31) });
@@ -620,12 +641,12 @@ fn a_vocal_track_selected_in_place_of_a_deleted_one_gets_its_arm() {
     three_tracks(m);
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
-    cmd(m, Command::DeleteTrack { track: 2 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 2 }));
     let song = m.play().song();
     assert_eq!(song.session.play_target, Some(TrackId(3)));
     assert!(song.session.armed_vocals.contains(&TrackId(3)));
@@ -638,15 +659,15 @@ fn a_vocal_track_selected_when_undo_takes_the_selected_one_away_gets_its_arm() {
     assert_eq!(m.play().doc().tracks[2].id, TrackId(3));
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
-    cmd(m, Command::AddVocalTrack);
+    cmd(m, Command::Tracks(TracksCommand::AddVocalTrack));
     let added = m.play().song().session.play_target;
     assert_ne!(added, Some(TrackId(1)));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let song = m.play().song();
     assert_eq!(song.session.play_target, Some(TrackId(3)));
     assert!(song.session.armed_vocals.contains(&TrackId(3)));

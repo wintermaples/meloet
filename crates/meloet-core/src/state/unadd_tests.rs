@@ -5,6 +5,7 @@ use meloet_protocol::{AddedFileRef, MissingView, ShelfMode, SoundRef, StandIn, U
 use super::added_tests::{TINY, rigged, sf2};
 use super::*;
 use crate::play::tests::{cmd, started, status};
+use meloet_protocol::TransportCommand;
 
 fn tiny_ref() -> AddedFileRef {
     AddedFileRef::Sf2 { file: TINY.into() }
@@ -187,8 +188,11 @@ fn nothing_is_removed_while_it_is_read_added_or_recorded() {
     assert!(files(&m).is_empty());
 
     // Recording.
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
     assert_eq!(files(&m), [tiny_ref()]);
     assert!(remove(&mut m).is_empty());

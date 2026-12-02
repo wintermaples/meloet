@@ -5,7 +5,7 @@
 mod common;
 use common::*;
 
-use meloet_protocol::{Command, EffectsCommand, InsertRef, SelectMode, StripRef};
+use meloet_protocol::{AiCommand, Command, EffectsCommand, InsertRef, SelectMode, StripRef};
 use serde_json::json;
 
 /// Until the core has done what was sent before (the link and the screen go to the same
@@ -56,9 +56,9 @@ fn the_ai_reads_what_the_person_pointed_at_and_nothing_is_a_step() {
     r.core.send(Command::Effects(EffectsCommand::SelectParam {
         param: Some(1),
     }));
-    r.core.send(Command::PointForAi {
+    r.core.send(Command::Ai(AiCommand::PointForAi {
         note: "このベースを跳ねさせて".into(),
-    });
+    }));
     settled(&r);
 
     let p = ok(&mut c, "get_pointed", json!({}));
@@ -94,7 +94,7 @@ fn the_ai_reads_what_the_person_pointed_at_and_nothing_is_a_step() {
     assert_eq!(after["song_changed_since"], true);
     assert_eq!(after["note"], "このベースを跳ねさせて");
 
-    r.core.send(Command::ClearAiPoint);
+    r.core.send(Command::Ai(AiCommand::ClearAiPoint));
     settled(&r);
     assert_eq!(
         ok(&mut c, "get_pointed", json!({})),

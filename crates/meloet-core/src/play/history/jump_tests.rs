@@ -9,8 +9,8 @@ use meloet_model::playback::PlayEvent;
 use meloet_model::{InsertId, PluginPlace, Timeline};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Command, EffectKind, EffectRef, EffectsCommand, InsertRef,
-    InstrumentKind, MixerCommand, ParamRef, PluginSlotRef, SelectedParams, ShelfMode, SoundRef,
-    StatusMessage, StripRef, TimelineCommand,
+    InstrumentKind, MixerCommand, ParamRef, PluginSlotRef, SelectedParams, ShelfMode, SongCommand,
+    SoundRef, StatusMessage, StripRef, TimelineCommand, TracksCommand, TransportCommand,
 };
 
 use super::*;
@@ -284,9 +284,9 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
             bpm: (60 + rng.below(120)) as f64,
         })),
         12 => {
-            commands.push(Command::Locate {
+            commands.push(Command::Transport(TransportCommand::Locate {
                 tick: rng.below(32) * Q,
-            });
+            }));
             commands.push(Command::Timeline(TimelineCommand::AddMarker {
                 name: format!("m{round}"),
                 tick: None,
@@ -374,12 +374,12 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
         }
         32 => {
             if tracks.len() > 2 && rng.below(3) == 0 {
-                commands.push(Command::DeleteTrack { track });
+                commands.push(Command::Tracks(TracksCommand::DeleteTrack { track }));
             } else {
-                commands.push(Command::MoveTrack {
+                commands.push(Command::Tracks(TracksCommand::MoveTrack {
                     track,
                     to: rng.below(tracks.len() as u64) as u32,
-                });
+                }));
             }
         }
         33..=35 => {
@@ -445,8 +445,8 @@ fn act(w: &mut World, rng: &mut Rng, round: usize, ctx: &str) {
                 }));
             }
         }
-        40 | 41 => commands.push(Command::Undo),
-        42 => commands.push(Command::Redo),
+        40 | 41 => commands.push(Command::Song(SongCommand::Undo)),
+        42 => commands.push(Command::Song(SongCommand::Redo)),
         _ => commands.push(Command::Effects(EffectsCommand::SelectInsert {
             insert: Some(held_at),
         })),
@@ -516,27 +516,27 @@ fn a_jump_over_random_steps_ends_where_single_steps_do() {
 
             // A row named by the number of another step is not jumped to.
             let before = held(&a.m.play().song().doc);
-            let stale = Command::HistoryJump {
+            let stale = Command::Song(SongCommand::HistoryJump {
                 index: to,
                 step: row.step + 1_000_000,
-            };
+            });
             assert!(a.cmd(stale, &ctx).is_empty(), "{ctx}: a stale row");
             assert_eq!(held(&a.m.play().song().doc), before, "{ctx}: a stale row");
             assert_eq!(a.m.view().history.current, done, "{ctx}: a stale row");
 
             let mut sent = Sent::default();
-            let command = Command::HistoryJump {
+            let command = Command::Song(SongCommand::HistoryJump {
                 index: to,
                 step: row.step,
-            };
+            });
             sent.take(&a.cmd(command, &ctx));
             let said = a.m.view().status.message;
             a.rest(&ctx);
             for _ in to..done {
-                b.cmd(Command::Undo, &ctx);
+                b.cmd(Command::Song(SongCommand::Undo), &ctx);
             }
             for _ in done..to {
-                b.cmd(Command::Redo, &ctx);
+                b.cmd(Command::Song(SongCommand::Redo), &ctx);
             }
             b.rest(&ctx);
 
@@ -695,7 +695,10 @@ fn a_jump_over_moves_of_inserts_makes_no_effect_anew() {
         let made = w.mini.strips.effects_made;
         let step = w.m.history_rows(to, to)[0].step;
         let mut sent = Sent::default();
-        sent.take(&w.cmd(Command::HistoryJump { index: to, step }, "jump"));
+        sent.take(&w.cmd(
+            Command::Song(SongCommand::HistoryJump { index: to, step }),
+            "jump",
+        ));
         sent.take(&w.rest("jump"));
         assert_eq!(
             w.mini.strips.effects_made, made,
@@ -721,11 +724,11 @@ fn a_jump_over_moves_of_inserts_makes_no_effect_anew() {
 fn undo_redo_and_a_jump_say_what_the_rows_say() {
     let mut m = ready();
     assert_eq!(
-        crate::play::tests::status(m_after(&mut m, Command::Undo)),
+        crate::play::tests::status(m_after(&mut m, Command::Song(SongCommand::Undo))),
         Some(StatusMessage::NothingToUndo)
     );
     assert_eq!(
-        crate::play::tests::status(m_after(&mut m, Command::Redo)),
+        crate::play::tests::status(m_after(&mut m, Command::Song(SongCommand::Redo))),
         Some(StatusMessage::NothingToRedo)
     );
     cmd(
@@ -748,13 +751,13 @@ fn undo_redo_and_a_jump_say_what_the_rows_say() {
     assert_eq!(rows.len(), 4);
     let status = |m: &Model| m.view().status.message;
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let undone = StatusMessage::Undone {
         name: rows[3].name.clone(),
         what: rows[3].what.clone(),
     };
     assert_eq!(status(&m), Some(undone));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     let redone = StatusMessage::Redone {
         name: rows[3].name.clone(),
         what: rows[3].what.clone(),
@@ -762,9 +765,11 @@ fn undo_redo_and_a_jump_say_what_the_rows_say() {
     assert_eq!(status(&m), Some(redone));
 
     // Back to row 1, forward to row 3, and to where it is already.
-    let jump = |index: u32| Command::HistoryJump {
-        index,
-        step: rows[index as usize - 1].step,
+    let jump = |index: u32| {
+        Command::Song(SongCommand::HistoryJump {
+            index,
+            step: rows[index as usize - 1].step,
+        })
     };
     cmd(&mut m, jump(1));
     let jumped = |index: u32, steps, forward| StatusMessage::HistoryJumped {
@@ -793,7 +798,13 @@ fn undo_redo_and_a_jump_say_what_the_rows_say() {
 
     // A row that is no row, and a row that is another step by now.
     for (index, step) in [(0, rows[0].step), (5, rows[3].step), (2, rows[3].step)] {
-        assert!(cmd(&mut m, Command::HistoryJump { index, step }).is_empty());
+        assert!(
+            cmd(
+                &mut m,
+                Command::Song(SongCommand::HistoryJump { index, step })
+            )
+            .is_empty()
+        );
         assert_eq!(m.view().history, before.history);
     }
     cmd(&mut m, jump(2));
@@ -823,11 +834,11 @@ fn no_jump_while_counting_in_or_recording() {
         Command::Timeline(TimelineCommand::SetTempo { bpm: 90.0 }),
     );
     let rows = m.history_rows(1, 2);
-    let jump = Command::HistoryJump {
+    let jump = Command::Song(SongCommand::HistoryJump {
         index: 1,
         step: rows[0].step,
-    };
-    cmd(&mut m, Command::Record);
+    });
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_eq!(
         m.view().transport.state,
         meloet_protocol::TransportState::CountIn
@@ -841,7 +852,7 @@ fn no_jump_while_counting_in_or_recording() {
     assert_eq!(m.view().transport.state, recording);
     cmd(&mut m, jump.clone());
     assert_eq!(m.view().history.current, 2);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     let stopped = crate::play::RecordReport::Stopped {
         t_us: 100,
         tick: 400.0,
@@ -880,7 +891,7 @@ fn the_step_of_a_plugins_parameter_is_named_with_the_parameter() {
     };
     assert_eq!(row.name, named);
     // Undo says it as the row does.
-    r.cmd(Command::Undo);
+    r.cmd(Command::Song(SongCommand::Undo));
     let undone = StatusMessage::Undone {
         name: named.clone(),
         what: StepWhat::None,
@@ -947,7 +958,10 @@ fn five_thousand_steps_rows_and_a_jump_over_500() {
                 }),
             ),
             _ => {
-                cmd(&mut m, Command::Locate { tick: (n % 64) * Q });
+                cmd(
+                    &mut m,
+                    Command::Transport(TransportCommand::Locate { tick: (n % 64) * Q }),
+                );
                 cmd(
                     &mut m,
                     Command::Timeline(TimelineCommand::AddMarker {
@@ -992,7 +1006,10 @@ fn five_thousand_steps_rows_and_a_jump_over_500() {
         Box::new(|| {
             let (index, step) = if back { (4500, low) } else { (5000, high) };
             back = !back;
-            let effects = cmd(&mut m, Command::HistoryJump { index, step });
+            let effects = cmd(
+                &mut m,
+                Command::Song(SongCommand::HistoryJump { index, step }),
+            );
             assert!(!effects.is_empty());
             assert_eq!(m.view().history.current, index);
         }),
@@ -1000,12 +1017,12 @@ fn five_thousand_steps_rows_and_a_jump_over_500() {
     assert_eq!(m.view().history.current, 4500);
     let at = Instant::now();
     for _ in 0..500 {
-        cmd(&mut m, Command::Redo);
+        cmd(&mut m, Command::Song(SongCommand::Redo));
     }
     eprintln!("500 single steps (Redo): {:?}", at.elapsed());
     let at = Instant::now();
     for _ in 0..500 {
-        cmd(&mut m, Command::Undo);
+        cmd(&mut m, Command::Song(SongCommand::Undo));
     }
     eprintln!("500 single steps (Undo): {:?}", at.elapsed());
     let at = Instant::now();

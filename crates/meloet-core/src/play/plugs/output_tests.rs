@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use meloet_model::{Gain, OutputChange, Pan, Song, TickRange, TrackId};
-use meloet_protocol::{Command, PluginsCommand, StepName};
+use meloet_protocol::{Command, PluginsCommand, SongCommand, StepName};
 
 use super::*;
 use crate::ai::{AiAnswer, AiAsk, AiInstrument, AiOutputsMeasure, AiRefusal};
@@ -167,16 +167,16 @@ fn a_change_goes_to_the_loaded_plugin_and_undo_and_redo_send_the_tables() {
     let both = table(&m, track);
     assert_eq!(sent(&effects), [(ticket, both.clone())]);
 
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     no_reload(&effects);
     assert_eq!(sent(&effects), [(ticket, set_b.clone())]);
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     no_reload(&effects);
     assert_eq!(sent(&effects), [(ticket, PluginOutputs::default())]);
-    let effects = cmd(&mut m, Command::Redo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Redo));
     no_reload(&effects);
     assert_eq!(sent(&effects), [(ticket, set_b)]);
-    let effects = cmd(&mut m, Command::Redo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(sent(&effects), [(ticket, both)]);
 }
 
@@ -249,7 +249,7 @@ fn a_song_opened_with_settings_loads_with_them() {
     // Through the song file and back.
     let song: Song = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
     let mut m = rigged();
-    cmd(&mut m, Command::OpenSong);
+    cmd(&mut m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     let effects = m.handle(Input::SongRead {

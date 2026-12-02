@@ -15,8 +15,9 @@
 use std::path::Path;
 
 use meloet_protocol::{
-    AutomationCommand, ClipField, Command, EffectRef, EffectsCommand, MACRO_NAME_MAX,
+    AutomationCommand, ClipField, Command, EffectRef, EffectsCommand, KeysCommand, MACRO_NAME_MAX,
     MACRO_STEPS_MAX, MacroOn, MacroView, MacrosView, MixerCommand, StripRef, TimelineCommand,
+    TracksCommand,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -141,25 +142,25 @@ pub fn on_of(command: &Command) -> Option<On> {
         | C::ClearComp { .. }
         | C::ClearLevel { .. }
         | C::SetPitchMethod { .. } => On::EachClip,
-        C::RenameTrack { .. }
-        | C::SetTrackColor { .. }
+        C::Tracks(TracksCommand::RenameTrack { .. })
+        | C::Tracks(TracksCommand::SetTrackColor { .. })
         | C::Mixer(MixerCommand::ToggleMute { .. })
-        | C::DuplicateTrack { .. }
-        | C::DeleteTrack { .. }
+        | C::Tracks(TracksCommand::DuplicateTrack { .. })
+        | C::Tracks(TracksCommand::DeleteTrack { .. })
         | C::Mixer(MixerCommand::SetSend { .. })
         | C::Mixer(MixerCommand::SetSendPre { .. })
-        | C::SetArp { .. }
+        | C::Keys(KeysCommand::SetArp { .. })
         | C::Effects(EffectsCommand::SetSoundKnob { .. })
         | C::Mixer(MixerCommand::SetVoicePreset { .. })
         | C::Mixer(MixerCommand::SetVoiceStrength { .. })
-        | C::SetMonitorEffects { .. }
+        | C::Tracks(TracksCommand::SetMonitorEffects { .. })
         | C::Timeline(TimelineCommand::SetFollowChords { .. }) => On::Track,
         C::Timeline(TimelineCommand::SetTempo { .. })
         | C::Timeline(TimelineCommand::SetMeter { .. })
         | C::Mixer(MixerCommand::LowerAllTracks { .. })
         | C::Automation(AutomationCommand::AddFadeOut { .. })
         | C::Mixer(MixerCommand::AddReturn)
-        | C::AddVocalTrack => On::Song,
+        | C::Tracks(TracksCommand::AddVocalTrack) => On::Song,
         other => match strip_named(other)? {
             // A folder is a thing of one song.
             StripRef::Folder { .. } => return None,
@@ -295,8 +296,8 @@ impl Act {
                     | C::DuplicateClips { .. }
                     | C::RepeatClips { .. }
                     | C::JoinClips { .. }
-                    | C::DuplicateTrack { .. }
-                    | C::AddVocalTrack
+                    | C::Tracks(TracksCommand::DuplicateTrack { .. })
+                    | C::Tracks(TracksCommand::AddVocalTrack)
             ),
         }
     }

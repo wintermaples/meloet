@@ -14,7 +14,10 @@ use std::time::{Duration, Instant};
 use meloet_core::{Core, CoreOptions};
 use meloet_midi::vkeys::VirtualKeyboard;
 use meloet_midi::{MidiEvent, MidiOptions, monotonic_us};
-use meloet_protocol::{AppState, Command, TakeNotes, TimelineCommand, TransportState};
+use meloet_protocol::{
+    AppState, Command, KeysCommand, SongCommand, TakeNotes, TimelineCommand, TracksCommand,
+    TransportCommand, TransportState,
+};
 use record_timing::{reading, wait_for, wait_until};
 
 const BPM: f64 = 120.0;
@@ -103,7 +106,7 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
     );
 
     // Two keys tracks, each with its ● and its own keyboard.
-    core.send(Command::DuplicateTrack { track: 1 });
+    core.send(Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }));
     let state = core.snapshot().state;
     let tracks: Vec<u32> = state.song.tracks.iter().map(|t| t.id).collect();
     assert_eq!(tracks.len(), 2, "{tracks:?}");
@@ -113,16 +116,18 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
             k.expect("seen").id.clone()
         })
         .collect();
-    core.send(Command::SelectTrack {
+    core.send(Command::Tracks(TracksCommand::SelectTrack {
         track: tracks[0],
         from_arm: false,
-    });
-    core.send(Command::ToggleKeysArm { track: tracks[1] });
+    }));
+    core.send(Command::Keys(KeysCommand::ToggleKeysArm {
+        track: tracks[1],
+    }));
     for (track, keyboard) in tracks.iter().zip(&ids) {
-        core.send(Command::SetKeysFrom {
+        core.send(Command::Keys(KeysCommand::SetKeysFrom {
             track: *track,
             keyboard: Some(keyboard.clone()),
-        });
+        }));
     }
     let state = core.snapshot().state;
     for (t, id) in state.song.tracks.iter().zip(&ids) {
@@ -130,13 +135,13 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
         assert!(keys_in.armed && keys_in.from_ready, "{keys_in:?}");
         assert_eq!(keys_in.from.as_ref(), Some(id));
     }
-    core.send(Command::GoToStart);
+    core.send(Command::Transport(TransportCommand::GoToStart));
     core.send(Command::Timeline(TimelineCommand::SetTempo { bpm: BPM }));
     let map = record_timing::map_of(&core.snapshot().state.timeline);
     let steps = core.snapshot().state.song.undo_count;
 
     let asked = monotonic_us() as f64;
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     let deadline = Instant::now() + Duration::from_secs(3);
     while !reading(&latest).is_some_and(|r| {
         r.sent_us > asked && r.transport.state == TransportState::Recording && r.transport.tick < Q
@@ -192,7 +197,7 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
         std::thread::sleep(Duration::from_secs_f64(beat_s * 0.2));
     }
     std::thread::sleep(Duration::from_millis(300));
-    core.send(Command::Record);
+    core.send(Command::Transport(TransportCommand::Record));
     wait_for(
         &core,
         "the takes are in the song",
@@ -253,7 +258,7 @@ fn two_keyboards_land_on_their_own_tracks_where_they_were_heard() {
     );
     assert!(worst < 1.0 + ticks_per_ms, "{worst} ticks");
 
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     let state = core.snapshot().state;
     assert!(state.song.tracks.iter().all(|t| t.clips.is_empty()));
     core.stop();

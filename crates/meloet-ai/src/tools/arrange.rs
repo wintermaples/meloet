@@ -3,7 +3,7 @@
 
 use meloet_core::ai::AiAsk;
 use meloet_model::TempoMap;
-use meloet_protocol::{ClipField, Command, StretchChange};
+use meloet_protocol::{ClipField, Command, StretchChange, TracksCommand};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -163,7 +163,9 @@ impl Tools {
         check!(self.allowed());
         let read = check!(self.read().await);
         let track = check!(track_of(&read, a.track)).id.0;
-        Ok(self.screen(Command::DeleteTrack { track }).await)
+        Ok(self
+            .screen(Command::Tracks(TracksCommand::DeleteTrack { track }))
+            .await)
     }
 
     /// Renames a track, as one undo step.
@@ -182,7 +184,9 @@ impl Tools {
         let name = check!(name_ok(&a.name));
         let read = check!(self.read().await);
         let track = check!(track_of(&read, a.track)).id.0;
-        Ok(self.screen(Command::RenameTrack { track, name }).await)
+        Ok(self
+            .screen(Command::Tracks(TracksCommand::RenameTrack { track, name }))
+            .await)
     }
 
     /// Moves a track to another place among the tracks, as one undo step.
@@ -202,10 +206,10 @@ impl Tools {
         let track = check!(track_of(&read, a.track)).id.0;
         check!(track_of(&read, TrackRef::Number(a.to)));
         Ok(self
-            .screen(Command::MoveTrack {
+            .screen(Command::Tracks(TracksCommand::MoveTrack {
                 track,
                 to: a.to - 1,
-            })
+            }))
             .await)
     }
 
@@ -219,7 +223,9 @@ impl Tools {
     ))]
     async fn add_vocal_track(&self) -> Result<CallToolResult, McpError> {
         check!(self.allowed());
-        Ok(self.screen(Command::AddVocalTrack).await)
+        Ok(self
+            .screen(Command::Tracks(TracksCommand::AddVocalTrack))
+            .await)
     }
 
     /// Deletes clips, as one undo step.

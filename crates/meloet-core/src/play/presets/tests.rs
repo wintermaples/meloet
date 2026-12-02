@@ -5,7 +5,7 @@ use meloet_model::mixer::INSERT_MIX;
 use meloet_model::{Song, StepKind, StripId, TrackId, mixer, presets};
 use meloet_protocol::{
     AutoTarget, AutomationCommand, Command, EffectKind, EffectsCommand, InsertRef, PresetRef,
-    SelectedParams, StatusMessage, StripRef,
+    SelectedParams, SongCommand, StatusMessage, StripRef, TransportCommand,
 };
 
 use crate::play::tests::{cmd, ready, status};
@@ -22,7 +22,7 @@ fn with_effect(m: &mut Model, kind: ModelEffect) -> u32 {
     let strip = StripId::Track(TrackId(1));
     song.doc = mixer::add_effect(&song.doc, strip, 0, kind).unwrap().doc;
     let insert = song.doc.insert(strip, 0).unwrap().id.0;
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -115,12 +115,12 @@ fn a_factory_preset_sets_every_value_in_one_step_and_undo_takes_it_back() {
     );
     assert_eq!(shown(m), None);
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(shown(m), Some(factory("vocalEven")));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(values(m), before);
     assert_eq!(shown(m), None);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(values(m), want);
 }
 
@@ -217,7 +217,7 @@ fn not_while_counting_in() {
     let m = &mut ready();
     with_effect(m, ModelEffect::Limiter);
     let before = values(m);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     apply(m, factory("finish"));
     assert_eq!(values(m), before);
 }
@@ -286,7 +286,7 @@ fn keeping_writing_over_and_removing_a_preset_of_the_pc() {
     assert_eq!(shown(m), Some(user("静かに")));
 
     // Back to the start, then the preset again.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(shown(m), None);
     apply(m, user("静かに"));
     assert_eq!(values(m)[0], -30.0);

@@ -66,8 +66,9 @@ fn two_apps_at_once_and_the_switch_closes_them() {
 
     let mut c = Client::start(&r.socket);
     wait_for("Connected", || port_of(&r.core) == AiPort::Connected);
-    r.core
-        .send(meloet_protocol::Command::SetAiLink { on: false });
+    r.core.send(meloet_protocol::Command::Ai(
+        meloet_protocol::AiCommand::SetAiLink { on: false },
+    ));
     wait_for("the socket gone", || !r.socket.exists());
     assert!(
         c.line().is_none(),
@@ -77,8 +78,9 @@ fn two_apps_at_once_and_the_switch_closes_them() {
     assert!(UnixStream::connect(&r.socket).is_err());
 
     // On again: the same place.
-    r.core
-        .send(meloet_protocol::Command::SetAiLink { on: true });
+    r.core.send(meloet_protocol::Command::Ai(
+        meloet_protocol::AiCommand::SetAiLink { on: true },
+    ));
     wait_for("the socket again", || r.socket.exists());
     wait_for("Waiting", || port_of(&r.core) == AiPort::Waiting);
     r.core.stop();
@@ -961,8 +963,9 @@ fn a_note_is_rendered_into_the_private_folder() {
     refused(&mut c, "get_clip_audio", json!({ "clip": 999 }));
 
     // Turning the link off takes the files away.
-    r.core
-        .send(meloet_protocol::Command::SetAiLink { on: false });
+    r.core.send(meloet_protocol::Command::Ai(
+        meloet_protocol::AiCommand::SetAiLink { on: false },
+    ));
     wait_for("the files gone", || {
         std::fs::read_dir(&private).unwrap().next().is_none()
     });
@@ -1106,7 +1109,9 @@ fn the_export_writes_over_a_file_only_when_asked() {
 /// the first flips it, the second changes nothing.
 #[test]
 fn a_toggle_for_a_state_ends_in_that_state() {
-    use meloet_protocol::{Command, EffectsCommand, InsertRef, MixerCommand, StripRef};
+    use meloet_protocol::{
+        Command, EffectsCommand, InsertRef, MixerCommand, StripRef, TransportCommand,
+    };
     let r = running("toggles");
     let mut c = Client::start(&r.socket);
     ok(
@@ -1126,7 +1131,7 @@ fn a_toggle_for_a_state_ends_in_that_state() {
         Command::Mixer(MixerCommand::ToggleMute { track }),
         Command::Mixer(MixerCommand::ToggleSolo { track }),
         Command::Effects(EffectsCommand::ToggleBypass { insert }),
-        Command::ToggleLoop,
+        Command::Transport(TransportCommand::ToggleLoop),
     ];
     let state = || {
         let song = r.core.ai_song().unwrap().song;

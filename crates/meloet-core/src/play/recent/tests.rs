@@ -1,7 +1,7 @@
 use meloet_model::record::RecEventKind;
 use meloet_protocol::{
-    ClipView, Command, StatusMessage, StepName, StepWhat, TakeNotes, TimelineCommand,
-    TransportState,
+    ClipView, Command, SongCommand, StatusMessage, StepName, StepWhat, TakeNotes, TimelineCommand,
+    TracksCommand, TransportCommand, TransportState,
 };
 
 use super::super::RecordReport;
@@ -68,7 +68,7 @@ fn pedal(value: u8) -> RecEventKind {
 /// 「さっきのを残す」 at `now_us`. Returns what the engine is told.
 fn keep(m: &mut Model, now_us: u64) -> Vec<EngineOp> {
     m.set_now(now_us, None);
-    ops(cmd(m, Command::KeepPlayed))
+    ops(cmd(m, Command::Transport(TransportCommand::KeepPlayed)))
 }
 
 fn ops(effects: Vec<Effect>) -> Vec<EngineOp> {
@@ -121,7 +121,10 @@ fn with_nothing_played_there_is_nothing_to_keep() {
 #[test]
 fn what_was_played_while_stopped_starts_at_the_bar_of_the_play_line() {
     let mut m = at_120();
-    cmd(&mut m, Command::Locate { tick: BAR + 700 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: BAR + 700 }),
+    );
     let steps = m.view().song.undo_count;
     // The first key is where the phrase starts, whenever it was played. The second is still
     // down when the phrase is kept, a second and a half after the first.
@@ -166,10 +169,10 @@ fn what_was_played_while_stopped_starts_at_the_bar_of_the_play_line() {
     assert_eq!(status(&m), Some(StatusMessage::NothingToKeep));
     assert_eq!(m.view().song.undo_count, steps + 1);
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(clips(&m).is_empty());
     assert!(!can_keep(&m));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(clips(&m).len(), 1);
 }
 
@@ -269,7 +272,7 @@ fn starting_and_stopping_the_play_closes_the_phrase_and_the_next_key_replaces_it
         [(60, 0, 2 * Q as u32)],
         "cut where the run ended"
     );
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // Played while the song plays, then stopped with a key still down.
     played(
@@ -297,7 +300,7 @@ fn starting_and_stopping_the_play_closes_the_phrase_and_the_next_key_replaces_it
     let take = TakeNotes::decode(&m.take_notes(clip.take_id).unwrap()).unwrap();
     assert_eq!(take.controls.len(), 1, "{:?}", take.controls);
     assert_eq!(take.controls[0].tick, 0);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // A closed phrase waits until a key is pressed in a later run.
     played(
@@ -325,7 +328,7 @@ fn starting_and_stopping_the_play_closes_the_phrase_and_the_next_key_replaces_it
 #[test]
 fn kept_while_the_song_still_plays_held_keys_end_where_the_listener_is() {
     let mut m = at_120();
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     played(&mut m, &[ended(0, S, None), moving(1, 100.0, 0, on(60))]);
     m.set_now(2 * S, None);
     m.set_heard_run(Some(HeardRun {
@@ -335,7 +338,10 @@ fn kept_while_the_song_still_plays_held_keys_end_where_the_listener_is() {
             lap: 0,
         }),
     }));
-    let told = ops(cmd(&mut m, Command::KeepPlayed));
+    let told = ops(cmd(
+        &mut m,
+        Command::Transport(TransportCommand::KeepPlayed),
+    ));
     assert!(
         !told
             .iter()
@@ -346,23 +352,23 @@ fn kept_while_the_song_still_plays_held_keys_end_where_the_listener_is() {
     let clip = clips(&m)[0].clone();
     assert_eq!((clip.start, clip.end), (0, BAR));
     assert_eq!(notes(&m, &clip), [(60, 100, 2400)]);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // What is heard is of another run (the engine has moved on): the phrase ends with its
     // last event.
     played(&mut m, &[moving(1, 3000.0, 0, on(61))]);
     m.set_heard_run(Some(HeardRun { run: 2, at: None }));
-    cmd(&mut m, Command::KeepPlayed);
+    cmd(&mut m, Command::Transport(TransportCommand::KeepPlayed));
     assert_eq!(notes(&m, &clips(&m)[0]), [(61, 3000, 1)]);
 }
 
 fn looping(m: &mut Model) {
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 2,
             to_bar: 3,
-        },
+        }),
     );
 }
 
@@ -404,12 +410,12 @@ fn each_time_round_the_loop_is_a_take_and_all_of_them_one_step() {
         [(60, BAR as i64 - 200, 300), (62, 2 * BAR as i64 - 50, 50)],
         "the key held over the loop's end is cut there"
     );
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(clips(&m).is_empty());
 
     // With the loop off the times round are not looked at: one take.
-    cmd(&mut m, Command::ToggleLoop);
+    cmd(&mut m, Command::Transport(TransportCommand::ToggleLoop));
     played(
         &mut m,
         &[
@@ -429,7 +435,10 @@ fn with_overdub_on_the_phrase_goes_into_the_take_that_is_there() {
     let before = clips(&m)[0].clone();
     assert_eq!((before.takes, before.note_count), (1, 1));
     let steps = m.view().song.undo_count;
-    cmd(&mut m, Command::SetOverdub { on: true });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetOverdub { on: true }),
+    );
     played(
         &mut m,
         &[
@@ -444,12 +453,18 @@ fn with_overdub_on_the_phrase_goes_into_the_take_that_is_there() {
     assert_eq!(notes(&m, &clip), [(36, 0, 200), (38, 960, 140)]);
     assert_eq!(m.view().song.undo_count, steps + 1);
     assert_eq!(last_row(&m).0, StepName::KeepPlayed);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(notes(&m, &clips(&m)[0]), [(36, 0, 200)]);
 
     // Without it the phrase is another take of the clip there.
-    cmd(&mut m, Command::SetOverdub { on: false });
-    cmd(&mut m, Command::Locate { tick: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetOverdub { on: false }),
+    );
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 0 }),
+    );
     played(
         &mut m,
         &[still(6, 7 * S, on(40)), still(6, 7 * S + 100_000, off(40))],
@@ -468,8 +483,11 @@ fn nothing_is_kept_while_counting_in_or_recording_and_a_recording_forgets_the_ph
     let mut m = at_120();
     played(&mut m, &[still(0, S, on(60)), still(0, S + 1000, off(60))]);
     assert!(can_keep(&m));
-    cmd(&mut m, Command::SetCountIn { bars: 1 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     assert!(!can_keep(&m), "not while counting in");
     let steps = m.view().song.undo_count;
@@ -482,7 +500,7 @@ fn nothing_is_kept_while_counting_in_or_recording_and_a_recording_forgets_the_ph
     assert_eq!(m.view().song.undo_count, steps);
     event(&mut m, on(70), 3 * S, 20.0, 0);
     event(&mut m, off(70), 3 * S, 90.0, 0);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     report(
         &mut m,
         RecordReport::Stopped {
@@ -502,15 +520,18 @@ fn another_keys_target_and_another_song_forget_the_phrase() {
     let mut m = at_120();
     let phrase = [still(0, S, on(60)), still(0, S + 1000, off(60))];
     played(&mut m, &phrase);
-    cmd(&mut m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     assert_eq!(m.view().song.tracks.len(), 2);
     assert!(!can_keep(&m), "the copy is the keys target now");
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     assert!(!can_keep(&m), "going back does not bring it back");
 
@@ -531,18 +552,23 @@ fn another_keys_target_and_another_song_forget_the_phrase() {
     let mut m = ready();
     played(&mut m, &phrase);
     assert!(can_keep(&m));
-    cmd(&mut m, Command::NewSong);
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     assert!(!can_keep(&m));
 }
 
 #[test]
 fn a_clip_made_on_another_track_takes_the_keys_there_and_forgets_the_phrase() {
     let mut m = at_120();
-    cmd(&mut m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     let copy = m.view().song.tracks[1].id;
-    let select = |track: u32| Command::SelectTrack {
-        track,
-        from_arm: false,
+    let select = |track: u32| {
+        Command::Tracks(TracksCommand::SelectTrack {
+            track,
+            from_arm: false,
+        })
     };
     cmd(&mut m, select(1));
     played(&mut m, &[still(0, S, on(60)), still(0, S + 1000, off(60))]);
@@ -581,7 +607,7 @@ fn a_phrase_holds_4096_events_and_ten_minutes_and_lets_the_oldest_go() {
     // The oldest key left is where the phrase starts now.
     let first = 3000 - MAX_EVENTS as u64 / 2;
     assert_eq!((kept[0].0, kept[0].1), (30 + (first % 60) as u8, 0));
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // A key from more than ten minutes before the newest goes, with what followed it.
     played(
@@ -674,7 +700,7 @@ fn what_is_held_is_read_anew_after_a_recording_took_the_keys() {
     // here.
     played_holding(&mut m, &[still(0, S, pedal(127))], pedal_down);
     record_once(&mut m, &[(36, 0.0, 200.0)], BAR as f64);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     played(
         &mut m,
         &[still(2, 20 * S, on(60)), still(2, 20 * S + 1000, off(60))],
@@ -692,11 +718,11 @@ fn what_is_held_is_read_anew_after_a_recording_took_the_keys() {
     );
     let take = TakeNotes::decode(&m.take_notes(clip.take_id).unwrap()).unwrap();
     assert_eq!(take.controls, []);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
 
     // And the other way round: it went down during the recording and is still down.
     record_once(&mut m, &[(36, 0.0, 200.0)], BAR as f64);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     played_holding(&mut m, &[still(4, 40 * S, on(64))], pedal_down);
     keep(&mut m, 41 * S);
     let clip = clips(&m)[0].clone();

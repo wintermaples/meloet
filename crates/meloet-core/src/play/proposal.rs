@@ -310,7 +310,7 @@ impl Play {
         Ok(id)
     }
 
-    /// `Command::HearProposal`. Returns whether it is heard now.
+    /// `AiCommand::HearProposal`. Returns whether it is heard now.
     pub fn hear_proposal(&mut self, id: u32, parts: &[u32]) -> bool {
         if self.busy() || self.proposals_stale() {
             return false;
@@ -346,14 +346,14 @@ impl Play {
         true
     }
 
-    /// `Command::HearProposalSong`.
+    /// `AiCommand::HearProposalSong`.
     pub fn hear_proposal_song(&mut self) {
         if let Some(Listening::Proposal(heard)) = self.listening_mut() {
             heard.then = false;
         }
     }
 
-    /// `Command::EndHearProposal`, and `Back`. False when none was heard.
+    /// `AiCommand::EndHearProposal`, and `Back`. False when none was heard.
     pub fn end_hear_proposal(&mut self) -> bool {
         self.proposal_heard().is_some() && self.end_listening()
     }
@@ -419,7 +419,7 @@ impl Play {
         self.drop_all_proposals(ProposalEnd::SongChanged);
     }
 
-    /// `Command::AcceptProposal`: one step. Returns what was taken; `None` when nothing
+    /// `AiCommand::AcceptProposal`: one step. Returns what was taken; `None` when nothing
     /// changed.
     pub(crate) fn accept_proposal(
         &mut self,
@@ -465,7 +465,7 @@ impl Play {
         taken
     }
 
-    /// `Command::DropProposals`.
+    /// `AiCommand::DropProposals`.
     pub fn drop_proposals(&mut self, id: Option<u32>) {
         let Some(id) = id else {
             self.drop_all_proposals(ProposalEnd::Declined);

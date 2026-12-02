@@ -3,7 +3,7 @@
 
 use meloet_midi::Button;
 use meloet_model::mixer::Gain;
-use meloet_protocol::{Command, MixerCommand, StripRef};
+use meloet_protocol::{Command, MixerCommand, StripRef, TracksCommand, TransportCommand};
 
 use super::{Effect, Model};
 
@@ -72,22 +72,26 @@ impl Model {
     pub(super) fn button_command(&self, button: Button) -> Option<Command> {
         let stopped = self.play.is_stopped();
         match button {
-            Button::Play => stopped.then_some(Command::PlayStop),
-            Button::Stop => (!stopped).then_some(Command::PlayStop),
-            Button::Record => Some(Command::Record),
-            Button::Rewind | Button::Left => Some(Command::Locate {
+            Button::Play => stopped.then_some(Command::Transport(TransportCommand::PlayStop)),
+            Button::Stop => (!stopped).then_some(Command::Transport(TransportCommand::PlayStop)),
+            Button::Record => Some(Command::Transport(TransportCommand::Record)),
+            Button::Rewind | Button::Left => Some(Command::Transport(TransportCommand::Locate {
                 tick: self.play.bar_step(false),
-            }),
-            Button::FastForward | Button::Right => Some(Command::Locate {
-                tick: self.play.bar_step(true),
-            }),
-            Button::Cycle | Button::Middle => Some(Command::ToggleLoop),
+            })),
+            Button::FastForward | Button::Right => {
+                Some(Command::Transport(TransportCommand::Locate {
+                    tick: self.play.bar_step(true),
+                }))
+            }
+            Button::Cycle | Button::Middle => {
+                Some(Command::Transport(TransportCommand::ToggleLoop))
+            }
             Button::Up | Button::Down => {
                 let track = self.play.track_beside(button == Button::Down)?;
-                Some(Command::SelectTrack {
+                Some(Command::Tracks(TracksCommand::SelectTrack {
                     track,
                     from_arm: false,
-                })
+                }))
             }
         }
     }

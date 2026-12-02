@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use meloet_core::{Core, CoreOptions, ShellRequest};
 use meloet_protocol::{
-    AppState, ClipView, Command, SongAnswer, SongFile, StepName, TimelineCommand,
+    AppState, ClipView, Command, SongAnswer, SongCommand, SongFile, StepName, TimelineCommand,
 };
 
 use plughost::{temp_dir, wait_for};
@@ -178,20 +178,20 @@ fn normalize_and_reverse_a_clip_and_keep_it_through_a_save() {
     assert_eq!(std::fs::read(&kept).unwrap(), original);
 
     // Undo goes back a step at a time; the first backwards take is the one shown again.
-    core.send(Command::Undo);
+    core.send(Command::Song(SongCommand::Undo));
     let state = state_when(&core, "one step back", |s| s.history.current == steps + 2);
     assert_eq!(the_clip(&state).unwrap().take_id, once.take_id);
 
     // Saved with the backwards take: its file goes into the song's folder, and the song
     // opened again shows it.
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     state_when(&core, "the song is saved", |s| {
         s.song.file == SongFile::Saved
     });
     let song_dir = root.join("songs/はじめての曲");
     let in_folder = song_dir.join("音").join(&audio.file);
     assert_eq!(samples(&in_folder), want);
-    core.send(Command::NewSong);
+    core.send(Command::Song(SongCommand::NewSong));
     let asked = wait_for(PATIENCE, || {
         let state = core.snapshot().state;
         if let Some(dialog) = state.workspace.song_dialog {
@@ -201,14 +201,14 @@ fn normalize_and_reverse_a_clip_and_keep_it_through_a_save() {
     })
     .expect("a new song");
     if let Some(dialog) = asked {
-        core.send(Command::AnswerSongDialog {
+        core.send(Command::Song(SongCommand::AnswerSongDialog {
             dialog,
             answer: SongAnswer::DontSave,
-        });
+        }));
     }
     state_when(&core, "the new song is there", |s| the_clip(s).is_none());
     pick.lock().unwrap().song = Some(song_dir.join("はじめての曲.meloet"));
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     let state = state_when(&core, "the song is open again", |s| the_clip(s).is_some());
     let opened = the_clip(&state).unwrap();
     let opened_audio = opened.audio.unwrap();

@@ -8,7 +8,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     Command, EAR_SPEED_START, EarCopyView, EarFocus, EarNoteView, EarSource, EarSourceView,
-    EarState, MixerCommand, TransportState,
+    EarState, MixerCommand, TransportCommand, TransportState,
 };
 use meloet_sound::material::MaterialSound;
 use meloet_stretch::{EarNote, Focus};
@@ -142,10 +142,10 @@ fn open() -> (Model, u64, EarAsk) {
     let mut m = song();
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 3,
-        },
+        }),
     );
     let effects = cmd(&mut m, Command::SetEarCopy { on: true });
     let (ticket, ask) = ask_of(&effects);
@@ -188,10 +188,10 @@ fn the_desk_opens_with_no_step_and_says_what_it_lacks() {
     // Longer than 30 seconds.
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 30,
-        },
+        }),
     );
     assert_eq!(ear(&m).state, EarState::TooLong);
     cmd(&mut m, Command::SetEarCopy { on: false });
@@ -325,14 +325,14 @@ fn the_song_starting_a_sample_or_closing_the_desk_stops_what_it_plays() {
     }));
     assert!(ear(&m).playing);
 
-    let effects = cmd(&mut m, Command::PlayStop);
+    let effects = cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(stopped(&effects));
     assert!(!ear(&m).playing);
     assert_ne!(m.view().transport.state, TransportState::Stopped);
     // Not while the song moves.
     cmd(&mut m, Command::PlayEarCopy { on: true });
     assert!(!ear(&m).playing);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
 
     // The sound made is kept: heard again at once.
     let effects = cmd(&mut m, Command::PlayEarCopy { on: true });
@@ -399,10 +399,10 @@ fn the_audio_changing_under_the_part_finds_again_and_gives_up_the_work_before() 
     // Another range while the first is looked for: a new ticket gives the first up.
     let effects = cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 2,
             to_bar: 3,
-        },
+        }),
     );
     let (second, ask) = ask_of(&effects);
     assert!(second > ticket);
@@ -441,10 +441,10 @@ fn the_reference_comes_first_and_is_heard_as_loud_as_the_toggle_hears_it() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 3,
-        },
+        }),
     );
     cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference));
     let place = std::path::PathBuf::from("/home/someone/音楽/好きな曲.flac");
@@ -509,10 +509,10 @@ fn the_reference_measured_anew_is_made_again_at_its_new_gain() {
     let mut m = song();
     cmd(
         &mut m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 3,
-        },
+        }),
     );
     cmd(&mut m, Command::Mixer(MixerCommand::ChooseReference));
     let place = std::path::PathBuf::from("/home/someone/音楽/好きな曲.flac");

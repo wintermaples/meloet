@@ -1729,7 +1729,7 @@ impl Play {
         self.click
     }
 
-    /// 「メトロノーム ▾」 (`Command::SetClick`): the values given change, the others stay.
+    /// 「メトロノーム ▾」 (`TransportCommand::SetClick`): the values given change, the others stay.
     /// `commit: false` changes only what the engine plays (from its next click); `commit:
     /// true` keeps the values. Not a step, and taken while busy too. Returns whether the
     /// kept values changed (the settings are then saved).

@@ -3,8 +3,9 @@
 use meloet_model::Gain;
 use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_protocol::{
-    AutoTarget, AutomationCommand, Command, KnobTarget, LaneHome, LaneName, SendBus, StatusMessage,
-    StepName, StepWhat, StripName, StripRef, TransportState,
+    AutoTarget, AutomationCommand, Command, KeysCommand, KnobTarget, LaneHome, LaneName, SendBus,
+    SongCommand, StatusMessage, StepName, StepWhat, StripName, StripRef, TracksCommand,
+    TransportCommand, TransportState,
 };
 
 use crate::play::Preview;
@@ -37,7 +38,7 @@ fn learned(m: &mut Model, channel: u8, cc: u8) {
 }
 
 fn tie(m: &mut Model, target: KnobTarget, channel: u8, cc: u8) {
-    cmd(m, Command::LearnKnob { target });
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target }));
     learned(m, channel, cc);
 }
 
@@ -66,7 +67,7 @@ fn the_first_knob_turned_is_tied_as_one_step() {
     let m = &mut ready();
     three_tracks(m);
     let steps = undo_count(m);
-    cmd(m, Command::LearnKnob { target: TRACK_2 });
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target: TRACK_2 }));
     assert_eq!(m.view().keyboards.knob_learning, Some(TRACK_2));
     assert_eq!(m.view().status.message, Some(StatusMessage::KnobLearning));
     assert!(m.knob_watch().0, "the MIDI thread keeps the next knob");
@@ -87,12 +88,15 @@ fn the_first_knob_turned_is_tied_as_one_step() {
     assert_eq!(row.name, StepName::AssignKnob);
     assert!(matches!(row.what, StepWhat::Knob { tie } if tie.cc == 21));
 
-    cmd(m, Command::RemoveKnobTie { channel: 0, cc: 21 });
+    cmd(
+        m,
+        Command::Keys(KeysCommand::RemoveKnobTie { channel: 0, cc: 21 }),
+    );
     assert!(ties(m).is_empty());
     let row = m.history_rows(steps + 2, steps + 2).remove(0);
     assert_eq!(row.name, StepName::RemoveKnob);
     assert!(matches!(row.what, StepWhat::Knob { tie } if tie.cc == 21));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(ties(m), [(0, 21, TRACK_2)]);
 }
 
@@ -101,8 +105,8 @@ fn esc_ties_nothing_and_another_learn_takes_its_place() {
     let m = &mut ready();
     three_tracks(m);
     let steps = undo_count(m);
-    cmd(m, Command::LearnKnob { target: TRACK_2 });
-    cmd(m, Command::CancelKnobLearn);
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target: TRACK_2 }));
+    cmd(m, Command::Keys(KeysCommand::CancelKnobLearn));
     assert_eq!(m.view().keyboards.knob_learning, None);
     assert_ne!(m.view().status.message, Some(StatusMessage::KnobLearning));
     learned(m, 0, 21);
@@ -111,8 +115,8 @@ fn esc_ties_nothing_and_another_learn_takes_its_place() {
     let pan = KnobTarget::Pan {
         strip: StripRef::Master,
     };
-    cmd(m, Command::LearnKnob { target: TRACK_2 });
-    cmd(m, Command::LearnKnob { target: pan });
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target: TRACK_2 }));
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target: pan }));
     learned(m, 0, 21);
     assert_eq!(ties(m), [(0, 21, pan)]);
 }
@@ -139,23 +143,26 @@ fn a_target_that_is_gone_or_a_recording_ties_nothing() {
         track: 99,
         bus: SendBus::A,
     };
-    cmd(m, Command::LearnKnob { target: gone });
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target: gone }));
     assert_eq!(m.view().keyboards.knob_learning, None);
 
-    cmd(m, Command::LearnKnob { target: TRACK_2 });
-    cmd(m, Command::DeleteTrack { track: 2 });
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target: TRACK_2 }));
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 2 }));
     let steps = undo_count(m);
     learned(m, 0, 21);
     assert_eq!(undo_count(m), steps);
     assert!(ties(m).is_empty());
 
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Recording);
     let master = KnobTarget::Gain {
         strip: StripRef::Master,
     };
-    cmd(m, Command::LearnKnob { target: master });
+    cmd(m, Command::Keys(KeysCommand::LearnKnob { target: master }));
     assert_eq!(m.view().keyboards.knob_learning, None);
     assert!(!m.knob_watch().0);
 }
@@ -225,7 +232,7 @@ fn undo_right_after_a_knob_takes_back_what_the_knob_did() {
     three_tracks(m);
     tie(m, TRACK_2, 0, 21);
     turn(m, 1_000, 0, 21, 30);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(gain_db(m, 1), Some(0.0));
     assert_eq!(m.view().song.redo_count, 1);
     tick(m, 1_000 + REST_US);
@@ -289,10 +296,10 @@ fn a_tie_goes_with_its_track_in_the_same_step() {
     tie(m, TRACK_2, 0, 21);
     tie(m, master, 0, 22);
     let steps = undo_count(m);
-    cmd(m, Command::DeleteTrack { track: 2 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 2 }));
     assert_eq!(undo_count(m), steps + 1);
     assert_eq!(ties(m), [(0, 22, master)]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(ties(m), [(0, 21, TRACK_2), (0, 22, master)]);
 }
 

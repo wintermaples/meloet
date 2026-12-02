@@ -33,8 +33,8 @@ const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 /// from bar 13 (the beat is an eighth note from there); 150 from bar 14, going down to 90 at
 /// bar 16. Bars as shown, from 1.
 fn set_changing_timeline(core: &Core) {
-    use meloet_protocol::{Command as C, TimelineCommand};
-    core.send(C::GoToStart);
+    use meloet_protocol::{Command as C, TimelineCommand, TransportCommand};
+    core.send(C::Transport(TransportCommand::GoToStart));
     core.send(C::Timeline(TimelineCommand::SetTempo { bpm: 96.0 }));
     for command in [
         C::Timeline(TimelineCommand::AddTempoPoint {

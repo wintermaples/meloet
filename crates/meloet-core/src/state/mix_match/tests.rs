@@ -2,7 +2,9 @@
 //! are run by the export's thread, and what they measure comes back to the rules.
 
 use meloet_model::{Doc, Gain, Song, StripId, mixer};
-use meloet_protocol::{Command, MixFrom, MixLevelState, MixMatchOver, MixerCommand, StripRef};
+use meloet_protocol::{
+    Command, MixFrom, MixLevelState, MixMatchOver, MixerCommand, StripRef, TransportCommand,
+};
 
 use crate::export::fixture::{self, Place};
 use crate::exporting::{ExportAsk, ExportJob, ExportNews};
@@ -127,10 +129,10 @@ fn a_stretch_with_no_sound_brings_nothing_down() {
     // Bars 9 to 11: after the last clip of the song.
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 9,
             to_bar: 11,
-        },
+        }),
     );
     let job = one_job(&cmd(
         m,

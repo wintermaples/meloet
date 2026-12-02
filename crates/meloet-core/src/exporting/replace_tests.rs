@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use meloet_model::Song;
 use meloet_protocol::{
     Command, ExportChange, ExportCommand, ExportFormat, ExportRange, ExportReplace, ExportRunView,
+    SongCommand, TracksCommand,
 };
 use meloet_smf::test_help::song;
 
@@ -44,7 +45,7 @@ fn opened(root: &Path) -> Model {
         home: Some(root.to_path_buf()),
         usual: Some(root.join("音楽")),
     });
-    cmd(&mut m, Command::OpenSong);
+    cmd(&mut m, Command::Song(SongCommand::OpenSong));
     let path = root.join("曲").join("曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -214,10 +215,12 @@ fn each_track_asks_about_its_files_there_already_and_about_those_that_came_meanw
     let folder = root.join("曲");
     // Two tracks of one name: 「ピアノ.wav」 and 「ピアノ 2.wav」, as the job names them.
     let empty = m.view().song.tracks[4].id;
-    m.handle(Input::Command(Command::RenameTrack {
-        track: empty,
-        name: "ピアノ".into(),
-    }));
+    m.handle(Input::Command(Command::Tracks(
+        TracksCommand::RenameTrack {
+            track: empty,
+            name: "ピアノ".into(),
+        },
+    )));
     for file in ["ドラム.wav", "ピアノ 2.wav", "ほか.wav"] {
         std::fs::write(folder.join(file), b"").unwrap();
     }

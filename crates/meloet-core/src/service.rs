@@ -29,8 +29,8 @@ use meloet_model::{
 use meloet_plugin::wire::Notice;
 use meloet_plugin::{PluginKey, PluginRole, ScanCache};
 use meloet_protocol::{
-    Command, Event, HistoryRow, LiveNotesSnapshot, ParamTable, PluginWindowKind, Snapshot,
-    TELEMETRY_NO_VALUE, Telemetry, TransportReading, TransportState,
+    Command, Event, HistoryRow, KeysCommand, LiveNotesSnapshot, ParamTable, PluginWindowKind,
+    Snapshot, TELEMETRY_NO_VALUE, Telemetry, TransportCommand, TransportReading, TransportState,
 };
 use meloet_songfile::recovery;
 use meloet_sound::phrases::{self, PhrasePlayer};
@@ -2952,7 +2952,10 @@ impl Worker {
                 wait
             };
             match rx.recv_timeout(wait) {
-                Ok(Msg::Input(Input::Command(Command::TypedKey { note, down, t_us }), reply)) => {
+                Ok(Msg::Input(
+                    Input::Command(Command::Keys(KeysCommand::TypedKey { note, down, t_us })),
+                    reply,
+                )) => {
                     self.typed_key(note, down, t_us);
                     if let Some(reply) = reply {
                         let _ = reply.send(self.hub.rev());
@@ -2961,7 +2964,10 @@ impl Worker {
                 Ok(Msg::Input(input, reply)) => {
                     if matches!(
                         input,
-                        Input::Command(Command::KeepPlayed | Command::ReplayPlayed)
+                        Input::Command(
+                            Command::Transport(TransportCommand::KeepPlayed)
+                                | Command::Transport(TransportCommand::ReplayPlayed)
+                        )
                     ) {
                         // The keys the engine has said nothing of yet are kept too.
                         self.poll_engine();

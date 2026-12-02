@@ -6,6 +6,9 @@ use meloet_protocol::{MonitorEffects, SongFile};
 
 use super::*;
 use meloet_protocol::MixerCommand;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 fn set(m: &mut Model, id: u32, reverb: u8, brightness_db: f32, commit: bool) -> Vec<Effect> {
     let effects = MonitorEffects {
@@ -14,11 +17,11 @@ fn set(m: &mut Model, id: u32, reverb: u8, brightness_db: f32, commit: bool) -> 
     };
     cmd(
         m,
-        Command::SetMonitorEffects {
+        Command::Tracks(TracksCommand::SetMonitorEffects {
             track: id,
             effects,
             commit,
-        },
+        }),
     )
 }
 
@@ -37,7 +40,10 @@ fn heard(effects: &[Effect]) -> Vec<MonitorFx> {
 
 fn monitored() -> (Model, u32) {
     let (mut m, id) = with_vocal(1);
-    cmd(&mut m, Command::ToggleMonitor { track: id });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: id }),
+    );
     assert!(matches!(
         vocal(&m, id),
         TrackKindView::Vocal { monitor: true, .. }
@@ -86,7 +92,7 @@ fn a_drag_is_only_heard_and_the_release_is_kept_in_the_song_with_no_step() {
         Command::Mixer(MixerCommand::ToggleMute { track: id }),
     );
     assert_eq!(m.view().song.undo_count, undo + 1);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(kept(&m, id), Some(want));
 
     // Back to nothing: the voice goes through nothing.
@@ -103,7 +109,10 @@ fn nothing_while_the_monitor_is_off_nor_for_a_keys_track() {
     assert_eq!(kept(&m, id), Some(MonitorEffects::default()));
 
     let keys = m.view().song.tracks[0].id;
-    cmd(&mut m, Command::ToggleMonitor { track: id });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: id }),
+    );
     assert!(voices(&set(&mut m, keys, 50, 3.0, true)).is_empty());
     assert_eq!(m.view().song.tracks[0].monitor_effects, None);
 }
@@ -111,7 +120,7 @@ fn nothing_while_the_monitor_is_off_nor_for_a_keys_track() {
 #[test]
 fn it_is_taken_while_recording_and_the_monitor_going_off_keeps_it() {
     let (mut m, id) = monitored();
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.view().transport.recording.is_some());
     let effects = set(&mut m, id, 20, -2.0, true);
     assert_eq!(heard(&effects), [MonitorFx::new(20.0, -2.0)]);
@@ -120,6 +129,9 @@ fn it_is_taken_while_recording_and_the_monitor_going_off_keeps_it() {
         brightness_db: -2.0,
     });
     assert_eq!(kept(&m, id), want);
-    cmd(&mut m, Command::ToggleMonitor { track: id });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: id }),
+    );
     assert_eq!(kept(&m, id), want);
 }

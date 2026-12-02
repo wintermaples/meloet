@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use meloet_ai::{AiLink, CoreLink, Options, PresetDirs};
 use meloet_core::Core;
 use meloet_core::plugins::PluginOptions;
-use meloet_protocol::{AiPort, Command};
+use meloet_protocol::{AiCommand, AiPort, Command};
 use serde_json::{Value, json};
 
 const CHOICES: &str = "lv2:urn:meloet:fake:choices";
@@ -51,7 +51,7 @@ fn running_with(runtime: &Path, places: Vec<PathBuf>, fake: bool, presets: Prese
     }));
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
-    core.send(Command::SetAiLink { on: true });
+    core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("the socket", || socket.exists());
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }

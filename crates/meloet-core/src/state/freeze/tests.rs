@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use meloet_model::NewAudio;
 use meloet_protocol::{
     Command, ExportFailure, FreezeBlocked, FreezeState, MixerCommand, PluginState, PluginsCommand,
-    RecordFormat, ShelfMode, StandInWhy, StatusMessage, StepName, StripRef, TimelineCommand,
-    TrackRef, TrackView,
+    RecordFormat, ShelfMode, SongCommand, StandInWhy, StatusMessage, StepName, StripRef,
+    TimelineCommand, TrackRef, TrackView, TracksCommand, TransportCommand,
 };
 
 use super::*;
@@ -27,7 +27,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 /// A model with a stream open at 48 kHz and a clip on track 1 「ピアノ」, bars 1 to 4.
 fn model() -> Model {
     let mut m = ready();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     cmd(
         &mut m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
@@ -124,7 +127,10 @@ fn made(m: &mut Model, job: u64, audio: NewAudio) -> Vec<Effect> {
 /// 「フリーズ」 of track 1, with its baked sound made.
 fn frozen() -> (Model, Vec<Effect>) {
     let mut m = model();
-    let effects = cmd(&mut m, Command::SetFrozen { track: 1, on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
     let job = asked(&effects).expect("a baked sound is asked for").job.id;
     let effects = made(&mut m, job, audio("ピアノ（フリーズ） 4.wav", 9));
     (m, effects)
@@ -139,7 +145,10 @@ fn tick(m: &mut Model, t_us: u64) -> Vec<Effect> {
 fn freezing_is_one_step_and_the_baked_sound_takes_over_when_it_is_made() {
     let mut m = model();
     let before = steps(&m);
-    let effects = cmd(&mut m, Command::SetFrozen { track: 1, on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
     assert_eq!(steps(&m), before + 1);
     assert_eq!(newest(&m), StepName::Freeze);
     // Until its baked sound is there, the track sounds as it did.
@@ -188,12 +197,12 @@ fn freezing_is_one_step_and_the_baked_sound_takes_over_when_it_is_made() {
 #[test]
 fn undo_thaws_and_redo_freezes_again_with_the_baked_sound_it_has() {
     let (mut m, _) = frozen();
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(told(&effects), [("no clips", 0), ("off", 0)]);
     assert_eq!(state_of(&m, 0), FreezeState::Off);
     assert!(asked(&effects).is_none());
 
-    let effects = cmd(&mut m, Command::Redo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(told(&effects), [("clips", 0), ("on", 0)]);
     assert_eq!(state_of(&m, 0), FreezeState::Frozen);
     assert!(asked(&effects).is_none(), "the baked sound is still fresh");
@@ -201,10 +210,10 @@ fn undo_thaws_and_redo_freezes_again_with_the_baked_sound_it_has() {
     let before = steps(&m);
     let effects = cmd(
         &mut m,
-        Command::SetFrozen {
+        Command::Tracks(TracksCommand::SetFrozen {
             track: 1,
             on: false,
-        },
+        }),
     );
     assert_eq!((steps(&m), newest(&m)), (before + 1, StepName::Unfreeze));
     assert_eq!(told(&effects), [("no clips", 0), ("off", 0)]);
@@ -241,10 +250,10 @@ fn what_would_change_the_sound_of_a_frozen_track_is_refused_and_the_strip_stays_
     );
     cmd(
         &mut m,
-        Command::RenameTrack {
+        Command::Tracks(TracksCommand::RenameTrack {
             track: 1,
             name: "ベース".to_owned(),
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 2);
     assert_eq!(state_of(&m, 0), FreezeState::Frozen);
@@ -275,7 +284,7 @@ fn another_tempo_makes_the_baked_sound_stale_and_a_new_one_is_made_by_itself() {
     assert_eq!(gone, ["ピアノ（フリーズ） 4.wav"]);
 
     // Back at the old tempo the old sound would be right, but it is gone: made again.
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(state_of(&m, 0), FreezeState::Preparing);
     assert!(asked(&effects).is_some());
 }
@@ -288,7 +297,10 @@ fn a_track_that_cannot_be_frozen_says_why() {
         Some(FreezeBlocked::Nothing)
     );
     let before = steps(&m);
-    let effects = cmd(&mut m, Command::SetFrozen { track: 1, on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
     assert!(asked(&effects).is_none());
     assert_eq!(steps(&m), before);
     assert_eq!(
@@ -297,15 +309,15 @@ fn a_track_that_cannot_be_frozen_says_why() {
             why: FreezeBlocked::Nothing
         })
     );
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let vocal = tracks(&m)[1].id;
     assert_eq!(tracks(&m)[1].freeze, None);
     cmd(
         &mut m,
-        Command::SetFrozen {
+        Command::Tracks(TracksCommand::SetFrozen {
             track: vocal,
             on: true,
-        },
+        }),
     );
     assert_eq!(steps(&m), before + 1, "only the new track");
 }
@@ -313,7 +325,10 @@ fn a_track_that_cannot_be_frozen_says_why() {
 #[test]
 fn a_baked_sound_that_cannot_be_made_is_said_once_and_the_track_stays_live() {
     let mut m = model();
-    let effects = cmd(&mut m, Command::SetFrozen { track: 1, on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
     let job = asked(&effects).unwrap().job.id;
     let effects = m.handle(Input::Export(ExportNews::Failed {
         job,
@@ -339,7 +354,10 @@ fn a_baked_sound_that_cannot_be_made_is_said_once_and_the_track_stays_live() {
 #[test]
 fn what_a_person_asks_of_the_second_engine_comes_before_a_baked_sound() {
     let mut m = model();
-    let effects = cmd(&mut m, Command::SetFrozen { track: 1, on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
     let bake = asked(&effects).unwrap().job.id;
     let effects = cmd(&mut m, Command::BounceTrack { track: 1 });
     let dropped = effects
@@ -390,7 +408,10 @@ fn second(m: &Model) -> u32 {
 /// Returns the ticket of the plugin.
 fn with_plugin() -> (Model, u64) {
     let mut m = rigged();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     cmd(
         &mut m,
         Command::OpenShelf {
@@ -421,10 +442,10 @@ fn a_track_with_plugins_left_alone_is_baked_while_the_song_stands_still() {
     let (mut m, _) = with_plugin();
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     // Changed now: left alone from here on.
     let start = 100 * SECOND;
@@ -472,10 +493,10 @@ fn with_baked_plugin() -> (Model, u64) {
     let (mut m, ticket) = with_plugin();
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     let effects = tick(&mut m, 100 * SECOND);
     let job = asked(&effects).expect("baked by itself").job.id;
@@ -531,7 +552,7 @@ fn when_the_sound_breaks_up_the_baked_sounds_stand_in_until_their_tracks_are_tou
     let effects = m.handle(Input::AudioXruns { count: 5 });
     assert_eq!(told(&effects), []);
 
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     // Two in ten seconds are not enough; a third one long after is not either.
     m.set_now(now + SECOND, None);
     m.handle(Input::AudioXruns { count: 7 });
@@ -567,19 +588,19 @@ fn when_the_sound_breaks_up_the_baked_sounds_stand_in_until_their_tracks_are_tou
     let track = second(&m);
     let effects = cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track,
             from_arm: false,
-        },
+        }),
     );
     assert_eq!(told(&effects), [("no clips", 1), ("off", 1)]);
     assert_eq!(state_of(&m, 1), FreezeState::Off);
     let effects = cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 1,
             from_arm: false,
-        },
+        }),
     );
     assert_eq!(told(&effects), []);
 }
@@ -587,14 +608,14 @@ fn when_the_sound_breaks_up_the_baked_sounds_stand_in_until_their_tracks_are_tou
 #[test]
 fn the_snowflake_of_a_track_that_stands_in_brings_its_plugins_back_for_good() {
     let (mut m, _) = with_baked_plugin();
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     for n in 0..3 {
         m.set_now(300 * SECOND + n, None);
         m.handle(Input::AudioXruns { count: n + 1 });
     }
     assert_eq!(state_of(&m, 1), FreezeState::StandIn);
     let track = second(&m);
-    let effects = cmd(&mut m, Command::EndStandIn { track });
+    let effects = cmd(&mut m, Command::Tracks(TracksCommand::EndStandIn { track }));
     assert_eq!(told(&effects), [("no clips", 1), ("off", 1)]);
     for n in 0..3 {
         m.set_now(400 * SECOND + n, None);
@@ -610,7 +631,10 @@ fn the_plugins_of_a_frozen_track_are_let_go_of_once_it_sounds_baked_and_come_bac
     m.set_now(now, None);
     let track = second(&m);
     let before = steps(&m);
-    let effects = cmd(&mut m, Command::SetFrozen { track, on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track, on: true }),
+    );
     // The plugin is asked what it is set to: the step waits for the answer.
     let asked_state = effects.iter().any(|e| {
         matches!(e, Effect::AskPlugin { ticket: t, ask: crate::state::PluginAsk::State(_) } if *t == ticket)
@@ -670,7 +694,7 @@ fn the_plugins_of_a_frozen_track_are_let_go_of_once_it_sounds_baked_and_come_bac
     );
 
     // Thawed: loaded with the state it had; the baked sound is heard until it is there.
-    let effects = cmd(&mut m, Command::Undo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Undo));
     let loading = loads(&effects);
     assert_eq!(loading.len(), 1, "{effects:?}");
     assert_eq!(loading[0].2, crate::play::PlugState::Bytes(state));
@@ -687,7 +711,10 @@ fn the_plugins_of_a_frozen_track_are_let_go_of_once_it_sounds_baked_and_come_bac
 fn a_song_opened_with_a_frozen_track_does_not_load_its_plugins() {
     let (mut m, _) = with_plugin();
     let track = second(&m);
-    let effects = cmd(&mut m, Command::SetFrozen { track, on: true });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track, on: true }),
+    );
     let ask = effects.iter().find_map(|e| match e {
         Effect::AskPlugin {
             ticket,

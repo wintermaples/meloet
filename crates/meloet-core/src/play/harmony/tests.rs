@@ -6,8 +6,8 @@ use meloet_model::{
     TrackId, TrackKind,
 };
 use meloet_protocol::{
-    ChordName, ChordQuality, Command, HarmonyKind, PitchFix, ScaleMode, StatusMessage, StepName,
-    StepWhat, TimelineCommand,
+    ChordName, ChordQuality, Command, HarmonyKind, PitchFix, ScaleMode, SongCommand, StatusMessage,
+    StepName, StepWhat, TimelineCommand, TransportCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -180,9 +180,9 @@ fn a_harmony_is_one_step_that_makes_a_track_below() {
     let take = c.active_audio().unwrap().take.id.0;
     assert!(m.voice_pitch(take).is_some());
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(track_names(&m), before);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(track_names(&m), ["ピアノ", "歌", "ハモリ"]);
     assert_eq!(fixes(&m).len(), 2);
 
@@ -291,8 +291,11 @@ fn what_makes_no_harmony() {
 
     // While recording.
     let mut m = shown();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     harmony(&mut m, TAKE, HarmonyKind::ThirdAbove);
     assert_eq!(track_names(&m).len(), 2);
 }

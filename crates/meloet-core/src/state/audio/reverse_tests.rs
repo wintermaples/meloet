@@ -5,7 +5,9 @@ use super::*;
 use crate::play::tests::{report, started};
 use crate::play::{Heard, RecordReport};
 use crate::state::Input;
+use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
+use meloet_protocol::TransportCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -14,7 +16,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 /// A model with a stream open at 48 kHz, at 120 a minute.
 fn model() -> Model {
     let mut m = crate::play::tests::ready().with_cache_dir(Some("/cache/meloet".into()));
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     cmd(
         &mut m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
@@ -160,9 +165,9 @@ fn normalize_measures_first_and_is_one_step_when_the_answer_comes() {
     }));
     assert_eq!(steps(&m), before + 1);
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(gain(&m, b), 0.0);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert!((gain(&m, b) - 5.02).abs() < 1e-4);
 
     // Too quiet to reach −1 dBFS: up to +12, and told.
@@ -229,8 +234,8 @@ fn an_answer_for_a_clip_that_changed_since_does_nothing() {
     // Undone back to where it was measured: then it goes in.
     let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
     let (ticket, _) = measured(&effects);
-    cmd(&mut m, Command::Undo);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     m.handle(Input::Audio(AudioNews::Measured {
         ticket,
         peaks: vec![Some(0.5)],
@@ -240,7 +245,7 @@ fn an_answer_for_a_clip_that_changed_since_does_nothing() {
     // Another song: the answer is for the one before.
     let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
     let (ticket, _) = measured(&effects);
-    cmd(&mut m, Command::NewSong);
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     let dialog = m
         .view()
         .workspace
@@ -249,10 +254,10 @@ fn an_answer_for_a_clip_that_changed_since_does_nothing() {
         .id;
     cmd(
         &mut m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog,
             answer: meloet_protocol::SongAnswer::DontSave,
-        },
+        }),
     );
     assert!(clips(&m).is_empty());
     let before = steps(&m);
@@ -269,7 +274,7 @@ fn nothing_is_asked_while_recording_and_an_answer_waits_for_it_to_end() {
     let a = bring(&mut m, "歌 1.wav", 2);
     let effects = cmd(&mut m, Command::NormalizeClips { clips: vec![a] });
     let (ticket, _) = measured(&effects);
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     started(&mut m);
     assert_ne!(m.view().transport.state, TransportState::Stopped);
     for command in [
@@ -295,7 +300,7 @@ fn nothing_is_asked_while_recording_and_an_answer_waits_for_it_to_end() {
         lap: 0,
     };
     m.set_now(100, Some(heard));
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     report(
         &mut m,
         RecordReport::Stopped {
@@ -370,9 +375,9 @@ fn reverse_puts_a_new_take_in_one_step_once_the_files_are_made() {
     assert_eq!(again[0].0.take.0, new.take_id);
     assert!(taken.contains(&audio.file));
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(clip(&m, a).take_id, old.take_id);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(clip(&m, a).take_id, new.take_id);
 }
 

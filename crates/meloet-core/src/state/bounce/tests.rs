@@ -2,8 +2,9 @@ use std::path::PathBuf;
 
 use meloet_model::NewAudio;
 use meloet_protocol::{
-    Command, ExportCommand, ExportFailure, ExportTail, RecordFormat, SongAnswer, StatusMessage,
-    StepName, TimelineCommand, TrackKindView, TrackRef, TrackView, TransportState,
+    Command, ExportCommand, ExportFailure, ExportTail, RecordFormat, SongAnswer, SongCommand,
+    StatusMessage, StepName, TimelineCommand, TrackKindView, TrackRef, TrackView, TracksCommand,
+    TransportCommand, TransportState,
 };
 
 use super::*;
@@ -22,7 +23,10 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
 /// bars 1 to 4 and 9 to 12. Returns their ids.
 fn model() -> (Model, u32, u32) {
     let mut m = ready();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     cmd(
         &mut m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.0 }),
@@ -144,7 +148,7 @@ fn made(m: &mut Model, job: u64, file: &str) -> Vec<Effect> {
 }
 
 fn record(m: &mut Model) {
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     assert_ne!(m.view().transport.state, TransportState::Stopped);
 }
@@ -156,7 +160,7 @@ fn stop_recording(m: &mut Model) {
         lap: 0,
     };
     m.set_now(100, Some(heard));
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -243,11 +247,11 @@ fn a_track_turned_into_audio_is_one_step_on_a_new_track_and_undo_takes_it_back()
     m.handle(taken(job, Some(audio_again())));
     assert_eq!(steps(&m), before + 1);
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let t = tracks(&m);
     assert_eq!(t.len(), 1);
     assert!(!t[0].muted);
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!(tracks(&m).len(), 2);
     assert!(tracks(&m)[0].muted);
 }
@@ -289,7 +293,10 @@ fn clips_of_one_track_from_the_earliest_start_to_the_latest_end() {
 #[test]
 fn clips_of_two_tracks_do_nothing() {
     let (mut m, first, _) = model();
-    cmd(&mut m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     let t = tracks(&m);
     let copy = t[1].clips[0].id;
     let effects = cmd(
@@ -316,7 +323,7 @@ fn not_while_recording_nor_while_another_job_runs() {
     stop_recording(&mut m);
 
     // A track with no clip says so; a vocal track does nothing.
-    cmd(&mut m, Command::AddVocalTrack);
+    cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
     let vocal = tracks(&m)[1].id;
     assert!(asked(&cmd(&mut m, Command::BounceTrack { track: vocal })).is_none());
     assert_eq!(status(&m), None);
@@ -415,11 +422,17 @@ fn the_step_waits_for_a_recording_to_end() {
 #[test]
 fn a_track_that_is_gone_or_another_song_throws_the_audio_away() {
     let (mut m, _, _) = model();
-    cmd(&mut m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     let other = tracks(&m)[1].id;
 
     let job = bounce(&mut m, Command::BounceTrack { track: other }).job.id;
-    cmd(&mut m, Command::DeleteTrack { track: other });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DeleteTrack { track: other }),
+    );
     let steps_now = steps(&m);
     let effects = made(&mut m, job, "ピアノ 2（音） 30.wav");
     assert_eq!(steps(&m), steps_now);
@@ -428,22 +441,22 @@ fn a_track_that_is_gone_or_another_song_throws_the_audio_away() {
     assert!(shown(&m).is_none());
 
     // Undo past the request takes the track away too.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let job = bounce(&mut m, Command::BounceTrack { track: other }).job.id;
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(tracks(&m).iter().all(|t| t.id != other));
     made(&mut m, job, "ピアノ 2（音） 31.wav");
     assert_eq!(status(&m), Some(StatusMessage::BounceGone));
 
     let job = bounce(&mut m, Command::BounceTrack { track: 1 }).job.id;
-    cmd(&mut m, Command::NewSong);
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     let dialog = m.view().workspace.song_dialog.expect("changes").id;
     cmd(
         &mut m,
-        Command::AnswerSongDialog {
+        Command::Song(SongCommand::AnswerSongDialog {
             dialog,
             answer: SongAnswer::DontSave,
-        },
+        }),
     );
     let steps_now = steps(&m);
     let effects = made(&mut m, job, "ピアノ（音） 40.wav");

@@ -8,6 +8,7 @@ use meloet_model::Song;
 use meloet_protocol::{SongAnswer, SongDialogKind};
 
 use super::*;
+use meloet_protocol::SongCommand;
 
 #[cfg(target_os = "linux")]
 #[test]
@@ -63,40 +64,40 @@ fn the_pcs_windows_start_among_the_song_folders_or_in_the_songs_folder() {
         ) => folder,
         other => panic!("{other:?}"),
     };
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     let name = core.snapshot().state.song.name;
     let song_folder = songs.join(&name);
     assert!(song_folder.join(format!("{name}.meloet")).is_file());
 
-    core.send(Command::SaveSongAs);
+    core.send(Command::Song(SongCommand::SaveSongAs));
     assert_eq!(
         started_in(),
         Some(songs.clone()),
         "beside the song's folder"
     );
     core.save_as_picked(None);
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     assert_eq!(started_in(), Some(song_folder.clone()));
     core.song_file_picked(None);
 
     std::fs::remove_dir_all(&song_folder).unwrap();
-    core.send(Command::OpenSong);
+    core.send(Command::Song(SongCommand::OpenSong));
     assert_eq!(
         started_in(),
         Some(songs.clone()),
         "the song's folder is gone"
     );
     core.song_file_picked(None);
-    core.send(Command::SaveSongAs);
+    core.send(Command::Song(SongCommand::SaveSongAs));
     assert_eq!(started_in(), Some(songs.clone()));
     core.save_as_picked(None);
-    core.send(Command::SaveSong);
+    core.send(Command::Song(SongCommand::SaveSong));
     let dialog = core.snapshot().state.workspace.song_dialog.unwrap();
     assert_eq!(dialog.kind, SongDialogKind::CannotSave);
-    core.send(Command::AnswerSongDialog {
+    core.send(Command::Song(SongCommand::AnswerSongDialog {
         dialog: dialog.id,
         answer: SongAnswer::ChooseLocation,
-    });
+    }));
     assert_eq!(started_in(), Some(songs.clone()));
     core.folder_picked(None);
     core.stop();

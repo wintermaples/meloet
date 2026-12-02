@@ -1,6 +1,7 @@
 use meloet_model::BuiltinInstrument as B;
 use meloet_protocol::{
-    Band, ClipView, Command, StatusMessage, StepName, TakeNotes, TransportState,
+    Band, ClipView, Command, SongCommand, StatusMessage, StepName, TakeNotes, TransportCommand,
+    TransportState,
 };
 
 use crate::ai::{AiAnswer, AiAsk, AiInstrument};
@@ -119,11 +120,11 @@ fn keys_held_together_are_one_step_written_as_they_come() {
     key(m, 50, false);
     assert_eq!(line(m), SIXTEENTH);
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(steps(m), n);
     let back = clips(m, 0)[0].clone();
     assert_eq!(back.take_id, clip.take_id, "one undo takes the whole chord");
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(notes_of(m, &clips(m, 0)[0]).len(), 3);
 }
 
@@ -175,10 +176,16 @@ fn the_grid_as_set_triplets_too_and_the_arrows() {
     cmd(m, Command::StepPlayLine { forward: false });
     assert_eq!(line(m), 0, "not before the song's head");
     // Off the grid: to the line before or after.
-    cmd(m, Command::Locate { tick: third + 10 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: third + 10 }),
+    );
     cmd(m, Command::StepPlayLine { forward: true });
     assert_eq!(line(m), 2 * third);
-    cmd(m, Command::Locate { tick: third + 10 });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: third + 10 }),
+    );
     cmd(m, Command::StepPlayLine { forward: false });
     assert_eq!(line(m), third);
     // A bar.
@@ -203,9 +210,9 @@ fn the_shown_clip_grows_as_pasting_does() {
     let m = &mut m;
     cmd(
         m,
-        Command::Locate {
+        Command::Transport(TransportCommand::Locate {
             tick: 4 * BAR - SIXTEENTH,
-        },
+        }),
     );
     chord(m, &[60]);
     chord(m, &[62]);
@@ -233,7 +240,10 @@ fn with_no_clip_shown_the_notes_go_on_the_play_target_track() {
     cmd(m, Command::SetStepInput { on: true });
     assert!(on(m));
     assert!(clips(m, 0).is_empty());
-    cmd(m, Command::Locate { tick: BAR + Q });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: BAR + Q }),
+    );
     let n = steps(m);
     key(m, 60, true);
     let made = clips(m, 0)[0].clone();
@@ -252,7 +262,7 @@ fn with_no_clip_shown_the_notes_go_on_the_play_target_track() {
     key(m, 64, false);
     assert_eq!(steps(m), n + 1);
     assert_eq!(line(m), BAR + Q + SIXTEENTH);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(clips(m, 0).is_empty(), "the clip goes with the chord");
 }
 
@@ -260,7 +270,7 @@ fn with_no_clip_shown_the_notes_go_on_the_play_target_track() {
 fn not_while_the_song_moves_and_off_when_play_starts() {
     let (mut m, _) = with_clip();
     let m = &mut m;
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(m.view().transport.state, TransportState::Playing);
     assert!(!on(m), "play turns it off");
     let n = steps(m);
@@ -268,7 +278,7 @@ fn not_while_the_song_moves_and_off_when_play_starts() {
     assert_eq!(steps(m), n);
     cmd(m, Command::SetStepInput { on: true });
     assert!(!on(m), "not while playing");
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     assert!(!on(m), "it stays off after the stop");
     cmd(m, Command::SetStepInput { on: true });
     assert!(on(m));
@@ -286,7 +296,7 @@ fn not_while_the_song_moves_and_off_when_play_starts() {
 fn a_recording_turns_it_off() {
     let (mut m, _) = with_clip();
     let m = &mut m;
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert!(matches!(
         m.view().transport.state,
         TransportState::CountIn | TransportState::Recording
@@ -306,9 +316,9 @@ fn the_line_stays_when_it_was_moved_or_the_chord_undone_meanwhile() {
     cmd(m, Command::StepPlayLine { forward: true });
     key(m, 60, false);
     assert_eq!(line(m), 2 * SIXTEENTH, "where the arrows put it");
-    cmd(m, Command::Locate { tick: 0 });
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
     key(m, 62, true);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     let n = steps(m);
     key(m, 62, false);
     assert_eq!(line(m), 0, "the chord is undone: no step on");

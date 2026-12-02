@@ -4,6 +4,9 @@
 use super::tests::playing;
 use super::*;
 use meloet_protocol::MixerCommand;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
@@ -32,7 +35,7 @@ fn gain_db(m: &Model, number: usize) -> Option<f32> {
 #[test]
 fn once_a_play_until_it_is_closed_or_the_next_play() {
     let mut m = playing();
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(m.play.is_moving());
     found(&mut m, 5.62, true);
     assert_eq!(status(&m), loud(5.6, 6, true));
@@ -42,18 +45,18 @@ fn once_a_play_until_it_is_closed_or_the_next_play() {
     // It stays over other operations, after their notices, and over the stop.
     cmd(&mut m, Command::SelectClip { clip: None });
     assert_eq!(status(&m), loud(5.6, 6, true));
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert!(!m.play.is_moving());
     assert_eq!(status(&m), loud(5.6, 6, true));
     cmd(&mut m, Command::Mixer(MixerCommand::DismissTooLoud));
     assert_ne!(status(&m), loud(5.6, 6, true));
 
     // The next play finds anew, and puts away what is not answered.
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     found(&mut m, 2.06, false);
     assert_eq!(status(&m), loud(2.1, 3, false));
-    cmd(&mut m, Command::PlayStop);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_ne!(status(&m), loud(2.1, 3, false));
     cmd(&mut m, Command::Mixer(MixerCommand::DismissTooLoud));
     found(&mut m, 4.0, true);
@@ -63,12 +66,12 @@ fn once_a_play_until_it_is_closed_or_the_next_play() {
 #[test]
 fn closing_it_holds_until_the_next_play() {
     let mut m = playing();
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     found(&mut m, 7.0, true);
     cmd(&mut m, Command::Mixer(MixerCommand::DismissTooLoud));
     found(&mut m, 7.0, true);
     assert_ne!(status(&m), loud(7.0, 7, true), "not again in this play");
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     found(&mut m, 7.0, true);
     assert_ne!(status(&m), loud(7.0, 7, true), "nor after it stopped");
 }
@@ -76,12 +79,12 @@ fn closing_it_holds_until_the_next_play() {
 #[test]
 fn another_song_puts_it_away() {
     let mut m = playing();
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     found(&mut m, 7.0, true);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(status(&m), loud(7.0, 7, true));
     let serial = m.play.serial();
-    cmd(&mut m, Command::NewSong);
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     assert_ne!(m.play.serial(), serial, "a new song is in place");
     cmd(&mut m, Command::SelectClip { clip: None });
     assert_ne!(status(&m), loud(7.0, 7, true));
@@ -90,8 +93,11 @@ fn another_song_puts_it_away() {
 #[test]
 fn found_while_recording_it_is_said_once_the_recording_is_over() {
     let mut m = playing();
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
-    cmd(&mut m, Command::Record);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
     found(&mut m, 6.0, true);
     assert_ne!(status(&m), loud(6.0, 6, true), "not over the recording");
@@ -102,7 +108,7 @@ fn found_while_recording_it_is_said_once_the_recording_is_over() {
     );
     assert_eq!(gain_db(&m, 1), Some(0.0), "refused while recording");
     assert_eq!(m.view().song.undo_count, undo);
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     m.handle(Input::Record(crate::play::RecordReport::Stopped {
         t_us: 100,
         tick: 0.0,
@@ -116,7 +122,10 @@ fn found_while_recording_it_is_said_once_the_recording_is_over() {
 #[test]
 fn lowering_every_track_is_one_step_and_puts_the_notice_away() {
     let mut m = playing();
-    cmd(&mut m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     let second = m.view().song.tracks[1].id;
     cmd(
         &mut m,
@@ -127,7 +136,7 @@ fn lowering_every_track_is_one_step_and_puts_the_notice_away() {
         }),
     );
     let undo = m.view().song.undo_count;
-    cmd(&mut m, Command::PlayStop);
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
     found(&mut m, 6.0, true);
     cmd(
         &mut m,
@@ -142,9 +151,9 @@ fn lowering_every_track_is_one_step_and_puts_the_notice_away() {
     found(&mut m, 6.0, true);
     assert_ne!(status(&m), loud(6.0, 6, true), "not again in this play");
 
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!((gain_db(&m, 1), gain_db(&m, 2)), (Some(0.0), Some(-58.0)));
-    cmd(&mut m, Command::Redo);
+    cmd(&mut m, Command::Song(SongCommand::Redo));
     assert_eq!((gain_db(&m, 1), gain_db(&m, 2)), (Some(-6.0), Some(-60.0)));
     // What is not a lowering does nothing.
     for db in [0.0, -6.0, f32::NAN] {

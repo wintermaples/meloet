@@ -41,12 +41,12 @@ fn the_click_settings() {
     );
     assert_eq!((CLICK_VOLUME_MIN_DB, CLICK_VOLUME_MAX_DB), (-24.0, 6.0));
     both_ways(
-        Command::SetClick {
+        Command::Transport(TransportCommand::SetClick {
             volume_db: Some(-12.0),
             sound: None,
             when: Some(ClickWhen::RecordingOnly),
             commit: false,
-        },
+        }),
         json!({"type": "setClick", "volumeDb": -12.0, "sound": null,
                "when": "recordingOnly", "commit": false}),
     );
@@ -157,7 +157,7 @@ fn the_note_commands() {
 fn the_other_commands() {
     let plain = [
         (Command::Export(ExportCommand::PlayExported), "playExported"),
-        (Command::ClearRecent, "clearRecent"),
+        (Command::Song(SongCommand::ClearRecent), "clearRecent"),
         (Command::OpenUserGuide, "openUserGuide"),
         (Command::OpenReleasePage, "openReleasePage"),
         (Command::DismissNewVersion, "dismissNewVersion"),
@@ -166,11 +166,11 @@ fn the_other_commands() {
         both_ways(command, json!({"type": name}));
     }
     both_ways(
-        Command::DuplicateTrack { track: 7 },
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 7 }),
         json!({"type": "duplicateTrack", "track": 7}),
     );
     both_ways(
-        Command::OpenRecent { id: 3 },
+        Command::Song(SongCommand::OpenRecent { id: 3 }),
         json!({"type": "openRecent", "id": 3}),
     );
     both_ways(

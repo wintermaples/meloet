@@ -26,7 +26,7 @@ added: number, removed: number, changed: number,
  */
 needs: Array<number>, 
 /**
- * `Command::HearProposal` lets it be heard. `false`: it is only seen after it is taken
+ * `AiCommand::HearProposal` lets it be heard. `false`: it is only seen after it is taken
  * (a new track, another instrument, a name …).
  */
 heard: boolean, };

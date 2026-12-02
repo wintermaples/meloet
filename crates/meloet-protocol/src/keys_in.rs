@@ -1,6 +1,6 @@
 //! Several tracks recorded at once. The ● of a keys track can be set by hand
-//! (`Command::ToggleKeysArm`), and a keys track takes one keyboard or all of them
-//! (`Command::SetKeysFrom`).
+//! (`KeysCommand::ToggleKeysArm`), and a keys track takes one keyboard or all of them
+//! (`KeysCommand::SetKeysFrom`).
 
 use serde::{Deserialize, Serialize};
 
@@ -46,7 +46,7 @@ mod tests {
     use serde_json::json;
 
     use super::{KeysInView, KeysRecordingView};
-    use crate::{Command, StatusMessage};
+    use crate::{Command, KeysCommand, StatusMessage};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -59,21 +59,21 @@ mod tests {
     #[test]
     fn the_commands_the_views_and_the_notices() {
         both_ways(
-            Command::ToggleKeysArm { track: 4 },
+            Command::Keys(KeysCommand::ToggleKeysArm { track: 4 }),
             json!({"type": "toggleKeysArm", "track": 4}),
         );
         both_ways(
-            Command::SetKeysFrom {
+            Command::Keys(KeysCommand::SetKeysFrom {
                 track: 4,
                 keyboard: Some("Keystation 49 MK3:MIDI 1".into()),
-            },
+            }),
             json!({"type": "setKeysFrom", "track": 4, "keyboard": "Keystation 49 MK3:MIDI 1"}),
         );
         both_ways(
-            Command::SetKeysFrom {
+            Command::Keys(KeysCommand::SetKeysFrom {
                 track: 4,
                 keyboard: None,
-            },
+            }),
             json!({"type": "setKeysFrom", "track": 4, "keyboard": null}),
         );
         both_ways(

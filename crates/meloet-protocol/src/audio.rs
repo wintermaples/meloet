@@ -159,7 +159,7 @@ pub struct SelectedClip {
     /// `ClipView::id`.
     pub clip: u32,
     /// The clip's file is not found (`AudioClipState::Missing`): the notice with 「さがす…」
-    /// (`Command::FindAudio`) and 「曲から外す」 (`Command::RemoveMissing`) in place of the
+    /// (`Command::FindAudio`) and 「曲から外す」 (`TracksCommand::RemoveMissing`) in place of the
     /// groups.
     pub missing: Option<MissingAudioView>,
     /// The row 「音程を寄せる」 can be used; `false` shows it disabled.

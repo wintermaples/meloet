@@ -1,7 +1,7 @@
 //! Time: meter changes, tempo changes, markers and the loop.
 
 use meloet_model::{Meter, TempoMap};
-use meloet_protocol::{Command, TimelineCommand, TimelineRef};
+use meloet_protocol::{Command, TimelineCommand, TimelineRef, TransportCommand};
 use rmcp::model::CallToolResult;
 use rmcp::{
     ErrorData as McpError, handler::server::wrapper::Parameters, schemars, tool, tool_router,
@@ -293,10 +293,10 @@ impl Tools {
             return Ok(failed("give 1 <= from_bar <= to_bar <= 9999"));
         }
         Ok(self
-            .screen(Command::SetLoop {
+            .screen(Command::Transport(TransportCommand::SetLoop {
                 from_bar: a.from_bar,
                 to_bar: a.to_bar + 1,
-            })
+            }))
             .await)
     }
 
@@ -320,6 +320,8 @@ impl Tools {
         if read.song.session.loop_on == a.on {
             return Ok(self.no_change().await);
         }
-        Ok(self.screen_when(Command::ToggleLoop, a.on).await)
+        Ok(self
+            .screen_when(Command::Transport(TransportCommand::ToggleLoop), a.on)
+            .await)
     }
 }

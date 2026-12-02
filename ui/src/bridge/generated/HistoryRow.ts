@@ -14,7 +14,7 @@ export type HistoryRow = {
  */
 index: number, 
 /**
- * Names the step for as long as the history holds it as it is; `Command::HistoryJump`
+ * Names the step for as long as the history holds it as it is; `SongCommand::HistoryJump`
  * takes it. Never 0.
  */
 step: number, name: StepName, what: StepWhat, 

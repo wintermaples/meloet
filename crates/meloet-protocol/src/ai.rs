@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct AiLinkView {
-    /// The switch (`Command::SetAiLink`): 「オン」 / 「オフ」. A meloet setting
+    /// The switch (`AiCommand::SetAiLink`): 「オン」 / 「オフ」. A meloet setting
     /// (settings.json), not part of the song.
     pub on: bool,
     pub port: AiPort,

@@ -1,4 +1,7 @@
-use meloet_protocol::{Command, StepName, StepWhat, TimelineCommand, TimelineRef, TransportState};
+use meloet_protocol::{
+    Command, SongCommand, StepName, StepWhat, TimelineCommand, TimelineRef, TransportCommand,
+    TransportState,
+};
 
 use super::super::tests::{cmd, hear, ready, status};
 use super::*;
@@ -52,10 +55,10 @@ fn a_line_goes_to_the_head_of_its_bar_and_is_selected() {
     assert_eq!(steps(m), 1);
     assert_eq!(lines(m).len(), 1);
     // Undo takes the line and the selection away; redo brings both back.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(lines(m).is_empty());
     assert_eq!(m.view().timeline.selected, None);
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().timeline.selected, lyric(id));
 }
 
@@ -101,7 +104,7 @@ fn edit_move_and_delete_are_steps() {
         Command::Timeline(TimelineCommand::MoveLyric { id: b, tick: 0 }),
     );
     assert_eq!(lines(m), [(0, "ほら いま".to_owned())]);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(lines(m).len(), 2);
 
     cmd(
@@ -162,7 +165,7 @@ fn a_paste_is_one_step_a_bar_apart() {
     let rows = m.history_rows(0, 10);
     assert_eq!(rows[1].name, StepName::PasteLyrics);
     assert_eq!(rows[1].what, StepWhat::Lines { count: 3 });
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(lines(m), [(2 * BAR, "まえから".to_owned())]);
     // Past the song's limit: nothing, and the status line says so.
     cmd(
@@ -181,7 +184,7 @@ fn nothing_changes_while_counting_in() {
     let m = &mut ready();
     add(m, 0, "いち");
     let id = id_at(m, 0);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let before = lines(m);
     for command in [
@@ -221,7 +224,7 @@ fn the_lane_and_the_strip_follow_the_settings_and_the_transport() {
     assert!(layout(m).lyrics_lane, "the song has a line");
     assert!(!layout(m).lyrics_strip, "not while stopped");
     let height = layout(m).arrange_height;
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     hear(m, 1, 10.0, TransportState::Playing, 0);
     assert_eq!(m.view().transport.state, TransportState::Playing);
     assert!(layout(m).lyrics_strip);

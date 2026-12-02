@@ -8,6 +8,7 @@ use meloet_model::{Song, TickRange, TrackId};
 use meloet_protocol::{
     Command, ExportChange, ExportCheck, ExportCommand, ExportFailure, ExportFormat,
     ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, ExportRange, ExportRunView, RecordFormat,
+    SongCommand, TracksCommand,
 };
 use meloet_smf::smf;
 use meloet_smf::test_help::{BAR, Parts, song};
@@ -127,7 +128,7 @@ fn opened(root: &Path) -> (Model, Parts) {
         home: Some(root.to_path_buf()),
         usual: Some(root.join("音楽")),
     });
-    cmd(&mut m, Command::OpenSong);
+    cmd(&mut m, Command::Song(SongCommand::OpenSong));
     let path = root.join("曲").join("曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -235,10 +236,10 @@ fn what_each_choice_takes_and_why_it_cannot_be_written() {
     let bass = id(parts.bass);
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: bass,
             from_arm: false,
-        },
+        }),
     );
     assert!(dialog(&m).midi_selected_usable);
     set(&mut m, selected);
@@ -250,10 +251,10 @@ fn what_each_choice_takes_and_why_it_cannot_be_written() {
     let vocals = id(parts.vocals);
     cmd(
         &mut m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: vocals,
             from_arm: false,
-        },
+        }),
     );
     let d = dialog(&m);
     assert_eq!(d.midi_problem, Some(ExportMidiProblem::NoTrack));
@@ -431,10 +432,10 @@ fn per_track_writes_a_file_for_each_track_named_after_it() {
     // Two tracks of one name.
     cmd(
         &mut m,
-        Command::RenameTrack {
+        Command::Tracks(TracksCommand::RenameTrack {
             track: id(parts.empty),
             name: "ピアノ".into(),
-        },
+        }),
     );
     cmd(&mut m, Command::Export(ExportCommand::OpenExport));
     midi_format(&mut m);

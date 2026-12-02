@@ -5,7 +5,7 @@
  */
 export type RecentSong = { 
 /**
- * `Command::OpenRecent` names the row by it.
+ * `SongCommand::OpenRecent` names the row by it.
  */
 id: number, 
 /**

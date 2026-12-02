@@ -43,7 +43,7 @@ pub struct HistoryView {
 pub struct HistoryRow {
     /// From 1, the oldest step ("11 手目").
     pub index: u32,
-    /// Names the step for as long as the history holds it as it is; `Command::HistoryJump`
+    /// Names the step for as long as the history holds it as it is; `SongCommand::HistoryJump`
     /// takes it. Never 0.
     pub step: u64,
     pub name: StepName,
@@ -147,7 +147,7 @@ pub enum StepName {
     SetLoop,
     Recovered,
     DiscardRecovered,
-    /// `Command::SetVocalInput`.
+    /// `TracksCommand::SetVocalInput`.
     SetVocalInput,
     /// S (`Command::SplitClips`).
     SplitClips,
@@ -180,14 +180,14 @@ pub enum StepName {
     RandomVelocity,
     /// `Command::Legato`.
     Legato,
-    /// `Command::DuplicateTrack`.
+    /// `TracksCommand::DuplicateTrack`.
     DuplicateTrack,
     /// `Command::NormalizeClips`.
     NormalizeClips,
     /// `Command::ReverseClips`.
     ReverseClips,
     // Protocol 32.
-    /// `Command::KeepPlayed`.
+    /// `TransportCommand::KeepPlayed`.
     KeepPlayed,
     /// `Command::AddPattern`.
     PlacePattern,
@@ -198,7 +198,7 @@ pub enum StepName {
     /// `MixerCommand::LowerAllTracks`.
     LowerAll,
     // Protocol 33.
-    /// `Command::SetArp`.
+    /// `KeysCommand::SetArp`.
     SetArp,
     /// `EffectsCommand::SetSoundKnob`.
     SetSoundKnob,
@@ -258,9 +258,9 @@ pub enum StepName {
     FixPitch,
     /// `Command::SetPitchMethod`, 「音程の作り方を変える」; 「（何を）」 the clip's name.
     SetPitchMethod,
-    /// `Command::LearnKnob` when a knob was turned; 「（何を）」 the tie (`StepWhat::Knob`).
+    /// `KeysCommand::LearnKnob` when a knob was turned; 「（何を）」 the tie (`StepWhat::Knob`).
     AssignKnob,
-    /// `Command::RemoveKnobTie`; 「（何を）」 the tie.
+    /// `KeysCommand::RemoveKnobTie`; 「（何を）」 the tie.
     RemoveKnob,
     /// `EffectsCommand::SetKey`: 「下げる音を変える」, at the insert's track.
     SetKey,
@@ -268,20 +268,20 @@ pub enum StepName {
     SetVoicePreset,
     /// `MixerCommand::SetVoiceStrength`.
     SetVoiceStrength,
-    /// `Command::GroupTracks`: 「フォルダにまとめる」; 「（何を）」 the folder and how many
+    /// `TracksCommand::GroupTracks`: 「フォルダにまとめる」; 「（何を）」 the folder and how many
     /// tracks (`StepWhat::Folder`).
     GroupTracks,
-    /// `Command::UngroupFolder`: 「フォルダをほどく」; 「（何を）」 the folder.
+    /// `TracksCommand::UngroupFolder`: 「フォルダをほどく」; 「（何を）」 the folder.
     UngroupFolder,
-    /// `Command::PlaceTrack` into a folder: 「フォルダに入れる」; 「（何を）」 the track and the
+    /// `TracksCommand::PlaceTrack` into a folder: 「フォルダに入れる」; 「（何を）」 the track and the
     /// folder (`StepWhat::TrackFolder`).
     IntoFolder,
-    /// `Command::PlaceTrack` out of a folder: 「フォルダから出す」, as `IntoFolder`.
+    /// `TracksCommand::PlaceTrack` out of a folder: 「フォルダから出す」, as `IntoFolder`.
     OutOfFolder,
-    /// `Command::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
+    /// `TracksCommand::RenameFolder`: 「フォルダの名前を変える」; 「（何を）」 the names before and
     /// after.
     RenameFolder,
-    /// `Command::ImportMidi`, a MIDI file dropped: 「MIDI を読みこむ」; 「（何を）」 the notes.
+    /// `SongCommand::ImportMidi`, a MIDI file dropped: 「MIDI を読みこむ」; 「（何を）」 the notes.
     ImportMidi,
     /// `AutomationCommand::SetAutoCurve`: 「（何を）」 the lane.
     SetAutoCurve,
@@ -342,9 +342,9 @@ pub enum StepName {
     SnapVoice,
     /// `Command::AlignVoiceBlobs`, 「主旋律にそろえる」.
     AlignVoice,
-    /// `Command::SetFrozen` with `on`: 「（何を）」 the track (`StepWhat::Track`).
+    /// `TracksCommand::SetFrozen` with `on`: 「（何を）」 the track (`StepWhat::Track`).
     Freeze,
-    /// `Command::SetFrozen` without `on`, as `Freeze`.
+    /// `TracksCommand::SetFrozen` without `on`, as `Freeze`.
     Unfreeze,
     // 「（何を）」 the clip's name; for `EvenLevel` into the lane, the track.
     /// `Command::AddLevelPoint`.
@@ -397,9 +397,9 @@ pub enum StepName {
     RemoveEqBand {
         band: u8,
     },
-    /// `Command::AddTrackFromTemplate`, 「雛形からトラックを足す」; 「（何を）」 the track.
+    /// `TracksCommand::AddTrackFromTemplate`, 「雛形からトラックを足す」; 「（何を）」 the track.
     AddTrackFromTemplate,
-    /// `Command::PutEffectChain`, 「エフェクトの並びを入れる」; 「（何を）」 the strip.
+    /// `TracksCommand::PutEffectChain`, 「エフェクトの並びを入れる」; 「（何を）」 the strip.
     PutEffectChain,
     // 「（何を）」 for the first the count of notes (`StepWhat::Notes`), for the
     // second the new take's number (`StepWhat::Take`).
@@ -416,20 +416,20 @@ pub enum StepName {
     SetGrooveParent {
         on: bool,
     },
-    /// `Command::RunMacro`: the macro `name` made `count` steps, which are this one.
+    /// `SongCommand::RunMacro`: the macro `name` made `count` steps, which are this one.
     /// Nothing follows the name, and the row names no place.
     RunMacro {
         name: String,
         count: u32,
     },
-    /// 「弾き直し」: a recording with 「弾き直し」 on, or `Command::ReplayPlayed`; 「（何を）」
+    /// 「弾き直し」: a recording with 「弾き直し」 on, or `TransportCommand::ReplayPlayed`; 「（何を）」
     /// the take's number.
     Replay,
     /// `Command::FixPedal`, 「ペダルのにごり取り」.
     FixPedal,
-    /// `Command::SetOutside`, 「外の機械の設定を変える」.
+    /// `KeysCommand::SetOutside`, 「外の機械の設定を変える」.
     SetOutside,
-    /// `Command::AcceptProposal`, 「AI の案をもらう（N 個）」: `count` parts of a proposal went
+    /// `AiCommand::AcceptProposal`, 「AI の案をもらう（N 個）」: `count` parts of a proposal went
     /// into the song.
     AcceptProposal {
         count: u32,

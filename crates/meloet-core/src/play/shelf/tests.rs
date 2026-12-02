@@ -1,7 +1,8 @@
 use crate::seen::*;
 use meloet_devices::{ClockSettings, DevicesPicture};
 use meloet_protocol::{
-    Band, Command, InstrumentKind, ShelfMode, StatusMessage, TrackRef, TransportState,
+    Band, Command, InstrumentKind, ShelfMode, SongCommand, StatusMessage, TrackRef, TracksCommand,
+    TransportCommand, TransportState,
 };
 
 use crate::feed::EngineOp;
@@ -78,7 +79,7 @@ fn a_new_track_is_auditioned_on_its_own_seat_then_added_below_the_selected_one()
 
     // Nothing is recorded while a row is auditioned.
     assert!(!m.view().transport.can_record);
-    go(m, e, Command::Record);
+    go(m, e, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Stopped);
     assert_eq!(m.view().transport.recording, None);
 
@@ -89,10 +90,10 @@ fn a_new_track_is_auditioned_on_its_own_seat_then_added_below_the_selected_one()
     go(
         m,
         e,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
     assert_eq!(e.target(), Some(AUDITION_SEAT), "still the row");
     let effects = cmd(m, Command::ShelfConfirm);
@@ -136,13 +137,13 @@ fn a_new_track_is_auditioned_on_its_own_seat_then_added_below_the_selected_one()
     go(m, e, Command::ShelfConfirm);
     assert_eq!(m.view().song.undo_count, 1);
 
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks.len(), 3);
     assert!(m.view().song.play_target.is_some());
-    go(m, e, Command::Redo);
+    go(m, e, Command::Song(SongCommand::Redo));
     assert_eq!(rows(m)[2], (4, "オルガン".to_owned(), 3, Organ));
     // The next one never gets the id again.
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     go(m, e, select(Sine));
     go(m, e, Command::ShelfConfirm);
     assert!(rows(m).iter().any(|r| r.0 == 5 && r.1 == "シンセ"));
@@ -152,7 +153,7 @@ fn a_new_track_is_auditioned_on_its_own_seat_then_added_below_the_selected_one()
 fn a_song_with_no_tracks_gets_its_first_track_from_the_shelf() {
     let (m, e) = &mut rig();
     for track in [1, 2, 3] {
-        go(m, e, Command::DeleteTrack { track });
+        go(m, e, Command::Tracks(TracksCommand::DeleteTrack { track }));
     }
     go(m, e, open(ShelfMode::NewTrack));
     go(m, e, select(GrandPiano));
@@ -262,7 +263,7 @@ fn another_song_and_another_output_end_the_audition() {
 #[test]
 fn the_shelf_does_not_open_or_audition_while_counting_in() {
     let (m, e) = &mut rig();
-    go(m, e, Command::Record);
+    go(m, e, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     go(m, e, open(ShelfMode::NewTrack));
     assert!(!shelf_open(m));
@@ -368,7 +369,7 @@ fn replacing_is_one_step_that_keeps_the_name_and_undo_brings_the_instrument_back
     );
     let other = e.owns(m);
 
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(rows(m)[0].3, GrandPiano);
     assert_eq!(e.sounding(0), Some(GrandPiano));
     assert_eq!(m.view().shelf.current(), Some(GrandPiano));
@@ -377,19 +378,23 @@ fn replacing_is_one_step_that_keeps_the_name_and_undo_brings_the_instrument_back
         now[&meloet_model::TrackId(2)],
         other[&meloet_model::TrackId(2)]
     );
-    go(m, e, Command::Redo);
+    go(m, e, Command::Song(SongCommand::Redo));
     assert_eq!(e.sounding(0), Some(ElectricPiano));
 
     // Undo while the track is tried with a third instrument: the trial ends, and the track
     // has what the song says.
     go(m, e, select(Organ));
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().shelf.selected(), None);
     assert_eq!(e.sounding(0), Some(GrandPiano));
 
     // The track goes while it is tried: the shelf is for a new track again.
     go(m, e, select(Organ));
-    go(m, e, Command::DeleteTrack { track: 1 });
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
     let shelf = m.view().shelf;
     assert_eq!((shelf.mode, shelf.selected()), (ShelfMode::NewTrack, None));
     assert_eq!(shelf.current(), None);
@@ -414,7 +419,7 @@ fn the_engine_at_the_start_has_the_song_and_the_keys_on_its_first_track() {
 fn a_new_track_from_the_shelf_takes_the_keys_as_a_selected_track_does() {
     // The fake engine does not know vocal tracks.
     let (m, _) = &mut rig();
-    cmd(m, Command::AddVocalTrack);
+    cmd(m, Command::Tracks(TracksCommand::AddVocalTrack));
     let vocal = m.view().song.play_target;
     assert_eq!(
         m.view().song.keys_target,
@@ -428,7 +433,7 @@ fn a_new_track_from_the_shelf_takes_the_keys_as_a_selected_track_does() {
     assert_eq!(m.view().song.keys_target, added);
     // As after a track selected by hand: taken away again, the keys do not go back to the
     // track before the vocal one.
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.play_target, vocal);
     assert_eq!(m.view().song.keys_target, None);
 }

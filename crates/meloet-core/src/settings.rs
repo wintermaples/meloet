@@ -36,7 +36,7 @@ pub struct Settings {
     /// PC's language decides.
     pub language: Option<Language>,
     pub metronome: bool,
-    /// 「メトロノーム ▾」 (`Command::SetClick`).
+    /// 「メトロノーム ▾」 (`TransportCommand::SetClick`).
     pub click: ClickSettings,
     /// 0, 1 or 2.
     pub count_in_bars: u8,
@@ -44,9 +44,9 @@ pub struct Settings {
     pub velocity_fixed: bool,
     /// 1..=127, kept while off.
     pub fixed_velocity: u8,
-    /// 「重ねる」 of the transport band (`Command::SetOverdub`).
+    /// 「重ねる」 of the transport band (`TransportCommand::SetOverdub`).
     pub overdub: bool,
-    /// 「AI とつなぐ」 of the advanced settings (`Command::SetAiLink`).
+    /// 「AI とつなぐ」 of the advanced settings (`AiCommand::SetAiLink`).
     pub ai_link: bool,
     /// 「新しい版をたしかめる」 (`Command::SetCheckUpdates`).
     pub check_updates: bool,
@@ -71,7 +71,7 @@ pub struct Settings {
     pub materials: MaterialSettings,
     /// 「スペクトル」 of the drawn EQ (`Command::SetEqSpectrum`).
     pub eq_spectrum: bool,
-    /// Where the MIDI clock goes (`Command::SetMidiClock`).
+    /// Where the MIDI clock goes (`KeysCommand::SetMidiClock`).
     pub midi_clock: Option<MidiClockSetting>,
     /// The threads that render the tracks (only in the file, not on the screen).
     pub render_threads: crate::render_threads::RenderThreads,

@@ -4,8 +4,8 @@ use meloet_model::effects::{EffectKind as ModelEffect, eq4};
 use meloet_model::voice::{self, VoicePreset};
 use meloet_model::{Language, Song, StepKind, StripId, TrackId, edit, mixer};
 use meloet_protocol::{
-    Command, EffectKind, EffectsCommand, InsertEffectView, InsertRef, MixerCommand, StatusMessage,
-    StepName, StepWhat, StripRef, VoicePresetId, VoicePresetView,
+    Command, EffectKind, EffectsCommand, InsertEffectView, InsertRef, MixerCommand, SongCommand,
+    StatusMessage, StepName, StepWhat, StripRef, TransportCommand, VoicePresetId, VoicePresetView,
 };
 
 use crate::feed::EngineOp;
@@ -22,7 +22,7 @@ fn open_with_vocal(m: &mut Model, limiters: &[usize]) -> u32 {
         let strip = StripId::Track(id);
         song.doc = (mixer::add_effect(&song.doc, strip, slot, ModelEffect::Limiter).unwrap()).doc;
     }
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -163,10 +163,10 @@ fn choosing_is_one_step_and_undo_takes_it_back() {
     assert_eq!(voice_of(m, v).preset, None);
     assert_eq!(m.play().undo_count(), steps + 3);
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(voice_of(m, v).preset, Some(VoicePresetId::Rap));
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(effects_of(m, v), [None, None, None, None]);
     assert_eq!(voice_of(m, v).preset, None);
 }
@@ -191,7 +191,7 @@ fn a_hand_change_is_shown() {
         }),
     );
     assert!(voice_of(m, v).changed);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert!(!voice_of(m, v).changed);
 }
 
@@ -238,7 +238,7 @@ fn a_drag_of_the_strength_is_heard_and_one_step_on_release() {
     ));
     assert!(!voice_of(m, v).changed);
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(voice_of(m, v).strength, 60);
     assert_eq!(song_value(m, v, 0, eq4::LOW_GAIN), before);
 }
@@ -262,7 +262,7 @@ fn not_while_counting_in() {
     // A drag going on when the count-in starts: its sound goes back to the song's.
     let low = song_value(m, v, 0, eq4::LOW_GAIN);
     assert!(!params(&strength(m, v, 100, false)).is_empty());
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     let steps = m.play().undo_count();
     choose(m, v, Some(VoicePresetId::Rap));
     let back = params(&strength(m, v, 100, false));

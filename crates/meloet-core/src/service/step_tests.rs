@@ -3,6 +3,7 @@
 use meloet_protocol::TakeNotes;
 
 use super::*;
+use meloet_protocol::KeysCommand;
 
 fn step_keys(core: &Receiver<Msg>) -> Vec<(u8, u8, bool)> {
     (core.try_iter())
@@ -71,16 +72,16 @@ fn the_pc_keyboard_writes_a_chord_through_the_core_thread() {
     let core = Core::start(CoreOptions::offline());
     core.send(Command::CreateClip { track: 1, tick: 0 });
     core.send(Command::SetStepInput { on: true });
-    core.send(Command::TypedKeys { on: true });
+    core.send(Command::Keys(KeysCommand::TypedKeys { on: true }));
     assert!(core.snapshot().state.piano_roll.step_input);
     assert!(core.shared.step_input.load(Relaxed));
     let t = monotonic_us();
     for (note, down) in [(60, true), (64, true), (60, false), (64, false)] {
-        core.post(Command::TypedKey {
+        core.post(Command::Keys(KeysCommand::TypedKey {
             note,
             down,
             t_us: t,
-        });
+        }));
     }
     // The keys come back to the core thread behind what was sent with them.
     core.send(Command::SetNoteGlow { on: false });

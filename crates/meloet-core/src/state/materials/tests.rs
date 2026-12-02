@@ -1,7 +1,7 @@
 //! The rules of the shelf's materials.
 
 use meloet_model::{ImportedAudio, NewAudio};
-use meloet_protocol::{Command, ShelfMode};
+use meloet_protocol::{Command, ShelfMode, TransportCommand};
 
 use super::*;
 use crate::audiofiles::keeper::{AudioNews, Brought};
@@ -29,7 +29,10 @@ fn found(rel: &str, seconds: f64) -> Found {
 /// A stream open at 48 kHz, the shelf open, and one folder looked through.
 fn model() -> Model {
     let mut m = crate::play::tests::ready().with_cache_dir(Some("/cache/meloet".into()));
-    cmd(&mut m, Command::SetCountIn { bars: 0 });
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
     cmd(
         &mut m,
         Command::OpenShelf {
@@ -344,7 +347,7 @@ fn a_loop_without_a_tempo_waits_for_its_onsets_before_it_is_placed() {
 fn nothing_while_recording() {
     let mut m = model();
     let id = id_of(&m, "groove.wav");
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play().busy());
     assert!(asked(&cmd(&mut m, Command::SelectMaterial { material: Some(id) })).is_none());
     let effects = cmd(

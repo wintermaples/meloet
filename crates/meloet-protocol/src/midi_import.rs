@@ -1,4 +1,4 @@
-//! MIDI files brought in from the screen (`Command::ImportMidi`, a MIDI file
+//! MIDI files brought in from the screen (`SongCommand::ImportMidi`, a MIDI file
 //! dropped on the window) and the question about the file's tempo and meter.
 
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct MidiAskView {
-    /// New for every question; `Command::AnswerMidiImport` names it.
+    /// New for every question; `SongCommand::AnswerMidiImport` names it.
     pub id: u32,
     /// The file's name, without its folder.
     pub file: String,
@@ -30,7 +30,7 @@ mod tests {
     use serde_json::json;
 
     use super::MidiAskView;
-    use crate::{Command, FileDropView, StatusMessage};
+    use crate::{Command, FileDropView, SongCommand, StatusMessage};
 
     fn both_ways<T>(v: T, json: serde_json::Value)
     where
@@ -42,16 +42,19 @@ mod tests {
 
     #[test]
     fn the_commands_the_question_and_the_notices() {
-        both_ways(Command::ImportMidi, json!({"type": "importMidi"}));
         both_ways(
-            Command::AnswerMidiImport {
+            Command::Song(SongCommand::ImportMidi),
+            json!({"type": "importMidi"}),
+        );
+        both_ways(
+            Command::Song(SongCommand::AnswerMidiImport {
                 ask: 3,
                 take_timeline: true,
-            },
+            }),
             json!({"type": "answerMidiImport", "ask": 3, "takeTimeline": true}),
         );
         both_ways(
-            Command::CancelMidiImport,
+            Command::Song(SongCommand::CancelMidiImport),
             json!({"type": "cancelMidiImport"}),
         );
         both_ways(

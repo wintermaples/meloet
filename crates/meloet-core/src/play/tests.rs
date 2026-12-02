@@ -3,7 +3,8 @@ use meloet_midi::Keyboard;
 use meloet_model::record::RecEventKind;
 use meloet_model::{InstrumentRef, Meter, Tempo, Timeline};
 use meloet_protocol::{
-    Command, SelectMode, StatusMessage, TakeNotes, TimelineCommand, TransportState,
+    Command, SelectMode, SongCommand, StatusMessage, TakeNotes, TimelineCommand, TracksCommand,
+    TransportCommand, TransportState,
 };
 
 use super::*;
@@ -72,7 +73,7 @@ pub(crate) fn song_of(n: usize) -> Song {
 
 /// Opens `song` from a file, as the person does.
 pub(crate) fn open_song(m: &mut Model, song: Song) -> Vec<Effect> {
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = std::path::PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -187,8 +188,11 @@ pub(crate) fn status(m: &Model) -> Option<StatusMessage> {
 /// Records `notes` (key, start, end) from where the transport is, with no count-in, and stops
 /// at `stop`.
 pub(crate) fn record_once(m: &mut Model, notes: &[(u8, f64, f64)], stop: f64) -> Vec<Effect> {
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     for &(key, a, b) in notes {
         event(m, on(key), 10, a, 0);
@@ -202,7 +206,7 @@ pub(crate) fn record_once(m: &mut Model, notes: &[(u8, f64, f64)], stop: f64) ->
             lap: 0,
         }),
     );
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -216,8 +220,8 @@ pub(crate) fn record_once(m: &mut Model, notes: &[(u8, f64, f64)], stop: f64) ->
 #[test]
 fn play_and_stop_need_a_running_output() {
     let mut m = Model::new(Settings::default());
-    assert!(ops(&cmd(&mut m, Command::PlayStop)).is_empty());
-    assert!(ops(&cmd(&mut m, Command::Record)).is_empty());
+    assert!(ops(&cmd(&mut m, Command::Transport(TransportCommand::PlayStop))).is_empty());
+    assert!(ops(&cmd(&mut m, Command::Transport(TransportCommand::Record))).is_empty());
     assert_eq!(
         status(&m),
         Some(StatusMessage::SearchingKeyboard),
@@ -230,7 +234,7 @@ fn play_and_stop_need_a_running_output() {
     let t = m.view().transport;
     assert!(t.can_play && t.can_record);
     assert_eq!(
-        ops(&cmd(&mut m, Command::PlayStop)),
+        ops(&cmd(&mut m, Command::Transport(TransportCommand::PlayStop))),
         [EngineOp::Play { from: 0 }]
     );
     assert_eq!(m.view().transport.state, TransportState::Playing);
@@ -243,14 +247,14 @@ fn play_and_stop_need_a_running_output() {
         }),
     );
     assert_eq!(
-        ops(&cmd(&mut m, Command::PlayStop)),
+        ops(&cmd(&mut m, Command::Transport(TransportCommand::PlayStop))),
         [EngineOp::Stop { t_us: 5_000 }]
     );
     let t = m.view().transport;
     assert_eq!((t.state, t.position), (TransportState::Stopped, 1000));
     // Play goes on from where it stopped.
     assert_eq!(
-        ops(&cmd(&mut m, Command::PlayStop)),
+        ops(&cmd(&mut m, Command::Transport(TransportCommand::PlayStop))),
         [EngineOp::Play { from: 1000 }]
     );
 }
@@ -258,7 +262,7 @@ fn play_and_stop_need_a_running_output() {
 #[test]
 fn the_stream_opening_gets_everything() {
     let m = &mut ready();
-    cmd(m, Command::ToggleMetronome);
+    cmd(m, Command::Transport(TransportCommand::ToggleMetronome));
     let effects = m.handle(Input::AudioOpened {
         node_name: HP_NODE.into(),
         sample_rate: 48_000,
@@ -319,10 +323,10 @@ fn play_starts_at_the_loop_when_the_position_is_outside_it() {
     let m = &mut ready();
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 9,
             to_bar: 5,
-        },
+        }),
     );
     assert_eq!(
         m.view().song.loop_range,
@@ -333,15 +337,15 @@ fn play_starts_at_the_loop_when_the_position_is_outside_it() {
     );
     assert!(m.view().song.loop_on);
     assert_eq!(
-        ops(&cmd(m, Command::PlayStop)),
+        ops(&cmd(m, Command::Transport(TransportCommand::PlayStop))),
         [EngineOp::Play { from: 4 * BAR }]
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     cmd(
         m,
-        Command::Locate {
+        Command::Transport(TransportCommand::Locate {
             tick: 5 * BAR + 700,
-        },
+        }),
     );
     assert_eq!(
         m.view().transport.position,
@@ -349,7 +353,7 @@ fn play_starts_at_the_loop_when_the_position_is_outside_it() {
         "where it was put"
     );
     assert_eq!(
-        ops(&cmd(m, Command::PlayStop)),
+        ops(&cmd(m, Command::Transport(TransportCommand::PlayStop))),
         [EngineOp::Play {
             from: 5 * BAR + 700
         }],
@@ -360,8 +364,11 @@ fn play_starts_at_the_loop_when_the_position_is_outside_it() {
 #[test]
 fn the_loop_turned_on_with_no_range_takes_four_bars_from_the_current_one() {
     let m = &mut ready();
-    cmd(m, Command::Locate { tick: 2 * BAR + 5 });
-    let o = ops(&cmd(m, Command::ToggleLoop));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 2 * BAR + 5 }),
+    );
+    let o = ops(&cmd(m, Command::Transport(TransportCommand::ToggleLoop)));
     assert_eq!(
         o,
         [EngineOp::Loop {
@@ -379,19 +386,19 @@ fn the_loop_turned_on_with_no_range_takes_four_bars_from_the_current_one() {
         })
     );
     // Off keeps the range.
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     assert!(!m.view().song.loop_on);
     assert!(m.view().song.loop_range.is_some());
-    cmd(m, Command::GoToStart);
+    cmd(m, Command::Transport(TransportCommand::GoToStart));
     assert_eq!(m.view().transport.position, 0);
 }
 
 #[test]
 fn the_loop_turned_on_with_no_range_while_playing_takes_the_bar_of_the_play_line() {
     let m = &mut ready();
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     hear(m, 1, (19 * BAR + 300) as f64, TransportState::Playing, 0);
-    let o = ops(&cmd(m, Command::ToggleLoop));
+    let o = ops(&cmd(m, Command::Transport(TransportCommand::ToggleLoop)));
     assert_eq!(
         o,
         [EngineOp::Loop {
@@ -407,57 +414,69 @@ fn home_with_the_loop_on_goes_to_its_head_then_to_the_song_start() {
     let m = &mut ready();
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 5,
             to_bar: 9,
-        },
+        }),
     );
-    cmd(m, Command::Locate { tick: 6 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 6 * BAR }),
+    );
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 4 * BAR }]
     );
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 0 }],
         "at the loop's head already"
     );
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 4 * BAR }]
     );
     // Before the loop too, the head comes first.
-    cmd(m, Command::Locate { tick: BAR });
-    cmd(m, Command::GoToStart);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: BAR }),
+    );
+    cmd(m, Command::Transport(TransportCommand::GoToStart));
     assert_eq!(m.view().transport.position, 4 * BAR);
 
     // While playing the line moves on from the head: a Home just before counts.
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     hear(m, 1, (5 * BAR) as f64, TransportState::Playing, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 4 * BAR }],
         "playing from the head, but no Home since"
     );
     hear(m, 2, (4 * BAR + 300) as f64, TransportState::Playing, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 0 }]
     );
     // Another move of the line in between: the head again.
-    cmd(m, Command::Locate { tick: 4 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
+    );
     hear(m, 3, (4 * BAR + 300) as f64, TransportState::Playing, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 4 * BAR }]
     );
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
 
     // The loop off: the song's start, as before.
-    cmd(m, Command::ToggleLoop);
-    cmd(m, Command::Locate { tick: 6 * BAR });
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 6 * BAR }),
+    );
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 0 }]
     );
 }
@@ -467,46 +486,49 @@ fn a_late_second_home_goes_to_the_loop_head_again() {
     let m = &mut ready();
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 5,
             to_bar: 9,
-        },
+        }),
     );
     // Stopped: a second Home counts only within the time.
     hear(m, 1_000_000, 0.0, TransportState::Stopped, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 4 * BAR }]
     );
     hear(m, 1_400_000, 0.0, TransportState::Stopped, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 0 }],
         "400 ms later: in time"
     );
-    cmd(m, Command::Locate { tick: 6 * BAR });
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 6 * BAR }),
+    );
     hear(m, 2_000_000, 0.0, TransportState::Stopped, 0);
-    cmd(m, Command::GoToStart);
+    cmd(m, Command::Transport(TransportCommand::GoToStart));
     hear(m, 2_600_000, 0.0, TransportState::Stopped, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 4 * BAR }],
         "600 ms later: the head again"
     );
 
     // Playing: the same.
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     hear(m, 3_000_000, (5 * BAR) as f64, TransportState::Playing, 0);
-    cmd(m, Command::GoToStart);
+    cmd(m, Command::Transport(TransportCommand::GoToStart));
     hear(m, 3_800_000, (4 * BAR) as f64, TransportState::Playing, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 4 * BAR }],
         "800 ms later while playing"
     );
     hear(m, 4_100_000, (4 * BAR) as f64, TransportState::Playing, 0);
     assert_eq!(
-        ops(&cmd(m, Command::GoToStart)),
+        ops(&cmd(m, Command::Transport(TransportCommand::GoToStart))),
         [EngineOp::Locate { tick: 0 }],
         "300 ms later while playing"
     );
@@ -516,12 +538,12 @@ fn a_late_second_home_goes_to_the_loop_head_again() {
 fn record_in_a_song_with_no_tracks_says_so() {
     let m = &mut ready();
     assert!(m.view().transport.can_record);
-    cmd(m, Command::DeleteTrack { track: 1 });
+    cmd(m, Command::Tracks(TracksCommand::DeleteTrack { track: 1 }));
     assert_eq!(m.view().song.play_target, None);
     assert!(!m.view().transport.can_record);
-    assert!(ops(&cmd(m, Command::Record)).is_empty());
+    assert!(ops(&cmd(m, Command::Transport(TransportCommand::Record))).is_empty());
     assert_eq!(status(m), Some(StatusMessage::NoArmedTrack));
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.play_target, Some(1));
     assert!(m.view().transport.can_record);
 }
@@ -529,7 +551,7 @@ fn record_in_a_song_with_no_tracks_says_so() {
 #[test]
 fn record_counts_in_then_records() {
     let m = &mut ready();
-    let o = ops(&cmd(m, Command::Record));
+    let o = ops(&cmd(m, Command::Transport(TransportCommand::Record)));
     assert_eq!(
         o,
         [EngineOp::Record {
@@ -552,7 +574,7 @@ fn record_counts_in_then_records() {
         ))
         .is_empty()
     );
-    assert!(ops(&cmd(m, Command::ToggleLoop)).is_empty());
+    assert!(ops(&cmd(m, Command::Transport(TransportCommand::ToggleLoop))).is_empty());
 
     hear(m, 1, 12.0, TransportState::Recording, 0);
     assert_eq!(m.view().transport.state, TransportState::Recording);
@@ -566,24 +588,33 @@ fn record_counts_in_then_records() {
 
     // Record again stops.
     m.set_now(9, None);
-    assert_eq!(ops(&cmd(m, Command::Record)), [EngineOp::Stop { t_us: 9 }]);
+    assert_eq!(
+        ops(&cmd(m, Command::Transport(TransportCommand::Record))),
+        [EngineOp::Stop { t_us: 9 }]
+    );
 }
 
 #[test]
 fn record_starts_at_the_loop_when_it_is_on() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 2 });
-    cmd(m, Command::Locate { tick: 7 * BAR });
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetCountIn { bars: 2 }),
+    );
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 7 * BAR }),
+    );
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 3,
             to_bar: 5,
-        },
+        }),
     );
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     assert_eq!(
-        ops(&cmd(m, Command::Record)),
+        ops(&cmd(m, Command::Transport(TransportCommand::Record))),
         [EngineOp::Record {
             from: 7 * BAR,
             count_in_beats: 8,
@@ -592,7 +623,7 @@ fn record_starts_at_the_loop_when_it_is_on() {
         "the loop is off: from the position"
     );
     m.set_now(1, None);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -601,9 +632,9 @@ fn record_starts_at_the_loop_when_it_is_on() {
             lap: 0,
         },
     );
-    cmd(m, Command::ToggleLoop);
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
     assert_eq!(
-        ops(&cmd(m, Command::Record)),
+        ops(&cmd(m, Command::Transport(TransportCommand::Record))),
         [EngineOp::Record {
             from: 2 * BAR,
             count_in_beats: 8,
@@ -616,10 +647,10 @@ fn record_starts_at_the_loop_when_it_is_on() {
 #[test]
 fn record_while_playing_starts_where_the_listener_is() {
     let m = &mut ready();
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     hear(m, 1, 3000.9, TransportState::Playing, 0);
     assert_eq!(
-        ops(&cmd(m, Command::Record)),
+        ops(&cmd(m, Command::Transport(TransportCommand::Record))),
         [EngineOp::RecordHere { muted: seats([0]) }]
     );
     let t = m.view().transport;
@@ -643,7 +674,7 @@ fn record_while_playing_starts_where_the_listener_is() {
     event(m, on(60), 10, 3100.0, 0);
     event(m, off(60), 11, 3200.0, 0);
     m.set_now(12, None);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -699,7 +730,7 @@ fn a_recording_becomes_a_clip_selected_in_the_piano_roll() {
     assert!(m.take_notes(9999).is_none());
 
     // A second take over the same place goes in the same clip.
-    cmd(m, Command::Locate { tick: 0 });
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
     record_once(m, &[(67, 200.0, 300.0)], 900.0);
     let c = &m.view().song.tracks[0].clips[0];
     assert_eq!((c.take, c.takes), (2, 2));
@@ -708,8 +739,11 @@ fn a_recording_becomes_a_clip_selected_in_the_piano_roll() {
 #[test]
 fn live_notes_go_out_as_keys_come_and_drop_what_came_after_stop() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     let id = m.view().transport.recording.unwrap().id;
     started(m);
     let a = live(&event(m, on(60), 10, 100.4, 0));
@@ -739,7 +773,7 @@ fn live_notes_go_out_as_keys_come_and_drop_what_came_after_stop() {
     assert_eq!(snap.notes.len(), 1);
 
     m.set_now(50, None);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert!(
         live(&event(m, on(62), 51, 400.0, 0)).is_empty(),
         "after stop"
@@ -771,15 +805,18 @@ fn nothing_played_makes_no_clip_and_no_step() {
 #[test]
 fn a_loop_recording_makes_a_take_per_lap() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
     cmd(
         m,
-        Command::SetLoop {
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetLoop {
             from_bar: 1,
             to_bar: 2,
-        },
+        }),
     );
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     hear(m, 1, 10.0, TransportState::Recording, 0);
     assert_eq!(
@@ -847,7 +884,7 @@ fn a_loop_recording_makes_a_take_per_lap() {
         "lap 2 made no take"
     );
     m.set_now(16, None);
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     report(
         m,
         RecordReport::Stopped {
@@ -868,8 +905,11 @@ fn a_loop_recording_makes_a_take_per_lap() {
 #[test]
 fn the_output_going_away_keeps_what_was_recorded_and_says_so() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     event(m, on(60), 10, 100.0, 0);
     hear(m, 11, 700.0, TransportState::Recording, 0);
@@ -904,8 +944,11 @@ fn the_output_going_away_keeps_what_was_recorded_and_says_so() {
 #[test]
 fn pipewire_going_away_keeps_what_was_recorded() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     event(m, on(60), 10, 100.0, 0);
     hear(m, 11, 500.0, TransportState::Recording, 0);
@@ -923,8 +966,11 @@ fn pipewire_going_away_keeps_what_was_recorded() {
 #[test]
 fn keyboard_input_stopping_lets_the_keys_go_and_records_on() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
     event(m, on(60), 10, 100.0, 0);
     m.set_now(
@@ -942,7 +988,7 @@ fn keyboard_input_stopping_lets_the_keys_go_and_records_on() {
     event(m, on(62), 12, 500.0, 0);
     event(m, off(62), 13, 600.0, 0);
     m.set_now(14, None);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -985,7 +1031,7 @@ fn the_piano_roll_section_follows_the_shown_take() {
     assert_eq!(empty.clipboard_notes, 0);
 
     record_once(m, &[(60, 0.0, 100.0)], 400.0);
-    cmd(m, Command::Locate { tick: 0 });
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
     record_once(m, &[(62, 0.0, 100.0)], 400.0);
     let c = m.view().song.tracks[0].clips[0].clone();
     assert_eq!(m.view().piano_roll.take, Some(c.take_id));
@@ -1031,9 +1077,9 @@ fn the_piano_roll_section_follows_the_shown_take() {
 fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     let m = &mut ready();
     record_once(m, &[(60, 0.0, 100.0)], 400.0);
-    cmd(m, Command::Locate { tick: 0 });
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
     record_once(m, &[(62, 0.0, 100.0)], 400.0);
-    cmd(m, Command::Locate { tick: 0 });
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
     record_once(m, &[(64, 0.0, 100.0), (65, 100.0, 200.0)], 400.0);
     let c = m.view().song.tracks[0].clips[0].clone();
     assert_eq!((c.take, c.takes), (3, 3));
@@ -1064,10 +1110,10 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
 
     let before = m.view();
     assert_eq!(before.song.undo_count, 5);
-    let back = cmd(m, Command::Undo);
+    let back = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks[0].clips[0].take, 1);
     assert_eq!(m.view().song.redo_count, 1);
-    let forth = cmd(m, Command::Redo);
+    let forth = cmd(m, Command::Song(SongCommand::Redo));
     let after = m.view();
     assert_eq!(after.song, before.song);
     assert_eq!(after.arrange, before.arrange);
@@ -1087,14 +1133,14 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     assert!(view.song.tracks[0].clips.is_empty());
     assert_eq!(view.arrange.selected_clip, None);
     assert_eq!(view.arrange.piano_roll_clip, None);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().song.tracks[0].clips.len(), 1);
     assert_eq!(m.view().arrange.selected_clip, Some(c.id));
 
     // Undoing the first recording takes the clip away, and the selection with it.
     cmd(m, Command::SelectClip { clip: Some(c.id) });
     for _ in 0..10 {
-        cmd(m, Command::Undo);
+        cmd(m, Command::Song(SongCommand::Undo));
     }
     let view = m.view();
     assert!(view.song.tracks[0].clips.is_empty());
@@ -1106,7 +1152,7 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
 fn deleting_a_take_is_one_step_and_undo_puts_it_back_in_its_place() {
     let m = &mut ready();
     for key in [60, 62, 64] {
-        cmd(m, Command::Locate { tick: 0 });
+        cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
     cmd(m, Command::StepTake { delta: -1 });
@@ -1142,14 +1188,14 @@ fn deleting_a_take_is_one_step_and_undo_puts_it_back_in_its_place() {
     );
     let after_delete = m.view();
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(ids(m), (all.clone(), 1));
     let back = m.view();
     assert_eq!(back.song.tracks, before.song.tracks);
     assert_eq!(back.piano_roll.take, Some(all[1]));
     assert!(m.take_notes(all[1]).is_some(), "its notes are still there");
 
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().song.tracks, after_delete.song.tracks);
 
     // The first take: the next one shows. Then one take is left, and nothing happens.
@@ -1165,12 +1211,15 @@ fn deleting_a_take_is_one_step_and_undo_puts_it_back_in_its_place() {
 fn deleting_a_take_waits_while_recording_and_counting_in() {
     let m = &mut ready();
     for key in [60, 62] {
-        cmd(m, Command::Locate { tick: 0 });
+        cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
     let clip = m.view().song.tracks[0].clips[0].id;
-    cmd(m, Command::Locate { tick: 4 * BAR });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Recording);
     let before = m.view().song;
     assert!(ops(&cmd(m, Command::DeleteTake { clip })).is_empty());
@@ -1178,11 +1227,14 @@ fn deleting_a_take_waits_while_recording_and_counting_in() {
 
     let m = &mut ready();
     for key in [60, 62] {
-        cmd(m, Command::Locate { tick: 0 });
+        cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
-    cmd(m, Command::SetCountIn { bars: 1 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let before = m.view().song;
     assert!(ops(&cmd(m, Command::DeleteTake { clip })).is_empty());
@@ -1194,7 +1246,7 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
     use meloet_protocol::{StepName, StepPlace, StepWhat};
     let m = &mut ready();
     for key in [60, 62, 64] {
-        cmd(m, Command::Locate { tick: 0 });
+        cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
     cmd(m, Command::StepTake { delta: -1 });
@@ -1250,7 +1302,7 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
     );
     let after_delete = m.view();
 
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(ids(m), (all.clone(), 1));
     let back = m.view();
     assert_eq!(back.song.tracks, before.song.tracks);
@@ -1260,7 +1312,7 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
         assert!(m.take_notes(id).is_some(), "take {id} is back");
     }
 
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(m.view().song.tracks, after_delete.song.tracks);
 
     let one = m.view();
@@ -1273,12 +1325,15 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
 fn deleting_the_other_takes_waits_while_recording_and_counting_in() {
     let m = &mut ready();
     for key in [60, 62] {
-        cmd(m, Command::Locate { tick: 0 });
+        cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
     let clip = m.view().song.tracks[0].clips[0].id;
-    cmd(m, Command::Locate { tick: 4 * BAR });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 4 * BAR }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::Recording);
     let before = m.view().song;
     assert!(ops(&cmd(m, Command::DeleteOtherTakes { clip })).is_empty());
@@ -1286,11 +1341,14 @@ fn deleting_the_other_takes_waits_while_recording_and_counting_in() {
 
     let m = &mut ready();
     for key in [60, 62] {
-        cmd(m, Command::Locate { tick: 0 });
+        cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
-    cmd(m, Command::SetCountIn { bars: 1 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 1 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().transport.state, TransportState::CountIn);
     let before = m.view().song;
     assert!(ops(&cmd(m, Command::DeleteOtherTakes { clip })).is_empty());
@@ -1301,8 +1359,8 @@ fn deleting_the_other_takes_waits_while_recording_and_counting_in() {
 fn undo_waits_while_recording() {
     let m = &mut ready();
     record_once(m, &[(60, 0.0, 100.0)], 400.0);
-    cmd(m, Command::Record);
-    assert!(ops(&cmd(m, Command::Undo)).is_empty());
+    cmd(m, Command::Transport(TransportCommand::Record));
+    assert!(ops(&cmd(m, Command::Song(SongCommand::Undo))).is_empty());
     assert_eq!(m.view().song.undo_count, 1);
     assert!(ops(&cmd(m, Command::DeleteSelected)).is_empty());
 }
@@ -1373,32 +1431,50 @@ fn tempo_and_meter_in_range_are_steps() {
     // The clicks of the metronome: two dotted quarters to a bar of 6/8.
     assert_eq!(m.view().transport.count_in_beats, 2);
     assert_eq!(m.view().song.undo_count, 2);
-    cmd(m, Command::Undo);
-    cmd(m, Command::Undo);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(m.view().timeline.tempo_bpm, 96.0);
     // The position goes where it is put, not to the head of a bar.
-    cmd(m, Command::Redo);
-    cmd(m, Command::Redo);
-    cmd(m, Command::Locate { tick: 1500 });
+    cmd(m, Command::Song(SongCommand::Redo));
+    cmd(m, Command::Song(SongCommand::Redo));
+    cmd(
+        m,
+        Command::Transport(TransportCommand::Locate { tick: 1500 }),
+    );
     assert_eq!(m.view().transport.position, 1500);
 }
 
 #[test]
 fn metronome_and_count_in_are_settings() {
     let m = &mut ready();
-    let effects = cmd(m, Command::ToggleMetronome);
+    let effects = cmd(m, Command::Transport(TransportCommand::ToggleMetronome));
     assert!(effects.contains(&Effect::Engine(EngineOp::Metronome { on: true })));
     assert!(effects.iter().any(|e| matches!(
         e,
         Effect::SaveSettings(s) if s.metronome && s.count_in_bars == 1
     )));
-    let effects = cmd(m, Command::SetCountIn { bars: 2 });
+    let effects = cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 2 }),
+    );
     assert!(effects.iter().any(|e| matches!(
         e,
         Effect::SaveSettings(s) if s.metronome && s.count_in_bars == 2
     )));
-    assert!(cmd(m, Command::SetCountIn { bars: 3 }).is_empty());
-    assert!(cmd(m, Command::SetCountIn { bars: 2 }).is_empty());
+    assert!(
+        cmd(
+            m,
+            Command::Transport(TransportCommand::SetCountIn { bars: 3 })
+        )
+        .is_empty()
+    );
+    assert!(
+        cmd(
+            m,
+            Command::Transport(TransportCommand::SetCountIn { bars: 2 })
+        )
+        .is_empty()
+    );
     let t = m.view().transport;
     assert!(t.metronome);
     assert_eq!((t.count_in_bars, t.count_in_beats), (2, 8));
@@ -1439,13 +1515,13 @@ fn the_status_line_at_rest() {
         })
     );
     // Not while counting in or recording; back after a recording with no notes.
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     assert_eq!(m.view().workspace.hint, None, "counting in");
     started(m);
     hear(m, 1, 10.0, TransportState::Recording, 0);
     assert_eq!(m.view().workspace.hint, None, "recording");
     m.set_now(2, None);
-    cmd(m, Command::Record);
+    cmd(m, Command::Transport(TransportCommand::Record));
     report(
         m,
         RecordReport::Stopped {
@@ -1458,12 +1534,12 @@ fn the_status_line_at_rest() {
         m.view().workspace.hint,
         Some(meloet_protocol::Hint::EmptyArrange)
     );
-    cmd(m, Command::GoToStart);
+    cmd(m, Command::Transport(TransportCommand::GoToStart));
     record_once(m, &[(60, 0.0, 100.0)], 400.0);
     assert_eq!(status(m), None, "a clip is selected and the loop is off");
     assert_eq!(m.view().workspace.hint, None, "a clip came");
     cmd(m, Command::DeleteSelected);
     assert_eq!(m.view().workspace.hint, None, "not again for this song");
-    cmd(m, Command::PlayStop);
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
     assert_eq!(status(m), None, "playing");
 }

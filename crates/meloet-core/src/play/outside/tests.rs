@@ -6,7 +6,8 @@ use std::sync::Arc;
 use meloet_midi::OutPort;
 use meloet_model::{InstrumentRef, OutsideRef, TrackId};
 use meloet_protocol::{
-    Command, FreezeBlocked, ShelfMode, SoundRef, SoundView, StatusMessage, StepName,
+    Command, FreezeBlocked, KeysCommand, ShelfMode, SongCommand, SoundRef, SoundView,
+    StatusMessage, StepName, TracksCommand,
 };
 
 use super::super::tests::{cmd, ready};
@@ -93,11 +94,11 @@ fn the_channel_and_early_are_one_step_and_undo_brings_them_back() {
     let (mut m, track) = with_outside();
     let e = cmd(
         &mut m,
-        Command::SetOutside {
+        Command::Keys(KeysCommand::SetOutside {
             track,
             channel: 9,
             early_ms: 12,
-        },
+        }),
     );
     assert_eq!(newest_step(&m), StepName::SetOutside);
     let o = outside(&m, track);
@@ -113,14 +114,14 @@ fn the_channel_and_early_are_one_step_and_undo_brings_them_back() {
     let steps = m.view().history.total;
     cmd(
         &mut m,
-        Command::SetOutside {
+        Command::Keys(KeysCommand::SetOutside {
             track,
             channel: 9,
             early_ms: 12,
-        },
+        }),
     );
     assert_eq!(m.view().history.total, steps);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let o = outside(&m, track);
     assert_eq!((o.channel, o.early_ms), (0, 0));
 }
@@ -151,7 +152,10 @@ fn an_outside_track_cannot_be_frozen() {
     let view = m.view();
     let t = view.song.tracks.iter().find(|t| t.id == track).unwrap();
     assert_eq!(t.freeze.unwrap().blocked, Some(FreezeBlocked::Outside));
-    cmd(&mut m, Command::SetFrozen { track, on: true });
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track, on: true }),
+    );
     assert_eq!(
         m.view().status.message,
         Some(StatusMessage::FreezeBlocked {
@@ -163,7 +167,10 @@ fn an_outside_track_cannot_be_frozen() {
 #[test]
 fn prepare_makes_an_armed_vocal_track_below_and_the_device_plays_while_it_records() {
     let (mut m, track) = with_outside();
-    cmd(&mut m, Command::PrepareOutsideRecording { track });
+    cmd(
+        &mut m,
+        Command::Keys(KeysCommand::PrepareOutsideRecording { track }),
+    );
     let view = m.view();
     let at = view.song.tracks.iter().position(|t| t.id == track).unwrap();
     let back = &view.song.tracks[at + 1];
@@ -189,9 +196,9 @@ fn the_clock_s_port_is_a_setting_kept_while_it_is_unplugged() {
     m.handle(Input::MidiOutputs(vec![port()]));
     let e = cmd(
         &mut m,
-        Command::SetMidiClock {
+        Command::Keys(KeysCommand::SetMidiClock {
             port: Some(PORT.into()),
-        },
+        }),
     );
     assert!(
         e.iter()
@@ -215,12 +222,15 @@ fn the_clock_s_port_is_a_setting_kept_while_it_is_unplugged() {
     // A port that is not there is not taken.
     cmd(
         &mut m,
-        Command::SetMidiClock {
+        Command::Keys(KeysCommand::SetMidiClock {
             port: Some("nowhere:0".into()),
-        },
+        }),
     );
     assert_eq!(m.view().audio.midi_clock.unwrap().port, PORT);
-    let e = cmd(&mut m, Command::SetMidiClock { port: None });
+    let e = cmd(
+        &mut m,
+        Command::Keys(KeysCommand::SetMidiClock { port: None }),
+    );
     assert!(e.iter().any(|e| matches!(e, Effect::MidiClock(None))));
     assert_eq!(m.view().audio.midi_clock, None);
     // Not a step.

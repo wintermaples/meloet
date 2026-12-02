@@ -6,8 +6,8 @@ use meloet_model::{
     TakeId, TempoMap, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    Command, EvenLevelAsk, LevelInto, LevelPointView, LevelingView, SelectedParams, StatusMessage,
-    StepName, StepWhat,
+    Command, EvenLevelAsk, LevelInto, LevelPointView, LevelingView, SelectedParams, SongCommand,
+    StatusMessage, StepName, StepWhat,
 };
 
 use super::super::tests::{cmd, ready, status};
@@ -220,7 +220,7 @@ fn points_are_put_moved_and_taken_away_one_step_each() {
     assert!(line(&m).is_empty());
     assert_eq!(last_row(&m).name, StepName::ClearLevel);
     assert_eq!(steps(&m), 4);
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert_eq!(line(&m), [pt(2 * Q, -4.5), pt(4 * BAR, 0.0)]);
 }
 

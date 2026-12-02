@@ -1,9 +1,9 @@
 //! 「外の機械」, a keys track whose sound is an outside device. Its notes,
 //! controllers and bend go to a port of the PC's MIDI (`SoundView::Outside`, chosen on the
-//! shelf as `SoundRef::Outside`), early by its 「早めに出す」 (`Command::SetOutside`, one step
+//! shelf as `SoundRef::Outside`), early by its 「早めに出す」 (`KeysCommand::SetOutside`, one step
 //! 「外の機械の設定を変える」). The MIDI clock goes to a port of the PC's choosing
-//! (`Command::SetMidiClock`, a setting of this PC, not a step). 「外の音を録る準備」
-//! (`Command::PrepareOutsideRecording`) puts a vocal track with its ● lit under the track, so
+//! (`KeysCommand::SetMidiClock`, a setting of this PC, not a step). 「外の音を録る準備」
+//! (`KeysCommand::PrepareOutsideRecording`) puts a vocal track with its ● lit under the track, so
 //! that R records the device's sound coming back (the first of two steps; R is the second).
 
 use serde::{Deserialize, Serialize};
@@ -59,8 +59,8 @@ mod tests {
 
     use super::*;
     use crate::{
-        AudioView, Command, FreezeBlocked, SoundName, SoundRef, SoundView, StatusMessage, StepName,
-        TrackRef,
+        AudioView, Command, FreezeBlocked, KeysCommand, SoundName, SoundRef, SoundView,
+        StatusMessage, StepName, TrackRef,
     };
 
     fn both_ways<T>(value: T, json: serde_json::Value)
@@ -121,25 +121,25 @@ mod tests {
     #[test]
     fn the_commands() {
         both_ways(
-            Command::SetOutside {
+            Command::Keys(KeysCommand::SetOutside {
                 track: 3,
                 channel: 9,
                 early_ms: 15,
-            },
+            }),
             json!({"type": "setOutside", "track": 3, "channel": 9, "earlyMs": 15}),
         );
         both_ways(
-            Command::SetMidiClock {
+            Command::Keys(KeysCommand::SetMidiClock {
                 port: Some("TR-8S:TR-8S MIDI 1".into()),
-            },
+            }),
             json!({"type": "setMidiClock", "port": "TR-8S:TR-8S MIDI 1"}),
         );
         both_ways(
-            Command::SetMidiClock { port: None },
+            Command::Keys(KeysCommand::SetMidiClock { port: None }),
             json!({"type": "setMidiClock", "port": null}),
         );
         both_ways(
-            Command::PrepareOutsideRecording { track: 3 },
+            Command::Keys(KeysCommand::PrepareOutsideRecording { track: 3 }),
             json!({"type": "prepareOutsideRecording", "track": 3}),
         );
     }

@@ -12,7 +12,7 @@ use meloet_model::{
 };
 use meloet_protocol::{
     AutoTarget as TargetView, AutomationCommand, Command, LaneRef, MixerCommand, PluginState,
-    SoundView, StatusMessage, TrackKindView,
+    SongCommand, SoundView, StatusMessage, TrackKindView, TracksCommand, TransportCommand,
 };
 
 use crate::catalog::tests::{COMP_LV2, SURGE_VST3};
@@ -26,7 +26,7 @@ const T1: TrackId = TrackId(1);
 const Q: u64 = meloet_model::TICKS_PER_QUARTER;
 
 fn opened(m: &mut Model, song: Song) -> Vec<Effect> {
-    cmd(m, Command::OpenSong);
+    cmd(m, Command::Song(SongCommand::OpenSong));
     let path = PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -119,13 +119,16 @@ fn a_copy_is_one_step_right_below_the_track_and_selected() {
     );
     cmd(
         m,
-        Command::SelectTrack {
+        Command::Tracks(TracksCommand::SelectTrack {
             track: 2,
             from_arm: false,
-        },
+        }),
     );
 
-    let effects = cmd(m, Command::DuplicateTrack { track: 1 });
+    let effects = cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     let view = m.view();
     let copy = view.song.tracks[1].clone();
     assert_eq!(names(m), ["シンセ", "シンセ 2", "ベース"]);
@@ -176,7 +179,7 @@ fn a_copy_is_one_step_right_below_the_track_and_selected() {
     assert!(told.iter().any(|op| matches!(op, EngineOp::Strip { strip: crate::feed::StripSeat::Track(s), .. } if *s == seat)));
 
     // Undo takes it away, seat and all; redo brings it back as it was.
-    let effects = cmd(m, Command::Undo);
+    let effects = cmd(m, Command::Song(SongCommand::Undo));
     assert_eq!(ids(m), [1, 2]);
     assert!(matches!(
         status(m),
@@ -193,7 +196,7 @@ fn a_copy_is_one_step_right_below_the_track_and_selected() {
             .iter()
             .all(|l| l.home.track() != Some(copy.id))
     );
-    cmd(m, Command::Redo);
+    cmd(m, Command::Song(SongCommand::Redo));
     assert_eq!(ids(m), [1, copy.id, 2]);
     assert_eq!(
         m.view().song.tracks[1].slots[0].clone().unwrap().id,
@@ -201,7 +204,10 @@ fn a_copy_is_one_step_right_below_the_track_and_selected() {
     );
 
     // A track that is not there.
-    cmd(m, Command::DuplicateTrack { track: 99 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 99 }),
+    );
     assert_eq!(m.view().song.undo_count, 1);
     assert_eq!(m.view().song.tracks.len(), 3);
 }
@@ -237,13 +243,22 @@ fn the_plugins_of_the_copy_start_from_the_ones_that_sound() {
     }
 
     // They are asked for the states they have now; the copy waits for the answers.
-    let effects = cmd(&mut m, Command::DuplicateTrack { track: 2 });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
+    );
     assert!(loads(&effects).is_empty());
     let asks = copy_asks(&effects);
     let serial = asks[0].1;
     assert_eq!(asks, [(surge, serial), (comp, serial)]);
     assert_eq!(ids(&m), [1, 2]);
-    assert!(copy_asks(&cmd(&mut m, Command::DuplicateTrack { track: 2 })).is_empty());
+    assert!(
+        copy_asks(&cmd(
+            &mut m,
+            Command::Tracks(TracksCommand::DuplicateTrack { track: 2 })
+        ))
+        .is_empty()
+    );
     assert!(said(&mut m, surge, serial, Some(&[9, 9])).is_empty());
     assert_eq!(ids(&m), [1, 2], "until every one has answered");
 
@@ -285,11 +300,11 @@ fn the_plugins_of_the_copy_start_from_the_ones_that_sound() {
     assert_eq!(m.plugin_tickets().len(), 4);
 
     // Undo lets go of them as a deleted track does; redo loads them as the song has them.
-    cmd(&mut m, Command::Undo);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     let mut left: Vec<u64> = m.plugin_tickets().iter().map(|(_, t)| *t).collect();
     left.sort_unstable();
     assert_eq!(left, [surge, comp]);
-    let effects = cmd(&mut m, Command::Redo);
+    let effects = cmd(&mut m, Command::Song(SongCommand::Redo));
     let states: Vec<PlugState> = loads(&effects).into_iter().map(|l| l.2).collect();
     assert_eq!(
         states,
@@ -378,7 +393,11 @@ fn a_plugin_still_as_it_started_is_as_it_starts_on_the_copy_too() {
     states_said(&mut m, &left, &[5]);
     assert_eq!(m.view().song.undo_count, 0);
 
-    let serial = copy_asks(&cmd(&mut m, Command::DuplicateTrack { track: 2 }))[0].1;
+    let serial = copy_asks(&cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
+    ))[0]
+        .1;
     let states: Vec<PlugState> = (loads(&said(&mut m, ticket, serial, Some(&[5]))).into_iter())
         .map(|l| l.2)
         .collect();
@@ -397,7 +416,10 @@ fn a_plugin_still_as_it_started_is_as_it_starts_on_the_copy_too() {
 fn a_plugin_with_no_answer_gives_the_copy_the_state_of_the_song() {
     let mut m = rigged();
     let surge = surge_loaded(&mut m);
-    let effects = cmd(&mut m, Command::DuplicateTrack { track: 2 });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
+    );
     let serial = copy_asks(&effects)[0].1;
     // Its process stopped meanwhile.
     let states: Vec<PlugState> = (loads(&said(&mut m, surge, serial, None)).into_iter())
@@ -417,8 +439,12 @@ fn a_step_taken_back_while_the_states_are_asked_for_leaves_no_copy() {
         commit: true,
     });
     cmd(&mut m, fader);
-    let serial = copy_asks(&cmd(&mut m, Command::DuplicateTrack { track: 2 }))[0].1;
-    cmd(&mut m, Command::Undo);
+    let serial = copy_asks(&cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
+    ))[0]
+        .1;
+    cmd(&mut m, Command::Song(SongCommand::Undo));
     assert!(said(&mut m, surge, serial, Some(&[9])).is_empty());
     assert_eq!(ids(&m), [1, 2]);
     assert_eq!(
@@ -427,8 +453,12 @@ fn a_step_taken_back_while_the_states_are_asked_for_leaves_no_copy() {
         "the step undone can be done again"
     );
     // Another song while the states are asked for: no copy either.
-    let serial = copy_asks(&cmd(&mut m, Command::DuplicateTrack { track: 2 }))[0].1;
-    cmd(&mut m, Command::NewSong);
+    let serial = copy_asks(&cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
+    ))[0]
+        .1;
+    cmd(&mut m, Command::Song(SongCommand::NewSong));
     assert!(said(&mut m, surge, serial, Some(&[9])).is_empty());
     assert_eq!(m.view().song.tracks.len(), 1);
     assert_eq!(m.view().song.undo_count, 0);
@@ -452,7 +482,10 @@ fn a_plugin_that_does_not_sound_yet_gives_the_copy_the_state_of_the_song() {
         InstrumentRef::Plugin(Arc::new(surge)),
     );
     opened(&mut m, song);
-    let effects = cmd(&mut m, Command::DuplicateTrack { track: 2 });
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
+    );
     let states: Vec<PlugState> = loads(&effects).into_iter().map(|l| l.2).collect();
     assert_eq!(states, [PlugState::Bytes(Arc::from([4u8, 5]))]);
 }
@@ -460,21 +493,30 @@ fn a_plugin_that_does_not_sound_yet_gives_the_copy_the_state_of_the_song() {
 #[test]
 fn the_copy_of_a_vocal_track_has_its_input_and_neither_its_solo_nor_its_monitor() {
     let m = &mut ready();
-    cmd(m, Command::AddVocalTrack);
+    cmd(m, Command::Tracks(TracksCommand::AddVocalTrack));
     let vocal = m.view().song.tracks[1].id;
     cmd(
         m,
-        Command::SetVocalInput {
+        Command::Tracks(TracksCommand::SetVocalInput {
             track: vocal,
             input: meloet_protocol::VocalInput::Stereo12,
-        },
+        }),
     );
-    cmd(m, Command::ToggleMonitor { track: vocal });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::ToggleMonitor { track: vocal }),
+    );
     cmd(m, Command::Mixer(MixerCommand::ToggleSolo { track: vocal }));
     // Its ● off: the copy has it all the same, as the track that is selected (spec 3, 24-C).
-    cmd(m, Command::ToggleVocalArm { track: vocal });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::ToggleVocalArm { track: vocal }),
+    );
 
-    cmd(m, Command::DuplicateTrack { track: vocal });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: vocal }),
+    );
     let view = m.view();
     let (source, copy) = (&view.song.tracks[1], &view.song.tracks[2]);
     assert_eq!(names(m), ["ピアノ", "歌", "歌 2"]);
@@ -512,7 +554,10 @@ fn a_song_has_at_most_max_tracks() {
         );
     }
     opened(m, song);
-    let effects = cmd(m, Command::DuplicateTrack { track: 1 });
+    let effects = cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     assert_eq!(status(m), Some(StatusMessage::TooManyTracks));
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);
     assert_eq!(m.view().song.undo_count, 0);
@@ -520,11 +565,14 @@ fn a_song_has_at_most_max_tracks() {
     // One less, and there is room.
     cmd(
         m,
-        Command::DeleteTrack {
+        Command::Tracks(TracksCommand::DeleteTrack {
             track: MAX_TRACKS as u32,
-        },
+        }),
     );
-    cmd(m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     assert_eq!(m.view().song.tracks.len(), MAX_TRACKS);
     assert_eq!(m.view().song.tracks[1].name, "シンセ 2");
 }
@@ -532,10 +580,16 @@ fn a_song_has_at_most_max_tracks() {
 #[test]
 fn nothing_is_copied_while_recording() {
     let m = &mut ready();
-    cmd(m, Command::SetCountIn { bars: 0 });
-    cmd(m, Command::Record);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Record));
     started(m);
-    cmd(m, Command::DuplicateTrack { track: 1 });
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::DuplicateTrack { track: 1 }),
+    );
     assert_eq!(ids(m), [1]);
     assert_eq!(m.view().song.undo_count, 0);
 }

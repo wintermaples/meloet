@@ -6,7 +6,7 @@ use meloet_model::effects::EffectKind;
 use meloet_model::{Bus, Channel, Insert, InsertId, StripId};
 use meloet_protocol::{
     Command, EffectKind as ScreenEffect, EffectsCommand, InsertRef, MixerCommand, PluginKindView,
-    SendBus, StripRef,
+    SendBus, StripRef, TracksCommand,
 };
 use rmcp::model::CallToolResult;
 use rmcp::{
@@ -584,7 +584,7 @@ impl Tools {
             StripId::Master => return Ok(failed("the master has no mute")),
             StripId::Folder(id) => (
                 doc.folder(id).is_some_and(|f| f.muted),
-                Command::ToggleFolderMute { folder: id.0 },
+                Command::Tracks(TracksCommand::ToggleFolderMute { folder: id.0 }),
             ),
         };
         if muted == args.on {
@@ -645,7 +645,10 @@ impl Tools {
             (None, Some(folder)) => {
                 let f = check!(super::folders::folder_of(&read, folder));
                 let all = f.tracks.iter().all(|t| soloed.contains(t));
-                (all, Command::ToggleFolderSolo { folder: f.id.0 })
+                (
+                    all,
+                    Command::Tracks(TracksCommand::ToggleFolderSolo { folder: f.id.0 }),
+                )
             }
             _ => return Ok(failed("give `track` or `folder`, one of them")),
         };

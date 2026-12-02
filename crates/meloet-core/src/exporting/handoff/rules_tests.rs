@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use meloet_protocol::{
     Command, ExportChange, ExportCheck, ExportCommand, ExportFailure, ExportFormat, ExportRange,
-    ExportReplace, ExportRunView,
+    ExportReplace, ExportRunView, TracksCommand,
 };
 
 use crate::exporting::{ExportAsk, ExportDirs, ExportJob, ExportNews};
@@ -65,7 +65,9 @@ fn song() -> Model {
         key: 60,
         velocity: 100,
     }));
-    m.handle(Input::Command(Command::AddVocalTrack));
+    m.handle(Input::Command(Command::Tracks(
+        TracksCommand::AddVocalTrack,
+    )));
     assert_eq!(m.view().song.tracks.len(), 2);
     m
 }

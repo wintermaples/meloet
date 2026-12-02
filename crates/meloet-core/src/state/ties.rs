@@ -15,7 +15,7 @@ pub(super) const REST_US: u64 = KNOB_REST_MS as u64 * 1000;
 
 #[derive(Debug, Default)]
 pub(super) struct Knobs {
-    /// `Command::LearnKnob` waits for a knob for this.
+    /// `KeysCommand::LearnKnob` waits for a knob for this.
     learning: Option<KnobTarget>,
     /// The knobs that moved and are not steps yet, in the order they first moved.
     moved: Vec<Moved>,
@@ -32,7 +32,7 @@ struct Moved {
 }
 
 impl Model {
-    /// `Command::LearnKnob`.
+    /// `KeysCommand::LearnKnob`.
     pub(super) fn learn_knob(&mut self, target: KnobTargetView, effects: &mut Vec<Effect>) {
         let target = target_of(target);
         if self.play.busy() || !self.play.has_knob_target(target) {
@@ -43,7 +43,7 @@ impl Model {
         self.knobs.learning = Some(target);
     }
 
-    /// `Command::CancelKnobLearn` (Esc).
+    /// `KeysCommand::CancelKnobLearn` (Esc).
     pub(super) fn cancel_knob_learn(&mut self) {
         self.knobs.learning = None;
     }
@@ -145,7 +145,7 @@ impl Model {
         }
     }
 
-    /// The target `Command::LearnKnob` waits for a knob for, while it may be tied.
+    /// The target `KeysCommand::LearnKnob` waits for a knob for, while it may be tied.
     pub(super) fn knob_learning_view(&self) -> Option<KnobTargetView> {
         (self.knobs.learning)
             .filter(|_| !self.play.busy())

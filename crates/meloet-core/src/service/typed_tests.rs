@@ -6,6 +6,7 @@ use meloet_engine::BlockTiming;
 use meloet_protocol::{ServerMessage, StatusMessage, TYPED_KEY_VELOCITY, TYPED_KEYBOARD_ID};
 
 use super::*;
+use meloet_protocol::KeysCommand;
 
 /// Writes down what the engine plays on it.
 struct Tape(Sender<InstrumentEvent>);
@@ -36,7 +37,7 @@ fn block(core: &Core) {
 }
 
 fn key(note: u8, down: bool, t_us: u64) -> Command {
-    Command::TypedKey { note, down, t_us }
+    Command::Keys(KeysCommand::TypedKey { note, down, t_us })
 }
 
 fn held(core: &Core) -> u128 {
@@ -81,7 +82,7 @@ fn a_typed_key_reaches_the_sound_the_meter_and_the_screen_and_off_lets_go_of_it(
     core.send(key(50, true, t));
     assert_eq!((held(&core), notes(&screen)), (0, vec![]), "off: nothing");
 
-    core.send(Command::TypedKeys { on: true });
+    core.send(Command::Keys(KeysCommand::TypedKeys { on: true }));
     let keyboards = core.snapshot().state.keyboards;
     assert!(keyboards.typed_keys);
     assert_eq!(keyboards.active.as_deref(), Some(TYPED_KEYBOARD_ID));
@@ -118,15 +119,15 @@ fn a_typed_key_reaches_the_sound_the_meter_and_the_screen_and_off_lets_go_of_it(
     );
 
     // The fixed velocity, as for a keyboard.
-    core.send(Command::SetVelocityFixed {
+    core.send(Command::Keys(KeysCommand::SetVelocityFixed {
         on: true,
         value: 30,
-    });
+    }));
     core.send(key(67, true, monotonic_us()));
     assert_eq!(notes(&screen)[0].2, 30);
 
     // Off lets go of every key it holds: the sound, the meter, the screen.
-    core.send(Command::TypedKeys { on: false });
+    core.send(Command::Keys(KeysCommand::TypedKeys { on: false }));
     assert_eq!(held(&core), 0);
     let let_go: Vec<_> = notes(&screen).iter().map(|n| (n.0, n.1)).collect();
     assert_eq!(let_go, [(false, 60), (false, 67)]);

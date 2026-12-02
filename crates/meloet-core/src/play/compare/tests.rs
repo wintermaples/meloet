@@ -5,7 +5,7 @@ use meloet_model::Gain;
 use meloet_model::effects::compressor;
 use meloet_protocol::{
     Band, Command, CompareView, EffectKind, EffectsCommand, InsertRef, ShelfMode, SongAnswer,
-    StripRef,
+    SongCommand, StripRef, TracksCommand,
 };
 
 use crate::feed::{EngineOp, StripSeat};
@@ -326,7 +326,7 @@ fn a_change_of_the_insert_is_measured_anew_and_an_old_number_is_not_taken() {
         ))
     );
     // Undo moves it back, and the comparison with it.
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(compare(m).map(|v| v.insert), Some(at(T1, 2)));
 }
 
@@ -389,7 +389,7 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
     );
     assert_eq!(compare(m), None);
     assert!(e.listen.is_none());
-    go(m, e, Command::Undo);
+    go(m, e, Command::Song(SongCommand::Undo));
     assert_eq!(
         compare(m),
         None,
@@ -402,7 +402,11 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
         e,
         Command::Effects(EffectsCommand::CompareInsert { insert: at(T1, 1) }),
     );
-    go(m, e, Command::DeleteTrack { track: 1 });
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::DeleteTrack { track: 1 }),
+    );
     assert_eq!(compare(m), None);
 
     // Another song.
@@ -414,14 +418,14 @@ fn the_comparison_ends_when_its_insert_goes_and_with_another_song() {
         }),
     );
     assert!(compare(m).is_some());
-    let mut effects = cmd(m, Command::NewSong);
+    let mut effects = cmd(m, Command::Song(SongCommand::NewSong));
     if let Some(dialog) = m.view().workspace.song_dialog {
         effects.extend(cmd(
             m,
-            Command::AnswerSongDialog {
+            Command::Song(SongCommand::AnswerSongDialog {
                 dialog: dialog.id,
                 answer: SongAnswer::DontSave,
-            },
+            }),
         ));
     }
     e.take(&effects);

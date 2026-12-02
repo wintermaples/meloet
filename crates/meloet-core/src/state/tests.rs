@@ -7,7 +7,11 @@ use meloet_protocol::{
 
 use super::*;
 use meloet_protocol::ExportCommand;
+use meloet_protocol::KeysCommand;
 use meloet_protocol::PluginsCommand;
+use meloet_protocol::SongCommand;
+use meloet_protocol::TracksCommand;
+use meloet_protocol::TransportCommand;
 
 const HP: &str = "card:analog-output-headphones";
 pub(super) const HP_NODE: &str = "alsa_output.card.analog-stereo";
@@ -1221,7 +1225,7 @@ fn the_note_glow_is_a_setting_and_not_a_step() {
     assert_eq!(after.song.undo_count, 0);
 
     let mut m = playing();
-    cmd(&mut m, Command::Record);
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
     assert!(m.play.busy());
     let effects = cmd(&mut m, Command::SetNoteGlow { on: false });
     assert!(matches!(effects.as_slice(), [Effect::SaveSettings(s)] if !s.note_glow));
@@ -1929,11 +1933,11 @@ fn the_shelf_commands_for_any_sound_do_what_the_ones_for_meloet_s_sounds_do() {
         }),
         Command::Plugins(PluginsCommand::OpenPluginWindow { slot: None }),
         Command::CancelFileDrop,
-        Command::RemoveMissing {
+        Command::Tracks(TracksCommand::RemoveMissing {
             missing: MissingRef::Sf2 {
                 file: "Old Keys.sf2".into(),
             },
-        },
+        }),
     ] {
         assert!(cmd(&mut m, command.clone()).is_empty(), "{command:?}");
         assert_eq!(m.view(), before, "{command:?}");
@@ -1979,7 +1983,7 @@ fn a_song_with_what_this_pc_does_not_have_keeps_it_and_says_so() {
         .unwrap()
         .doc;
     let mut m = fresh();
-    cmd(&mut m, Command::OpenSong);
+    cmd(&mut m, Command::Song(SongCommand::OpenSong));
     let path = std::path::PathBuf::from("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
@@ -2096,11 +2100,11 @@ fn the_commands_of_round_12_wave_2_are_taken_and_change_nothing_yet() {
     );
     let commands = [
         // Played by the service; nothing for the rules.
-        Command::TypedKey {
+        Command::Keys(KeysCommand::TypedKey {
             note: 60,
             down: true,
             t_us: 1_000,
-        },
+        }),
         Command::PlayPattern {
             id: "eightBeat".into(),
             track: None,
@@ -2173,8 +2177,8 @@ fn the_commands_of_round_12_are_taken_and_change_nothing_yet() {
             notes: vec![0, 1],
         },
         Command::Export(ExportCommand::PlayExported),
-        Command::OpenRecent { id: 1 },
-        Command::ClearRecent,
+        Command::Song(SongCommand::OpenRecent { id: 1 }),
+        Command::Song(SongCommand::ClearRecent),
         Command::NormalizeClips { clips: vec![1] },
         Command::ReverseClips { clips: vec![1] },
         Command::OpenReleasePage,

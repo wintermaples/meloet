@@ -10,8 +10,6 @@
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::ErrorKind;
-use std::os::fd::AsFd;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -408,9 +406,9 @@ fn run_child(
     found: &mut Vec<PluginInfo>,
     broken: &mut Vec<(String, Option<String>)>,
 ) -> Option<End> {
-    let (mut ours, theirs) = UnixStream::pair().ok()?;
+    let (mut ours, theirs) = launch::Channel::pair().ok()?;
     let mut command =
-        launch::scan_command(&context.exe, format, bundle, skip, theirs.as_fd(), None).ok()?;
+        launch::scan_command(&context.exe, format, bundle, skip, &theirs, None).ok()?;
     // Plugins built on Qt make a Qt application when they are read. Without this they pick
     // a platform that needs a display (X), and abort where there is none. A scan shows no
     // window. The processes plugins sound in are not given this: they do show windows.
@@ -438,7 +436,7 @@ fn run_child(
                 reason: StopReason::TimedOut,
             });
         }
-        if !launch::wait_readable(ours.as_fd(), left.min(STOP_TICK)) {
+        if !launch::wait_readable(&ours, left.min(STOP_TICK)) {
             continue;
         }
         let _ = ours.set_read_timeout(Some(left));

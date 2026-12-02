@@ -201,12 +201,11 @@ pub fn make(name: &str, activation: Activation) -> Result<Loaded, String> {
 fn fail(fault: Fault) -> ! {
     match fault {
         Fault::Crash => {
-            // SAFETY: none; the write to address 0 is the point. The process is first made
-            // undumpable so that the test leaves no core file or crash report behind.
-            unsafe {
-                libc::prctl(libc::PR_SET_DUMPABLE, 0);
-                std::ptr::null_mut::<u32>().write_volatile(1);
-            }
+            // The process is first made undumpable so that the test leaves no core file or
+            // crash report behind.
+            crate::os::process::no_dump();
+            // SAFETY: none; the write to address 0 is the point.
+            unsafe { std::ptr::null_mut::<u32>().write_volatile(1) };
             std::process::abort()
         }
         Fault::Hang | Fault::Slow => loop {

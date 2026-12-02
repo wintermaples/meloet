@@ -33,8 +33,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
-use std::os::fd::AsFd;
-use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
 use std::process::Child;
@@ -46,7 +44,7 @@ use std::time::{Duration, Instant};
 use meloet_engine::{PluginBlock, PluginSlot, PluginWatch};
 pub use meloet_plugin::EditorKind;
 use meloet_plugin::ipc::{EngineEnd, Geometry, Mapping};
-use meloet_plugin::launch::{self, PidFd};
+use meloet_plugin::launch::{self, Channel, PidFd};
 pub use meloet_plugin::wire::{
     EditorOpen, KeyName, OutputSet, OutputSettings, ParamNow, ParamShape, PresetInfo, TextValue,
 };
@@ -564,7 +562,7 @@ struct Proc {
     key: PluginKey,
     child: Child,
     pidfd: PidFd,
-    control: UnixStream,
+    control: Channel,
     map: Arc<Mapping>,
     next_request: u64,
     /// By the slot's place in the shared memory.
@@ -877,7 +875,7 @@ impl Run {
                 let _ = self.procs[at].pidfd.kill();
                 return Err(HostError::Gone);
             }
-            if !launch::wait_readable(self.procs[at].control.as_fd(), left.min(WATCH_TICK)) {
+            if !launch::wait_readable(&self.procs[at].control, left.min(WATCH_TICK)) {
                 if self.has_stopped(at) {
                     return Err(HostError::Gone);
                 }
@@ -953,7 +951,7 @@ impl Run {
     /// then finds it stopped.
     fn listen(&mut self) {
         for at in 0..self.procs.len() {
-            while launch::wait_readable(self.procs[at].control.as_fd(), Duration::ZERO) {
+            while launch::wait_readable(&self.procs[at].control, Duration::ZERO) {
                 let proc = &mut self.procs[at];
                 let _ = proc.control.set_read_timeout(Some(ANSWER_WAIT));
                 match read_frame::<FromHost>(&mut proc.control) {
@@ -1049,16 +1047,11 @@ impl Run {
     fn start_proc(&mut self, key: &PluginKey) -> Result<usize, HostError> {
         let start = |e: &dyn std::fmt::Display| HostError::Start(e.to_string());
         let map = Arc::new(Mapping::create(self.options.geometry).map_err(|e| start(&e))?);
-        let (ours, theirs) = UnixStream::pair().map_err(|e| start(&e))?;
+        let (ours, theirs) = Channel::pair().map_err(|e| start(&e))?;
         let log = host_log(self.next);
-        let mut command = launch::host_command(
-            &self.options.exe,
-            theirs.as_fd(),
-            map.fd(),
-            log.as_ref().map(AsFd::as_fd),
-            self.offline,
-        )
-        .map_err(|e| start(&e))?;
+        let mut command =
+            launch::host_command(&self.options.exe, &theirs, &map, log.as_ref(), self.offline)
+                .map_err(|e| start(&e))?;
         drop(log);
         command.envs(self.options.env.iter().map(|(name, value)| (name, value)));
         let mut child = launch::spawn(&mut command).map_err(|e| start(&e))?;

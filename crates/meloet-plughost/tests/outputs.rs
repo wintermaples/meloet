@@ -2,6 +2,7 @@
 //! instrument `outs` (`formats::fake::OUTS`): its sets as `Loaded` tells them, settings from
 //! the first block and later, and the capture of an export's host. Also the output buses of
 //! Surge XT (VST3), when it is installed (ignored by default).
+#![cfg(target_os = "linux")]
 
 mod common;
 

@@ -1,11 +1,10 @@
 //! The real `meloet-plughost` binary with the fake plugins: blocks through the shared memory,
 //! requests over the socket, and what meloet's side sees when a plugin crashes or hangs.
 //! Every child is killed when its test ends.
+#![cfg(target_os = "linux")]
 
 mod common;
 
-use std::os::fd::AsFd;
-use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -13,6 +12,7 @@ use std::time::{Duration, Instant};
 use common::{FAKE, GEOMETRY, Host, Killed, PATIENT_NS, block, exe, note_on, peak};
 use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, HANG_MS, Mapping, ToPlugin};
+use meloet_plugin::launch::Channel;
 use meloet_plugin::wire::{
     FromHost, KeyName, LoadedPlugin, Notice, OutputSettings, ParamNow, Reply, Request, ScanOutput,
     ToHost, WireError, read_frame, write_frame,
@@ -358,8 +358,8 @@ fn requests_that_cannot_be_done_are_answered_with_an_error() {
 #[test]
 fn nothing_is_done_before_hello_and_a_closed_socket_ends_the_process() {
     let map = Mapping::create(GEOMETRY).unwrap();
-    let (mut ours, theirs) = UnixStream::pair().unwrap();
-    let child = launch::host_command(Path::new(exe()), theirs.as_fd(), map.fd(), None, false)
+    let (mut ours, theirs) = Channel::pair().unwrap();
+    let child = launch::host_command(Path::new(exe()), &theirs, &map, None, false)
         .unwrap()
         .env(FAKE, "1")
         .spawn()
@@ -477,18 +477,18 @@ fn a_plugin_that_hangs_is_stopped_after_seconds_and_not_slept_for() {
 
 struct Scan {
     child: Killed,
-    out: UnixStream,
+    out: Channel,
 }
 
 fn scan(format: PluginFormat, bundle: &str, skip: &[&str], fake: bool) -> Scan {
-    let (ours, theirs) = UnixStream::pair().unwrap();
+    let (ours, theirs) = Channel::pair().unwrap();
     let skip: Vec<String> = skip.iter().map(|s| s.to_string()).collect();
     let mut command = launch::scan_command(
         Path::new(exe()),
         format,
         Path::new(bundle),
         &skip,
-        theirs.as_fd(),
+        &theirs,
         None,
     )
     .unwrap();
@@ -691,19 +691,13 @@ fn the_log_says_which_priority_the_audio_thread_got() {
         ));
         let file = std::fs::File::create(&log).unwrap();
         let map = Mapping::create(GEOMETRY).unwrap();
-        let (mut ours, theirs) = UnixStream::pair().unwrap();
-        let child = launch::host_command(
-            Path::new(exe()),
-            theirs.as_fd(),
-            map.fd(),
-            Some(file.as_fd()),
-            false,
-        )
-        .unwrap()
-        .env(FAKE, "1")
-        .env("MELOET_PLUGHOST_RT", choice)
-        .spawn()
-        .unwrap();
+        let (mut ours, theirs) = Channel::pair().unwrap();
+        let child = launch::host_command(Path::new(exe()), &theirs, &map, Some(&file), false)
+            .unwrap()
+            .env(FAKE, "1")
+            .env("MELOET_PLUGHOST_RT", choice)
+            .spawn()
+            .unwrap();
         let mut child = Killed(child);
         drop(theirs);
         ours.set_read_timeout(Some(Duration::from_secs(10)))
@@ -763,18 +757,12 @@ fn a_host_for_an_export_asks_for_no_priority_and_gives_way() {
     ));
     let file = std::fs::File::create(&log).unwrap();
     let map = Mapping::create(GEOMETRY).unwrap();
-    let (mut ours, theirs) = UnixStream::pair().unwrap();
-    let child = launch::host_command(
-        Path::new(exe()),
-        theirs.as_fd(),
-        map.fd(),
-        Some(file.as_fd()),
-        true,
-    )
-    .unwrap()
-    .env(FAKE, "1")
-    .spawn()
-    .unwrap();
+    let (mut ours, theirs) = Channel::pair().unwrap();
+    let child = launch::host_command(Path::new(exe()), &theirs, &map, Some(&file), true)
+        .unwrap()
+        .env(FAKE, "1")
+        .spawn()
+        .unwrap();
     let mut child = Killed(child);
     drop(theirs);
     ours.set_read_timeout(Some(Duration::from_secs(10)))

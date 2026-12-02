@@ -1,6 +1,7 @@
 //! Plugin windows, with the fake plugins that have one. The tests that put a window on the
 //! screen need an X display (on Wayland: Xwayland) and are ignored by default:
 //! `scripts/check-all.sh --devices` runs them.
+#![cfg(target_os = "linux")]
 
 mod common;
 

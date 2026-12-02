@@ -6,6 +6,7 @@
 //! ```text
 //! cargo test -p meloet-plughost --test real_windows -- --ignored --nocapture --test-threads=1
 //! ```
+#![cfg(target_os = "linux")]
 
 mod common;
 

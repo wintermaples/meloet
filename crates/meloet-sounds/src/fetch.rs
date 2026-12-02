@@ -1,7 +1,7 @@
-//! The one thread that fetches the sound pack (docs/architecture.md 23-2, 23-3 and 23-9): the
-//! only place meloet goes to the net. One file at a time, into `<file>.part`, going on with
-//! `Range` where a file was cut; every file is checked by its size and sha256 before it is
-//! unpacked beside its place and renamed into it.
+//! The one thread that fetches the sound pack (docs/architecture.md 23-2, 23-3 and 23-9): with
+//! the new-version notice of `meloet-core`, the only code that goes to the net. One file at a
+//! time, into `<file>.part`, going on with `Range` where a file was cut; every file is checked
+//! by its size and sha256 before it is unpacked beside its place and renamed into it.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};

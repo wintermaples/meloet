@@ -21,8 +21,7 @@ name = "library"
 modules = [
     "added", "ai", "aihelp", "audiofiles", "catalog", "earcopy", "instruments", "level", "made",
     "maker", "materials", "measure", "onsets", "plugin_favorites", "presets", "readahead",
-    "reference", "samplerstore", "settings", "settings_file",
-    "templates", "vocalrec", "voice",
+    "reference", "samplerstore", "settings", "settings_file", "templates", "vocalrec", "voice",
 ]
 
 # The pure rules: `Model` (state) and the song side of it, `Play`.

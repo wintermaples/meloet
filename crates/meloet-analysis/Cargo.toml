@@ -17,3 +17,7 @@ meloet-stretch = { workspace = true }
 # The finishing meters, 「聞きくらべ」 and the true peak of an export (ITU-R BS.1770, 4×
 # oversampling for the true peak).
 ebur128 = { version = "=0.1.11", default-features = false }
+# The FFTs of the band levels, the spectrum and the drawn EQ (f64, powers of two). The version
+# meloet-core's resampler (rubato) already brings; its default features pick AVX, SSE4.1 or
+# NEON code by what the CPU has.
+rustfft = "=6.4.1"

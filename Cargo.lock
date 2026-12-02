@@ -2373,6 +2373,7 @@ dependencies = [
  "meloet-model",
  "meloet-protocol",
  "meloet-stretch",
+ "rustfft",
 ]
 
 [[package]]

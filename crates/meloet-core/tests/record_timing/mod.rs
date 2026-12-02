@@ -149,11 +149,9 @@ pub struct Press {
     pub beat: u64,
     /// The tick the key should land on: the beat, the dither and `late_ms`.
     pub expected_tick: f64,
-    /// The map's seconds of `beat`, of `expected_tick`, of `heard_at_send` and of
-    /// `recorded_tick`.
+    /// The map's seconds of `beat`, of `expected_tick` and of `recorded_tick`.
     pub beat_s: f64,
     pub expected_s: f64,
-    pub heard_s: f64,
     pub recorded_s: Option<f64>,
     /// Ticks in one millisecond at `expected_tick`.
     pub ticks_per_ms: f64,
@@ -162,17 +160,31 @@ pub struct Press {
     pub target_us: f64,
     /// When the virtual keyboard sent it, minus `target_us`.
     pub send_late_us: f64,
-    /// Where the listener was when the key was sent, by a reading taken after it. It differs
-    /// from `expected_tick` (plus the send delay) when the map from time to song position moved
-    /// in between, as after an xrun.
-    pub heard_at_send: f64,
+    /// Where the listener was when the key was sent, as (tick, the map's seconds): by the
+    /// newest reading 2 ms before the send (2 to 19 ms old), and by the first one two blocks
+    /// after it, when the block the key was stamped on is surely in the clock. The two differ
+    /// only when the map from time to song position moved in between, as after an xrun.
+    pub heard_around_send: [(f64, f64); 2],
+    /// Where the listener was when the key was sent, by a reading taken 0.4 beat after it.
+    pub heard_later: f64,
     pub recorded_tick: Option<u64>,
 }
 
 impl Press {
-    /// The map moved by more than a quarter tick between the plan and the press.
+    /// The map moved by more than a quarter tick between the plan and the reading taken 0.4
+    /// beat after the press.
     pub fn map_moved(&self) -> bool {
-        (self.heard_at_send - self.planned_at_send).abs() > 0.25
+        (self.heard_later - self.planned_at_send).abs() > 0.25
+    }
+
+    /// Where the listener was when the key was sent, on the map the key was stamped with:
+    /// of [`Press::heard_around_send`], the one nearer to where the key landed.
+    pub fn heard_at_send(&self) -> (f64, f64) {
+        let [before, after] = self.heard_around_send;
+        match self.recorded_tick {
+            Some(t) if (t as f64 - after.0).abs() < (t as f64 - before.0).abs() => after,
+            _ => before,
+        }
     }
 }
 
@@ -227,12 +239,18 @@ impl Outcome {
     pub fn errors_heard_ms(&self) -> Vec<f64> {
         self.presses
             .iter()
-            .filter_map(|p| p.recorded_s.map(|s| (s - p.heard_s) * 1000.0))
+            .filter_map(|p| p.recorded_s.map(|s| (s - p.heard_at_send().1) * 1000.0))
             .collect()
     }
 
     pub fn moved(&self) -> usize {
         self.presses.iter().filter(|p| p.map_moved()).count()
+    }
+
+    /// Presses whose two readings around the send disagree: judged on either.
+    pub fn moved_at_press(&self) -> usize {
+        let apart = |p: &&Press| (p.heard_around_send[0].0 - p.heard_around_send[1].0).abs();
+        self.presses.iter().filter(|p| apart(p) > 0.25).count()
     }
 
     /// Recorded minus the beat, in ms: where the note sits against the beat line.
@@ -253,7 +271,7 @@ impl Outcome {
             .iter()
             .map(|p| {
                 format!(
-                    r#"{{"beat":{},"expectedTick":{:.4},"recordedTick":{},"errorMs":{},"ticksPerMs":{:.5},"targetUs":{:.1},"sendLateUs":{:.1},"heardAtSend":{:.4}}}"#,
+                    r#"{{"beat":{},"expectedTick":{:.4},"recordedTick":{},"errorMs":{},"ticksPerMs":{:.5},"targetUs":{:.1},"sendLateUs":{:.1},"heardAtSend":{:.4},"heardAround":[{:.4},{:.4}],"heardLater":{:.4}}}"#,
                     p.beat,
                     p.expected_tick,
                     p.recorded_tick
@@ -265,7 +283,10 @@ impl Outcome {
                     p.ticks_per_ms,
                     p.target_us,
                     p.send_late_us,
-                    p.heard_at_send
+                    p.heard_at_send().0,
+                    p.heard_around_send[0].0,
+                    p.heard_around_send[1].0,
+                    p.heard_later
                 )
             })
             .collect();
@@ -293,7 +314,7 @@ impl Outcome {
         let s = stats(&self.send_late_us());
         let h = stats(&self.errors_heard_ms());
         format!(
-            "| {} | {} | {} | {:.1} | {} | {:+.3} ms / {:+.3} t | {:.3} ms / {:.3} t | {:.3} ms / {:.3} t | {:+.3} ms | {:.0} µs | {} | {:+.3} ms / {:.3} ms |",
+            "| {} | {} | {} | {:.1} | {} | {:+.3} ms / {:+.3} t | {:.3} ms / {:.3} t | {:.3} ms / {:.3} t | {:+.3} ms | {:.0} µs | {} | {} | {:+.3} ms / {:.3} ms |",
             self.run.label,
             self.actual_frames.map_or("?".into(), |f| f.to_string()),
             self.run
@@ -310,6 +331,7 @@ impl Outcome {
             b.mean,
             s.max_abs,
             self.moved(),
+            self.moved_at_press(),
             h.mean,
             h.max_abs,
         )
@@ -317,8 +339,8 @@ impl Outcome {
 }
 
 pub const TABLE_HEAD: &str = "\
-| run | quantum | bpm | late ms | notes | mean error | 95 % abs error | max abs error | mean from beat | max send late | map moved | vs heard at send: mean / max abs |
-|---|---|---|---|---|---|---|---|---|---|---|---|";
+| run | quantum | bpm | late ms | notes | mean error | 95 % abs error | max abs error | mean from beat | max send late | map moved | moved at the press | vs heard at send: mean / max abs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|";
 
 /// Low-discrepancy dither in −0.5..0.5 ticks.
 fn dither(index: u32) -> f64 {
@@ -327,6 +349,18 @@ fn dither(index: u32) -> f64 {
 
 pub fn reading(latest: &Mutex<Option<Reading>>) -> Option<Reading> {
     *latest.lock().unwrap()
+}
+
+/// The first reading sent after `t_us`; telemetry comes once a frame.
+fn first_reading_after(latest: &Mutex<Option<Reading>>, t_us: f64) -> Reading {
+    let deadline = Instant::now() + Duration::from_millis(200);
+    loop {
+        if let Some(r) = reading(latest).filter(|r| r.sent_us > t_us) {
+            return r;
+        }
+        assert!(Instant::now() < deadline, "no reading after the key");
+        std::thread::sleep(Duration::from_micros(500));
+    }
 }
 
 /// Waits to `target_us` on CLOCK_MONOTONIC: sleeps to 2 ms before, then spins.
@@ -391,6 +425,10 @@ fn take(
     assert_eq!(state.transport.count_in_bars, 0);
     let actual_frames = state.audio.actual_frames;
     let latency_ms = state.audio.latency_ms;
+    let two_blocks_us = match (actual_frames, state.audio.sample_rate) {
+        (Some(frames), Some(rate)) => 2e6 * f64::from(frames) / f64::from(rate),
+        _ => panic!("the stream runs: {:?}", state.audio),
+    };
 
     let asked = monotonic_us() as f64;
     core.send(start.clone());
@@ -430,6 +468,8 @@ fn take(
             r.transport.tick,
             core.snapshot().state.transport
         );
+        wait_until(target_us - 2_000.0);
+        let before = reading(latest).expect("a reading");
         wait_until(target_us);
         let sent = keys
             .send(MidiEvent::NoteOn {
@@ -437,7 +477,12 @@ fn take(
                 velocity: VELOCITY,
             })
             .expect("send the key");
-        std::thread::sleep(Duration::from_secs_f64(beat_len_s * 0.4));
+        let heard_by = |r: &Reading| {
+            let s = map.seconds_at(r.transport.tick) + (sent as f64 - r.sent_us) / 1e6;
+            (map.tick_at(s), s)
+        };
+        let next = first_reading_after(latest, sent as f64 + two_blocks_us);
+        wait_until(sent as f64 + beat_len_s * 0.4 * 1e6);
         keys.send(MidiEvent::NoteOff {
             note: NOTE,
             velocity: 0,
@@ -445,20 +490,19 @@ fn take(
         .expect("send the release");
         let after = reading(latest).expect("a reading");
         assert!(after.sent_us > sent as f64, "no reading since the key");
-        let heard_s = map.seconds_at(after.transport.tick) + (sent as f64 - after.sent_us) / 1e6;
         let send_late_us = sent as f64 - target_us;
         presses.push(Press {
             beat,
             expected_tick,
             beat_s,
             expected_s,
-            heard_s,
             recorded_s: None,
             ticks_per_ms: (map.tick_at(expected_s + 0.0005) - map.tick_at(expected_s - 0.0005)),
             planned_at_send: map.tick_at(expected_s + send_late_us / 1e6),
             target_us,
             send_late_us,
-            heard_at_send: map.tick_at(heard_s),
+            heard_around_send: [heard_by(&before), heard_by(&next)],
+            heard_later: heard_by(&after).0,
             recorded_tick: None,
         });
         // Wait into the next beat's half before reading again, so that the next target is ahead.
@@ -548,8 +592,9 @@ pub fn check(o: &Outcome) {
         "{}: a key went missing",
         o.run.label
     );
-    // Against where the listener was at the send: a press whose plan went stale (the map moved,
-    // as after an xrun) is still judged by what was heard then.
+    // Against where the listener was at the send, on the map of that moment: a press whose
+    // plan went stale, or whose later reading did (the map moved, as after an xrun), is still
+    // judged by what was heard then.
     let e = stats(&o.errors_heard_ms());
     assert!(
         e.mean.abs() < 0.5,
@@ -562,12 +607,12 @@ pub fn check(o: &Outcome) {
             continue;
         };
         // Half a tick from the rounding to whole ticks, plus one millisecond.
+        let off = tick as f64 - p.heard_at_send().0;
         assert!(
-            (tick as f64 - p.heard_at_send).abs() < 0.5 + p.ticks_per_ms,
-            "{}: the key of the beat at {} is {} ticks off",
+            off.abs() < 0.5 + p.ticks_per_ms,
+            "{}: the key of the beat at {} is {off} ticks off",
             o.run.label,
             p.beat,
-            tick as f64 - p.heard_at_send
         );
     }
 }

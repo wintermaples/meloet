@@ -12,7 +12,7 @@ use lofty::picture::{MimeType, Picture, PictureInformation, PictureType};
 use lofty::tag::{Accessor, Tag, TagExt, TagType};
 use meloet_protocol::{EXPORT_PICTURE_MAX_BYTES, ExportFormat};
 
-use crate::exporting::info::{ExportPicture, PictureKind, PictureProblem, SongInfo};
+use crate::info::{ExportPicture, PictureKind, PictureProblem, SongInfo};
 
 /// Reads the picture at `path` for 「絵」: a png or a jpg of at most
 /// `EXPORT_PICTURE_MAX_BYTES`. It reads up to that many bytes: not on a thread that must
@@ -91,7 +91,7 @@ pub fn write(path: &Path, format: ExportFormat, info: &SongInfo) -> io::Result<(
     std::fs::File::open(path)?.sync_all()
 }
 
-/// A RIFF INFO list after the data of a wav as `crate::audiofiles::wav::wav_head` writes it,
+/// A RIFF INFO list after the data of a wav as [`crate::wav::wav_head`] writes it,
 /// and the RIFF size made to count it. lofty makes the list; its own way of putting it in
 /// reads the whole file into memory.
 fn append_riff_info(path: &Path, tag: &Tag) -> io::Result<()> {
@@ -124,4 +124,4 @@ fn append_riff_info(path: &Path, tag: &Tag) -> io::Result<()> {
 }
 
 #[cfg(test)]
-pub(crate) mod tests;
+mod tests;

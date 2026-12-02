@@ -1069,7 +1069,7 @@ impl Model {
             loudness: ExportLoudness::AsIs,
             mp3_kbps: meloet_protocol::EXPORT_MP3_DEFAULT_KBPS,
             // The AI link's files carry no 「曲の情報」.
-            info: crate::exporting::info::SongInfo::default(),
+            info: meloet_export::info::SongInfo::default(),
         };
         Ok((job, target))
     }

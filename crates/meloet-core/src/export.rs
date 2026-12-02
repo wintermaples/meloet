@@ -18,15 +18,15 @@ mod kit_tests;
 mod master_tests;
 #[cfg(test)]
 mod mp3_gate_tests;
-pub mod outfolder;
 pub(crate) mod pack;
 pub(crate) mod render;
 #[cfg(test)]
 mod routing_tests;
-pub mod sink;
-pub mod tags;
+#[cfg(test)]
+mod sink_tests;
+#[cfg(test)]
+mod tags_tests;
 pub(crate) mod told;
-pub(crate) mod wave;
 
 #[cfg(target_os = "linux")]
 mod linux;

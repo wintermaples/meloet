@@ -32,6 +32,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use meloet_engine::{FrameClock, InputBlock, InputMeters, InputRingReader, TransportClock};
+use meloet_export::wav::wav_head;
 use meloet_model::{
     Doc, Edit, EditError, NewAudioTake, RecordingAdded, TempoMap, VocalRecording,
     add_punch_vocal_recordings, add_vocal_recordings,
@@ -39,7 +40,6 @@ use meloet_model::{
 use meloet_protocol::RecordFormat;
 use serde::{Deserialize, Serialize};
 
-use crate::audiofiles::wav::wav_head;
 use crate::peaks::{PeakBuilder, SharedPeaks};
 
 /// Under the state directory: the note about the recording going on.

@@ -1,5 +1,5 @@
 use super::*;
-use crate::settings::temp_dir;
+use crate::test_help::temp_dir;
 
 fn bytes(path: &str, text: &str) -> FolderFile {
     FolderFile::Bytes {

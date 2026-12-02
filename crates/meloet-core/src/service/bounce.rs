@@ -1,10 +1,10 @@
 //! 「音のクリップにする」 on the core thread: the job is a job of the export
 //! whose file goes into the work place under a name of its own.
 
+use meloet_export::info::SongInfo;
 use meloet_protocol::{ExportFailure, ExportFormat, ExportLoudness};
 
 use super::{Input, Worker};
-use crate::exporting::info::SongInfo;
 use crate::exporting::{ExportAsk, ExportNews, ExportTarget};
 use crate::state::BounceAsk;
 

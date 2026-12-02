@@ -1,5 +1,5 @@
 //! 「曲の情報」 of an export as the rules keep it: the title, the artist and the picture
-//! chosen. [`crate::export::tags`] reads the picture and writes them into the files.
+//! chosen. [`crate::tags`] reads the picture and writes them into the files.
 
 use std::sync::Arc;
 

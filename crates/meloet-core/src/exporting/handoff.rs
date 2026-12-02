@@ -5,6 +5,7 @@
 //! the language of the screen, as the song's own first names are (`meloet_model::names`).
 //! Every position counts from the head of the song: bar 1 is 0 seconds, as in the audio.
 
+use meloet_export::folder::FolderFile;
 use meloet_model::effects::EffectKind;
 use meloet_model::{
     Doc, InstrumentRef, Language, TICKS_PER_QUARTER, TempoMap, Track, TrackId, sections,
@@ -12,7 +13,6 @@ use meloet_model::{
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportTail, RecordFormat};
 use meloet_smf::smf;
 
-use super::folder::FolderFile;
 use super::free_name;
 
 /// The colors of the tracks as the dark theme draws them (spec 1, `color.track.1` to `5`).

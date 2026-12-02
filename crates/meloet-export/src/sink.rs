@@ -46,7 +46,7 @@ pub trait AudioSink: Send {
 }
 
 /// Starts the file at `path`, over whatever is there: a wav as the recorder writes it
-/// (`crate::vocalrec`), a flac made with `flacenc`, or an mp3 made with `rusty_mp3`.
+/// (`vocalrec` of `meloet-core`), a flac made with `flacenc`, or an mp3 made with `rusty_mp3`.
 pub fn create(path: &Path, spec: SinkSpec) -> io::Result<Box<dyn AudioSink>> {
     if !(1..=2).contains(&spec.channels) || spec.sample_rate == 0 {
         return Err(invalid("an export has one or two channels and a rate"));
@@ -116,7 +116,7 @@ const WAV_HEAD: u64 = 44;
 const UNKNOWN: u32 = u32::MAX;
 
 fn wav_head(spec: SinkSpec, data: u32) -> [u8; 44] {
-    crate::audiofiles::wav::wav_head(spec.sample_rate, spec.channels.into(), spec.bits, data)
+    crate::wav::wav_head(spec.sample_rate, spec.channels.into(), spec.bits, data)
 }
 
 struct WavSink {

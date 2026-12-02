@@ -15,6 +15,7 @@ dev-hooks = ["meloet-midi/dev-hooks", "meloet-engine/dev-hooks", "meloet-songfil
 meloet-analysis = { workspace = true }
 meloet-devices = { workspace = true }
 meloet-engine = { workspace = true }
+meloet-export = { workspace = true }
 meloet-midi = { workspace = true }
 meloet-model = { workspace = true }
 meloet-os = { workspace = true }
@@ -35,16 +36,8 @@ ureq = { workspace = true }
 # without it the probe looks for the first frame in at most 1 MB.
 symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "wav", "pcm", "mp3", "ogg", "vorbis", "id3v2"] }
 rubato = { version = "=5.1.0", default-features = false, features = ["fft_resampler"] }
-# The flac files of an export. Without its threads: the export has a thread of its own.
-flacenc = { version = "=0.5.1", default-features = false }
 # The loudness and the true peak of a reference (ITU-R BS.1770), on its own thread.
 ebur128 = { version = "=0.1.11", default-features = false }
-# The mp3 files of an export (pure Rust, no dependencies). It reads tuning knobs from the
-# environment: `MP3_ENCODER_ENV` in src/export/sink.rs lists them for this version.
-rusty_mp3 = { version = "=1.2.2", default-features = false }
-# 「曲の情報」 of an export: ID3v2 in mp3, Vorbis comments in flac, RIFF INFO in wav. With its
-# default feature (flate2): 0.25.5 does not build without it.
-lofty = { version = "=0.25.5" }
 
 [dev-dependencies]
 # The tests reach the hooks above (MELOET_INPUT_SINK_MONITOR, the measurements).
@@ -53,10 +46,14 @@ meloet-core = { path = ".", features = ["dev-hooks"] }
 meloet-engine = { workspace = true, features = ["rt-check"] }
 # The song the MIDI export's tests build on (`meloet_smf::test_help`).
 meloet-smf = { workspace = true, features = ["test-help"] }
+# The picture the export's tests put in the files (`meloet_export::test_help`).
+meloet-export = { workspace = true, features = ["test-help"] }
 # Songs the tests build on, from the song file's own tests (`meloet_songfile::test_help`).
 meloet-songfile = { workspace = true, features = ["test-help"] }
 # The small sound pack the tests build on (`meloet_sounds::test_help`).
 meloet-sounds = { workspace = true, features = ["test-help"] }
+# The export's tests read 「曲の情報」 back from the files.
+lofty = { version = "=0.25.5" }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # The tests look at the plugin windows as a person's desktop has them.

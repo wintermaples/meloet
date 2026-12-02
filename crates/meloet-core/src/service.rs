@@ -1009,13 +1009,13 @@ impl Core {
             .spawn({
                 let (tell, path) = (tell.clone(), path.clone());
                 move || {
-                    let read = crate::export::tags::read_picture(&path);
+                    let read = meloet_export::tags::read_picture(&path);
                     tell(Some((path, read)));
                 }
             });
         if let Err(e) = read {
             eprintln!("meloet: cannot start reading the picture: {e}");
-            let unread = Err(crate::exporting::info::PictureProblem::Unreadable);
+            let unread = Err(meloet_export::info::PictureProblem::Unreadable);
             tell(Some((path, unread)));
         }
     }

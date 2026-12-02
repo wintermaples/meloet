@@ -282,7 +282,9 @@ pub struct ProcessInfo {
     /// Blocks of the engine in which a plugin of this process gave no answer in time (each
     /// such block is a gap in that plugin's sound), added up over its plugins.
     pub unanswered: u64,
-    /// How long the audio thread waited for the answers of these plugins in all.
+    /// How long the engine's threads slept waiting for the answers of these plugins in all,
+    /// added up over the threads: with render workers several wait at once, so this can be
+    /// more than the time that went by.
     pub waited_ns: u64,
     /// The largest delay, in frames, a plugin of this process says it has.
     pub latency: u32,

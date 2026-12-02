@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::*};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-use meloet_engine::crew::{Crew, CrewPriority, Ran};
+use meloet_engine::crew::{Asleep, Crew, CrewPriority, Ran};
 use meloet_plugin::ipc::futex::monotonic_ns;
 
 struct Scratch {
@@ -274,6 +274,126 @@ fn a_late_job_on_a_worker_is_waited_for() {
     assert!(began.elapsed() >= Duration::from_millis(20));
     assert!(ran.waited_ns >= 15_000_000, "{ran:?}");
     assert_eq!(crew.totals().waited_ns, ran.waited_ns);
+}
+
+/// The time several threads sleep at once is counted once, a reader in the middle of a sleep
+/// sees it up to its own moment, and the 56 bits of the clock may wrap.
+#[test]
+fn sleeps_that_overlap_are_counted_once() {
+    for base in [1_000u64, (1 << 56) - 150, u64::MAX - 150] {
+        let at = |ns: u64| base.wrapping_add(ns);
+        let asleep = Asleep::default();
+        let zero = asleep.so_far(at(0));
+        let slept = |ns: u64| Asleep::between(zero, asleep.so_far(at(ns)));
+        assert_eq!(slept(50), 0);
+        // One thread 100..200.
+        asleep.begin(at(100));
+        assert_eq!(slept(130), 30);
+        asleep.end(at(200));
+        assert_eq!((slept(200), slept(250)), (100, 100));
+        // Three threads: 300..400, 350..500, 380..390; then one more 600..610.
+        asleep.begin(at(300));
+        asleep.begin(at(350));
+        asleep.begin(at(380));
+        asleep.end(at(390));
+        asleep.end(at(400));
+        assert_eq!(slept(450), 250);
+        asleep.end(at(500));
+        assert_eq!(slept(550), 300);
+        asleep.begin(at(600));
+        asleep.end(at(610));
+        assert_eq!(slept(700), 310);
+        // A window in the middle.
+        let from = asleep.so_far(at(700));
+        asleep.begin(at(720));
+        assert_eq!(Asleep::between(from, asleep.so_far(at(725))), 5);
+        // A reader whose clock was read before the sleeper's sees nothing, not 2^56.
+        assert_eq!(
+            Asleep::between(asleep.so_far(at(725)), asleep.so_far(at(719))),
+            0
+        );
+        asleep.end(at(730));
+        // An end without a begin changes nothing.
+        asleep.end(at(900));
+        assert_eq!(slept(1_000), 320);
+    }
+}
+
+#[test]
+fn sleeps_counted_from_many_threads_add_up_to_the_time_somebody_slept() {
+    let asleep = Asleep::default();
+    let zero = asleep.so_far(monotonic_ns());
+    let began = monotonic_ns();
+    std::thread::scope(|scope| {
+        for thread in 0..8u64 {
+            let asleep = &asleep;
+            scope.spawn(move || {
+                let mut rng = Rng(0x9e37_79b9 + thread);
+                for _ in 0..20_000 {
+                    asleep.begin(monotonic_ns());
+                    spin_ns(rng.next() % 2_000);
+                    asleep.end(monotonic_ns());
+                    spin_ns(rng.next() % 2_000);
+                }
+            });
+        }
+    });
+    let ended = monotonic_ns();
+    let slept = Asleep::between(zero, asleep.so_far(ended));
+    // Nobody sleeps now: the count is back at 0 and the time stands still.
+    assert_eq!(
+        Asleep::between(zero, asleep.so_far(ended + 1_000_000)),
+        slept
+    );
+    assert!(slept > 0 && slept <= ended - began, "{slept}");
+}
+
+/// A worker that sleeps for something outside (it says so) does not count as time the caller
+/// was kept waiting; one that is only slow does.
+#[test]
+fn a_wait_for_a_worker_that_sleeps_for_something_outside_is_excused() {
+    for says in [true, false] {
+        let mut crew = Crew::new(3, CrewPriority::Normal, Scratch::new);
+        let asleep = std::sync::Arc::new(Asleep::default());
+        crew.excuse(asleep.clone());
+        let late_began = AtomicBool::new(false);
+        let mut own = Scratch::new();
+        let ran = crew.run(
+            &[0, 1, 2, 3],
+            &[],
+            3,
+            &mut own,
+            monotonic_ns() + 1_000_000,
+            &|_, _| {
+                if on_worker() {
+                    if !late_began.swap(true, SeqCst) {
+                        if says {
+                            asleep.begin(monotonic_ns());
+                        }
+                        std::thread::sleep(Duration::from_millis(40));
+                        if says {
+                            asleep.end(monotonic_ns());
+                        }
+                    }
+                } else {
+                    let until = Instant::now() + Duration::from_secs(2);
+                    while !late_began.load(SeqCst) && Instant::now() < until {
+                        std::hint::spin_loop();
+                    }
+                    // The sleep has begun before this thread starts to wait.
+                    spin_ns(5_000_000);
+                }
+            },
+        );
+        assert!(ran.waited_ns >= 25_000_000, "{ran:?}");
+        assert!(ran.excused_ns <= ran.waited_ns, "{ran:?}");
+        if says {
+            let kept = ran.waited_ns - ran.excused_ns;
+            assert!(kept < 10_000_000, "{ran:?}");
+        } else {
+            assert_eq!(ran.excused_ns, 0);
+        }
+    }
 }
 
 #[test]

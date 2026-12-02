@@ -38,8 +38,10 @@ fn write_whole(dir: &Path, name: &str, text: &str) -> std::io::Result<()> {
 }
 
 /// Writes what the engine saw of each plugin process to `plugins.json`: the blocks that got no
-/// answer in time, the time waited for answers, the delay the plugins say they have. A process
-/// that has ended keeps the numbers it had when last looked at.
+/// answer in time, the time waited for answers (`waitedMs`: added up over the engine's
+/// threads, which with render workers wait for several plugins at once, so it can be more
+/// than the time that went by), the delay the plugins say they have. A process that has ended
+/// keeps the numbers it had when last looked at.
 pub(crate) struct PluginLog {
     dir: PathBuf,
     seen: BTreeMap<u32, ProcessInfo>,

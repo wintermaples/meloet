@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed, Ordering::SeqC
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{Bell, FromPlugin, Mapping, PluginEnd, ToPlugin, block_flags};
 
 use crate::formats::outputs::Outputs;
@@ -41,6 +41,12 @@ const TOUCHED: usize = 32;
 /// meloet's own audio thread 88 where the limits allow and the same 20 through rtkit, so this
 /// thread never stands above the one it works for.
 const PRIORITY: u32 = 20;
+/// Without the reset-on-fork mark and without the SIGXCPU guard.
+const ASK: meloet_os::rt::Ask = meloet_os::rt::Ask {
+    priority: PRIORITY,
+    reset_on_fork: false,
+    guard: false,
+};
 /// Values of meloet's points that wait for the main thread, for one watched plugin. It
 /// takes them 30 times a second; when the ring is full the newest are dropped.
 const MOVED: usize = 512;
@@ -492,71 +498,12 @@ impl Handle {
 
 /// `sched_setscheduler` for this thread, where the PC's limits allow a real-time priority.
 fn realtime_by_limit() -> Result<u32, String> {
-    let mut limit = libc::rlimit {
-        rlim_cur: 0,
-        rlim_max: 0,
-    };
-    // SAFETY: plain calls; `limit` is written by the first before it is read, and 0 is the
-    // calling thread.
-    unsafe {
-        if libc::getrlimit(libc::RLIMIT_RTPRIO, &mut limit) != 0 || limit.rlim_cur < 1 {
-            return Err("RLIMIT_RTPRIO is 0".into());
-        }
-        let priority = u64::from(PRIORITY).min(limit.rlim_cur) as u32;
-        let param = libc::sched_param {
-            sched_priority: priority as i32,
-        };
-        if libc::sched_setscheduler(0, libc::SCHED_FIFO, &param) != 0 {
-            return Err(format!(
-                "sched_setscheduler: {}",
-                std::io::Error::last_os_error()
-            ));
-        }
-        Ok(priority)
-    }
+    meloet_os::rt::by_limit(meloet_os::rt::thread_id(), ASK).map_err(|e| e.to_string())
 }
 
 /// Asks rtkit, on the system bus, to make this thread real-time.
 fn realtime_by_rtkit() -> Result<u32, String> {
-    use dbus::blocking::Connection;
-    use dbus::blocking::stdintf::org_freedesktop_dbus::Properties;
-
-    const RTKIT: &str = "org.freedesktop.RealtimeKit1";
-    let error = |e: dbus::Error| format!("rtkit: {e}");
-    let bus = Connection::new_system().map_err(error)?;
-    let rtkit = bus.with_proxy(
-        RTKIT,
-        "/org/freedesktop/RealtimeKit1",
-        Duration::from_secs(2),
-    );
-    let most: i32 = rtkit.get(RTKIT, "MaxRealtimePriority").map_err(error)?;
-    let run_us: i64 = rtkit.get(RTKIT, "RTTimeUSecMax").map_err(error)?;
-    let priority = PRIORITY.min(most.max(1) as u32);
-    // rtkit refuses a process that may run without end: it wants a limit on how long a
-    // real-time thread runs without sleeping, no longer than its own.
-    // SAFETY: plain calls; `limit` is written by the first before it is read.
-    unsafe {
-        let mut limit = libc::rlimit {
-            rlim_cur: 0,
-            rlim_max: 0,
-        };
-        libc::getrlimit(libc::RLIMIT_RTTIME, &mut limit);
-        let most = run_us.max(0) as libc::rlim_t;
-        limit.rlim_cur = limit.rlim_cur.min(most);
-        limit.rlim_max = limit.rlim_max.min(most);
-        if libc::setrlimit(libc::RLIMIT_RTTIME, &limit) != 0 {
-            return Err(format!(
-                "RLIMIT_RTTIME: {}",
-                std::io::Error::last_os_error()
-            ));
-        }
-    }
-    // SAFETY: a plain call.
-    let thread = unsafe { libc::gettid() } as u64;
-    rtkit
-        .method_call::<(), _, _, _>(RTKIT, "MakeThreadRealtime", (thread, priority))
-        .map_err(error)?;
-    Ok(priority)
+    meloet_os::rt::by_rtkit(meloet_os::rt::thread_id(), ASK).map_err(|e| e.to_string())
 }
 
 /// Asks for a real-time priority for this thread, before its loop starts (this may wait for
@@ -624,7 +571,7 @@ mod tests {
 
     use std::path::Path;
 
-    use meloet_plugin::ipc::futex::monotonic_ns;
+    use meloet_os::clock::monotonic_ns;
     use meloet_plugin::ipc::{EngineEnd, Geometry};
     use meloet_plugin::wire::{OutputSetting, OutputSettings};
     use meloet_plugin::{PluginKey, PluginRole};

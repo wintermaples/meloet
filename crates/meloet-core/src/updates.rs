@@ -2,8 +2,8 @@
 //! read of the newest release. Only the `User-Agent` goes out; a failure says nothing. Runs on
 //! a thread of its own, never on the core thread.
 
-use std::fs::{self, File};
-use std::io::{self, Write};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -227,13 +227,7 @@ fn read(options: &Options) -> Option<String> {
 }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let temporary = path.with_extension("tmp");
-    let mut file = File::create(&temporary)?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
-    drop(file);
-    fs::rename(&temporary, path)?;
-    path.parent().map_or(Ok(()), crate::songfile::sync_dir)
+    meloet_os::fs::write_whole_via(path, &path.with_extension("tmp"), bytes)
 }
 
 #[cfg(test)]

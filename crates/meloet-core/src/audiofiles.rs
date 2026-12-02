@@ -29,6 +29,7 @@ use std::sync::atomic::{
 };
 use std::time::{Duration, Instant, SystemTime};
 
+use meloet_os::fs::sync_dir;
 use meloet_protocol::AUDIO_EXTENSIONS;
 use sha2::{Digest, Sha256};
 
@@ -601,17 +602,6 @@ fn move_file(from: &Path, to: &Path, copy: bool, each: &mut dyn FnMut(usize)) ->
         sync_dir(dir)?;
     }
     fs::remove_file(from)
-}
-
-/// The renames in `dir` reach the disk. Windows has no way to open a folder for this.
-#[cfg(unix)]
-fn sync_dir(dir: &Path) -> io::Result<()> {
-    File::open(dir)?.sync_all()
-}
-
-#[cfg(not(unix))]
-fn sync_dir(_: &Path) -> io::Result<()> {
-    Ok(())
 }
 
 /// Whether a file held over the window may be audio that reads, going by its name alone

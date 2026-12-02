@@ -9,7 +9,6 @@
 //! threads that render the tracks) and the sound pack's fetch. A field this meloet does not know (one a newer meloet wrote) is not
 //! read; a part the file does not have leaves that part as it is.
 
-use std::io::Write;
 use std::path::Path;
 
 use serde_json::{Map, Value};
@@ -163,27 +162,9 @@ pub fn read(path: &Path) -> Option<SettingsFile> {
     from_text(&std::fs::read_to_string(path).ok()?)
 }
 
-/// As the settings are written: a whole temporary file next to it, synced, renamed over
-/// what is there, and the folder synced.
+/// As the settings are written: whole ([`meloet_os::fs::write_whole`]).
 pub fn write(path: &Path, text: &str) -> std::io::Result<()> {
-    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-        return Err(std::io::Error::other("not a file's place"));
-    };
-    let mut temporary = name.to_owned();
-    temporary.push(".tmp");
-    let temporary = dir.join(temporary);
-    let written = (|| {
-        let mut file = std::fs::File::create(&temporary)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&temporary, path)
-    })();
-    if written.is_err() {
-        let _ = std::fs::remove_file(&temporary);
-    }
-    written?;
-    crate::songfile::sync_dir(dir)
+    meloet_os::fs::write_whole(path, text.as_bytes())
 }
 
 #[cfg(test)]

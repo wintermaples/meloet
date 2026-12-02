@@ -1,0 +1,78 @@
+//! A real-time priority for a thread, and the guard of the time limit that comes with it.
+//!
+//! On Linux a thread gets one with `sched_setscheduler` where `RLIMIT_RTPRIO` allows it
+//! ([`by_limit`]), or from rtkit over the system bus ([`by_rtkit`]). Both may wait (for the
+//! bus): ask before a thread's loop starts, or from a helper thread. rtkit wants a limit on how
+//! long a real-time thread runs without sleeping (`RLIMIT_RTTIME`); past the hard limit the
+//! kernel ends the process. With [`Ask::guard`] the soft limit is half the hard one, and a
+//! SIGXCPU handler drops the seated threads ([`seat`]) to a normal priority when one of them
+//! runs past it, instead of SIGXCPU's default action, which ends the process.
+
+use std::io;
+
+/// A thread of this process as the OS names it (on Linux the id `gettid` gives). 0 is no
+/// thread.
+pub type Tid = i32;
+
+/// How a priority is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ask {
+    /// The priority wanted; less when the limit or rtkit allow less.
+    pub priority: u32,
+    /// With [`by_limit`]: the thread's children start at a normal priority
+    /// (`SCHED_RESET_ON_FORK`). rtkit always sets it.
+    pub reset_on_fork: bool,
+    /// With [`by_rtkit`]: the SIGXCPU guard is put in place ([`guard_rttime`]), and the soft
+    /// `RLIMIT_RTTIME` is half the hard one when it is.
+    pub guard: bool,
+}
+
+/// The calling thread. Does not take memory.
+#[inline]
+pub fn thread_id() -> Tid {
+    crate::imp::rt::thread_id()
+}
+
+/// `SCHED_FIFO` at the priority asked for, as far as `RLIMIT_RTPRIO` allows; the priority
+/// it got.
+pub fn by_limit(thread: Tid, ask: Ask) -> io::Result<u32> {
+    crate::imp::rt::by_limit(thread, ask)
+}
+
+/// Asks rtkit to make `thread` (of this process) real-time; the priority it got. Lowers
+/// `RLIMIT_RTTIME` of the whole process first, as rtkit wants.
+pub fn by_rtkit(thread: Tid, ask: Ask) -> io::Result<u32> {
+    crate::imp::rt::by_rtkit(thread, ask)
+}
+
+/// Puts the SIGXCPU handler in place, once; false when the process already does something
+/// else with SIGXCPU (then the soft limit stays at the hard one), or the OS has no such
+/// thing.
+pub fn guard_rttime() -> bool {
+    crate::imp::rt::guard_rttime()
+}
+
+/// Gives `thread` a seat: the SIGXCPU handler drops it to a normal priority. False when every
+/// seat is taken.
+pub fn seat(thread: Tid) -> bool {
+    crate::imp::rt::seat(thread)
+}
+
+/// Gives back the seat of `thread`, if it has one. A thread calls this for itself before it
+/// ends, so the handler sees an id the kernel may give to another thread only when the
+/// thread ends between the handler's read of the seat and its call.
+pub fn unseat(thread: Tid) {
+    crate::imp::rt::unseat(thread)
+}
+
+/// Whether `thread` has a seat.
+pub fn is_seated(thread: Tid) -> bool {
+    crate::imp::rt::is_seated(thread)
+}
+
+/// How often the SIGXCPU handler dropped the seated threads, in this process. An atomic
+/// read: fine on the audio thread.
+#[inline]
+pub fn drops() -> u64 {
+    crate::imp::rt::drops()
+}

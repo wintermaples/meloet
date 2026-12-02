@@ -41,7 +41,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering::*};
 use std::time::{Duration, Instant};
 
-use meloet_plugin::ipc::futex::{self, Wait, monotonic_ns};
+use meloet_os::clock::monotonic_ns;
+use meloet_os::futex::{self, Wait};
 
 use crate::priority::{self, Raise};
 use crate::rt;
@@ -617,8 +618,7 @@ fn lift<S>(shared: &Shared<S>, started: usize, raise: Raise) {
 /// A worker thread: says its id, waits to be told whether it may work, works.
 fn work<S>(shared: Arc<Shared<S>>, worker: usize, mut scratch: S) {
     let seat = &shared.seats[worker];
-    // SAFETY: a plain call.
-    let id = unsafe { libc::gettid() };
+    let id = meloet_os::rt::thread_id();
     seat.id.store(id, SeqCst);
     let fate = loop {
         let fate = seat.fate.load(SeqCst);

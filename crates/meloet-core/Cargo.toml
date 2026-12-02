@@ -12,11 +12,11 @@ publish.workspace = true
 dev-hooks = ["meloet-midi/dev-hooks", "meloet-engine/dev-hooks"]
 
 [dependencies]
-dirs = { workspace = true }
 meloet-devices = { workspace = true }
 meloet-engine = { workspace = true }
 meloet-midi = { workspace = true }
 meloet-model = { workspace = true }
+meloet-os = { workspace = true }
 meloet-plugin = { workspace = true }
 meloet-protocol = { workspace = true }
 meloet-sound = { workspace = true }
@@ -24,8 +24,6 @@ meloet-stretch = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
-# The free room of the disk before a fetch (statvfs).
-rustix = { version = "1.1.6", default-features = false, features = ["std", "fs"] }
 # The sound pack is fetched over HTTPS on a thread of its own (docs/architecture.md 23-2).
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls", "platform-verifier"] }
 # Audio files brought into a song: decoded here, and brought to the rate the audio runs at.

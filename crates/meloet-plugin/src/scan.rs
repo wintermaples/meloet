@@ -6,8 +6,6 @@
 //! reason, and is skipped until the person asks for it again or the stamp changes; the other
 //! plugins of the bundle go on the shelf.
 
-use std::ffi::OsString;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -249,7 +247,7 @@ impl ScanCache {
         }
     }
 
-    /// Writes a temporary file next to the real one and renames it over it.
+    /// Writes the file whole ([`meloet_os::fs::write_whole`]).
     pub fn save(&self, dir: &Path) -> std::io::Result<()> {
         let disk = OnDisk {
             version: SCAN_CACHE_VERSION,
@@ -257,50 +255,16 @@ impl ScanCache {
         };
         let text = serde_json::to_string(&disk).map_err(std::io::Error::other)?;
         std::fs::create_dir_all(dir)?;
-        let tmp = dir.join(format!("{SCAN_FILE}.tmp"));
-        let mut file = std::fs::File::create(&tmp)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        std::fs::rename(tmp, dir.join(SCAN_FILE))
+        meloet_os::fs::write_whole(&dir.join(SCAN_FILE), text.as_bytes())
     }
 }
 
-/// Where the scan file lives: `$XDG_CACHE_HOME/meloet/plugins`, else
-/// `$HOME/.cache/meloet/plugins`.
-pub fn cache_dir(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    set("XDG_CACHE_HOME")
-        .map(|dir| dir.join("meloet"))
-        .or_else(|| set("HOME").map(|dir| dir.join(".cache").join("meloet")))
-        .map(|dir| dir.join("plugins"))
+/// Where the scan file lives: `plugins` in meloet's cache folder.
+pub fn cache_dir() -> Option<PathBuf> {
+    Some(meloet_os::dirs::cache_dir()?.join("plugins"))
 }
 
-/// The places plugins usually are on Linux, in the order the settings list them: LV2 (and
-/// what `LV2_PATH` names), then VST3. CLAP's places are not here (20-9). They cannot be
-/// removed; the places a person adds are kept in the settings.
-pub fn default_places(var: impl Fn(&str) -> Option<OsString>) -> Vec<PathBuf> {
-    let home = var("HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
-    let mut places: Vec<PathBuf> = Vec::new();
-    let mut add = |place: PathBuf| {
-        if place.is_absolute() && !places.contains(&place) {
-            places.push(place);
-        }
-    };
-    if let Some(home) = &home {
-        add(home.join(".lv2"));
-    }
-    add(PathBuf::from("/usr/lib/lv2"));
-    add(PathBuf::from("/usr/local/lib/lv2"));
-    if let Some(paths) = var("LV2_PATH") {
-        std::env::split_paths(&paths).for_each(&mut add);
-    }
-    if let Some(home) = &home {
-        add(home.join(".vst3"));
-    }
-    add(PathBuf::from("/usr/lib/vst3"));
-    add(PathBuf::from("/usr/local/lib/vst3"));
-    places
-}
+pub use crate::os::places::default_places;
 
 /// The format of a bundle, by the ending of its name.
 pub fn bundle_format(path: &Path) -> Option<PluginFormat> {
@@ -619,61 +583,6 @@ mod tests {
         std::fs::remove_dir_all(&target).unwrap();
         assert!(BundleStamp::read(&link).is_err());
         std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
-        move |name| {
-            pairs
-                .iter()
-                .find(|(n, _)| *n == name)
-                .map(|(_, v)| OsString::from(v))
-        }
-    }
-
-    #[test]
-    fn default_places_are_lv2_then_vst3() {
-        let places = default_places(env(&[("HOME", "/home/me")]));
-        let expected = [
-            "/home/me/.lv2",
-            "/usr/lib/lv2",
-            "/usr/local/lib/lv2",
-            "/home/me/.vst3",
-            "/usr/lib/vst3",
-            "/usr/local/lib/vst3",
-        ];
-        assert_eq!(places, expected.map(PathBuf::from));
-    }
-
-    #[test]
-    fn lv2_path_adds_its_places_once() {
-        let vars = [
-            ("HOME", "/home/me"),
-            ("LV2_PATH", "/opt/lv2:/usr/lib/lv2::relative:/srv/lv2"),
-        ];
-        let places = default_places(env(&vars));
-        let expected = [
-            "/home/me/.lv2",
-            "/usr/lib/lv2",
-            "/usr/local/lib/lv2",
-            "/opt/lv2",
-            "/srv/lv2",
-            "/home/me/.vst3",
-            "/usr/lib/vst3",
-            "/usr/local/lib/vst3",
-        ];
-        assert_eq!(places, expected.map(PathBuf::from));
-        assert!(places.iter().all(|p| !p.to_string_lossy().contains("clap")));
-    }
-
-    #[test]
-    fn cache_dir_follows_xdg() {
-        assert_eq!(
-            cache_dir(env(&[("HOME", "/home/me")])),
-            Some("/home/me/.cache/meloet/plugins".into())
-        );
-        let vars = [("HOME", "/home/me"), ("XDG_CACHE_HOME", "/tmp/c")];
-        assert_eq!(cache_dir(env(&vars)), Some("/tmp/c/meloet/plugins".into()));
-        assert_eq!(cache_dir(env(&[])), None);
     }
 
     #[test]

@@ -21,7 +21,7 @@ use meloet_engine::{
     InstrumentEvent, MixStrip, PluginEffect, PluginInstrument, PluginSlot, PluginWatch, Sequence,
     SequenceEvent,
 };
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{Bell, EngineEnd, Geometry, Mapping, PluginEnd};
 
 const RATE: u32 = 48_000;

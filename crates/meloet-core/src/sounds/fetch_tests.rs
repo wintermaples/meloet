@@ -847,28 +847,13 @@ fn a_kept_catalog_outside_the_rules_is_not_used() {
 }
 
 #[test]
-fn the_place_follows_the_base_directory_rules() {
-    let var = |pairs: &'static [(&'static str, &'static str)]| {
-        move |name: &str| {
-            (pairs.iter())
-                .find(|(k, _)| *k == name)
-                .map(|(_, v)| std::ffi::OsString::from(v))
-        }
-    };
-    assert_eq!(
-        data_root(var(&[("XDG_DATA_HOME", "/d"), ("HOME", "/h")])),
-        Some(PathBuf::from("/d/meloet/sounds"))
-    );
-    assert_eq!(
-        data_root(var(&[("XDG_DATA_HOME", "rel"), ("HOME", "/h")])),
-        Some(PathBuf::from("/h/.local/share/meloet/sounds")),
-        "a relative one is ignored"
-    );
-    assert_eq!(
-        data_root(var(&[("XDG_DATA_HOME", ""), ("HOME", "/h")])),
-        Some(PathBuf::from("/h/.local/share/meloet/sounds"))
-    );
-    assert_eq!(data_root(var(&[])), None);
+fn the_place_is_in_meloets_data_folder() {
+    if let Some(root) = data_root() {
+        assert!(
+            root.is_absolute() && root.ends_with("meloet/sounds"),
+            "{root:?}"
+        );
+    }
     assert_eq!(
         shown(
             Path::new("/h/.local/share/meloet/sounds"),

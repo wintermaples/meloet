@@ -10,14 +10,15 @@
 //! `path` is the song's file, `null` for a song never saved. The song comes last, so that the
 //! head still reads when the song does not (a newer meloet, a broken rule).
 
-use std::fs::{self, File};
-use std::io::{self, Write};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::JoinHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use meloet_model::Song;
+use meloet_os::fs::sync_dir;
 use meloet_protocol::RecoveryCause;
 use serde::{Deserialize, Serialize};
 
@@ -30,15 +31,13 @@ pub const VERSION: u32 = 3;
 pub const OLDEST_VERSION: u32 = 2;
 pub const FILE_NAME: &str = "recovery.json";
 
-/// `$MELOET_STATE_DIR`, `$XDG_STATE_HOME/meloet`, or `~/.local/state/meloet`.
+/// `$MELOET_STATE_DIR`, else meloet's state folder ([`meloet_os::dirs::state_dir`]).
 pub fn dir() -> Option<PathBuf> {
     #[cfg(feature = "dev-hooks")]
     if let Some(dir) = std::env::var_os("MELOET_STATE_DIR").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(dir));
     }
-    dirs::state_dir()
-        .or_else(|| dirs::home_dir().map(|h| h.join(".local/state")))
-        .map(|d| d.join("meloet"))
+    meloet_os::dirs::state_dir()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -227,17 +226,7 @@ pub fn now_ms() -> u64 {
 pub fn write(dir: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     let fresh = dir.join(format!(".{FILE_NAME}.new"));
-    let result = (|| {
-        let mut file = File::create(&fresh)?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        fs::rename(&fresh, dir.join(FILE_NAME))?;
-        sync_dir(dir)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&fresh);
-    }
-    result
+    meloet_os::fs::write_whole_via(&dir.join(FILE_NAME), &fresh, bytes)
 }
 
 pub fn remove(dir: &Path) -> io::Result<()> {
@@ -245,16 +234,6 @@ pub fn remove(dir: &Path) -> io::Result<()> {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
         _ => sync_dir(dir).or(Ok(())),
     }
-}
-
-#[cfg(unix)]
-fn sync_dir(dir: &Path) -> io::Result<()> {
-    File::open(dir)?.sync_all()
-}
-
-#[cfg(not(unix))]
-fn sync_dir(_: &Path) -> io::Result<()> {
-    Ok(())
 }
 
 enum Job {

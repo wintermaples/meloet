@@ -92,7 +92,7 @@ impl PackOptions {
             return None;
         }
         let options = PackOptions {
-            root: fetch::data_root(|name| std::env::var_os(name))?,
+            root: fetch::data_root()?,
             built_in: catalog::BUILT_IN.to_owned(),
             trust: catalog::Trust::default(),
             online: catalog::ONLINE.to_owned(),

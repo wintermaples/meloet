@@ -11,7 +11,7 @@ use std::process::{Child, ExitStatus};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use meloet_plugin::ipc::futex::monotonic_ns;
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, Geometry, Mapping, ToPlugin};
 use meloet_plugin::wire::{
     FromHost, LoadedPlugin, Notice, OutputSettings, Reply, Request, ToHost, WIRE_VERSION,

@@ -85,7 +85,7 @@ fn remove_left(root: &Path) {
         let Some(pid) = pid.and_then(|p| p.parse::<u32>().ok()) else {
             continue;
         };
-        if pid != std::process::id() && !Path::new(&format!("/proc/{pid}")).exists() {
+        if pid != std::process::id() && meloet_os::process::is_gone(pid) {
             let _ = std::fs::remove_dir_all(entry.path());
         }
     }

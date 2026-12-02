@@ -14,6 +14,7 @@ Each crate keeps out what does not belong to it: the model has no I/O or threads
 
 | Crate | Job | What it must not hold |
 |---|---|---|
+| `crates/meloet-os` | What the other crates ask of the operating system and share: the one clock, futex sleeps, whole-file writes and folder syncs, free room, private folders, meloet's folders, whether a process is gone, real-time priority. Depends on no other meloet crate | State, sound, what only one crate needs |
 | `crates/meloet-model` | Song, tracks, instrument choice. Pure data and operations | I/O, threads |
 | `crates/meloet-protocol` | The contract between Rust and the screen (types, version, the byte layout of the telemetry). The TS types are made from here | Tauri |
 | `crates/meloet-engine` | The sound flow, the instrument interface, meters, the cpal output. The audio thread takes no memory and no locks | The screen, plugin formats, locks (Mutex) |
@@ -22,6 +23,8 @@ Each crate keeps out what does not belong to it: the model has no I/O or threads
 | `crates/meloet-core` | Owner of the state. Takes intent commands, changes the state, sends changes with a `rev`. Band rules, status line notices, saved settings | Tauri, how the screen looks |
 | `crates/meloet-app` | The Tauri shell. Only passes commands and Channels | Owning state |
 | `ui/` | The screen (Svelte 5 + TS). Only `ui/src/bridge/` knows Tauri | Calling the Tauri API directly |
+
+Code that calls an operating system API lives in a `linux/` folder of its module (`crates/<crate>/src/linux/…`), built only on Linux, with a `windows/` folder beside it that has the same functions and answers "not supported" (`std::io::ErrorKind::Unsupported`, `None`, or a harmless value its docs name) where Windows is not written yet. What several crates need lives once, in `meloet-os`, split the same way; its modules (`clock`, `futex`, `fs`, `dirs`, `process`, `rt`) are the same on every OS and choose the folder of the OS being built. Nothing outside those folders calls an OS API directly. `meloet-os` does not build on other OSes.
 
 Crates added later: `meloet-sound` (samplers, SF2, built-in effects and synths; 19-6), `meloet-plugin` (keys, shared memory and the wire to plugin hosts) and `meloet-plughost` (the plugin host process, with VST3 and LV2 in `formats/`; chapter 20), `meloet-stretch` (time stretch and pitch; 22-8, 22-19), `meloet-ai` (the AI link: its port and its MCP tools; it depends on `meloet-core`, never the other way round; 24-12, 24-14, 24-16) and `meloet-mcp` (the small stdio bridge an AI app starts; 24-12). There are no separate `meloet-vst3` or `meloet-lv2` crates. Plugins have run in another process from the start (never in meloet's own process).
 
@@ -339,7 +342,7 @@ The layout is fixed in one place in `meloet-protocol` (`take.rs`), and a test th
 
 ## 8. Saved settings
 
-`settings.json` in `$MELOET_CONFIG_DIR` (for tests), else `$XDG_CONFIG_HOME/meloet`, else `~/.config/meloet`.
+`settings.json` in `$MELOET_CONFIG_DIR` (for tests), else `$XDG_CONFIG_HOME/meloet` (when it is an absolute path), else `~/.config/meloet` (`meloet_os::dirs::config_dir`).
 
 ```json
 { "version": 1, "output": "<output id>", "output_name": "アナログヘッドフォン", "scale": 100, "metronome": false, "count_in_bars": 1 }
@@ -2476,7 +2479,7 @@ How 23-4 was built.
 
 ### 23-10 Audio thread priority
 
-- **Form**: the engine raises it itself (`crates/meloet-engine/src/priority.rs`). The output and input callbacks write their own thread id (`gettid`) to an atomic once, on the first call. A helper thread per stream, `meloet-rt-ask` (started when the stream opens), looks every 10 ms, raises the thread when it sees the id, writes one log line and ends. The callback never makes calls that may wait (D-Bus, rlimit). If the stream closes before the first callback, the helper ends quietly (it watches the count of the `Arc` the callback holds).
+- **Form**: the engine raises it itself (`crates/meloet-engine/src/priority.rs`, through `meloet-os`'s `rt`). The output and input callbacks write their own thread id (`gettid`) to an atomic once, on the first call. A helper thread per stream, `meloet-rt-ask` (started when the stream opens), looks every 10 ms, raises the thread when it sees the id, writes one log line and ends. The callback never makes calls that may wait (D-Bus, rlimit). If the stream closes before the first callback, the helper ends quietly (it watches the count of the `Arc` the callback holds).
 - **How**: the same order as the plugin host (chapter 20). If `RLIMIT_RTPRIO` ≥ 1, `sched_setscheduler(tid, SCHED_FIFO | SCHED_RESET_ON_FORK, 20)` (or the limit if lower). Otherwise rtkit `MakeThreadRealtime(tid, 20)` (setting `RLIMIT_RTTIME` to rtkit's `RTTimeUSecMax` first, or rtkit refuses). If both fail, it runs at normal priority. Log lines: `meloet: the audio output thread runs at real-time priority 20 (limit)` / `… (rtkit)` / `meloet: no real-time priority for the audio output thread: <reason>` (`audio input` for input). No protocol change.
 - **Why 20**: the same as the audio threads of the plugin hosts that play. The engine waits for their answers, so it must not be below them (it would wait its turn to wake). Above them gains nothing, since it sleeps while waiting. rtkit's maximum is also 20. It stays below PipeWire's own threads (88 with limits).
 - **Why not cpal's `realtime` feature** (read: cpal 0.18.2 `Cargo.toml`, `src/host/pipewire/stream.rs`, `rt_promote.rs`; audio_thread_priority 0.35.1 `src/lib.rs`, `src/rt_linux.rs`): (1) `realtime` alone does nothing on Linux (audio_thread_priority uses `rt_linux` only with its `dbus` feature); `realtime-dbus` would add a second dbus (0.6; meloet has 0.9.12). (2) rtkit only, no `RLIMIT_RTPRIO` path, and the priority is fixed at 10. (3) audio_thread_priority is MPL-2.0 (usable unchanged, but one more part). (4) Failure arrives at cpal's error callback and would mix into meloet's xrun counts. Doing it ourselves adds no parts (dbus 0.9.12 and libc are already there), matches the plugin host, and needs one log line.

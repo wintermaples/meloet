@@ -15,6 +15,15 @@ pub mod launch;
 pub mod scan;
 pub mod wire;
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as os;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as os;
+
 pub use category::{EffectCategory, InstrumentCategory, Lv2Ports, PluginKind, PluginRole};
 pub use key::{MergeKey, PluginFormat, PluginKey};
 pub use scan::{

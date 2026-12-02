@@ -84,7 +84,7 @@ pub fn hosts_running(marker: &Path) -> Vec<u32> {
 
 /// Whether the process is there, running or not yet waited for.
 pub fn alive(pid: u32) -> bool {
-    Path::new(&format!("/proc/{pid}")).exists()
+    !meloet_os::process::is_gone(pid)
 }
 
 /// Waits until `done` gives something, for at most `within`.

@@ -129,7 +129,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_tar_of_files_and_folders_unpacks() {
-        let dir = crate::settings::temp_dir("untar");
+        let dir = crate::test_help::temp_dir("untar");
         let tar = dir.join("a.tar");
         fs::write(
             &tar,
@@ -151,7 +151,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_name_that_leaves_the_folder_or_a_link_refuses_the_file() {
-        let dir = crate::settings::temp_dir("untar-bad");
+        let dir = crate::test_help::temp_dir("untar-bad");
         for (i, name) in ["../x", "/etc/x", "a/../../x", "a\\b"].iter().enumerate() {
             let tar = dir.join(format!("{i}.tar"));
             fs::write(&tar, tar_of(&[(name, Some(b"x"))])).unwrap();

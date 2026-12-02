@@ -8,12 +8,12 @@ use meloet_protocol::{
     Band, MissingRef, MissingView, SfzProblem, SfzView, ShelfMode, SoundName, SoundRef, SoundView,
     StandIn,
 };
+use meloet_sounds::sfzstore::SfzInfo;
 
 use super::added_tests::rigged;
 use super::*;
 use crate::play::AUDITION_SEAT;
 use crate::play::tests::{cmd, status};
-use crate::sfzstore::SfzInfo;
 
 const KIT: &str = "Room Kit.sfz";
 const KEYS: &str = "Upright.sfz";

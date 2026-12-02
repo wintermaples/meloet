@@ -6,11 +6,11 @@ use std::sync::Arc;
 use meloet_model::song::{Doc, Note};
 use meloet_model::{BuiltinInstrument, InstrumentRef, Language, NewTake, edit};
 use meloet_sound::sampler::SampleBank;
+use meloet_sounds::Samples;
 
 use super::fixture::{BLOCK, Place, RATE};
 use super::render::{ExportEngine, Plugs};
 use super::told::Told;
-use crate::sounds::Samples;
 
 const CRASH: u8 = 49;
 const SIXTEENTH: u64 = 480;

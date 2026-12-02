@@ -9,7 +9,7 @@ publish.workspace = true
 # The development and measuring hooks: the MELOET_* places, the measurements, the test keyboards,
 # the test server of the sound pack. Not in the build that is handed out
 # (docs/architecture.md 23-11).
-dev-hooks = ["meloet-midi/dev-hooks", "meloet-engine/dev-hooks", "meloet-songfile/dev-hooks"]
+dev-hooks = ["meloet-midi/dev-hooks", "meloet-engine/dev-hooks", "meloet-songfile/dev-hooks", "meloet-sounds/dev-hooks"]
 
 [dependencies]
 meloet-analysis = { workspace = true }
@@ -22,12 +22,13 @@ meloet-plugin = { workspace = true }
 meloet-protocol = { workspace = true }
 meloet-songfile = { workspace = true }
 meloet-sound = { workspace = true }
+meloet-sounds = { workspace = true }
 meloet-stretch = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
-# The sound pack is fetched over HTTPS on a thread of its own (docs/architecture.md 23-2).
-ureq = { version = "=3.5.2", default-features = false, features = ["rustls", "platform-verifier"] }
+# 「新しい版をたしかめる」 reads the newest release over HTTPS (updates.rs).
+ureq = { workspace = true }
 # Audio files brought into a song: decoded here, and brought to the rate the audio runs at.
 # `id3v2`: an mp3 with a tag at its head (an exported one, with its picture) is read past it;
 # without it the probe looks for the first frame in at most 1 MB.
@@ -51,6 +52,8 @@ meloet-core = { path = ".", features = ["dev-hooks"] }
 meloet-engine = { workspace = true, features = ["rt-check"] }
 # Songs the tests build on, from the song file's own tests (`meloet_songfile::test_help`).
 meloet-songfile = { workspace = true, features = ["test-help"] }
+# The small sound pack the tests build on (`meloet_sounds::test_help`).
+meloet-sounds = { workspace = true, features = ["test-help"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # The tests look at the plugin windows as a person's desktop has them.

@@ -18,6 +18,7 @@ use meloet_engine::{
 };
 use meloet_model::song::Clip;
 use meloet_model::{InstrumentRef, TempoMap, Timeline};
+use meloet_sounds::Samples;
 
 use crate::instruments;
 use crate::made::{MadeKey, MadePlan, seat_audio};
@@ -26,7 +27,6 @@ use crate::pcm::PcmStore;
 use crate::play::{EngineOp, MAX_TRACKS, Spot};
 use crate::readahead::ReadAhead;
 use crate::service::{auto_lanes, sequence_event};
-use crate::sounds::Samples;
 
 /// How long the engine runs with the song standing still before it plays: the faders and
 /// the lanes have come to their values (20 ms), what was put into a slot has come in

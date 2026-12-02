@@ -6,10 +6,10 @@ use meloet_model::BuiltinInstrument;
 use meloet_protocol::{
     Command, InstrumentKind, PackFailure, PackFetchView, SoundsView, StatusMessage,
 };
+use meloet_sounds::fetch::{Job, Numbers, Outlook, PackNews};
 
 use super::{Effect, Model};
 use crate::instruments;
-use crate::sounds::fetch::{Job, Numbers, Outlook, PackNews};
 
 /// What the start found of the pack, for [`Model::with_pack`].
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,0 +1,27 @@
+[package]
+name = "meloet-sounds"
+version = "0.7.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# MELOET_SOUNDS_DIR, MELOET_PACK_ORIGIN, MELOET_PACK_CATALOG and MELOET_SF2_DIR, the timings
+# written with MELOET_MEASURE_DIR, and what is held in memory. Not in the build that is handed
+# out (docs/architecture.md 23-11).
+dev-hooks = []
+# `test_help`: the small pack that the tests of the crates using this one build on. Tests only.
+test-help = []
+
+[dependencies]
+meloet-model = { workspace = true }
+meloet-os = { workspace = true }
+# What a fetch that did not end says (`PackFailure`), and why an SFZ file was not added or does
+# not read (`SfzProblem`): the screen shows both as they are.
+meloet-protocol = { workspace = true }
+# The sampler's banks, SF2 and SFZ files, and giving the memory of freed samples back.
+meloet-sound = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+ureq = { workspace = true }

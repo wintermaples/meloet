@@ -7,12 +7,12 @@ use serde::Deserialize;
 
 /// The catalog built into meloet (`tools/sounds/split.py --catalog`): the first fetch does not
 /// wait for the one on the net.
-pub const BUILT_IN: &str = include_str!("../../../../tools/sounds/catalog.json");
+pub(crate) const BUILT_IN: &str = include_str!("../../../tools/sounds/catalog.json");
 /// Where the newest catalog is kept on the net (23-3).
-pub const ONLINE: &str =
+pub(crate) const ONLINE: &str =
     "https://raw.githubusercontent.com/wintermaples/meloet/main/tools/sounds/catalog.json";
 /// The only place a catalog may send meloet for its files.
-pub const RELEASES: &str = "https://github.com/wintermaples/meloet/releases/download/";
+pub(crate) const RELEASES: &str = "https://github.com/wintermaples/meloet/releases/download/";
 
 const FORMAT: &str = "meloet-sounds-catalog";
 const VERSION: u32 = 1;
@@ -31,7 +31,7 @@ pub struct Part {
 
 impl Part {
     /// The instrument it holds; `None` for the common part.
-    pub fn instrument(&self) -> Option<BuiltinInstrument> {
+    pub(crate) fn instrument(&self) -> Option<BuiltinInstrument> {
         BuiltinInstrument::from_name(&self.id)
     }
 }
@@ -53,14 +53,14 @@ impl Catalog {
         self.parts.iter().filter_map(Part::instrument)
     }
 
-    pub fn part_of(&self, instrument: BuiltinInstrument) -> Option<&Part> {
+    pub(crate) fn part_of(&self, instrument: BuiltinInstrument) -> Option<&Part> {
         self.parts
             .iter()
             .find(|p| p.instrument() == Some(instrument))
     }
 
     /// Whether this one is newer than `other` (the numbers of the pack's version compared).
-    pub fn newer_than(&self, other: &Catalog) -> bool {
+    pub(crate) fn newer_than(&self, other: &Catalog) -> bool {
         pack_numbers(&self.pack) > pack_numbers(&other.pack)
     }
 }
@@ -124,7 +124,7 @@ fn safe_path(rest: &str) -> bool {
 /// Reads a catalog and accepts it only when everything in it is as meloet expects: the format,
 /// names that are safe as file names, a sha256 and a size for each part, every instrument once
 /// and known, every url under `trust.urls_under` and nothing else.
-pub fn check(text: &str, trust: &Trust) -> Result<Catalog, String> {
+pub(crate) fn check(text: &str, trust: &Trust) -> Result<Catalog, String> {
     let disk: OnDisk = serde_json::from_str(text).map_err(|e| e.to_string())?;
     if disk.format != FORMAT || disk.version != VERSION {
         return Err(format!(
@@ -147,7 +147,7 @@ pub fn check(text: &str, trust: &Trust) -> Result<Catalog, String> {
         }
         if p.id != COMMON_ID {
             match BuiltinInstrument::from_name(&p.id) {
-                Some(b) if crate::sounds::sampled(b) => {}
+                Some(b) if crate::sampled(b) => {}
                 _ => return bad("not an instrument with samples"),
             }
         }

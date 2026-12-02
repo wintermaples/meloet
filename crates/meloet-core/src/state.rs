@@ -63,13 +63,13 @@ use meloet_protocol::{
     StatusMessage, StatusView, Theme, TrackKindView, TrackView, Unusable, UpdatesView,
     VelocityFixed, WorkspaceView,
 };
+use meloet_sounds::sf2store::{self, Sf2Info, Sf2Key};
 
 use crate::added;
 use crate::audiofiles;
 use crate::audiofiles::keeper::AudioNews;
 use crate::catalog::Catalog;
 use crate::instruments;
-use crate::sf2store::{self, Sf2Info, Sf2Key};
 
 use crate::layout::{self, Bands, BottomBand, FoldWhy, SidePanel, WindowSize};
 use crate::play::mixer::gain_view;
@@ -378,7 +378,7 @@ pub enum Input {
         job: u64,
     },
     /// From the thread that fetches the sound pack: the answers to [`Effect::Pack`].
-    Pack(crate::sounds::fetch::PackNews),
+    Pack(meloet_sounds::fetch::PackNews),
     /// The page subscribed and is up.
     ScreenUp,
     /// The answer to [`Effect::CheckUpdates`]: a version newer than this meloet ("0.4.0").
@@ -446,7 +446,7 @@ pub enum Input {
     SfzPicked(Option<PathBuf>),
     /// An answer to [`Effect::AddSfz`]: the copy is in meloet's folder, and this is what it
     /// holds.
-    SfzAdded(Box<crate::sfzstore::SfzInfo>),
+    SfzAdded(Box<meloet_sounds::sfzstore::SfzInfo>),
     /// The other answer to [`Effect::AddSfz`].
     SfzNotAdded {
         file: String,
@@ -1308,7 +1308,7 @@ impl Model {
     }
 
     /// `files`: the SFZ files that were added before.
-    pub fn with_sfz(mut self, files: Vec<crate::sfzstore::SfzInfo>) -> Model {
+    pub fn with_sfz(mut self, files: Vec<meloet_sounds::sfzstore::SfzInfo>) -> Model {
         self.play
             .set_sfz_files(files.iter().map(|f| Sf2Key::sfz(&f.file)).collect());
         self.catalog.set_sfz(files);
@@ -1579,7 +1579,7 @@ impl Model {
                 // The SF2 window offers SFZ files too.
                 if let Some(path) = path {
                     self.unadd.adding(1);
-                    if crate::sfzstore::looks_like_sfz(&path) {
+                    if meloet_sounds::sfzstore::looks_like_sfz(&path) {
                         effects.push(Effect::AddSfz(path));
                     } else {
                         effects.push(Effect::AddSf2(path));
@@ -1619,7 +1619,7 @@ impl Model {
                 // Several MIDI files at once go nowhere (user).
                 let midi_in = u32::from(midi == 1);
                 let sfz = (paths.iter())
-                    .filter(|p| crate::sfzstore::looks_like_sfz(p))
+                    .filter(|p| meloet_sounds::sfzstore::looks_like_sfz(p))
                     .count() as u32;
                 self.file_drop = first.map(|path| FileDropView {
                     name: crate::midi::import::file_name(path),
@@ -1673,8 +1673,8 @@ impl Model {
                             midi: midi.pop(),
                         });
                     }
-                    let (sfz, paths): (Vec<PathBuf>, Vec<PathBuf>) =
-                        (paths.into_iter()).partition(|p| crate::sfzstore::looks_like_sfz(p));
+                    let (sfz, paths): (Vec<PathBuf>, Vec<PathBuf>) = (paths.into_iter())
+                        .partition(|p| meloet_sounds::sfzstore::looks_like_sfz(p));
                     self.unadd.adding(sfz.len());
                     effects.extend(sfz.into_iter().map(Effect::AddSfz));
                     let (sf2, others): (Vec<PathBuf>, Vec<PathBuf>) =

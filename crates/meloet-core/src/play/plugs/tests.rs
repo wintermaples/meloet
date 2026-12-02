@@ -5,13 +5,13 @@ use meloet_protocol::{
     Band, Command, EffectKind, EffectRef, InsertRef, InstrumentKind, ParamRef, PluginSlotRef,
     SelectedParams, SendBus, ShelfMode, SoundRef, StripRef,
 };
+use meloet_sounds::sf2store::Sf2Key;
 
 use super::*;
 use crate::ai::AiAsk;
 use crate::catalog::tests::{COMP_LV2, COMP_VST3, DRUMS_LV2, SURGE_LV2, SURGE_VST3};
 use crate::play::seats::tests::FakeEngine;
 use crate::play::windows::tests::{FRESH, FakeHost, LEVEL, Rig, state_of};
-use crate::sf2store::Sf2Key;
 use crate::state::added_tests::{loads, plugin, rigged, sf2};
 use crate::state::{Input, Model, PluginSaid};
 

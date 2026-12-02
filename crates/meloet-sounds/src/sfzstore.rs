@@ -19,13 +19,13 @@ use sha2::{Digest, Sha256};
 use crate::sf2store::Sf2Key;
 
 /// The folder the SFZ files are copied into, inside the SF2 folder.
-pub fn dir(sf2_dir: &Path) -> PathBuf {
+pub(crate) fn dir(sf2_dir: &Path) -> PathBuf {
     sf2_dir.join("sfz")
 }
 
 /// The most a copy takes on the disk. Samples are kept at 16 bits in memory, and
 /// `MAX_SAMPLE_BYTES` there is reached before this by files of 24 bits or compressed.
-pub const MAX_COPY_BYTES: u64 = 4 << 30;
+pub(crate) const MAX_COPY_BYTES: u64 = 4 << 30;
 /// Room left on the disk after a copy.
 const DISK_MARGIN: u64 = 256 << 20;
 /// Beside the copied files: where the SFZ file is among them, the hash of its text and the
@@ -101,7 +101,7 @@ fn read_note(folder: &Path) -> Option<Note> {
 
 /// The SFZ file of the copy in `folder`, by the note beside it (a pack holds
 /// such copies).
-pub(crate) fn sfz_of_copy(folder: &Path) -> Option<PathBuf> {
+pub fn sfz_of_copy(folder: &Path) -> Option<PathBuf> {
     let note = read_note(folder)?;
     let path = folder.join(&note.sfz);
     path.is_file().then_some(path)
@@ -130,7 +130,7 @@ fn info_of(file: String, sfz: &SfzFile, sha256: String, bytes: u64) -> SfzInfo {
 
 /// Every SFZ file in `dir` that reads, in the order of their names. A copy left half-way by
 /// a stop is cleared, and one put aside for a new copy that did not come is put back.
-pub fn list(dir: &Path) -> Vec<SfzInfo> {
+pub(crate) fn list(dir: &Path) -> Vec<SfzInfo> {
     let entries: Vec<PathBuf> = std::fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -182,7 +182,7 @@ fn problem_of(e: &SfzError) -> SfzProblem {
 /// tells what it holds. The text is read first: a file with no region whose sample is there
 /// is not copied. Whenever this stops, `dir` holds the copy of that name as it was before, or
 /// the new one whole: the new one is made beside it and put in its place.
-pub fn add(dir: &Path, source: &Path) -> Result<SfzInfo, SfzProblem> {
+pub(crate) fn add(dir: &Path, source: &Path) -> Result<SfzInfo, SfzProblem> {
     add_with(dir, source, meloet_os::fs::free_bytes(dir))
 }
 
@@ -282,7 +282,7 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<String> {
 /// Deletes meloet's copy of the SFZ file `file` in `dir` (its folder, and one put aside for a
 /// new copy). A name that is not a plain name of an SFZ file deletes nothing; the file it was
 /// copied from is never touched.
-pub fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
+pub(crate) fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
     let plain = Path::new(file).file_name().is_some_and(|n| n == file);
     if !plain || !is_sfz_name(file) || file.starts_with('.') {
         return Err(std::io::Error::other("not a copy of the folder"));
@@ -295,7 +295,7 @@ pub fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
 }
 
 /// Reads the samples of the added SFZ file `file`. Off the core thread.
-pub fn load(dir: &Path, file: &str, threads: usize) -> Result<SampleBank, SfzProblem> {
+pub(crate) fn load(dir: &Path, file: &str, threads: usize) -> Result<SampleBank, SfzProblem> {
     let folder = dir.join(file);
     let note = read_note(&folder).ok_or(SfzProblem::NotSfz)?;
     let sfz = SfzFile::open(&folder.join(&note.sfz)).map_err(|e| problem_of(&e))?;

@@ -1,10 +1,16 @@
+//! The sound files on this PC that are not part of a song: the sound pack (its [`catalog`],
+//! the thread that [`fetch`]es and unpacks it, and its samples read into memory) and the SF2
+//! and SFZ files the person added ([`sf2store`], [`sfzstore`]: copied in, listed, read). Not
+//! here: the shelf that lists them, the rules that decide what is kept, and the song's own
+//! audio, all in `meloet-core`. The pack's [`catalog`] is not the shelf's catalog of core.
+//!
 //! The sound pack on this PC: where it is, which instruments it has, and their samples in
 //! memory (docs/architecture.md 19-1 and 19-7).
 //!
 //! Samples are read on a thread of their own, one instrument after the other, so that neither
 //! the core thread nor the audio thread waits for the disk. The core thread alone decides
-//! what is kept ([`crate::state::Effect::LoadSound`] and `DropSound`). With `MELOET_MEASURE_DIR`
-//! set, every read is timed on stderr.
+//! what is kept (`Effect::LoadSound` and `DropSound` of `meloet-core`). With
+//! `MELOET_MEASURE_DIR` set, every read is timed on stderr.
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -19,11 +25,15 @@ pub mod catalog;
 pub mod fetch;
 #[cfg(test)]
 mod fetch_tests;
+pub mod sf2store;
+pub mod sfzstore;
+#[cfg(any(test, feature = "test-help"))]
+pub mod test_help;
 mod untar;
 
 /// Whether the instrument sounds with samples of the sound pack. The others are computed and
 /// are always there.
-pub(crate) fn sampled(instrument: BuiltinInstrument) -> bool {
+pub fn sampled(instrument: BuiltinInstrument) -> bool {
     use BuiltinInstrument as B;
     !matches!(
         instrument,
@@ -33,7 +43,7 @@ pub(crate) fn sampled(instrument: BuiltinInstrument) -> bool {
 
 /// The samples of an instrument, as far as they are there when it is made.
 #[derive(Clone)]
-pub(crate) enum Samples {
+pub enum Samples {
     Ready(Arc<SampleBank>),
     /// The pack has them, and they are not in memory (yet).
     NotRead,
@@ -59,6 +69,12 @@ fn pinned_env() -> Option<PathBuf> {
     None
 }
 
+/// `MELOET_MEASURE_DIR` is set (as `meloet_core::measure::dir_from_env` reads it).
+#[cfg(feature = "dev-hooks")]
+fn measuring() -> bool {
+    std::env::var_os("MELOET_MEASURE_DIR").is_some_and(|v| !v.is_empty())
+}
+
 fn pinned_from(from_env: Option<PathBuf>, program: Option<PathBuf>) -> Option<PathBuf> {
     from_env.or_else(|| {
         let beside = program?.parent()?.join("sounds");
@@ -68,7 +84,7 @@ fn pinned_from(from_env: Option<PathBuf>, program: Option<PathBuf>) -> Option<Pa
 
 /// Whether `$MELOET_SOUNDS_DIR` names the pack: then nothing is fetched, so that a test never
 /// meets the pack of the person at this PC.
-pub fn pinned_by_env() -> bool {
+pub(crate) fn pinned_by_env() -> bool {
     pinned_env().is_some()
 }
 
@@ -140,7 +156,7 @@ impl PackOptions {
 }
 
 /// Called on the reading thread with what it read.
-pub(crate) type Done = Box<dyn Fn(BuiltinInstrument, Result<Arc<SampleBank>, LoadError>) + Send>;
+pub type Done = Box<dyn Fn(BuiltinInstrument, Result<Arc<SampleBank>, LoadError>) + Send>;
 
 #[derive(Default)]
 struct Queue {
@@ -154,7 +170,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 /// The instruments of the pack and the samples that are in memory.
-pub(crate) struct Library {
+pub struct Library {
     /// The `instrument.json` of each instrument the pack has and this meloet knows.
     files: Vec<(BuiltinInstrument, PathBuf)>,
     banks: Vec<(BuiltinInstrument, Arc<SampleBank>)>,
@@ -202,7 +218,7 @@ impl Library {
                 );
                 meloet_sound::memory::give_back();
                 #[cfg(feature = "dev-hooks")]
-                if crate::measure::dir_from_env().is_some() {
+                if measuring() {
                     let ms = began.elapsed().as_secs_f64() * 1000.0;
                     eprintln!("meloet: gave back the memory of {mib} MiB of samples in {ms:.1} ms");
                 }
@@ -286,7 +302,7 @@ impl Library {
             .collect()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-help"))]
     pub fn in_memory(&self) -> Vec<BuiltinInstrument> {
         self.banks
             .iter()
@@ -331,7 +347,7 @@ fn read_loop(queue: &Queue, done: &Done) {
         let began = std::time::Instant::now();
         let read = load_instrument(&json, decode_threads());
         #[cfg(feature = "dev-hooks")]
-        if crate::measure::dir_from_env().is_some() {
+        if measuring() {
             let ms = began.elapsed().as_millis();
             let mib = read.as_ref().map_or(0, |bank| bank.sample_bytes() >> 20);
             eprintln!(
@@ -344,68 +360,14 @@ fn read_loop(queue: &Queue, done: &Done) {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
-
-    /// A pack in a new temporary folder: every instrument named gets one short tone, looped,
-    /// for every key.
-    pub(crate) fn tiny_pack(label: &str, instruments: &[BuiltinInstrument]) -> PathBuf {
-        let dir = crate::settings::temp_dir(label);
-        let mut listed = Vec::new();
-        for instrument in instruments {
-            let name = instrument.name();
-            std::fs::create_dir_all(dir.join(name)).unwrap();
-            std::fs::write(dir.join(name).join("tone.wav"), tone_wav()).unwrap();
-            std::fs::write(
-                dir.join(name).join("instrument.json"),
-                format!(
-                    "{{\"format\": \"meloet-instrument\", \"version\": 1, \"kind\": \"{name}\",\n \
-                     \"regions\": [{{\"sample\": \"tone.wav\", \"keyLo\": 0, \"keyHi\": 127, \
-                     \"root\": 69, \"loopStart\": 1000, \"loopEnd\": 4000}}]}}\n"
-                ),
-            )
-            .unwrap();
-            listed.push(format!("\"{name}\": \"{name}/instrument.json\""));
-        }
-        std::fs::write(
-            dir.join("pack.json"),
-            format!(
-                "{{\"format\": \"meloet-sounds\", \"version\": 1, \"pack\": \"test\",\n \
-                 \"instruments\": {{{}}}}}\n",
-                listed.join(", ")
-            ),
-        )
-        .unwrap();
-        dir
-    }
-
-    /// 0.1 s of 440 Hz, mono, 16 bit, 48 kHz.
-    fn tone_wav() -> Vec<u8> {
-        let frames = 4800u32;
-        let mut bytes = Vec::new();
-        bytes.extend(b"RIFF");
-        bytes.extend((36 + frames * 2).to_le_bytes());
-        bytes.extend(b"WAVEfmt ");
-        bytes.extend(16u32.to_le_bytes());
-        bytes.extend(1u16.to_le_bytes());
-        bytes.extend(1u16.to_le_bytes());
-        bytes.extend(48_000u32.to_le_bytes());
-        bytes.extend(96_000u32.to_le_bytes());
-        bytes.extend(2u16.to_le_bytes());
-        bytes.extend(16u16.to_le_bytes());
-        bytes.extend(b"data");
-        bytes.extend((frames * 2).to_le_bytes());
-        for i in 0..frames {
-            let phase = std::f64::consts::TAU * 440.0 * f64::from(i) / 48_000.0;
-            bytes.extend(((phase.sin() * 0.4 * 32767.0) as i16).to_le_bytes());
-        }
-        bytes
-    }
+    use crate::test_help::{temp_dir, tiny_pack};
 
     #[test]
     fn the_pinned_pack_is_the_variable_or_the_one_beside_the_program() {
         let dir = tiny_pack("pinned", &[BuiltinInstrument::GrandPiano]);
-        let base = crate::settings::temp_dir("pinned-program");
+        let base = temp_dir("pinned-program");
         let program = Some(base.join("meloet"));
         assert_eq!(pinned_from(None, program.clone()), None);
         let beside = base.join("sounds");

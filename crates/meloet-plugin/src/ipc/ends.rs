@@ -1,5 +1,5 @@
-//! The two ends of a slot: the engine's (meloet's audio thread) and the plugin's (the host
-//! process's audio thread).
+//! The two ends of a slot: the engine's (meloet's audio thread, or the worker that renders
+//! the slot's track) and the plugin's (an audio thread of the host process).
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering::{Acquire, Relaxed, SeqCst};
@@ -80,6 +80,8 @@ const LOOK_MS: u32 = 50;
 /// The engine's end of a slot. Made on the control side before the plugin is loaded into the
 /// slot; everything else here is for the audio thread and neither allocates nor locks. The one
 /// call that sleeps is [`EngineEnd::wait`], on a futex, up to the deadline it is given.
+/// The thread may be another from block to block (`&mut self`: never two at once); the ends
+/// of other slots of the mapping may be used on other threads at the same time.
 ///
 /// One block:
 /// `begin` → `write_input` / `push_event` / `set_transport` → `submit` → `wait` →

@@ -2137,3 +2137,17 @@ The card: 「曲、音のファイル、SF2、プラグインの状態を 1 つ�
 | Names and words in the folder (to ask; made in Rust, `crates/meloet-core/src/export/pack.rs`, English when the screen is) | The folder 「{曲}（箱詰め）」 / "{song} (packed)"; the song file as a first save names it; 「音」 (the song's audio folder, as always); 「{トラック}（箱詰め）.wav」 / "{track} (packed).wav"; 「SF2」, 「SFZ/{file}/…」; 「はじめに読んでください.txt」 / "Read me first.txt" (what is where, and that the SF2 and SFZ files are added when the song is opened). | builder:2026-12-02 |
 | Looks | The lines under the range are wrapping gray.8 lines, as X4's; the ❄ uses M7's stand-in outline. No new color or size. | the developers' decision |
 | Not done | An archive file; the export of a song whose plugin is missing still renders the sine wave (it does not use the audio of the folder); returns, the master and vocal tracks have no audio of their own in the pack; the reference track is not in it; an AI tool; not tried in the real app. | — |
+
+### Rendering tracks on several CPU cores (B-105)
+
+The owner's answers to B-105 (user:2026-12-02). Nothing of it is on the screen or in the mocks. How it is built: architecture 27-41.
+
+| What | Reading | Source |
+|---|---|---|
+| On or off | On by default ("auto"): the workers take part only while the tracks' work is over 25 % of a block, and stop after 1 s under 15 %. | user:2026-12-02 (B-105 1) |
+| How many threads | Auto: physical cores − 2, at least 1, at most 8, the audio thread among them. | user:2026-12-02 (B-105 2) |
+| Where it is set | Only in the settings file (`render_threads`: auto, `off`, or a number); no part on the screen yet. | user:2026-12-02 (B-105 3) |
+| The settings file of 「設定を書き出す…」 | `render_threads` is left out: it belongs to this PC's CPU, as the output and the input do. | the developers' decision |
+| On the screen | No new display; the engine load is shown as before. When rtkit refuses a worker, it is only logged and fewer workers are used. | user:2026-12-02 (B-105 5, 10) |
+| The sound | Changes once, very slightly: each track is cut at its own points, so lane steps and once-per-call changes fall on other frames (event times do not move). After that, the sound is the same bit for bit with any number of workers. | user:2026-12-02 (B-105 6) |
+| Export | Uses workers too (the same sound, faster). | user:2026-12-02 (B-105 8) |

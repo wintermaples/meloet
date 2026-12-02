@@ -43,6 +43,7 @@ flowchart LR
     MIDI["MIDI thread: ALSA sequencer"]
     PW["device thread: PipeWire Routes and settings"]
     RT["audio thread: cpal (PipeWire) callback"]
+    Crew["render workers meloet-crew-N: track jobs (27-41)"]
   end
   Web["WebView (Svelte)"]
   Web -- "invoke: hello / subscribe / snapshot / send" --> GTK
@@ -53,6 +54,7 @@ flowchart LR
   MIDI -- "rtrb (lock-free ring)" --> RT
   Core -- "rtrb: swap instruments, test tone" --> RT
   RT -- "rtrb: give back old instruments (not dropped on the audio thread)" --> Core
+  RT -- "futex: a batch of track jobs, wait for them" --> Crew
   RT -- "atomics: meters, load, the buffer in use" --> Tick
   MIDI -- "atomics: held keys, pedals, bend" --> Tick
   MIDI -- "keyboards plugged in/out" --> Core
@@ -62,6 +64,7 @@ flowchart LR
 - Key on/off goes from the MIDI thread straight to the screen's Channel, not through the core (to keep key → screen short). The held keys are also in every telemetry message, so if one message is lost, the next one puts it right.
 - Plugging a keyboard in or out changes the core state and is sent at once as a change.
 - The audio thread takes no memory and waits on no lock. Everything in and out goes through lock-free rings (rtrb) and atomics.
+- Render workers (round 14, 27-41; `crates/meloet-engine/src/crew.rs`): up to 7 threads beside the audio thread (the settings file's `render_threads`, 8), made with the engine, at the audio thread's real-time priority (20) for a stream and at a normal one for an export. When the tracks' work is large (`engine/sharing.rs`), the audio thread hands them the track jobs of a stretch and waits for them; it also takes jobs itself. Workers keep the audio thread's rules, touch no ring, and sleep on a futex between blocks.
 - Paths added in round 2 (not in the picture): core → audio thread, the song's note list (`Sequence`; the old list comes back through a ring) and transport commands. Audio thread → core, a ring of recorded events (with the position the listener was hearing, and the loop pass). The audio thread writes a ring of segments (`TransportClock`: 512 slots, a seqlock per slot, only atomics inside) that the telemetry thread and the core read without waiting on a lock.
 - The core thread owns the MIDI thread and the PipeWire watcher. When one stops, the core is told and starts it again after a pause (4-2).
 - Plugin hosts are separate processes (chapter 20).
@@ -199,6 +202,7 @@ The layout is fixed in one place in `meloet-protocol` (`take.rs`), and a test th
 - The first instrument was a placeholder (a soft synth tone). Superseded by 19-7 and 19-10: sample instruments, built-in synths, SF2 and plugins all sit behind the same interface (plugins hide the talk with another process behind it).
 - Meters: per block, the peak is written to an atomic only if larger than before. The telemetry thread sets it back to 0 when reading. There are meters for tracks, returns A and B, and the master (where they measure: 19-11).
 - The mixer's sound path (inserts, fader, pan, sends, returns, master): 19-11.
+- Since round 14 each track is rendered as a job, and the jobs of a stretch may run on the render workers beside the audio thread; the audio thread then adds them to the sums in the same order (the merge), so the sound is the same bit for bit with or without workers (27-41).
 - Processing load = time spent in the callback ÷ the length of that block.
 - To change output, the old stream is stopped, instruments are made again from the song, and a new stream is made.
 
@@ -206,6 +210,7 @@ The layout is fixed in one place in `meloet-protocol` (`take.rs`), and a test th
 
 - `meloet-engine` (and `meloet-sound`) use no locks such as `std::sync::Mutex`. `disallowed-types` and `disallowed-methods` in `clippy.toml` stop them by machine.
 - Memory use is watched in tests by a counting global allocator. When the audio thread section starts, a flag is set; any allocation or free while it is set fails the test. This runs both in offline render tests and in a test that runs a real stream for 2 seconds (only when a device exists).
+- **The render workers keep the same rules** (27-41): no allocation, no lock. Their only waits are the crew's futex waits, each with a time limit, and a plugin's answer (20-2). A worker's loop is inside the same guard (`rt::enter` in `crew.rs`), and `meloet-engine/tests/crew_engine.rs` checks that nothing is allocated or freed on any thread.
 
 ### 4-2. When things stop, and connecting again (round 2)
 
@@ -811,7 +816,8 @@ Research: `docs/history/research/plugin-formats.md`, `plugin-ipc.md`, `sf2-playb
 - **Audio-thread rules**: still no allocation (memory and rings are made on the core thread). **The only wait is a futex wait with a timeout** for the child's answer: not a lock, not something another thread holds, and never longer than a limit taken from the time left in the block. If the previous block's answer is missing, the slot is skipped without waiting.
 - **Missed deadline**: that block is silent (instrument) or dry (effect); the next block waits again. A slot is **stopped** only when nobody took the request and the host's progress counter did not move across two deadlines (and no host thread is inside a plugin, 23-14), or one thread held the request longer than `HANG_MS` (5 s, `crates/meloet-plugin/src/ipc/ends.rs`, 20-14). Progress still moving means "busy", not stopped. All slots of one host stop together through a mark in the shared header. **Why**: 16 Surge XTs starting a chord together take 4 blocks; that is only slow, and a stopped plugin stays silent until reloaded.
 - A watcher learns of a child's exit by pidfd and kills an unresponsive child with `pidfd_send_signal`. Lengths and positions written by the child are range-checked. Non-number frames stop at the sums (19-11).
-- **Instances in one process run in parallel** on `min(slots, CPUs / 2, 4)` audio threads that take slots without waiting; a thread that cannot get real-time ends. The engine first asks every plugin instrument in a slice (`Instrument::ask`), then runs tracks in order and waits only where the sound is needed. `PLUGIN_WAIT_SHARE` is 0.9. (16 Surge XT + compressor: block p99 1.7–1.8 ms; `docs/history/measurements/2026-11-19-round5-plughost.md`.)
+- **Several engine threads** (round 14, 27-41 step 6): with the render workers a plugin slot is still used by one thread at a time (the thread that has its track's job), and each thread sleeps on its own slot's futex. The audit of the shared words and the bell is in 27-41 ("Plugins with the crew"); the IPC code did not change.
+- **Instances in one process run in parallel** on `min(slots, CPUs / 2, 4)` audio threads that take slots without waiting; a thread that cannot get real-time ends. Each track's job first asks its plugin instrument for the stretch (`Track::ask_at` in `Job::begin`), then renders and waits only where the sound is needed; with the render workers, several tracks wait at once (27-41). `PLUGIN_WAIT_SHARE` is 0.9. (16 Surge XT + compressor: block p99 1.7–1.8 ms; `docs/history/measurements/2026-11-19-round5-plughost.md`.)
 - **The engine sums latencies** (`Instrument::latency()`, `Effect::latency()`) per track every block for read-ahead (20-8), without core.
 - Children's stdout and stderr go to `/dev/null` or a log before start and are never used to talk.
 - A child's audio threads get real-time themselves (`sched_setscheduler` with `RLIMIT_RTPRIO`, else rtkit); failure is logged only.

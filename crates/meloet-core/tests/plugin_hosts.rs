@@ -38,6 +38,7 @@ impl Rig {
             sample_rate: RATE,
             max_frames: 256,
             max_tracks: 2,
+            ..EngineConfig::default()
         });
         parts.engine.prepare(RATE);
         Rig {

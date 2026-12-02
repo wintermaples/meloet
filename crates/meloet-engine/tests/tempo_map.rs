@@ -108,6 +108,7 @@ impl Rig {
             sample_rate: rate,
             max_frames: 1024,
             max_tracks: 4,
+            ..EngineConfig::default()
         };
         Rig {
             parts: Engine::new(config),

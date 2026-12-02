@@ -135,6 +135,7 @@ fn song(tracks: usize, sounds: &Sounds) -> EngineParts {
         sample_rate: SR as u32,
         max_frames: 1024,
         max_tracks: MAX_TRACKS,
+        ..EngineConfig::default()
     });
     let mut out = [0.0f32; BLOCK * 2];
     let tempo = Tempo::from_centi(9600).unwrap();

@@ -14,9 +14,25 @@
 //! [`MidiMessage::Stopped`]. [`MidiInput::into_sink`] then gives the sink back for a new
 //! [`MidiInput::start_boxed`].
 
+#[cfg(not(any(target_os = "linux", windows)))]
+compile_error!("meloet-midi is written for Linux and Windows only");
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as imp;
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as imp;
+
 mod input;
+// Pure, but only the Linux part uses them so far.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod keyclock;
 mod output;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod rules;
 pub mod vkeys;
 
@@ -101,14 +117,15 @@ pub struct Keyboard {
     /// The ALSA client name, e.g. "Keystation 49 MK3". This is the name shown to people.
     pub name: String,
     pub port_name: String,
-    pub client: i32,
-    pub port: i32,
+    /// Where the OS has the port, as people see it (on Linux the ALSA address, e.g. "28:0").
+    /// Empty when there is none.
+    pub address: String,
 }
 
 impl Keyboard {
-    /// The ALSA address, e.g. "28:0".
+    /// [`Keyboard::address`].
     pub fn address(&self) -> String {
-        format!("{}:{}", self.client, self.port)
+        self.address.clone()
     }
 
     /// "client name:port name client:port", the form shown as the MIDI input in the settings.
@@ -162,8 +179,8 @@ pub struct OutPort {
     /// The ALSA client name, shown to people.
     pub name: String,
     pub port_name: String,
-    pub client: i32,
-    pub port: i32,
+    /// Made like [`Keyboard::address`]: where [`MidiOutput`] sends.
+    pub address: String,
 }
 
 /// What meloet sends out to a port.
@@ -231,9 +248,10 @@ impl MidiOptions {
 
 #[derive(Debug)]
 pub enum MidiError {
-    Alsa {
+    /// What the OS's MIDI service said (on Linux the ALSA sequencer).
+    Os {
         doing: &'static str,
-        source: alsa::Error,
+        source: Box<dyn std::error::Error + Send + Sync>,
     },
     Io {
         doing: &'static str,
@@ -242,10 +260,6 @@ pub enum MidiError {
 }
 
 impl MidiError {
-    pub(crate) fn alsa(doing: &'static str) -> impl FnOnce(alsa::Error) -> Self {
-        move |source| Self::Alsa { doing, source }
-    }
-
     pub(crate) fn io(doing: &'static str) -> impl FnOnce(std::io::Error) -> Self {
         move |source| Self::Io { doing, source }
     }
@@ -254,7 +268,7 @@ impl MidiError {
 impl fmt::Display for MidiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Alsa { doing, source } => write!(f, "{doing}: {source}"),
+            Self::Os { doing, source } => write!(f, "{doing}: {source}"),
             Self::Io { doing, source } => write!(f, "{doing}: {source}"),
         }
     }
@@ -263,7 +277,7 @@ impl fmt::Display for MidiError {
 impl std::error::Error for MidiError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Alsa { source, .. } => Some(source),
+            Self::Os { source, .. } => Some(&**source),
             Self::Io { source, .. } => Some(source),
         }
     }

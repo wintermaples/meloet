@@ -772,7 +772,8 @@ impl Jitter {
     }
 }
 
-#[cfg(test)]
+/// They look at the workers' threads and scheduling through the OS.
+#[cfg(all(test, target_os = "linux"))]
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;

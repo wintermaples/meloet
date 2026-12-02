@@ -24,11 +24,11 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use rtrb::{Consumer, Producer, RingBuffer};
 
-/// A PipeWire source, by its `node.name` (for example
-/// `alsa_input.usb-Focusrite_Scarlett_2i2-00.analog-stereo`).
+/// An input device, by the name the OS gives it: on Linux a PipeWire source's `node.name` (for
+/// example `alsa_input.usb-Focusrite_Scarlett_2i2-00.analog-stereo`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputTarget {
     pub node_name: String,
@@ -481,19 +481,8 @@ impl AudioInput {
         sample_rate: u32,
         request_frames: u32,
     ) -> Result<RunningInput, InputError> {
-        // A fresh host each time, as for the output: cpal's device list is a snapshot.
-        let host = cpal::host_from_id(cpal::HostId::PipeWire).map_err(other)?;
-        let wanted = cpal::DeviceId::new(cpal::HostId::PipeWire, &target.node_name);
-        let device = host.devices().map_err(other)?.find(|d| {
-            // cpal lists a sink as a device that takes input too (its monitor).
-            let source = d
-                .description()
-                .is_ok_and(|about| about.direction() == cpal::DeviceDirection::Input);
-            d.supports_input()
-                && source != target.sink_monitor
-                && d.id().is_ok_and(|id| id == wanted)
-        });
-        let Some(device) = device else {
+        let found = crate::imp::host::input(&target.node_name, target.sink_monitor);
+        let Some((_host, device)) = found.map_err(InputError::Other)? else {
             return Err(InputError::NoSuchInput(target.node_name.clone()));
         };
         let channels = device

@@ -5,12 +5,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use rtrb::{Consumer, Producer, RingBuffer};
 
 use crate::engine::{BlockTiming, Engine, EngineMeters};
 
-/// A PipeWire sink, by its `node.name` (for example `alsa_output.pci-0000_0e_00.6.analog-stereo`).
+/// An output device, by the name the OS gives it: on Linux a PipeWire sink's `node.name` (for
+/// example `alsa_output.pci-0000_0e_00.6.analog-stereo`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputTarget {
     pub node_name: String,
@@ -129,22 +130,13 @@ impl AudioOutput {
         request_rate: Option<u32>,
         mut engine: Engine,
     ) -> Result<RunningOutput, OpenError> {
-        // A fresh host each time: cpal's device list (and the object serial it connects to) is a
-        // snapshot taken when the host is made.
-        let host = match cpal::host_from_id(cpal::HostId::PipeWire) {
-            Ok(host) => host,
-            Err(e) => return Err(OpenError::new(e, Some(engine))),
-        };
-        let wanted = cpal::DeviceId::new(cpal::HostId::PipeWire, &target.node_name);
-        let device = match host.devices() {
-            Ok(mut devices) => {
-                devices.find(|d| d.supports_output() && d.id().is_ok_and(|id| id == wanted))
+        let (_host, device) = match crate::imp::host::output(&target.node_name) {
+            Ok(Some(found)) => found,
+            Ok(None) => {
+                let message = format!("no PipeWire output node named {}", target.node_name);
+                return Err(OpenError::new(message, Some(engine)));
             }
             Err(e) => return Err(OpenError::new(e, Some(engine))),
-        };
-        let Some(device) = device else {
-            let message = format!("no PipeWire output node named {}", target.node_name);
-            return Err(OpenError::new(message, Some(engine)));
         };
         let sample_rate = match device.default_output_config() {
             Ok(config) => config.sample_rate(),

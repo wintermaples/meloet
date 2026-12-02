@@ -1,8 +1,22 @@
 //! Human names for the audio outputs and inputs (PipeWire device Routes), and the
 //! PC-wide clock settings. This crate only reads; it never changes a Route or a setting.
 
+#[cfg(not(any(target_os = "linux", windows)))]
+compile_error!("meloet-devices is written for Linux and Windows only");
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as imp;
+#[cfg(target_os = "linux")]
+pub use linux::route_pod;
+
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as imp;
+
 pub mod facts;
-pub mod route_pod;
 mod watcher;
 
 pub use watcher::{DeviceWatcher, DevicesError, DevicesEvent};

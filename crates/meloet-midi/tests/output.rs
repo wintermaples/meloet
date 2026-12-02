@@ -1,6 +1,8 @@
 //! Sending to a port of the real ALSA sequencer. Where it cannot be opened they
 //! pass without checking anything and say so on stderr.
 
+#![cfg(target_os = "linux")]
+
 use std::collections::VecDeque;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
@@ -76,7 +78,7 @@ fn the_virtual_synth_is_listed_as_a_port_to_send_to() {
     let synth = VirtualSynth::open(&name).unwrap();
     let port = mine(&name);
     assert_eq!(port.id, format!("{name}:{name}"));
-    assert_eq!(format!("{}:{}", port.client, port.port), synth.address());
+    assert_eq!(port.address, synth.address());
     // Without asking for virtual clients, it is not there.
     let all = list_out_ports(MidiOptions::default()).unwrap();
     assert!(all.iter().all(|p| p.name != name));

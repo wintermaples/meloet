@@ -3,6 +3,8 @@
 //! with no device between. A click that leaves at one frame must come back at the frame the
 //! two streams' times say, whatever the quantum. Run with `-- --ignored`; needs the
 //! `pipewire` and `wireplumber` programs.
+
+#![cfg(target_os = "linux")]
 #![allow(
     clippy::disallowed_methods,
     reason = "the test thread is the control side; it may sleep"

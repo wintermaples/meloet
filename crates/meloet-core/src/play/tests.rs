@@ -91,8 +91,7 @@ pub(crate) fn ready() -> Model {
         id: "kb1".into(),
         name: "Keystation 49".into(),
         port_name: "MIDI 1".into(),
-        client: 24,
-        port: 0,
+        address: "24:0".into(),
     }));
     m.handle(picture(Availability::Yes));
     m.handle(Input::AudioOpened {

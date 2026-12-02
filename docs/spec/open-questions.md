@@ -118,3 +118,12 @@ Plan: `target/r14-shared/multicore-plan.md` (to be built after the round 14 fixe
 10. When rtkit refuses a worker: only log and use fewer, or tell the person? [log only]
 
 Answers (user:2026-12-02): export on several cores too (asked as "9", read as question 8, export); all others as recommended (1 yes, 2 yes, 3 file only, 4 no, 5 yes, 6 yes, 7 yes, 9 yes, 10 log only).
+
+## B-106: meloet's own title bar (2026-12-02)
+
+Found by measuring (`docs/measurements/2026-12-03-multicore.md` section 4): when the window loses or gets focus, GTK3 redraws its title bar's icons through glycin, which forks the whole meloet process; with about 1 GB of sounds loaded the sound stops for about 20 ms (5 to 7 xruns). Ways: (1) keep sample memory out of the fork (`MADV_DONTFORK`; about 5 ms left), (2) draw the title bar ourselves so GTK has no icons to redraw, (3) both, (4) not now.
+
+1. Which way? [1]
+2. If 2: the window buttons and the song name in the menu bar's row (one row less), or a thin row of their own above the menu bar? [in the menu bar's row]
+
+Answers (user:2026-12-02): 1: way 2, "it looks better" (2のほうが見た目がかっこいいから2で); 2: in the menu bar's row (as recommended). Colours and sizes from the menu bar's own tokens.

@@ -271,7 +271,7 @@ impl Rig {
     }
 
     fn with(label: &str, server: &Server, pack: Pack, change: impl FnOnce(&mut Options)) -> Rig {
-        let dir = crate::settings::temp_dir(label);
+        let dir = crate::test_help::temp_dir(label);
         let disk = Disk {
             root: dir.join("sounds"),
             covered: Vec::new(),
@@ -833,7 +833,7 @@ fn no_catalog_on_the_net_is_quiet() {
 #[test]
 fn a_kept_catalog_outside_the_rules_is_not_used() {
     let server = Server::start();
-    let dir = crate::settings::temp_dir("pack-kept");
+    let dir = crate::test_help::temp_dir("pack-kept");
     let built_in = pack(&server, &PARTS).text;
     let other = built_in
         .replace(&server.origin, "https://example.com/")

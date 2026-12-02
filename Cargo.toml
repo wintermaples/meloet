@@ -22,6 +22,7 @@ meloet-os = { path = "crates/meloet-os" }
 meloet-songfile = { path = "crates/meloet-songfile" }
 meloet-stretch = { path = "crates/meloet-stretch" }
 meloet-analysis = { path = "crates/meloet-analysis" }
+meloet-sounds = { path = "crates/meloet-sounds" }
 # The `=` pins are the versions the audio and plugin paths were measured with; raise them only after measuring again.
 alsa = "=0.11.0"
 cpal = { version = "=0.18.2", default-features = false, features = ["pipewire"] }
@@ -38,6 +39,9 @@ sha2 = "0.10.9"
 ts-rs = "=12.0.1"
 tauri = "=2.12.5"
 tauri-build = "=2.7.4"
+# HTTPS, each read on a thread of its own: the sound pack's fetch (meloet-sounds,
+# docs/architecture.md 23-2) and the look for a new version (meloet-core).
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls", "platform-verifier"] }
 vst3 = "=0.3.0"
 
 [patch.crates-io]

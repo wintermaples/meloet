@@ -2411,6 +2411,7 @@ dependencies = [
  "meloet-protocol",
  "meloet-songfile",
  "meloet-sound",
+ "meloet-sounds",
  "meloet-stretch",
  "rubato",
  "rusty_mp3",
@@ -2530,6 +2531,20 @@ dependencies = [
  "serde",
  "serde_json",
  "symphonia",
+]
+
+[[package]]
+name = "meloet-sounds"
+version = "0.7.0"
+dependencies = [
+ "meloet-model",
+ "meloet-os",
+ "meloet-protocol",
+ "meloet-sound",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "ureq",
 ]
 
 [[package]]

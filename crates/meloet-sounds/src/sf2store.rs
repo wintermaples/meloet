@@ -16,8 +16,8 @@ use meloet_sound::sampler::SampleBank;
 use meloet_sound::sf2::{Sf2Error, Sf2File};
 use sha2::{Digest, Sha256};
 
+use crate::Samples;
 use crate::sfzstore::{self, SfzInfo};
-use crate::sounds::Samples;
 
 /// `$MELOET_SF2_DIR` (for tests), else `sf2` in meloet's data folder.
 pub fn dir() -> Option<PathBuf> {
@@ -81,7 +81,7 @@ impl Sf2Key {
 
 /// What the file at `path` holds. Presets General MIDI has no place for (a program over
 /// 127, a bank over 128) are left out.
-pub fn describe(path: &Path) -> Result<Vec<Sf2Preset>, Sf2Error> {
+pub(crate) fn describe(path: &Path) -> Result<Vec<Sf2Preset>, Sf2Error> {
     let file = Sf2File::open(path)?;
     let mut presets: Vec<Sf2Preset> = (file.presets().into_iter())
         .filter(|p| p.program <= 127 && p.bank <= SF2_DRUM_BANK)
@@ -170,7 +170,7 @@ pub fn list(dir: &Path) -> Vec<Sf2Info> {
 /// first: one that does not read is not copied. Whenever this stops, `dir` holds the file of
 /// that name as it was before, or the new one whole: the copy is written beside it, synced
 /// and renamed over it.
-pub fn add(dir: &Path, source: &Path) -> Result<Sf2Info, Sf2Error> {
+pub(crate) fn add(dir: &Path, source: &Path) -> Result<Sf2Info, Sf2Error> {
     let io = |e: std::io::Error| Sf2Error::Io(e.to_string());
     let file = file_name(source);
     let presets = describe(source)?;
@@ -219,7 +219,7 @@ pub fn add(dir: &Path, source: &Path) -> Result<Sf2Info, Sf2Error> {
 }
 
 /// What the thread answers with.
-pub(crate) enum Sf2Done {
+pub enum Sf2Done {
     /// `Err`: the name of the file that was not added.
     Added(Result<Sf2Info, String>),
     Loaded(Sf2Key, Result<Arc<SampleBank>, Sf2Error>),
@@ -238,11 +238,11 @@ enum Job {
     AddSfz(PathBuf),
 }
 
-pub(crate) type Done = Box<dyn Fn(Sf2Done) + Send>;
+pub type Done = Box<dyn Fn(Sf2Done) + Send>;
 
 /// The added files as the core thread knows them, the samples of the presets in use, and the
 /// thread that reads both. The thread starts with its first job.
-pub(crate) struct Sf2Store {
+pub struct Sf2Store {
     dir: Option<PathBuf>,
     files: Vec<Sf2Info>,
     /// The SFZ files added, in the order of their names.
@@ -369,7 +369,7 @@ impl Sf2Store {
         }
     }
 
-    /// As [`crate::sounds::Library::held`].
+    /// As [`crate::Library::held`].
     #[cfg(feature = "dev-hooks")]
     pub fn held(&self) -> Vec<(String, usize, usize)> {
         (self.banks.iter())
@@ -432,7 +432,7 @@ impl Drop for Sf2Store {
 
 /// Deletes the copy of `file` in `dir` and its hash note. A name that is not a plain name
 /// of an SF2 file in `dir` deletes nothing.
-pub fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
+pub(crate) fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
     let plain = Path::new(file).file_name().is_some_and(|n| n == file);
     if !plain || !is_sf2_name(file) {
         return Err(std::io::Error::other("not a file of the folder"));
@@ -459,7 +459,7 @@ fn run(dir: &Path, job: Job) -> Option<Sf2Done> {
             Sf2Done::SfzAdded(added)
         }
         Job::Load(key, _) if key.is_sfz() => {
-            let threads = crate::sounds::decode_threads();
+            let threads = crate::decode_threads();
             match sfzstore::load(&sfzstore::dir(dir), &key.file, threads) {
                 Ok(bank) => Sf2Done::Loaded(key, Ok(Arc::new(bank))),
                 Err(problem) => Sf2Done::SfzFailed(key, problem),

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use meloet_model::mixer::new_track_sends;
 use meloet_model::{BuiltinInstrument, InstrumentGroup, InstrumentRef, Song};
 use meloet_protocol::{InstrumentKind, StatusMessage};
+use meloet_sounds::sf2store::Sf2Key;
 
 use super::plugs::Spot;
 use super::seats::{AUDITION_SEAT, Seats};
@@ -17,7 +18,6 @@ use super::{EngineOp, Play};
 use crate::added::sound_name;
 use crate::instruments;
 use crate::samplerstore::PieceKey;
-use crate::sf2store::Sf2Key;
 use crate::state::Effect;
 
 /// The two bars of a sample phrase at tempo 120: what "0:02 / 0:04" counts to.
@@ -171,7 +171,7 @@ impl Play {
 
     /// None of the sounds that need the sound pack can sound: the pack is not found.
     pub fn pack_missing(&self) -> bool {
-        !(self.sounds.available().into_iter()).any(crate::sounds::sampled)
+        !(self.sounds.available().into_iter()).any(meloet_sounds::sampled)
     }
 
     /// The presets the added SF2 files have. Told at the start.

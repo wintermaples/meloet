@@ -6,6 +6,9 @@
 //! under 15 % for a second. A worker that keeps the audio thread waiting makes a block late;
 //! after three late blocks within a second the audio thread works alone for a while, longer
 //! each time.
+//!
+//! With the `dev-hooks` feature, `MELOET_ENGINE_SHARE=always` makes every engine share every
+//! block, as [`Sharing::always`] does: for tests of the whole app with the workers at work.
 
 /// The tracks' work is shared out when it is over this part of a block's length.
 const SHARE_OVER: f64 = 0.25;
@@ -25,6 +28,8 @@ const LATE_WITHIN_S: f64 = 1.0;
 /// [`PAUSE_MOST_S`] have gone by without one.
 const PAUSE_FIRST_S: u32 = 5;
 const PAUSE_MOST_S: u32 = 60;
+#[cfg(feature = "dev-hooks")]
+const SHARE_ENV: &str = "MELOET_ENGINE_SHARE";
 
 /// What a block came to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -55,8 +60,12 @@ pub(super) struct Sharing {
 
 impl Sharing {
     pub fn new() -> Sharing {
+        #[cfg(feature = "dev-hooks")]
+        let always = std::env::var(SHARE_ENV).is_ok_and(|v| v == "always");
+        #[cfg(not(feature = "dev-hooks"))]
+        let always = false;
         Sharing {
-            always: false,
+            always,
             shared: false,
             work_ns: 0.0,
             under: 0,

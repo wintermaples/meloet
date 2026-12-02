@@ -20,6 +20,13 @@
 //! next stretch before it goes through its tracks, so the host processes work at the same
 //! time and the engine only waits where an answer is not there yet.
 //!
+//! A slot is used by the thread that has its track's job: the audio thread, or a worker of
+//! the crew (docs/architecture.md 27-41). The audio thread asks ahead and a worker may wait
+//! for that answer; later stretches of the track are asked and waited for by the worker.
+//! Several threads then sleep for different slots at once, each until the same deadline, so
+//! a block with a host that does not answer still ends there. Effects on different tracks
+//! are in their plugins at the same time, as far as the host process has threads.
+//!
 //! The control side (meloet-core) makes the slot before it asks the host process to load the
 //! plugin, and keeps the [`PluginWatch`].
 //!
@@ -90,8 +97,9 @@ impl PluginWatch {
         self.unanswered.load(Relaxed)
     }
 
-    /// How long the audio thread has slept waiting for this plugin's answers in all, in
-    /// nanoseconds.
+    /// How long the engine's threads have slept waiting for this plugin's answers in all, in
+    /// nanoseconds. Threads that wait for different plugins at once each count their own
+    /// time, so the sum over plugins can be more than the time that went by.
     pub fn waited_ns(&self) -> u64 {
         self.waited_ns.load(Relaxed)
     }

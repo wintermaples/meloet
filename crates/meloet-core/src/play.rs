@@ -2325,7 +2325,7 @@ impl Play {
                             vocal::audio_clip_view(c, &map, state, resampled)
                         })
                         .map(|a| self.with_takes(a, c)),
-                    comp: wave3::comp_view(c),
+                    comp: comp::comp_view(c),
                 })
                 .collect()
         })
@@ -3272,8 +3272,8 @@ fn index_ranges(sorted: &[u32]) -> Vec<IndexRange> {
 
 pub(crate) mod ai;
 mod ai_point;
-mod ai_round14;
-mod arp;
+mod ai_voice;
+pub(crate) mod arp;
 mod audio;
 mod audiosync;
 mod automation;
@@ -3341,7 +3341,6 @@ mod voice;
 pub(crate) mod voice_preset;
 mod voice_time;
 mod warp;
-pub(crate) mod wave3;
 mod windows;
 
 pub use audio::ClipGains;

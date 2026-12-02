@@ -297,7 +297,7 @@ fn the_recent_songs_and_the_updates_are_sections_of_their_own() {
 
 /// Writes `ui/src/bridge/generated/round12.ts`: the numbers and lists protocol 31 added.
 #[test]
-fn export_round12_numbers() {
+fn export_click_scale_and_export_numbers() {
     let dir =
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/bridge/generated");
     std::fs::create_dir_all(&dir).unwrap();

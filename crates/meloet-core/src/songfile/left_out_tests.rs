@@ -1,6 +1,6 @@
-//! The fields of `wave3` in the song file: the arpeggio, the knobs, a comp, a
-//! tune and the master's lane come back; a song without them reads with the defaults; what is
-//! not understood reads as the default.
+//! The arpeggio, the knobs, a comp, a tune and the master's lane in the song file come
+//! back; a song without them reads with the defaults; what is not understood reads as the
+//! default.
 
 use meloet_model::{Arp, ArpRate, ArpShape, CompPiece, SoundKnob, SoundKnobs, Tune};
 use serde_json::{Value, json};
@@ -10,7 +10,7 @@ use super::*;
 
 const BAR: u64 = 4 * meloet_model::TICKS_PER_QUARTER;
 
-/// `vocal_song` with every field of `wave3` away from its default.
+/// `vocal_song` with each of these fields away from its default.
 fn with_all() -> Song {
     let mut song = vocal_song();
     let piano = Arc::make_mut(&mut song.doc.tracks[0]);
@@ -81,7 +81,7 @@ fn read(v: &Value) -> Option<Song> {
 }
 
 #[test]
-fn the_fields_of_waves_3_and_4_come_back() {
+fn the_fields_come_back() {
     let song = with_all();
     let v = json_of(&song);
     assert_eq!(v["version"], 7);

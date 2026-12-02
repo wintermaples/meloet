@@ -133,18 +133,18 @@ struct DocFile {
         skip_serializing_if = "Vec::is_empty"
     )]
     frozen: Vec<u32>,
-    /// The mix snapshots (`r14_m10.rs`), left out when there are none.
+    /// The mix snapshots (`mix_snapshots.rs`), left out when there are none.
     #[serde(
         default,
         deserialize_with = "or_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     mix_snapshots: Vec<serde_json::Value>,
-    /// The kept grooves and 「ノリの親」 (`r14_e1.rs`), left out when there are
+    /// The kept grooves and 「ノリの親」 (`grooves.rs`), left out when there are
     /// none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     grooves: Option<serde_json::Value>,
-    /// Who made what (`r14_n7.rs`), left out when all is the person's.
+    /// Who made what (`made.rs`), left out when all is the person's.
     #[serde(
         default,
         deserialize_with = "or_empty",
@@ -245,13 +245,13 @@ struct ShapeFile {
     semitones: i8,
     cents: i8,
     keep_formant: bool,
-    /// See `wave3`.
+    /// See `tune`.
     #[serde(
         default,
         deserialize_with = "or_default",
         skip_serializing_if = "Option::is_none"
     )]
-    tune: Option<wave3::TuneFile>,
+    tune: Option<tune::TuneFile>,
     /// 「作り方」 (the owner's decision): `"stretch"`; left out at 「声向き（PSOLA）」, and
     /// read as it when it is not understood.
     #[serde(
@@ -413,26 +413,26 @@ struct TrackFile {
     /// once the inserts have their ids.
     #[serde(default)]
     automation: Vec<serde_json::Value>,
-    /// See `wave3`.
+    /// See `arp` and `knobs`.
     #[serde(
         default,
         deserialize_with = "or_default",
         skip_serializing_if = "Option::is_none"
     )]
-    arp: Option<wave3::ArpFile>,
+    arp: Option<arp::ArpFile>,
     #[serde(
         default,
         deserialize_with = "or_default",
         skip_serializing_if = "Option::is_none"
     )]
-    knobs: Option<wave3::KnobsFile>,
-    /// See `r13_v3`.
+    knobs: Option<knobs::KnobsFile>,
+    /// See `voice_preset`.
     #[serde(
         default,
         deserialize_with = "or_default",
         skip_serializing_if = "Option::is_none"
     )]
-    voice: Option<r13_v3::VoiceFile>,
+    voice: Option<voice_preset::VoiceFile>,
 }
 
 /// `{"target": {"kind": "volume"}, "step": false, "resting": false, "points": [[0, 0.8],
@@ -610,7 +610,7 @@ struct InsertFile {
         skip_serializing_if = "Option::is_none"
     )]
     key: Option<u32>,
-    /// A voice preset put it there (`r13_v3`). As `bypassed`.
+    /// A voice preset put it there (`voice_preset`). As `bypassed`.
     #[serde(
         default,
         deserialize_with = "bool_or_false",
@@ -752,7 +752,7 @@ struct MasterFile {
     pan: i64,
     #[serde(default)]
     inserts: Vec<SlotFile>,
-    /// The lanes of the master's volume (`wave3`).
+    /// The lanes of the master's volume (`master_lanes`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     automation: Vec<serde_json::Value>,
 }
@@ -1048,7 +1048,7 @@ fn mixer_file(doc: &Doc) -> MixerFile {
             gain_db: doc.master.gain.db(),
             pan: i64::from(doc.master.pan.get()),
             inserts: slots_file(&doc.master.inserts),
-            automation: wave3::master_lanes_file(&doc.master_lanes),
+            automation: master_lanes::master_lanes_file(&doc.master_lanes),
         },
     }
 }
@@ -1281,14 +1281,14 @@ struct ClipFile {
     /// On a vocal clip, whose takes are then ids of `audioTakes`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shape: Option<ShapeFile>,
-    /// See `wave3`.
+    /// See `comp`.
     #[serde(
         default,
         deserialize_with = "or_default",
         skip_serializing_if = "Option::is_none"
     )]
     comp: Option<Vec<(u64, usize)>>,
-    /// See `r14_r5`.
+    /// See `level`.
     #[serde(
         default,
         deserialize_with = "or_default",
@@ -1317,7 +1317,7 @@ struct TakeFile {
     /// A quantized take: the recorded take it was made from, and how it was quantized.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     origin: Option<OriginFile>,
-    /// The notes that are not the person's alone (`r14_n7.rs`).
+    /// The notes that are not the person's alone (`made.rs`).
     #[serde(
         default,
         deserialize_with = "or_empty",
@@ -1346,7 +1346,7 @@ struct OriginFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
-    /// Left out for the grid (`r14_e1.rs`).
+    /// Left out for the grid (`grooves.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     groove: Option<serde_json::Value>,
     /// The quantize kept the habit. Left out when it did not.
@@ -1508,7 +1508,7 @@ struct QuantizeFile {
     /// Percent.
     swing: u8,
     align: AlignFile,
-    /// 「型」 (`r14_e1.rs`), left out for the grid.
+    /// 「型」 (`grooves.rs`), left out for the grid.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     groove: Option<serde_json::Value>,
     /// 「クセを残す」, left out when off.
@@ -1611,14 +1611,14 @@ pub fn encode(song: &Song) -> Vec<u8> {
                         semitones: s.semitones,
                         cents: s.cents,
                         keep_formant: s.keep_formant,
-                        tune: wave3::tune_file(s.tune),
+                        tune: tune::tune_file(s.tune),
                         pitch_method: match s.method {
                             PitchMethod::Psola => None,
                             PitchMethod::Stretch => Some(PitchMethodFile::Stretch),
                         },
                     }),
-                    comp: Some(wave3::comp_file(c)).filter(|p| !p.is_empty()),
-                    level: r14_r5::level_file(c),
+                    comp: Some(comp::comp_file(c)).filter(|p| !p.is_empty()),
+                    level: level::level_file(c),
                 })
                 .collect(),
             plugins: Vec::new(),
@@ -1628,9 +1628,9 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     serde_json::to_value(file).expect("a lane always serializes")
                 })
                 .collect(),
-            arp: wave3::arp_file(&t.arp),
-            knobs: wave3::knobs_file(&t.knobs),
-            voice: r13_v3::voice_file(t.voice),
+            arp: arp::arp_file(&t.arp),
+            knobs: knobs::knobs_file(&t.knobs),
+            voice: voice_preset::voice_file(t.voice),
         })
         .collect();
     let s = &song.session;
@@ -1690,9 +1690,9 @@ pub fn encode(song: &Song) -> Vec<u8> {
             folders: folders::folders_file(doc),
             chords: chords::chords_file(doc),
             frozen: freeze::frozen_file(doc),
-            mix_snapshots: r14_m10::snapshots_file(doc),
-            grooves: r14_e1::grooves_file(doc),
-            made: r14_n7::made_file(doc),
+            mix_snapshots: mix_snapshots::snapshots_file(doc),
+            grooves: grooves::grooves_file(doc),
+            made: made::made_file(doc),
         },
         takes,
         audio_takes,
@@ -1719,7 +1719,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     strength: q.strength(),
                     swing: q.swing(),
                     align: align_file(q.align),
-                    groove: r14_e1::choice_file(&q),
+                    groove: grooves::choice_file(&q),
                     habit: q.keep_habit,
                 }
             }),
@@ -1732,7 +1732,7 @@ pub fn encode(song: &Song) -> Vec<u8> {
                     };
                     Some(serde_json::to_value(file).expect("a lane always serializes"))
                 })
-                .chain(s.master_lane_folded.then(wave3::master_fold_file))
+                .chain(s.master_lane_folded.then(master_lanes::master_fold_file))
                 .collect(),
             monitor_effects: monitor::monitor_fx_file(&s.monitor_fx, doc),
             keys_from: keys_in::keys_from_file(&s.keys_in.from, doc),
@@ -1793,7 +1793,7 @@ fn roll_settings(s: &SessionFile) -> RollSettings {
             .and_then(|q| {
                 let align = align_of(&q.align);
                 QuantizeSettings::new(grid(q.division, q.triplet)?, q.strength, q.swing, align)
-                    .map(|new| r14_e1::with_choice(new, q.groove.as_ref()).with_habit(q.habit))
+                    .map(|new| grooves::with_choice(new, q.groove.as_ref()).with_habit(q.habit))
             })
             .unwrap_or_default(),
     }
@@ -1979,10 +1979,10 @@ fn take_file(take: &Take) -> TakeFile {
             strength: o.settings.strength(),
             swing: o.settings.swing(),
             align: align_file(o.settings.align),
-            groove: r14_e1::choice_file(&o.settings),
+            groove: grooves::choice_file(&o.settings),
             habit: o.settings.keep_habit,
         }),
-        made: r14_n7::note_marks_file(take),
+        made: made::note_marks_file(take),
     }
 }
 
@@ -2026,7 +2026,8 @@ fn to_song(file: SongFile) -> Option<Song> {
                 let grid = Grid::new(o.division, o.triplet)?;
                 let settings =
                     QuantizeSettings::new(grid, o.strength, o.swing, align_of(&o.align))?;
-                let settings = r14_e1::with_choice(settings, o.groove.as_ref()).with_habit(o.habit);
+                let settings =
+                    grooves::with_choice(settings, o.groove.as_ref()).with_habit(o.habit);
                 Some(TakeOrigin {
                     take: take.clone(),
                     settings,
@@ -2129,7 +2130,7 @@ fn to_song(file: SongFile) -> Option<Song> {
                         semitones: shape.semitones,
                         cents: shape.cents,
                         keep_formant: shape.keep_formant,
-                        tune: wave3::tune_of(shape.tune.as_ref()),
+                        tune: tune::tune_of(shape.tune.as_ref()),
                         method: match shape.pitch_method {
                             None | Some(PitchMethodFile::Psola) => PitchMethod::Psola,
                             Some(PitchMethodFile::Stretch) => PitchMethod::Stretch,
@@ -2153,13 +2154,13 @@ fn to_song(file: SongFile) -> Option<Song> {
                     }
                 }
             };
-            let comp = wave3::comp_of(
+            let comp = comp::comp_of(
                 c.comp.unwrap_or_default(),
                 kind.is_vocal(),
                 c.end - c.start,
                 c.takes.len(),
             );
-            let level = r14_r5::level_of(c.level, kind.is_vocal(), c.end - c.start);
+            let level = level::level_of(c.level, kind.is_vocal(), c.end - c.start);
             clips.push(Arc::new(Clip {
                 id: ClipId(c.id),
                 name: c.name,
@@ -2188,9 +2189,9 @@ fn to_song(file: SongFile) -> Option<Song> {
             muted: t.muted,
             clips,
             automation: Vec::new(),
-            arp: wave3::arp_of(t.arp),
-            knobs: wave3::knobs_of(t.knobs),
-            voice: r13_v3::voice_of(t.voice, kind.is_vocal()),
+            arp: arp::arp_of(t.arp),
+            knobs: knobs::knobs_of(t.knobs),
+            voice: voice_preset::voice_of(t.voice, kind.is_vocal()),
         }));
         lane_files.push(t.automation);
     }
@@ -2340,15 +2341,15 @@ fn to_song(file: SongFile) -> Option<Song> {
         track.automation = lanes_of(track, files, &mut doc.next_id)?;
     }
     meloet_model::mixer::mend_routing(&mut doc);
-    doc.master_lanes = wave3::master_lanes_of(master_lane_files, &mut doc.next_id)?;
+    doc.master_lanes = master_lanes::master_lanes_of(master_lane_files, &mut doc.next_id)?;
     doc.lyrics = Arc::new(lyrics::lyrics_of(lyric_files, &mut doc.next_id)?);
     let mut next_id = doc.next_id;
     doc.chords = Arc::new(chords::chords_of(chord_file, &doc, &mut next_id)?);
     doc.next_id = next_id;
     freeze::frozen_of(frozen_file, &mut doc);
-    doc.mix_snapshots = Arc::new(r14_m10::snapshots_of(mix_snapshot_file, &doc));
-    doc.grooves = Arc::new(r14_e1::grooves_of(groove_file, &doc));
-    doc.made = Arc::new(r14_n7::made_of(made_file, &doc));
+    doc.mix_snapshots = Arc::new(mix_snapshots::snapshots_of(mix_snapshot_file, &doc));
+    doc.grooves = Arc::new(grooves::grooves_of(groove_file, &doc));
+    doc.made = Arc::new(made::made_of(made_file, &doc));
     doc.knob_ties = Arc::new(ties::ties_of(d.knob_ties, &doc));
     let known = |id: u32| track_ids.contains(&id).then_some(TrackId(id));
     let roll = roll_settings(&s);
@@ -2369,7 +2370,7 @@ fn to_song(file: SongFile) -> Option<Song> {
         punch_range,
         roll,
         soloed: BTreeSet::new(),
-        master_lane_folded: (s.folded_lanes.iter()).any(|v| wave3::is_master_fold(v, &doc)),
+        master_lane_folded: (s.folded_lanes.iter()).any(|v| master_lanes::is_master_fold(v, &doc)),
         folded_lanes: (s.folded_lanes.into_iter())
             .filter_map(|v| {
                 let file: LaneRefFile = serde_json::from_value(v).ok()?;
@@ -2414,7 +2415,7 @@ fn to_take(t: TakeFile, origin: Option<TakeOrigin>) -> Option<Take> {
             })
         })
         .collect::<Option<Vec<_>>>()?;
-    r14_n7::put_note_marks(&mut notes, t.made);
+    made::put_note_marks(&mut notes, t.made);
     let controls = t
         .controls
         .into_iter()
@@ -2594,47 +2595,51 @@ fn folder_name(song: &str) -> String {
     }
 }
 
+mod arp;
 mod chords;
+mod comp;
+#[cfg(test)]
+mod eq_tests;
 mod folders;
-mod freeze;
-pub use freeze::saved_audio;
 #[cfg(test)]
 mod folders_tests;
+mod freeze;
+mod grooves;
+#[cfg(test)]
+mod grooves_tests;
+#[cfg(test)]
+mod habit_tests;
 #[cfg(test)]
 mod key_tests;
+mod knobs;
+#[cfg(test)]
+mod left_out_tests;
+mod level;
+#[cfg(test)]
+mod level_tests;
 mod lyrics;
+mod made;
+#[cfg(test)]
+mod made_tests;
+mod master_lanes;
+mod mix_snapshots;
+#[cfg(test)]
+mod mix_snapshots_tests;
+#[cfg(test)]
+mod multiband_tests;
 mod outputs;
 #[cfg(test)]
 mod punch_tests;
-mod r13_v3;
-#[cfg(test)]
-mod r13_v3_tests;
-mod r14_e1;
-#[cfg(test)]
-mod r14_e11_tests;
-#[cfg(test)]
-mod r14_e1_tests;
-mod r14_m10;
-#[cfg(test)]
-mod r14_m10_tests;
-#[cfg(test)]
-mod r14_m3_tests;
-#[cfg(test)]
-mod r14_m5_tests;
-mod r14_n7;
-#[cfg(test)]
-mod r14_n7_tests;
-mod r14_r5;
-#[cfg(test)]
-mod r14_r5_tests;
 mod routing;
 #[cfg(test)]
 mod routing_tests;
 #[cfg(test)]
 mod tests;
 mod ties;
+mod tune;
 #[cfg(test)]
 mod vocal_tests;
-mod wave3;
+mod voice_preset;
 #[cfg(test)]
-mod wave3_tests;
+mod voice_preset_tests;
+pub use freeze::saved_audio;

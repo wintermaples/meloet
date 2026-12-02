@@ -374,7 +374,7 @@ impl Play {
                 other => {
                     let knob = SoundKnob::from_index(param).filter(|&k| knob_usable(other, k))?;
                     LaneName::Knob {
-                        knob: super::wave3::knob_view(knob),
+                        knob: super::mixer::knob_view(knob),
                     }
                 }
             },

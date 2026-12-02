@@ -70,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn the_shapes_of_v3() {
+    fn the_shapes_of_voice_presets() {
         both_ways(
             Command::SetVoicePreset {
                 track: 6,

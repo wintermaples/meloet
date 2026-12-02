@@ -250,7 +250,7 @@ fn latency_and_audio_json_shape() {
 }
 
 #[test]
-fn status_23_json_shape() {
+fn vocal_status_json_shape() {
     let grand = SoundName::Builtin {
         instrument: InstrumentKind::GrandPiano,
     };

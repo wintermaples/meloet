@@ -4,9 +4,9 @@
 //! (`RecordReport::Event`, `Played::Key`), so a recording and 「さっきのを残す」 hold its notes.
 
 use meloet_model::{ARP_OCTAVES_MAX, TrackId, edit};
-use meloet_protocol::Arp;
+use meloet_protocol::{Arp, ArpRate, ArpShape};
 
-use super::{Play, wave3};
+use super::Play;
 use crate::state::Effect;
 
 impl Play {
@@ -16,11 +16,53 @@ impl Play {
         if self.busy() {
             return;
         }
-        let mut arp = wave3::arp_of(&arp);
+        let mut arp = arp_of(&arp);
         arp.octaves = arp.octaves.clamp(1, ARP_OCTAVES_MAX);
         if let Ok(e) = edit::set_arp(self.doc(), TrackId(track), arp) {
             self.apply(e, effects);
         }
+    }
+}
+
+pub(crate) fn arp_view(arp: &meloet_model::Arp) -> Arp {
+    Arp {
+        on: arp.on,
+        shape: match arp.shape {
+            meloet_model::ArpShape::Up => ArpShape::Up,
+            meloet_model::ArpShape::Down => ArpShape::Down,
+            meloet_model::ArpShape::UpDown => ArpShape::UpDown,
+            meloet_model::ArpShape::Random => ArpShape::Random,
+        },
+        rate: match arp.rate {
+            meloet_model::ArpRate::Quarter => ArpRate::Quarter,
+            meloet_model::ArpRate::Eighth => ArpRate::Eighth,
+            meloet_model::ArpRate::Sixteenth => ArpRate::Sixteenth,
+            meloet_model::ArpRate::ThirtySecond => ArpRate::ThirtySecond,
+        },
+        triplet: arp.triplet,
+        octaves: arp.octaves,
+        hold: arp.hold,
+    }
+}
+
+pub(crate) fn arp_of(arp: &Arp) -> meloet_model::Arp {
+    meloet_model::Arp {
+        on: arp.on,
+        shape: match arp.shape {
+            ArpShape::Up => meloet_model::ArpShape::Up,
+            ArpShape::Down => meloet_model::ArpShape::Down,
+            ArpShape::UpDown => meloet_model::ArpShape::UpDown,
+            ArpShape::Random => meloet_model::ArpShape::Random,
+        },
+        rate: match arp.rate {
+            ArpRate::Quarter => meloet_model::ArpRate::Quarter,
+            ArpRate::Eighth => meloet_model::ArpRate::Eighth,
+            ArpRate::Sixteenth => meloet_model::ArpRate::Sixteenth,
+            ArpRate::ThirtySecond => meloet_model::ArpRate::ThirtySecond,
+        },
+        triplet: arp.triplet,
+        octaves: arp.octaves,
+        hold: arp.hold,
     }
 }
 
@@ -61,7 +103,7 @@ mod tests {
     fn told(seat: usize, arp: Arp) -> EngineOp {
         EngineOp::Arp {
             seat,
-            arp: super::wave3::arp_of(&arp),
+            arp: super::arp_of(&arp),
         }
     }
 

@@ -164,7 +164,7 @@ fn audio_clip_json_shape() {
 }
 
 #[test]
-fn command_24_json_shape() {
+fn audio_clip_commands_json_shape() {
     for (command, json) in [
         (Command::SplitClips, json!({"type": "splitClips"})),
         (
@@ -320,7 +320,7 @@ fn drag_events_and_sections_json_shape() {
 }
 
 #[test]
-fn status_and_history_24_json_shape() {
+fn audio_clip_status_and_history_json_shape() {
     let track = TrackRef {
         number: 6,
         name: "歌".to_owned(),

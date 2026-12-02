@@ -8,80 +8,78 @@
 
 mod added;
 mod ai;
+mod ai_help;
+mod ai_point;
 mod app;
 mod arp;
 mod audio;
 mod automation;
 mod bounce;
+mod chords;
+mod clash;
 mod click;
 mod comp;
+mod compare;
+mod curves;
+mod earcopy;
+mod eq;
 mod export;
+mod export_pack;
+mod folders;
+mod freeze;
+mod grooves;
+mod habit;
+mod handoff;
+mod harmony;
 mod history;
+mod keys_in;
+mod knob_ties;
 mod knobs;
 mod language;
+mod level;
+mod lyrics;
+mod macros;
+mod materials;
+mod midi_import;
+mod mix_match;
+mod mix_snapshots;
+mod monitor_effects;
 mod mute_sets;
+mod note_shape;
+mod outside;
 mod pack;
+mod panes;
 mod params;
 mod patterns;
+mod pedal;
+mod pitch_fix;
+mod pitch_method;
+mod plugin_favorites;
 mod presets;
-mod r13_p1;
-mod r13_p11;
-mod r13_p2;
-mod r13_p3;
-mod r13_p5;
-mod r13_panes;
-mod r13_pitch_method;
+mod proposals;
+mod reference;
+mod replay;
+mod retake;
+mod routing;
+mod sampler;
+mod sections;
 #[cfg(test)]
-mod r13_settings_file;
-mod r13_v1;
-mod r13_v2;
-mod r13_v3;
-mod r13_v5;
-mod r13_w5;
-mod r14_ai3;
-mod r14_e2;
-mod r14_e3;
-mod r14_e4;
-mod r14_e7;
-mod r14_f2;
-mod r14_k1;
-mod r14_m1;
-mod r14_m10;
-mod r14_m11;
-mod r14_m5;
-mod r14_m7;
-mod r14_midi_import;
-mod r14_n2;
-mod r14_r1;
-mod r14_r2;
-mod r14_r4;
-mod r14_r5;
-mod r14_r8;
-mod r14_x2;
-mod r14_x3;
+mod settings_file;
+mod sfz;
+mod shortcuts;
+mod sidechain;
 mod take;
+mod take_compare;
+mod taketable;
 mod telemetry;
+mod templates;
 mod theme;
 mod timeline;
+mod unadd;
 mod vocal;
-// Removing sounds added later
-mod r14_e1;
-mod r14_f3;
-mod r14_unadd;
-// The whole-mix level match
-mod r14_ai4;
-mod r14_e11;
-mod r14_e12;
-mod r14_f5;
-mod r14_m10_match;
-mod r14_m12;
-mod r14_n1;
-mod r14_n7;
-mod r14_o2;
-mod r14_r9;
-mod r14_x4;
-mod r14_x6;
-mod r14_x7;
+mod voice_preset;
+mod voice_time;
+mod warp;
 
 use serde::{Deserialize, Serialize};
 
@@ -92,6 +90,11 @@ pub use added::{
     Sf2PresetView, SoundName, SoundRef, SoundSampleView, SoundView, StandIn,
 };
 pub use ai::{AiLinkView, AiPort};
+pub use ai_help::{
+    AiCounts, AiHelpView, AiRecordTrack, AiRecordView, AiValueGroup, AiValueKind, MADE_AI,
+    MADE_AI_EDITED, MADE_PERSON, MADE_PERSON_AI_EDITED,
+};
+pub use ai_point::{AI_NOTE_MAX, AiPointView};
 pub use app::{RECENT_SHOWN, RecentSong, UpdatesView};
 pub use arp::{ARP_KEYS_MAX, ARP_OCTAVES_MAX, Arp, ArpRate, ArpShape};
 pub use audio::{
@@ -107,8 +110,26 @@ pub use automation::{
     LaneHome, LaneName, LanePoint, LanePoints, LaneRef, LaneView, WritingLane,
 };
 pub use bounce::BounceView;
+pub use chords::{
+    ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
+};
+pub use clash::{
+    CLASH_ABSENT, CLASH_BANDS, CLASH_CUT_DB, CLASH_DUCK_DB, CLASH_EDGES_HZ, CLASH_NOBODY,
+    CLASH_PARTNERS_MAX, CLASH_SOME, CLASH_STRONG, ClashFix, ClashPartnerView, ClashState,
+    ClashView,
+};
 pub use click::{CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, ClickSound, ClickWhen};
 pub use comp::{AudioTakeView, COMP_ROWS_MAX, CompPiece, TUNE_STRENGTH_MAX, TuneView};
+pub use compare::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
+pub use curves::{
+    AutoCurve, AutoShape, CURVE_AMOUNT_STEPS, CURVE_BEND_MOST, CurveKind, LaneCurve,
+    SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
+};
+pub use earcopy::{
+    EAR_MOST_S, EAR_SPEED_LEAST, EAR_SPEED_MOST, EAR_SPEED_START, EarCopyView, EarFocus,
+    EarNoteView, EarSource, EarSourceView, EarState,
+};
+pub use eq::{EQ_BANDS, EQ_SPECTRUM_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ};
 pub use export::{
     EXPORT_MATCH_LUFS, EXPORT_MATCH_QUIETEST_LUFS, EXPORT_MATCH_TRUE_PEAK_DB,
     EXPORT_MP3_DEFAULT_KBPS, EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, EXPORT_PICTURE_MAX_BYTES,
@@ -117,114 +138,97 @@ pub use export::{
     ExportMidiProblem, ExportMidiTrack, ExportMidiTracks, ExportRange, ExportReplace,
     ExportRunView, ExportSolo, ExportStoppedPlugin, ExportTail, ExportView,
 };
+pub use export_pack::ExportPackView;
+pub use folders::{FolderRef, FolderView, MAX_FOLDERS};
+pub use freeze::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
+pub use grooves::{GROOVES_MAX, GrooveChoice, GrooveRefused, GrooveView, GroovesView};
+pub use habit::{HabitCellView, HabitChartView, HabitView};
+pub use harmony::HarmonyKind;
 pub use history::{HistoryRow, HistoryView, MeterValue, StepName, StepPlace, StepWhat, StripName};
+pub use keys_in::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
+pub use knob_ties::{
+    KNOB_CC_MAX, KNOB_CHANNELS, KNOB_REST_MS, KnobTarget, KnobTieName, KnobTieView,
+};
 pub use knobs::{SOUND_KNOB_DEFAULTS, SoundKnob, SoundKnobsView};
 pub use language::Language;
+pub use level::{
+    EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
+    LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
+};
+pub use lyrics::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
+pub use macros::{MACRO_NAME_MAX, MACRO_STEPS_MAX, MacroNo, MacroOn, MacroView, MacrosView};
+pub use materials::{
+    MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
+    MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
+};
+pub use midi_import::MidiAskView;
+pub use mix_match::{MIX_MATCH_HERE_BARS, MixLevelState, MixLevelView, MixMatchOver};
+pub use mix_snapshots::{
+    MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, MixFrom, MixListenView, MixSnapshotView,
+};
+pub use monitor_effects::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
 pub use mute_sets::{MUTE_SET_NAME_MAX, MUTE_SETS_MAX, MuteSetView};
+pub use note_shape::{
+    JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom,
+};
+pub use outside::{MidiClockView, OUTSIDE_EARLY_MAX_MS, OutPortView, OutsideView};
 pub use pack::{PackFailure, PackFetchView, SoundsView};
+pub use panes::BandSize;
 pub use params::{
     EffectName, NamedInsert, ParamEnd, ParamGroup, ParamKind, ParamRef, ParamRow, ParamTable,
     ParamValue, ParamValues, PluginWindowKind, PluginWindowView, SelectedParams, SelectedPlugin,
     WindowsView,
 };
 pub use patterns::{PatternGroup, PatternSampleView, PatternView};
-pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
-pub use r13_p1::{FolderRef, FolderView, MAX_FOLDERS};
-pub use r13_p2::KeyChoice;
-pub use r13_p3::{ReferenceState, ReferenceView};
-pub use r13_p5::{KNOB_CC_MAX, KNOB_CHANNELS, KNOB_REST_MS, KnobTarget, KnobTieName, KnobTieView};
-pub use r13_p11::{
-    PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
-};
-pub use r13_panes::BandSize;
-pub use r13_pitch_method::PitchMethod;
-pub use r13_v1::{LYRIC_CHARS_MAX, LYRIC_LAST_BARS, LyricView};
-pub use r13_v2::{MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, MonitorEffects};
-pub use r13_v3::{VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, VoicePresetId, VoicePresetView};
-pub use r13_v5::{
+pub use pedal::{PedalFixView, PedalMoveView, PedalSpotKind, PedalSpotView};
+pub use pitch_fix::{
     FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, PitchFix, VOICE_BLOB_LEN, VOICE_HEADER_LEN,
     VOICE_KIND, VOICE_VERSION, VoiceBlob, VoiceError, VoicePitch, VoiceState, VoiceView,
 };
-pub use r13_w5::{JITTER_MS_MAX, JITTER_MS_MIN, NoteShape, STRUM_MS_MAX, STRUM_MS_MIN, StrumFrom};
-pub use r14_ai3::{
+pub use pitch_method::PitchMethod;
+pub use plugin_favorites::{
+    PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, PluginFavoriteView, PluginFavoritesView,
+};
+pub use presets::{PRESET_NAME_MAX, PRESETS_PER_EFFECT, PresetRef, PresetsView, UserPresets};
+pub use proposals::{
     PROPOSALS_MAX, ProposalHeardView, ProposalPartKind, ProposalPartView, ProposalView,
     ProposalsView,
 };
-pub use r14_ai4::{AI_NOTE_MAX, AiPointView};
-pub use r14_e1::{GROOVES_MAX, GrooveChoice, GrooveRefused, GrooveView, GroovesView};
-pub use r14_e2::{
-    AutoCurve, AutoShape, CURVE_AMOUNT_STEPS, CURVE_BEND_MOST, CurveKind, LaneCurve,
-    SHAPE_RATE_MIN, SHAPE_TURNS_MAX,
-};
-pub use r14_e3::{OnsetsState, WARP_SPEED_MOST, WarpMarkerView, WarpView};
-pub use r14_e4::{
-    FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS, SamplerFormView,
-    SamplerKeysView, SamplerLayout, SamplerView,
-};
-pub use r14_e7::{
-    ChordAt, ChordLaneView, ChordName, ChordQuality, ChordView, KeyChangeView, KeyName,
-};
-pub use r14_e11::{HabitCellView, HabitChartView, HabitView};
-pub use r14_e12::{
-    EAR_MOST_S, EAR_SPEED_LEAST, EAR_SPEED_MOST, EAR_SPEED_START, EarCopyView, EarFocus,
-    EarNoteView, EarSource, EarSourceView, EarState,
-};
-pub use r14_f2::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
-pub use r14_f3::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
-pub use r14_f5::{MACRO_NAME_MAX, MACRO_STEPS_MAX, MacroNo, MacroOn, MacroView, MacrosView};
-pub use r14_k1::{
-    HeardPieceView, SECTION_ORDER_MAX, SectionBoxView, SectionJumpView, SectionLaneView,
-    SectionsHeardView,
-};
-pub use r14_m1::{MAX_RETURNS, OutputName, OutputRef};
-pub use r14_m5::{EQ_BANDS, EQ_SPECTRUM_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ};
-pub use r14_m7::{FreezeBlocked, FreezeState, FreezeView, StandInWhy};
-pub use r14_m10::{
-    MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, MixFrom, MixListenView, MixSnapshotView,
-};
-pub use r14_m10_match::{MIX_MATCH_HERE_BARS, MixLevelState, MixLevelView, MixMatchOver};
-pub use r14_m11::{COMPARE_MATCH_MOST_DB, COMPARE_MEASURE_S, CompareView};
-pub use r14_m12::{
-    CLASH_ABSENT, CLASH_BANDS, CLASH_CUT_DB, CLASH_DUCK_DB, CLASH_EDGES_HZ, CLASH_NOBODY,
-    CLASH_PARTNERS_MAX, CLASH_SOME, CLASH_STRONG, ClashFix, ClashPartnerView, ClashState,
-    ClashView,
-};
-pub use r14_midi_import::MidiAskView;
-pub use r14_n1::{TakeCell, TakeColumn, TakeHeard, TakeRow, TakeTableState, TakeTableView};
-pub use r14_n2::{ReplayGoing, ReplayModeView, ReplayNote, ReplayView};
-pub use r14_n7::{
-    AiCounts, AiHelpView, AiRecordTrack, AiRecordView, AiValueGroup, AiValueKind, MADE_AI,
-    MADE_AI_EDITED, MADE_PERSON, MADE_PERSON_AI_EDITED,
-};
-pub use r14_o2::{PedalFixView, PedalMoveView, PedalSpotKind, PedalSpotView};
-pub use r14_r1::{KeysInView, KeysRecordingView, MAX_ARMED_KEYS};
-pub use r14_r2::HarmonyKind;
-pub use r14_r4::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
-pub use r14_r5::{
-    EvenLevelAsk, LEVEL_MOST_DB_DEFAULT, LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN,
-    LEVEL_STRENGTH_DEFAULT, LevelInto, LevelPointView, LevelingView,
-};
-pub use r14_r8::{TakeCompareView, TakePairView};
-pub use r14_r9::{
+pub use reference::{ReferenceState, ReferenceView};
+pub use replay::{ReplayGoing, ReplayModeView, ReplayNote, ReplayView};
+pub use retake::{
     GuideChoice, RETAKE_LATE_MS, RETAKE_OFF_CENTS, RetakeLate, RetakeOff, RetakeRow, RetakeState,
     RetakeView, SingGuideView,
 };
-pub use r14_unadd::{AddedFileRef, UnaddAskView, UnaddView};
-pub use r14_x2::{MidiClockView, OUTSIDE_EARLY_MAX_MS, OutPortView, OutsideView};
-pub use r14_x3::{
-    MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX, MaterialFolderView, MaterialKey,
-    MaterialPickView, MaterialPlace, MaterialTrial, MaterialView, MaterialsView,
+pub use routing::{MAX_RETURNS, OutputName, OutputRef};
+pub use sampler::{
+    FIRST_SLICE_KEY, MAX_ENVELOPE_MS, MAX_SLICES, SAMPLER_MAX_SECONDS, SamplerFormView,
+    SamplerKeysView, SamplerLayout, SamplerView,
 };
-pub use r14_x6::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
-pub use r14_x7::ExportPackView;
+pub use sections::{
+    HeardPieceView, SECTION_ORDER_MAX, SectionBoxView, SectionJumpView, SectionLaneView,
+    SectionsHeardView,
+};
+pub use sfz::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
+pub use shortcuts::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
+pub use sidechain::KeyChoice;
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
 };
+pub use take_compare::{TakeCompareView, TakePairView};
+pub use taketable::{TakeCell, TakeColumn, TakeHeard, TakeRow, TakeTableState, TakeTableView};
 pub use telemetry::{
     MicMeter, MicPitch, SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN,
     TELEMETRY_NO_VALUE, TELEMETRY_VERSION, Telemetry, TelemetryError, TransportReading,
 };
+pub use templates::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
+pub use unadd::{AddedFileRef, UnaddAskView, UnaddView};
+pub use voice_preset::{
+    VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, VoicePresetId, VoicePresetView,
+};
+pub use voice_time::{ALIGN_REACH_MS, BlobPart, VoiceLeadView};
+pub use warp::{OnsetsState, WARP_SPEED_MOST, WarpMarkerView, WarpView};
 
 pub use theme::Theme;
 pub use timeline::{
@@ -2398,7 +2402,7 @@ pub enum Command {
         folder: u32,
         to: OutputRef,
     },
-    // `crate::r14_r4`: the timing of a vocal clip's voice. Each of the three
+    // `crate::voice_time`: the timing of a vocal clip's voice. Each of the three
     // that move is one step and gives the clip a take with a new id over the same audio and
     // other warp markers; an old `take`, a blob that is none, and a place the blobs are at
     // already do nothing.
@@ -2552,7 +2556,7 @@ pub enum Command {
         track: u32,
         keys: SamplerKeysView,
     },
-    // 「ハモリを作る」 (`crate::r14_r2`).
+    // 「ハモリを作る」 (`crate::harmony`).
     /// 「ハモリを作る」 of the vocal clip `clip`, whose shown take is `take`: a new vocal track
     /// right below the clip's, with one clip in the same place over the same audio, each blob
     /// of its voice moved to the note of the chord or the scale a third away (`kind`), or the
@@ -2565,7 +2569,7 @@ pub enum Command {
         take: u32,
         kind: HarmonyKind,
     },
-    // Mix snapshots, and hearing an old mix (`crate::r14_m10`).
+    // Mix snapshots, and hearing an old mix (`crate::mix_snapshots`).
     /// 「今のミックスを残す…」: the song's mix now is kept as the snapshot `name` (the spaces
     /// at its ends taken off; not empty, at most `MIX_SNAPSHOT_NAME_MAX` characters). One
     /// step. A snapshot of that name is written over only with `overwrite`; nothing when the
@@ -2647,7 +2651,7 @@ pub enum Command {
     },
     /// Ends 「並べかえの試し聞き」: the song stops and is where it was.
     EndHearSections,
-    // The drawn view of the built-in EQ (`r14_m5`). Each is dropped when the
+    // The drawn view of the built-in EQ (`eq`). Each is dropped when the
     // slot holds no built-in EQ by now.
     /// A band dragged in the drawn view (its 「高さ」 and 「上げ下げ」), or its 「幅」 turned with
     /// the wheel. `commit` as for `SetParam`: `false` only the sound has the values (at most
@@ -2682,7 +2686,7 @@ pub enum Command {
     SetEqSpectrum {
         on: bool,
     },
-    // Removing sounds added later (`r14_unadd`). None is a step: the files are
+    // Removing sounds added later (`unadd`). None is a step: the files are
     // the PC's, not the song's.
     /// 「（名前）を外す」 of the right-click menu of an added file's heading in the shelf, or of
     /// a row under it. When the open song uses the file, `UnaddView::ask` is put up first;
@@ -2701,7 +2705,7 @@ pub enum Command {
     },
     /// 「やめる」 of the dialog, and Esc (`Back` puts it away first).
     CancelRemoveAddedFile,
-    // Templates (`r14_f3`). Keeping and deleting are no steps.
+    // Templates (`templates`). Keeping and deleting are no steps.
     /// 「雛形として残す…」 of a track or of the song, 「エフェクトの並びを残す…」 of a strip:
     /// kept under `name` (the spaces at its ends taken off, at most `TEMPLATE_NAME_MAX`
     /// characters), then `StatusMessage::TemplateKept`. A template of that kind with that
@@ -2732,7 +2736,7 @@ pub enum Command {
     DeleteTemplate {
         id: u32,
     },
-    // Keys takes compared note by note (`crate::r14_r8`).
+    // Keys takes compared note by note (`crate::take_compare`).
     /// 「テイク N とくらべる」: the piano roll shows the take of number `number` (from 1) of
     /// the keys clip `clip` over the shown take (`PianoRollView::compare`); `None` ends it.
     /// Not a step, not saved. Nothing for a clip the piano roll does not show, a vocal clip,
@@ -2765,7 +2769,7 @@ pub enum Command {
         take: u32,
         numbers: Vec<u32>,
     },
-    // Grooves (`crate::r14_e1`).
+    // Grooves (`crate::grooves`).
     /// 「型」 and 「強さも寄せる」 of the quantize panel: what the next `Quantize` pulls
     /// toward. Not a step; kept with the song like `SetQuantize`. A choice that names nothing
     /// is dropped.
@@ -2789,7 +2793,7 @@ pub enum Command {
     SetGrooveParent {
         track: Option<u32>,
     },
-    // The whole-mix level match (`r14_m10_match`). Each does nothing while no mix
+    // The whole-mix level match (`mix_match`). Each does nothing while no mix
     // is heard. Not steps.
     /// 「音量をそろえる」 of the mix heard (`MixLevelView::matched`).
     SetListenMixMatch {
@@ -2822,7 +2826,7 @@ pub enum Command {
         band: u8,
         fix: ClashFix,
     },
-    // The guide for singing and 「歌い直しリスト」 (`r14_r9`). None is a step.
+    // The guide for singing and 「歌い直しリスト」 (`retake`). None is a step.
     /// 「お手本」 (`WorkspaceView::sing_guide`): not part of the song, kept while it is open.
     SetSingGuide {
         guide: GuideChoice,
@@ -2849,13 +2853,13 @@ pub enum Command {
     /// Dropping SFZ files on the window does the same with no command. Not while counting in
     /// or recording.
     AddSfz,
-    // Keeping the player's habit (`crate::r14_e11`). Not a step: a setting of the quantize
+    // Keeping the player's habit (`crate::habit`). Not a step: a setting of the quantize
     // panel, kept in the song with the others.
     /// 「クセを残す」 of the quantize panel (`PianoRollView::habit`).
     SetKeepHabit {
         keep: bool,
     },
-    // Macros made from the history (`r14_f5`). Keeping and deleting are no
+    // Macros made from the history (`macros`). Keeping and deleting are no
     // steps.
     /// 「型にする」: the steps of the history whose `HistoryRow::step` are `steps` are kept as
     /// a macro under `name` (the spaces at its ends taken off, at most `MACRO_NAME_MAX`
@@ -2879,7 +2883,7 @@ pub enum Command {
     DeleteMacro {
         name: String,
     },
-    // 「弾き直し」 (`crate::r14_n2`).
+    // 「弾き直し」 (`crate::replay`).
     /// 「弾き直し」 of the transport band (`TransportView::replay`), next to 「重ねる」:
     /// while on, a recording on a keys track goes into the shown take of the clip there as
     /// with 「重ねる」, and the old notes it replays go. Turning it on turns 「重ねる」 off,
@@ -2893,7 +2897,7 @@ pub enum Command {
     /// (`PianoRollView::replay` says them ahead). One step (`StepName::Replay`; with no
     /// clip there, `KeepPlayed`'s). Nothing while busy.
     ReplayPlayed,
-    // The take table (`crate::r14_n1`). None is a step; a cell is chosen with
+    // The take table (`crate::taketable`). None is a step; a cell is chosen with
     // `SetComp`.
     /// Opens the take table of a vocal clip of two takes or more (`WorkspaceView::take_table`);
     /// nothing for another clip.
@@ -2913,7 +2917,7 @@ pub enum Command {
         from: u64,
         take: u32,
     },
-    // 「ペダルのにごり取り」 (`crate::r14_o2`).
+    // 「ペダルのにごり取り」 (`crate::pedal`).
     /// 「ペダルのにごり取り」 「直す」: the pedal changes of the spots at `spots` (indexes in
     /// `PianoRollView::pedal`) of the shown take `take` moved. One step
     /// (`StepName::FixPedal`), a new take in place of the shown one; the moved pedal points
@@ -2923,7 +2927,7 @@ pub enum Command {
         take: u32,
         spots: Vec<u32>,
     },
-    // The ear-copy desk (`r14_e12`). None is a step; nothing is saved. A note
+    // The ear-copy desk (`earcopy`). None is a step; nothing is saved. A note
     // is written from it with `AddNote`.
     /// 「耳コピ」 of the piano roll's toolbar: the desk opens (`PianoRollView::ear`) or
     /// closes; closing stops what it plays. Its source, speed and focus are kept while meloet
@@ -2970,19 +2974,19 @@ pub enum Command {
         track: u32,
     },
     /// 「ファイル ▸ ほかのソフトへ渡す…」: `OpenExport` with 「範囲」 set to
-    /// `ExportRange::Handoff` (`crate::r14_x4`). Not while counting in or recording, and not
+    /// `ExportRange::Handoff` (`crate::handoff`). Not while counting in or recording, and not
     /// while an export runs.
     OpenHandoff,
     /// 「AI に見せる」: core keeps what is selected now, with `note` (the spaces at the ends
     /// taken off, cut at `AI_NOTE_MAX` characters), for the AI link to read
-    /// (`crate::r14_ai4`), in place of what it kept before; the status line says
+    /// (`crate::ai_point`), in place of what it kept before; the status line says
     /// `StatusMessage::PointedForAi`. Not while the AI link is off. No step.
     PointForAi {
         note: String,
     },
     /// 「AI に見せるのをやめる」: what `PointForAi` kept goes. No step.
     ClearAiPoint,
-    // The proposals of an AI (`crate::r14_ai3`).
+    // The proposals of an AI (`crate::proposals`).
     /// The song is heard with `parts` (indexes of `ProposalView::parts`; the parts they
     /// need come along) of `proposal` in place of the song's (`ProposalsView::heard`), in
     /// place of what was heard before. Listening only: no step. Nothing for a proposal that
@@ -3008,7 +3012,7 @@ pub enum Command {
     DropProposals {
         proposal: Option<u32>,
     },
-    // The AI help record (`crate::r14_n7`). None is a step.
+    // The AI help record (`crate::ai_help`). None is a step.
     /// 「AI の手伝いの記録…」: its box opens (`AiHelpView::record`).
     OpenAiRecord,
     CloseAiRecord,
@@ -3017,7 +3021,7 @@ pub enum Command {
         on: bool,
     },
     /// 「ファイル ▸ 箱に詰める…」: `OpenExport` with 「範囲」 set to `ExportRange::Pack`
-    /// (`crate::r14_x7`), as `OpenHandoff`.
+    /// (`crate::export_pack`), as `OpenHandoff`.
     OpenPack,
 }
 
@@ -4348,7 +4352,7 @@ pub struct WorkspaceView {
     pub take_table: Option<TakeTableView>,
     /// What `Command::PointForAi` kept, while it is kept.
     pub ai_point: Option<AiPointView>,
-    /// The proposals of an AI that wait (`crate::r14_ai3`); `None`: none. Boxed: it is
+    /// The proposals of an AI that wait (`crate::proposals`); `None`: none. Boxed: it is
     /// large and mostly not there.
     pub proposals: Option<Box<ProposalsView>>,
 }
@@ -6002,50 +6006,48 @@ pub struct SendReply {
 }
 
 #[cfg(test)]
-mod r13_w4_tests;
-#[cfg(test)]
 mod tests;
 #[cfg(test)]
-mod tests23;
+mod tests_ai_link;
 #[cfg(test)]
-mod tests24;
+mod tests_arp_knobs_comps;
 #[cfg(test)]
-mod tests25;
+mod tests_audio_clips;
 #[cfg(test)]
-mod tests26;
+mod tests_audio_export;
 #[cfg(test)]
-mod tests27;
+mod tests_audio_join;
 #[cfg(test)]
-mod tests28;
+mod tests_audio_tempo;
 #[cfg(test)]
-mod tests29;
+mod tests_click_scales_tools;
 #[cfg(test)]
-mod tests30;
+mod tests_clip_edits;
 #[cfg(test)]
-mod tests31;
+mod tests_dialog_questions;
 #[cfg(test)]
-mod tests32;
+mod tests_drum_patterns;
 #[cfg(test)]
-mod tests33;
+mod tests_export_check;
 #[cfg(test)]
-mod tests34;
+mod tests_export_master;
 #[cfg(test)]
-mod tests35;
+mod tests_key_names;
 #[cfg(test)]
-mod tests36;
+mod tests_keys_presets_effects;
 #[cfg(test)]
-mod tests37;
+mod tests_midi_export;
 #[cfg(test)]
-mod tests38;
+mod tests_mute_sets;
 #[cfg(test)]
-mod tests39;
+mod tests_other_takes;
 #[cfg(test)]
-mod tests40;
+mod tests_step_input;
 #[cfg(test)]
-mod tests42;
+mod tests_theme;
 #[cfg(test)]
-mod tests_r13_join;
+mod tests_tuner;
 #[cfg(test)]
-mod tests_r13_p4;
+mod tests_vocal_input;
 #[cfg(test)]
-mod tests_r13_v9;
+mod tests_write_failures;

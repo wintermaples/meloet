@@ -22,7 +22,6 @@ use meloet_protocol::{
 
 use super::Play;
 use super::automation::{LaneKey, LetGo};
-use super::wave3::{knob_view, model_knob};
 use crate::added::{slots_view, sound_name};
 use crate::convert::{effect_kind, model_effect};
 use crate::instruments::kind_of;
@@ -810,7 +809,7 @@ impl Play {
             gain_db: gain_view(master.gain),
             pan: master.pan.get(),
             slots: self.slots_of(StripId::Master, &master.inserts),
-            lanes: super::wave3::master_lanes_view(self.doc()),
+            lanes: master_lanes_view(self.doc()),
         }
     }
 
@@ -882,3 +881,36 @@ mod tests;
 
 #[cfg(test)]
 mod knob_tests;
+
+pub(crate) fn model_knob(knob: meloet_protocol::SoundKnob) -> meloet_model::SoundKnob {
+    match knob {
+        meloet_protocol::SoundKnob::Brightness => meloet_model::SoundKnob::Brightness,
+        meloet_protocol::SoundKnob::Attack => meloet_model::SoundKnob::Attack,
+        meloet_protocol::SoundKnob::Release => meloet_model::SoundKnob::Release,
+        meloet_protocol::SoundKnob::Vibrato => meloet_model::SoundKnob::Vibrato,
+    }
+}
+
+pub(crate) fn knob_view(knob: meloet_model::SoundKnob) -> meloet_protocol::SoundKnob {
+    match knob {
+        meloet_model::SoundKnob::Brightness => meloet_protocol::SoundKnob::Brightness,
+        meloet_model::SoundKnob::Attack => meloet_protocol::SoundKnob::Attack,
+        meloet_model::SoundKnob::Release => meloet_protocol::SoundKnob::Release,
+        meloet_model::SoundKnob::Vibrato => meloet_protocol::SoundKnob::Vibrato,
+    }
+}
+
+/// The master's lanes, of its volume (`MasterView::lanes`).
+pub(crate) fn master_lanes_view(doc: &meloet_model::Doc) -> Vec<meloet_protocol::LaneView> {
+    (doc.master_lanes.iter())
+        .filter(|l| l.target == meloet_model::AutoTarget::Volume)
+        .map(|l| meloet_protocol::LaneView {
+            target: meloet_protocol::AutoTarget::Volume,
+            name: meloet_protocol::LaneName::Volume,
+            lane_id: l.id.0,
+            points: u32::try_from(l.points.len()).unwrap_or(u32::MAX),
+            step: l.step,
+            resting: l.resting,
+        })
+        .collect()
+}

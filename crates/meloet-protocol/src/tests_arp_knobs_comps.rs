@@ -414,7 +414,7 @@ fn generated_dir() -> std::path::PathBuf {
 
 /// Writes `ui/src/bridge/generated/round12wave3.ts`: the numbers and lists protocol 33 added.
 #[test]
-fn export_round12_wave3_numbers() {
+fn export_arp_knob_and_section_numbers() {
     let dir = generated_dir();
     std::fs::create_dir_all(&dir).unwrap();
     let list = |v: Value| serde_json::to_string(&v).unwrap();

@@ -9,10 +9,10 @@ use meloet_protocol::{
     Command, ExportChange, ExportCheck, ExportFailure, ExportFormat, ExportMidiProblem,
     ExportMidiTrack, ExportMidiTracks, ExportRange, ExportRunView, RecordFormat,
 };
+use meloet_smf::smf;
+use meloet_smf::test_help::{BAR, Parts, song};
 
 use super::{ExportAsk, ExportDirs, midi};
-use crate::midi::smf;
-use crate::midi::tests::{BAR, Parts, song};
 use crate::settings::{Settings, temp_dir};
 use crate::state::{Effect, Input, Model};
 

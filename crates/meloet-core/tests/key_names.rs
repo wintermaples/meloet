@@ -16,7 +16,6 @@ use std::time::Duration;
 use meloet_core::ai::{
     AiAnswer, AiAsk, AiInstrument, AiKeyMap, AiKeyNote, AiKeySource, AiNote, AiPlace, AiRefusal,
 };
-use meloet_core::midi;
 use meloet_core::play::keynames::read_sf2;
 use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
@@ -347,7 +346,7 @@ fn a_plugin_that_names_its_keys_is_exported_on_the_drum_channel() {
         );
     }
     let places = [drums as usize - 1, kit as usize - 1];
-    let channel = |file: &midi::smf::Smf, place: usize| {
+    let channel = |file: &meloet_smf::smf::Smf, place: usize| {
         let notes = &file.tracks[place + 1].notes;
         assert_eq!(notes.len(), 1, "{place}");
         notes[0].channel
@@ -360,7 +359,7 @@ fn a_plugin_that_names_its_keys_is_exported_on_the_drum_channel() {
         .collect();
     assert_eq!((kits[places[0]], kits[places[1]]), (true, false));
     let all: Vec<usize> = (0..read.song.doc.tracks.len()).collect();
-    let made = midi::midi_file(
+    let made = meloet_smf::midi_file(
         &read.song.doc,
         &all,
         &read.plugin_kits,
@@ -370,10 +369,10 @@ fn a_plugin_that_names_its_keys_is_exported_on_the_drum_channel() {
         1920,
     )
     .unwrap();
-    let file = midi::smf::read(&midi::smf::write(&made.file)).unwrap();
+    let file = meloet_smf::smf::read(&meloet_smf::smf::write(&made.file)).unwrap();
     assert_eq!(
         (channel(&file, places[0]), channel(&file, places[1])),
-        (midi::DRUM_CHANNEL, 0)
+        (meloet_smf::DRUM_CHANNEL, 0)
     );
 
     // The dialog: saved first, so the file goes beside the song.
@@ -397,10 +396,10 @@ fn a_plugin_that_names_its_keys_is_exported_on_the_drum_channel() {
         unreachable!()
     };
     let path = song.parent().unwrap().join(file);
-    let file = midi::smf::read(&std::fs::read(&path).unwrap()).unwrap();
+    let file = meloet_smf::smf::read(&std::fs::read(&path).unwrap()).unwrap();
     assert_eq!(
         (channel(&file, places[0]), channel(&file, places[1])),
-        (midi::DRUM_CHANNEL, 0)
+        (meloet_smf::DRUM_CHANNEL, 0)
     );
     drop(core);
     let _ = std::fs::remove_dir_all(&root);

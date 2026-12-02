@@ -23,6 +23,7 @@ dev-hooks = ["meloet-core/dev-hooks", "dep:cairo-rs"]
 [dependencies]
 meloet-ai = { workspace = true }
 meloet-core = { workspace = true }
+meloet-export = { workspace = true }
 meloet-os = { workspace = true }
 meloet-protocol = { workspace = true }
 meloet-songfile = { workspace = true }

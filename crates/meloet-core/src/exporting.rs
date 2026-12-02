@@ -5,7 +5,7 @@
 //! in, [`ExportAsk`]s go out. The work itself (a second engine made from the copy of the
 //! `Doc` in an [`ExportJob`], on a thread of its own, into a file of the work place) is
 //! whoever takes the asks: it gets its plugins through [`crate::plugins::export`] and writes
-//! through [`crate::export::sink`].
+//! through [`meloet_export::sink`].
 //!
 //! One job is one rendering of a range. It starts when the dialog opens, so that the check
 //! has numbers to show, and 「書き出す」 keeps it and has it brought into the chosen form
@@ -13,9 +13,7 @@
 //! starts another; the format, the sample rate and the bits belong to the last step and
 //! leave it running.
 
-pub mod folder;
 pub(crate) mod handoff;
-pub mod info;
 pub(crate) mod loudness;
 pub(crate) mod midi;
 #[cfg(test)]
@@ -31,6 +29,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use meloet_analysis::hearing::{BandLayout, Gathered};
+use meloet_export::folder::{self, FolderFile, There};
+use meloet_export::info::{ExportPicture, PictureProblem, SongInfo};
 use meloet_model::{Channel, Doc, TickRange, TrackId};
 use meloet_protocol::{
     Command, EXPORT_MP3_DEFAULT_KBPS, EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, ExportChange,
@@ -44,8 +44,6 @@ use midi::MidiOut;
 use crate::plugins::hosts::OutputSet;
 use crate::plugins::shown_path;
 use crate::settings::SAMPLE_RATE_CHOICES;
-use folder::{FolderFile, There};
-use info::{ExportPicture, PictureProblem, SongInfo};
 
 /// What the rules ask of the export's worker and of the shell.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,7 +66,7 @@ pub enum ExportAsk {
         folder_only: bool,
     },
     /// 「絵」 「えらぶ…」: the PC's open window for a png or a jpg, starting in `folder`.
-    /// Answer with [`ExportNews::PicturePicked`], the file read with [`crate::export::tags::read_picture`].
+    /// Answer with [`ExportNews::PicturePicked`], the file read with [`meloet_export::tags::read_picture`].
     PickPicture { folder: Option<PathBuf> },
     /// 「書き出す」 under MIDI: write the files at once with [`midi::write`], and answer
     /// with what it gives back.

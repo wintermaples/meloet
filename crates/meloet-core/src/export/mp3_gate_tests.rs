@@ -7,16 +7,17 @@
 use std::path::Path;
 use std::time::Instant;
 
+use meloet_export::info::{PictureKind, SongInfo};
+use meloet_export::sink::{self, SinkSpec};
+use meloet_export::tags;
+use meloet_export::test_help::picture;
 use meloet_protocol::{
     EXPORT_MP3_KBPS, EXPORT_MP3_SAMPLE_RATES, ExportFormat, ExportLoudness, ExportTail,
     RecordFormat,
 };
 
 use super::fixture::{BAR, Place, RATE, song};
-use super::sink::{self, SinkSpec};
-use super::tags;
 use crate::audiofiles::decode::Decoder;
-use crate::exporting::info::{PictureKind, SongInfo};
 use crate::exporting::{ExportNews, ExportTarget};
 use crate::settings::temp_dir;
 
@@ -556,8 +557,8 @@ fn an_mp3_says_its_title_artist_and_picture_and_still_plays_as_long() {
     let audio = song_like(48_000, 2);
     // A small png, and a jpg of nearly 5 MiB whose bytes look like frame heads here and
     // there: the tag is passed over as a whole.
-    let small = tags::tests::picture(PictureKind::Png);
-    let mut large = tags::tests::picture(PictureKind::Jpeg);
+    let small = picture(PictureKind::Png);
+    let mut large = picture(PictureKind::Jpeg);
     let mut data = large.data.to_vec();
     let mut seed = 0x2545_F491u32;
     data.extend((0..4_900_000).map(|_| {

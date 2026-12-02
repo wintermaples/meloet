@@ -10,7 +10,7 @@
 name = "leaf"
 alone = true
 modules = [
-    "ai_point", "bakekey", "convert", "hub", "language", "layout", "macros", "midi", "patterns",
+    "ai_point", "bakekey", "convert", "hub", "language", "layout", "macros", "patterns",
     "pcm", "peaks", "plugins", "recent", "render_threads", "shortcuts", "tooloud", "updates",
 ]
 

@@ -5,13 +5,13 @@ use std::path::PathBuf;
 
 use lofty::file::TaggedFileExt;
 use lofty::tag::{Accessor, TagType};
+use meloet_export::info::{PictureKind, PictureProblem, SongInfo};
+use meloet_export::test_help::picture;
 use meloet_protocol::{
     Command, ExportChange, ExportFormat, ExportLoudness, ExportTail, RecordFormat, StatusMessage,
 };
 
 use super::fixture::{BAR, Place, RATE, song as fixture_song};
-use super::tags::tests::picture;
-use crate::exporting::info::{PictureKind, PictureProblem, SongInfo};
 use crate::exporting::{ExportAsk, ExportDirs, ExportNews, ExportTarget};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};

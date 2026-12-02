@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use meloet_export::info::SongInfo;
 use meloet_model::mixer::Pan;
 use meloet_model::{ClipGain, set_clip_gain};
 use meloet_model::{StripId, TempoMap, TickRange, TrackId, mixer};
@@ -8,7 +9,6 @@ use meloet_protocol::{ExportFormat, ExportLoudness, ExportTail};
 use super::*;
 use crate::audiofiles::bounced::adopt;
 use crate::export::fixture::{Place, RATE, Run, read_wav, song};
-use crate::exporting::info::SongInfo;
 use crate::exporting::{ExportJob, ExportNews, ExportTarget};
 use crate::pcm::feed_clip;
 

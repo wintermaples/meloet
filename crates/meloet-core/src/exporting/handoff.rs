@@ -5,15 +5,15 @@
 //! the language of the screen, as the song's own first names are (`meloet_model::names`).
 //! Every position counts from the head of the song: bar 1 is 0 seconds, as in the audio.
 
+use meloet_export::folder::FolderFile;
 use meloet_model::effects::EffectKind;
 use meloet_model::{
     Doc, InstrumentRef, Language, TICKS_PER_QUARTER, TempoMap, Track, TrackId, sections,
 };
 use meloet_protocol::{EXPORT_TAIL_MAX_S, ExportTail, RecordFormat};
+use meloet_smf::smf;
 
-use super::folder::FolderFile;
 use super::free_name;
-use crate::midi::{self, smf};
 
 /// The colors of the tracks as the dark theme draws them (spec 1, `color.track.1` to `5`).
 const TRACK_COLORS: [&str; 5] = ["#09E0DB", "#3CB5FE", "#7584FE", "#BA66E9", "#FFA3CF"];
@@ -183,7 +183,7 @@ pub(crate) fn package(ask: &Ask) -> Package {
         .filter(|&i| !doc.tracks[i].kind.is_vocal())
         .collect();
     let midi_of = |places: &[usize]| {
-        let made = midi::midi_file(
+        let made = meloet_smf::midi_file(
             doc,
             places,
             ask.kits,

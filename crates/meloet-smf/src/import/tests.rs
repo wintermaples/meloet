@@ -3,7 +3,7 @@ use meloet_model::{
 };
 
 use super::*;
-use crate::midi::smf::{Smf, SmfNote, SmfTrack};
+use crate::smf::{Smf, SmfNote, SmfTrack};
 
 const BAR: u64 = 7_680;
 

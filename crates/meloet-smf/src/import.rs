@@ -16,7 +16,7 @@ use super::DRUM_CHANNEL;
 use super::smf::{self, Smf, SmfNote};
 
 /// The largest MIDI file read.
-pub const MAX_FILE: u64 = 8 << 20;
+pub(crate) const MAX_FILE: u64 = 8 << 20;
 /// Notes one import brings in (one step).
 pub const MAX_IMPORT_NOTES: usize = 50_000;
 /// What a file with no tempo event plays at (the standard's default).
@@ -71,7 +71,7 @@ pub fn placed(note: &SmfNote, division: u16, origin: u64) -> (u64, u64) {
 
 /// The notes of one channel of one track of the file: what becomes one keys track.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MidiPart {
+pub(crate) struct MidiPart {
     /// The file's track, from 0.
     pub track: usize,
     /// 0 to 15.
@@ -85,7 +85,7 @@ pub struct MidiPart {
 
 /// The parts of the file, in the order of its tracks, and inside a track by channel in the
 /// order of their first note. Tracks with no notes give none.
-pub fn parts(file: &Smf) -> Vec<MidiPart> {
+pub(crate) fn parts(file: &Smf) -> Vec<MidiPart> {
     let mut parts = Vec::new();
     for (index, track) in file.tracks.iter().enumerate() {
         let mut channels: Vec<u8> = Vec::new();
@@ -125,7 +125,7 @@ fn program_of(file: &Smf, index: usize, channel: u8, first: u64) -> Option<u8> {
 
 /// The built-in sound nearest to a General MIDI program (0 to 127); `None` when none is
 /// near (the track gets the grand piano).
-pub fn gm_instrument(program: u8) -> Option<BuiltinInstrument> {
+pub(crate) fn gm_instrument(program: u8) -> Option<BuiltinInstrument> {
     use BuiltinInstrument as I;
     Some(match program {
         0..=3 | 6 => I::GrandPiano,
@@ -159,7 +159,7 @@ pub fn gm_instrument(program: u8) -> Option<BuiltinInstrument> {
 
 /// The kit of channel 10 by its General MIDI 2 kit program: electronic and 808 kits are the
 /// electro kit, the brush kit is the brush kit, the others the studio kit.
-pub fn gm_kit(program: Option<u8>) -> BuiltinInstrument {
+pub(crate) fn gm_kit(program: Option<u8>) -> BuiltinInstrument {
     match program {
         Some(24 | 25) => BuiltinInstrument::ElectroKit,
         Some(40) => BuiltinInstrument::BrushKit,
@@ -168,7 +168,7 @@ pub fn gm_kit(program: Option<u8>) -> BuiltinInstrument {
 }
 
 /// The sound of a part's track.
-pub fn instrument_of(part: &MidiPart) -> InstrumentRef {
+pub(crate) fn instrument_of(part: &MidiPart) -> InstrumentRef {
     InstrumentRef::Builtin(if part.channel == DRUM_CHANNEL {
         gm_kit(part.program)
     } else {

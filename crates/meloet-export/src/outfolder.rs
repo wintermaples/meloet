@@ -11,10 +11,10 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-use crate::exporting::folder::{FolderFile, There, there};
+use crate::folder::{FolderFile, There, there};
 
 /// What a write leaves free on its disk, as the copy of an SFZ file leaves (spec 3, X6).
-pub(crate) const SPARE_BYTES: u64 = 256 << 20;
+pub const SPARE_BYTES: u64 = 256 << 20;
 
 /// The beginning of the name of a work folder; the process id and a number follow.
 const WORK_PREFIX: &str = ".meloet-";

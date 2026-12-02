@@ -3,5 +3,6 @@
 //! now ([`live`]: the analysis thread behind the spectrum, the finishing meters, the tuner and
 //! 「聞きくらべ」). It holds no song state and no rules: core decides what is measured and when.
 
+pub mod fft;
 pub mod hearing;
 pub mod live;

@@ -119,9 +119,9 @@ fn residual_db(source: &[f32], back: &[f32]) -> f64 {
 
 /// The same in bands between `edges` (Hz), both channels, Hann windows of 4096 frames.
 fn band_residuals_db(source: &[f32], back: &[f32], rate: u32, edges: &[f64]) -> Vec<f64> {
-    use meloet_analysis::hearing::fft::{Complex, Fft};
+    use meloet_analysis::fft::{Complex, Fft};
     const N: usize = 4_096;
-    let fft = Fft::new(N);
+    let mut fft = Fft::new(N);
     let window: Vec<f64> = (0..N)
         .map(|i| 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / N as f64).cos())
         .collect();

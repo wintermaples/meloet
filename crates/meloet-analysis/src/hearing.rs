@@ -4,14 +4,13 @@
 //! come in as the export's thread takes them, block after block; nothing is kept but sums.
 
 pub mod clash;
-pub mod fft;
 #[cfg(test)]
 mod tests;
 mod true_peak;
 
 use meloet_model::TickRange;
 
-use fft::{Complex, Fft};
+use crate::fft::{Complex, Fft};
 pub use true_peak::TruePeak;
 
 /// How the sound is cut into frequency bands.

@@ -756,7 +756,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 
 | Where | Rule | Basis |
 |---|---|---|
-| The FFT | meloet's own FFT (it allocates only when made), not `realfft`: no new crate. | the request ("use the FFT there is when it allocates only when made") |
+| The FFT | `rustfft` (`crates/meloet-analysis/src/fft.rs`), which meloet already holds through its resampler: the plan and its scratch are made once, and it allocates only when made (tested). No new crate. | the request ("use the FFT there is when it allocates only when made") |
 | When it works | No reader, the setting off, or a silent window: no FFT. When the screen hides the bars for lack of room the analysis still runs (core does not know the width; no new shape for it). | the developers' reading; accepted by the owner (user) |
 | A band's level | The power in the band, so a full-scale sine reads 0 dB in its band; narrow low bands read at their middle (a sine there reads −1.8 dB). The fall is in sound time; frames the ring dropped restart the bands from silence. | the developers' decision |
 | Sizes | The gap to 「マスター」 is space.1 (space.2 did not fit at 1280 × 800 100 %); one device pixel of ground at the right of each band (the width: "Piano roll and top band"); the height is the master's whole box. The bars may show while 「さっきのを残す」 or the song name is hidden, when the room left is enough. | the developers' decision |

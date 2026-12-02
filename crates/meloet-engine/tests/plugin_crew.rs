@@ -95,6 +95,8 @@ struct HostShared {
     hangs: AtomicU32,
     /// Threads spin, yield and sleep for random times around their blocks.
     jitter: AtomicBool,
+    /// How long each plugin takes for a block, in nanoseconds.
+    takes_ns: AtomicU64,
     /// The frames answered at each slot.
     frames: Vec<AtomicU64>,
 }
@@ -110,6 +112,7 @@ impl FakeHost {
             frozen: AtomicBool::new(false),
             hangs: AtomicU32::new(NOBODY),
             jitter: AtomicBool::new(false),
+            takes_ns: AtomicU64::new(0),
             frames: (0..SLOTS).map(|_| AtomicU64::new(0)).collect(),
         });
         let threads = (0..HOST_THREADS)
@@ -190,6 +193,10 @@ impl HostShared {
                         _ => {}
                     }
                 }
+                let takes = self.takes_ns.load(Relaxed);
+                if takes > 0 {
+                    std::thread::sleep(Duration::from_nanos(takes));
+                }
                 self.frames[slot].fetch_add(block.frames as u64, Relaxed);
                 end.finish();
                 worked = true;
@@ -211,7 +218,15 @@ struct Rig {
 }
 
 impl Rig {
+    /// Seven workers that take part in every block.
     fn new() -> Rig {
+        let mut rig = Rig::with(WORKERS);
+        rig.engine.crew_always();
+        rig
+    }
+
+    /// `workers` that take part when the engine finds the work worth sharing, as in a stream.
+    fn with(workers: usize) -> Rig {
         let map = Arc::new(Mapping::create(GEOMETRY).unwrap());
         let EngineParts {
             mut engine,
@@ -221,11 +236,10 @@ impl Rig {
             sample_rate: RATE,
             max_frames: FRAMES,
             max_tracks: SLOTS + PLAIN,
-            workers: WORKERS,
+            workers,
             worker_priority: CrewPriority::Normal,
         });
-        assert_eq!(engine.crew_fit(), WORKERS);
-        engine.crew_always();
+        assert_eq!(engine.crew_fit(), workers);
         engine.prepare(RATE);
         let block = handle.plugin_block().clone();
         let mut watches = Vec::new();
@@ -376,6 +390,69 @@ fn sixteen_slots_of_one_host_answer_eight_threads_for_ten_thousand_blocks() {
     let meters = rig.handle.meters();
     assert!(meters.crew_batches() >= BLOCKS as u64);
     assert!(meters.track_stretches() > (BLOCKS * (SLOTS + PLAIN) * 2) as u64);
+    rig.end();
+}
+
+/// Plugins that take 10 ms for each block, in blocks of 85 ms. Alone, the audio thread sleeps
+/// for the six effects one after another on top of the instruments, and passes the deadline
+/// in every block. Shared out, the threads sleep for them side by side and the block fits.
+/// Those sleeps are the plugins' time, not workers that are late: the workers are not sent
+/// off, and stay in for the sound to be whole.
+#[test]
+fn plugins_that_take_their_time_do_not_send_the_workers_off() {
+    const BLOCKS: usize = 60;
+    const TAKES_NS: u64 = 10_000_000;
+    /// The blocks until the work is found worth sharing, and the ones the answers left
+    /// behind before that take to be caught up with.
+    const SETTLE: usize = 20;
+
+    let mut alone = Rig::with(0);
+    alone.settle();
+    alone.host.shared.takes_ns.store(TAKES_NS, Relaxed);
+    for _ in 0..BLOCKS {
+        alone.block();
+    }
+    let unanswered_alone: u64 = alone.watches.iter().map(|w| w.unanswered()).sum();
+    assert_eq!(alone.handle.meters().crew_batches(), 0);
+    alone.end();
+
+    let mut rig = Rig::with(WORKERS);
+    rig.settle();
+    rig.host.shared.takes_ns.store(TAKES_NS, Relaxed);
+    let meters = rig.handle.meters().clone();
+    let mut settled = 0;
+    for block in 0..BLOCKS {
+        if block == SETTLE {
+            settled = rig.watches.iter().map(|w| w.unanswered()).sum();
+        }
+        let took = rig.block();
+        if block >= SETTLE {
+            rig.sounds(all_answered(), &format!("block {block}"));
+            assert!(
+                took < BLOCK_NS * 9 / 10,
+                "block {block}: {} ms",
+                took / 1_000_000
+            );
+        }
+    }
+    let unanswered: u64 = rig.watches.iter().map(|w| w.unanswered()).sum();
+    let waited = meters.crew_waited_ns();
+    let said = format!(
+        "unanswered {unanswered} (alone {unanswered_alone}), late {}, sent off {}, waited {} ms",
+        meters.crew_late(),
+        meters.crew_backoffs(),
+        waited / 1_000_000,
+    );
+    eprintln!("{said}");
+    assert_eq!(meters.crew_backoffs(), 0, "{said}");
+    assert!(meters.crew_threads() >= 2, "{said}");
+    // The audio thread did wait for workers, for longer than three late blocks take: all
+    // of it for plugins.
+    assert!(waited > 10 * TAKES_NS, "{said}");
+    assert_eq!(meters.crew_late(), 0, "{said}");
+    assert_eq!(unanswered, settled, "{said}");
+    assert!(unanswered < unanswered_alone / 2, "{said}");
+    assert_eq!(rig.stopped(), 0);
     rig.end();
 }
 

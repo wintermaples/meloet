@@ -960,7 +960,8 @@ impl EngineMeters {
         self.crew_waited_ns.load(Relaxed)
     }
 
-    /// The blocks in which that wait was over a tenth of the block.
+    /// The blocks in which that wait, without the time a worker slept for a plugin's answer
+    /// in it, was over a tenth of the block.
     pub fn crew_late(&self) -> u64 {
         self.crew_late.load(Relaxed)
     }
@@ -2360,6 +2361,8 @@ pub struct Engine {
     sharers: usize,
     block_work_ns: u64,
     block_waited_ns: u64,
+    /// The part of that wait in which a worker slept for a plugin's answer.
+    block_excused_ns: u64,
     /// The stretches of the song rendered, counted from 1 ([`Track::key_stretch`]).
     stretch: u64,
     /// Room for the jobs of one level, and for those of them that stay on the audio thread.
@@ -2501,12 +2504,15 @@ impl Engine {
             crew: (config.workers > 0).then(|| {
                 let max_frames = config.max_frames;
                 let scratch = || Scratch::new(max_frames);
-                Crew::new(config.workers, config.worker_priority, scratch)
+                let mut crew = Crew::new(config.workers, config.worker_priority, scratch);
+                crew.excuse(plugin_block.asleep().clone());
+                crew
             }),
             sharing: Sharing::new(),
             sharers: 0,
             block_work_ns: 0,
             block_waited_ns: 0,
+            block_excused_ns: 0,
             stretch: 0,
             batch: vec![0; config.max_tracks + 1].into_boxed_slice(),
             pinned: [0; 2],
@@ -2852,6 +2858,7 @@ impl Engine {
         let fit = self.crew_fit();
         self.sharers = (self.sharing).workers(self.block_frame, block_s * 1e9, fit);
         (self.block_work_ns, self.block_waited_ns) = (0, 0);
+        self.block_excused_ns = 0;
         let mut offset = 0;
         for piece in out.chunks_mut(self.max_frames * 2) {
             self.render(piece, offset, timing);
@@ -2864,7 +2871,7 @@ impl Engine {
             frames,
             f64::from(self.sample_rate),
             self.block_work_ns,
-            self.block_waited_ns,
+            self.block_waited_ns - self.block_excused_ns,
         );
         let meters = &self.meters;
         (meters.crew_threads).store(1 + self.sharers as u32, Relaxed);
@@ -4523,6 +4530,7 @@ impl Engine {
                         let own = &mut self.scratch;
                         let ran = crew.run(batch, pinned, wake, own, deadline_ns, &work);
                         self.block_waited_ns += ran.waited_ns;
+                        self.block_excused_ns += ran.excused_ns;
                         self.meters.crew_batches.fetch_add(1, Relaxed);
                         if ran.woken > 0 {
                             (self.meters.crew_woken).fetch_add(ran.woken as u64, Relaxed);

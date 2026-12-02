@@ -42,6 +42,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use meloet_plugin::ipc::futex::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, FromPlugin, ToPlugin, Transport, block_flags};
 
+use crate::crew::Asleep;
 use crate::effect::{Effect, EffectContext};
 use crate::instrument::{Instrument, InstrumentEvent};
 
@@ -62,6 +63,7 @@ pub const PLUGIN_WAIT_SHARE: f64 = 0.9;
 #[derive(Default)]
 pub struct PluginBlock {
     deadline_ns: AtomicU64,
+    asleep: Arc<Asleep>,
 }
 
 impl PluginBlock {
@@ -72,6 +74,12 @@ impl PluginBlock {
 
     pub fn deadline_ns(&self) -> u64 {
         self.deadline_ns.load(Relaxed)
+    }
+
+    /// Where the engine's threads count the time they sleep for plugins' answers: a worker
+    /// that sleeps for one is not a worker that is late (docs/architecture.md 27-41).
+    pub fn asleep(&self) -> &Arc<Asleep> {
+        &self.asleep
     }
 }
 
@@ -298,10 +306,13 @@ impl PluginSlot {
     /// One of the two waits, with its time and its outcome written down for the control side.
     fn sleep(&mut self, wait: impl FnOnce(&mut EngineEnd) -> bool) -> bool {
         let began = monotonic_ns();
+        self.block.asleep.begin(began);
         let answered = wait(&mut self.end);
+        let ended = monotonic_ns();
+        self.block.asleep.end(ended);
         self.watch
             .waited_ns
-            .fetch_add(monotonic_ns().saturating_sub(began), Relaxed);
+            .fetch_add(ended.saturating_sub(began), Relaxed);
         if !answered {
             self.watch.unanswered.fetch_add(1, Relaxed);
             self.missed_at = self.block.deadline_ns();

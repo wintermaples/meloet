@@ -93,6 +93,68 @@ pub struct Ran {
     /// How long the caller waited, after it found no job left to take, for the jobs workers
     /// held.
     pub waited_ns: u64,
+    /// How much of that wait some thread was asleep for something outside the crew
+    /// ([`Crew::excuse`]); 0 without one.
+    pub excused_ns: u64,
+}
+
+/// For how long at least one thread has been asleep for something that is not the crew's to
+/// hurry (a plugin's answer in another process). A thread counts itself in before such a
+/// sleep and out after it; the time several threads sleep at once is counted once.
+///
+/// One word holds everything, so a reader sees one moment of it: how many sleep now (8 bits)
+/// and, in 56 bits, the time slept so far while nobody sleeps, or the moment the sleep began
+/// less the time slept before it while somebody does. All times are modulo 2^56 ns; only
+/// differences are used.
+#[derive(Default)]
+pub struct Asleep(AtomicU64);
+
+const ASLEEP_TIME: u64 = (1 << 56) - 1;
+const ASLEEP_ONE: u64 = 1 << 56;
+
+impl Asleep {
+    /// The calling thread goes to sleep at `now_ns` ([`monotonic_ns`]).
+    pub fn begin(&self, now_ns: u64) {
+        self.change(|word| match word >> 56 {
+            0 => ASLEEP_ONE | (now_ns.wrapping_sub(word) & ASLEEP_TIME),
+            _ => word + ASLEEP_ONE,
+        });
+    }
+
+    /// The calling thread, which called [`Asleep::begin`], is awake again at `now_ns`.
+    pub fn end(&self, now_ns: u64) {
+        self.change(|word| match word >> 56 {
+            0 => word,
+            1 => Asleep::slept(word, now_ns),
+            _ => word - ASLEEP_ONE,
+        });
+    }
+
+    fn change(&self, to: impl Fn(u64) -> u64) {
+        let mut seen = self.0.load(Relaxed);
+        while let Err(now) = (self.0).compare_exchange_weak(seen, to(seen), AcqRel, Relaxed) {
+            seen = now;
+        }
+    }
+
+    /// The time slept up to `now_ns`, modulo 2^56 ns: for [`Asleep::between`].
+    pub fn so_far(&self, now_ns: u64) -> u64 {
+        Asleep::slept(self.0.load(Acquire), now_ns)
+    }
+
+    /// The time slept between two [`Asleep::so_far`], the earlier one first.
+    pub fn between(from: u64, to: u64) -> u64 {
+        let slept = to.wrapping_sub(from) & ASLEEP_TIME;
+        // Two threads read the clock and came here in the other order.
+        if slept > ASLEEP_TIME / 2 { 0 } else { slept }
+    }
+
+    fn slept(word: u64, now_ns: u64) -> u64 {
+        match word >> 56 {
+            0 => word,
+            _ => now_ns.wrapping_sub(word) & ASLEEP_TIME,
+        }
+    }
 }
 
 /// The sums of every [`Ran`] of a crew.
@@ -233,6 +295,7 @@ pub struct Crew<S: Send + 'static> {
     epoch: u32,
     started: usize,
     totals: Totals,
+    excuse: Option<Arc<Asleep>>,
     jitter: Jitter,
 }
 
@@ -305,8 +368,15 @@ impl<S: Send + 'static> Crew<S> {
             epoch: 0,
             started,
             totals: Totals::default(),
+            excuse: None,
             jitter: Jitter::new(u64::MAX),
         }
+    }
+
+    /// Where the jobs count their sleeps for something outside: [`Ran::excused_ns`] is the
+    /// part of the caller's wait that lies in them.
+    pub fn excuse(&mut self, asleep: Arc<Asleep>) {
+        self.excuse = Some(asleep);
     }
 
     /// Worker threads started.
@@ -416,7 +486,9 @@ impl<S: Send + 'static> Crew<S> {
                 ran.mine += 1;
             }
             self.jitter.step(shared);
-            ran.waited_ns = wait_done(shared, (count - ran.mine) as u32, deadline_ns);
+            let theirs = (count - ran.mine) as u32;
+            let excuse = self.excuse.as_deref();
+            (ran.waited_ns, ran.excused_ns) = wait_done(shared, theirs, deadline_ns, excuse);
             self.totals.batches += 1;
             self.totals.jobs_on_workers += (count - ran.mine) as u64;
             self.totals.woken += ran.woken as u64;
@@ -433,12 +505,19 @@ impl<S: Send + 'static> Crew<S> {
     }
 }
 
-/// Waits until workers have counted `target` jobs done; how long it waited.
-fn wait_done<S>(shared: &Shared<S>, target: u32, deadline_ns: u64) -> u64 {
+/// Waits until workers have counted `target` jobs done; how long it waited, and how much of
+/// that lies in `excuse`.
+fn wait_done<S>(
+    shared: &Shared<S>,
+    target: u32,
+    deadline_ns: u64,
+    excuse: Option<&Asleep>,
+) -> (u64, u64) {
     if shared.done.load(Acquire) >= target {
-        return 0;
+        return (0, 0);
     }
     let began = monotonic_ns();
+    let slept = excuse.map(|asleep| asleep.so_far(began));
     'spin: loop {
         for _ in 0..SPINS {
             if shared.done.load(Acquire) >= target {
@@ -460,7 +539,13 @@ fn wait_done<S>(shared: &Shared<S>, target: u32, deadline_ns: u64) -> u64 {
             }
         }
     }
-    monotonic_ns() - began
+    let ended = monotonic_ns();
+    let waited = ended - began;
+    let excused = match (excuse, slept) {
+        (Some(asleep), Some(slept)) => Asleep::between(slept, asleep.so_far(ended)).min(waited),
+        _ => 0,
+    };
+    (waited, excused)
 }
 
 impl<S: Send + 'static> Drop for Crew<S> {

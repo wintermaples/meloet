@@ -5,7 +5,9 @@
 //! shared out once it is over a quarter of a block, and done alone again once it has been
 //! under 15 % for a second. A worker that keeps the audio thread waiting makes a block late;
 //! after three late blocks within a second the audio thread works alone for a while, longer
-//! each time.
+//! each time. A worker that sleeps for a plugin's answer does not keep it waiting in that
+//! sense (alone, the audio thread would sleep for the same answers one after another): that
+//! time is taken out of the wait before it comes here (`Ran::excused_ns`).
 //!
 //! With the `dev-hooks` feature, `MELOET_ENGINE_SHARE=always` makes every engine share every
 //! block, as [`Sharing::always`] does: for tests of the whole app with the workers at work.
@@ -19,7 +21,8 @@ const ALONE_AFTER_S: f64 = 1.0;
 const A_THREAD: f64 = 0.30;
 /// How much of the newest block is in the smoothed work.
 const SMOOTH: f64 = 0.125;
-/// A block is late when the audio thread waited for workers for more than this part of it.
+/// A block is late when the audio thread waited for workers for more than this part of it,
+/// not counting the time a worker slept for a plugin's answer.
 const LATE_OVER: f64 = 0.10;
 /// This many late blocks within [`LATE_WITHIN_S`] send the workers off for a while.
 const LATE_BLOCKS: usize = 3;
@@ -104,7 +107,7 @@ impl Sharing {
 
     /// After the block of `frames` frames at `rate` that began on frame `now`: the tracks'
     /// work in it took `work_ns` (added up over the threads), and the audio thread waited
-    /// `waited_ns` for workers.
+    /// `waited_ns` for workers that were not asleep for a plugin's answer.
     pub fn done(
         &mut self,
         now: u64,

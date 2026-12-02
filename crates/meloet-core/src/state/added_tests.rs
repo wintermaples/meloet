@@ -10,7 +10,7 @@ use meloet_protocol::{
     PluginSlotRef, PluginState, SendBus, ShelfMode, SoundName, SoundRef, SoundView, StandIn,
     StripRef, TrackRef, TransportState,
 };
-use meloet_sounds::sf2store::Sf2Preset;
+use meloet_soundfiles::sf2store::Sf2Preset;
 
 use super::*;
 use crate::catalog::tests::{COMP_LV2, DRUMS_LV2, SURGE_LV2, SURGE_VST3, scanned};

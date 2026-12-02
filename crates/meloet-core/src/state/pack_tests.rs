@@ -2,12 +2,14 @@
 
 use meloet_model::BuiltinInstrument as B;
 use meloet_protocol::{PackFailure, PackFetchView, StandIn};
-use meloet_sounds::fetch::{Job, Numbers, Outlook, PackNews};
+use meloet_soundfiles::fetch::{Job, Numbers, Outlook, PackNews};
 
 use super::*;
 
 fn sampled() -> Vec<B> {
-    B::all().filter(|b| meloet_sounds::sampled(*b)).collect()
+    B::all()
+        .filter(|b| meloet_soundfiles::sampled(*b))
+        .collect()
 }
 
 fn start(fresh: bool) -> PackStart {

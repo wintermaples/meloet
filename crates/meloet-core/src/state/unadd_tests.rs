@@ -239,8 +239,8 @@ fn sfz_sound() -> SoundRef {
     SoundRef::Sfz { file: KEYS.into() }
 }
 
-fn keys_info() -> meloet_sounds::sfzstore::SfzInfo {
-    meloet_sounds::sfzstore::SfzInfo {
+fn keys_info() -> meloet_soundfiles::sfzstore::SfzInfo {
+    meloet_soundfiles::sfzstore::SfzInfo {
         file: KEYS.into(),
         sha256: "cd34".into(),
         name: "Upright".into(),

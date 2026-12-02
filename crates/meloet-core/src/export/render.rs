@@ -18,7 +18,7 @@ use meloet_engine::{
 };
 use meloet_model::song::Clip;
 use meloet_model::{InstrumentRef, TempoMap, Timeline};
-use meloet_sounds::Samples;
+use meloet_soundfiles::Samples;
 
 use crate::feed::{EngineOp, Spot, auto_lanes, mixbook, sequence_event};
 use crate::instruments;

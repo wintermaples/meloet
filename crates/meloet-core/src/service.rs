@@ -35,9 +35,9 @@ use meloet_protocol::{
 use meloet_songfile::recovery;
 use meloet_sound::phrases::{self, PhrasePlayer};
 use meloet_sound::sampler::{LoadError, SampleBank};
-use meloet_sounds::Library;
-use meloet_sounds::fetch::{Fetcher, PackNews};
-use meloet_sounds::sf2store::{self, Sf2Done, Sf2Store};
+use meloet_soundfiles::Library;
+use meloet_soundfiles::fetch::{Fetcher, PackNews};
+use meloet_soundfiles::sf2store::{self, Sf2Done, Sf2Store};
 
 use crate::ai::{
     AiAnswer, AiAsk, AiLevels, AiMeasure, AiOutputLevels, AiOutputsMeasure, AiRefusal, AiRender,
@@ -119,11 +119,11 @@ pub struct CoreOptions {
     pub songs_dir: Option<PathBuf>,
     /// Where the recovery file lives. `None`: none is read or written.
     pub state_dir: Option<PathBuf>,
-    /// A pack in one folder used in place of the fetched one (`meloet_sounds::pinned_dir`). `None`
+    /// A pack in one folder used in place of the fetched one (`meloet_soundfiles::pinned_dir`). `None`
     /// and no `pack`: only the computed instruments sound.
     pub sounds_dir: Option<PathBuf>,
     /// Where the sound pack is fetched to, and from where. `None`: nothing is fetched.
-    pub pack: Option<meloet_sounds::PackOptions>,
+    pub pack: Option<meloet_soundfiles::PackOptions>,
     /// Where 「新しい版をたしかめる」 looks. `None`: meloet never looks.
     pub updates: Option<crate::updates::Options>,
     /// `None`: no plugins; nothing is scanned and no process is started.
@@ -150,18 +150,21 @@ struct PackStarted {
 impl PackStarted {
     /// `pinned`: what a pack in one folder has; those instruments are not fetched.
     fn look(
-        options: &meloet_sounds::PackOptions,
+        options: &meloet_soundfiles::PackOptions,
         pinned: &[(BuiltinInstrument, PathBuf)],
         state_dir: Option<PathBuf>,
         tx: &Sender<Msg>,
     ) -> Option<PackStarted> {
-        let catalog =
-            meloet_sounds::fetch::start_catalog(&options.root, &options.built_in, &options.trust)?;
+        let catalog = meloet_soundfiles::fetch::start_catalog(
+            &options.root,
+            &options.built_in,
+            &options.trust,
+        )?;
         let mut covered: Vec<String> = pinned.iter().map(|(b, _)| b.name().to_owned()).collect();
         if !pinned.is_empty() {
-            covered.push(meloet_sounds::catalog::COMMON_ID.to_owned());
+            covered.push(meloet_soundfiles::catalog::COMMON_ID.to_owned());
         }
-        let disk = meloet_sounds::fetch::Disk {
+        let disk = meloet_soundfiles::fetch::Disk {
             root: options.root.clone(),
             covered,
         };
@@ -169,13 +172,13 @@ impl PackStarted {
             instruments: catalog.instruments().collect(),
             outlook: disk.outlook(&catalog),
             pack_bytes: catalog.bytes(),
-            place: meloet_sounds::fetch::shown(
+            place: meloet_soundfiles::fetch::shown(
                 &options.root,
                 meloet_os::dirs::home_dir().as_deref(),
             ),
         };
         let found = disk.instruments(&catalog);
-        let mut fetch = meloet_sounds::fetch::Options::new(disk, state_dir);
+        let mut fetch = meloet_soundfiles::fetch::Options::new(disk, state_dir);
         fetch.trust = options.trust.clone();
         fetch.online = options.online.clone();
         fetch.https_only = options.https_only;
@@ -275,8 +278,8 @@ impl CoreOptions {
             audio: true,
             songs_dir: meloet_songfile::songs_dir(),
             state_dir: recovery::dir(),
-            sounds_dir: meloet_sounds::pinned_dir(),
-            pack: meloet_sounds::PackOptions::from_env(),
+            sounds_dir: meloet_soundfiles::pinned_dir(),
+            pack: meloet_soundfiles::PackOptions::from_env(),
             updates: crate::updates::Options::from_env(settings::config_dir()),
             plugins: PluginOptions::from_env(),
             sf2_dir: sf2store::dir(),
@@ -581,7 +584,7 @@ impl Core {
         let pinned = options
             .sounds_dir
             .as_deref()
-            .map_or_else(Vec::new, meloet_sounds::read_pinned);
+            .map_or_else(Vec::new, meloet_soundfiles::read_pinned);
         let pack = options
             .pack
             .as_ref()
@@ -2222,13 +2225,13 @@ impl Audio {
         let samples = match instrument {
             InstrumentRef::Builtin(b) => self.sounds.samples(*b),
             InstrumentRef::Sf2(preset) => self.sf2.samples(preset),
-            InstrumentRef::Plugin(_) => meloet_sounds::Samples::NotRead,
+            InstrumentRef::Plugin(_) => meloet_soundfiles::Samples::NotRead,
             InstrumentRef::Sampler(sound) => match &self.samplers {
                 Some(samplers) => samplers.samples(sound),
-                None => meloet_sounds::Samples::NotRead,
+                None => meloet_soundfiles::Samples::NotRead,
             },
             InstrumentRef::Sfz(sfz) => self.sf2.samples_sfz(sfz),
-            InstrumentRef::Outside(_) => meloet_sounds::Samples::NotRead,
+            InstrumentRef::Outside(_) => meloet_soundfiles::Samples::NotRead,
         };
         instruments::make(instrument, samples)
     }

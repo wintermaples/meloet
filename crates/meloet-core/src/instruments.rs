@@ -7,12 +7,12 @@ use meloet_protocol::InstrumentKind;
 use meloet_sound::knobs::Knobbed;
 use meloet_sound::sampler::Sampler;
 use meloet_sound::synth::{ElectroKit, PolySynth};
-use meloet_sounds::sf2store::Sf2Key;
-use meloet_sounds::{Samples, sampled};
+use meloet_soundfiles::sf2store::Sf2Key;
+use meloet_soundfiles::{Samples, sampled};
 
 /// What the rules know about the samples: which sampled instruments the pack on this PC has,
 /// and which of those are in memory or on their way there. The samples themselves are with
-/// the core thread ([`meloet_sounds::Library`]).
+/// the core thread ([`meloet_soundfiles::Library`]).
 #[derive(Debug, Default)]
 pub(crate) struct Sounds {
     pub installed: Vec<BuiltinInstrument>,

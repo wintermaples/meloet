@@ -7,7 +7,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use meloet_model::{Doc, InstrumentRef};
-use meloet_sounds::Samples;
+use meloet_soundfiles::Samples;
 
 use super::{Input, Msg, ShellRequest, Worker};
 use crate::export::job::{self, JobHandle, LiveState, Setup};

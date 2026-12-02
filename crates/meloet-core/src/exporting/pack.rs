@@ -185,5 +185,5 @@ pub struct PackSong {
 
 /// Where the SFZ file of a pack's copy is: its folder holds the note of meloet's copy.
 pub fn sfz_in(folder: &Path) -> Option<PathBuf> {
-    meloet_sounds::sfzstore::sfz_of_copy(folder)
+    meloet_soundfiles::sfzstore::sfz_of_copy(folder)
 }

@@ -268,6 +268,18 @@
   const octaveRoom = room(noteName((OCTAVE_LOWEST + 1) * 12), noteName((OCTAVE_HIGHEST + 1) * 12));
 
   /**
+   * A reading that changes with a key goes under the region's canvas, which the key draws in the same frame, so WebKit
+   * repaints the keys and the readings as one rectangle. Apart, the keys' canvas, shorter than the readings, cuts each reading
+   * into three, and the first key down, which colours every reading, makes more than 10 (docs/architecture.md 7). Not in the
+   * hidden copy: its boxes would stretch the canvas.
+   */
+  function underKeys(node: HTMLElement, measuring: boolean): { destroy(): void } | undefined {
+    if (measuring) return undefined;
+    const slot = glSlot(node, { kind: "cover" });
+    return { destroy: slot.destroy };
+  }
+
+  /**
    * Splits the target value into the track part and the instrument part (the instrument name and the 「 ・ 」 around it).
    * When slim, the instrument name is not shown (「弾くと鳴る先 1 ピアノ」 in mock F-History).
    */
@@ -536,7 +548,7 @@
   {:else if keyboard}
     <!-- In the full meter that is not split, the reading is in the box of the reading and its bar, which keeps its width. -->
     {@const own = slim || split}
-    <span class="value" class:live class:room={own} style:width={own ? velocityRoom.width : null}>{measuring ? velocityRoom.text : velocity}</span>
+    <span class="value" class:live class:room={own} style:width={own ? velocityRoom.width : null} use:underKeys={measuring}>{measuring ? velocityRoom.text : velocity}</span>
   {/if}
 {/snippet}
 
@@ -618,7 +630,7 @@
   {#if keyboard}
     <div class="item">
       {#if !slim}<span class="label">{t("meter.held")}</span>{/if}
-      <span class="value room" class:held={live} class:none={!live} data-test="held" style:width={heldRoom.width}>
+      <span class="value room" class:held={live} class:none={!live} data-test="held" style:width={heldRoom.width} use:underKeys={measuring}>
         {measuring ? heldRoom.text : live ? keysLabel(held, drums) : t("meter.heldNone")}
       </span>
     </div>
@@ -650,7 +662,7 @@
     {#if measuring || fit.sustain}
       <div class="item" data-part="sustain">
         <span class="label" use:term={"サステイン"}>{t("meter.sustain")}</span>
-        <span class="value room" class:live data-test="sustain" style:width={sustainRoom.width}>
+        <span class="value room" class:live data-test="sustain" style:width={sustainRoom.width} use:underKeys={measuring}>
           {measuring ? sustainRoom.text : sustainText}
         </span>
       </div>
@@ -659,13 +671,13 @@
     {#if measuring || fit.pitchBend}
       <div class="item" data-part="bend" data-test="pitch-bend">
         <span class="label" use:term={"ピッチベンド"}>{t("meter.pitchBend")}</span>
-        <span class="value room" class:live style:width={bendRoom.width}>{measuring ? bendRoom.text : signed4(bend)}</span>
+        <span class="value room" class:live style:width={bendRoom.width} use:underKeys={measuring}>{measuring ? bendRoom.text : signed4(bend)}</span>
       </div>
     {/if}
     {#if measuring || fit.modulation}
       <div class="item" data-part="mod" data-test="modulation">
         <span class="label" use:term={"モジュレーション"}>{t("meter.modulation")}</span>
-        <span class="value room" class:live style:width={modulationRoom.width}>{measuring ? modulationRoom.text : pad3(modulation)}</span>
+        <span class="value room" class:live style:width={modulationRoom.width} use:underKeys={measuring}>{measuring ? modulationRoom.text : pad3(modulation)}</span>
       </div>
     {/if}
   {/if}

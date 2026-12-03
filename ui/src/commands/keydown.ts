@@ -37,6 +37,7 @@ import { current } from "../state/app.svelte";
 import { copied } from "../state/copied";
 import {
   isTyping,
+  KEY_USE,
   keyAction,
   keyInputOf,
   platformOf,
@@ -44,7 +45,8 @@ import {
 } from "./chords";
 import { dialogInFront, latencyCancel } from "./back";
 import { paletteOperations, type Operation } from "./palette";
-import { movedAway, shortcutFor, shortcutMap } from "./shortcuts";
+import { opCtx } from "./registry";
+import { keyTable, shortcutFor } from "./shortcuts";
 import { forgetTyped, letGoTyped, switchTypedKeys, typedKeyDown, typedKeyUp, type TypedDeps } from "../features/input/typed.svelte";
 
 export interface KeyDeps {
@@ -412,53 +414,6 @@ function typedKeysOff(state: AppState, deps: KeyDeps): boolean {
   return true;
 }
 
-const SHELF_KEYS = new Set<KeyAction["kind"]>(["shelfStep", "shelfConfirm"]);
-
-/** Mod keys are not passed on to the browser (Ctrl S to save, and so on) even when disabled. */
-const WITH_MOD = new Set<KeyAction["kind"]>([
-  "newSong",
-  "openSong",
-  "saveSong",
-  "saveSongAs",
-  "export",
-  "quit",
-  "undo",
-  "redo",
-  "selectAll",
-  "duplicate",
-  "cut",
-  "copy",
-  "paste",
-  "zoom",
-  "joinClips",
-  "repeatClips",
-  "typedKeys",
-  "palette",
-]);
-
-/**
- * The keys that still work while a dialog is in front (besides Esc and the dialog's Enter): play and stop, the start, the menu bar, and the
- * Mod keys of the 「ファイル」 rows, undo, the view and 「キーで弾く」. The keys that act on the chosen parts behind the dialog do nothing
- * (one letter, digits, arrows, Delete, F2, Mod A X C V D J R; 7-readings).
- */
-const OVER_DIALOGS = new Set<KeyAction["kind"]>([
-  "playStop",
-  "toStart",
-  "menuBar",
-  "newSong",
-  "openSong",
-  "saveSong",
-  "saveSongAs",
-  "export",
-  "audioSettings",
-  "quit",
-  "undo",
-  "redo",
-  "zoom",
-  "scale",
-  "typedKeys",
-]);
-
 /**
  * At the shelf's turn of Esc, if an audition is on, stop it before closing (spec 3: Esc stops it and goes back to the track's sound;
  * the next Esc closes the shelf). A dialog comes first if there is one.
@@ -549,19 +504,20 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
 
   // A key the person set runs its operation; a default key whose operation was given another key does nothing.
   const platform = platformOf(deps.nav ?? navigator);
-  const shortcuts = state.workspace.shortcuts;
+  const input = keyInputOf(ev);
+  const action = keyAction(input, typing, platform, context);
+  const keys = keyTable(state.workspace.shortcuts);
   let table: readonly Operation[] | null = null;
-  const ops = () => (table ??= paletteOperations(state, deps, platform));
-  const set = shortcutFor(keyInputOf(ev), { typing, platform, context, dialog: front !== null, overDialogs: OVER_DIALOGS }, shortcuts, ops);
+  const look = { ctx: () => opCtx(state, deps, platform), ops: () => (table ??= paletteOperations(state, deps, platform)) };
+  const set = shortcutFor(input, action, { typing, platform, dialog: front !== null }, keys, look);
   if (set) {
     ev.preventDefault();
-    set.op?.run();
+    set.run?.();
     return;
   }
 
-  const action = keyAction(keyInputOf(ev), typing, platform, context);
-  if (action && action.kind !== "back" && movedAway(action, shortcuts.length > 0 ? ops() : [], shortcutMap(shortcuts))) {
-    if (WITH_MOD.has(action.kind)) ev.preventDefault();
+  if (action && action.kind !== "back" && keys.movedAway(action)) {
+    if (KEY_USE[action.kind].keepFromBrowser) ev.preventDefault();
     return;
   }
 
@@ -636,8 +592,9 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
     return;
   }
 
-  if (front && !OVER_DIALOGS.has(action.kind)) {
-    if (WITH_MOD.has(action.kind)) ev.preventDefault();
+  const use = KEY_USE[action.kind];
+  if (front && !use.overDialogs) {
+    if (use.keepFromBrowser) ev.preventDefault();
     return;
   }
 
@@ -646,15 +603,12 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
     return;
   }
 
-  // Not passed on to the browser's zoom (Ctrl +), save (Ctrl S) and so on.
-  if (WITH_MOD.has(action.kind) || action.kind === "menuBar")
-    ev.preventDefault();
-  // Space never presses the focused button, even when disabled (it is only play / stop, or the shelf sample).
-  if (action.kind === "playStop" || action.kind === "shelfSample")
-    ev.preventDefault();
+  // Not passed on to the browser's zoom (Ctrl +), save (Ctrl S) and so on; Space never presses the focused button, even when
+  // disabled (it is only play / stop, or the shelf sample).
+  if (use.keepFromBrowser || use.taken) ev.preventDefault();
   // While typing, Home also moves the cursor in the box, and Shift M, Shift S also type the letter.
   // ↑ ↓ and Enter in the shelf belong to the shelf even in the search box (they do not move the cursor).
-  if (runKeyAction(action, deps) && (!typing || SHELF_KEYS.has(action.kind)))
+  if (runKeyAction(action, deps) && (!typing || use.fromText))
     ev.preventDefault();
 }
 

@@ -10,7 +10,7 @@
 import type { AppState } from "../bridge";
 import { songBusy, type KeyDeps } from "./keydown";
 import "./keyOps";
-import { allOps, opCtx, providedRows, SECTIONS } from "./registry";
+import { allOps, opCtx, ownRow, providedRows, SECTIONS } from "./registry";
 import { shortcutMap, shownKey } from "./shortcuts";
 import type { KeyAction, Platform } from "./chords";
 import type { Op } from "./types";
@@ -105,7 +105,7 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
       if (!o.changing) fromList(o.items(c), where, { id: o.id, label, names });
       return;
     }
-    if (!o.run) return;
+    if (!ownRow(o)) return;
     const hint = o.hint?.(c);
     const run = () => o.run!(c);
     add({ id: o.id, label, names, where, key: o.key?.(k), action: o.action, usable: o.usable(c), checked: o.checked?.(c), hint: hint && t(hint), run });

@@ -1,10 +1,10 @@
 <!-- The piano roll band (mock A-PianoRoll, F-PR720, F-PR150, F-WidePR, F-PRPlay, F-PRRec).
      From the top: the toolbar; on the left 「ノートの一覧」 (a vertical heading when folded); in the middle the ruler, the keyboard column, the note area, the velocity lane and the CC tab row;
-     on the right 「選んだノート」 (a vertical heading when folded). While dragging, the 「その場の読み値」 at the top left of the cursor. -->
+     on the right 「選んだノート」 (a vertical heading when folded, or while the right panel is in front of it). While dragging, the 「その場の読み値」 at the top left of the cursor. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { line, space } from "../../design/tokens";
-  import { current } from "../../state/app.svelte";
+  import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { textWidth } from "../../parts/fit";
@@ -44,13 +44,24 @@
   const selectedCount = $derived(voice.view ? voice.chosen.length : Notes.indexesOf(pr.selectedNotes).length);
   const cc = $derived(G.ccCounts(shown.take));
 
+  // The shelf and the params panel take the place of 「選んだノート」, and the one opened later is in front (spec 3 "Right panel in
+  // the piano roll"): the right panel is in front exactly while one is open. Pressing 「選んだノート」 folds them all.
+  const layout = $derived(current.state!.workspace.layout);
+  const panelInFront = $derived(layout.rightOpen.length > 0);
+  function openInspector(): void {
+    prPanels.inspector = true;
+    if (panelInFront) send({ type: "foldRightPanels" });
+  }
+
   // Left and right panels: when first shown, if the note area is less than 4 bars (640), they start folded (the band table in spec 3).
+  // The note area is counted with 「選んだノート」 in front, without the right panel.
   let bandW = $state(0);
   $effect(() => {
     if (bandW <= 0 || (prPanels.list !== null && prPanels.inspector !== null)) return;
     const s = metrics.scale / 100;
     const keys = metrics.px("size.col.keys");
-    const rest = bandW - keys - metrics.px("size.panel.list") - metrics.px("size.panel.insp");
+    const panel = panelInFront ? layout.rightWidth * s : 0;
+    const rest = bandW + panel - keys - metrics.px("size.panel.list") - metrics.px("size.panel.insp");
     const open = rest >= 640 * s;
     prPanels.list ??= open;
     prPanels.inspector ??= open;
@@ -252,7 +263,7 @@
         {/if}
       </div>
     </div>
-    {#if prPanels.inspector !== false}
+    {#if !panelInFront && prPanels.inspector !== false}
       <div class="panel inspector">
         <button class="m-plain hd m-focus-in" onclick={() => (prPanels.inspector = false)} data-test="pr-inspector-fold">
           <span class="m-hi">▾</span>
@@ -262,7 +273,7 @@
         <div class="panel-body">{#if voice.view}<VoicePanel />{:else}<NoteInspector />{/if}</div>
       </div>
     {:else}
-      <button class="m-plain vtab right m-focus-in" onclick={() => (prPanels.inspector = true)} data-test="pr-inspector-open">
+      <button class="m-plain vtab right m-focus-in" onclick={openInspector} data-test="pr-inspector-open">
         <span class="m-lbl">▸</span>
         <span class="vt m-name">{@render noteWord(t("pr.selectedNotes"))}</span>
         <span class="vt m-num m-lbl">{selectedCount}</span>

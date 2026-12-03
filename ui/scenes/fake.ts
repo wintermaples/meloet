@@ -306,6 +306,10 @@ export class FakeBands {
     this.bottom = [];
   }
 
+  foldSides(): void {
+    this.side = [];
+  }
+
   back(): void {
     if (this.side.pop() === undefined) this.bottom.pop();
   }
@@ -1271,6 +1275,14 @@ function pianoRollSong(s: AppState): void {
   };
 }
 
+/** A-PianoRoll with the reverb of return A in the params panel (LA-Compose1080). */
+function pianoRollParams(s: AppState): void {
+  pianoRollSong(s);
+  const insert: InsertRef = { strip: RETURN_A, slot: 0 };
+  const keyChoices = fakeKeyChoices(s.song.tracks, insert, "reverb");
+  s.params = { selected: { kind: "builtin", insert, effect: "reverb", values: effectDefaults("reverb"), row: null, preset: null, keyChoices }, clips: null };
+}
+
 function pianoRollWide(s: AppState): void {
   pianoRollSong(s);
   s.song.tracks[0]!.gainDb = -4.8;
@@ -1399,6 +1411,10 @@ export const SCENES: Record<string, SceneDef> = {
   pianoRoll125: { setup: pianoRollSong, bands: ["pianoRoll"], meters: QUIET, scale: 125 },
   // Open it in a window of 1920x1080.
   pianoRollWide: { setup: pianoRollWide, bands: ["pianoRoll"], meters: QUIET },
+  // The shelf, or the params panel, in the place of 「選んだノート」, which is the heading at the right end (LA-ComposeShelf720,
+  // LA-Compose1080). With both folded, `pianoRoll` is LA-NotesFront720.
+  pianoRollShelf: { setup: pianoRollSong, bands: ["pianoRoll", "shelf"], meters: QUIET },
+  pianoRollParams: { setup: pianoRollParams, bands: ["pianoRoll", "params"], meters: QUIET },
   // A-PianoRoll with the pitch bend point at 2.2.000 selected, for the CC lanes (R3-Lanes). The lanes are opened by clicking their tags.
   pianoRollCc: {
     setup(s) {
@@ -7444,6 +7460,9 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
     }
     case "goArrange":
       bands.goArrange();
+      break;
+    case "foldRightPanels":
+      bands.foldSides();
       break;
     // A setting, not a step.
     case "setBandSizes":

@@ -3,7 +3,10 @@
 
 // ---- Whether the left and right panels (note list, selected notes) are open. Remembered when the band folds ----
 
-/** null means not decided yet (decided when the band is first shown: if the note area is less than 4 bars (640), it starts folded. The band table in spec 3). */
+/**
+ * null means not decided yet (decided when the band is first shown: if the note area is less than 4 bars (640), it starts folded. The band table in spec 3).
+ * inspector is 「選んだノート」 folded by its own ▾ or not; while a right panel is open, the panel is in front of it whatever this says.
+ */
 export const prPanels = $state({ list: null as boolean | null, inspector: null as boolean | null });
 
 // ---- Open CC lanes (spec 3: remembered when the band folds) ----

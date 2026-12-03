@@ -146,6 +146,7 @@ const INTENTS: &[(&str, Option<&str>)] = &[
     ),
     (r#"{"type":"toggleBand","band":"pianoRoll"}"#, None),
     (r#"{"type":"back"}"#, None),
+    (r#"{"type":"foldRightPanels"}"#, None),
     // timeline
     (r#"{"type":"setTempo","bpm":96.5}"#, None),
     (

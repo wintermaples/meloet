@@ -206,6 +206,12 @@ fn an_audition_ends_with_cancel_esc_closing_the_shelf_and_a_row_that_is_not_ther
     assert!(!shelf_open(m));
     ended(m, e);
 
+    // 「選んだノート」 pressed in front of the panels.
+    audition(m, e);
+    go(m, e, Command::Workspace(WorkspaceCommand::FoldRightPanels));
+    assert!(!shelf_open(m));
+    ended(m, e);
+
     audition(m, e);
     go(
         m,

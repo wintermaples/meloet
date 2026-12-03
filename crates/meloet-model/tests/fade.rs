@@ -1,5 +1,5 @@
 //! The table the screen's copy of the fade shape is checked against
-//! (`ui/src/features/arrange/fade.ts`, `ui/tests/arrange.fade.test.ts`).
+//! (`ui/src/features/arrange/fade.ts`, `ui/tests/features/arrange/fade.test.ts`).
 
 use std::fmt::Write as _;
 use std::path::PathBuf;

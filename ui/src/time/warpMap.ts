@@ -1,6 +1,6 @@
 // The map the warp markers of an audio clip make, and a dragged marker (docs/architecture.md 27-6).
 // Same arithmetic and same answers as `WarpMap` and `warp_moved` in crates/meloet-model/src/audio/warp.rs (matches
-// ui/tests/fixtures/warp-table.json; ui/tests/r14.e3.test.ts). Numbers only: knows neither clips nor the DOM.
+// ui/tests/fixtures/warp-table.json; ui/tests/features/arrange/warp.test.ts). Numbers only: knows neither clips nor the DOM.
 //
 // A marker `{src, at}`, in file frames, says: the audio of frame `src` sounds at the moment frame `at` would sound with
 // no warp. Straight lines between the markers; the file's own speed before the first and after the last.

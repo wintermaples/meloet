@@ -1,7 +1,7 @@
 // The timing of a sung line (docs/architecture.md 27-15): what a drag of blobs left or right does to the
 // warp markers of the take. Same arithmetic and same answers as `warp_shifted`, `blobs_shifted` and `warp_tidied` of
 // crates/meloet-model/src/audio/timing.rs and warp.rs (matches ui/tests/fixtures/voice-time-table.json;
-// ui/tests/r14.r4.test.ts). Numbers only: knows neither clips nor the DOM.
+// ui/tests/features/pianoroll/voiceTiming.test.ts). Numbers only: knows neither clips nor the DOM.
 //
 // The rules: what moves is a frame of the file (the head of a blob, its end, or both by the same distance with every
 // marker between); what holds is the head of the blob before the first moved frame and the head of the blob after the

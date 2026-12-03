@@ -115,6 +115,7 @@ ui/
   src/features/help/       the about dialog and the key list dialog (the table is src/commands/keyList.ts)
   src/shell/       App.svelte and what only it places: the band frames, the borders a person drags (panes.svelte.ts), the WebGL engine's start (Surface.svelte), the menu bar (menu/: menus.ts)
   src/dev/         an automatic helper inside the page that runs only when measuring (MELOET_UI_SCRIPT)
+  tests/           the screen tests, in the folders of src/ (<layer>/, features/<feature>/, shell/), named by what they check; scenes/ for tests of the fake scenes, support/ for what tests share (setup.ts), fixtures/ (some written by Rust's tests)
 docs/
   spec/            the design spec, the source of truth (README.md, chapters 1-6, 7-readings.md, glossary.md; checked by tools/design/spec_check.py)
   design/mock/     copies of the mocks

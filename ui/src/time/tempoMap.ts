@@ -1,5 +1,5 @@
 // The map of the song's tempo and time signatures (architecture 21-1). Uses the same formulas as crates/meloet-model/src/tempo_map.rs
-// and gives the same answers (matching tempoMap.table.json to a relative 1e-9; ui/tests/tempoMap.test.ts). Knows neither the DOM nor Tauri.
+// and gives the same answers (matching tempoMap.table.json to a relative 1e-9; ui/tests/time/tempoMap.test.ts). Knows neither the DOM nor Tauri.
 //
 // Tempo is always quarter notes per minute, whatever the time signature (22-2). A ramp is linear in ticks.
 // Before 0, the tempo and time signature of the song start go on backwards.

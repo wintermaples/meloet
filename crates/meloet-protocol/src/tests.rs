@@ -3726,7 +3726,7 @@ fn take_round_trips_and_rejects_bad_input() {
 }
 
 /// Writes the bytes and what `ui/src/bridge/telemetry.ts` and `ui/src/bridge/take.ts` must read
-/// from them. `ui/tests/bridge.telemetry.test.ts` and `ui/tests/bridge.take.test.ts` compare.
+/// from them. `ui/tests/bridge/telemetry.test.ts` and `ui/tests/bridge/take.test.ts` compare.
 #[test]
 fn write_fixtures_for_the_ui() {
     let dir = ui_dir().join("tests/fixtures");

@@ -324,7 +324,7 @@ fn pieces(list: &[(u64, usize)]) -> Vec<CompPiece> {
         .collect()
 }
 
-/// The cases of the screen's `chooseTake` (`ui/tests/round12.comp.test.ts`).
+/// The cases of the screen's `chooseTake` (`ui/tests/features/takes/comp.test.ts`).
 #[test]
 fn a_take_laid_over_a_range_keeps_what_is_around_it() {
     let whole = pieces(&[(0, 2)]);

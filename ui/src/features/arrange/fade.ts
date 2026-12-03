@@ -1,6 +1,6 @@
 // The fade shape of audio clips (spec 3 (27-A): 「線は曲がった形 1 つ（大きさがへこまない形）」).
 // A copy of Rust's `crates/meloet-model/src/audio/fade.rs`, so the shape the engine applies to the sound matches the screen's line and waveform.
-// Same answers are checked with the table `fade.table.json` that a Rust test writes (tests/arrange.fade.test.ts).
+// Same answers are checked with the table `fade.table.json` that a Rust test writes (tests/features/arrange/fade.test.ts).
 
 /** Fade-in level at x along its length (0 = start, 1 = end). Fade-out is `fadeGain(1 - x)`. */
 export function fadeGain(x: number): number {

@@ -30,6 +30,7 @@ mod ties;
 mod typed;
 mod unadd;
 mod updates;
+mod view;
 mod vocal;
 
 #[cfg(test)]
@@ -47,7 +48,6 @@ use std::time::Duration;
 
 use meloet_devices::{DevicesPicture, Endpoint, sort_for_choice};
 use meloet_midi::Keyboard;
-use meloet_model::drums::gm_kit_rows;
 use meloet_model::mixer::Missing;
 use meloet_model::{
     AudioSource, BuiltinInstrument, GmFamily, InstrumentRef, Note, PluginPlace, Song, StripId,
@@ -56,14 +56,12 @@ use meloet_model::{
 use meloet_plugin::ScanCache;
 use meloet_plugin::wire::{KeyName, OutputSet, ParamInfo, ParamNow, TextValue};
 use meloet_protocol::{
-    AppState, ArrangeView, AudioView, Availability, Band, ChooserView, ChosenState, Command,
-    EffectRef, EndpointView, FileDropView, Friendly, Hint, HistoryRow, InstrumentKind,
-    KeyboardView, KeyboardsView, LayoutView, LibraryView, LinkKind, LiveNotes, LiveNotesSnapshot,
-    LowerBandView, MeterSize, MissingRef, MissingView, OutputsView, ParamTable, ParamValues,
-    PluginKeyName, PluginRole, PluginWindowKind, QuantizeSettings, RecordFormat, RecoveryCause,
-    ScanView, SettingsDialogView, ShelfMode, ShelfView, SongFile, SongView, SoundRef, StandIn,
-    StatusMessage, StatusView, Theme, TrackKindView, TrackView, Unusable, UpdatesView,
-    VelocityFixed, WorkspaceView,
+    AppState, Availability, Band, ChooserView, ChosenState, Command, EffectRef, FileDropView,
+    Friendly, Hint, HistoryRow, InstrumentKind, KeyboardView, LibraryView, LinkKind, LiveNotes,
+    LiveNotesSnapshot, LowerBandView, MeterSize, MissingRef, MissingView, ParamTable, ParamValues,
+    PluginRole, PluginWindowKind, QuantizeSettings, RecordFormat, RecoveryCause, ScanView,
+    SettingsDialogView, ShelfMode, ShelfView, SongFile, SongView, SoundRef, StandIn, StatusMessage,
+    Theme, TrackKindView, TrackView, Unusable, UpdatesView, VelocityFixed,
 };
 use meloet_soundfiles::sf2store::{self, Sf2Info, Sf2Key};
 
@@ -75,7 +73,6 @@ use crate::instruments;
 
 use crate::feed::EngineOp;
 use crate::layout::{self, Bands, BottomBand, FoldWhy, SidePanel, WindowSize};
-use crate::play::mixer::gain_view;
 use crate::play::{
     ClipGains, Cut, Heard, HeardRun, HeldNow, OpenInput, Play, Played, PlugState, RecordReport,
     VocalFileAsk, keys,
@@ -84,6 +81,7 @@ use crate::plugins::{ScanJob, ScanNews};
 use crate::settings::{SCALES, Settings, SoundSettings};
 use crate::vocalrec::{RecNote, Written};
 use plugins::Plugins;
+use view::endpoint_view;
 
 pub use pack::{PackAsk, PackStart};
 pub use recovery::{QUIET_US, RecoveryStart};
@@ -2462,37 +2460,6 @@ impl Model {
         })
     }
 
-    fn shelf_view(&self, library: &LibraryView) -> ShelfView {
-        let used = added::plugin_keys(&self.play.song().doc);
-        let mut view = self.play.shelf_view(
-            InstrumentKind::ALL
-                .into_iter()
-                .filter(|&k| self.favorites.contains(&instruments::builtin_of(k)))
-                .collect(),
-            (
-                self.catalog.favorite_sounds(&used),
-                self.catalog.favorite_effects(&used),
-            ),
-            library,
-            self.plugins.home(),
-            self.material_pick_view(),
-        );
-        view.unadd = self.unadd_view();
-        view
-    }
-
-    /// 「あとから入れたもの」: the SF2 files that were added, and the scanned plugins as the
-    /// catalog last took them in.
-    fn library_view(&self) -> LibraryView {
-        let used = added::plugin_keys(&self.play.song().doc);
-        let mut view = self.catalog.view(&used, self.play.pack_missing());
-        view.favorites = (self.play.plugin_favorites())
-            .view(|key, role| self.catalog.plugin(key, role).is_some());
-        view.templates = self.play.templates().view();
-        view.macros = self.play.macros().view();
-        view
-    }
-
     /// The plugins of the song that sound, by the ticket each was loaded under.
     pub fn plugin_tickets(&self) -> Vec<(PluginPlace, u64)> {
         self.play.plugin_tickets()
@@ -2617,354 +2584,6 @@ impl Model {
         }
         true
     }
-
-    pub fn view(&self) -> AppState {
-        let audio = self.audio_view();
-        let chosen_state = self.chosen_state();
-        let status = self.status(chosen_state);
-        // Choosing the output comes first; the recovery hint waits behind it, in the same place.
-        let recovery = self.recovery_view().filter(|_| !self.chooser_shown());
-        let library = self.library_view();
-        let timeline = self.play.timeline_view();
-        let has_lyrics = !timeline.lyrics.is_empty();
-        let layout = self.bands.layout_for(layout::Extras {
-            timeline_open: timeline.open,
-            lyrics_lane: has_lyrics || self.lyrics.lane,
-            lyrics_strip: has_lyrics && self.lyrics.big && !self.play.is_stopped(),
-            chords_lane: !timeline.chords.chords.is_empty()
-                || !timeline.chords.keys.is_empty()
-                || self.chords_lane,
-            sections_lane: !timeline.sections.boxes.is_empty(),
-        });
-        AppState {
-            song: self.with_baking(self.with_keyboards(song_view(
-                &self.play,
-                self.song_file(),
-                &library,
-                &self.catalog,
-                self.input_channels(),
-                &self.outside.ports,
-            ))),
-            timeline,
-            automation: self.play.automation_view(),
-            history: self.play.history_view(),
-            transport: {
-                let mut transport = self.play.transport_view(self.open.is_some());
-                transport.can_record &= !self.measuring();
-                transport.reference = self.reference_view();
-                transport
-            },
-            arrange: ArrangeView {
-                tall_track: self.tall_track_view(),
-                ..self.play.arrange_view()
-            },
-            piano_roll: meloet_protocol::PianoRollView {
-                ear: self.ear_view(),
-                ..self.play.piano_roll_view()
-            },
-            workspace: WorkspaceView {
-                scale: self.scale,
-                theme: self.theme,
-                viewport_width: self.viewport.0,
-                viewport_height: self.viewport.1,
-                unfit_scales: SCALES
-                    .iter()
-                    .copied()
-                    .filter(|&s| !self.scale_fits(s))
-                    .collect(),
-                layout: layout_view(&layout),
-                settings: self.dialog.clone(),
-                chooser: self.chooser_shown().then(|| ChooserView {
-                    highlighted: self.highlighted.clone(),
-                }),
-                hint: self
-                    .hint
-                    .or_else(|| self.empty_hint().then_some(Hint::EmptyArrange))
-                    .filter(|_| recovery.is_none()),
-                song_dialog: self.song_dialog_view(),
-                recovery,
-                file_drop: self.file_drop.clone(),
-                latency_dialog: self.latency_dialog_view(),
-                note_glow: self.note_glow,
-                spectrum: self.spectrum,
-                mono_listen: self.mono_listen,
-                language: self.language(),
-                lyrics_lane: self.lyrics.lane,
-                lyrics_big: self.lyrics.big,
-                tuner: self.tuner,
-                midi_ask: self.midi.view(),
-                chords_lane: self.chords_lane,
-                shortcuts: self.shortcuts.view(),
-                compare: self.play.compare_view(),
-                mix_listen: self.play.mix_listen_view(),
-                eq_spectrum: self.eq_spectrum,
-                sing_guide: self.play.sing_guide_view(),
-                retake: self.play.retake_view(),
-                take_table: self.play.take_table_view(),
-                ai_point: self.ai_point_view(),
-                proposals: (self.play.proposals_view(self.batch_open())).map(Box::new),
-            },
-            shelf: self.shelf_view(&library),
-            library,
-            params: self.params_view(),
-            plugins: self.plugins.view(),
-            windows: self.play.windows_view(),
-            keyboards: KeyboardsView {
-                list: self.keyboard_views(),
-                active: self.active_keyboard().map(|k| k.id.clone()),
-                lost: self.lost.clone(),
-                input_stopped: self.midi_restarting.is_some(),
-                velocity_fixed: self.velocity_fixed,
-                typed_keys: self.typed_keys(),
-                knob_learning: self.knob_learning_view(),
-            },
-            outputs: OutputsView {
-                list: self.outputs().iter().map(endpoint_view).collect(),
-                chosen: self.chosen.clone(),
-                chosen_state,
-            },
-            inputs: self.inputs_view(),
-            audio,
-            audio_work: meloet_protocol::AudioWorkView {
-                bounce: self.bounce_view(),
-                joining: self.joining(),
-                ..self.play.audio_work_view()
-            },
-            presets: self.play.presets_view(),
-            export: self.export_view(),
-            sounds: self.sounds_view(),
-            ai_link: self.ai.view(),
-            recent: self.recent_view(),
-            updates: self.updates_view(),
-            status: StatusView { message: status },
-            materials: self.materials_view(),
-            clash: self.clash_view(),
-            ai_help: self.ai_help_view(),
-        }
-    }
-
-    /// The row that is 160 high, while its track is still a vocal track of this song.
-    fn tall_track_view(&self) -> Option<u32> {
-        let (serial, id) = self.tall_track?;
-        let track = self.play.song().doc.track(meloet_model::TrackId(id))?;
-        (serial == self.play.serial() && track.kind.is_vocal()).then_some(id)
-    }
-
-    fn audio_view(&self) -> AudioView {
-        let rate = self.open.as_ref().map(|o| o.sample_rate);
-        let measured = (!self.latencies.is_empty()).then(|| {
-            let mean = self.latencies.iter().sum::<f32>() / self.latencies.len() as f32;
-            (mean * 10.0).round() / 10.0
-        });
-        AudioView {
-            running: self.open.is_some(),
-            system: AUDIO_SYSTEM.into(),
-            sample_rate: rate,
-            requested_frames: self.sound.buffer,
-            actual_frames: self.actual_frames,
-            forced_quantum: self.devices.as_ref().and_then(|d| d.clock.force_quantum),
-            latency_ms: measured.or_else(|| Some(estimate_ms(self.actual_frames?, rate?))),
-            latency_ms_at_requested: rate.map(|r| estimate_ms(self.sound.buffer, r)),
-            output_device: self.open.as_ref().map(|o| o.node_name.clone()),
-            midi_input: self
-                .active_keyboard()
-                .filter(|k| self.keyboards.contains(k))
-                .map(Keyboard::label),
-            buffer_choices: BUFFER_CHOICES.to_vec(),
-            requested_sample_rate: self.sound.sample_rate,
-            sample_rate_choices: SAMPLE_RATE_CHOICES.to_vec(),
-            record_format: self.sound.record_format,
-            latency: self.latency_view(),
-            midi_outs: self.out_ports_view(),
-            midi_clock: self.midi_clock_view(),
-        }
-    }
-
-    /// The first line of the table that applies. A notice comes after the lines that ask the
-    /// user to do something about a device, and before the rest.
-    fn status(&self, chosen_state: Option<ChosenState>) -> Option<StatusMessage> {
-        let output = || self.output_name();
-        if self.latency.is_some() {
-            return Some(StatusMessage::LatencyMeasureOpen);
-        }
-        if self.dialog.is_some() {
-            return Some(StatusMessage::SettingsOpen);
-        }
-        if self.export.dialog_open() {
-            // A picture chosen for 「絵」 that cannot be used is said over the open dialog.
-            return match &self.notice {
-                Some(
-                    m @ (StatusMessage::ExportPictureTooLarge { .. }
-                    | StatusMessage::ExportPictureUnreadable { .. }),
-                ) => Some(m.clone()),
-                _ => Some(StatusMessage::ExportDialogOpen),
-            };
-        }
-        if self.plugins.stopped_open() {
-            // What "もう一度ためす" came to is said over the open dialog.
-            return match &self.notice {
-                Some(
-                    m @ (StatusMessage::ScanRetryAdded { .. }
-                    | StatusMessage::ScanRetryStopped { .. }),
-                ) => Some(m.clone()),
-                _ => Some(StatusMessage::ScanStoppedOpen),
-            };
-        }
-        if let Some(
-            m @ (StatusMessage::RecordingStoppedAudioSystem { .. }
-            | StatusMessage::RecordingStoppedOutputMissing { .. }),
-        ) = &self.notice
-        {
-            return Some(m.clone());
-        }
-        if self.audio_system_down {
-            return Some(StatusMessage::AudioSystemStopped);
-        }
-        let gave_up = self.audio_gave_up && self.failed.is_some() && self.preview.is_none();
-        match chosen_state {
-            Some(ChosenState::Missing) => {
-                return Some(StatusMessage::OutputMissing { output: output() });
-            }
-            Some(ChosenState::Ready) if gave_up => {
-                return Some(StatusMessage::OutputMissing { output: output() });
-            }
-            Some(ChosenState::NotPlugged) => {
-                return Some(StatusMessage::OutputNotPlugged { output: output() });
-            }
-            Some(ChosenState::Ready) | None => {}
-        }
-        if self.midi_restarting.is_some() {
-            return Some(StatusMessage::KeyboardInputStopped);
-        }
-        let active = self.active_keyboard();
-        if let (None, Some(keyboard)) = (active, &self.lost) {
-            return Some(StatusMessage::KeyboardLost {
-                keyboard: keyboard.clone(),
-            });
-        }
-        // Said until the plugin is loaded again or removed, also over a recording: it goes
-        // on, and the person should know why the track is silent. What the person just
-        // asked to see is said once over it; the next operation brings it back.
-        if !self.notice.as_ref().is_some_and(asked_to_see)
-            && let Some((slot, name)) = self.play.stopped_plugin()
-        {
-            return Some(StatusMessage::PluginStopped { name, slot });
-        }
-        if let Some(drop) = &self.file_drop {
-            return Some(match drop {
-                FileDropView {
-                    audio: 1.., sf2, ..
-                } => StatusMessage::AudioDragging {
-                    audio: drop.audio,
-                    sf2: *sf2,
-                },
-                FileDropView {
-                    audio: 0, midi: 1, ..
-                } => StatusMessage::MidiDragging,
-                FileDropView {
-                    audio: 0,
-                    midi: 2..,
-                    sf2: 0,
-                    ..
-                } => StatusMessage::MidiManyDragging,
-                FileDropView {
-                    sf2: 0, sfz: 1.., ..
-                } => StatusMessage::SfzDragging,
-                FileDropView { addable: true, .. } => StatusMessage::Sf2Dragging,
-                _ => StatusMessage::NotSf2Dragging,
-            });
-        }
-        // Over the recording, which goes on without the vocals.
-        if let Some(m @ (StatusMessage::VocalsNotRecorded { .. } | StatusMessage::NoInput)) =
-            &self.notice
-        {
-            return Some(m.clone());
-        }
-        if let Some(m) = self.play.moving_status() {
-            return Some(m);
-        }
-        if let Some(m) = self.play.writing_status() {
-            return Some(m);
-        }
-        if let Some(m) = &self.saving_audio {
-            return Some(m.clone());
-        }
-        // Before a notice: it answers the key just played, and no command puts it away.
-        if let Some(instrument) = &self.loading_said {
-            return Some(match instrument {
-                InstrumentRef::Builtin(b) => StatusMessage::InstrumentLoading {
-                    instrument: instruments::kind_of(*b),
-                },
-                other => StatusMessage::SoundLoading {
-                    sound: added::sound_name(other),
-                },
-            });
-        }
-        if self.knob_learning_view().is_some() {
-            return Some(StatusMessage::KnobLearning);
-        }
-        if let Some(m) = self.play.window_status() {
-            return Some(m);
-        }
-        if self.notice.is_some() {
-            return self.notice.clone();
-        }
-        if let Some(m) = self.play.audition_status() {
-            return Some(m);
-        }
-        if let Some(m) = self.play.sample_status() {
-            return Some(m);
-        }
-        if let Some((serial, m)) = &self.too_loud
-            && *serial == self.play.serial()
-        {
-            return Some(m.clone());
-        }
-        // Before the lasting keyboard lines: 「あとで」 puts it away.
-        if let Some(m) = self.new_version_status() {
-            return Some(m);
-        }
-        let Some(active) = active else {
-            return Some(StatusMessage::SearchingKeyboard);
-        };
-        if self.chosen.is_none() {
-            return Some(StatusMessage::KeyboardFound {
-                keyboard: active.name.clone(),
-            });
-        }
-        if self.pack_asking() {
-            return Some(StatusMessage::PackAsking);
-        }
-        if self.new_song_unsaid {
-            let song = &self.play.song().doc;
-            return Some(StatusMessage::NewSong {
-                tempo_bpm: song.timeline.tempo.bpm(),
-                meter_num: song.timeline.meter.num(),
-                meter_den: song.timeline.meter.den(),
-                track: self.play.record_target(),
-            });
-        }
-        // While on: why the one-letter keys do nothing.
-        if self.typed_keys() {
-            return Some(StatusMessage::TypedKeysOn);
-        }
-        let redo = self.play.redo_count();
-        if redo > 0 && !self.play.busy() {
-            return Some(StatusMessage::UndoPending { count: redo });
-        }
-        if self.bands.side_is_open(SidePanel::Params)
-            && let Some(m) = self.play.param_status()
-        {
-            return Some(m);
-        }
-        if let Some(m) = self.reference_status() {
-            return Some(m);
-        }
-        if self.mono_listen {
-            return Some(StatusMessage::MonoListening);
-        }
-        self.play.summary()
-    }
 }
 
 fn estimate_ms(frames: u32, sample_rate: u32) -> f32 {
@@ -3004,40 +2623,6 @@ fn bottom_band(band: BottomBand) -> Band {
     }
 }
 
-fn layout_view(layout: &layout::Layout) -> LayoutView {
-    let side = |panel: &SidePanel| match panel {
-        SidePanel::Shelf => Band::Shelf,
-        SidePanel::Params => Band::Params,
-    };
-    LayoutView {
-        meter: match layout.meter {
-            layout::MeterSize::Full => MeterSize::Full,
-            layout::MeterSize::Slim => MeterSize::Slim,
-        },
-        arrange_height: layout.arrange_height as f32,
-        arrange_overview: layout.arrange_overview,
-        lyrics_lane: layout.lyrics_lane,
-        lyrics_strip: layout.lyrics_strip,
-        lower: layout
-            .bottom
-            .iter()
-            .map(|open| LowerBandView {
-                band: bottom_band(open.band),
-                height: open.height as f32,
-            })
-            .collect(),
-        right_open: layout.side_open.iter().map(side).collect(),
-        right_front: layout.side_front.as_ref().map(side),
-        show_back_hint: layout.show_back_hint,
-        lower_smallest: (layout.bottom.iter())
-            .map(|open| layout::smallest(open.band) as f32)
-            .collect(),
-        right_width: layout.right_width as f32,
-        right_width_max: layout.right_width_max as f32,
-        chords_lane: layout.chords_lane,
-    }
-}
-
 fn sf2_keys(info: &Sf2Info) -> impl Iterator<Item = Sf2Key> + '_ {
     let file: Arc<str> = info.file.as_str().into();
     info.presets.iter().map(move |p| Sf2Key {
@@ -3045,110 +2630,6 @@ fn sf2_keys(info: &Sf2Info) -> impl Iterator<Item = Sf2Key> + '_ {
         bank: p.bank,
         program: p.program,
     })
-}
-
-fn song_view(
-    play: &Play,
-    file: SongFile,
-    library: &LibraryView,
-    catalog: &Catalog,
-    input_channels: Option<u16>,
-    ports: &[meloet_midi::OutPort],
-) -> SongView {
-    let song = play.song();
-    let doc = &song.doc;
-    let sounds = play.available_sounds();
-    SongView {
-        folders: play.folder_views(),
-        serial: play.serial(),
-        name: doc.name.clone(),
-        undo_count: play.undo_count(),
-        redo_count: play.redo_count(),
-        note_count: play.piano_roll_notes(),
-        tracks: doc
-            .tracks
-            .iter()
-            .enumerate()
-            .map(|(i, t)| {
-                let key_names = play.instrument_key_names(t.id);
-                TrackView {
-                    id: t.id.0,
-                    number: i as u32 + 1,
-                    name: t.name.clone(),
-                    color: t.color.get(),
-                    kind: match t.kind {
-                        TrackKind::Keys => TrackKindView::Keys,
-                        TrackKind::Vocal { input } => TrackKindView::Vocal {
-                            input: vocal_input_view(input),
-                            input_ready: input_channels.is_some_and(|n| input.fits(n)),
-                            armed: song.session.armed_vocals.contains(&t.id),
-                            monitor: song.session.monitored.contains(&t.id),
-                        },
-                    },
-                    sound: added::sound_view(
-                        &t.instrument,
-                        play.plugin_state(PluginPlace::Instrument(t.id)),
-                        ports,
-                    ),
-                    stand_in: added::stand_in(&t.instrument, library, &sounds)
-                        .or_else(|| {
-                            (play.plugin_failed(PluginPlace::Instrument(t.id)))
-                                .then_some(StandIn::PluginUnreadable)
-                        })
-                        // Its baked sound sounds, not the sine wave.
-                        .filter(|_| !play.sounds_baked(t.id)),
-                    drum_keys: match &t.instrument {
-                        InstrumentRef::Sf2(s) if s.family() == GmFamily::DrumKit => catalog
-                            .sf2_preset(&s.file, s.bank, s.program)
-                            .map(|(_, preset)| gm_kit_rows(&preset.keys)),
-                        InstrumentRef::Plugin(_) => key_names.as_deref().map(keys::drum_rows),
-                        InstrumentRef::Sampler(s) => s.drum_rows(),
-                        InstrumentRef::Sfz(s) if s.kit => {
-                            catalog.sfz(&s.file).map(|info| gm_kit_rows(&info.keys))
-                        }
-                        _ => None,
-                    },
-                    key_names: key_names.map(|names| {
-                        (names.iter())
-                            .map(|n| PluginKeyName {
-                                key: n.key,
-                                name: n.name.clone(),
-                            })
-                            .collect()
-                    }),
-                    gain_db: gain_view(t.channel.gain),
-                    pan: t.channel.pan.get(),
-                    sends: t.sends.map(gain_view),
-                    send_defaults: meloet_model::mixer::new_track_sends(&t.instrument)
-                        .map(gain_view),
-                    sends_pre: t.sends_pre,
-                    output: play.track_output_view(t.id),
-                    slots: play.slots_of(StripId::Track(t.id), &t.channel.inserts),
-                    muted: t.muted,
-                    soloed: play.is_soloed(t.id),
-                    lanes: play.lanes_of(t.id),
-                    clips: play.clips_of(t.id),
-                    arp: crate::play::arp::arp_view(&t.arp),
-                    monitor_effects: play.monitor_effects_view(t.id),
-                    voice: crate::play::voice_preset::voice_view(t),
-                    keys_in: play.keys_in_view(t.id),
-                    freeze: play.freeze_view(t),
-                }
-            })
-            .collect(),
-        returns: play.returns_view(),
-        master: play.master_view(),
-        play_target: song.session.play_target.map(|t| t.0),
-        keys_target: song.keys_target().map(|t| t.0),
-        loop_range: play.loop_span(),
-        loop_on: song.session.loop_on,
-        file,
-        mute_sets: play.mute_sets_view(),
-        punch_range: play.punch_span(),
-        punch_on: song.session.punch_on,
-        knob_ties: play.knob_ties_view(),
-        mix_snapshots: play.mix_snapshots_view(),
-    }
 }
 
 pub(crate) fn model_vocal_input(input: meloet_protocol::VocalInput) -> VocalInput {
@@ -3164,36 +2645,6 @@ pub(crate) fn vocal_input_view(input: VocalInput) -> meloet_protocol::VocalInput
         VocalInput::Mono1 => meloet_protocol::VocalInput::Mono1,
         VocalInput::Mono2 => meloet_protocol::VocalInput::Mono2,
         VocalInput::Stereo12 => meloet_protocol::VocalInput::Stereo12,
-    }
-}
-
-fn endpoint_view(endpoint: &Endpoint) -> EndpointView {
-    use meloet_devices as d;
-    EndpointView {
-        id: endpoint.id.clone(),
-        name: endpoint.name.clone(),
-        friendly: endpoint.friendly.map(|f| match f {
-            d::Friendly::Headphones => Friendly::Headphones,
-            d::Friendly::Hdmi => Friendly::Hdmi,
-            d::Friendly::LineOut => Friendly::LineOut,
-            d::Friendly::RearMic => Friendly::RearMic,
-        }),
-        availability: match endpoint.availability {
-            d::Availability::Yes => Availability::Yes,
-            d::Availability::No => Availability::No,
-            d::Availability::Unknown => Availability::Unknown,
-        },
-        link: match endpoint.link {
-            d::LinkKind::Jack => LinkKind::Jack,
-            d::LinkKind::Plug => LinkKind::Plug,
-        },
-        channels: endpoint.channels.map(u16::from),
-        node_name: endpoint.node_name.clone(),
-        device: endpoint.device_description.clone(),
-        unusable: endpoint.unusable().map(|u| match u {
-            d::Unusable::SwitchedByPc => Unusable::SwitchedByPc,
-            d::Unusable::StoppedByPc => Unusable::StoppedByPc,
-        }),
     }
 }
 

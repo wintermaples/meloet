@@ -306,6 +306,25 @@ fn nothing_goes_in_past_the_track_limit_with_no_notes_or_too_many() {
 }
 
 #[test]
+fn a_file_of_as_many_tracks_as_notes_is_refused_for_its_tracks() {
+    let doc = Doc::new_default();
+    let file = Smf {
+        format: 1,
+        division: 96,
+        tracks: (0..MAX_IMPORT_NOTES as u64)
+            .map(|i| SmfTrack {
+                notes: vec![note(i, i + 1, 0, 60)],
+                ..SmfTrack::default()
+            })
+            .collect(),
+    };
+    assert_eq!(
+        import_edit(&doc, &file, 0, false, Language::Ja, 1024).err(),
+        Some(ImportRefused::TooManyTracks)
+    );
+}
+
+#[test]
 fn a_name_the_song_has_gets_a_number() {
     let doc = Doc::new_default();
     let mut file = band();
@@ -345,6 +364,28 @@ fn a_file_on_disk_is_read_and_one_that_is_not_midi_says_why() {
     let bad = dir.join("notes.mid");
     std::fs::write(&bad, b"not a midi file").unwrap();
     assert!(read_path(&bad).unwrap_err().contains("notes.mid"));
+    let full = dir.join("full.mid");
+    let notes = (0..=MAX_READ_NOTES as u64)
+        .map(|i| smf::OutNote {
+            start: i,
+            length: 1,
+            key: 60,
+            velocity: 90,
+        })
+        .collect();
+    let many = smf::OutFile {
+        tracks: vec![smf::OutTrack {
+            notes,
+            ..out.tracks[0].clone()
+        }],
+        ..out
+    };
+    std::fs::write(&full, smf::write(&many)).unwrap();
+    let why = read_path(&full).unwrap_err();
+    assert!(
+        why.contains(&format!("more than {MAX_READ_NOTES} notes")),
+        "{why}"
+    );
     assert!(!looks_like_midi(&dir.join("a.wav")));
     std::fs::remove_dir_all(&dir).unwrap();
 }

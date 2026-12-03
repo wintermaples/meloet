@@ -633,6 +633,15 @@ pub(crate) fn to_map(
     }
 }
 
+/// The paths JSON can hold (UTF-8): one that is not would fail the whole file.
+fn json_paths(paths: &[PathBuf]) -> Vec<PathBuf> {
+    paths
+        .iter()
+        .filter(|p| p.to_str().is_some())
+        .cloned()
+        .collect()
+}
+
 fn to_disk(settings: &Settings) -> OnDisk {
     let shelf = &settings.shelf;
     OnDisk {
@@ -664,7 +673,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
                 .map(|b| b.name().to_owned())
                 .collect(),
         ),
-        plugin_places: settings.plugin_places.clone(),
+        plugin_places: json_paths(&settings.plugin_places),
         favorite_sf2: (shelf.favorite_sounds.iter())
             .filter_map(|s| match s {
                 SoundRef::Sf2 {
@@ -713,8 +722,8 @@ fn to_disk(settings: &Settings) -> OnDisk {
         pane_sizes: settings.panes,
         chords_lane: settings.chords_lane,
         shortcuts: settings.shortcuts.to_disk(),
-        material_folders: settings.materials.folders.clone(),
-        material_stars: settings.materials.stars.clone(),
+        material_folders: json_paths(&settings.materials.folders),
+        material_stars: json_paths(&settings.materials.stars),
         eq_spectrum: settings.eq_spectrum,
         favorite_sfz: (shelf.favorite_sounds.iter())
             .filter_map(|s| match s {
@@ -737,6 +746,33 @@ pub(crate) use meloet_testkit::temp_dir;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_path_json_cannot_hold_is_left_out_and_the_rest_is_saved() {
+        use std::os::unix::ffi::OsStringExt;
+        let dir = temp_dir("settings-bytes");
+        let bytes = |b: &[u8]| PathBuf::from(std::ffi::OsString::from_vec(b.to_vec()));
+        let mut s = Settings {
+            metronome: true,
+            ..Settings::default()
+        };
+        save(&dir, &s).unwrap();
+        s.materials.stars = vec![
+            bytes(b"/home/u/\x83T\x83E\x83\x93\x83h.wav"),
+            "/home/u/kick.wav".into(),
+        ];
+        s.materials.folders = vec![bytes(b"/home/u/\x83T"), "/home/u/loops".into()];
+        s.plugin_places = vec![bytes(b"/opt/\xff"), "/opt/plugins".into()];
+        s.metronome = false;
+        save(&dir, &s).unwrap();
+        let read = load(&dir);
+        assert!(!read.metronome);
+        assert_eq!(read.materials.stars, [PathBuf::from("/home/u/kick.wav")]);
+        assert_eq!(read.materials.folders, [PathBuf::from("/home/u/loops")]);
+        assert_eq!(read.plugin_places, [PathBuf::from("/opt/plugins")]);
+        assert!(to_map(&s).is_ok());
+    }
 
     #[test]
     fn written_settings_read_back() {

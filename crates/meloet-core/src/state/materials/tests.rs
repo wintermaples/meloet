@@ -271,6 +271,50 @@ fn a_star_is_a_setting_of_the_pc() {
     assert_eq!(m.play().undo_count(), 0);
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_or_folder_whose_name_json_cannot_hold_takes_no_star_and_is_not_added() {
+    use std::os::unix::ffi::OsStringExt;
+    let bytes = |b: &[u8]| PathBuf::from(std::ffi::OsString::from_vec(b.to_vec()));
+    let mut m = model();
+    let mut effects = Vec::new();
+    m.rescan_materials(&mut effects);
+    let ticket = (effects.iter())
+        .find_map(|e| match e {
+            Effect::ScanMaterials { ticket, .. } => Some(*ticket),
+            _ => None,
+        })
+        .expect("a look is asked for");
+    let mut name = folder().into_os_string().into_vec();
+    name.extend(b"/\x83T\x83E.wav");
+    m.handle(Input::MaterialsScan(ScanNews::Found {
+        ticket,
+        folder: folder(),
+        files: vec![Found {
+            path: bytes(&name),
+            rel: "\u{FFFD}T\u{FFFD}E.wav".to_owned(),
+            frames: Some(48_000),
+            rate: 48_000,
+        }],
+        done: true,
+        missing: false,
+    }));
+    m.handle(Input::MaterialsScan(ScanNews::Over { ticket, cut: false }));
+    let id = id_of(&m, "\u{FFFD}T\u{FFFD}E.wav");
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::ToggleMaterialStar { material: id }),
+    );
+    assert!(effects.is_empty());
+    assert!(m.view().materials.items.iter().all(|i| !i.star));
+    assert!(m.material_settings().stars.is_empty());
+
+    cmd(&mut m, Command::Shelf(ShelfCommand::AddMaterialFolder));
+    let effects = m.handle(Input::MaterialFolderPicked(Some(bytes(b"/home/\xff"))));
+    assert!(effects.is_empty());
+    assert_eq!(m.material_settings().folders, [folder()]);
+}
+
 fn brought(name: &str, seconds: u64) -> Brought {
     Brought::In(ImportedAudio {
         audio: NewAudio {

@@ -1161,6 +1161,38 @@ fn an_opened_song_says_which_sf2_file_is_not_found_and_it_can_be_taken_out() {
 }
 
 #[test]
+fn a_plugin_only_on_a_folder_strip_is_told_of_and_can_be_taken_out() {
+    let mut m = ready().with_sounds(BuiltinInstrument::all().collect());
+    m.handle(Input::SoundLoaded(BuiltinInstrument::GrandPiano));
+    let mut song = Song::new_default();
+    let track = song.doc.tracks[0].id;
+    let (e, folder) =
+        meloet_model::folders::group_tracks(&song.doc, &[track], meloet_model::Language::Ja)
+            .unwrap();
+    let comp = PluginRef::new(COMP_LV2, "ZamComp", "Damien Zammit", "/old/ZamComp.lv2");
+    song.doc = mixer::add_plugin_effect(&e.doc, StripId::Folder(folder), 0, Arc::new(comp))
+        .unwrap()
+        .doc;
+    opened(&mut m, song);
+    assert!(matches!(
+        &m.view().shelf.missing[..],
+        [MissingView::Plugin { key, .. }] if key == COMP_LV2
+    ));
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::RemoveMissing {
+            missing: MissingRef::Plugin {
+                key: COMP_LV2.into(),
+            },
+        }),
+    );
+    let doc = &m.play().song().doc;
+    assert!(doc.folders[0].channel.inserts.iter().all(Option::is_none));
+    assert_eq!(m.view().song.undo_count, 1);
+    assert!(m.view().shelf.missing.is_empty());
+}
+
+#[test]
 fn an_sf2_preset_is_tried_added_as_a_track_and_its_sample_waits_for_its_samples() {
     let mut m = rigged();
     let view = m.view();

@@ -26,6 +26,7 @@ use crate::audiofiles::wav::CacheWav;
 use crate::audiofiles::{AudioStore, CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS, PART_LEFT, hex};
 use crate::made::{MadeKey, MadePlan};
 use crate::pcm::{PcmFile, PcmStore};
+use crate::reference::CACHE_REFERENCE;
 
 /// How long after the last change of what is wanted the making starts.
 pub const SETTLE: Duration = Duration::from_millis(300);
@@ -447,8 +448,12 @@ impl Work {
         };
         let uids: Vec<String> = self.uids.iter().map(|u| hex(u)).collect();
         let keys: HashSet<String> = self.plans.iter().map(|p| hex(&p.key)).collect();
+        let reference = self.store.reference_uid().map(|u| hex(&u));
         let used = |folder: &str, name: &str| match folder {
             CACHE_MADE => name.strip_suffix(".wav").is_some_and(|k| keys.contains(k)),
+            CACHE_REFERENCE => reference
+                .as_ref()
+                .is_some_and(|u| name.starts_with(u.as_str())),
             _ => uids.iter().any(|u| name.starts_with(u.as_str())),
         };
         trim_cache(&dir, self.limit.load(Relaxed), &used, SystemTime::now());
@@ -704,7 +709,7 @@ pub(crate) fn read_frames(
     Ok(())
 }
 
-const CACHE_FOLDERS: [&str; 3] = [CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS];
+const CACHE_FOLDERS: [&str; 4] = [CACHE_AUDIO, CACHE_MADE, CACHE_PEAKS, CACHE_REFERENCE];
 
 fn files_of(dir: &Path) -> impl Iterator<Item = (PathBuf, fs::Metadata)> {
     (fs::read_dir(dir).into_iter().flatten().flatten())

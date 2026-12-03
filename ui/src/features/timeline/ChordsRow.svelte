@@ -276,7 +276,7 @@
     openContextMenu(e.clientX, e.clientY, [
       change,
       { kind: "separator" },
-      { kind: "row", label: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target: item }) },
+      { kind: "row", label: "menu.delete", op: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target: item }) },
       { kind: "separator" },
       ...laneRows(tickAt(e)),
     ]);

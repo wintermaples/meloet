@@ -171,7 +171,7 @@
     const entries: MenuEntry[] = [
       { kind: "row", label: "menu.tempoRamp", usable: !busy, checked: pt.ramp, run: () => send({ type: "setTempoRamp", tick: pt.tick, on: !pt.ramp }) },
       { kind: "separator" },
-      { kind: "row", label: "menu.delete", key: t("key.delete"), usable: !busy && pt.tick !== 0, run: () => send({ type: "deleteTimeline", target }) },
+      { kind: "row", label: "menu.delete", op: "menu.delete", key: t("key.delete"), usable: !busy && pt.tick !== 0, run: () => send({ type: "deleteTimeline", target }) },
     ];
     openContextMenu(e.clientX, e.clientY, entries);
   }
@@ -238,7 +238,7 @@
     if (!isSelected(target)) send({ type: "selectTimeline", target });
     // spec 3 (92-17). The flag at the start of the song has no 「消す」 (92-2).
     const entries: MenuEntry[] = [{ kind: "row", label: "menu.typeMeter", usable: !busy, run: () => (editing = { kind: "meter", bar: f.bar }) }];
-    if (f.bar !== 0) entries.push({ kind: "separator" }, { kind: "row", label: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target }) });
+    if (f.bar !== 0) entries.push({ kind: "separator" }, { kind: "row", label: "menu.delete", op: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target }) });
     openContextMenu(e.clientX, e.clientY, entries);
   }
 

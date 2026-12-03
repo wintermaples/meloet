@@ -148,7 +148,7 @@
       { kind: "separator" },
       { kind: "row", label: "menu.renameMarker", key: t("key.renameTrack"), usable: !busy, run: () => send({ type: "openMarkerName", id: m.id }) },
       { kind: "separator" },
-      { kind: "row", label: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target: { kind: "marker", id: m.id } }) },
+      { kind: "row", label: "menu.delete", op: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target: { kind: "marker", id: m.id } }) },
     ]);
   }
 

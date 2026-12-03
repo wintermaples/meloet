@@ -205,7 +205,7 @@
       { kind: "row", label: "menu.editLyric", usable: !busy, run: () => openBox({ kind: "edit", id: l.id }) },
       { kind: "row", label: "menu.pasteLyrics", usable: !busy, run: () => openPaste(e, tick) },
       { kind: "separator" },
-      { kind: "row", label: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target: { kind: "lyric", id: l.id } }) },
+      { kind: "row", label: "menu.delete", op: "menu.delete", key: t("key.delete"), usable: !busy, run: () => send({ type: "deleteTimeline", target: { kind: "lyric", id: l.id } }) },
     ]);
   }
 

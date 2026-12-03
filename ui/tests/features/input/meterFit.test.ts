@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { charCount, meterFit, nameWidthPx, sentences, type MeterFitInput } from "../../../src/features/input/meterFit";
 
-const ALL = { narrowKeys: false, instrument: true, targetLabel: true, sustain: true, sentences: 0, typed: 0, arp: false };
+const KEPT = { narrowKeys: false, instrument: true, targetLabel: true, sustain: true, sentences: 0, typed: 0, arp: false };
+const ALL = { ...KEPT, inOverflow: new Set() };
+const OUT_MOD = { ...KEPT, inOverflow: new Set(["modulation"]) };
+const OUT_BOTH = { ...KEPT, inOverflow: new Set(["modulation", "pitchBend"]) };
 import { heldText, noteName, pad3, signed4 } from "../../../src/model/meterFormat";
 
 const base: MeterFitInput = {
@@ -46,19 +49,19 @@ describe("name column of the input meter (spec 1 (size.meter.name), spec 3)", ()
       nameWidth: "size.meter.name.slim",
       pitchBend: true,
       modulation: false,
-      ...ALL,
+      ...OUT_MOD,
     });
     expect(meterFit({ ...slim, available: 676 })).toEqual({
       nameWidth: "size.meter.name.slim",
       pitchBend: false,
       modulation: false,
-      ...ALL,
+      ...OUT_BOTH,
     });
     expect(meterFit({ ...slim, available: 675 })).toEqual({
       nameWidth: "part.meter.name.slim-narrow",
       pitchBend: false,
       modulation: false,
-      ...ALL,
+      ...OUT_BOTH,
     });
   });
 
@@ -84,7 +87,7 @@ describe("name column of the input meter (spec 1 (size.meter.name), spec 3)", ()
       pitchBend: 120,
       modulation: 150,
     });
-    expect(fit).toEqual({ nameWidth: "part.meter.name.slim-narrow", pitchBend: false, modulation: false, ...ALL });
+    expect(fit).toEqual({ nameWidth: "part.meter.name.slim-narrow", pitchBend: false, modulation: false, ...OUT_BOTH });
   });
 });
 
@@ -121,7 +124,7 @@ describe("full input meter without enough width (spec 1 (Rules for the scale))",
   });
 
   it("slim: keys, instrument name, label and sustain are not hidden", () => {
-    expect(meterFit({ ...full, meter: "slim", available: 10 })).toMatchObject(ALL);
+    expect(meterFit({ ...full, meter: "slim", available: 10 })).toMatchObject(KEPT);
   });
 });
 

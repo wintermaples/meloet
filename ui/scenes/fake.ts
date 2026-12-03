@@ -5088,6 +5088,40 @@ const arpScene = (arp: Partial<Arp>, bands: Band[]): SceneDef => ({
 });
 SCENES.arpOn = arpScene({}, ["mixer"]);
 SCENES.arpSettings = arpScene({ shape: "upDown", rate: "eighth", triplet: true, octaves: 2, hold: true }, ["mixer"]);
+// ---- The input meter with the least room (spec 7 B-98-38): a long keyboard name and ten keys held. meterLongSlim: the slim
+// meter under the piano roll with a long track name in 「弾くと鳴る先」; meterLongSplit (thick) and meterLongSplitSlim (the mixer
+// open): the split form of a vocal track with 「モニター」 on; meterLongPack: the sound pack's question in the slim meter.
+const LONG_KEYBOARD = "Arturia KeyLab Essential 61 mk3 MIDI 1";
+const TEN_KEYS: FakeMeters = { ...QUIET, keys: [48, 50, 52, 53, 55, 57, 59, 60, 62, 64], velocity: 96 };
+SCENES.meterLongSlim = {
+  setup(s) {
+    pianoRollSong(s);
+    withKeyboard(s, LONG_KEYBOARD);
+    s.song.tracks.find((t) => t.id === s.song.keysTarget)!.name = "グランドピアノの右手のメロディ";
+  },
+  bands: ["pianoRoll"],
+  meters: TEN_KEYS,
+};
+const longSplit = (bands: Band[]): SceneDef => ({
+  setup(s) {
+    vocalSong(s, { armed: true, monitor: true, selected: true });
+    withKeyboard(s, LONG_KEYBOARD);
+  },
+  bands,
+  meters: { ...TEN_KEYS, mics: [micAt(-18)] },
+});
+SCENES.meterLongSplit = longSplit([]);
+SCENES.meterLongSplitSlim = longSplit(["mixer"]);
+SCENES.meterLongPack = {
+  setup(s) {
+    ready(s);
+    packAsking(s);
+    withKeyboard(s, LONG_KEYBOARD);
+  },
+  after: (s) => (s.status.message = { id: "packAsking" }),
+  bands: ["mixer"],
+  meters: TEN_KEYS,
+};
 // ---- 「声の音 ▾」 above the inserts of the vocal tracks, the mixer open. 「6 歌」 has 「くっきり」 at 60 %, 「7 コーラス」
 // 「やさしく」 at 75 % changed by hand after it (the name is cut, whole on hover), 「8 歌 3」 nothing yet; every strip keeps the two
 // rows, empty on the keys tracks, the returns and the master. r13V3Menu (shoot_ui.py) opens the list of 「6 歌」.

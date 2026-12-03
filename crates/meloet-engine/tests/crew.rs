@@ -288,34 +288,34 @@ fn sleeps_that_overlap_are_counted_once() {
         let slept = |ns: u64| Asleep::between(zero, asleep.so_far(at(ns)));
         assert_eq!(slept(50), 0);
         // One thread 100..200.
-        asleep.begin(at(100));
+        asleep.begin(|| at(100));
         assert_eq!(slept(130), 30);
-        asleep.end(at(200));
+        asleep.end(|| at(200));
         assert_eq!((slept(200), slept(250)), (100, 100));
         // Three threads: 300..400, 350..500, 380..390; then one more 600..610.
-        asleep.begin(at(300));
-        asleep.begin(at(350));
-        asleep.begin(at(380));
-        asleep.end(at(390));
-        asleep.end(at(400));
+        asleep.begin(|| at(300));
+        asleep.begin(|| at(350));
+        asleep.begin(|| at(380));
+        asleep.end(|| at(390));
+        asleep.end(|| at(400));
         assert_eq!(slept(450), 250);
-        asleep.end(at(500));
+        asleep.end(|| at(500));
         assert_eq!(slept(550), 300);
-        asleep.begin(at(600));
-        asleep.end(at(610));
+        asleep.begin(|| at(600));
+        asleep.end(|| at(610));
         assert_eq!(slept(700), 310);
         // A window in the middle.
         let from = asleep.so_far(at(700));
-        asleep.begin(at(720));
+        asleep.begin(|| at(720));
         assert_eq!(Asleep::between(from, asleep.so_far(at(725))), 5);
         // A reader whose clock was read before the sleeper's sees nothing, not 2^56.
         assert_eq!(
             Asleep::between(asleep.so_far(at(725)), asleep.so_far(at(719))),
             0
         );
-        asleep.end(at(730));
+        asleep.end(|| at(730));
         // An end without a begin changes nothing.
-        asleep.end(at(900));
+        asleep.end(|| at(900));
         assert_eq!(slept(1_000), 320);
     }
 }
@@ -331,9 +331,9 @@ fn sleeps_counted_from_many_threads_add_up_to_the_time_somebody_slept() {
             scope.spawn(move || {
                 let mut rng = Rng(0x9e37_79b9 + thread);
                 for _ in 0..20_000 {
-                    asleep.begin(monotonic_ns());
+                    asleep.begin(monotonic_ns);
                     spin_ns(rng.next() % 2_000);
-                    asleep.end(monotonic_ns());
+                    asleep.end(monotonic_ns);
                     spin_ns(rng.next() % 2_000);
                 }
             });
@@ -369,11 +369,11 @@ fn a_wait_for_a_worker_that_sleeps_for_something_outside_is_excused() {
                 if on_worker() {
                     if !late_began.swap(true, SeqCst) {
                         if says {
-                            asleep.begin(monotonic_ns());
+                            asleep.begin(monotonic_ns);
                         }
                         std::thread::sleep(Duration::from_millis(40));
                         if says {
-                            asleep.end(monotonic_ns());
+                            asleep.end(monotonic_ns);
                         }
                     }
                 } else {

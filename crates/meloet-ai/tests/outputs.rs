@@ -100,6 +100,7 @@ struct Given {
     sets: Option<Vec<OutputSet>>,
     measured: Result<AiOutputLevels, AiRefusal>,
     asked: Mutex<Vec<AiAsk>>,
+    ports: Mutex<Vec<AiPort>>,
 }
 
 impl Meloet for Given {
@@ -156,7 +157,9 @@ impl Meloet for Given {
         Err(AiRefusal::Closing)
     }
 
-    fn port(&self, _: AiPort) {}
+    fn port(&self, port: AiPort) {
+        self.ports.lock().unwrap().push(port);
+    }
 }
 
 fn given(name: &str, meloet: Given) -> (Arc<Given>, Client, AiLink) {
@@ -167,6 +170,9 @@ fn given(name: &str, meloet: Given) -> (Arc<Given>, Client, AiLink) {
     let link = AiLink::start(meloet.clone(), options).unwrap();
     link.switch(true);
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || {
+        meloet.ports.lock().unwrap().contains(&AiPort::Waiting)
+    });
     (meloet, Client::start(&socket), link)
 }
 
@@ -176,6 +182,7 @@ fn get_mixer_gives_the_outputs_of_a_loaded_plugin_with_the_values_in_force() {
         sets: Some(four()),
         measured: Err(AiRefusal::Closing),
         asked: Mutex::new(Vec::new()),
+        ports: Mutex::new(Vec::new()),
     };
     let (_, mut c, _link) = given("outputs-mixer", meloet);
     let mixer = ok(&mut c, "get_mixer", json!({}));
@@ -209,6 +216,7 @@ fn get_mixer_says_null_while_the_plugin_is_not_loaded() {
         sets: None,
         measured: Err(AiRefusal::Closing),
         asked: Mutex::new(Vec::new()),
+        ports: Mutex::new(Vec::new()),
     };
     let (_, mut c, _link) = given("outputs-unloaded", meloet);
     let mixer = ok(&mut c, "get_mixer", json!({}));
@@ -237,6 +245,7 @@ fn measure_plugin_outputs_gives_the_levels_of_each_set_and_null_for_one_not_kept
         sets: Some(four()),
         measured: Ok(measured),
         asked: Mutex::new(Vec::new()),
+        ports: Mutex::new(Vec::new()),
     };
     let (_, mut c, _link) = given("outputs-measure", meloet);
     let args = json!({ "track": "id:1", "from_bar": 1, "to_bar": 2 });
@@ -282,6 +291,7 @@ fn a_range_too_long_to_keep_says_how_long_it_may_be() {
             longest_s: 77.67,
         }),
         asked: Mutex::new(Vec::new()),
+        ports: Mutex::new(Vec::new()),
     };
     let (_, mut c, _link) = given("outputs-long", meloet);
     let args = json!({ "track": 1, "from_bar": 1, "to_bar": 200 });
@@ -299,6 +309,7 @@ fn set_plugin_output_checks_what_it_is_given_before_asking() {
         sets: Some(four()),
         measured: Err(AiRefusal::Closing),
         asked: Mutex::new(Vec::new()),
+        ports: Mutex::new(Vec::new()),
     };
     let (meloet, mut c, _link) = given("outputs-args", meloet);
     let text = refused(

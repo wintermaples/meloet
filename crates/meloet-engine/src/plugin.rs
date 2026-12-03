@@ -305,11 +305,9 @@ impl PluginSlot {
 
     /// One of the two waits, with its time and its outcome written down for the control side.
     fn sleep(&mut self, wait: impl FnOnce(&mut EngineEnd) -> bool) -> bool {
-        let began = monotonic_ns();
-        self.block.asleep.begin(began);
+        let began = self.block.asleep.begin(monotonic_ns);
         let answered = wait(&mut self.end);
-        let ended = monotonic_ns();
-        self.block.asleep.end(ended);
+        let ended = self.block.asleep.end(monotonic_ns);
         self.watch
             .waited_ns
             .fetch_add(ended.saturating_sub(began), Relaxed);

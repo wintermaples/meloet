@@ -24,6 +24,7 @@ use std::time::{Duration, Instant};
 use meloet_ai::{AiLink, CoreLink};
 use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
+use meloet_protocol::AiPort;
 use serde_json::{Value, json};
 
 const CHOICES: &str = "lv2:urn:meloet:fake:choices";
@@ -109,6 +110,7 @@ fn running_with(
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }
 }
 

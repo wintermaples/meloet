@@ -40,10 +40,9 @@
   followShownTake();
   followVoice();
 
-  const pr = $derived(current.state!.pianoRoll);
-  const noteTotal = $derived(shown.clip?.noteCount ?? 0);
+  const noteTotal = $derived(shown.takeClip?.noteCount ?? 0);
   /** For a vocal clip the right panel is about the chosen blobs of its voice. */
-  const selectedCount = $derived(voice.view ? voice.chosen.length : Notes.indexesOf(pr.selectedNotes).length);
+  const selectedCount = $derived(voice.view ? voice.chosen.length : Notes.indexesOf(shown.marks?.selectedNotes ?? []).length);
   const cc = $derived(G.ccCounts(shown.take));
 
   // The shelf and the params panel take the place of 「選んだノート」, and the one opened later is in front (spec 3 "Right panel in
@@ -78,7 +77,7 @@
 
   // 「にごり 3」 after 「サステイン」, only while the shown take has such a spot at all. It opens the box, and
   // the sustain lane with it (the spots are framed there).
-  const pedalSpots = $derived(shown.take && pr.take === shown.take.id ? pr.pedal : null);
+  const pedalSpots = $derived(shown.marks?.pedal ?? null);
   const pedalCount = $derived(pedalSpots ? shownSpots(pedalSpots, pedalFix.strength).length : 0);
   function togglePedal(): void {
     pedalFix.open = !pedalFix.open;

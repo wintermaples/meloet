@@ -107,7 +107,7 @@
     return everyGlFrame(() => {
       const now = offsetUs === null ? null : performance.now() * 1000 + offsetUs;
       const tick = shownTick(app.transport, current.telemetry, now);
-      const keys = soundingKeys(shownNotes.take, shownNotes.clip, tick);
+      const keys = soundingKeys(shownNotes.take, shownNotes.takeClip, tick);
       if (!sameKeys(keys, sounding)) sounding = keys;
     });
   });

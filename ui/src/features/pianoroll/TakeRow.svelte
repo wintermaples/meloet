@@ -14,8 +14,10 @@
   import { pickedComing } from "./takeCompare.svelte";
 
   const app = $derived(current.state!);
-  const pr = $derived(app.pianoRoll);
-  const clip = $derived(shown.clip);
+  // Drawn from what Rust said of the take that is drawn; 「こちらをもらう」 is sent only while that take is Rust's.
+  const pr = $derived(shown.marks ?? app.pianoRoll);
+  const live = $derived(pr.take === app.pianoRoll.take);
+  const clip = $derived(shown.takeClip);
   const usable = $derived(clip !== null && clip.audio === null && clip.takes >= 2);
   const busy = $derived(songBusy(app));
   const compare = $derived(pr.compare);
@@ -148,7 +150,7 @@
       class="m-btn"
       aria-disabled={takeCommand ? undefined : "true"}
       use:tip={takeCommand ? null : t("takes.takeTheseTip")}
-      onclick={() => takeCommand && send(takeCommand)}
+      onclick={() => takeCommand && live && send(takeCommand)}
       data-test="pr-take-from">{t("takes.takeThese")}</button
     >
     <button

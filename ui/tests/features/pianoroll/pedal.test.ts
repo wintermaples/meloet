@@ -2,7 +2,7 @@
 // command of 「直す」, the box, the fake and the texts.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppState, PedalFixView, PedalSpotView } from "../../../src/bridge";
+import type { AppState, PedalFixView, PedalSpotView, TakeNotes } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
 import { fakePedal, fakePedalSpots, reducePedal } from "../../../scenes";
 import { fixCommand, fixIndexes, listenTick, pedalMarks, shownSpots, spotPlace, spotText, spotWhat, strengthLabel } from "../../../src/features/pianoroll/pedal";
@@ -10,7 +10,9 @@ import PedalBox from "../../../src/features/pianoroll/PedalBox.svelte";
 import { pedalFix, pedalFixFor, togglePedalSpot } from "../../../src/features/pianoroll/pedalFix.svelte";
 import { enTexts } from "../../../src/text/en";
 import * as app from "../../support/fake-app.svelte";
+import { setShown } from "../../support/fake-shown.svelte";
 
+vi.mock("../../../src/state/shown.svelte", () => import("../../support/fake-shown.svelte"));
 vi.mock("../../../src/state/app.svelte", () => import("../../support/fake-app.svelte"));
 
 let mounted: Record<string, unknown> | null = null;
@@ -38,6 +40,8 @@ function scene(edit?: (s: AppState) => void): AppState {
   const s = structuredClone(fakeScene("r14O2")!.state);
   edit?.(s);
   app.setState(s);
+  // The box draws what Rust found in the take that is drawn: the take the state names is the one shown.
+  setShown({ clip: null, track: null, take: s.pianoRoll.take === null ? null : ({ id: s.pianoRoll.take } as TakeNotes) });
   return s;
 }
 function show(component: Component): void {

@@ -208,10 +208,10 @@ export function statusTexts(ctx: StatusTextInputs) {
   function selectedMeter(): { num: number; den: number } {
     const map = mapOf(ctx.app.timeline);
     const take = shownNotes.take;
-    const clip = shownNotes.clip;
+    const clip = shownNotes.takeClip;
     if (!take || !clip) return meterAtOf(map, 0);
     let first = Infinity;
-    for (const r of ctx.app.pianoRoll.selectedNotes) for (let i = r.start; i < Math.min(r.end, take.starts.length); i++) first = Math.min(first, take.starts[i]!);
+    for (const r of shownNotes.marks?.selectedNotes ?? []) for (let i = r.start; i < Math.min(r.end, take.starts.length); i++) first = Math.min(first, take.starts[i]!);
     return meterAtOf(map, first === Infinity ? 0 : clip.start + clip.takeOffset + first);
   }
 
@@ -641,7 +641,7 @@ export function statusTexts(ctx: StatusTextInputs) {
         if (m.notes) {
           const loopParts = loop ? textParts("status.loop", { from: loop.from, to: loop.to }) : [];
           const take = m.notes.names.length > 4 ? shownNotes.take : null;
-          const keys = take ? indexesOf(ctx.app.pianoRoll.selectedNotes).filter((i) => i < take.keys.length).map((i) => take.keys[i]!) : [];
+          const keys = take ? indexesOf(shownNotes.marks?.selectedNotes ?? []).filter((i) => i < take.keys.length).map((i) => take.keys[i]!) : [];
           const all = take ? selectedKeysFull(keys, ctx.rollDrums) : null;
           const whole = all ? joined(loopParts, notesParts(m.notes, all)).map((p) => p.text).join("") : undefined;
           return { parts: joined(loopParts, notesParts(m.notes)), strong: [], button: null, whole };

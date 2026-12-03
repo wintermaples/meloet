@@ -127,7 +127,7 @@ function pianoRollKey(
     return ARRANGE_TOO.has(action.kind) ? undefined : null;
   const notes = deps.pianoRoll
     ? deps.pianoRoll()
-    : shownFor(shown.take, shown.clip);
+    : shownFor(shown.take, shown.takeClip);
   const playTick = deps.playTick
     ? deps.playTick()
     : shownTick(state.transport, current.telemetry, null);

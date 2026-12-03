@@ -312,7 +312,8 @@ export class FakeBands {
 
   /**
    * The lanes above the tracks are rows of the arrange; the strip takes its height only where nothing gets squeezed, but
-   * the mixer open alone gives it room below its smallest (as Rust's `layout_for`).
+   * with the mixer open alone it always comes, below the mixer's smallest and turning track rows into the overview if it
+   * must (as Rust's `layout_for`).
    */
   layout(
     extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean; sectionsLane?: boolean; timelineOpen?: boolean } = {
@@ -327,7 +328,7 @@ export class FakeBands {
     const mixerAlone = this.bottom.length === 1 && this.bottom[0] === "mixer";
     if (!extras.lyricsStrip || (this.spare() < METER_SLIM && !mixerAlone)) return without;
     const withStrip = this.taking(rows, METER_SLIM);
-    if (withStrip.arrangeOverview !== without.arrangeOverview) return without;
+    if (withStrip.arrangeOverview !== without.arrangeOverview && !mixerAlone) return without;
     return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true, chordsLane };
   }
 

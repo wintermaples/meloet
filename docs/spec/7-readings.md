@@ -1237,7 +1237,7 @@ The rules are in spec 3, "Singing, step input, folders and plugin favorites"; ho
 | The double click | On either border of the lower bands: every open lower band to its automatic height. On the panel's border: the automatic width. | the developers' decision |
 | Heights | A chosen height may be more than the spec's largest (the undo history, 248 smallest and largest, could not change otherwise), never less than its smallest, and never more than fits with the arrange at 40 and the other band at its smallest. | the developers' reading of user |
 | Widths | From `size.shelf` up to where the arrange keeps 680 (1024 − 24 − 320: its width in the smallest window with a panel open). | the developers' reading of user |
-| Known limit | While the lyrics strip is shown (V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. | the developers' note |
+| Known limit | While the lyrics strip is shown (V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. Not with the mixer alone (A-34). | the developers' note |
 
 ## A-33 Tools for intermediate and advanced users (the owner's request)
 
@@ -2192,6 +2192,7 @@ The owner chose to keep the stacked bands and fit them by rules (layout A), with
 | A dragged height | A band open alone with a chosen height grows to it before the arrange's step, so the border under the arrange can still be dragged up | the developers' reading |
 | The right panel's widest | Kept at “the arrange keeps 680” (the panel can still be widened at 1280) | the developers' decision |
 | The lyrics strip with the mixer | Takes its 24 from the mixer below the mixer's smallest (the strips scroll by 4 more) | the developers' reading |
+| The lyrics strip with the mixer alone | Shown at every height. Where fewer than 24 are left above the arrange's track rows, the arrange becomes the overview and the strip takes its 24 (spec 3: nothing disappears when the window gets higher) | user |
 | The order of the piano roll tool row | Parts leave from the right end, in the order of the row | the developers' reading of “the order stays” |
 | The bars of the master's sound | Still only in room left, after the overflow part: at 1280 at 100 % they show only if room is still left beside it (about 12 was left before the overflow part came) | spec 3 E7 as it is |
 | 「選んだノート」 behind the right panel | Its 24 heading stays at the right end of the piano roll; selecting notes does not bring it to the front | spec 3 “a folded panel stays as a vertical heading”; the developers' reading |

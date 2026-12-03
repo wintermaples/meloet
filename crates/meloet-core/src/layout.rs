@@ -386,8 +386,9 @@ impl Bands {
     /// meter comes only where its height comes out of the arrange view and the bottom bands
     /// with every band at its smallest or more and the arrange view in the same form (track
     /// rows stay rows), so it never folds a band or turns the arrange into the overview. The
-    /// mixer open alone is the one band that gives the strip room below its smallest (spec 3
-    /// "The lyrics strip and the mixer").
+    /// mixer open alone is the exception (spec 3 "The lyrics strip and the mixer"): there the
+    /// strip always comes, below the mixer's smallest and turning track rows into the overview
+    /// if it must, so it never goes away when the window grows.
     pub fn layout_for(&self, extras: Extras) -> Layout {
         let rows_from = ARRANGE_ROWS
             + if extras.timeline_open { SIZE_LANE } else { 0.0 }
@@ -404,7 +405,7 @@ impl Bands {
             return without;
         }
         let with = self.layout_taking(rows_from, SIZE_METER_SLIM);
-        if with.arrange_overview != without.arrange_overview {
+        if with.arrange_overview != without.arrange_overview && !mixer_alone {
             return without;
         }
         Layout {
@@ -1042,7 +1043,9 @@ mod tests {
     }
 
     /// Spec 3 "The lyrics strip and the mixer": with the mixer open alone the strip takes its 24
-    /// even below the mixer's smallest; from 724 on the mixer is never under its smallest.
+    /// even below the mixer's smallest; from 724 on the mixer is never under its smallest. The
+    /// strip is there at every height, so between 796 and 819 it turns the arrange's track row
+    /// into the overview (spec 3: nothing goes away when the window grows).
     #[test]
     fn the_mixer_alone_gives_the_lyrics_strip_its_24() {
         let strip = Extras {
@@ -1058,7 +1061,45 @@ mod tests {
         assert_eq!((l.arrange_height, height_of(&l, Mixer)), (40.0, MIXER_MIN));
         for h in (724..2400).map(f64::from) {
             let l = opened(h, &[Mixer]).layout_for(strip);
+            assert!(l.lyrics_strip, "{h}");
             assert!(height_of(&l, Mixer) >= MIXER_MIN, "{h}");
+        }
+        for (h, arrange, overview, rows_without) in [
+            (795.0, 111.0, true, false),
+            (796.0, 112.0, true, true),
+            (800.0, 116.0, true, true),
+            (819.0, 135.0, true, true),
+            (820.0, 136.0, false, true),
+        ] {
+            let b = opened(h, &[Mixer]);
+            let l = b.layout_for(strip);
+            assert!(l.lyrics_strip, "{h}");
+            assert_eq!(
+                (l.arrange_height, l.arrange_overview),
+                (arrange, overview),
+                "{h}"
+            );
+            assert_eq!(height_of(&l, Mixer), MIXER_MIN, "{h}");
+            assert_eq!(!b.layout().arrange_overview, rows_without, "{h}");
+        }
+        // The lines of the strip also show the lyrics lane, a row of the arrange: 820 to 843.
+        let both = Extras {
+            lyrics_lane: true,
+            ..strip
+        };
+        let lane = Extras {
+            lyrics_strip: false,
+            ..both
+        };
+        for (h, turns) in [(819.0, false), (820.0, true), (843.0, true), (844.0, false)] {
+            let b = opened(h, &[Mixer]);
+            let (with, without) = (b.layout_for(both), b.layout_for(lane));
+            assert!(with.lyrics_strip, "{h}");
+            assert_eq!(
+                with.arrange_overview && !without.arrange_overview,
+                turns,
+                "{h}"
+            );
         }
         // Any other band only where it keeps its smallest.
         let l = opened(720.0, &[PianoRoll]).layout_for(strip);
@@ -1174,27 +1215,57 @@ mod tests {
     }
 
     /// Spec 3: a taller window never takes anything away. Every set of bands, from the smallest
-    /// window (and from where two bands fit together) up, in steps of 1 px.
+    /// window (and from where two bands fit together) up, in steps of 1 px, with and without the
+    /// lyrics strip. With one band open or none the strip is there at every height from 720, so
+    /// track rows never turn into the overview as the window grows. With two bands open the
+    /// strip still comes once 24 are left over the bands' smallest (out of what they had grown)
+    /// and leaves where it would turn track rows into the overview; nothing else changes there.
     #[test]
     fn growing_window_keeps_the_bands_and_shrinks_nothing() {
+        let strip_of = |l: &Layout| if l.lyrics_strip { SIZE_METER_SLIM } else { 0.0 };
         for order in ORDERS.iter().copied().chain([&[][..]]) {
             for start in [MIN_WINDOW.height, 1000.0] {
-                for open in [false, true] {
+                for (timeline_open, lyrics_lane, lyrics_strip) in [
+                    (false, false, false),
+                    (true, false, false),
+                    (false, false, true),
+                    (true, false, true),
+                    (false, true, true),
+                    (true, true, true),
+                ] {
+                    let extras = Extras {
+                        timeline_open,
+                        lyrics_lane,
+                        lyrics_strip,
+                        ..Extras::default()
+                    };
                     let mut b = opened(start, order);
-                    let mut last = b.layout_with(open);
+                    let mut last = b.layout_for(extras);
                     let mut h = start;
                     while h < 2399.0 {
                         h += 1.0;
                         let folded = b.set_window(sized(1280.0, h));
-                        let name = format!("{order:?} {start} {open} {h}");
+                        let name = format!("{order:?} {start} {extras:?} {h}");
                         assert_eq!(folded, None, "{name}");
-                        let l = b.layout_with(open);
+                        let l = b.layout_for(extras);
                         assert_eq!(open_bottom(&l), open_bottom(&last), "{name}");
                         assert_eq!(l.meter, last.meter, "{name}");
-                        assert!(l.arrange_height >= last.arrange_height, "{name}");
-                        assert!(last.arrange_overview || !l.arrange_overview, "{name}");
-                        for (now, before) in l.bottom.iter().zip(&last.bottom) {
-                            assert!(now.height >= before.height, "{name}");
+                        assert!(
+                            l.arrange_height + strip_of(&l)
+                                >= last.arrange_height + strip_of(&last),
+                            "{name}"
+                        );
+                        if l.lyrics_strip == last.lyrics_strip {
+                            assert!(l.arrange_height >= last.arrange_height, "{name}");
+                            assert!(last.arrange_overview || !l.arrange_overview, "{name}");
+                            for (now, before) in l.bottom.iter().zip(&last.bottom) {
+                                assert!(now.height >= before.height, "{name}");
+                            }
+                        } else {
+                            assert!(l.bottom.len() >= 2, "{name}");
+                        }
+                        if lyrics_strip && l.bottom.len() <= 1 {
+                            assert!(l.lyrics_strip, "{name}");
                         }
                         last = l;
                     }
@@ -1387,10 +1458,14 @@ mod tests {
         l.arrange_height + l.bottom.iter().map(|b| b.height).sum::<f64>()
     }
 
+    fn mixer_alone(l: &Layout) -> bool {
+        open_bottom(l) == [Mixer]
+    }
+
     /// The lowest a band gets with the lyrics strip from 720 on: its smallest, but the mixer open
     /// alone gives the strip up to 4 of its own (spec 3 "The lyrics strip and the mixer").
     fn strip_floor(l: &Layout, open: &OpenBand) -> f64 {
-        if l.bottom.len() == 1 && open.band == Mixer {
+        if mixer_alone(l) {
             512.0
         } else {
             smallest(open.band)
@@ -1406,7 +1481,13 @@ mod tests {
             ..Extras::default()
         };
         let at_720: [&[BottomBand]; 4] = [&[], &[PianoRoll], &[Mixer], &[History]];
-        let at_800: [&[BottomBand]; 4] = [&[], &[PianoRoll], &[History], &[PianoRoll, History]];
+        let at_800: [&[BottomBand]; 5] = [
+            &[],
+            &[PianoRoll],
+            &[Mixer],
+            &[History],
+            &[PianoRoll, History],
+        ];
         let cases = (at_720.map(|order| (720.0, order)).into_iter())
             .chain(at_800.map(|order| (800.0, order)));
         for (h, order) in cases {
@@ -1417,10 +1498,12 @@ mod tests {
             assert!(!without.lyrics_strip);
             assert_eq!(sum(&with), sum(&without) - SIZE_METER_SLIM, "{h} {order:?}");
             assert_eq!(open_bottom(&with), order.to_vec());
-            assert_eq!(
-                with.arrange_overview, without.arrange_overview,
-                "{h} {order:?}"
-            );
+            if order != [Mixer] {
+                assert_eq!(
+                    with.arrange_overview, without.arrange_overview,
+                    "{h} {order:?}"
+                );
+            }
             for open in &with.bottom {
                 assert!(open.height >= strip_floor(&with, open), "{h} {order:?}");
             }
@@ -1435,16 +1518,22 @@ mod tests {
             (ARRANGE_ROWS, false)
         );
         assert_eq!(height_of(&l, PianoRoll), 520.0 - SIZE_METER_SLIM);
-        // The mixer at 800: the strip would turn the arrange's track row (136) into the
-        // overview (116), so it is not shown.
+        // The mixer at 800: the strip still comes, and the arrange's track row (136) turns into
+        // the overview (116); the mixer keeps its smallest.
         let b = opened(800.0, &[Mixer]);
-        assert_eq!(b.layout_for(strip), b.layout());
-        assert_eq!(b.layout().arrange_height, ARRANGE_ROWS);
+        assert_eq!(
+            (b.layout().arrange_height, b.layout().arrange_overview),
+            (ARRANGE_ROWS, false)
+        );
+        let l = b.layout_for(strip);
+        assert!(l.lyrics_strip);
+        assert_eq!((l.arrange_height, l.arrange_overview), (116.0, true));
+        assert_eq!(height_of(&l, Mixer), MIXER_MIN);
     }
 
-    /// Never a band below its smallest (the mixer open alone is the one exception, as
-    /// `the_mixer_alone_gives_the_lyrics_strip_its_24` says), nor track rows turned into the
-    /// overview: then the strip is not shown.
+    /// Never a band below its smallest, nor track rows turned into the overview: then the strip
+    /// is not shown. The mixer open alone is the one exception to both, as
+    /// `the_mixer_alone_gives_the_lyrics_strip_its_24` says.
     #[test]
     fn the_lyrics_strip_never_squeezes() {
         let orders: [&[BottomBand]; 5] = [
@@ -1469,10 +1558,14 @@ mod tests {
                     });
                     let with = b.layout_for(extras);
                     assert_eq!(with.lyrics_lane, lane);
-                    assert_eq!(
-                        with.arrange_overview, without.arrange_overview,
-                        "{h} {order:?}"
-                    );
+                    if mixer_alone(&with) {
+                        assert!(with.lyrics_strip, "{h} {order:?}");
+                    } else {
+                        assert_eq!(
+                            with.arrange_overview, without.arrange_overview,
+                            "{h} {order:?}"
+                        );
+                    }
                     if with.lyrics_strip {
                         assert_eq!(sum(&with), sum(&without) - SIZE_METER_SLIM, "{h} {order:?}");
                         assert!(with.arrange_height >= SIZE_OVERVIEW);
@@ -1776,7 +1869,11 @@ mod tests {
                     let b = with(chosen, opened(h, order));
                     let without = b.layout();
                     let with = b.layout_for(strip);
-                    assert_eq!(with.arrange_overview, without.arrange_overview);
+                    if mixer_alone(&with) {
+                        assert!(with.lyrics_strip, "{h} {order:?}");
+                    } else {
+                        assert_eq!(with.arrange_overview, without.arrange_overview);
+                    }
                     if with.lyrics_strip {
                         assert_eq!(sum(&with), sum(&without) - SIZE_METER_SLIM, "{h} {order:?}");
                         assert!(with.arrange_height >= SIZE_OVERVIEW);

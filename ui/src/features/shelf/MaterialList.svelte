@@ -38,6 +38,7 @@
   }
 
   function press(e: PointerEvent, row: MaterialRow): void {
+    if (e.button !== 0) return;
     shelfUi.keys = true;
     if (pick?.material !== row.item.id) send({ type: "selectMaterial", material: row.item.id });
     holdMaterial(e, row.item.id, row.name, quarters(row.item), send);

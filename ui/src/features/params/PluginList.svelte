@@ -17,6 +17,7 @@
   import { arrowToChosenRow } from "./rowKeys";
   import {
     foldedAtFirst,
+    chosenEntry,
     hiddenKnobs,
     matchCount,
     pluginEntries,
@@ -105,7 +106,7 @@
 
   /** Keep the chosen row in view (on ↑ ↓). */
   function reveal(id: number): void {
-    const at = entries.findIndex((e) => e.kind === "row" && e.row.id === id);
+    const at = chosenEntry(entries, id);
     const v = viewport;
     if (!v || at < 0) return;
     const top = at * rowPx;
@@ -224,7 +225,7 @@
       {:else}
         <PluginParamRow
           slot={sel.slot}
-          table={sel.table!}
+          table={table!.table}
           {plugin}
           row={e.row}
           {tick}

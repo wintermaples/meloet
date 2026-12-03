@@ -59,6 +59,12 @@ export function onTelemetry(listener: (t: Telemetry) => void): () => void {
   return () => telemetryListeners.delete(listener);
 }
 
+/** Once the screen is up a failure is not shown (only before the first state): the console has every one. */
+function failed(e: unknown): void {
+  console.error("meloet:", e);
+  failure = String(e);
+}
+
 export async function start(): Promise<void> {
   try {
     await connect({
@@ -79,13 +85,11 @@ export async function start(): Promise<void> {
         telemetry = t;
         for (const listener of telemetryListeners) listener(t);
       },
-      onError(e) {
-        failure = String(e);
-      },
+      onError: failed,
     });
     connected = true;
   } catch (e) {
-    failure = String(e);
+    failed(e);
   }
 }
 
@@ -93,14 +97,12 @@ export async function start(): Promise<void> {
 export function send(command: Command): Promise<number | null> {
   noteCopied(command);
   return bridgeSend(command).catch((e) => {
-    failure = String(e);
+    failed(e);
     return null;
   });
 }
 
 /** Sends a command without waiting for its rev: the keys of the PC keyboard, which must not wait for one another. */
 export function post(command: Command): void {
-  bridgePost(command).catch((e) => {
-    failure = String(e);
-  });
+  bridgePost(command).catch(failed);
 }

@@ -207,6 +207,15 @@ describe("the shelf on 「素材」", () => {
     expect(q('[data-test="materials-hint"]')?.textContent).toBe(t("material.hint"));
   });
 
+  it("a right press on a material row neither chooses nor plays it", () => {
+    show(scene("shelfMaterials"));
+    app.sent.length = 0;
+    q('[data-material="12"]')!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 2 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { button: 2 }));
+    flushSync();
+    expect(app.sent).toEqual([]);
+  });
+
   it("with no folder says how to add one", () => {
     shelfUi.view = "materials";
     const s = scene("shelfMaterialsEmpty");

@@ -104,7 +104,7 @@ describe("menu rows", () => {
 });
 
 describe("chain rows of an insert slot", () => {
-  it("a chain is usable where the strip has room for its effects; 「エフェクトの並びを残す…」 only with an effect", () => {
+  it("a chain can be pressed also where the strip has no room for its effects (core says so in the status line); 「エフェクトの並びを残す…」 only with an effect", () => {
     const s = withTemplates() as AppState;
     const track = s.song.tracks[1]!;
     const insert: InsertRef = { strip: { kind: "track", id: track.id }, slot: 0 };
@@ -121,8 +121,11 @@ describe("chain rows of an insert slot", () => {
     const master: InsertRef = { strip: { kind: "master" }, slot: 0 };
     s.song.master.slots[1] = s.song.master.slots[0];
     s.song.master.slots[2] = s.song.master.slots[0];
-    const full = rows(rows(chainRows(s, master, () => {}, { x: 0, y: 0 }))[1]!.sub!);
-    expect(full.map((r) => r.usable)).toEqual([false, false]);
+    const sent: unknown[] = [];
+    const full = rows(rows(chainRows(s, master, (c) => void sent.push(c), { x: 0, y: 0 }))[1]!.sub!);
+    expect(full.map((r) => r.usable)).toEqual([true, true]);
+    full[0]!.run();
+    expect(sent).toEqual([{ type: "putEffectChain", id: expect.anything(), strip: { kind: "master" } }]);
   });
 
   it("an empty slot's menu has only 「残した並びを入れる ▸」, and nothing with no chain kept", () => {

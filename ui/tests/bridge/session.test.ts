@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFakeTransport, fakeScene, fakeState } from "../../scenes";
 import { ProtocolVersionError, connectWith, type Transport } from "../../src/bridge/session";
 import {
@@ -249,6 +249,40 @@ describe("bridge session", () => {
     s.snapshots[2]!.resolve({ rev: 4, state: withStatus(fakeState(), "four") });
     await tick();
     expect(connection.rev()).toBe(4);
+  });
+
+  it("(c) a re-sync that fails is tried again after a second, a few times, with no patch needed", async () => {
+    const s = scripted();
+    const r = recorder();
+    const connecting = connectWith(s.transport, r.handlers);
+    await tick();
+    s.snapshots[0]!.resolve({ rev: 1, state: fakeState() });
+    const connection = await connecting;
+    vi.useFakeTimers();
+    try {
+      s.push(statusPatch(3, "three"));
+      s.snapshots[1]!.reject(new Error("boom"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(r.errors).toHaveLength(1);
+      expect(s.snapshots).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(s.snapshots).toHaveLength(3);
+      s.snapshots[2]!.reject(new Error("boom"));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(s.snapshots).toHaveLength(4);
+      s.snapshots[3]!.reject(new Error("boom"));
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(r.errors).toHaveLength(3);
+      expect(s.snapshots).toHaveLength(4);
+      expect(connection.rev()).toBe(1);
+
+      s.push(statusPatch(5, "five"));
+      s.snapshots[4]!.resolve({ rev: 5, state: withStatus(fakeState(), "five") });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(connection.rev()).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("(e) connect fails when the versions differ, before it subscribes", async () => {

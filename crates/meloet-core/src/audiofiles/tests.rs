@@ -155,6 +155,37 @@ fn what_is_not_audio_does_not_read() {
 }
 
 #[test]
+fn a_rate_no_sound_file_has_is_broken() {
+    let dir = temp_dir("audio-rate");
+    for rate in [4_294_967_291u32, 1, 999, 768_001] {
+        let path = dir.join(format!("{rate}.wav"));
+        write_wav(&path, 48_000, 1, 16, 1000, |_, _| 0.0);
+        let mut bytes = std::fs::read(&path).unwrap();
+        bytes[24..28].copy_from_slice(&rate.to_le_bytes());
+        bytes[28..32].copy_from_slice(&rate.wrapping_mul(2).to_le_bytes());
+        std::fs::write(&path, bytes).unwrap();
+        assert!(WavPcm::open(&path).is_err(), "{rate}");
+        let why = |e: decode::ReadError| e.why;
+        assert_eq!(
+            facts(&path).map_err(why).err(),
+            Some(Unread::Broken),
+            "{rate}"
+        );
+        let opened = Decoder::open(&path).map(|_| ()).map_err(why);
+        assert_eq!(opened, Err(Unread::Broken), "{rate}");
+        assert!(resample::Resample::new(rate, 48_000, 1).is_err(), "{rate}");
+        assert!(resample::Resample::new(48_000, rate, 1).is_err(), "{rate}");
+    }
+    for rate in [1_000u32, 8_000, 44_100, 768_000] {
+        let path = dir.join(format!("{rate}.wav"));
+        write_wav(&path, rate, 1, 16, 1000, |_, _| 0.0);
+        assert_eq!(facts(&path).unwrap().sample_rate, rate);
+        assert_eq!(Decoder::open(&path).unwrap().sample_rate(), rate);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn a_wav_is_read_a_stretch_at_a_time_in_every_kind_of_sample() {
     let dir = temp_dir("audio-wav");
     let value = |i: usize, c: usize| ((i * 7 + c * 3) % 200) as f32 / 100.0 - 1.0;

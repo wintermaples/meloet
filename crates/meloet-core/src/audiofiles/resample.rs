@@ -34,6 +34,10 @@ fn failed(e: impl std::fmt::Display) -> io::Error {
 
 impl Resample {
     pub fn new(from: u32, to: u32, channels: u8) -> io::Result<Resample> {
+        let rates = &super::decode::RATES;
+        if !rates.contains(&from) || !rates.contains(&to) {
+            return Err(failed(format!("{from} Hz to {to} Hz")));
+        }
         let channels = usize::from(channels);
         let fft = Fft::<f32>::new(
             from as usize,

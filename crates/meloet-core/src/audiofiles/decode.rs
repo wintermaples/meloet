@@ -10,6 +10,11 @@ use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatReader, TrackType};
 use symphonia::core::io::MediaSourceStream;
 
+/// The sample rates a file may say it has. A rate outside is a broken head: the resampler's
+/// tables grow with the rate (and with the inverse of a low one), so a made-up rate would ask
+/// for gigabytes.
+pub const RATES: std::ops::RangeInclusive<u32> = 1_000..=768_000;
+
 /// What a file says of itself before it is decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Facts {
@@ -116,6 +121,9 @@ impl Decoder {
         let channels = params.channels.as_ref().map_or(0, |c| c.count());
         if sample_rate == 0 {
             return Err(failed("no sample rate".into()));
+        }
+        if !RATES.contains(&sample_rate) {
+            return Err(failed(format!("a sample rate of {sample_rate} Hz")));
         }
         // The number of channels of an mp3 is known with its first packet; 0 here is
         // looked at again then.

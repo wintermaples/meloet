@@ -463,6 +463,11 @@ pub struct Exporting {
     /// came: they go with [`ExportAsk::Remove`].
     cancelled: Option<u64>,
     left: Vec<PathBuf>,
+    /// The files (or the folder with files) that were there when the last run began. A cancel
+    /// that comes after the job put its files in their place does not take those away: the
+    /// old ones are gone by then (the job itself puts the old ones back when it stops on the
+    /// way).
+    replaced: Vec<PathBuf>,
     /// 「入れるトラック」 of MIDI, and the text of its number field as last sent.
     midi_tracks: ExportMidiTracks,
     midi_numbers: String,
@@ -509,6 +514,7 @@ impl Exporting {
             agreed: None,
             cancelled: None,
             left: Vec::new(),
+            replaced: Vec::new(),
             midi_tracks: ExportMidiTracks::All,
             midi_numbers: String::new(),
             master: ExportMaster::Without,
@@ -780,6 +786,13 @@ impl Exporting {
                 picture: self.picture.clone().filter(|_| self.picture_usable()),
             },
         };
+        let into_folder = matches!(self.range, ExportRange::Handoff | ExportRange::Pack);
+        self.replaced = (self.files(scene).into_iter())
+            .filter(|f| match into_folder {
+                true => folder::there(f) == There::Files,
+                false => is_there(f),
+            })
+            .collect();
         let Some(job) = self.dialog.take().and_then(|d| d.job) else {
             return;
         };
@@ -1152,7 +1165,12 @@ impl Exporting {
                     .collect();
                 folders.sort();
                 folders.dedup();
-                self.left.extend(files);
+                let replaced = std::mem::take(&mut self.replaced);
+                self.left.extend(
+                    files
+                        .into_iter()
+                        .filter(|f| !replaced.iter().any(|r| f.starts_with(r))),
+                );
                 self.left.extend(folders.into_iter().rev());
             }
             ExportNews::Finished { job, files, .. } if matches!(&self.run, Some(Run::Writing { id, .. }) if *id == job) => {
@@ -1357,8 +1375,11 @@ impl Exporting {
             return (self.pack_name.clone())
                 .unwrap_or_else(|| pack::folder_name(&scene.doc.name, scene.names));
         }
-        let name = self.name.as_deref().unwrap_or(&scene.doc.name);
-        format!("{name}.{}", self.format().extension())
+        let ending = self.format().extension();
+        match &self.name {
+            Some(typed) => format!("{typed}.{ending}"),
+            None => free_name(&scene.doc.name, ending, &[]),
+        }
     }
 
     /// The file, or for 「トラックごと」 the folder, for 「ほかのソフトへ渡す」 the folder
@@ -1604,17 +1625,15 @@ fn typed_name(typed: &str, format: ExportFormat) -> &str {
 }
 
 /// `<name>.<ending>`, with what a file name cannot hold taken out, and a number after it
-/// when a track before has the same name.
+/// when a track before has the same name, case not counted.
 pub(crate) fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
-    let clean: String = track
-        .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
-        .collect();
-    let clean = meloet_os::fs::cut_name(clean.trim().trim_matches('.'));
-    let clean = if clean.is_empty() { "_" } else { clean };
+    let clean = meloet_os::fs::clean_name(track);
+    let clean = if clean.is_empty() { "_" } else { &clean };
     let mut name = format!("{clean}.{ending}");
     let mut n = 1;
-    while taken.contains(&name) {
+    // A disk such as FAT or exFAT holds `Piano.wav` and `piano.wav` as one file.
+    let is_taken = |name: &str| (taken.iter()).any(|t| t.to_lowercase() == name.to_lowercase());
+    while is_taken(&name) {
         n += 1;
         name = format!("{clean} {n}.{ending}");
     }

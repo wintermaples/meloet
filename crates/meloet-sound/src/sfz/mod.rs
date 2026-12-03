@@ -19,9 +19,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use crate::sampler::{EnvShape, SampleBank, SfzPart, TOO_LONG, decode_file};
+use crate::sampler::{Budget, EnvShape, SampleBank, SfzPart, Shape, TOO_LONG, decode_file};
 use parse::{Includes, Item, Parser};
 use regions::{Env, LoopMode, Root, Rule};
 use wav::SampleChunk;
@@ -714,7 +714,7 @@ impl Decoded {
 }
 
 /// Decodes every file; `None` for one that does not read. More than `budget` values in all
-/// is [`SfzError::TooBig`].
+/// is [`SfzError::TooBig`]; the threads share it, so they never hold more together.
 fn decode_all(
     paths: &[PathBuf],
     threads: usize,
@@ -722,38 +722,24 @@ fn decode_all(
 ) -> Result<Vec<Option<Decoded>>, SfzError> {
     let threads = threads.clamp(1, paths.len().max(1));
     let next = AtomicUsize::new(0);
-    let used = AtomicUsize::new(0);
-    let too_big = AtomicBool::new(false);
+    let budget = Budget::new(budget);
     let work = || {
         let mut done = Vec::new();
-        while !too_big.load(Relaxed) {
+        while !budget.over() {
             let index = next.fetch_add(1, Relaxed);
             let Some(path) = paths.get(index) else { break };
             if !plain_file(path) {
                 done.push((index, None));
                 continue;
             }
-            let left = budget.saturating_sub(used.load(Relaxed));
-            let decoded = match decode_file(path, left) {
-                Ok((rate, count, data)) => {
-                    used.fetch_add(data.len(), Relaxed);
-                    let frames = data.len() / count;
-                    let channels = (0..count)
-                        .map(|c| data.iter().skip(c).step_by(count).copied().collect())
-                        .collect();
-                    drop(data);
-                    let chunk = wav::sample_chunk(path).unwrap_or_default();
-                    Some(Decoded {
-                        rate,
-                        frames,
-                        channels,
-                        chunk,
-                    })
-                }
-                Err(e) if e.what == TOO_LONG => {
-                    too_big.store(true, Relaxed);
-                    None
-                }
+            let decoded = match decode_file(path, &budget, Shape::PerChannel) {
+                Ok(file) => Some(Decoded {
+                    rate: file.rate,
+                    frames: file.frames,
+                    channels: file.data,
+                    chunk: wav::sample_chunk(path).unwrap_or_default(),
+                }),
+                Err(e) if e.what == TOO_LONG => None,
                 Err(e) => {
                     eprintln!("meloet: {e}");
                     None
@@ -773,7 +759,7 @@ fn decode_all(
         }
         all
     });
-    if too_big.load(Relaxed) || used.load(Relaxed) > budget {
+    if budget.over() {
         return Err(SfzError::TooBig);
     }
     all.sort_by_key(|(index, _)| *index);

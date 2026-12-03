@@ -1,7 +1,9 @@
 //! SFZ files and WAV samples made in a folder of their own, read and played.
 
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use meloet_engine::{Instrument, InstrumentEvent};
 
@@ -720,4 +722,95 @@ fn a_pipe_is_never_opened() {
     };
     assert_eq!(named, Ok((vec!["pipe.wav".to_string()], true)));
     assert!(matches!(itself, Some(SfzError::Io(_))), "{itself:?}");
+}
+
+/// Frames of each file of the memory test: a prime, so that no other test of this binary
+/// makes a block of a whole number of its channels.
+const HELD_FRAMES: usize = 1_000_003;
+/// One channel of such a file in memory, at 16 bits.
+const CHANNEL_BYTES: usize = HELD_FRAMES * 2;
+
+/// Bytes in blocks of a whole number of [`CHANNEL_BYTES`]: now, and the most since it was
+/// last set.
+static HELD: AtomicUsize = AtomicUsize::new(0);
+static MOST_HELD: AtomicUsize = AtomicUsize::new(0);
+
+fn took(bytes: usize) {
+    if bytes.is_multiple_of(CHANNEL_BYTES) {
+        let now = HELD.fetch_add(bytes, Relaxed) + bytes;
+        MOST_HELD.fetch_max(now, Relaxed);
+    }
+}
+
+fn gave(bytes: usize) {
+    if bytes.is_multiple_of(CHANNEL_BYTES) {
+        HELD.fetch_sub(bytes, Relaxed);
+    }
+}
+
+struct Counting;
+
+// SAFETY: every call is passed on to `System` unchanged.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let ptr = unsafe { System.alloc(layout) };
+        if !ptr.is_null() {
+            took(layout.size());
+        }
+        ptr
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        let ptr = unsafe { System.alloc_zeroed(layout) };
+        if !ptr.is_null() {
+            took(layout.size());
+        }
+        ptr
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        gave(layout.size());
+        unsafe { System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+        let moved = unsafe { System.realloc(ptr, layout, size) };
+        if !moved.is_null() {
+            took(size);
+            gave(layout.size());
+        }
+        moved
+    }
+}
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
+
+#[test]
+fn the_decoding_threads_together_hold_no_more_than_the_budget() {
+    let f = Folder::new("held");
+    let wave: Vec<f32> = (0..HELD_FRAMES).map(|i| (i % 97) as f32 / 200.0).collect();
+    let mut text = String::new();
+    for key in 60..64 {
+        f.write(&format!("{key}.wav"), &wav(&[&wave, &wave], None));
+        text += &format!("<region> sample={key}.wav key={key}\n");
+    }
+    drop(wave);
+    let file = SfzFile::open(&f.sfz("held.sfz", &text)).unwrap();
+    // Four stereo files, eight channels: four threads with room for four, then for eight.
+    for (room, fits) in [(4, false), (8, true)] {
+        let before = HELD.load(Relaxed);
+        MOST_HELD.store(before, Relaxed);
+        let loaded = file.load_within(4, (room * CHANNEL_BYTES) as u64);
+        let most = MOST_HELD.load(Relaxed) - before;
+        match fits {
+            true => assert!(loaded.is_ok(), "{:?}", loaded.err()),
+            false => assert_eq!(loaded.err(), Some(SfzError::TooBig)),
+        }
+        assert!(
+            most <= room * CHANNEL_BYTES,
+            "{:.2} channels held at once, with room for {room}",
+            most as f64 / CHANNEL_BYTES as f64
+        );
+    }
 }

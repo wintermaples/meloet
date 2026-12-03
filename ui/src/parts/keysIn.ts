@@ -87,6 +87,7 @@ export function keysInRows(track: TrackView, list: readonly KeyboardView[], busy
     {
       kind: "row",
       label: "menu.armAlso",
+      op: "menu.armAlso",
       usable: !busy,
       checked: track.keysIn?.byHand === true,
       run: () => send({ type: "toggleKeysArm", track: track.id }),

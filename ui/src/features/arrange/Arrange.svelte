@@ -1621,6 +1621,8 @@
   const modKey = (letter: string) => `${platform === "mac" ? t("key.cmd") : t("key.ctrl")} ${letter}`;
   const shiftKey = (letter: string) => `${t("key.shift")} ${letter}`;
   const menuRow = (label: MenuRow["label"], usable: boolean, run: () => void, key?: string): MenuRow => ({ kind: "row", label, key, usable, run });
+  /** A row that is the operation `op` (its label, unless named): the operation does to what is chosen what the row does. */
+  const opMenuRow = (label: MenuRow["label"], usable: boolean, run: () => void, key?: string, op: string = label): MenuRow => ({ ...menuRow(label, usable, run, key), op });
   /** The selection when a row is pressed (any change from the right-click has arrived by then). */
   const chosen = () => current.state!.arrange.selectedClips;
   const SAMPLER_LAYOUTS: readonly (readonly [SamplerLayout, MenuRow["label"]])[] = [
@@ -1645,13 +1647,13 @@
     const compRows: MenuEntry[] = clip.audio
       ? [
           {
-            ...menuRow("menu.comp", compable(clip), () => (compBand.clip === clip.id ? closeComp() : openComp(clip.id))),
+            ...opMenuRow("menu.comp", compable(clip), () => (compBand.clip === clip.id ? closeComp() : openComp(clip.id))),
             checked: compBand.clip === clip.id,
             hint: compable(clip) ? undefined : t("comp.needsTakes"),
           },
           // The take table of the clip; pressing it for the clip whose table is open closes it.
           {
-            ...menuRow("takeTable.open", compable(clip), () => send(tableOpen ? { type: "closeTakeTable" } : { type: "openTakeTable", clip: clip.id })),
+            ...opMenuRow("takeTable.open", compable(clip), () => send(tableOpen ? { type: "closeTakeTable" } : { type: "openTakeTable", clip: clip.id })),
             checked: tableOpen,
             hint: compable(clip) ? undefined : t("comp.needsTakes"),
           },
@@ -1661,8 +1663,8 @@
     const audioRows: MenuEntry[] = clip.audio
       ? [
           { kind: "separator" },
-          { ...menuRow("menu.reverse", change && !comped, () => send({ type: "reverseClips", clips: chosen() })), hint: whileComp },
-          { ...menuRow("menu.normalize", change && !comped, () => send({ type: "normalizeClips", clips: chosen() })), hint: whileComp },
+          { ...opMenuRow("menu.reverse", change && !comped, () => send({ type: "reverseClips", clips: chosen() })), hint: whileComp },
+          { ...opMenuRow("menu.normalize", change && !comped, () => send({ type: "normalizeClips", clips: chosen() })), hint: whileComp },
         ]
       : [];
     // What the clip sounds becomes a sound of a new keys track; above the rows that stay at the bottom.
@@ -1670,7 +1672,7 @@
       ? [
           { kind: "separator" },
           {
-            ...menuRow("menu.makeSampler", change && !comped, () => {}),
+            ...opMenuRow("menu.makeSampler", change && !comped, () => {}),
             hint: whileComp,
             sub: SAMPLER_LAYOUTS.map(([layout, label]) => menuRow(label, change && !comped, () => send({ type: "makeSampler", clip: clip.id, layout }))),
           },
@@ -1678,29 +1680,29 @@
       : [];
     // At the bottom of a keys clip's menu; Rust takes the keys clips among the chosen, of one track.
     const keysRows: MenuEntry[] = keys
-      ? [{ kind: "separator" }, menuRow("menu.bounceClips", change && bounceable(song.tracks, ids), () => send({ type: "bounceToAudio", clips: chosen() }))]
+      ? [{ kind: "separator" }, opMenuRow("menu.bounceClips", change && bounceable(song.tracks, ids), () => send({ type: "bounceToAudio", clips: chosen() }))]
       : [];
     // Of the pressed clip, keys or audio; one step once the audio is heard.
-    const grooveRows: MenuEntry[] = [{ kind: "separator" }, menuRow("menu.extractGroove", change, () => send({ type: "extractGroove", clip: clip.id }))];
+    const grooveRows: MenuEntry[] = [{ kind: "separator" }, opMenuRow("menu.extractGroove", change, () => send({ type: "extractGroove", clip: clip.id }))];
     return [
-      ...(keys ? ([menuRow("menu.openInPianoRoll", true, open, t("key.pianoRoll")), { kind: "separator" }] satisfies MenuEntry[]) : []),
-      menuRow("menu.cut", change, () => send({ type: "cutClips", clips: chosen() }), modKey(t("key.cut"))),
-      menuRow("menu.copy", true, () => send({ type: "copyClips", clips: chosen() }), modKey(t("key.copy"))),
-      menuRow("menu.paste", change && pasteable(current.state!, pasteOn), () => send({ type: "pasteClips", to: null }), modKey(t("key.paste"))),
-      menuRow("menu.duplicate", change, () => send({ type: "duplicateClips", clips: chosen() }), modKey(t("key.duplicate"))),
-      menuRow("menu.repeatClips", change, () => openRepeatBox(chosen(), clip.id), modKey(t("key.repeatClips"))),
-      menuRow("menu.delete", change, () => send({ type: "deleteSelected" }), t("key.delete")),
+      ...(keys ? ([opMenuRow("menu.openInPianoRoll", true, open, t("key.pianoRoll"), "arrange.openInPianoRoll"), { kind: "separator" }] satisfies MenuEntry[]) : []),
+      opMenuRow("menu.cut", change, () => send({ type: "cutClips", clips: chosen() }), modKey(t("key.cut"))),
+      opMenuRow("menu.copy", true, () => send({ type: "copyClips", clips: chosen() }), modKey(t("key.copy"))),
+      opMenuRow("menu.paste", change && pasteable(current.state!, pasteOn), () => send({ type: "pasteClips", to: null }), modKey(t("key.paste"))),
+      opMenuRow("menu.duplicate", change, () => send({ type: "duplicateClips", clips: chosen() }), modKey(t("key.duplicate"))),
+      opMenuRow("menu.repeatClips", change, () => openRepeatBox(chosen(), clip.id), modKey(t("key.repeatClips"))),
+      opMenuRow("menu.delete", change, () => send({ type: "deleteSelected" }), t("key.delete")),
       { kind: "separator" },
       menuRow("menu.splitHere", change && cutAt !== null, () => cutAt !== null && send({ type: "splitClipAt", clip: clip.id, tick: cutAt })),
-      menuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join"))),
-      menuRow("menu.renameClip", change, () => startClipRename(clip.id), t("key.renameTrack")),
+      opMenuRow("menu.join", change && joinable(song.tracks, ids), () => send({ type: "joinClips", clips: chosen() }), modKey(t("key.join")), "menu.joinClips"),
+      opMenuRow("menu.renameClip", change, () => startClipRename(clip.id), t("key.renameTrack")),
       // No step, so usable while recording too.
       aiPointMenuRow(current.state!, menuAt, send),
       { kind: "separator" },
-      menuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),
-      menuRow("menu.prevTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: -1 }), shiftKey(t("key.take"))),
-      { ...menuRow("menu.deleteTake", change && clip.takes > 1 && !comped, () => send({ type: "deleteTake", clip: clip.id })), hint: whileComp },
-      { ...menuRow("menu.deleteOtherTakes", change && clip.takes > 1 && !comped, () => send({ type: "deleteOtherTakes", clip: clip.id })), hint: whileComp },
+      opMenuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),
+      opMenuRow("menu.prevTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: -1 }), shiftKey(t("key.take"))),
+      { ...opMenuRow("menu.deleteTake", change && clip.takes > 1 && !comped, () => send({ type: "deleteTake", clip: clip.id })), hint: whileComp },
+      { ...opMenuRow("menu.deleteOtherTakes", change && clip.takes > 1 && !comped, () => send({ type: "deleteOtherTakes", clip: clip.id })), hint: whileComp },
       ...compRows,
       ...grooveRows,
       ...samplerRows,
@@ -1759,7 +1761,7 @@
       ? []
       : track.kind.kind === "keys"
         ? [menuRow("menu.createClipHere", !busy, () => send({ type: "createClip", track: track.id, tick: Math.round(at) }))]
-        : [menuRow("menu.importAudio", !busy, () => send({ type: "importAudio", track: track.id }))];
+        : [opMenuRow("menu.importAudio", !busy, () => send({ type: "importAudio", track: track.id }))];
     openContextMenu(e.clientX, e.clientY, [
       menuRow("menu.paste", !busy && pasteable(current.state!, track), paste, modKey(t("key.paste"))),
       ...more,

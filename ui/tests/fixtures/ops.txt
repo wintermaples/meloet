@@ -106,7 +106,6 @@ menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	disabl
 menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
 menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
 menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
-menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
 menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
 menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
 menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
@@ -127,18 +126,26 @@ menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
 menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
 menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
 menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
-menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
-menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
 menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
 menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
 menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
 menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
 menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
 menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+tracks.keepTemplate	雛形として残す…	where=選んだトラック	key=-	action=-	usable
+track.replaceSound	音源を入れかえる…	where=選んだトラック	key=-	action=-	usable
+favorite.keep	設定ごとお気に入りに…	where=選んだトラック	key=-	action=-	disabled
 menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	disabled
 menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
 menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
 menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	disabled
+arrange.openInPianoRoll	ピアノロールでひらく	where=選んだクリップ	key=-	action=-	disabled
+menu.comp	いいとこ取り	where=選んだクリップ	key=-	action=-	disabled unchecked
+takeTable.open	テイク表	where=選んだクリップ	key=-	action=-	disabled unchecked
+menu.extractGroove	ノリを取り出す	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/0	音色にする ▸ 鍵盤に並べる	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/1	音色にする ▸ 音の頭で切る	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/2	音色にする ▸ 拍で切る	where=選んだクリップ	key=-	action=-	disabled
 keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
 palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
 palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
@@ -422,7 +429,6 @@ menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	disabl
 menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable checked
 menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
 menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
-menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
 menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
 menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
 menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
@@ -443,18 +449,26 @@ menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
 menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
 menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
 menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
-menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
-menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
 menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
 menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
 menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
 menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
 menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
 menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+tracks.keepTemplate	雛形として残す…	where=選んだトラック	key=-	action=-	usable
+track.replaceSound	音源を入れかえる…	where=選んだトラック	key=-	action=-	usable
+favorite.keep	設定ごとお気に入りに…	where=選んだトラック	key=-	action=-	disabled
 menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	usable
 menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
 menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
 menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	disabled
+arrange.openInPianoRoll	ピアノロールでひらく	where=選んだクリップ	key=-	action=-	usable
+menu.comp	いいとこ取り	where=選んだクリップ	key=-	action=-	disabled unchecked
+takeTable.open	テイク表	where=選んだクリップ	key=-	action=-	disabled unchecked
+menu.extractGroove	ノリを取り出す	where=選んだクリップ	key=-	action=-	usable
+menu.makeSampler/0	音色にする ▸ 鍵盤に並べる	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/1	音色にする ▸ 音の頭で切る	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/2	音色にする ▸ 拍で切る	where=選んだクリップ	key=-	action=-	disabled
 keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
 palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
 palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
@@ -738,7 +752,6 @@ menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	usable
 menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
 menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
 menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
-menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
 menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
 menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
 menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
@@ -759,18 +772,26 @@ menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
 menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
 menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
 menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
-menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
-menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
 menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
 menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
 menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
 menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
 menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
 menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+tracks.keepTemplate	雛形として残す…	where=選んだトラック	key=-	action=-	usable
+track.replaceSound	音源を入れかえる…	where=選んだトラック	key=-	action=-	usable
+favorite.keep	設定ごとお気に入りに…	where=選んだトラック	key=-	action=-	disabled
 menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	usable
 menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
 menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
 menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	usable
+arrange.openInPianoRoll	ピアノロールでひらく	where=選んだクリップ	key=-	action=-	usable
+menu.comp	いいとこ取り	where=選んだクリップ	key=-	action=-	disabled unchecked
+takeTable.open	テイク表	where=選んだクリップ	key=-	action=-	disabled unchecked
+menu.extractGroove	ノリを取り出す	where=選んだクリップ	key=-	action=-	usable
+menu.makeSampler/0	音色にする ▸ 鍵盤に並べる	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/1	音色にする ▸ 音の頭で切る	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/2	音色にする ▸ 拍で切る	where=選んだクリップ	key=-	action=-	disabled
 keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
 palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
 palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
@@ -1054,7 +1075,6 @@ menu.scaleLock/24	スケール固定 ▸ B	where=ノート	key=-	action=-	disabl
 menu.mute	ミュート	where=トラック	key=Shift M | Shift M	action={"kind":"trackMute"}	usable unchecked
 menu.solo	ソロ	where=トラック	key=Shift S | Shift S	action={"kind":"trackSolo"}	usable unchecked
 menu.arm	録音待機	where=トラック	key=-	action=-	usable checked
-menu.mixSnapshots/0	残したミックス ▸ 今のミックスを残す…	where=トラック	key=-	action=-	usable
 menu.nextTake	次のテイク	where=トラック	key=T | T	action={"kind":"stepTake","delta":1}	disabled
 menu.prevTake	前のテイク	where=トラック	key=Shift T | Shift T	action={"kind":"stepTake","delta":-1}	disabled
 menu.deleteTake	テイクを消す	where=トラック	key=-	action=-	disabled
@@ -1075,18 +1095,26 @@ menu.userGuide	使い方をひらく	where=ヘルプ	key=-	action=-	usable
 menu.about	meloet について	where=ヘルプ	key=-	action=-	usable
 menu.openInPianoRoll	ピアノロールでひらく	where=選んだトラック	key=E | E	action=-	usable
 menu.armAlso	ほかのトラックといっしょに録る	where=選んだトラック	key=-	action=-	usable unchecked
-menu.keysFrom/0	受ける鍵盤 ▸ すべての鍵盤	where=選んだトラック	key=-	action=-	usable checked
-menu.keysFrom/1	受ける鍵盤 ▸ Keystation 49 MK3	where=選んだトラック	key=-	action=-	usable unchecked
 menu.bounceTrack	このトラックを音にする	where=選んだトラック	key=-	action=-	usable
 menu.duplicateTrack	トラックを複製	where=選んだトラック	key=-	action=-	usable
 menu.groupTracks	フォルダにまとめる	where=選んだトラック	key=-	action=-	usable
 menu.followChords	コードについて行く	where=選んだトラック	key=-	action=-	usable unchecked
 menu.grooveParent	ノリの親にする	where=選んだトラック	key=-	action=-	usable unchecked
 menu.showClash	ぶつかり地図を見る	where=選んだトラック	key=-	action=-	usable unchecked
+tracks.keepTemplate	雛形として残す…	where=選んだトラック	key=-	action=-	usable
+track.replaceSound	音源を入れかえる…	where=選んだトラック	key=-	action=-	usable
+favorite.keep	設定ごとお気に入りに…	where=選んだトラック	key=-	action=-	disabled
 menu.renameClip	名前を変える	where=選んだクリップ	key=F2 | F2	action=-	disabled
 menu.reverse	逆にする	where=選んだクリップ	key=-	action=-	disabled
 menu.normalize	ノーマライズ	where=選んだクリップ	key=-	action=-	disabled
 menu.bounceClips	音のクリップにする	where=選んだクリップ	key=-	action=-	disabled
+arrange.openInPianoRoll	ピアノロールでひらく	where=選んだクリップ	key=-	action=-	disabled
+menu.comp	いいとこ取り	where=選んだクリップ	key=-	action=-	disabled unchecked
+takeTable.open	テイク表	where=選んだクリップ	key=-	action=-	disabled unchecked
+menu.extractGroove	ノリを取り出す	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/0	音色にする ▸ 鍵盤に並べる	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/1	音色にする ▸ 音の頭で切る	where=選んだクリップ	key=-	action=-	disabled
+menu.makeSampler/2	音色にする ▸ 拍で切る	where=選んだクリップ	key=-	action=-	disabled
 keyList.addMarker	マーカーを足す	where=アレンジ	key=K | K	action=-	usable
 palette.nextMarker	次のマーカーへ	where=アレンジ	key=Alt → | Option →	action=-	disabled
 palette.prevMarker	前のマーカーへ	where=アレンジ	key=Alt ← | Option ←	action=-	disabled
@@ -1418,7 +1446,6 @@ keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"me
   スケール固定 ▸ A#	key=-	id=menu.scaleLock/23	where=ノート
   スケール固定 ▸ B	key=-	id=menu.scaleLock/24	where=ノート
   録音待機	key=-	id=menu.arm	where=トラック
-  残したミックス ▸ 今のミックスを残す…	key=-	id=menu.mixSnapshots/0	where=トラック
   テイクを消す	key=-	id=menu.deleteTake	where=トラック
   このテイク以外を消す	key=-	id=menu.deleteOtherTakes	where=トラック
   鍵盤のトラックを足す…	key=-	id=menu.addKeysTrack	where=トラック
@@ -1435,14 +1462,22 @@ keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"me
   使い方をひらく	key=-	id=menu.userGuide	where=ヘルプ
   meloet について	key=-	id=menu.about	where=ヘルプ
   ほかのトラックといっしょに録る	key=-	id=menu.armAlso	where=選んだトラック
-  受ける鍵盤 ▸ すべての鍵盤	key=-	id=menu.keysFrom/0	where=選んだトラック
-  受ける鍵盤 ▸ Keystation 49 MK3	key=-	id=menu.keysFrom/1	where=選んだトラック
   このトラックを音にする	key=-	id=menu.bounceTrack	where=選んだトラック
   トラックを複製	key=-	id=menu.duplicateTrack	where=選んだトラック
   フォルダにまとめる	key=-	id=menu.groupTracks	where=選んだトラック
   コードについて行く	key=-	id=menu.followChords	where=選んだトラック
   ノリの親にする	key=-	id=menu.grooveParent	where=選んだトラック
   ぶつかり地図を見る	key=-	id=menu.showClash	where=選んだトラック
+  雛形として残す…	key=-	id=tracks.keepTemplate	where=選んだトラック
+  音源を入れかえる…	key=-	id=track.replaceSound	where=選んだトラック
+  設定ごとお気に入りに…	key=-	id=favorite.keep	where=選んだトラック
   逆にする	key=-	id=menu.reverse	where=選んだクリップ
   ノーマライズ	key=-	id=menu.normalize	where=選んだクリップ
   音のクリップにする	key=-	id=menu.bounceClips	where=選んだクリップ
+  ピアノロールでひらく	key=-	id=arrange.openInPianoRoll	where=選んだクリップ
+  いいとこ取り	key=-	id=menu.comp	where=選んだクリップ
+  テイク表	key=-	id=takeTable.open	where=選んだクリップ
+  ノリを取り出す	key=-	id=menu.extractGroove	where=選んだクリップ
+  音色にする ▸ 鍵盤に並べる	key=-	id=menu.makeSampler/0	where=選んだクリップ
+  音色にする ▸ 音の頭で切る	key=-	id=menu.makeSampler/1	where=選んだクリップ
+  音色にする ▸ 拍で切る	key=-	id=menu.makeSampler/2	where=選んだクリップ

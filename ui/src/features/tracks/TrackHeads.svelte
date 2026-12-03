@@ -300,7 +300,7 @@
     e.preventDefault();
     e.stopPropagation();
     openContextMenu(e.clientX, e.clientY, [
-      { kind: "row", label: "track.replaceSound", usable: !busy, run: () => replaceInstrument(track) },
+      { kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy, run: () => replaceInstrument(track) },
       ...pluginKeepRows(track, { x: e.clientX, y: e.clientY }).filter((r) => r.kind === "row"),
     ]);
   }

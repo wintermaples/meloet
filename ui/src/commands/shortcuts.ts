@@ -273,10 +273,11 @@ export function shortcutFor(
   if (here && KEY_USE[here.kind].place) return null;
   const o = keys.opOf(id);
   if (o) {
-    // settable(), as the palette's row of this operation reads it.
-    if (o.action === undefined && o.key?.(keyNames(c.platform))) return null;
-    if (c.dialog && !overDialogs(o.action)) return { run: null };
     const ctx = look.ctx();
+    // settable(), as the palette's row of this operation reads it; not here while the palette does not list it.
+    if (o.action === undefined && o.key?.(keyNames(c.platform), ctx)) return null;
+    if (o.listed && !o.listed(ctx)) return null;
+    if (c.dialog && !overDialogs(o.action)) return { run: null };
     return { run: o.usable(ctx) ? () => o.run!(ctx) : null };
   }
   const op = look.ops().find((x) => x.id === id && settable(x));

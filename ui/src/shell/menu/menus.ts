@@ -163,7 +163,7 @@ function rowOf(x: Op, c: Ctx, k: KeyNames): ListRow {
     label: t(x.label),
     id: x.label,
     action: x.action,
-    key: x.key?.(k),
+    key: x.key?.(k, c),
     usable: x.usable(c),
     checked: x.checked?.(c),
     run: x.run && (() => x.run!(c)),
@@ -183,13 +183,16 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
   });
 }
 
-/** The keys set in 「キーの一覧」 written on their rows (ids as the command palette gives them, commands/palette.ts). */
+/**
+ * The keys set in 「キーの一覧」 written on their rows (ids as the command palette gives them, commands/palette.ts). The rows of
+ * a `changing` list have no such id, so a key kept under one of their places is not written.
+ */
 function withSetKeys(entries: ListEntry[], set: Map<string, string>, platform: Platform, parent: string | null): ListEntry[] {
   return entries.map((e, i) => {
     if (e.kind !== "row") return e;
     const id = parent ? `${parent}/${i}` : e.id;
     if (!id) return e;
-    if (e.sub) return { ...e, sub: withSetKeys(e.sub, set, platform, id) };
+    if (e.sub) return parent === null && op(id).changing ? e : { ...e, sub: withSetKeys(e.sub, set, platform, id) };
     const chord = set.get(id);
     return chord !== undefined && (e.action || !e.key) ? { ...e, key: chordText(chord, platform) } : e;
   });

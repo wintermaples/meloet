@@ -37,8 +37,11 @@ function pinnedIds(): Set<string> {
     }
     const text = line.trim();
     if (text === "" || text.startsWith("#") || text === "---" || text.startsWith("[")) continue;
-    if (part.startsWith("the command palette") || part.startsWith("the menu bar")) ids.add(text.split("\t")[0]!);
-    else if (part === "the key list") {
+    if (part.startsWith("the command palette") || part.startsWith("the menu bar")) {
+      const id = text.split("\t")[0]!;
+      // A ▸ list in no menu of the menu bar is pinned by its rows (`<id>/<place>`) only.
+      ids.add(id).add(id.split("/")[0]!);
+    } else if (part === "the key list") {
       const id = /\tid=([^\t]+)/.exec(text)?.[1];
       if (id && id !== "-") ids.add(id);
     }

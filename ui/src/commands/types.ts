@@ -33,10 +33,12 @@ export interface Op {
   readonly where: TextKey;
   /** The intent of its default key, when it goes the same way as that key (the keys a person sets read it). */
   readonly action?: KeyAction;
-  /** The default key as written (spec 4). */
-  readonly key?: (k: KeyNames) => string;
+  /** The default key as written (spec 4). With `c`, none when what is chosen now has no such key (no track selected). */
+  readonly key?: (k: KeyNames, c?: Ctx) => string | undefined;
   /** In the command palette (default true). */
   readonly palette?: boolean;
+  /** Listed in the command palette only while this holds: a row of a track's menu that the selected track's kind has. */
+  listed?(c: Ctx): boolean;
   usable(c: Ctx): boolean;
   /** The choice mark of an on/off row; none for an action. */
   checked?(c: Ctx): boolean;

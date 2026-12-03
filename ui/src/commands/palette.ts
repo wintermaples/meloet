@@ -1,26 +1,22 @@
 // The table of the command palette: the operations of the registry (registry.ts) in its order (the menus of the menu bar,
-// then the keys that are in no menu), with the rows of the right-click menus of the selected track and the chosen clip, and
-// the rows the groups of the screen give (provideRows of registry.ts: the macros), between them. Each runs the same way as its menu
-// row or key, so the palette sends the same intents. Does not know the DOM.
+// the right-click menus' operations on what is chosen, then the keys that are in no menu), with the rows the groups of the
+// screen give (provideRows of registry.ts: the macros) before the keys. Each runs the same way as its menu row or key, so the
+// palette sends the same intents. Does not know the DOM.
 //
 // For shortcuts the person sets and macros: `id` stays the same between runs and versions (the operation's id; a row of a ▸
 // list adds `/` and its place), `action` is the key's intent when the row goes the same way as a key, `key` is the
 // key written now, and `run` does it.
 
 import type { AppState } from "../bridge";
-import { songBusy, type KeyDeps } from "./keydown";
+import type { KeyDeps } from "./keydown";
 import "./keyOps";
 import { allOps, opCtx, ownRow, providedRows, SECTIONS } from "./registry";
 import { shortcutMap, shownKey } from "./shortcuts";
 import type { KeyAction, Platform } from "./chords";
 import type { Op } from "./types";
 import { t, textIn, type TextKey } from "../text";
-import { bounceable } from "../features/arrange/bounce";
 import { revealTrack } from "../state/reveal.svelte";
-import { startClipRename } from "../state/clipName.svelte";
-import { listEntries } from "../parts/menu/contextMenu.svelte";
 import { keyNames, type ListEntry } from "../parts/menu/list";
-import { trackContextMenu } from "../features/tracks/trackMenu";
 
 export interface Operation {
   id: string;
@@ -97,7 +93,7 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
   };
 
   const fromOp = (o: Op) => {
-    if (o.palette === false) return;
+    if (o.palette === false || (o.listed && !o.listed(c))) return;
     const label = t(o.label);
     const names = opNames(o, label);
     const where = t(o.where);
@@ -108,35 +104,10 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
     if (!ownRow(o)) return;
     const hint = o.hint?.(c);
     const run = () => o.run!(c);
-    add({ id: o.id, label, names, where, key: o.key?.(k), action: o.action, usable: o.usable(c), checked: o.checked?.(c), hint: hint && t(hint), run });
+    add({ id: o.id, label, names, where, key: o.key?.(k, c), action: o.action, usable: o.usable(c), checked: o.checked?.(c), hint: hint && t(hint), run });
   };
 
   for (const section of SECTIONS) if (section !== "keys") allOps(section).forEach(fromOp);
-
-  // The right-click menu of the selected track (what is not in the 「トラック」 menu).
-  const track = state.song.tracks.find((x) => x.id === state.song.playTarget) ?? null;
-  const whereTrack = t("palette.whereTrack");
-  if (track) {
-    fromList(listEntries(trackContextMenu(state, track, true, deps.send, k.shift, [track.id])), whereTrack, null);
-  } else {
-    for (const id of ["menu.openInPianoRoll", "menu.bounceTrack", "menu.duplicateTrack", "menu.groupTracks"] as const)
-      add({ id, label: t(id), names: namesOf(id), where: whereTrack, usable: false, run: () => {} });
-  }
-
-  // The right-click menu of the chosen clip: the rows that act on the chosen clips and are in no menu of the menu bar.
-  const busy = songBusy(state);
-  const chosen = state.arrange.selectedClips;
-  const clip = state.song.tracks.flatMap((x) => x.clips).find((c) => c.id === state.arrange.selectedClip) ?? null;
-  const audio = clip !== null && clip.audio !== null && clip.comp.length === 0 && !busy;
-  const whereClip = t("palette.whereClip");
-  const clipRow = (id: TextKey, usable: boolean, run: () => void, key?: string) =>
-    add({ id, label: t(id), names: namesOf(id), where: whereClip, key, usable, run });
-  clipRow("menu.renameClip", clip !== null && !busy, () => clip && startClipRename(clip.id), t("key.renameTrack"));
-  clipRow("menu.reverse", audio, () => deps.send({ type: "reverseClips", clips: [...chosen] }));
-  clipRow("menu.normalize", audio, () => deps.send({ type: "normalizeClips", clips: [...chosen] }));
-  clipRow("menu.bounceClips", clip !== null && clip.audio === null && !busy && bounceable(state.song.tracks, chosen), () =>
-    deps.send({ type: "bounceToAudio", clips: [...chosen] }),
-  );
 
   for (const op of providedRows(c)) add(op);
 

@@ -42,7 +42,7 @@ export function insertMenu(
       usable: filled && insert.slot < INSERT_SLOTS - 1,
       run: () => send({ type: "moveInsert", insert, to: insert.slot + 1 }),
     },
-    { kind: "row", label: "params.bypass", key: t("key.bypass"), checked: view?.bypassed === true, usable: filled, run: () => send({ type: "toggleBypass", insert }) },
+    { kind: "row", label: "params.bypass", op: "keys.bypass", key: t("key.bypass"), checked: view?.bypassed === true, usable: filled, run: () => send({ type: "toggleBypass", insert }) },
     compareRow(insert, view, send),
     { kind: "separator" },
     ...(view?.effect.kind === "plugin"

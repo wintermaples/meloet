@@ -55,9 +55,13 @@ export function keepCommand(slot: PluginSlotRef, name: string, category: string 
   return { type: "keepPluginFavorite", slot, name: kept, category: made };
 }
 
-/** The row 「設定ごとお気に入りに…」 of the right-click menu of a plugin in a slot. The window opens where the menu was opened. */
+/**
+ * The row 「設定ごとお気に入りに…」 of the right-click menu of a plugin in a slot. The window opens where the menu was opened.
+ * For a track's instrument it is the operation favorite.keep (on the selected track's instrument).
+ */
 export function keepFavoriteRow(slot: PluginSlotRef, plugin: string, usable: boolean, at: BoxAt): MenuEntry {
-  return { kind: "row", label: "favorite.keep", usable, run: () => openFavoriteBox({ kind: "keep", slot, plugin }, at) };
+  const run = () => openFavoriteBox({ kind: "keep", slot, plugin }, at);
+  return slot.kind === "instrument" ? { kind: "row", label: "favorite.keep", op: "favorite.keep", usable, run } : { kind: "row", label: "favorite.keep", usable, run };
 }
 
 /** The right-click menu of a favorite's row: 「名前を変える」, 「カテゴリを変える ▸」 (the categories, 「カテゴリなし」, 「新しく作る…」), 「消す」. */

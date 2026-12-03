@@ -1,6 +1,6 @@
-// The table of the key list dialog: docs/spec/4-keys.md as (group, wording, keys).
-// Every KeyAction kind has an entry, so a key added to chords.ts without a row here fails the type check.
-// Does not know the DOM.
+// The table of the key list dialog: docs/spec/4-keys.md as (group, wording, keys), in its order.
+// Every KeyAction kind has an entry, so a key added to chords.ts without a row here fails the type check. A row that is one
+// operation names it by its id and shows its name and keys from the registry (registry.ts). Does not know the DOM.
 
 import type { Shortcut } from "../bridge";
 import type { keyNames } from "../parts/menu/list";
@@ -8,6 +8,8 @@ import type { Operation } from "./palette";
 import { t, type TextKey } from "../text";
 import type { KeyAction, Platform } from "./chords";
 import { settable, shortcutMap, chordText } from "./shortcuts";
+import { op } from "./registry";
+import type { OpId } from "./types";
 
 export type KeyNames = ReturnType<typeof keyNames>;
 
@@ -21,43 +23,52 @@ export interface KeyRow {
   /** Several keys are shown joined with 「 ／ 」. */
   label: TextKey | readonly TextKey[];
   keys: (k: KeyNames) => string;
-  /** The command palette's id of the one operation the row is (palette.ts): its key can be set. */
+  /** The id of the one operation the row is (registry.ts): its key can be set when the palette's row of it can (palette.ts). */
   id?: string;
 }
 
 const or = (...parts: string[]) => parts.join(t("keyList.or"));
 const both = (...keys: TextKey[]) => keys.map((key) => t(key)).join(" ");
-const row = (group: KeyGroup, label: KeyRow["label"], keys: KeyRow["keys"], id?: string): KeyRow => ({ group, label, keys, id });
+const row = (group: KeyGroup, label: KeyRow["label"], keys: KeyRow["keys"]): KeyRow => ({ group, label, keys });
+/** A row that is the operation `id`: its name (or the key list's own words) and its keys are read from the registry when shown. */
+const opRow = (group: KeyGroup, id: OpId, label?: TextKey): KeyRow => ({
+  group,
+  get label() {
+    return label ?? op(id).label;
+  },
+  keys: (k) => op(id).key!(k),
+  id,
+});
 /** Cut, copy, paste and the like go to whichever of the arrange and the piano roll was pressed last: listed in both. */
-const inBoth = (label: TextKey, keys: KeyRow["keys"]): KeyRow[] => [row("arrange", label, keys, label), row("pianoRoll", label, keys, label)];
+const inBoth = (id: OpId): KeyRow[] => [opRow("arrange", id), opRow("pianoRoll", id)];
 
 /** The keys of chords.ts. An empty list is a key that is not shown (the output chooser's keys live in its own hint). */
 export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
-  newSong: [row("file", "menu.newSong", (k) => k.mod(t("key.newSong")), "menu.newSong")],
-  openSong: [row("file", "menu.openSong", (k) => k.mod(t("key.openSong")), "menu.openSong")],
-  saveSong: [row("file", "menu.save", (k) => k.mod(t("key.saveSong")), "menu.save")],
-  saveSongAs: [row("file", "menu.saveAs", (k) => k.modShift(t("key.saveSong")), "menu.saveAs")],
-  export: [row("file", "menu.export", (k) => k.modShift(t("key.export")), "menu.export")],
-  audioSettings: [row("file", "menu.audioSettings", (k) => k.mod(t("key.audioSettings")), "menu.audioSettings")],
-  undo: [row("file", "menu.undo", (k) => k.mod(t("key.undo")), "menu.undo")],
-  redo: [row("file", "menu.redo", (k) => k.modShift(t("key.undo")), "menu.redo")],
-  quit: [row("file", "menu.quit", (k) => k.mod(t("key.quit")), "menu.quit")],
+  newSong: [opRow("file", "menu.newSong")],
+  openSong: [opRow("file", "menu.openSong")],
+  saveSong: [opRow("file", "menu.save")],
+  saveSongAs: [opRow("file", "menu.saveAs")],
+  export: [opRow("file", "menu.export")],
+  audioSettings: [opRow("file", "menu.audioSettings")],
+  undo: [opRow("file", "menu.undo")],
+  redo: [opRow("file", "menu.redo")],
+  quit: [opRow("file", "menu.quit")],
 
   playStop: [row("play", "keyList.playStop", () => t("key.playStop"))],
-  record: [row("play", "menu.record", () => t("key.record"), "menu.record")],
-  keepPlayed: [row("play", "keyList.keepLast", (k) => k.shift(t("key.keepLast")), "menu.keepPlayed")],
-  typedKeys: [row("play", "keyList.playByKeys", (k) => k.mod(t("key.playByKeys")), "menu.typedKeys")],
-  toStart: [row("play", "menu.toStart", () => t("key.toStart"), "menu.toStart")],
-  loop: [row("play", "menu.loop", () => t("key.loop"), "menu.loop")],
-  metronome: [row("play", "menu.metronome", () => t("key.metronome"), "menu.metronome")],
+  record: [opRow("play", "menu.record")],
+  keepPlayed: [opRow("play", "menu.keepPlayed", "keyList.keepLast")],
+  typedKeys: [opRow("play", "menu.typedKeys", "keyList.playByKeys")],
+  toStart: [opRow("play", "menu.toStart")],
+  loop: [opRow("play", "menu.loop")],
+  metronome: [opRow("play", "menu.metronome")],
 
-  arrange: [row("bands", "menu.goArrange", () => t("key.arrange"), "menu.goArrange")],
+  arrange: [opRow("bands", "menu.goArrange")],
   toggleBand: [
-    row("bands", "menu.pianoRoll", () => t("key.pianoRoll"), "menu.pianoRoll"),
-    row("bands", "menu.mixer", () => t("key.mixer"), "menu.mixer"),
-    row("bands", "menu.history", () => t("key.history"), "menu.history"),
-    row("bands", "menu.shelf", () => t("key.shelf"), "menu.shelf"),
-    row("bands", "menu.params", () => t("key.params"), "menu.params"),
+    opRow("bands", "menu.pianoRoll"),
+    opRow("bands", "menu.mixer"),
+    opRow("bands", "menu.history"),
+    opRow("bands", "menu.shelf"),
+    opRow("bands", "menu.params"),
   ],
   back: [row("bands", "keyList.back", () => t("key.esc"))],
   shelfStep: [row("bands", "keyList.shelfStep", () => both("key.up", "key.down"))],
@@ -71,40 +82,34 @@ export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
   chooserDown: [],
   chooserConfirm: [],
 
-  splitClips: [row("arrange", "menu.splitClip", () => t("key.split"), "menu.splitClip")],
-  joinClips: [row("arrange", "menu.joinClips", (k) => k.mod(t("key.join")), "menu.joinClips")],
-  repeatClips: [row("arrange", "keyList.repeatClips", (k) => k.mod(t("key.repeatClips")), "menu.repeatClips")],
-  stepTake: [
-    row("arrange", "menu.nextTake", () => t("key.take"), "menu.nextTake"),
-    row("arrange", "menu.prevTake", (k) => k.shift(t("key.take")), "menu.prevTake"),
-  ],
-  trackMute: [row("arrange", "menu.mute", (k) => k.shift(t("key.mute")), "menu.mute")],
-  trackSolo: [row("arrange", "menu.solo", (k) => k.shift(t("key.solo")), "menu.solo")],
-  renameTrack: [row("arrange", "keyList.renameTrack", () => t("key.renameTrack"), "keys.renameTrack")],
+  splitClips: [opRow("arrange", "menu.splitClip")],
+  joinClips: [opRow("arrange", "menu.joinClips")],
+  repeatClips: [opRow("arrange", "menu.repeatClips", "keyList.repeatClips")],
+  stepTake: [opRow("arrange", "menu.nextTake"), opRow("arrange", "menu.prevTake")],
+  trackMute: [opRow("arrange", "menu.mute")],
+  trackSolo: [opRow("arrange", "menu.solo")],
+  renameTrack: [opRow("arrange", "keys.renameTrack")],
 
   tool: [row("pianoRoll", "keyList.tools", () => or(t("key.toolSelect"), t("key.toolDraw"), t("key.toolErase")))],
   nudge: [
     row("pianoRoll", "keyList.nudgeKeys", (k) => or(both("key.up", "key.down"), k.shift(both("key.up", "key.down")))),
     row("pianoRoll", "keyList.nudgeSteps", () => both("key.left", "key.right")),
   ],
-  quantize: [row("pianoRoll", "keyList.quantize", () => t("key.quantize"), "menu.quantize")],
+  quantize: [opRow("pianoRoll", "menu.quantize", "keyList.quantize")],
 
-  cut: inBoth("menu.cut", (k) => k.mod(t("key.cut"))),
-  copy: inBoth("menu.copy", (k) => k.mod(t("key.copy"))),
-  paste: inBoth("menu.paste", (k) => k.mod(t("key.paste"))),
-  duplicate: inBoth("menu.duplicate", (k) => k.mod(t("key.duplicate"))),
-  selectAll: inBoth("menu.selectAll", (k) => k.mod(t("key.selectAll"))),
-  deleteSelected: inBoth("menu.delete", () => t("key.delete")),
+  cut: inBoth("menu.cut"),
+  copy: inBoth("menu.copy"),
+  paste: inBoth("menu.paste"),
+  duplicate: inBoth("menu.duplicate"),
+  selectAll: inBoth("menu.selectAll"),
+  deleteSelected: inBoth("menu.delete"),
 
-  bypass: [row("mixer", "keyList.bypass", () => t("key.bypass"), "keys.bypass")],
+  bypass: [opRow("mixer", "keys.bypass")],
 
-  zoom: [
-    row("view", "menu.zoomIn", (k) => k.mod(t("key.zoomIn")), "menu.zoomIn"),
-    row("view", "menu.zoomOut", (k) => k.mod(t("key.zoomOut")), "menu.zoomOut"),
-  ],
+  zoom: [opRow("view", "menu.zoomIn"), opRow("view", "menu.zoomOut")],
   scale: [row("view", "menu.scale", (k) => or(k.modAlt("1"), "2"))],
-  menuBar: [row("view", "keyList.menuBar", () => t("key.f10"), "keys.menuBar")],
-  palette: [row("view", "menu.palette", (k) => k.modShift(t("key.palette")))],
+  menuBar: [opRow("view", "keys.menuBar")],
+  palette: [opRow("view", "menu.palette")],
 };
 
 /** Keys spec 4 lists that are taken outside chords.ts (the timeline, the mixer, the parameters panel, drags, boxes, windows and dialogs). */

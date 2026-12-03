@@ -51,11 +51,30 @@ fn write(path: &Path, bytes: &[u8]) {
     std::fs::write(path, bytes).unwrap();
 }
 
-/// The places of the files under `dir`, with `/`, in order.
+/// The places of the files under `dir`, with `/`, in order. Links are not followed.
 fn places(dir: &Path) -> Vec<String> {
-    (files_under(dir).into_iter())
-        .map(|(place, _)| place)
-        .collect()
+    let mut found = Vec::new();
+    let mut folders = vec![PathBuf::new()];
+    while let Some(at) = folders.pop() {
+        let Ok(entries) = std::fs::read_dir(dir.join(&at)) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let place = at.join(entry.file_name());
+            match entry.file_type() {
+                Ok(t) if t.is_dir() => folders.push(place),
+                Ok(t) if t.is_file() => {
+                    let parts: Vec<String> = (place.components())
+                        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                        .collect();
+                    found.push(parts.join("/"));
+                }
+                _ => {}
+            }
+        }
+    }
+    found.sort();
+    found
 }
 
 /// The fixture's song with its lead on Surge XT (as the song names it; the job renders the

@@ -85,6 +85,23 @@ fn keys_by_number_by_name_and_by_key() {
 }
 
 #[test]
+fn keys_far_out_of_range_leave_the_region_out_or_stop_at_the_ends() {
+    let text = "<region> sample=a.wav key=c2147483647\n<region> sample=b.wav key=c-2147483648\n\
+                <control> note_offset=1\n<region> sample=c.wav key=2147483647\n\
+                <region> sample=d.wav hikey=2147483647\n\
+                <region> sample=e.wav pitch_keycenter=2147483647";
+    let r = read_text(text);
+    let kept: Vec<_> = r
+        .rules
+        .iter()
+        .map(|x| (x.sample.as_str(), x.keys))
+        .collect();
+    assert_eq!(kept, [("d.wav", (0, 127)), ("e.wav", (0, 127))]);
+    assert_eq!(r.rules[1].root, Root::Key(i32::MAX));
+    assert_eq!(r.left_out, 3);
+}
+
+#[test]
 fn control_gives_the_path_and_moves_the_keys() {
     let text = "<control> default_path=Samples\\Piano\\ octave_offset=1 note_offset=-2\n\
                 <region> sample=Soft C4.wav key=60\n\

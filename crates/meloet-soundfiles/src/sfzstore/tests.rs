@@ -208,6 +208,167 @@ fn remove_deletes_the_copy_and_never_the_original_or_anything_outside() {
     remove(&store, "Soft Keys.sfz").unwrap();
 }
 
+/// The samples copied into `folder` and the bytes it says it holds.
+fn copied(folder: &Path) -> u64 {
+    (walk(folder).iter())
+        .filter(|f| !f.ends_with(NOTE))
+        .map(|f| f.metadata().unwrap().len())
+        .sum()
+}
+
+#[test]
+fn the_copy_holds_only_what_is_inside_and_reads_as_sound_each_file_once() {
+    let p = Place::new("inside");
+    p.tone("secret.wav", 500.0);
+    p.tone("home/Downloads/kit/Samples/c4.wav", 262.0);
+    p.write("home/Downloads/kit/Samples/readme.txt", "words");
+    p.tone("home/Downloads/kit/.hidden.wav", 300.0);
+    p.write(
+        "home/Downloads/kit/notes.txt",
+        "<region> sample=..\\Samples\\c4.wav key=70",
+    );
+    p.write(
+        "home/Downloads/kit/Programs/both.sfzh",
+        "<region> sample=..\\Samples\\c4.wav key=61",
+    );
+    #[cfg(target_os = "linux")]
+    std::os::unix::fs::symlink(
+        p.0.join("secret.wav"),
+        p.0.join("home/Downloads/kit/Samples/link.wav"),
+    )
+    .unwrap();
+    let source = p.write(
+        "home/Downloads/kit/Programs/kit.sfz",
+        "<region> sample=../Samples/c4.wav key=60\n\
+         <region> sample=../../../../secret.wav key=62\n\
+         <region> sample=../Samples/readme.txt key=63\n\
+         <region> sample=../.hidden.wav key=64\n\
+         <region> sample=../Samples/link.wav key=66\n\
+         #include \"both.sfzh\"\n<region> sample=both.sfzh key=65\n\
+         #include \"../notes.txt\"\n",
+    );
+    let store = p.0.join("store");
+    let info = add(&store, &source).unwrap();
+    let folder = store.join("kit.sfz");
+    assert_eq!(
+        names(&folder),
+        [
+            "Programs/both.sfzh",
+            "Programs/kit.sfz",
+            "Samples/c4.wav",
+            NOTE
+        ]
+    );
+    assert_eq!(info.bytes, copied(&folder));
+    // c4.wav twice and both.sfzh, which is there as a file; the rest is not in the copy.
+    assert_eq!(info.regions, 3);
+    assert_eq!(info.left_out, 4);
+    assert_eq!(info.skipped, [("#include \"../notes.txt\"".to_string(), 1)]);
+}
+
+/// Every file under `dir`, with its bytes.
+fn contents(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    (names(dir).into_iter())
+        .map(|n| {
+            let bytes = std::fs::read(dir.join(&n)).unwrap();
+            (n, bytes)
+        })
+        .collect()
+}
+
+#[test]
+fn a_box_whose_note_names_another_sound_changes_nothing() {
+    let p = Place::new("othername");
+    let source = library(&p);
+    let store = p.0.join("store");
+    add(&store, &source).unwrap();
+    let before = contents(&store);
+    p.tone("box/SFZ/New.sfz/x.wav", 500.0);
+    p.write("box/SFZ/New.sfz/Soft Keys.sfz", "<region> sample=x.wav");
+    p.write(
+        "box/SFZ/New.sfz/meloet-sfz.json",
+        r#"{"sfz":"Soft Keys.sfz","sha256":"","bytes":0}"#,
+    );
+    // As a song opened from a box adds what its folder holds: by the note.
+    let boxed = sfz_of_copy(&p.0.join("box/SFZ/New.sfz"));
+    if let Some(sfz) = &boxed {
+        let _ = add(&store, sfz);
+    }
+    assert_eq!(boxed, None);
+    assert_eq!(contents(&store), before);
+}
+
+#[test]
+fn an_mp3_sample_is_copied_and_played() {
+    let p = Place::new("mp3");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../meloet-core/tests/fixtures/click.mp3");
+    std::fs::create_dir_all(p.0.join("lib")).unwrap();
+    std::fs::copy(fixture, p.0.join("lib/click.mp3")).unwrap();
+    let source = p.write("lib/click.sfz", "<region> sample=click.mp3 key=38");
+    let store = p.0.join("store");
+    let info = add(&store, &source).unwrap();
+    assert_eq!(
+        names(&store.join("click.sfz")),
+        ["click.mp3", "click.sfz", NOTE]
+    );
+    assert_eq!(info.regions, 1);
+    assert_eq!(load(&store, "click.sfz", 1).unwrap().keys(), [38]);
+}
+
+#[test]
+fn an_sfz_inside_a_copy_reads_nothing_above_the_copys_folder() {
+    let p = Place::new("packed");
+    p.tone("Downloads/mine.wav", 500.0);
+    p.tone("Downloads/pack/SFZ/near.wav", 300.0);
+    p.tone("Downloads/pack/SFZ/Kit.sfz/k.wav", 262.0);
+    p.write(
+        "Downloads/pack/SFZ/Kit.sfz/meloet-sfz.json",
+        r#"{"sfz":"Kit.sfz","sha256":"","bytes":0}"#,
+    );
+    let source = p.write(
+        "Downloads/pack/SFZ/Kit.sfz/Kit.sfz",
+        "<region> sample=k.wav key=36\n<region> sample=../../../mine.wav key=37\n\
+         <region> sample=../near.wav key=38\n",
+    );
+    assert_eq!(sfz_of_copy(source.parent().unwrap()), Some(source.clone()));
+    let store = p.0.join("store");
+    let info = add(&store, &source).unwrap();
+    let folder = store.join("Kit.sfz");
+    assert_eq!(names(&folder), ["Kit.sfz", "k.wav", NOTE]);
+    assert_eq!(info.bytes, copied(&folder));
+    assert_eq!((info.regions, info.left_out), (1, 2));
+    // meloet's own copy reads nothing beside it either.
+    p.tone("store/near.wav", 300.0);
+    assert_eq!(list(&store), [info]);
+}
+
+#[test]
+fn a_box_takes_only_what_the_copys_sfz_uses() {
+    let p = Place::new("boxfiles");
+    let source = library(&p);
+    let store = p.0.join("store");
+    add(&store, &source).unwrap();
+    let copy = store.join("Soft Keys.sfz");
+    // What a copy made before this meloet may hold beside what it uses.
+    p.write("store/Soft Keys.sfz/secret.txt", "private");
+    p.write("store/Soft Keys.sfz/.hidden/key", "private");
+    p.tone("store/Soft Keys.sfz/Samples/unused.wav", 400.0);
+    let places: Vec<String> = (files_of_copy(&copy).into_iter())
+        .map(|(place, _)| place)
+        .collect();
+    assert_eq!(
+        places,
+        [
+            "Programs/Soft Keys.sfz",
+            "Programs/shared.sfzh",
+            "Samples/c4.wav",
+            "Samples/e4.wav",
+            NOTE
+        ]
+    );
+}
+
 #[test]
 fn names_and_keys() {
     assert!(looks_like_sfz(Path::new("/a/Kit.SFZ")));

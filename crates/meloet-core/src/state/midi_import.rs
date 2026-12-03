@@ -55,20 +55,29 @@ impl Model {
         effects.push(Effect::ReadMidi { path, origin });
     }
 
-    /// The file was read (`None`: it is no MIDI file meloet reads). It goes in at once when
-    /// its tempo and meter are the song's where it goes; else the question is put up.
+    /// The file was read (`None`: it is no MIDI file meloet reads; `too_many`: because it
+    /// holds too many notes). It goes in at once when its tempo and meter are the song's
+    /// where it goes; else the question is put up.
     pub(super) fn midi_read(
         &mut self,
         name: String,
         origin: u64,
         file: Option<Box<Smf>>,
+        too_many: bool,
         effects: &mut Vec<Effect>,
     ) {
         if self.play.busy() || self.midi.held.is_some() {
             return;
         }
         let Some(file) = file else {
-            self.notice = Some(StatusMessage::MidiUnreadable { file: name });
+            self.notice = Some(if too_many {
+                StatusMessage::MidiTooManyNotes {
+                    file: name,
+                    max: meloet_smf::import::MAX_IMPORT_NOTES as u32,
+                }
+            } else {
+                StatusMessage::MidiUnreadable { file: name }
+            });
             return;
         };
         let Some(asked) = self.play.midi_timelines(&file, origin) else {

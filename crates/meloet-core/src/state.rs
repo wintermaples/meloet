@@ -415,11 +415,13 @@ pub enum Input {
     /// The answer to [`Effect::PickMidi`]; `None` when the window was put away.
     MidiPicked(Option<PathBuf>),
     /// The answer to [`Effect::ReadMidi`]: the file's `name` (without its folder), and the
-    /// file, `None` when it is no MIDI file meloet reads.
+    /// file, `None` when it is no MIDI file meloet reads; `too_many` when that is because it
+    /// holds more notes than a read takes (`meloet_smf::import::MAX_READ_NOTES`).
     MidiRead {
         name: String,
         origin: u64,
         file: Option<Box<meloet_smf::smf::Smf>>,
+        too_many: bool,
     },
     /// From the telemetry thread: the insert compared under `serial` makes the sound this many
     /// dB louder (`meloet_analysis::live::Readings::compare`).
@@ -1850,8 +1852,13 @@ impl Model {
             Input::SettingsImportPicked(path) => self.settings_import_picked(path, &mut effects),
             Input::SettingsFileRead(file) => self.settings_file_read(file, &mut effects),
             Input::MidiPicked(path) => self.midi_picked(path, &mut effects),
-            Input::MidiRead { name, origin, file } => {
-                self.midi_read(name, origin, file, &mut effects);
+            Input::MidiRead {
+                name,
+                origin,
+                file,
+                too_many,
+            } => {
+                self.midi_read(name, origin, file, too_many, &mut effects);
             }
             Input::MaterialFolderPicked(path) => self.material_folder_picked(path, &mut effects),
             Input::MaterialsScan(news) => self.materials_scan_news(news),

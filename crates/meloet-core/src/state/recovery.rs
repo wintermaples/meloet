@@ -37,6 +37,9 @@ pub enum RecoveryStart {
         kept: PathBuf,
         /// The song last saved, from the file the recovery file named, when that reads.
         saved: Option<(PathBuf, Box<Song>)>,
+        /// The kept file beside it, read as a `Read` with no kept one of its own: closing
+        /// the hint brings it back.
+        behind: Option<Box<RecoveryStart>>,
     },
 }
 
@@ -67,7 +70,7 @@ pub(super) struct Recovery {
     view: Option<RecoveryView>,
     /// What "戻さない" puts back.
     saved: Option<Doc>,
-    /// The kept file of the start, not brought back yet.
+    /// The kept file of the start, not brought back yet ("戻さない" or "閉じる" brings it).
     second: Option<Box<RecoveryStart>>,
     /// The file that did not read.
     kept: Option<PathBuf>,
@@ -142,7 +145,11 @@ impl Model {
                     }
                 }
             }
-            RecoveryStart::Unreadable { kept, saved } => {
+            RecoveryStart::Unreadable {
+                kept,
+                saved,
+                behind,
+            } => {
                 let song = saved.map(|(path, song)| {
                     let name = song.doc.name.clone();
                     self.files.path = Some(path);
@@ -154,7 +161,7 @@ impl Model {
                 });
                 self.recovery.view = Some(RecoveryView::Unreadable { song });
                 self.recovery.kept = Some(kept);
-                self.recovery.second = None;
+                self.recovery.second = behind;
                 self.recovery.seen = self.play.changes();
             }
         }
@@ -207,12 +214,24 @@ impl Model {
     }
 
     /// "閉じる". Returns whether a recovery hint took it; the one about a song brought back
-    /// has no "閉じる" and stays.
-    pub(super) fn dismiss_recovery(&mut self) -> bool {
+    /// has no "閉じる" and stays. Closing the one about a file that did not read brings back
+    /// the kept file found beside it, as a start with only that file does.
+    pub(super) fn dismiss_recovery(&mut self, effects: &mut Vec<Effect>) -> bool {
         match self.recovery.view {
             Some(RecoveryView::Unreadable { .. }) => {
+                if self.recovery.second.is_some() && (self.play.busy() || !self.song_free()) {
+                    return true;
+                }
                 self.recovery.view = None;
                 self.recovery.kept = None;
+                if let Some(second) = self.recovery.second.take() {
+                    // The song let go of is written first, to be the kept file once the
+                    // two change places.
+                    self.write_recovery(RecoveryCause::Sudden, effects);
+                    self.recovery.changed_at_us = None;
+                    effects.push(Effect::SwapRecovery);
+                    self.recovery_start(*second, effects);
+                }
                 true
             }
             Some(RecoveryView::Recovered { .. }) => true,

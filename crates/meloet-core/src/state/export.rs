@@ -103,7 +103,10 @@ impl Model {
         let mut adding = Vec::new();
         for file in sf2.into_iter().filter(|f| plain(f)) {
             let path = dir.join(pack::SF2_DIR).join(&file);
-            if !self.catalog.sf2_files().any(|have| have == file) && path.is_file() {
+            // A link is not followed out of the box.
+            let plain_file =
+                std::fs::symlink_metadata(&path).is_ok_and(|f| f.file_type().is_file());
+            if !self.catalog.sf2_files().any(|have| have == file) && plain_file {
                 effects.push(Effect::AddSf2(path));
                 adding.push(file);
             }
@@ -188,3 +191,6 @@ impl Model {
         effects.extend(asks.into_iter().map(Effect::Export));
     }
 }
+
+#[cfg(test)]
+mod tests;

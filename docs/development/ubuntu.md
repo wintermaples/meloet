@@ -24,7 +24,7 @@ cargo run --release -p meloet-app
 ```
 
 - Settings are kept in `~/.config/meloet/settings.json` (under `$XDG_CONFIG_HOME/meloet` if it is set). `"render_threads"` there sets how many threads render the tracks: left out = auto (physical cores − 2, at most 8), `"off"`, or a number (1–8); read at start (architecture chapter 8).
-- Unsaved changes are written to `~/.local/state/meloet/recovery.json` (under `$XDG_STATE_HOME/meloet` if it is set).
+- Unsaved changes are written to `~/.local/state/meloet/recovery.json` (under `$XDG_STATE_HOME/meloet` if it is set); the changes dropped with 「戻さない」 wait beside it in `recovery-kept.json` (architecture chapter 15).
 - The sound comes through PipeWire, and keyboards through the ALSA sequencer.
 
 To see only the screen in a browser (no Tauri, fake state), open the page of the fake scenes, `scenes.html`:

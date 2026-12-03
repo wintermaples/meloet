@@ -517,6 +517,124 @@ describe("WebGL surfaces", () => {
     engine.destroy();
   });
 
+  it("mixer with the master pinned at the right: the strips scroll sideways in a box inside the region box (data-gl-clip). The copies stay in the region box, a strip's meter is cut at that box's edge (none is drawn over the master), and a sideways scroll draws both halves in its frame. An up-and-down scroll moves the copies with the content", () => {
+    const { made, drawn, frame } = fakePage();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
+    // The region box (x 0–1000) scrolls only up and down. In it the strips box (x 0–660) scrolls sideways: 12 meters every 64
+    // in its content. Right of it, the pinned part: the master's meter (x 760) and a paint slot (as 「仕上げのメーター」).
+    const view = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    let top = 0;
+    let left = 0;
+    Object.defineProperty(view, "scrollTop", { configurable: true, get: () => top });
+    const strips = view.appendChild(document.createElement("div"));
+    strips.setAttribute("data-gl-clip", "");
+    strips.getBoundingClientRect = () => new DOMRect(0, 300 - top, 660, 232);
+    for (let i = 0; i < 12; i++) {
+      const el = strips.appendChild(document.createElement("div"));
+      el.getBoundingClientRect = () => new DOMRect(64 * i + 40 - left, 320 - top, 9, 100);
+      slot(el, { kind: "meter", source: { track: i + 1 }, gap: 1, vertical: true });
+    }
+    const pinned = view.appendChild(document.createElement("div"));
+    const master = pinned.appendChild(document.createElement("div"));
+    master.getBoundingClientRect = () => new DOMRect(760, 320 - top, 9, 100);
+    slot(master, { kind: "meter", source: "master", gap: 1, vertical: true });
+    const finish = pinned.appendChild(document.createElement("div"));
+    finish.getBoundingClientRect = () => new DOMRect(800, 320 - top, 190, 100);
+    slot(finish, { kind: "paint", paint: () => {} });
+    const engine = new Engine();
+    engine.setTracks(Array.from({ length: 12 }, (_, i) => i + 1));
+    frame();
+
+    expect(made).toHaveLength(1);
+    expect(contextsMade()).toBe(1);
+    const tiles = [...view.querySelectorAll("canvas")];
+    expect(tiles).toHaveLength(2);
+    expect(tiles.every((c) => c.parentElement === view)).toBe(true);
+    const placed = () => tiles.map((c) => [c.style.left, c.style.top, c.style.width]);
+    // Shown: the 1st to the 10th (the 11th, at 680, is right of the strips box), the master and the paint slot. Left: the
+    // 1st–8th (40 to 497); right: the 9th, the 10th and the pinned part (552 to 990).
+    expect(placed()).toEqual([
+      ["40px", "20px", "457px"],
+      ["552px", "20px", "438px"],
+    ]);
+    expect(drawn.map((d) => d.width)).toEqual([457, 438]);
+
+    // The strips scroll 25 sideways: both halves in that frame. The 11th (655 to 664) is cut at 660, the strips box's edge.
+    left = 25;
+    strips.dispatchEvent(new Event("scroll"));
+    frame();
+    expect(placed()).toEqual([
+      ["15px", "20px", "457px"],
+      ["527px", "20px", "463px"],
+    ]);
+    expect(drawn.slice(2).map((d) => d.width)).toEqual([457, 463]);
+    const right = drawn[3]!.rects.map((r) => [r[0]!, r[2]!]);
+    expect(right.some(([x0]) => x0 === 655 - 527)).toBe(true);
+    expect(right.every(([x0, x1]) => x1! <= 660 - 527 || x0! >= 760 - 527)).toBe(true);
+
+    // The region box scrolls 16 up and down: the copies went with its content; nothing comes in or goes, nothing is drawn.
+    top = 16;
+    view.dispatchEvent(new Event("scroll"));
+    frame();
+    expect(placed()).toEqual([
+      ["15px", "20px", "457px"],
+      ["527px", "20px", "463px"],
+    ]);
+    expect(drawn).toHaveLength(4);
+    engine.destroy();
+  });
+
+  it("a scroll of a box inside the mixer's box (the strips left of the pinned master) shows the mixer surface, not the master surface", () => {
+    const { made, frame } = fakePage();
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const bar = region(box(new DOMRect(0, 0, 1000, 48)), "masterMeter");
+    slot(box(new DOMRect(820, 32, 100, 12), bar), { kind: "meter", source: "master", gap: 1 });
+    const view = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+    const strips = box(new DOMRect(0, 300, 660, 200), view);
+    strips.setAttribute("data-gl-clip", "");
+    const meter = box(new DOMRect(40, 320, 9, 100), strips);
+    slot(meter, { kind: "meter", source: { track: 1 }, gap: 1, vertical: true });
+    const engine = new Engine();
+    engine.setTracks([1]);
+    const telemetry = (track: number) => ({
+      seq: 0,
+      sentUs: 0,
+      keys: new Uint32Array(4),
+      lastVelocity: 0,
+      sustain: 0,
+      modulation: 0,
+      running: true,
+      masterClipped: false,
+      pitchBend: 0,
+      loadPermille: 0,
+      masterPeak: [0.5, 0.5] as [number, number],
+      position: null,
+      returnPeaks: new Float32Array(4),
+      trackPeaks: new Float32Array([track, track]),
+      mics: [],
+      ...TELEMETRY_V5,
+    });
+    engine.onTelemetry(telemetry(0.1));
+    frame();
+    const m = made.find((c) => c.canvas.parentElement === bar)!;
+    const x = made.find((c) => c.canvas.parentElement === view)!;
+    expect([m.calls.clear, x.calls.clear]).toEqual([1, 1]);
+    // Only tracks changed: the mixer surface shows, so the master surface too.
+    now.mockReturnValue(1040);
+    engine.onTelemetry(telemetry(0.4));
+    frame();
+    expect([m.calls.clear, x.calls.clear]).toEqual([2, 2]);
+    // The strips scrolled (the page paints the mixer's box anyway): the mixer surface shows, the master surface does not.
+    now.mockReturnValue(1080);
+    meter.getBoundingClientRect = () => new DOMRect(16, 320, 9, 100);
+    engine.onTelemetry(telemetry(0.6));
+    strips.dispatchEvent(new Event("scroll"));
+    frame();
+    expect([m.calls.clear, x.calls.clear]).toEqual([2, 3]);
+    engine.destroy();
+  });
+
   it("where copies cannot be made (no createImageBitmap), one WebGL surface, drawn once per 33 ms", () => {
     const { made, drawn, frame } = fakePage();
     const now = vi.spyOn(performance, "now").mockReturnValue(1000);

@@ -119,11 +119,12 @@ describe("the mixer of many tracks", () => {
     vi.unstubAllGlobals();
   });
 
+  /** The box of the strips that scroll sideways (left of the master). */
   function show(scene: string): HTMLElement {
     app.setState(fakeScene(scene)!.state);
     mounted = mount(MixerStrips, { target });
     flushSync();
-    return target.querySelector<HTMLElement>("[data-test=mixer-view]")!;
+    return target.querySelector<HTMLElement>("[data-test=mixer-strips]")!;
   }
   /** jsdom lays nothing out: the view is given its width by hand, and the observers are told. */
   function widen(view: HTMLElement, width: number): void {

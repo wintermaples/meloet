@@ -71,4 +71,26 @@ describe("number of WebGL contexts per scene", () => {
     expect(contextsMade()).toBeLessThanOrEqual(CONTEXT_BUDGET);
     unmount(app);
   }, 60_000);
+
+  // The mixer open at start-up, its master and 「仕上げのメーター」 pinned at the right: still one mixerMeters region and
+  // no context more (the strips that scroll sideways are a box inside it).
+  it.each([
+    ["mixer", ["inputMeter", "masterMeter", "mixerMeters", "overview"]],
+    ["mixerPinned16", ["inputMeter", "masterMeter", "mixerMeters", "overview"]],
+  ])("%s: 区画ごとに 1 枚で、予算をこえない", async (scene, expected) => {
+    const { flushSync, mount, unmount } = await import("svelte");
+    const { default: App } = await import("../../src/shell/App.svelte");
+    const { CONTEXT_BUDGET } = await import("../../src/gl/budget");
+    const { contextsMade, resetPool } = await import("../../src/gl/pool");
+    resetPool();
+    const frame = fakePage();
+    history.replaceState(null, "", `/?scene=${scene}&scale=100`);
+    const app = mount(App, { target: document.body });
+    await settle(frame, flushSync);
+    expect(regions()).toEqual(expected);
+    expect(document.querySelectorAll('[data-gl-region="mixerMeters"]')).toHaveLength(1);
+    expect(contextsMade()).toBe(expected.length);
+    expect(contextsMade()).toBeLessThanOrEqual(CONTEXT_BUDGET);
+    unmount(app);
+  }, 60_000);
 });

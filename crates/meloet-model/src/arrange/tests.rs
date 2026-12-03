@@ -833,6 +833,101 @@ fn joining_a_quantized_clip_keeps_no_origin_indexes() {
     assert!(t.notes.iter().all(|n| n.from.is_none()));
 }
 
+fn pedal(tick: u64, value: u8) -> ControlPoint {
+    ControlPoint {
+        tick,
+        value: ControlValue::Cc {
+            number: CC_SUSTAIN,
+            value,
+        },
+    }
+}
+
+fn bend(tick: u64, v: i16) -> ControlPoint {
+    ControlPoint {
+        tick,
+        value: ControlValue::PitchBend(v),
+    }
+}
+
+fn with_controls(t: NewTake, controls: Vec<ControlPoint>) -> NewTake {
+    NewTake { controls, ..t }
+}
+
+/// Every event of the track, controls and their ticks too, is the same after the join.
+fn joins_without_a_change_of_sound(doc: &Doc, clips: &[ClipId]) {
+    let before = track_events(doc, T1);
+    let (e, _) = join_clips(doc, clips).unwrap();
+    assert_eq!(track_events(&e.doc, T1), before);
+}
+
+#[test]
+fn joining_keeps_a_pedal_let_go_behind_a_trimmed_end() {
+    let (doc, a) = record(
+        &two_tracks(),
+        T1,
+        with_controls(
+            take(BAR, 2 * BAR, vec![note(0, Q, 60)]),
+            vec![pedal(100, 127), pedal(BAR + BAR / 2, 0)],
+        ),
+    );
+    let doc = trim_clip(&doc, a, ClipEdge::End, -(BAR as i64))
+        .unwrap()
+        .doc;
+    let (doc, b) = record(&doc, T1, take(2 * BAR, BAR, vec![note(0, Q, 64)]));
+    joins_without_a_change_of_sound(&doc, &[a, b]);
+}
+
+#[test]
+fn joining_keeps_a_pedal_and_a_bend_held_into_a_trimmed_head() {
+    let (doc, a) = record(&two_tracks(), T1, take(BAR, BAR, vec![note(0, Q, 60)]));
+    let (doc, b) = record(
+        &doc,
+        T1,
+        with_controls(
+            take(2 * BAR, 2 * BAR, vec![note(0, Q, 62), note(BAR + Q, Q, 64)]),
+            vec![pedal(10, 127), bend(20, 900), pedal(BAR + 2 * Q, 0)],
+        ),
+    );
+    let doc = trim_clip(&doc, b, ClipEdge::Start, BAR as i64).unwrap().doc;
+    assert_eq!(doc.clip(b).unwrap().1.start, 3 * BAR);
+    let doc = trim_clip(&doc, a, ClipEdge::End, BAR as i64).unwrap().doc;
+    assert_eq!(doc.clip(a).unwrap().1.end, 3 * BAR, "no gap");
+    joins_without_a_change_of_sound(&doc, &[a, b]);
+}
+
+#[test]
+fn joining_keeps_a_pedal_left_down_at_a_clip_end_out_of_the_gap() {
+    let (doc, a) = record(
+        &two_tracks(),
+        T1,
+        with_controls(
+            take(BAR, BAR, vec![note(0, Q, 60)]),
+            vec![pedal(0, 127), bend(Q, -300)],
+        ),
+    );
+    let (doc, b) = record(&doc, T1, take(3 * BAR, BAR, vec![note(0, Q, 64)]));
+    joins_without_a_change_of_sound(&doc, &[a, b]);
+}
+
+#[test]
+fn joining_keeps_a_pedal_let_go_and_pressed_again_at_the_seam() {
+    let (doc, a) = record(
+        &two_tracks(),
+        T1,
+        with_controls(take(BAR, BAR, vec![note(0, Q, 60)]), vec![pedal(0, 127)]),
+    );
+    let (doc, b) = record(
+        &doc,
+        T1,
+        with_controls(
+            take(2 * BAR, BAR, vec![note(0, Q, 64)]),
+            vec![pedal(0, 127)],
+        ),
+    );
+    joins_without_a_change_of_sound(&doc, &[a, b]);
+}
+
 #[test]
 fn joining_does_nothing_unless_two_neighbours_of_one_keys_track() {
     let (doc, a, b) = song();

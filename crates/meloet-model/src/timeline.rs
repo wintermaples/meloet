@@ -96,7 +96,8 @@ pub fn add_tempo_point(doc: &Doc, tick: u64, tempo: Tempo) -> Result<Edit, EditE
 }
 
 /// The point at `tick` goes to `to` and says `tempo`; its ramp stays. A point already at `to`
-/// goes. The head (`tick` 0) only takes the tempo; no point goes to the head.
+/// goes. The head (`tick` 0) only takes the tempo; no point goes to the head. A point that is
+/// the last one only after the move has nothing to ramp to: its ramp goes.
 pub fn move_tempo_point(doc: &Doc, tick: u64, to: u64, tempo: Tempo) -> Result<Edit, EditError> {
     if tick == 0 || to == tick {
         return set_tempo_at(doc, tick, tempo);
@@ -105,7 +106,10 @@ pub fn move_tempo_point(doc: &Doc, tick: u64, to: u64, tempo: Tempo) -> Result<E
         return Err(EditError::OffTheSong);
     }
     let mut t = Timeline::clone(&doc.timeline);
-    let moved = t.tempo_points.remove(point_index(&doc.timeline, tick)?);
+    let at = point_index(&doc.timeline, tick)?;
+    let moved = t.tempo_points.remove(at);
+    let was_last = at == t.tempo_points.len();
+    let last_before = t.tempo_points.last().map(|p| p.tick);
     t.tempo_points.retain(|p| p.tick != to);
     let i = t.tempo_points.partition_point(|p| p.tick < to);
     t.tempo_points.insert(
@@ -116,6 +120,12 @@ pub fn move_tempo_point(doc: &Doc, tick: u64, to: u64, tempo: Tempo) -> Result<E
             ..moved
         },
     );
+    let last = t.tempo_points.last().map(|p| p.tick);
+    let still_last = match last == Some(to) {
+        true => was_last,
+        false => !was_last && last == last_before,
+    };
+    settle_last_ramp(&mut t, still_last);
     let step = StepKind::MoveTempoPoint {
         from: tick,
         to,
@@ -146,13 +156,23 @@ pub fn delete_tempo_point(doc: &Doc, tick: u64) -> Result<Edit, EditError> {
     let mut t = Timeline::clone(&doc.timeline);
     let i = point_index(&doc.timeline, tick)?;
     t.tempo_points.remove(i);
-    if i == t.tempo_points.len() {
-        match t.tempo_points.last_mut() {
-            Some(last) => last.ramp = false,
-            None => t.head_ramp = false,
-        }
-    }
+    let still_last = i < t.tempo_points.len();
+    settle_last_ramp(&mut t, still_last);
     Ok(with_timeline(doc, t, StepKind::DeleteTempoPoint { tick }))
+}
+
+/// The last point (the head when there is none) ramps towards nothing. Unless it was the last
+/// one before the edit too (`still_last`), whatever ramp it has was towards a point that is no
+/// longer after it, and goes, so a point added after it later is not ramped into without
+/// being asked. A last point's ramp the person chose stays while that point stays the last.
+fn settle_last_ramp(t: &mut Timeline, still_last: bool) {
+    if still_last {
+        return;
+    }
+    match t.tempo_points.last_mut() {
+        Some(last) => last.ramp = false,
+        None => t.head_ramp = false,
+    }
 }
 
 /// The meter of the change at the head of `bar` (from 0); 0 is the song's head.

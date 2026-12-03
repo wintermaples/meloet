@@ -8,7 +8,9 @@
 //! into its shown take; with more, they are made one clip, as [`crate::edit::add_recording`]
 //! merges the clips a recording overlaps: the earliest gives its id and name, every take of
 //! them is kept, and the shown takes become one, where the earliest one's was. Only what each
-//! clip shows inside its range goes into it, a note running past its clip's end cut there.
+//! clip shows inside its range goes into it, a note running past its clip's end cut there, and
+//! what each played at its edges (a pedal or bend held into its start, a 0 at its end for one
+//! left on) goes in as points.
 //!
 //! Notes that start or end outside make the clip grow by whole bars, as written notes do
 //! but not over another clip: it stops where the next one starts, and a note reaching
@@ -141,10 +143,14 @@ pub(super) fn layered(
                 ));
             }
         }
-        for p in shown.take.controls.iter() {
-            if single || c.holds(p.tick) {
-                controls.push((zero + p.tick as i64, p.value));
-            }
+        if single {
+            controls.extend((shown.take.controls.iter()).map(|p| (zero + p.tick as i64, p.value)));
+        } else {
+            controls.extend(
+                (crate::playback::clip_controls(c, shown).into_iter())
+                    .filter(|&(t, _)| t < end)
+                    .map(|(t, value)| (t as i64, value)),
+            );
         }
     }
     let known: HashSet<(i64, ControlValue)> = controls.iter().copied().collect();

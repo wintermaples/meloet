@@ -1,7 +1,7 @@
 //! What a track plays: the shown takes as events at song positions.
 
 use crate::TrackId;
-use crate::song::{CC_MODULATION, CC_SUSTAIN, ControlValue, Doc};
+use crate::song::{CC_MODULATION, CC_SUSTAIN, Clip, ClipTake, ControlValue, Doc};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayKind {
@@ -61,62 +61,67 @@ pub fn track_events(doc: &Doc, track: TrackId) -> Vec<PlayEvent> {
                 kind: PlayKind::NoteOff { key: n.key },
             });
         }
-        let (mut sustain, mut modulation, mut bend) = (0, 0, 0);
-        let mut head = true;
-        for c in &ct.take.controls {
-            let tick = at(c.tick);
-            if tick >= end {
-                break;
-            }
-            if head && tick >= start {
-                head = false;
-                out.extend(non_rest(sustain, modulation, bend).map(|value| PlayEvent {
-                    tick: clip.start,
-                    kind: PlayKind::Control(value),
-                }));
-            }
-            match c.value {
-                ControlValue::Cc {
-                    number: CC_SUSTAIN,
-                    value,
-                } => sustain = value,
-                ControlValue::Cc {
-                    number: CC_MODULATION,
-                    value,
-                } => modulation = value,
-                ControlValue::PitchBend(v) => bend = v,
-                ControlValue::Cc { .. } => {}
-            }
-            if !head {
-                out.push(PlayEvent {
-                    tick: tick as u64,
-                    kind: PlayKind::Control(c.value),
-                });
-            }
-        }
-        if head {
-            out.extend(non_rest(sustain, modulation, bend).map(|value| PlayEvent {
-                tick: clip.start,
+        out.extend(
+            (clip_controls(clip, ct).into_iter()).map(|(tick, value)| PlayEvent {
+                tick,
                 kind: PlayKind::Control(value),
-            }));
-        }
-        let resets = [
-            (sustain != 0).then_some(ControlValue::Cc {
-                number: CC_SUSTAIN,
-                value: 0,
             }),
-            (bend != 0).then_some(ControlValue::PitchBend(0)),
-            (modulation != 0).then_some(ControlValue::Cc {
-                number: CC_MODULATION,
-                value: 0,
-            }),
-        ];
-        out.extend(resets.into_iter().flatten().map(|value| PlayEvent {
-            tick: clip.end,
-            kind: PlayKind::Control(value),
-        }));
+        );
     }
     out.sort_by_key(|e| (e.tick, e.kind.rank()));
+    out
+}
+
+/// The controls `clip` plays from its take `ct`, at song ticks in the order they are played:
+/// the pedal, modulation and bend left not at rest by points before its start (at the start),
+/// its points inside it, then a 0 at its end for each of the three still on. A take made of
+/// several clips keeps these to play as they did.
+pub(crate) fn clip_controls(clip: &Clip, ct: &ClipTake) -> Vec<(u64, ControlValue)> {
+    let zero = clip.zero(ct);
+    let (start, end) = (clip.start as i64, clip.end as i64);
+    let mut out = Vec::new();
+    let (mut sustain, mut modulation, mut bend) = (0, 0, 0);
+    let mut head = true;
+    for c in &ct.take.controls {
+        let tick = zero + c.tick as i64;
+        if tick >= end {
+            break;
+        }
+        if head && tick >= start {
+            head = false;
+            out.extend(non_rest(sustain, modulation, bend).map(|value| (clip.start, value)));
+        }
+        match c.value {
+            ControlValue::Cc {
+                number: CC_SUSTAIN,
+                value,
+            } => sustain = value,
+            ControlValue::Cc {
+                number: CC_MODULATION,
+                value,
+            } => modulation = value,
+            ControlValue::PitchBend(v) => bend = v,
+            ControlValue::Cc { .. } => {}
+        }
+        if !head {
+            out.push((tick as u64, c.value));
+        }
+    }
+    if head {
+        out.extend(non_rest(sustain, modulation, bend).map(|value| (clip.start, value)));
+    }
+    let resets = [
+        (sustain != 0).then_some(ControlValue::Cc {
+            number: CC_SUSTAIN,
+            value: 0,
+        }),
+        (bend != 0).then_some(ControlValue::PitchBend(0)),
+        (modulation != 0).then_some(ControlValue::Cc {
+            number: CC_MODULATION,
+            value: 0,
+        }),
+    ];
+    out.extend(resets.into_iter().flatten().map(|value| (clip.end, value)));
     out
 }
 

@@ -224,7 +224,7 @@ fn add_vocal_recordings_cut(
                 shape,
             },
             active,
-            comp: comp_joined(&hit, range.start()),
+            comp: comp_joined(&hit, (range.start(), range.end()), active),
             level: super::level::level_joined(&hit, range.start()),
         });
         let at = clips.partition_point(|c| c.start < clip.start);

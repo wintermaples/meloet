@@ -3750,9 +3750,23 @@ impl Worker {
                             }
                         }
                     }
-                    Effect::RemoveRecovery => {
+                    Effect::SetRecoveryAside => {
                         if let Some(writer) = &self.recovery {
-                            writer.remove();
+                            writer.set_aside();
+                        }
+                    }
+                    Effect::SwapRecovery => {
+                        if let Some(writer) = &self.recovery {
+                            writer.swap();
+                        }
+                    }
+                    Effect::RemoveRecovery | Effect::RemoveKeptRecovery => {
+                        if let Some(writer) = &self.recovery {
+                            if matches!(effect, Effect::RemoveRecovery) {
+                                writer.remove();
+                            } else {
+                                writer.remove_kept();
+                            }
                         }
                         // The song brought back was let go of, the kept recording with it.
                         if !matches!(self.input.kept_note, input::KeptNote::None) {
@@ -4499,7 +4513,8 @@ pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
     }
 }
 
-/// Reads the recovery file in `dir`, and the song's file it names.
+/// Reads the recovery file in `dir` and the kept one beside it, and the song's file each
+/// names.
 pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Option<RecoveryStart> {
     let read_saved = |path: &Path| {
         meloet_songfile::read(path)
@@ -4507,12 +4522,37 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
             .ok()
             .map(Box::new)
     };
-    let found = recovery::find(dir);
+    let mut found = recovery::find(dir);
+    let mut kept = recovery::find_kept(dir);
+    // With no recovery file, a kept file that does not read is told of as one.
+    if found.is_none() && matches!(kept, Some(recovery::Found::Unreadable { .. })) {
+        found = kept.take();
+    }
     // A recording of the input that was going on when meloet ended (docs/architecture.md
     // 22-7). With a recovery file that does not read, the note waits for the next start.
     let note = match found {
         Some(recovery::Found::Unreadable { .. }) => None,
         _ => crate::vocalrec::read_note(dir),
+    };
+    // Only the kept file was left: it is the recovery file from here on. (With a note, the
+    // recording was made over the song as saved, and the kept file stays beside that.)
+    if found.is_none() && note.is_none() && kept.is_some() {
+        if let Err(e) = recovery::bring_kept(dir) {
+            eprintln!("meloet: cannot rename the kept recovery file: {e}");
+        }
+        found = kept.take();
+    }
+    let kept = match kept {
+        Some(recovery::Found::Read(r)) => Some(Box::new(RecoveryStart::Read {
+            saved: r.path.as_deref().and_then(read_saved),
+            song: Box::new(r.song),
+            path: r.path,
+            cause: crate::state::cause_view(r.cause),
+            written_ms: r.written_ms,
+            vocals: None,
+            kept: None,
+        })),
+        _ => None,
     };
     let found = match (found, &note) {
         (Some(found), _) => found,
@@ -4549,6 +4589,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
                 cause: crate::state::cause_view(r.cause),
                 written_ms: r.written_ms,
                 vocals,
+                kept,
             }
         }
         recovery::Found::Unreadable { kept, unread } => {

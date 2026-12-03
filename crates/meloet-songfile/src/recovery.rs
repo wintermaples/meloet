@@ -9,6 +9,9 @@
 //!
 //! `path` is the song's file, `null` for a song never saved. The song comes last, so that the
 //! head still reads when the song does not (a newer meloet, a broken rule).
+//!
+//! Beside it there can be the kept file ([`KEPT_NAME`]): the recovery file as it was when its
+//! changes were dropped with "戻さない" (docs/architecture.md 15).
 
 use std::fs;
 use std::io;
@@ -27,6 +30,12 @@ pub(crate) const VERSION: u32 = 3;
 /// The oldest shape this meloet reads. 2: the song inside is a song file of version 6.
 pub(crate) const OLDEST_VERSION: u32 = 2;
 pub const FILE_NAME: &str = "recovery.json";
+/// The recovery file as it was at "戻さない": the changes dropped then, in the same shape. New
+/// changes are never written into it; it goes when the song is saved or let go, with "消す",
+/// or when the next "戻さない" puts another in its place.
+pub const KEPT_NAME: &str = "recovery-kept.json";
+/// The kept file while it and the recovery file change places ([`swap`]).
+const BETWEEN_NAME: &str = ".recovery-kept.json.between";
 
 /// `$MELOET_STATE_DIR`, else meloet's state folder ([`meloet_os::dirs::state_dir`]).
 pub fn dir() -> Option<PathBuf> {
@@ -144,7 +153,18 @@ pub enum Found {
 /// Reads the recovery file in `dir`, if there is one. A file that does not read is kept under
 /// a name with the time in it.
 pub fn find(dir: &Path) -> Option<Found> {
-    let file = dir.join(FILE_NAME);
+    settle(dir);
+    find_named(dir, FILE_NAME)
+}
+
+/// Reads the kept file in `dir` ([`KEPT_NAME`]) as [`find`] reads the recovery file.
+pub fn find_kept(dir: &Path) -> Option<Found> {
+    settle(dir);
+    find_named(dir, KEPT_NAME)
+}
+
+fn find_named(dir: &Path, name: &str) -> Option<Found> {
+    let file = dir.join(name);
     let bytes = match fs::read(&file) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
@@ -221,10 +241,92 @@ pub fn write(dir: &Path, bytes: &[u8]) -> io::Result<()> {
     meloet_os::fs::write_whole_via(&dir.join(FILE_NAME), &fresh, bytes)
 }
 
+/// Removes the recovery file and the kept one. The kept one goes first: stopped in between,
+/// what is left is the newer of the two.
 pub fn remove(dir: &Path) -> io::Result<()> {
-    match fs::remove_file(dir.join(FILE_NAME)) {
+    let kept = remove_named(dir, KEPT_NAME);
+    let between = remove_named(dir, BETWEEN_NAME);
+    let file = remove_named(dir, FILE_NAME);
+    let _ = sync_dir(dir);
+    kept.and(between).and(file)
+}
+
+/// Removes the kept file only.
+pub fn remove_kept(dir: &Path) -> io::Result<()> {
+    remove_named(dir, KEPT_NAME)?;
+    sync_dir(dir).or(Ok(()))
+}
+
+fn remove_named(dir: &Path, name: &str) -> io::Result<()> {
+    match fs::remove_file(dir.join(name)) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => sync_dir(dir).or(Ok(())),
+        _ => Ok(()),
+    }
+}
+
+/// Renames `from` to `to`, over whatever is there. Returns whether `from` was there.
+fn rename_if_there(from: &Path, to: &Path) -> io::Result<bool> {
+    match fs::rename(from, to) {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    }
+}
+
+/// The recovery file becomes the kept file, in place of an older kept one. Without a
+/// recovery file nothing changes: a kept one there stays.
+pub fn set_aside(dir: &Path) -> io::Result<()> {
+    if rename_if_there(&dir.join(FILE_NAME), &dir.join(KEPT_NAME))? {
+        sync_dir(dir)?;
+    }
+    Ok(())
+}
+
+/// The kept file becomes the recovery file. Only for a folder with no recovery file.
+pub fn bring_kept(dir: &Path) -> io::Result<()> {
+    if rename_if_there(&dir.join(KEPT_NAME), &dir.join(FILE_NAME))? {
+        sync_dir(dir)?;
+    }
+    Ok(())
+}
+
+/// The recovery file and the kept file change places; with only one of them there, it takes
+/// the other's name. Every step is one rename, so wherever this stops both files are whole
+/// under some name, and [`settle`] gives them their names at the next start.
+pub fn swap(dir: &Path) -> io::Result<()> {
+    settle(dir);
+    let (file, kept, between) = (
+        dir.join(FILE_NAME),
+        dir.join(KEPT_NAME),
+        dir.join(BETWEEN_NAME),
+    );
+    if rename_if_there(&kept, &between)? {
+        rename_if_there(&file, &kept)?;
+        fs::rename(&between, &file)?;
+    } else {
+        rename_if_there(&file, &kept)?;
+    }
+    sync_dir(dir)
+}
+
+/// Ends a [`swap`] that stopped half way. The kept file on its way goes on to be the
+/// recovery file when that name is free (the recovery file is the kept one already), else
+/// back to its own name. With both names taken it is left alone.
+fn settle(dir: &Path) {
+    let between = dir.join(BETWEEN_NAME);
+    if !between.exists() {
+        return;
+    }
+    let (file, kept) = (dir.join(FILE_NAME), dir.join(KEPT_NAME));
+    let to = if !file.exists() {
+        file
+    } else if !kept.exists() {
+        kept
+    } else {
+        return;
+    };
+    if let Err(e) = fs::rename(&between, &to).and_then(|()| sync_dir(dir)) {
+        eprintln!("meloet: cannot rename {}: {e}", between.display());
     }
 }
 
@@ -239,10 +341,14 @@ enum Job {
         written: Vec<Sender<()>>,
     },
     Remove,
+    SetAside,
+    Swap,
+    RemoveKept,
 }
 
-/// The thread that writes and removes the recovery file, in the order asked, so that the core
-/// thread never waits for the disk. Of jobs that pile up, only the last is done.
+/// The thread that writes and removes the recovery file and the kept one, in the order asked,
+/// so that the core thread never waits for the disk. Of writes that pile up with nothing
+/// else between them, only the last is done.
 pub struct Writer {
     tx: Option<Sender<Job>>,
     thread: Option<JoinHandle<()>>,
@@ -261,9 +367,9 @@ impl Writer {
         }
     }
 
-    /// `done` is told once this song, or a later job, is done. `written` is told once this
-    /// song, or a later one, is in the file; it is let go of when the job that came last
-    /// failed or was a remove.
+    /// `done` is told once this song, or a later one written in its place, is done. `written`
+    /// is told once this song, or a later one written in its place, is in the file; it is let
+    /// go of when that write failed.
     pub fn write(
         &self,
         song: Box<Song>,
@@ -283,9 +389,29 @@ impl Writer {
         }
     }
 
+    /// Removes the recovery file and the kept one ([`remove`]).
     pub fn remove(&self) {
+        self.send(Job::Remove);
+    }
+
+    /// [`set_aside`].
+    pub fn set_aside(&self) {
+        self.send(Job::SetAside);
+    }
+
+    /// [`swap`].
+    pub fn swap(&self) {
+        self.send(Job::Swap);
+    }
+
+    /// [`remove_kept`].
+    pub fn remove_kept(&self) {
+        self.send(Job::RemoveKept);
+    }
+
+    fn send(&self, job: Job) {
         if let Some(tx) = &self.tx {
-            let _ = tx.send(Job::Remove);
+            let _ = tx.send(job);
         }
     }
 }
@@ -301,49 +427,56 @@ impl Drop for Writer {
 }
 
 fn writer_loop(dir: &Path, rx: &Receiver<Job>) {
-    while let Ok(first) = rx.recv() {
-        let mut last = first;
-        let mut done = Vec::new();
-        let mut written = Vec::new();
-        while let Ok(next) = rx.try_recv() {
-            if let Job::Write {
-                done: d,
-                written: w,
-                ..
-            } = std::mem::replace(&mut last, next)
-            {
-                done.extend(d);
-                written.extend(w);
-            }
-        }
-        match last {
+    // A job taken from the channel while looking for a later write.
+    let mut ahead = None;
+    while let Some(job) = ahead.take().or_else(|| rx.recv().ok()) {
+        let failed = match job {
             Job::Write {
-                song,
-                path,
-                cause,
-                done: d,
-                written: w,
+                mut song,
+                mut path,
+                mut cause,
+                mut done,
+                mut written,
             } => {
-                done.extend(d);
-                written.extend(w);
-                let bytes = encode(&song, path.as_deref(), cause, now_ms());
-                match write(dir, &bytes) {
-                    Ok(()) => {
-                        for w in written {
-                            let _ = w.send(());
+                loop {
+                    match rx.try_recv() {
+                        Ok(Job::Write {
+                            song: s,
+                            path: p,
+                            cause: c,
+                            done: d,
+                            written: w,
+                        }) => {
+                            (song, path, cause) = (s, p, c);
+                            done.extend(d);
+                            written.extend(w);
                         }
+                        Ok(other) => {
+                            ahead = Some(other);
+                            break;
+                        }
+                        Err(_) => break,
                     }
-                    Err(e) => eprintln!("meloet: the recovery file was not written: {e}"),
                 }
-            }
-            Job::Remove => {
-                if let Err(e) = remove(dir) {
-                    eprintln!("meloet: the recovery file was not removed: {e}");
+                let bytes = encode(&song, path.as_deref(), cause, now_ms());
+                let result = write(dir, &bytes);
+                if result.is_ok() {
+                    for w in written {
+                        let _ = w.send(());
+                    }
                 }
+                for d in done {
+                    let _ = d.send(());
+                }
+                result.err().map(|e| ("written", e))
             }
-        }
-        for d in done {
-            let _ = d.send(());
+            Job::Remove => remove(dir).err().map(|e| ("removed", e)),
+            Job::SetAside => set_aside(dir).err().map(|e| ("set aside", e)),
+            Job::Swap => swap(dir).err().map(|e| ("set aside", e)),
+            Job::RemoveKept => remove_kept(dir).err().map(|e| ("removed", e)),
+        };
+        if let Some((what, e)) = failed {
+            eprintln!("meloet: the recovery file was not {what}: {e}");
         }
     }
 }

@@ -678,7 +678,15 @@ pub enum Effect {
         cause: RecoveryCause,
         ending: bool,
     },
+    /// Remove the recovery file and the kept one.
     RemoveRecovery,
+    /// The recovery file becomes the kept file ("戻さない"): what it holds stays as it is,
+    /// and the next write makes a new recovery file beside it.
+    SetRecoveryAside,
+    /// The recovery file and the kept file change places.
+    SwapRecovery,
+    /// Remove the kept file only ("消す").
+    RemoveKeptRecovery,
     /// The PC is ending and there is nothing to write.
     EndingReady,
     /// Show the file in the PC's file manager.

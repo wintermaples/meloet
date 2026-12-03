@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, ExportCheck } from "../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../src/bridge/fake";
+import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
 import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { checkLines, type CheckLine } from "../src/components/export/exportText";
 import { exportShown } from "../src/state/exportShown.svelte";

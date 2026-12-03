@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, ReplayView } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
-import { fakeReplay, n2Take, N2_CLIP, N2_START } from "../src/bridge/fakeN2";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
+import { fakeReplay, n2Take, N2_CLIP, N2_START } from "../scenes/fakeN2";
 import { ReplayGoingBook } from "../src/bridge/replayGoing";
 import { decodeTake } from "../src/bridge/take";
 import * as G from "../src/components/pianoroll/geom";

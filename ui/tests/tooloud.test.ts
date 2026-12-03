@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { createFakeTransport, fakeScene, reduceMixer, type FakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, reduceMixer, type FakeState } from "../scenes/fake";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";

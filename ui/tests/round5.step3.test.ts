@@ -2,8 +2,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, PluginSlotRef, StatusMessage } from "../src/bridge";
-import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../src/bridge/fake";
-import { FAKE_TABLES, FakeParamTables, fakeParamTable } from "../src/bridge/fakeParams";
+import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../scenes/fake";
+import { FAKE_TABLES, FakeParamTables, fakeParamTable } from "../scenes/fakeParams";
 import { ParamTableBook } from "../src/bridge/paramTable";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { stepDb } from "../src/components/mixer/control.svelte";

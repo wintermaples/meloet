@@ -4,8 +4,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { SECTION_ORDER_MAX, type AppState, type Command, type HeardPieceView, type SectionBoxView, type Telemetry } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
-import { fakeHeardPieces } from "../src/bridge/fakeR14K1";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
+import { fakeHeardPieces } from "../scenes/fakeR14K1";
 import Arrange from "../src/components/Arrange.svelte";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";

@@ -1,6 +1,6 @@
 // Protocol 13: tracks are pointed to by id. Record arm is always the selected track. Instrument kinds and the shelf state.
 import { describe, expect, it } from "vitest";
-import { createFakeTransport, fakeScene, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import { INSTRUMENT_GROUPS, type AppState, type Command, type ServerMessage } from "../src/bridge/types";
 import { fill, t, type TextKey } from "../src/text";
 import { texts } from "../src/text/ja";

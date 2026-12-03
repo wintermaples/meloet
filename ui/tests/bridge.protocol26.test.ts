@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Command, ExportChange, ExportCheck, ExportRunView, ExportView, StatusMessage } from "../src/bridge";
 import { EXPORT_FORMATS, EXPORT_TAIL_MAX_S, PROTOCOL_VERSION } from "../src/bridge";
-import { fakeExportWave, fakeScene, fakeState, reduceExport, type FakeState } from "../src/bridge/fake";
+import { fakeExportWave, fakeScene, fakeState, reduceExport, type FakeState } from "../scenes/fake";
 import App from "../src/App.svelte";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

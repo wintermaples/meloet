@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, Command, SelectedParams, StatusMessage, StepName, StepWhat, TrackView } from "../src/bridge";
 import { PROTOCOL_VERSION } from "../src/bridge";
-import { SCENES, encodeTelemetry, fakeScene, fakeState } from "../src/bridge/fake";
+import { SCENES, encodeTelemetry, fakeScene, fakeState } from "../scenes/fake";
 import { LATENCY_CLICKS, RECORD_FORMATS, VOCAL_INPUTS } from "../src/bridge/types";
 import { TELEMETRY_HEADER_LEN, TELEMETRY_MIC_LEN, TELEMETRY_VERSION, decodeTelemetry } from "../src/bridge/telemetry";
 import { stepNameText, stepWhatText } from "../src/components/history/stepText";
@@ -140,7 +140,7 @@ describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-Set
 
   it("the names of these scenes each appear only once (they do not overwrite earlier scenes)", () => {
     const here = decodeURIComponent(new URL(import.meta.url).pathname);
-    const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../src/bridge/fake.ts`));
+    const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../scenes/fake.ts`));
     const start = source.indexOf("export const SCENES");
     const end = source.indexOf("\n};", start);
     const inside = [...source.slice(start, end).matchAll(/^ {2}([A-Za-z0-9_]+): (?:\{|[a-zA-Z])/gm)].map((m) => m[1]!);

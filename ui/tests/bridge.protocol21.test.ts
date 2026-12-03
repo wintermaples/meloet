@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AutomationView, Command, HistoryRow, HistoryView, LaneRef, StatusMessage } from "../src/bridge";
 import { PROTOCOL_VERSION, STEP_NAME_KINDS } from "../src/bridge";
-import { createFakeTransport, fakeHistoryRows, fakeScene, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeHistoryRows, fakeScene, fakeState } from "../scenes/fake";
 import { decodeLane } from "../src/bridge/lane";
 import { historyRowText, laneNameText, stepNameText, stepPlaceText, stepWhatText } from "../src/components/history/stepText";
 import { dbToFrac } from "../src/components/mixer/scale";

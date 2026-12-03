@@ -1,6 +1,6 @@
 // Pure functions around the piano roll: how list numbers are written, a summary of the selected notes, the notes playing, the arrange's horizontal zoom and the overview frame.
 import { describe, expect, it } from "vitest";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import * as G from "../src/components/arrangeGeom";
 import { gridText, noteLengthText, notePositionText, pitchClassName, scaleName } from "../src/components/format";

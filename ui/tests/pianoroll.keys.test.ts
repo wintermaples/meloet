@@ -1,7 +1,7 @@
 // Piano roll keys (spec 4): 1, 2, 3, ↑ ↓, Shift ↑ ↓, ← →, Delete, Mod D, Mod A, Mod X / C / V, and cancelDrag first on Esc.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { fakeState } from "../src/bridge/fake";
+import { fakeState } from "../scenes/fake";
 import * as G from "../src/components/pianoroll/geom";
 import { onDragCancel, prView } from "../src/components/pianoroll/view.svelte";
 import { handleKeydown, type KeyDeps } from "../src/keys/attach";

@@ -2,13 +2,13 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INSTRUMENT_GROUPS, type AppState, type Command, type InstrumentKind, type ShelfView } from "../src/bridge";
-import { createFakeTransport, fakeScene, FakeBands, reduceTracks, type FakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, FakeBands, reduceTracks, type FakeState } from "../scenes/fake";
 import Arrange from "../src/components/Arrange.svelte";
 import { cancelDrag } from "../src/components/pianoroll/view.svelte";
 import InputMeter from "../src/components/InputMeter.svelte";
 import RightRail from "../src/components/RightRail.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
-import { emptyLibrary } from "../src/bridge/fakeLibrary";
+import { emptyLibrary } from "../scenes/fakeLibrary";
 import { shelfModel, type ShelfLook } from "../src/components/shelfList";
 import { moveSlot, shelfStepCommand, shelfUi, trackEdit } from "../src/components/tracks.svelte";
 import { handleKeydown, handlePointerdown, type KeyDeps } from "../src/keys/attach";

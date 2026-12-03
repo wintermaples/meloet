@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node ../tools/licenses/inventory.mjs texts dist/licenses",
+    "build:scenes": "vite build --mode scenes && node ../tools/licenses/inventory.mjs texts dist-scenes/licenses",
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run"
   },

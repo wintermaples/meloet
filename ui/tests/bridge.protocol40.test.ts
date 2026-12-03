@@ -2,7 +2,7 @@
 // 「置く」 writes into the shown take from a tick, and a kit without some keys says how many notes it left out.
 import { describe, expect, it } from "vitest";
 import { PATTERN_GROUPS, PROTOCOL_VERSION, type AppState, type Command, type StatusMessage } from "../src/bridge";
-import { fakeState } from "../src/bridge/fake";
+import { fakeState } from "../scenes/fake";
 import { t } from "../src/text";
 
 describe("shape of protocol 40", () => {

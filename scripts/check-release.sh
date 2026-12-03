@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# The build that is handed out carries none of the development hooks (docs/architecture.md 23-11).
+# The build that is handed out carries none of the development hooks (docs/architecture.md 23-11)
+# and none of the fake scenes (scripts/check-no-scenes.sh, docs/architecture.md chapter 7).
 #   scripts/check-release.sh            the page and the release programs without the hooks
-#   scripts/check-release.sh --no-dev   only that (skips the build with the hooks, which shows
-#                                       that the names looked for are the right ones)
-# Builds ui/dist and target/release/{meloet,meloet-plughost,meloet-mcp}. The build with the hooks comes
-# first, so that both are left as they are handed out.
+#   scripts/check-release.sh --no-dev   only that (skips the build with the hooks and the page of the
+#                                       fake scenes, which show that the names looked for are the right ones)
+# Builds ui/dist, ui/dist-scenes and target/release/{meloet,meloet-plughost,meloet-mcp}. The build with
+# the hooks comes first, so that both are left as they are handed out.
 set -euo pipefail
 
 dev=1
@@ -79,12 +80,18 @@ if [ "$dev" = 1 ]; then
   cat "$work"/embedded/assets/*.js >"$work/embedded.txt"
   has_all "the page inside meloet built with dev-hooks" "$work/embedded.txt" "${page_must[@]}"
   ls -l "$target/release/meloet" "$target/release/meloet-plughost"
+  # The page of the fake scenes holds them: the guard must find them there.
+  (cd ui && env -u MELOET_DEV_HOOKS npm run build:scenes) >"$work/scenes.log" 2>&1 || { cat "$work/scenes.log" >&2; exit 1; }
+  found=0
+  scripts/check-no-scenes.sh ui/dist-scenes >"$work/scenes.txt" 2>&1 || found=$?
+  [ "$found" = 1 ] || { cat "$work/scenes.txt" >&2; fail "scripts/check-no-scenes.sh finds no fake scene in ui/dist-scenes: the names looked for are out of date"; }
 fi
 
 echo "== as handed out (no name may be there)"
 build_page 0
 if ls ui/dist/assets | grep -q '^start-'; then fail "ui/dist has the chunk of ui/src/dev (start-*.js)"; fi
 if grep -rnoE "$page_names" ui/dist; then fail "ui/dist has the names above"; fi
+scripts/check-no-scenes.sh ui/dist || fail "ui/dist holds the fake scenes"
 build_programs 0
 for program in meloet meloet-plughost meloet-mcp; do
   if strings -n 6 "$target/release/$program" | grep -E "$rust_names" | sort | uniq -c; then
@@ -94,6 +101,7 @@ done
 embedded_page
 if ls "$work/embedded/assets" | grep -q '^start-'; then fail "the page inside meloet has the chunk of ui/src/dev"; fi
 if grep -rnoE "$page_names" "$work/embedded"; then fail "the page inside meloet has the names above"; fi
+scripts/check-no-scenes.sh "$work/embedded" || fail "the page inside meloet holds the fake scenes"
 ls -l "$target/release/meloet" "$target/release/meloet-plughost" "$target/release/meloet-mcp"
 
 if [ "$failed" = 1 ]; then exit 1; fi

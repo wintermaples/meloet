@@ -17,10 +17,12 @@ The guide for each OS covers the setup, running meloet, the browser-only screen,
 ```bash
 scripts/check-all.sh             # formatting, clippy, Rust tests, type checks, UI tests, licenses
 scripts/check-all.sh --devices   # also the tests that need a keyboard, PipeWire and an output
-scripts/check-all.sh --release   # also scripts/check-release.sh: no development hooks in the shipped build (slow)
+scripts/check-all.sh --release   # also scripts/check-release.sh: no development hooks and no fake scenes in the shipped build (slow)
 ```
 
 `scripts/check-all.sh` also checks the layers of `meloet-core` (`docs/architecture.md` chapter 1): `python3 -I tools/arch/core_graph.py --check` fails when a module uses one of a layer above it or a new cycle of modules appears. The layers and the cycle that remains are in `tools/arch/core_layers.toml`; `python3 -I tools/arch/core_graph.py edges A B` shows the lines that make module `A` use module `B`. The same for the screen code: `node tools/arch/ui_graph.mjs --check` fails when a file of `ui/src` imports one of a layer above it (`docs/architecture.md` chapter 7), when an import listed in `tools/arch/ui_layers.json` as one that still breaks the layers no longer does (take its line out), on a rune in a `.ts` file without `.svelte.` in its name, and on a `vi.mock` path that names no file; `node tools/arch/ui_graph.mjs edges A B` shows the imports that make group `A` import group `B`.
+
+The fake scenes (`ui/scenes/`: a transport with no Rust behind it, and the named scenes the screen is looked at with in a browser and tested with) are a page of their own, `ui/scenes.html`, built by `npm run build:scenes` into `ui/dist-scenes`. The product page (`npm run build`, `ui/dist`) never holds them: `scripts/check-all.sh` runs `scripts/check-no-scenes.sh ui/dist` after building it.
 
 Every crate but `meloet-app` must also build for Windows (OS-specific code lives in `linux/` and `windows/` folders, `docs/architecture.md` chapter 1). CI checks it on Windows:
 

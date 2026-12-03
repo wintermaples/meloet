@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SamplerView, ShelfView } from "../src/bridge";
-import { createFakeTransport, fakeScene, type FakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
 import { FIRST_SLICE_KEY, MAX_ENVELOPE_MS } from "../src/bridge/types";
 import { drumKeysOf, drumName, keysDrums, trackDrums } from "../src/components/pianoroll/drums";
 import { keysOf, keysRows, loopOf, pieceText, samplerFraction, samplerValue, withField } from "../src/components/params/samplerRows";

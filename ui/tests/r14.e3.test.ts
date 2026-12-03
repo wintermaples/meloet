@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, Command, WarpMarkerView } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
-import { fakeOnsets, fakeWarpCommand } from "../src/bridge/fakeWarp";
+import { fakeScene } from "../scenes/fake";
+import { fakeOnsets, fakeWarpCommand } from "../scenes/fakeWarp";
 import { clipBox, type LaneDims, type View } from "../src/components/arrangeGeom";
 import { audioDrag } from "../src/components/arrange/audioDrag.svelte";
 import { waveArea } from "../src/components/arrange/audioClipGeom";

@@ -4,7 +4,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AudioClipView, StretchChange, TrackView } from "../src/bridge";
 import { TUNE_STRENGTH_MAX } from "../src/bridge";
-import { fakeScene, reduceAudio, type FakeState } from "../src/bridge/fake";
+import { fakeScene, reduceAudio, type FakeState } from "../scenes/fake";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
 import { hideTip, TIP_DELAY_MS, tipView } from "../src/lib/tip.svelte";

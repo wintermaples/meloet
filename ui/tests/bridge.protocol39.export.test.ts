@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Command, ExportReplace } from "../src/bridge";
 import { PROTOCOL_VERSION } from "../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../src/bridge/fake";
+import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
 import { replaceText } from "../src/components/export/exportText";
 import { t, useLanguage } from "../src/text";
 

@@ -5,7 +5,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, TakeNotes, TrackView } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import { chordPick } from "../src/components/pianoroll/chordPick.svelte";
 import { SINGLE } from "../src/components/pianoroll/chords";

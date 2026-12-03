@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails when a built page holds the fake scenes (the fake transport of the screen and its scenes).
 #   scripts/check-no-scenes.sh ui/dist
-# Today it fails on ui/dist (bridge/index.ts still imports bridge/fake.ts); it goes into check-all.sh when the fakes leave the bundle.
+# Exits 1 when it finds them, 2 when it cannot look. scripts/check-all.sh runs it on ui/dist, scripts/check-release.sh
+# also on the page inside meloet, and on ui/dist-scenes (the page of the fake scenes), where it must find them.
 #
 # The markers are names of fake scenes: strings minifying keeps (object keys) and nothing but the fakes holds. So that
 # the search does not go stale, each marker must still be in the fakes' source.
@@ -16,12 +17,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 markers=(settingsAdvFixedEnd r14M1Mixer mixerMuteSetsFull)
 
-sources=()
-for d in "$root/ui/scenes" "$root/ui/src/bridge"; do
-  [ -d "$d" ] && sources+=("$d")
-done
 for m in "${markers[@]}"; do
-  if ! grep -rqF -- "$m" "${sources[@]}"; then
+  if ! grep -rqF -- "$m" "$root/ui/scenes"; then
     echo "check-no-scenes: the marker $m is in no fake any more: choose another scene name" >&2
     exit 2
   fi

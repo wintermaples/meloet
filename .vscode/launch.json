@@ -55,11 +55,11 @@
       "sourceLanguages": ["rust"]
     },
     {
-      // No Tauri: the fake state (the scenes of ui/src/bridge/fake.ts) in a browser.
+      // No Tauri: the page of the fake scenes (ui/scenes.html, the scenes of ui/scenes/fake.ts) in a browser.
       "name": "UI only (browser, fake scenes)",
       "type": "chrome",
       "request": "launch",
-      "url": "http://localhost:1420/?scene=${input:scene}&scale=${input:scale}",
+      "url": "http://localhost:1420/scenes.html?scene=${input:scene}&scale=${input:scale}",
       "webRoot": "${workspaceFolder}/ui",
       "preLaunchTask": "UI: vite (dev server)"
     },

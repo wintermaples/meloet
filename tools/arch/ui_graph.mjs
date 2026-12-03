@@ -213,7 +213,9 @@ class Graph {
     if (b === "tests") return "only the tests import the tests";
     if (a in outsideGroups(outside, this.tests)) {
       const may = outsideGroups(outside, this.tests)[a];
-      return may === "any" || may.includes(b.split("/")[0]) ? null : `${a} may import only ${may.join(", ")}`;
+      const start = outsideStarts(outside, this.tests)[a];
+      if (start && imp.to === `${this.src}/${start}` && imp.dynamic) return null;
+      return may === "any" || may.includes(b.split("/")[0]) ? null : `${a} may import only ${may.join(", ")}${start ? `, and start ${start} by import()` : ""}`;
     }
     if (b in outsideGroups(outside, this.tests)) return `nothing in ${this.src} imports ${b}`;
     if (freeNames.includes(a)) return null;
@@ -246,7 +248,8 @@ class Graph {
   }
 
   edgeKey(imp) {
-    return `${imp.from.slice(this.src.length + 1)} -> ${imp.to.startsWith(this.src + "/") ? imp.to.slice(this.src.length + 1) : "../" + imp.to.split("/").slice(1).join("/")}`;
+    const name = (f) => (f.startsWith(this.src + "/") ? f.slice(this.src.length + 1) : "../" + f.split("/").slice(1).join("/"));
+    return `${name(imp.from)} -> ${name(imp.to)}`;
   }
 
   // Unique file edges (several imports of the same file count once).
@@ -269,6 +272,15 @@ function outsideGroups(outside, tests) {
   const out = {};
   for (const [path, rule] of Object.entries(outside)) {
     out[path === tests ? "tests" : path.split("/").pop()] = rule.may;
+  }
+  return out;
+}
+
+// The page entry an outside group may start (`start`, a path under src), by import() only.
+function outsideStarts(outside, tests) {
+  const out = {};
+  for (const [path, rule] of Object.entries(outside)) {
+    if (rule.start) out[path === tests ? "tests" : path.split("/").pop()] = rule.start;
   }
   return out;
 }
@@ -507,7 +519,7 @@ function selfTest() {
       { name: "features", paths: ["features"], each: true, face: "index.ts" },
       { name: "shell", paths: ["shell"] },
     ],
-    outside: { "ui/tests": { may: "any" } },
+    outside: { "ui/scenes": { may: ["design"], start: "shell/main.ts" }, "ui/tests": { may: "any" } },
     legacy: { "old/": "features/old" },
     allow: [{ edge: "features/old -> shell", why: "the self-test's old import", imports: ["old/a.ts -> shell/App.svelte"] }],
   };
@@ -517,6 +529,8 @@ function selfTest() {
   put("ui/src/features/x/index.ts", 'export { s } from "../../state/app.svelte";\n');
   put("ui/src/shell/App.svelte", '<script lang="ts">\n  import { s } from "../features/x";\n</script>\n<p>{s.gap}</p>\n');
   put("ui/src/old/a.ts", 'export const app = () => import("../shell/App.svelte");\n');
+  put("ui/src/shell/main.ts", 'export const page = () => import("./App.svelte");\n');
+  put("ui/scenes/main.ts", 'import { gap } from "../src/design/tokens";\nexport const start = () => import("../src/shell/main");\nexport const g = gap;\n');
   put("ui/tests/a.test.ts", 'import { vi } from "vitest";\nvi.mock("../src/state/app.svelte", () => ({ s: {} }));\n');
 
   const run = () => {
@@ -541,6 +555,8 @@ function selfTest() {
     ["a rune in a plain .ts fails", () => put("ui/src/state/plain.ts", "export const n = $derived(1);\n"), 1, "ui/src/state/plain.ts:1: $derived in a file whose name has no \".svelte.\""],
     ["a vi.mock path that names no file fails", () => put("ui/tests/b.test.ts", 'import { vi } from "vitest";\nvi.mock("../src/state/gone.svelte");\n'), 1, 'vi.mock("../src/state/gone.svelte") names no file'],
     ["a feature that reaches past another's face fails", () => put("ui/src/features/y/b.ts", 'import { s } from "../x/index";\nexport const u = s;\n'), 1, "features/y -> features/x is not a listed edge between features"],
+    ["an outside page that imports its start statically fails", () => put("ui/scenes/main.ts", 'import "../src/shell/main";\n'), 1, "scenes may import only design, and start shell/main.ts by import()"],
+    ["something in src that imports an outside group fails", () => put("ui/src/state/door.ts", 'export { start } from "../../scenes/main";\n'), 1, "nothing in ui/src imports scenes"],
   ];
   let failed = 0;
   for (const [name, change, code, want] of cases) {

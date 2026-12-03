@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import RecoveryHint from "../src/components/RecoveryHint.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { dayAndTime, termParts } from "../src/components/format";

@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AudioJob, AudioWorkView } from "../src/bridge";
-import { fakeScene, type FakeState } from "../src/bridge/fake";
+import { fakeScene, type FakeState } from "../scenes/fake";
 import AudioClipNotes from "../src/components/arrange/AudioClipNotes.svelte";
 import type { LaneDims, View } from "../src/components/arrangeGeom";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";

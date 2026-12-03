@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, MicMeter } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
-import { reduceTuner } from "../src/bridge/fakeV9";
+import { fakeScene } from "../scenes/fake";
+import { reduceTuner } from "../scenes/fakeV9";
 import InputMeter from "../src/components/InputMeter.svelte";
 import MicTuner from "../src/components/MicTuner.svelte";
 import { signedCents, tunerFill, tunerStamp, tunerText, tunerWidest } from "../src/components/tuner";

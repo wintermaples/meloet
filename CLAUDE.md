@@ -96,7 +96,8 @@ crates/
   meloet-ai        the AI link: the socket (port.rs, linux/port.rs) and the MCP tools (tools.rs, tools/*.rs; batch.rs, plugstate.rs, presets.rs, surge.rs …), the writes that are rules (rules.rs, rules/*.rs: notes, clips, timeline, automation), tracks by number or id (trackref.rs), the private temporary folder (scratch.rs), a file heard as the link hears a rendering (heard.rs). Tools listed in docs/development/ai-tools.md
   meloet-mcp       the bridge an AI app starts (/usr/bin/meloet-mcp): copies stdio to meloet's socket, answers by itself while meloet is not there (linux/ and windows/ of its own)
 ui/
-  src/bridge/      the only place that knows Tauri
+  scenes/          the fake transport and the fake scenes: a page of their own (scenes.html, `npm run build:scenes` into dist-scenes/), never in the product page (scripts/check-no-scenes.sh)
+  src/bridge/      the only place that knows Tauri (a page outside meloet puts its transport in with installTransport)
   src/design/      numbers (by their names in the spec)
   src/text/        wording (ja.ts the source, en.ts the English that follows it, index.ts what the screen reads)
   src/gl/          the WebGL helper (regions, reuse, budget)
@@ -128,15 +129,16 @@ vendor/livi/       livi 0.9.0 with one function added (instantiate_with_features
 source ~/.cargo/env; export PATH=$HOME/.local/node/bin:$PATH
 scripts/check-all.sh             # fmt, clippy, Rust tests, type check, screen tests, license watcher
 scripts/check-all.sh --devices   # plus tests that need a keyboard or PipeWire
-scripts/check-all.sh --release   # plus: no development hooks left in the shipped form (scripts/check-release.sh. Heavy)
+scripts/check-all.sh --release   # plus: no development hooks and no fake scenes left in the shipped form (scripts/check-release.sh. Heavy)
 tools/measure/build-dev.sh [--keep-ui]  # before measuring: build release with the development hooks (feature dev-hooks + MELOET_DEV_HOOKS=1). With only `cargo build --release -p meloet-app`, MELOET_* does not work
 cargo test --features dev-hooks  # Rust tests (check-all uses this form. They pass without the feature too, but the devhooks tests do not run)
 MELOET_DOCKER_SG=1 scripts/build-deb.sh  # build the deb we ship in an Ubuntu 24.04 container (target/deb/. Needs the docker group)
 MELOET_APT_KEY_ID=<key id> scripts/make-apt-repo.sh <deb> <output dir>  # make or add to the apt repository (docs/development/apt-repo.md; publishing is the owner's)
 scripts/bump-version.sh X.Y.Z    # raise the app version everywhere and check nothing still says the old one (the skill .claude/skills/bump-version has the whole release steps)
 python3 -I tools/design/render_mocks.py target/mock-png   # mocks to PNG
-python3 -I tools/design/shoot_ui.py <output> [--jobs=N] [--theme=a,b|all] [--build] <scene>  # fake scenes side by side with mocks (N at a time, default 8; builds ui/ only when it changed)
+python3 -I tools/design/shoot_ui.py <output> [--jobs=N] [--theme=a,b|all] [--build] [--keep-going] <scene>  # fake scenes side by side with mocks (N at a time, default 8; builds ui/dist-scenes only when ui/ changed; --keep-going lists the failed shots at the end)
 python3 -I tools/design/shoot_ui.py <output> --dom [<scene> ...]  # also write each shot's DOM (normalized) next to it, for moves that must not change the page
+(cd ui && npm run build:scenes)  # the page of the fake scenes into ui/dist-scenes; in a browser: /scenes.html?scene=<name>&scale=100 of the dev server (npm run dev)
 python3 -I tools/design/shots_diff.py <before> <after> [--png]    # the shots whose DOM (and pixels) differ between two --dom outputs
 node tools/arch/ui_graph.mjs [--check | edges A B | users A | allowed]  # the layers of the screen code (ui_layers.json)
 python3 -I tools/design/shoot_app.py <state>                # take pictures of the real app (target/shots/app/)

@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import LowerBand from "../src/components/LowerBand.svelte";
 import { ccLanes, prPanels, prView } from "../src/components/pianoroll/view.svelte";
 import * as app from "./fake-app.svelte";

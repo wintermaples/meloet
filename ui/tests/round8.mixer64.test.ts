@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LanePoints } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import { refreshPositions } from "../src/components/automation/autoState.svelte";
 import { faderText, fracToDb } from "../src/components/mixer/scale";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";

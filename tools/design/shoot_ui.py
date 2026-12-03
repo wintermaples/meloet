@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Shoot the screen (fake scenes) and put each shot next to its mock board in one PNG.
 
-usage: python3 -I tools/design/shoot_ui.py OUT_DIR [--jobs=N] [--theme=ID[,ID...]|all] [--build] [--dom] [SCENE ...]
+usage: python3 -I tools/design/shoot_ui.py OUT_DIR [--jobs=N] [--theme=ID[,ID...]|all] [--build] [--dom] [--keep-going] [SCENE ...]
 
-Runs `npm run build` in ui/ (only when the build inputs changed since the last build of this tool, or
-with --build; the hash of the inputs is kept in ui/dist/.shoot-stamp), serves ui/dist with `vite preview`,
+Runs `npm run build:scenes` in ui/ (only when the build inputs changed since the last build of this tool, or
+with --build; the hash of the inputs is kept in ui/dist-scenes/.shoot-stamp), serves ui/dist-scenes (the page of the
+fake scenes, scenes.html; the product page in ui/dist holds none) with `vite preview --mode scenes`,
 and shoots each scene with headless google-chrome at 1280x800 and 1920x1080, scale 100 and 125. Next to each shot it puts
 the mock board for that scene (rendered by render_mocks.py), cropped or padded to the same size.
 Out: OUT_DIR/<scene>-<w>x<h>-<scale>.png (side by side) and OUT_DIR/shots/ (the shots alone).
@@ -17,6 +18,8 @@ files of each theme end in -<id>. All themes share one build and one vite previe
 next to them (the mocks are Japanese).
 --dom also writes the page's DOM of each shot to OUT_DIR/shots/<name>.html, made comparable between builds and runs
 (normalize_dom); tools/design/shots_diff.py compares two such folders.
+--keep-going shoots the other scenes when one fails, lists the failures at the end and then exits non-zero
+(without it, the first failure stops the run).
 """
 import concurrent.futures, hashlib, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 
@@ -24,9 +27,10 @@ from PIL import Image, ImageDraw
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ui = os.path.join(root, "ui")
-args = [a for a in sys.argv[1:] if not a.startswith(("--theme=", "--jobs=", "--lang=")) and a not in ("--build", "--dom")]
+args = [a for a in sys.argv[1:] if not a.startswith(("--theme=", "--jobs=", "--lang=")) and a not in ("--build", "--dom", "--keep-going")]
 force_build = "--build" in sys.argv[1:]
 dom = "--dom" in sys.argv[1:]
+keep_going = "--keep-going" in sys.argv[1:]
 lang = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--lang=")), "ja")
 if lang not in ("ja", "en"):
     sys.exit(f"--lang= takes ja or en, not {lang}")
@@ -1652,12 +1656,13 @@ def run(cmd, **kw):
     subprocess.run(cmd, check=True, **kw)
 
 
-# What `npm run build` reads: the screen's sources and config, and what tools/licenses/inventory.mjs reads for
-# dist/licenses/texts.json (the Rust and npm parts, licenses/). The stamp in ui/dist holds their hash.
-BUILD_INPUTS = ["ui/src", "ui/public", "ui/index.html", "ui/package.json", "ui/package-lock.json", "ui/vite.config.ts",
-                "ui/svelte.config.js", "ui/tsconfig.json", "tools/licenses", "licenses", "Cargo.toml", "Cargo.lock",
-                "tools/sounds/build.py", "tools/sounds/sources.json"]
-STAMP = os.path.join(ui, "dist", ".shoot-stamp")
+# What `npm run build:scenes` reads: the screen's sources and config, the fake scenes, and what
+# tools/licenses/inventory.mjs reads for dist-scenes/licenses/texts.json (the Rust and npm parts of the product page,
+# licenses/). The stamp in ui/dist-scenes holds their hash.
+BUILD_INPUTS = ["ui/src", "ui/scenes", "ui/public", "ui/index.html", "ui/scenes.html", "ui/package.json",
+                "ui/package-lock.json", "ui/vite.config.ts", "ui/svelte.config.js", "ui/tsconfig.json", "tools/licenses",
+                "licenses", "Cargo.toml", "Cargo.lock", "tools/sounds/build.py", "tools/sounds/sources.json"]
+STAMP = os.path.join(ui, "dist-scenes", ".shoot-stamp")
 
 
 def build_hash():
@@ -1754,24 +1759,59 @@ def in_lang(selector):
 # the port of vite preview in the page's links, the hashes vite puts in the names of the files it writes,
 # and what moves with time in a playing scene: the play position and time as text, the WebGL canvases'
 # place and size (gl/engine.ts fits each to the slots drawn now), `transform: translate…()` (play lines,
-# scroll thumbs) and the class `lit` (what sounds now). The shots' pixels still show those.
+# scroll thumbs) and the class `lit` inside LIT_WITH_TIME (what sounds now). The shots' pixels still show those.
 DOM_NOISE = [
     (re.compile(r"<!--.*?-->", re.S), ""),
     (re.compile(r"\bsvelte-[a-z0-9]+\b"), "svelte-_"),
     (re.compile(r"http://127\.0\.0\.1:[0-9]+/"), "/"),
     (re.compile(r"(/assets/[^\"'\s()]+)-[A-Za-z0-9_-]{8}\.([a-z0-9]+)\b"), r"\1-_.\2"),
+    # The built files the head names (the entry, the chunks and their CSS) say how the build split the code, not
+    # what the page is: the scenes page and the product page are built apart.
+    (re.compile(r'\s*<script type="module" crossorigin="" src="/assets/[^"]*">\s*</script>'), ""),
+    (re.compile(r'\s*<link rel="(?:modulepreload|stylesheet)"[^>]*href="/assets/[^"]*">'), ""),
     (re.compile(r">-?[0-9]+\. [0-9]+\. [0-9]{4}<"), ">_<"),
     (re.compile(r">-?[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}<"), ">_<"),
     (re.compile(r'<canvas aria-hidden="true"[^>]*>'), '<canvas aria-hidden="true">'),
     (re.compile(r"transform: translate([XY]?)\([^)]*\)"), r"transform: translate\1(_)"),
-    (re.compile(r'class="([^"]*)"'), lambda m: 'class="' + " ".join(c for c in m.group(1).split() if c != "lit") + '"'),
 ]
+# The elements whose insides light up with time: the characters of the lyrics line being sung, the drum names sounding.
+LIT_WITH_TIME = ['data-test="lyrics-line"', 'data-test="pr-drum-names"']
+CLASS_ATTR = re.compile(r'class="([^"]*)"')
+
+
+def element_end(html, start, tag):
+    """Where the element whose start tag begins at `start` ends (after its end tag), counting nested `tag`s."""
+    depth = 0
+    for m in re.compile(rf"<(/?){tag}[\s>]").finditer(html, start):
+        depth += -1 if m.group(1) else 1
+        if depth == 0:
+            close = html.find(">", m.start())
+            return close + 1 if close >= 0 else len(html)
+    return len(html)
+
+
+def without_lit(m):
+    return 'class="' + " ".join(c for c in m.group(1).split() if c != "lit") + '"'
+
+
+def drop_lit_with_time(html):
+    for mark in LIT_WITH_TIME:
+        at = html.find(mark)
+        while at >= 0:
+            start = html.rfind("<", 0, at)
+            tag = re.match(r"<([A-Za-z0-9-]+)", html[start:]).group(1)
+            end = element_end(html, start, tag)
+            inside = CLASS_ATTR.sub(without_lit, html[start:end])
+            html = html[:start] + inside + html[end:]
+            at = html.find(mark, start + len(inside))
+    return html
 
 
 def normalize_dom(html):
     """The DOM as text that two runs of the same page write the same: one tag per line."""
     for pattern, to in DOM_NOISE:
         html = pattern.sub(to, html)
+    html = drop_lit_with_time(html)
     return html.replace("><", ">\n<").strip() + "\n"
 
 
@@ -1791,7 +1831,7 @@ def shoot_one(port, theme, scene, w, h, scale):
             base, selector = CLICKS[scene]
             selectors = json.dumps([in_lang(s) for s in ([selector] if isinstance(selector, str) else list(selector))])
             code, err = call(["node", "--input-type=module", "-e", CLICK_SHOT, str(free_port()),
-                              f"http://127.0.0.1:{port}/?scene={base}&scale={scale}{theme_query}", selectors, shot, str(w), str(h), profile,
+                              f"http://127.0.0.1:{port}/scenes.html?scene={base}&scale={scale}{theme_query}", selectors, shot, str(w), str(h), profile,
                               dom_path], timeout=180, env=env)
             if code != 0:
                 raise RuntimeError(f"{stem}: {err.strip() or code}")
@@ -1802,7 +1842,7 @@ def shoot_one(port, theme, scene, w, h, scale):
             code, err = call(["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
                               "--force-device-scale-factor=1", "--virtual-time-budget=3000", "--password-store=basic",
                               f"--window-size={w},{h}", f"--screenshot={shot}", f"--user-data-dir={profile}",
-                              f"http://127.0.0.1:{port}/?scene={scene}&scale={scale}{theme_query}"],
+                              f"http://127.0.0.1:{port}/scenes.html?scene={scene}&scale={scale}{theme_query}"],
                              timeout=60)
             if code != 0:
                 raise RuntimeError(f"{stem}: google-chrome exited with {code}: {err.strip()[-2000:]}")
@@ -1812,7 +1852,7 @@ def shoot_one(port, theme, scene, w, h, scale):
                 code, err, html = call(["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
                                         "--force-device-scale-factor=1", "--virtual-time-budget=3000", "--password-store=basic",
                                         f"--window-size={w},{h}", "--dump-dom", f"--user-data-dir={profile}",
-                                        f"http://127.0.0.1:{port}/?scene={scene}&scale={scale}{theme_query}"],
+                                        f"http://127.0.0.1:{port}/scenes.html?scene={scene}&scale={scale}{theme_query}"],
                                        timeout=60, out=True)
                 if code != 0:
                     raise RuntimeError(f"{stem}: google-chrome --dump-dom exited with {code}: {err.strip()[-2000:]}")
@@ -1845,11 +1885,11 @@ if os.path.isfile(STAMP):
     with open(STAMP, encoding="utf-8") as f:
         have = f.read().strip()
 if have == want and not force_build:
-    print("ui/dist is up to date: build skipped (--build to build anyway)")
+    print("ui/dist-scenes is up to date: build skipped (--build to build anyway)")
 else:
     if os.path.exists(STAMP):
         os.remove(STAMP)
-    run(["npm", "run", "build"], cwd=ui, env=env, stdout=subprocess.DEVNULL)
+    run(["npm", "run", "build:scenes"], cwd=ui, env=env, stdout=subprocess.DEVNULL)
     with open(STAMP, "w", encoding="utf-8") as f:
         f.write(want + "\n")
 
@@ -1862,13 +1902,14 @@ tasks = [(theme, scene, w, h, scale) for theme in themes for scene in scenes
          for w, h, scale in ONLY.get(scene) or [(w, h, s) for w, h in SIZES for s in SCALES]]
 port = free_port()
 preview = subprocess.Popen(
-    [os.path.join(ui, "node_modules", ".bin", "vite"), "preview", "--port", str(port), "--strictPort", "--host", "127.0.0.1"],
+    [os.path.join(ui, "node_modules", ".bin", "vite"), "preview", "--mode", "scenes", "--port", str(port), "--strictPort",
+     "--host", "127.0.0.1"],
     cwd=ui, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 pool = concurrent.futures.ThreadPoolExecutor(max_workers=max(1, jobs))
 try:
     for _ in range(100):
         try:
-            urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=1)
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/scenes.html", timeout=1)
             break
         except OSError:
             time.sleep(0.1)
@@ -1878,14 +1919,24 @@ try:
     futures = [pool.submit(shoot, port, *t) for t in tasks]
     index = {f: i for i, f in enumerate(futures)}
     sheets = [None] * len(tasks)
+    failures = []
     printed = 0
     for f in concurrent.futures.as_completed(futures):
-        sheets[index[f]] = f.result()
+        try:
+            sheets[index[f]] = f.result()
+        except RuntimeError as e:
+            if not keep_going:
+                raise
+            failures.append(str(e))
+            sheets[index[f]] = ""
         # The paths come out in the order of a serial run.
         while printed < len(sheets) and sheets[printed] is not None:
-            print(sheets[printed], flush=True)
+            if sheets[printed]:
+                print(sheets[printed], flush=True)
             printed += 1
     print(f"{len(tasks)} shots in {time.time() - started:.0f} s (jobs={jobs})")
+    if failures:
+        sys.exit(f"{len(failures)} of {len(tasks)} shots failed:\n" + "\n".join(sorted(failures)))
 except RuntimeError as e:
     sys.exit(str(e))
 finally:

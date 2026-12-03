@@ -16,11 +16,13 @@ function laid(height: number, bottom: LayoutView["lower"][number]["band"][], wid
 describe("the rules of a drag", () => {
   it("the border under the arrange: the arrange keeps 40, the band its smallest", () => {
     const l = laid(800, ["pianoRoll"]);
-    expect(l.lower).toEqual([{ band: "pianoRoll", height: 616 }]);
+    expect(l.lower).toEqual([{ band: "pianoRoll", height: 520 }]);
+    expect(l.arrangeHeight).toBe(136);
     expect(l.lowerSmallest).toEqual([292]);
-    expect(dragRows(l, 0, 50)).toEqual({ arrange: 90, lower: [{ band: "pianoRoll", height: 566 }] });
-    expect(dragRows(l, 0, -50)).toEqual({ arrange: 40, lower: [{ band: "pianoRoll", height: 616 }] });
-    expect(dragRows(l, 0, 1000)).toEqual({ arrange: 40 + 616 - 292, lower: [{ band: "pianoRoll", height: 292 }] });
+    expect(dragRows(l, 0, 50)).toEqual({ arrange: 186, lower: [{ band: "pianoRoll", height: 470 }] });
+    expect(dragRows(l, 0, -50)).toEqual({ arrange: 86, lower: [{ band: "pianoRoll", height: 570 }] });
+    expect(dragRows(l, 0, -1000)).toEqual({ arrange: 40, lower: [{ band: "pianoRoll", height: 616 }] });
+    expect(dragRows(l, 0, 1000)).toEqual({ arrange: 136 + 520 - 292, lower: [{ band: "pianoRoll", height: 292 }] });
   });
 
   it("the border between two bands moves only them; a band lower than its smallest does not get lower", () => {
@@ -29,10 +31,12 @@ describe("the rules of a drag", () => {
     expect(dragRows(l, 1, -30)).toEqual({ arrange: l.arrangeHeight, lower: [{ band: "mixer", height: 630 }, { band: "history", height: 278 }] });
     expect(dragRows(l, 1, 30).lower.map((b) => b.height)).toEqual([660, 248]);
     expect(dragRows(l, 1, -1000).lower.map((b) => b.height)).toEqual([516, 392]);
-    // The mixer alone in a window too low for it: 640 gives it 456, under its 516.
-    const low = laid(640, ["mixer"]);
-    expect(low.lower[0]!.height).toBe(456);
-    expect(dragRows(low, 0, 20)).toEqual({ arrange: 40, lower: [{ band: "mixer", height: 456 }] });
+    // The mixer alone at 720 with the lyrics strip: 512, under its 516.
+    const strip = new FakeBands(720);
+    strip.toggle("mixer");
+    const low = strip.layout({ lyricsLane: false, lyricsStrip: true });
+    expect(low.lower[0]!.height).toBe(512);
+    expect(dragRows(low, 0, 20)).toEqual({ arrange: 40, lower: [{ band: "mixer", height: 512 }] });
   });
 
   it("the right panel: from size.shelf to what leaves the arrange its room", () => {
@@ -41,8 +45,8 @@ describe("the rules of a drag", () => {
     expect(dragWidth(l, -100)).toBe(420);
     expect(dragWidth(l, 100)).toBe(320);
     expect(dragWidth(l, -2000)).toBe(896);
-    // The smallest window: nothing to give.
-    expect(dragWidth(laid(800, [], 1024, "shelf"), -100)).toBe(320);
+    // The smallest window: the arrange keeps 680, so the panel still widens to 576.
+    expect(dragWidth(laid(720, [], 1280, "shelf"), -2000)).toBe(1280 - 704);
   });
 
   it("the release sends every open band as shown, or nothing when nothing moved; the double click, automatic", () => {
@@ -75,8 +79,8 @@ describe("the rules of a drag", () => {
     expect(bands.layout().lower[0]!.height).toBe(400);
     bands.setHeight(800);
     expect(bands.choose("pianoRoll", 600)).toBe(true);
-    bands.setHeight(640);
-    expect(bands.layout().lower[0]!.height).toBe(640 - 144 - 40);
+    bands.setHeight(720);
+    expect(bands.layout().lower[0]!.height).toBe(720 - 144 - 40);
     bands.setHeight(800);
     expect(bands.layout().lower[0]!.height).toBe(600);
     expect(bands.choose("pianoRoll", 9000)).toBe(true);
@@ -175,8 +179,8 @@ describe("dragging on the screen", () => {
 
   it("the border under the arrange: only the screen moves while held, the release keeps it, no context is made", async () => {
     const s = await open("pianoRoll", 100, 1280, 800);
-    expect(s.layout().lower).toEqual([{ band: "pianoRoll", height: 616 }]);
-    expect(px(band("pianoRoll"), "height")).toBe(616);
+    expect(s.layout().lower).toEqual([{ band: "pianoRoll", height: 520 }]);
+    expect(px(band("pianoRoll"), "height")).toBe(520);
     const made = s.contexts();
     const edge = q("[data-test=pane-border-0]");
     pointer(edge, "pointerdown", 600, 200);
@@ -184,15 +188,15 @@ describe("dragging on the screen", () => {
       pointer(edge, "pointermove", 600, y);
       s.frame();
     }
-    expect(px(band("pianoRoll"), "height")).toBe(566);
-    expect(px(arrangeBox(), "height")).toBe(90);
-    expect(s.layout().lower[0]!.height).toBe(616);
+    expect(px(band("pianoRoll"), "height")).toBe(470);
+    expect(px(arrangeBox(), "height")).toBe(186);
+    expect(s.layout().lower[0]!.height).toBe(520);
     expect(q(".edge.held")).not.toBeNull();
     pointer(edge, "pointerup", 600, 250);
     await s.settle();
-    expect(s.layout().lower[0]!.height).toBe(566);
-    expect(s.layout().arrangeHeight).toBe(90);
-    expect(px(band("pianoRoll"), "height")).toBe(566);
+    expect(s.layout().lower[0]!.height).toBe(470);
+    expect(s.layout().arrangeHeight).toBe(186);
+    expect(px(band("pianoRoll"), "height")).toBe(470);
     expect(q(".edge.held")).toBeNull();
     expect(s.contexts()).toBe(made);
     s.unmount();
@@ -204,23 +208,23 @@ describe("dragging on the screen", () => {
     pointer(edge, "pointerdown", 600, 200);
     pointer(edge, "pointermove", 600, 300);
     s.frame();
-    expect(px(band("pianoRoll"), "height")).toBe(516);
+    expect(px(band("pianoRoll"), "height")).toBe(420);
     esc();
     s.frame();
-    expect(px(band("pianoRoll"), "height")).toBe(616);
+    expect(px(band("pianoRoll"), "height")).toBe(520);
     pointer(edge, "pointermove", 600, 320);
     pointer(edge, "pointerup", 600, 320);
     await s.settle();
-    expect(s.layout().lower[0]!.height).toBe(616);
-    expect(px(band("pianoRoll"), "height")).toBe(616);
+    expect(s.layout().lower[0]!.height).toBe(520);
+    expect(px(band("pianoRoll"), "height")).toBe(520);
 
     await s.send({ type: "setBandSizes", sizes: [{ band: "pianoRoll", size: 400 }] });
     await s.settle();
     expect(px(band("pianoRoll"), "height")).toBe(400);
     edge.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     await s.settle();
-    expect(s.layout().lower[0]!.height).toBe(616);
-    expect(px(band("pianoRoll"), "height")).toBe(616);
+    expect(s.layout().lower[0]!.height).toBe(520);
+    expect(px(band("pianoRoll"), "height")).toBe(520);
     s.unmount();
   }, 60_000);
 

@@ -316,8 +316,8 @@ describe("bridge session", () => {
     const rev = await connection.send({ type: "toggleBand", band: "pianoRoll" });
     expect(rev).toBe(2);
     expect(r.states).toHaveLength(2);
-    // 800 − 48 − 24 (slim input meter) − 24 − 24 − 40 (shrunk arrange)
-    expect(r.states[1]!.state.workspace.layout.lower).toEqual([{ band: "pianoRoll", height: 616 }]);
+    // 800 − 24 − 48 − 24 (slim input meter) − 24 − 24 − 136 (the arrange keeps one track row)
+    expect(r.states[1]!.state.workspace.layout.lower).toEqual([{ band: "pianoRoll", height: 520 }]);
 
     expect(await connection.send({ type: "setScale", percent: 100 })).toBe(2);
     expect(r.states).toHaveLength(2);
@@ -341,11 +341,11 @@ describe("bridge session", () => {
     await connection.send({ type: "setViewport", width: 1280, height: 900 });
     expect(now().status.message).toEqual({ id: "bandFoldedToOpen", opened: "pianoRoll", folded: "mixer" });
 
-    // 1024x640 is too small for 125 %: the window grows to 1280x800 (a screen where 125 % fits).
+    // 1280x720 is too small for 125 %: the window grows to 1600x900 (a screen where 125 % fits).
     const fits = await connectWith(createFakeTransport(fakeScene("empty")!.state), r.handlers);
-    await fits.send({ type: "setViewport", width: 1024, height: 640 });
+    await fits.send({ type: "setViewport", width: 1280, height: 720 });
     await fits.send({ type: "setScale", percent: 125 });
-    expect(now().workspace).toMatchObject({ scale: 125, viewportWidth: 1280, viewportHeight: 800 });
+    expect(now().workspace).toMatchObject({ scale: 125, viewportWidth: 1600, viewportHeight: 900 });
     expect(now().status.message).toEqual({ id: "scaleWindowGrown", scale: 125 });
   });
 });

@@ -49,11 +49,12 @@ describe("number of WebGL contexts per scene", () => {
   // The first scene loads App's modules for the first time. On a busy PC that runs other files at the same time, it can go over the default 5 seconds.
   it.each([
     ["recording", ["arrangeLanes", "inputMeter", "masterMeter", "recordingClip", "trackMeters"]],
-    ["takes", ["inputMeter", "masterMeter", "overview", "pianoRoll", "pianoRollKeys", "pianoRollLive"]],
+    // The piano roll open alone: the arrange keeps its track row (spec 3 (3b)).
+    ["takes", ["arrangeLanes", "inputMeter", "masterMeter", "pianoRoll", "pianoRollKeys", "pianoRollLive", "recordingClip", "trackMeters"]],
     ["takesArrange", ["arrangeLanes", "inputMeter", "masterMeter", "recordingClip", "trackMeters"]],
     ["arrangeTrimmed", ["arrangeLanes", "inputMeter", "masterMeter", "recordingClip", "trackMeters"]],
     ["tracks16", ["arrangeLanes", "inputMeter", "masterMeter", "recordingClip", "trackMeters"]],
-    ["pianoRollRec", ["inputMeter", "masterMeter", "overview", "pianoRoll", "pianoRollKeys", "pianoRollLive"]],
+    ["pianoRollRec", ["arrangeLanes", "inputMeter", "masterMeter", "pianoRoll", "pianoRollKeys", "pianoRollLive", "recordingClip", "trackMeters"]],
   ])("%s: 区画ごとに 1 枚で、予算をこえない", async (scene, expected) => {
     const { flushSync, mount, unmount } = await import("svelte");
     const { default: App } = await import("../../src/shell/App.svelte");

@@ -451,7 +451,8 @@ These may change with answers from the designer or the owner.
 | Owner of the state | Added `meloet-core` | To keep both rules of 7-1: "app holds no state" and "model has no I/O" |
 | Keyboard ports | Only the readable port with the lowest number, per keyboard | Some keyboards use the second port for buttons |
 | Two keyboards | Hear all. The name is the one played last (counted only on key presses) | Spec chapter 3. Only how "played" is counted is not in the spec |
-| Smallest window size | 1024×640 times the scale (1280×800 at 125 %). `meloet-app` sets it again at start and when the scale changes | Spec chapter 1; user (it was 853×448 times the scale) |
+| Smallest window size | 1280×720 times the scale (1600×900 at 125 %). `meloet-app` sets it again at start and when the scale changes; `tauri.conf.json` holds the same 1280×720, checked by a test in `layout.rs` | Spec chapter 1; user |
+| The fake's band rules | The fake scenes keep a TypeScript copy of the band rules (`FakeBands` in `ui/scenes/fake.ts`); a test in `crates/meloet-core/src/layout.rs` writes `ui/tests/fixtures/layout.table.json` (band sets, window heights, lanes, the lyrics strip, chosen heights) and `ui/tests/scenes/layoutTable.test.ts` replays every row through the fake | The fake must answer any window size the scenes and the tests use, which a table cannot; making the rules from Rust (wasm or generated code) is far more machinery than one function. The table makes a drift between the two copies fail a test |
 | Output Route | meloet does not switch it | Not to change a PC-wide setting |
 | Latency estimate | 2.5 × buffer ÷ sample rate | From two measurements in the first study |
 | Key → screen path | Key on/off goes from the MIDI thread straight to the Channel. The lock on the core's state (hub) is used to keep the same order as the sending of changes | Measured p95 about 1 ms |

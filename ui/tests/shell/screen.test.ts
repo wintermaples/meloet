@@ -159,53 +159,66 @@ describe("mock.* (sizes only in the mock)", () => {
 
 describe("fake scenes", () => {
   // Gives the same numbers as crates/meloet-core/src/layout.rs.
-  it("window 800, piano roll: slim input meter, arrange 40, the roll takes the rest", () => {
+  it("window 800, piano roll: slim input meter, the arrange keeps one track row (136), the roll takes the rest", () => {
     const l = fakeScene("pianoRoll")!.state.workspace.layout;
-    expect(l).toMatchObject({ meter: "slim", arrangeHeight: 40, arrangeOverview: true, showBackHint: true });
-    expect(l.lower).toEqual([{ band: "pianoRoll", height: 800 - 24 - 48 - 24 - 24 - 24 - 40 }]);
+    expect(l).toMatchObject({ meter: "slim", arrangeHeight: 136, arrangeOverview: false, showBackHint: true });
+    expect(l.lower).toEqual([{ band: "pianoRoll", height: 800 - 24 - 48 - 24 - 24 - 24 - 136 }]);
   });
-  it("in a window of 800 the mixer makes the arrange 40 and takes the rest. History is 248 and the rest goes to the arrange", () => {
-    expect(fakeScene("mixer")!.state.workspace.layout).toMatchObject({ arrangeHeight: 40, lower: [{ band: "mixer", height: 656 - 40 }] });
+  it("in a window of 800 the arrange keeps one track row above the mixer, which takes the rest. History is 248 and the rest goes to the arrange", () => {
+    expect(fakeScene("mixer")!.state.workspace.layout).toMatchObject({ arrangeHeight: 136, lower: [{ band: "mixer", height: 656 - 136 }] });
     expect(fakeScene("history")!.state.workspace.layout).toMatchObject({ arrangeHeight: 656 - 248, lower: [{ band: "history", height: 248 }] });
   });
   // spec 3 (Examples of splitting the height). order is oldest first. Heights are the arrange, then the bands (from the top).
+  // at720 null is "does not fit": the older band folds.
   it.each([
-    { order: ["pianoRoll"], fits: 476, grows: 944, rows: 1040, at800: [40, 616], at1080: [176, 760] },
-    { order: ["mixer"], fits: 700, grows: 844, rows: 940, at800: [40, 616], at1080: [276, 660] },
-    { order: ["history"], fits: 432, grows: 432, rows: 528, at800: [408, 248], at1080: [688, 248] },
-    { order: ["mixer", "pianoRoll"], fits: 992, grows: 1604, rows: 1700, at800: null, at1080: [40, 380, 516] },
-    { order: ["history", "mixer"], fits: 948, grows: 1092, rows: 1188, at800: null, at1080: [40, 648, 248] },
-  ] as const)("縦の分けかたの例: $order", ({ order, fits, grows, rows, at800, at1080 }) => {
+    { order: ["pianoRoll"], fits: 476, trackRow: 572, largest: 1040, at720: [136, 440], at1080: [176, 760] },
+    { order: ["mixer"], fits: 700, trackRow: 796, largest: 940, at720: [60, 516], at1080: [276, 660] },
+    { order: ["history"], fits: 432, trackRow: 528, largest: 528, at720: [328, 248], at1080: [688, 248] },
+    { order: ["history", "pianoRoll"], fits: 724, trackRow: 1288, largest: 1192, at720: null, at1080: [40, 648, 248] },
+    { order: ["mixer", "pianoRoll"], fits: 992, trackRow: 1700, largest: 1604, at720: null, at1080: [40, 380, 516] },
+    { order: ["history", "mixer"], fits: 948, trackRow: 1188, largest: 1092, at720: null, at1080: [40, 648, 248] },
+  ] as const)("縦の分けかたの例: $order", ({ order, fits, trackRow, largest, at720, at1080 }) => {
+    let folded: ReturnType<FakeBands["toggle"]> = null;
     const at = (height: number) => {
       const b = new FakeBands(height);
-      for (const band of order) b.toggle(band);
+      for (const band of order) folded = b.toggle(band);
       return b.layout();
     };
     const heights = (l: ReturnType<typeof at>) => [l.arrangeHeight, ...l.lower.map((x) => x.height)];
+    // With one band the arrange waits at its track row while the band grows; with two, at 40.
+    const waits = order.length === 1 ? 136 : 40;
     expect(at(fits).lower).toHaveLength(order.length);
     expect(at(fits).arrangeHeight).toBe(40);
     if (order.length > 1) expect(at(fits - 1).lower).toHaveLength(1);
-    expect(at(grows).arrangeHeight).toBe(40);
-    expect(at(grows + 1).arrangeHeight).toBe(41);
-    expect(at(rows)).toMatchObject({ arrangeHeight: 136, arrangeOverview: false });
-    expect(at(rows - 1).arrangeOverview).toBe(true);
-    if (at800) expect(heights(at(800))).toEqual(at800);
-    else expect(at(800).lower).toHaveLength(1);
+    expect(at(trackRow)).toMatchObject({ arrangeHeight: 136, arrangeOverview: false });
+    expect(at(trackRow - 1).arrangeOverview).toBe(true);
+    expect(at(largest).arrangeHeight).toBe(waits);
+    expect(at(largest + 1).arrangeHeight).toBe(waits + 1);
+    const l720 = at(720);
+    if (at720) {
+      expect(heights(l720)).toEqual(at720);
+      expect(folded).toBeNull();
+    } else {
+      expect(l720.lower.map((x) => x.band)).toEqual([order[1]]);
+      expect(folded).toEqual({ band: order[0], why: "tooLow" });
+    }
     expect(heights(at(1080))).toEqual(at1080);
     expect(at(1080).meter).toBe("slim");
   });
   it("a taller window keeps the band set, and no height shrinks", () => {
-    for (const order of [["pianoRoll"], ["mixer", "pianoRoll"], ["pianoRoll", "mixer"], ["history", "mixer"], ["pianoRoll", "history"]] as const) {
-      const b = new FakeBands(944);
-      for (const band of order) b.toggle(band);
-      let last = b.layout();
-      for (let h = 945; h <= 2000; h++) {
-        expect(b.setHeight(h)).toBeNull();
-        const l = b.layout();
-        expect(l.lower.map((x) => x.band)).toEqual(last.lower.map((x) => x.band));
-        expect(l.arrangeHeight).toBeGreaterThanOrEqual(last.arrangeHeight);
-        l.lower.forEach((x, i) => expect(x.height).toBeGreaterThanOrEqual(last.lower[i]!.height));
-        last = l;
+    for (const order of [["pianoRoll"], ["mixer"], ["history"], ["mixer", "pianoRoll"], ["pianoRoll", "mixer"], ["history", "mixer"], ["pianoRoll", "history"]] as const) {
+      for (const start of [720, 1000]) {
+        const b = new FakeBands(start);
+        for (const band of order) b.toggle(band);
+        let last = b.layout();
+        for (let h = start + 1; h <= 2000; h++) {
+          expect(b.setHeight(h)).toBeNull();
+          const l = b.layout();
+          expect(l.lower.map((x) => x.band)).toEqual(last.lower.map((x) => x.band));
+          expect(l.arrangeHeight).toBeGreaterThanOrEqual(last.arrangeHeight);
+          l.lower.forEach((x, i) => expect(x.height).toBeGreaterThanOrEqual(last.lower[i]!.height));
+          last = l;
+        }
       }
     }
   });
@@ -225,9 +238,9 @@ describe("fake scenes", () => {
     expect(tall.setHeight(2000)).toBeNull();
     expect(tall.layout().lower.map((x) => x.band)).toEqual(["pianoRoll"]);
   });
-  it("scales that do not fit: on a 1200×700 screen 125. 100 always fits", () => {
-    expect(unfitScales({ width: 1200, height: 700 })).toEqual([125]);
-    expect(unfitScales({ width: 1280, height: 800 })).toEqual([]);
+  it("scales that do not fit: on a 1500×850 screen 125. 100 always fits", () => {
+    expect(unfitScales({ width: 1500, height: 850 })).toEqual([125]);
+    expect(unfitScales({ width: 1600, height: 900 })).toEqual([]);
     expect(unfitScales({ width: 800, height: 400 })).toEqual([125]);
     const zoom = fakeScene("zoom")!.state.workspace;
     expect(zoom).toMatchObject({ scale: 100, unfitScales: [125] });
@@ -241,8 +254,8 @@ describe("fake scenes", () => {
     expect(fakeScene("empty")!.state.workspace.layout).toMatchObject({ meter: "full", arrangeHeight: 800 - 24 - 48 - 52 - 24 - 24, lower: [] });
   });
   it("the scale is decided after turning into 100 % px", () => {
-    const l = fakeScene("empty", 125, { width: 1280, height: 800 })!.state.workspace.layout;
-    expect(l.arrangeHeight).toBe(640 - 24 - 48 - 52 - 24 - 24);
+    const l = fakeScene("empty", 125, { width: 1600, height: 900 })!.state.workspace.layout;
+    expect(l.arrangeHeight).toBe(720 - 24 - 48 - 52 - 24 - 24);
   });
   it("at most 2 lower bands. If they do not fit, the older one folds", () => {
     const b = new FakeBands(800);

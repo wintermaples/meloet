@@ -96,19 +96,19 @@ describe("folding the velocity band (spec 3 band table「ベロシティ」, the
   });
 
   // The spec 1 example: the menu bar and the chord row under the tool row are counted too.
-  it("at 125 % in a 1280×800 window, 23 note rows. Folded, 29 rows (the folded 72 goes to the note area)", () => {
+  it("at 125 % in a 1600×900 window, 22 note rows. Folded, 28 rows (the folded 72 goes to the note area)", () => {
     const scale: Scale = 125;
-    const scene = fakeScene("pianoRoll125")!;
+    const scene = fakeScene("pianoRoll125", scale, { width: 1600, height: 900 })!;
     const band = scene.state.workspace.layout.lower.find((l) => l.band === "pianoRoll")!.height;
     const px = tokensAt(scale, 1);
     const n = (name: string) => px[name] as number;
     // The note area is the band height minus the toolbar, the key's chord row, the ruler, the velocity band and the CC tag row (the vertical order in Roll.svelte and PianoRoll.svelte).
     const around = n("size.toolbar") + n("size.row") + n("mock.pianoroll.ruler") + n("size.row");
     const rows = (velocity: boolean) => Math.floor((Math.round((band * scale) / 100) - around - (velocity ? n("size.lane.vel") : 0)) / n("size.note"));
-    expect(scene.state.workspace.viewportWidth).toBe(1280);
-    expect(scene.state.workspace.viewportHeight).toBe(800);
-    expect(rows(true)).toBe(23);
-    expect(rows(false)).toBe(29);
+    expect(scene.state.workspace.viewportWidth).toBe(1600);
+    expect(scene.state.workspace.viewportHeight).toBe(900);
+    expect(rows(true)).toBe(22);
+    expect(rows(false)).toBe(28);
   });
 });
 

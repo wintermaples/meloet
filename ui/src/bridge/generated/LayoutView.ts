@@ -33,8 +33,8 @@ lowerSmallest: Array<number>,
  */
 rightWidth: number, 
 /**
- * The widest a drag makes the right panel in this window: the arrange keeps the width it
- * has in the smallest window with a panel open. Never under `size.shelf`.
+ * The widest a drag makes the right panel in this window: the arrange keeps 680 (spec 7
+ * A-34). Never under `size.shelf`.
  */
 rightWidthMax: number, 
 /**

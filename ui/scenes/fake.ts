@@ -189,17 +189,19 @@ const METER_FULL = 52;
 const METER_SLIM = 24;
 const OVERVIEW = 40;
 const ARRANGE_ROWS = 136;
+/** The tempo and time signature lane. */
+const LANE = 48;
 /** size.row: the 「歌詞」 lane. */
 const ROW = 24;
 const SMALLEST: Partial<Record<Band, number>> = { pianoRoll: 292, mixer: 516, history: 248 };
 const LARGEST: Partial<Record<Band, number>> = { pianoRoll: 760, mixer: 660, history: 248 };
 const BAND_TOOLS = 32;
 const MAX_BOTTOM_OPEN = 2;
-const MIN_WINDOW = { width: 1024, height: 640 };
-/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (user). */
+const MIN_WINDOW = { width: 1280, height: 720 };
+/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (spec 7 A-34). */
 const SHELF = 320;
 const TAB_V = 24;
-const WORK_MIN_WIDTH = MIN_WINDOW.width - TAB_V - SHELF;
+const WORK_MIN_WIDTH = 680;
 const SCALES = [100, 125];
 const BOTTOM_ORDER: Band[] = ["pianoRoll", "mixer", "history"];
 const isBottom = (b: Band) => BOTTOM_ORDER.includes(b);
@@ -308,37 +310,61 @@ export class FakeBands {
     if (this.side.pop() === undefined) this.bottom.pop();
   }
 
-  /** The lyrics lane is a row of the arrange; the strip takes its height only where nothing gets squeezed (as Rust's `layout_for`). */
+  /**
+   * The lanes above the tracks are rows of the arrange; the strip takes its height only where nothing gets squeezed, but
+   * the mixer open alone gives it room below its smallest (as Rust's `layout_for`).
+   */
   layout(
-    extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean; sectionsLane?: boolean } = { lyricsLane: false, lyricsStrip: false },
+    extras: { lyricsLane: boolean; lyricsStrip: boolean; chordsLane?: boolean; sectionsLane?: boolean; timelineOpen?: boolean } = {
+      lyricsLane: false,
+      lyricsStrip: false,
+    },
   ): LayoutView {
     const chordsLane = extras.chordsLane ?? false;
-    const rows = ARRANGE_ROWS + (extras.lyricsLane ? ROW : 0) + (chordsLane ? ROW : 0) + (extras.sectionsLane ? ROW : 0);
+    const rows =
+      ARRANGE_ROWS + (extras.timelineOpen ? LANE : 0) + (extras.lyricsLane ? ROW : 0) + (chordsLane ? ROW : 0) + (extras.sectionsLane ? ROW : 0);
     const without = { ...this.taking(rows, 0), lyricsLane: extras.lyricsLane, chordsLane };
-    if (!extras.lyricsStrip || this.spare() < METER_SLIM) return without;
+    const mixerAlone = this.bottom.length === 1 && this.bottom[0] === "mixer";
+    if (!extras.lyricsStrip || (this.spare() < METER_SLIM && !mixerAlone)) return without;
     const withStrip = this.taking(rows, METER_SLIM);
     if (withStrip.arrangeOverview !== without.arrangeOverview) return without;
     return { ...withStrip, lyricsLane: extras.lyricsLane, lyricsStrip: true, chordsLane };
   }
 
+  private want(band: Band): number {
+    const smallest = SMALLEST[band] ?? 0;
+    const chosen = this.chosen.get(band);
+    return chosen === undefined ? (LARGEST[band] ?? smallest) : Math.max(chosen, smallest);
+  }
+
+  /** `rows`: the arrange's height from which it shows track rows. */
   private taking(rows: number, taken: number): LayoutView {
     let spare = this.spare() - taken;
-    const heights = new Map<Band, number>();
+    const heights = new Map<Band, number>(this.bottom.map((b) => [b, SMALLEST[b] ?? 0]));
+    // Spec 3 (3b): a band open alone first grows to its chosen height, then the arrange gets up to its track rows.
+    let trackRows = 0;
+    if (this.bottom.length === 1) {
+      const only = this.bottom[0]!;
+      if (this.chosen.has(only)) {
+        const grow = Math.max(0, Math.min(spare, this.want(only) - heights.get(only)!));
+        heights.set(only, heights.get(only)! + grow);
+        spare -= grow;
+      }
+      trackRows = Math.max(0, Math.min(spare, rows - OVERVIEW));
+      spare -= trackRows;
+    }
     // Newest first: it grows first.
     for (const band of [...this.bottom].reverse()) {
-      const smallest = SMALLEST[band] ?? 0;
-      const chosen = this.chosen.get(band);
-      const want = chosen === undefined ? (LARGEST[band] ?? smallest) : Math.max(chosen, smallest);
-      const grow = Math.max(0, Math.min(spare, want - smallest));
+      const grow = Math.max(0, Math.min(spare, this.want(band) - heights.get(band)!));
       spare -= grow;
-      heights.set(band, smallest + grow);
+      heights.set(band, heights.get(band)! + grow);
     }
     // A band that is open alone and still does not fit gets what is left.
     if (this.bottom.length === 1 && spare < 0) {
       const only = this.bottom[0]!;
       heights.set(only, Math.max(BAND_TOOLS, heights.get(only)! + spare));
     }
-    const arrangeHeight = OVERVIEW + Math.max(0, spare);
+    const arrangeHeight = OVERVIEW + trackRows + Math.max(0, spare);
     const lower = BOTTOM_ORDER.filter((b) => heights.has(b));
     const rightWidthMax = this.rightWidthMax();
     return {

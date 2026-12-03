@@ -1680,8 +1680,8 @@ pub struct LayoutView {
     /// The width of the right panel in front (`size.shelf` until one is chosen). The shelf and
     /// the params panel share it.
     pub right_width: f32,
-    /// The widest a drag makes the right panel in this window: the arrange keeps the width it
-    /// has in the smallest window with a panel open. Never under `size.shelf`.
+    /// The widest a drag makes the right panel in this window: the arrange keeps 680 (spec 7
+    /// A-34). Never under `size.shelf`.
     pub right_width_max: f32,
     /// The arrange has the 「コード」 lane (`size.row`, right under the ruler, above the
     /// 「歌詞」 lane; counted in `arrange_overview`): the song has chords or key changes, or

@@ -20,13 +20,14 @@ use meloet_model::proposal::{self, Part, PartKey, PartKind, PartOf};
 use meloet_model::{Author, Doc, StripId};
 use meloet_protocol::{
     PROPOSALS_MAX, ProposalHeardView, ProposalPartKind, ProposalPartView, ProposalView,
-    ProposalsView,
+    ProposalsView, TransportState,
 };
 
 use super::Play;
 use super::listen::{Listen, ListenChange, Listening};
 use super::mix_level::MixLevel;
 use super::mixer::strip_ref;
+use super::told::HeardBy;
 use crate::ai::{ProposalEnd, ProposalPartTold, ProposalTold};
 use crate::state::Effect;
 
@@ -78,16 +79,16 @@ pub struct ProposalHeard {
     /// The parts heard.
     parts: Vec<PartKey>,
     /// The proposal is heard (`false`: the song, with the proposal still compared).
-    then: bool,
+    pub(super) then: bool,
     /// The song with what plays of the parts: the engine has it in place of the song while
     /// `then`.
-    plays: Arc<Doc>,
+    pub(super) plays: Arc<Doc>,
     /// The mixer of the parts over the song's.
     diff: MixDiff,
     /// The song as it is heard, for the loudness to be measured by rendering.
     whole: Arc<Doc>,
     /// Nothing of the parts can be heard: the song is heard as it is.
-    as_song: bool,
+    pub(super) as_song: bool,
     pub(super) level: MixLevel,
 }
 
@@ -150,8 +151,8 @@ pub(crate) struct ProposalSide {
     list: Vec<Proposal>,
     /// `Play::song_place` of the song they were all made from.
     base: (u32, u64),
-    /// The `Doc` the engine has in place of the song.
-    told: Option<Arc<Doc>>,
+    /// The `Doc` the engine has in place of the song (`told.rs` keeps it).
+    pub(super) told: Option<Arc<Doc>>,
     last: u32,
     /// Those that ended, the newest last.
     ended: VecDeque<ProposalTold>,
@@ -211,8 +212,8 @@ fn count_alone(song: &Doc, to: &Doc, part: &mut Part) -> bool {
     brings.is_empty()
 }
 
-/// A part in words for the AI.
-fn told(song: &Doc, to: &Doc, part: &Part) -> String {
+/// A part in words for the AI. `empty`: it brings nothing when it is taken alone.
+fn told(song: &Doc, to: &Doc, part: &Part, empty: bool) -> String {
     let of = match part.key.of {
         PartOf::Track(id) => {
             let number = |doc: &Doc| doc.tracks.iter().position(|t| t.id == id);
@@ -242,6 +243,7 @@ fn told(song: &Doc, to: &Doc, part: &Part) -> String {
         PartKind::Other => "other (track order, folders, loop range …)",
     };
     match (part.added, part.removed, part.changed) {
+        _ if empty => format!("{of}: {kind} (nothing when taken alone)"),
         (0, 0, 0) => format!("{of}: {kind}"),
         (a, r, c) => format!("{of}: {kind} (+{a} −{r} ~{c})"),
     }
@@ -262,7 +264,7 @@ impl Play {
         self.has_proposals() && self.proposals.base != self.song_place()
     }
 
-    fn proposal_heard(&self) -> Option<&ProposalHeard> {
+    pub(super) fn proposal_heard(&self) -> Option<&ProposalHeard> {
         match self.listening()? {
             Listening::Proposal(heard) => Some(heard),
             _ => None,
@@ -285,7 +287,7 @@ impl Play {
         });
     }
 
-    fn drop_all_proposals(&mut self, why: ProposalEnd) {
+    pub(super) fn drop_all_proposals(&mut self, why: ProposalEnd) {
         for proposal in std::mem::take(&mut self.proposals.list) {
             self.proposal_ended(&proposal, Ended::Dropped(why));
         }
@@ -310,13 +312,15 @@ impl Play {
         if self.proposals.list.len() >= PROPOSALS_MAX {
             return Err(NoProposal::Full);
         }
-        let empty = (parts.iter_mut())
+        let empty: Vec<bool> = (parts.iter_mut())
             .map(|part| count_alone(song, &to, part))
             .collect();
         let audible = (parts.iter())
             .map(|p| proposal::audible(&parts, &[p.key]).contains(&p.key))
             .collect();
-        let told = parts.iter().map(|p| told(song, &to, p)).collect();
+        let told = (parts.iter().zip(&empty))
+            .map(|(p, &empty)| told(song, &to, p, empty))
+            .collect();
         self.proposals.last += 1;
         let id = self.proposals.last;
         self.proposals.base = place;
@@ -331,8 +335,10 @@ impl Play {
         Ok(id)
     }
 
-    /// `AiCommand::HearProposal`. Returns whether it is heard now.
-    pub fn hear_proposal(&mut self, id: u32, parts: &[u32]) -> bool {
+    /// `AiCommand::HearProposal`. Returns whether it is heard now. What else is heard in
+    /// place of the song ends first; a cell of the take table that plays stops, as when the
+    /// table closes.
+    pub fn hear_proposal(&mut self, id: u32, parts: &[u32], effects: &mut Vec<Effect>) -> bool {
         if self.busy() || self.proposals_stale() {
             return false;
         }
@@ -353,7 +359,7 @@ impl Play {
             Some(was) => was.level.clone(),
             None => self.level_at_first(),
         };
-        self.listen_to(Listening::Proposal(ProposalHeard {
+        let heard = ProposalHeard {
             id,
             parts: heard.parts,
             then: true,
@@ -362,7 +368,12 @@ impl Play {
             whole: Arc::new(whole),
             as_song,
             level,
-        }));
+        };
+        if self.hears_take_line() && self.state == TransportState::Playing {
+            self.stop(effects);
+        }
+        self.leave_heard(HeardBy::Proposal, effects);
+        self.listen_to(Listening::Proposal(heard));
         self.level_again();
         true
     }
@@ -387,57 +398,6 @@ impl Play {
         if self.proposals_stale() || self.proposal(heard.id).is_none() {
             self.end_listening();
         }
-    }
-
-    /// After every input, before `sync_mix`: the engine has what plays of the proposal
-    /// heard in place of the song, or the song again.
-    pub fn sync_heard_proposal(&mut self, effects: &mut Vec<Effect>) {
-        self.proposal_follows();
-        let want = (self.proposal_heard())
-            .filter(|h| h.then && !h.as_song)
-            .map(|h| h.plays.clone());
-        let same = match (&self.proposals.told, &want) {
-            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-            (None, None) => true,
-            _ => false,
-        };
-        if same {
-            return;
-        }
-        let song = Arc::new(self.doc().clone());
-        let was = self.proposals.told.take().unwrap_or_else(|| song.clone());
-        let to = want.clone().unwrap_or(song);
-        self.tell_doc(&was, &to, effects);
-        self.proposals.told = want;
-    }
-
-    /// The song is about to be told to the engine anew by a step (`after_change`): the
-    /// engine is first given the song from before the step back, so that the step is told
-    /// from what it was made from. (An id the proposal gave out can be given out again by
-    /// the step, to something else.)
-    pub(super) fn leave_heard_proposal(&mut self, before: &Doc, effects: &mut Vec<Effect>) {
-        if let Some(told) = self.proposals.told.take() {
-            self.tell_doc(&told, before, effects);
-        }
-    }
-
-    /// The engine was told the whole song anew (a new stream), or will be (another song).
-    pub(super) fn proposal_untold(&mut self) {
-        self.proposals.told = None;
-        if self.proposal_heard().is_some() {
-            self.end_listening();
-        }
-    }
-
-    /// Whether the engine has something else in place of the song.
-    pub(super) fn hears_proposal(&self) -> bool {
-        self.proposals.told.is_some()
-    }
-
-    /// Another song: its proposals are not of it.
-    pub(super) fn proposals_of_another_song(&mut self) {
-        self.proposals.told = None;
-        self.drop_all_proposals(ProposalEnd::SongChanged);
     }
 
     /// `AiCommand::AcceptProposal`: one step. Returns what was taken; `None` when nothing

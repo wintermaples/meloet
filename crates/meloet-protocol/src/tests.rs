@@ -1244,8 +1244,18 @@ fn command_json_shape() {
             json!({"type": "deleteSelected"}),
         ),
         (
-            Command::Arrange(ArrangeCommand::StepTake { delta: -1 }),
+            Command::Arrange(ArrangeCommand::StepTake {
+                delta: -1,
+                clip: None,
+            }),
             json!({"type": "stepTake", "delta": -1}),
+        ),
+        (
+            Command::Arrange(ArrangeCommand::StepTake {
+                delta: 1,
+                clip: Some(41),
+            }),
+            json!({"type": "stepTake", "delta": 1, "clip": 41}),
         ),
         (
             Command::Arrange(ArrangeCommand::DeleteTake { clip: 4 }),

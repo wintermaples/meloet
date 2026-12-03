@@ -442,8 +442,9 @@ describe("context menu", () => {
       // Cut here: the right-clicked place (bar 4.69) snaps to the lines shown on the ruler (bars). Only the right-clicked clip is cut.
       { type: "splitClipAt", clip: 3, tick: 5 * BAR },
       { type: "joinClips", clips: [3, 41] },
-      { type: "stepTake", delta: 1 },
-      { type: "stepTake", delta: -1 },
+      // The takes of the right-clicked clip, not of the clip the selection is led by (41).
+      { type: "stepTake", delta: 1, clip: 3 },
+      { type: "stepTake", delta: -1, clip: 3 },
       { type: "deleteTake", clip: 3 },
       { type: "deleteOtherTakes", clip: 3 },
       // 「ノリを取り出す」: of the right-clicked clip.

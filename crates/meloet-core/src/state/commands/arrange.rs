@@ -66,7 +66,9 @@ impl Model {
                 }
             }
             ArrangeCommand::DeleteSelected => self.play.delete_selected(effects),
-            ArrangeCommand::StepTake { delta } => self.notice = self.play.step_take(delta, effects),
+            ArrangeCommand::StepTake { delta, clip } => {
+                self.notice = self.play.step_take_of(clip, delta, effects);
+            }
             ArrangeCommand::DeleteTake { clip } => self.play.delete_take(clip, effects),
             ArrangeCommand::DeleteOtherTakes { clip } => {
                 self.play.delete_other_takes(clip, effects)

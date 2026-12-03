@@ -202,7 +202,10 @@ fn loop_recording_makes_one_take_per_lap_with_notes() {
     let mut takes = Vec::new();
     for step in 0..clip.takes {
         if step > 0 {
-            core.send(Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
+            core.send(Command::Arrange(ArrangeCommand::StepTake {
+                delta: -1,
+                clip: None,
+            }));
         }
         let c = clip_of(&core.snapshot().state);
         let take = TakeNotes::decode(&core.take_notes(c.take_id).expect("notes")).unwrap();

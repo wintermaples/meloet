@@ -1248,10 +1248,25 @@ impl Play {
 
     /// Returns the notice to show.
     pub fn step_take(&mut self, delta: i32, effects: &mut Vec<Effect>) -> Option<StatusMessage> {
+        self.step_take_of(None, delta, effects)
+    }
+
+    /// `ArrangeCommand::StepTake`: of `clip`, or of the selected clip when none is named.
+    /// Returns the notice to show.
+    pub fn step_take_of(
+        &mut self,
+        clip: Option<u32>,
+        delta: i32,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
         if self.busy() || delta == 0 {
             return None;
         }
-        let (track, clip) = self.doc().clip(self.selected?)?;
+        let of = match clip {
+            Some(clip) => ClipId(clip),
+            None => self.selected?,
+        };
+        let (track, clip) = self.doc().clip(of)?;
         let (track, clip) = (track.clone(), clip.clone());
         let n = clip.takes.len() as i64;
         if n < 2 {

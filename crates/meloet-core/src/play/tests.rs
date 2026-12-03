@@ -1042,7 +1042,13 @@ fn the_piano_roll_section_follows_the_shown_take() {
     assert_eq!(take.origin, None);
     assert!(take.notes.iter().all(|n| n.from.is_none()));
 
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: 1,
+            clip: None,
+        }),
+    );
     let shown = m.view().song.tracks[0].clips[0].take_id;
     assert_ne!(shown, c.take_id);
     assert_eq!(m.view().piano_roll.take, Some(shown));
@@ -1077,6 +1083,62 @@ fn the_piano_roll_section_follows_the_shown_take() {
 }
 
 #[test]
+fn a_take_step_that_names_a_clip_is_of_that_clip_not_of_the_selected_one() {
+    const AT: f64 = 4.0 * 7680.0;
+    let m = &mut ready();
+    record_once(m, &[(60, 0.0, 100.0)], 400.0);
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
+    record_once(m, &[(62, 0.0, 100.0)], 400.0);
+    for key in [64, 65] {
+        let tick = AT as u64;
+        cmd(m, Command::Transport(TransportCommand::Locate { tick }));
+        record_once(m, &[(key, AT, AT + 100.0)], AT + 400.0);
+    }
+    let clips = m.view().song.tracks[0].clips.clone();
+    let [a, b] = [clips[0].id, clips[1].id];
+    assert_eq!(clips.iter().map(|c| c.take).collect::<Vec<_>>(), [2, 2]);
+    // Both selected, the second one clicked last.
+    for (clip, mode) in [(a, SelectMode::Replace), (b, SelectMode::Add)] {
+        let clips = vec![clip];
+        cmd(
+            m,
+            Command::Arrange(ArrangeCommand::SelectClips { clips, mode }),
+        );
+    }
+    let before = m.view();
+    assert_eq!(before.arrange.selected_clips, [a, b]);
+    assert_eq!(before.arrange.selected_clip, Some(b));
+    let (main, pressed) = (b, a);
+    let takes = |m: &Model| -> Vec<(u32, u32)> {
+        let clips = m.view().song.tracks[0].clips.clone();
+        clips.iter().map(|c| (c.id, c.take)).collect()
+    };
+
+    let step = |clip| ArrangeCommand::StepTake { delta: 1, clip };
+    cmd(m, Command::Arrange(step(Some(pressed))));
+    let want: Vec<(u32, u32)> = (clips.iter())
+        .map(|c| (c.id, if c.id == pressed { 1 } else { 2 }))
+        .collect();
+    assert_eq!(takes(m), want, "the clip named, not the selected one");
+    let after = m.view();
+    assert_eq!(after.song.undo_count, before.song.undo_count + 1);
+    assert_eq!(after.arrange, before.arrange, "the selection stays");
+    cmd(m, Command::Song(SongCommand::Undo));
+    assert_eq!(m.view().song.tracks, before.song.tracks);
+
+    // A clip that is gone: nothing, not the selected clip in its place.
+    cmd(m, Command::Arrange(step(Some(9999))));
+    assert_eq!(m.view().song.tracks, before.song.tracks);
+    assert_eq!(m.view().song.undo_count, before.song.undo_count);
+    // No clip named: the selected one, as the keys and the buttons ask.
+    cmd(m, Command::Arrange(step(None)));
+    let want: Vec<(u32, u32)> = (clips.iter())
+        .map(|c| (c.id, if c.id == main { 1 } else { 2 }))
+        .collect();
+    assert_eq!(takes(m), want);
+}
+
+#[test]
 fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     let m = &mut ready();
     record_once(m, &[(60, 0.0, 100.0)], 400.0);
@@ -1088,7 +1150,13 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     assert_eq!((c.take, c.takes), (3, 3));
     assert_eq!(m.view().arrange.selected_clip, Some(c.id));
 
-    let effects = cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
+    let effects = cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: 1,
+            clip: None,
+        }),
+    );
     assert!(matches!(
         &ops(&effects)[..],
         [EngineOp::Sequence { track: 0, .. }]
@@ -1109,7 +1177,10 @@ fn takes_step_round_and_undo_and_redo_come_back_to_the_same_song() {
     );
     let last_step = ops(&cmd(
         m,
-        Command::Arrange(ArrangeCommand::StepTake { delta: -1 }),
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: -1,
+            clip: None,
+        }),
     ));
     assert_eq!(m.view().song.tracks[0].clips[0].take, 3);
     assert_eq!(m.view().song.note_count, 2);
@@ -1164,7 +1235,13 @@ fn deleting_a_take_is_one_step_and_undo_puts_it_back_in_its_place() {
         cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: -1,
+            clip: None,
+        }),
+    );
     let ids = |m: &Model| {
         let c = &m.play().song().doc.tracks[0].clips[0];
         (
@@ -1288,7 +1365,13 @@ fn deleting_the_other_takes_is_one_step_and_undo_brings_them_all_back() {
         cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
         record_once(m, &[(key, 0.0, 100.0)], 400.0);
     }
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: -1,
+            clip: None,
+        }),
+    );
     let ids = |m: &Model| {
         let c = &m.play().song().doc.tracks[0].clips[0];
         (

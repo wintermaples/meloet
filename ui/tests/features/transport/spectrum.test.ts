@@ -88,7 +88,7 @@ describe("the bars as painted", () => {
 });
 
 describe("room in the top band", () => {
-  const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20, overdub: 60 };
+  const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, overdub: 60 };
   const stubs = { songName: 40 };
   const all = Object.values(w).reduce((a, b) => a + b, 0);
   const fit = (room: number, spectrum: number | null) => transportFit(room, w, stubs, 40, spectrum);
@@ -140,13 +140,12 @@ describe("the bars in the top band", () => {
     expect(el.closest("[data-gl-region]")?.getAttribute("data-gl-region")).toBe("masterMeter");
   });
 
-  it("the position keeps the width of a 3-digit bar (on screen and in the ruler that measures the row)", () => {
+  it("the position keeps the width of a 3-digit bar", () => {
     widths(1920);
     show(Transport, fakeState());
     const shown = target.querySelector<HTMLElement>('[data-test="transport-position"]')!;
     expect(shown.textContent).toBe("1. 1. 0000");
     expect(shown.style.minWidth).toBe("12ch");
-    expect(target.querySelector<HTMLElement>('[data-part="readout-0"]')!.style.minWidth).toBe("12ch");
   });
 
   it("off in 「表示」: no bars", () => {

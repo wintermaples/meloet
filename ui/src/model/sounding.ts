@@ -1,5 +1,5 @@
 // The sounds playing now: the notes of the shown clip that touch the position heard now. Pure functions that do not know the DOM.
-// Used by 「鳴っている音 C3 E3 G3 C4」 in the status line (mock F-PRPlay), by the lit keys of the piano roll's keyboard column (spec 3, the piano roll while playing)
+// Used by 「鳴っている音 C3 E3 G3 C4」 in the status line (the scene pianoRollPlay), by the lit keys of the piano roll's keyboard column (spec 3, the piano roll while playing)
 // and by the lit notes of the note area (glow.ts).
 
 import type { ClipView } from "../bridge";

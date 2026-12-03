@@ -27,12 +27,6 @@ export function peakText(peak: number): string {
   return db < SILENT_DB ? t("common.dbSilent") : t("common.db", { value: dbNumber(db) });
 }
 
-/** The form without 「dB」 (「−6.2」「−∞」; spec 3, the master in the narrow transport). */
-export function peakNumberText(peak: number): string {
-  const db = peakDb(peak);
-  return db < SILENT_DB ? t("common.dbSilentBare") : t("common.dbBare", { value: dbNumber(db) });
-}
-
 function peakDb(peak: number): number {
   return peak > 0 ? 20 * Math.log10(peak) : -Infinity;
 }
@@ -160,13 +154,13 @@ export function rangeText(low: string, high: string): string {
   return `${low}${RANGE_MARK}${high}`;
 }
 
-/** Position in the note list (「3.1.0000」, the form of mock A-PianoRoll; ticks in 4 digits). Ticks in the song. */
+/** Position in the note list (「3.1.0000」, the form of the scene pianoRoll; ticks in 4 digits). Ticks in the song. */
 export function notePositionText(tick: number, bars: Bars): string {
   const b = barBeatTick(tick, bars);
   return `${b.bar}.${b.beat}.${tickText(b.tick)}`;
 }
 
-/** Note length (「拍 . ティック」: 「4.0000」「0.1440」, the form of mock A-PianoRoll). */
+/** Note length (「拍 . ティック」: 「4.0000」「0.1440」, the form of the scene pianoRoll). */
 export function noteLengthText(ticks: number, meter: Meter): string {
   const perBeat = ticksPerBeat(meter);
   const whole = Math.max(0, Math.floor(ticks));

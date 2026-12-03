@@ -1,4 +1,4 @@
-<!-- A "smoothly moving value" from 0 to 100 % (spec 2 "Parameter row": a horizontal bar, line gray.7, fill gray.9, a 6×12 gray.10 knob; the fill thickness is from mock A-PianoRoll) and
+<!-- A "smoothly moving value" from 0 to 100 % (spec 2 "Parameter row": a horizontal bar, line gray.7, fill gray.9, a 6×12 gray.10 knob; the fill thickness is from the scene pianoRoll) and
      the value on the right (「75 %」). It jumps to the pressed place and moves sideways while held. While moving only the screen moves, and onchange is called once on release (only when the value changed).
      After release, it stays shown at the released place until Rust's value (value) changes (so it does not flicker).
      Reached with Tab; ← → move by 10, Shift ← → by 1 (spec 4 "In the parameters: move the value / move it finely"). onchange on each press.
@@ -146,7 +146,7 @@
 {/if}
 
 <style>
-  /* The value field width is from mock A-PianoRoll (40, right-aligned). */
+  /* The value field width is from the scene pianoRoll (40, right-aligned). */
   .value {
     width: var(--mock-inspector-slider-value);
     flex-shrink: 0;

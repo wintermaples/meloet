@@ -130,7 +130,7 @@ describe("plugin parameter list (pluginRows)", () => {
   });
 });
 
-describe("plugins in the params panel (mock F-ParamFew, F-ParamMany, F-ParamNoWindow, F5-MixerBypass)", () => {
+describe("plugins in the params panel (mock F-ParamMany)", () => {
   it("name, format mark, open window, location. 「窓を前に出す」 when the window is open. Pressing sends OpenPluginWindow", async () => {
     show(scene("paramFew"), RightRail);
     await settle(FAKE_TABLES.dragonfly);
@@ -523,7 +523,7 @@ describe("new status line texts (spec 6, mock)", () => {
   });
 });
 
-describe("「窓 N ▾」 in the status line and its list (mock F-WindowOpen)", () => {
+describe("「窓 N ▾」 in the status line and its list (the scene windowOpen)", () => {
   it("not shown with no windows. Pressing gives the list (name and location, bring all to front). Pressing a row sends OpenPluginWindow. Esc (same order as menus) closes", () => {
     show(scene("paramFew"), StatusLine);
     expect(q("[data-test=status-windows]")).toBeNull();
@@ -602,7 +602,7 @@ describe("the rest of 86 in the mixer", () => {
     expect(app.sent).toEqual([{ type: "selectInstrument", track: id }, { type: "openShelf", mode: { kind: "replace", track: id } }]);
   });
 
-  it("return name: when the top is a plugin, the kind name of 14-A (「A リバーブ」 in F-WindowOpen)", () => {
+  it("return name: when the top is a plugin, the kind name of 14-A (「A リバーブ」 in the scene windowOpen)", () => {
     const s = scene("windowOpen");
     show(s, MixerStrips);
     expect(text(target.querySelector('[data-strip="return-a"] .head'))).toBe("A リバーブ");

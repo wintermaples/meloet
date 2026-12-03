@@ -1,4 +1,4 @@
-<!-- The status line (the bottom row of mock F-Connect1 to 3, F-BufferFixed, F-Zoom, F-WindowOpen).
+<!-- The status line (the bottom row of mock F-Connect1 to 3, F-BufferFixed, F-Zoom, the scene windowOpen).
      The right side is output, inputs, 「窓 N ▾」 (not shown when there are no plugin windows; pressing it opens a list above), buffer, scale. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
@@ -85,7 +85,7 @@
     platform,
   });
 
-  // ---- Playing with the piano roll open (mock F-PRPlay): 「1 ピアノ ・ Aメロ ・ テイク 2 / 3 ・ 鳴っている音 C3 E3 G3 C4」 ----
+  // ---- Playing with the piano roll open (the scene pianoRollPlay): 「1 ピアノ ・ Aメロ ・ テイク 2 / 3 ・ 鳴っている音 C3 E3 G3 C4」 ----
 
   const pianoRollOpen = $derived(app.workspace.layout.lower.some((b) => b.band === "pianoRoll"));
   const playingInPianoRoll = $derived(app.transport.state === "playing" && pianoRollOpen && shownNotes.clip !== null && shownNotes.track !== null);
@@ -131,7 +131,7 @@
   }
 
   /**
-   * Replaces the usual summary while the shelf is open (spec 6 "Shelf open (headings)", mock F5-ShelfSearch).
+   * Replaces the usual summary while the shelf is open (spec 6 "Shelf open (headings)", the scene shelfSearch).
    * The headings text is said when the shelf opens and when a heading opens or folds, and stays until the core message changes. The search text is always shown while searching.
    */
   const shelfParts = $derived.by((): TextPart[] | null => {
@@ -229,7 +229,7 @@
     );
   }
 
-  // ---- Stopped with the piano roll open where there is no clip (mock F-PREmpty): 「1 ピアノ ・ クリップなし」 ----
+  // ---- Stopped with the piano roll open where there is no clip (the scene pianoRollEmpty): 「1 ピアノ ・ クリップなし」 ----
 
   const noClipTrack = $derived.by((): TrackRef | null => {
     if (!pianoRollOpen || app.transport.state !== "stopped" || app.arrange.pianoRollClip !== null) return null;
@@ -279,13 +279,13 @@
     // Song dialogs are named by the dialog name (spec 3 89-6; the song name is not shown).
     const songDialog = app.workspace.songDialog;
     if (songDialog) return { parts: textParts("status.songDialogOpen", { dialog: t(SONG_DIALOG_NAMES[songDialog.kind]) }), strong: [], button: null };
-    // While dragging a panel row (the value while dragging does not come back from core; mock F-ParamFew).
+    // While dragging a panel row (the value while dragging does not come back from core; the scene paramFew).
     if (paramUi.moving) return { parts: textParts("status.paramMoving", paramUi.moving), strong: [], button: null };
     if (run?.kind === "message")
       return { parts: run.parts, strong: [], button: run.folder ? { label: t("button.openFolder"), command: { type: "showExported" } } : null };
     const m = statusMessage;
     const usual = m === null || m.id === "summary";
-    // While the 「窓」 list is open, it replaces the usual summary (user, mock F-WindowOpen).
+    // While the 「窓」 list is open, it replaces the usual summary (user, the scene windowOpen).
     if (windowsOpen && usual) {
       const loop = m?.loopBars ?? null;
       const open = windows.length === 1 ? textParts("msg.windowOpen", { name: windows[0]!.name }) : textParts("msg.windowsOpen", { count: windows.length });

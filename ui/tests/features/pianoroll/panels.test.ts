@@ -63,7 +63,7 @@ function show(component: Component): void {
   flushSync();
 }
 
-describe("note list (left panel of mock A-PianoRoll)", () => {
+describe("note list (left panel of the scene pianoRoll)", () => {
   it("the heading row and one row per note (position, pitch, length, Vel)", async () => {
     await scene("pianoRoll");
     show(NoteListPanel);
@@ -127,7 +127,7 @@ describe("note list (left panel of mock A-PianoRoll)", () => {
   });
 });
 
-describe("selected notes (right panel of mock A-PianoRoll)", () => {
+describe("selected notes (right panel of the scene pianoRoll)", () => {
   it("position「3.1.0000 〜」, pitch「D4 E4 F4」, length「ばらばら」, velocity「77 – 83」", async () => {
     await scene("pianoRoll");
     show(NoteInspector);
@@ -197,7 +197,7 @@ describe("selected notes (right panel of mock A-PianoRoll)", () => {
 describe("status line (around the piano roll)", () => {
   const left = () => text(q(".message"));
 
-  it("selected notes:「選択 3 ノート ・ D4 E4 F4 ・ クオンタイズ済み（もとの位置へ戻せます）」(mock A-PianoRoll)", async () => {
+  it("selected notes:「選択 3 ノート ・ D4 E4 F4 ・ クオンタイズ済み（もとの位置へ戻せます）」(the scene pianoRoll)", async () => {
     await scene("pianoRoll");
     show(StatusLine);
     expect(left()).toBe("選択 3 ノート ・ D4 E4 F4 ・ クオンタイズ済み（もとの位置へ戻せます）");
@@ -228,7 +228,7 @@ describe("status line (around the piano roll)", () => {
     expect(left()).toContain("選択 3 ノート");
   });
 
-  it("piano roll open while playing:「1 ピアノ ・ Aメロ ・ テイク 2 / 3 ・ 鳴っている音 C3 E3 G3 C4」(mock F-PRPlay)", async () => {
+  it("piano roll open while playing:「1 ピアノ ・ Aメロ ・ テイク 2 / 3 ・ 鳴っている音 C3 E3 G3 C4」(the scene pianoRollPlay)", async () => {
     await scene("pianoRollPlay", (s) => (s.transport.position = at(4, 1, TPQ / 2)));
     show(StatusLine);
     expect(left()).toBe("1 ピアノ ・ Aメロ ・ テイク 2 / 3");
@@ -284,7 +284,7 @@ describe("status line (around the piano roll)", () => {
   });
 });
 
-describe("status line (piano roll where there is no clip, mock F-PREmpty)", () => {
+describe("status line (piano roll where there is no clip, the scene pianoRollEmpty)", () => {
   const left = () => text(q(".message"));
   const empty = (edit?: (s: AppState) => void) => {
     const s = fakeScene("pianoRollEmpty")!.state;

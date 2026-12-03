@@ -1,5 +1,5 @@
 <!-- Right end: the open panel (shelf or params; only the one in front) and the vertical headings of both, the one in front with ▾ in the accent color.
-     Mock F-Empty (vertical headings), F-WindowOpen (in the params vertical heading, the name and count of the chosen plugin), LA-ComposeShelf720 (the heading in front). Contents are Shelf.svelte and params/ParamsPanel.svelte. -->
+     Mock F-Empty (vertical headings), the scene windowOpen (in the params vertical heading, the name and count of the chosen plugin), LA-ComposeShelf720 (the heading in front). Contents are Shelf.svelte and params/ParamsPanel.svelte. -->
 <script lang="ts">
   import type { Band } from "../bridge";
   import { current, send } from "../state/app.svelte";

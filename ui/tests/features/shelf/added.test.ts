@@ -173,7 +173,7 @@ describe("shelf headings (mock F5-SF2Shelf, F5-PluginLoading, spec 3 83, Y12)", 
   });
 });
 
-describe("search (mock F5-ShelfSearch)", () => {
+describe("search (the scene shelfSearch)", () => {
   it("matches name, maker and type, and opens only headings with a match. The count is 「matches / all」", () => {
     show(RightRail, scene("shelfSearch"));
     shelfUi.query = "Dragonfly";
@@ -259,7 +259,7 @@ describe("favorites (spec 3 86-4)", () => {
   });
 });
 
-describe("try-out box (mock F5-PluginLoading, F5-PluginAudition, F5-ShelfFx, spec 3 Y14)", () => {
+describe("try-out box (mocks F5-PluginLoading, F5-PluginAudition, spec 3 Y14)", () => {
   it("loading: 「読みこみ中」「Surge XT を読みこんでいます…」 and 「やめる Esc」", () => {
     show(RightRail, scene("pluginLoading"));
     click('[data-group="c:instrument:synth"]');

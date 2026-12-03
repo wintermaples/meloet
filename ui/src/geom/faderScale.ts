@@ -32,7 +32,7 @@ export function fracToDb(frac: number): number | null {
   return null;
 }
 
-/** Scale mark text (+6, 0, −6, −12, −24, −60) and its length 0..1. −3 is where the color changes, so it gets no text (mock F4-Mixer). */
+/** Scale mark text (+6, 0, −6, −12, −24, −60) and its length 0..1. −3 is where the color changes, so it gets no text (the scene mixer). */
 export const SCALE_MARKS: readonly { label: string; frac: number }[] = meterScale
   .filter(([db]) => db !== -3)
   .map(([db, len]) => ({ label: db > 0 ? `+${db}` : String(db).replace("-", MINUS), frac: len / 100 }));

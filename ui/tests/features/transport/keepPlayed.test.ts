@@ -94,7 +94,7 @@ describe("the button in the top band", () => {
   });
 
   it("in a narrow window it is the first thing to leave, into the overflow part: nothing that was there before gives way to it", () => {
-    const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20, overdub: 60 };
+    const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, overdub: 60 };
     const stubs = { songName: 40 };
     const fit = (room: number) => transportFit(room, w, stubs, 40, null);
     const all = Object.values(w).reduce((a, b) => a + b, 0);
@@ -102,7 +102,7 @@ describe("the button in the top band", () => {
     expect(fit(all).inOverflow.size).toBe(0);
     // One px short: only the button goes, into the overflow part, and everything else is as without it.
     const short = fit(all - 1);
-    expect(short.shown).toEqual({ keepPlayed: false, keys: true, songName: true, load: true, countIn: true, positionLabels: true, overdub: true });
+    expect(short.shown).toEqual({ keepPlayed: false, keys: true, songName: true, load: true, countIn: true, overdub: true });
     expect([...short.inOverflow]).toEqual(["keepPlayed"]);
     // Below that the rest folds as in a row where the overflow button stood in its place from the start.
     const asButton = (room: number) => transportFit(room, { ...w, keepPlayed: 40 }, stubs, 40, null);

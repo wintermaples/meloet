@@ -1,4 +1,4 @@
-<!-- The arrange (mock Main, F-ArrangeRec, F-Takes, F-Empty). When shrunk, the overview (the upper band of A-PianoRoll).
+<!-- The arrange (mock Main, F-ArrangeRec, F-Takes, F-Empty). When shrunk, the overview (the upper band of the scene pianoRoll).
      Bar lines, clips and overview lines are WebGL. Names, tags and the playhead line are HTML. children are things laid over the arrange (output choice, hints).
      While playing, the lines and the tip of the recording clip move on every frame of the WebGL side (everyGlFrame).
      A clip drag (mock R3-Arrange) leaves the original place on the big face with a gray.7 border and draws the moving clips in a small slot (recordingClip;

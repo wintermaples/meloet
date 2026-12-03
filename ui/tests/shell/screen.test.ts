@@ -4,7 +4,7 @@ import { decodeTelemetry, keyIsDown } from "../../src/bridge/telemetry";
 import type { AppState, Command } from "../../src/bridge";
 import { bandCountsShown, bandTabWidth, fold } from "../../src/parts/fit";
 import { TOOLBAR_ORDER } from "../../src/features/pianoroll/toolbarFit";
-import { PeakHold, dbNumber, msText, peakNumberText, peakText, textParts } from "../../src/model/format";
+import { PeakHold, dbNumber, msText, peakText, textParts } from "../../src/model/format";
 import { mock, tokensAt } from "../../src/design/tokens";
 import { handleKeydown, handlePointerdown } from "../../src/commands/keydown";
 import { hideTip, term, tipVisible } from "../../src/parts/tip.svelte";
@@ -62,8 +62,6 @@ describe("how numbers are shown", () => {
     expect(peakText(10 ** (-89.9 / 20))).toBe("−89.9 dB");
     expect(peakText(10 ** (-90.1 / 20))).toBe("−∞ dB");
     expect(peakText(0)).toBe("−∞ dB");
-    expect(peakNumberText(10 ** (-6.2 / 20))).toBe("−6.2");
-    expect(peakNumberText(0)).toBe("−∞");
   });
   it("the largest value in the last 1 second", () => {
     const h = new PeakHold(1000);
@@ -95,7 +93,7 @@ describe("how numbers are shown", () => {
 describe("mock.* (sizes only in the mock)", () => {
   // Checks only what this screen frame added (mock.* of other parts are in those parts' tests).
   const mine = Object.entries(mock).filter(([k]) => /^mock\.(transport|arrange|track|overview)\./.test(k));
-  it("there is something to check", () => expect(mine.length).toBe(13));
+  it("there is something to check", () => expect(mine.length).toBe(11));
   it.each(mine)("the value of %s is in the mock, and the scaled value is an integer (rounded)", (_, tok) => {
     const html = readMock(tok.board);
     expect(html).toContain(`${tok.value}px`);

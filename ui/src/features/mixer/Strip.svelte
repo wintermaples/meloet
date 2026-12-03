@@ -1,4 +1,4 @@
-<!-- One mixer strip (mock F4-Mixer). From the top: the heading (number or A / B, and the name), the arpeggio's row (E2; empty unless on), the instrument / return / output slot, 4 inserts, sends, pan,
+<!-- One mixer strip (the scene mixer). From the top: the heading (number or A / B, and the name), the arpeggio's row (E2; empty unless on), the instrument / return / output slot, 4 inserts, sends, pan,
      the scale marks, fader and meter, the fader value, M / S / ●. The meter is a slot in the mixerMeters region (the MixerStrips box).
      Insert reorder (spec 3 (86-2)): hold a filled slot and move it up or down. An accent line where it goes in; release sends one MoveInsert; Esc cancels. Only inside the same strip. -->
 <script lang="ts">
@@ -530,7 +530,7 @@
     overflow: hidden;
     white-space: nowrap;
   }
-  /* Below the fader value (mock F6-MixerAuto / F6-MixerRest: height 20, 「オートメーション」 in gray.8; when resting, 「休み」 and 「もどす」). */
+  /* Below the fader value (the scenes mixerAuto and mixerRest: height 20, 「オートメーション」 in gray.8; when resting, 「休み」 and 「もどす」). */
   .auto-row {
     height: var(--part-toggle-size);
     flex-shrink: 0;

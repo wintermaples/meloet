@@ -34,7 +34,7 @@
 {/if}
 
 <style>
-  /* The space.2 gap comes from where the samples sit in mocks F-Connect4 and F-ParamFew. */
+  /* The space.2 gap comes from where the samples sit in mock F-Connect4. */
   .tip {
     position: fixed;
     z-index: 1000;

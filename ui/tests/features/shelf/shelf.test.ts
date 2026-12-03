@@ -552,7 +552,7 @@ describe("status line and input meter (mock F4-ShelfAudition, F4-ShelfReplace, R
     fold(["bass", "drums", "padStrings", "wind", "synth"]);
     expect(say()).toBe("音色 31 ・ ピアノ ・ 鍵盤 と ギター をひらいています");
     app.setState(s);
-    // The count is the number of rows shown on the shelf. While searching, 「さがす「オルガン」・ 合う物 7 個」 (mock F5-ShelfSearch).
+    // The count is the number of rows shown on the shelf. While searching, 「さがす「オルガン」・ 合う物 7 個」 (the scene shelfSearch).
     fold([]);
     shelfUi.query = "オルガン";
     expect(say()).toBe("さがす「オルガン」・ 合う物 7 個");

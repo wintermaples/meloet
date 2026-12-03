@@ -93,7 +93,7 @@ describe("shape of protocol 26", () => {
   });
 });
 
-describe("fake scenes (mock F7-Export, F7-Exporting, R11-Fit)", () => {
+describe("fake scenes (mocks F7-Export, F7-Exporting)", () => {
   it("exportDialog (F7-Export): the whole song as wav. The check is done, −0.6 dB, no clipping", () => {
     const s = scene("exportDialog");
     expect(s.export.run).toBeNull();

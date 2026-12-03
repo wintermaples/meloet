@@ -121,7 +121,7 @@ describe("meter binary (versions 4 to 6): mic meter", () => {
   });
 });
 
-describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-SettingsAdv, R11-Fit)", () => {
+describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-SettingsAdv)", () => {
   // scenes added here. A scene with the same name as an earlier scene overwrites it, because the later definition wins.
   const ROUND_7 = [
     "vocalTrack",

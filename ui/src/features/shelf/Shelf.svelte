@@ -1,4 +1,4 @@
-<!-- The shelf (the right panel; mock F4-ShelfSample, F4-ShelfAudition, F4-ShelfReplace, F5-SF2Shelf, F5-ShelfFx, F5-ShelfSearch, F5-PluginLoading, F5-PluginAudition, R8-Missing; width size.shelf).
+<!-- The shelf (the right panel; mocks F4-ShelfSample, F4-ShelfAudition, F4-ShelfReplace, F5-SF2Shelf, F5-PluginLoading, F5-PluginAudition, R8-Missing; width size.shelf).
      Heading (▾ shelf, the instruments N / effects N toggle, P), the text of the current mode, the search box, all / favorites, the list (shelfList.ts).
      The list goes built-in → added later (SF2 files → plugin kinds). Even with hundreds of rows, only the visible rows are made.
      The query, favorites only and folded headings are kept only by the screen (shelfUi.svelte.ts). Choosing a row, put in, cancel, star and sample are intents to core.
@@ -238,7 +238,7 @@
     e.preventDefault();
     openContextMenu(e.clientX, e.clientY, unaddMenu(file, shelf.unadd, send));
   }
-  /** The mix of reverb and delay put on a track or the master starts at 30 % (spec 3 (86); the text is from mock F5-ShelfFx). */
+  /** The mix of reverb and delay put on a track or the master starts at 30 % (spec 3 (86); the text is from the scene shelfFx). */
   const mixStart = $derived.by(() => {
     if (shelf.mode.kind !== "insertEffect" || shelf.mode.strip.kind === "return" || !shelf.chosenEffect) return false;
     const e = shelf.chosenEffect;
@@ -764,7 +764,7 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  /* Rows added later and effect rows under a heading (mock F5-SF2Shelf, F5-ShelfFx: left 24). */
+  /* Rows added later and effect rows under a heading (mock F5-SF2Shelf: left 24). */
   .row.added {
     padding-left: var(--space-6);
   }
@@ -871,7 +871,7 @@
   .time {
     color: var(--color-accent-ink);
   }
-  /* The hint and buttons that open under the chosen row (mock F4-ShelfAudition, F5-PluginAudition, F5-ShelfFx). */
+  /* The hint and buttons that open under the chosen row (mocks F4-ShelfAudition, F5-PluginAudition). */
   .box {
     display: flex;
     flex-direction: column;
@@ -902,7 +902,7 @@
     gap: var(--space-2);
     flex-wrap: wrap;
   }
-  /* Stopped plugin (mock A-Mixer: a rec line.hair border, margin 0 / 12 / 12, padding 8). */
+  /* Stopped plugin (a rec line.hair border, margin 0 / 12 / 12, padding 8). */
   .stopped {
     flex-shrink: 0;
     display: flex;

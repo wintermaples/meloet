@@ -1,5 +1,5 @@
 // The automation band screen (spec 2 (Automation point, Automation band heading, write, resting, Handle moved by automation),
-// spec 3 (Y16), mocks F6-AutoRec / F6-AutoRest / F6-MixerAuto / F6-MixerRest / R10-AutoEdit).
+// spec 3 (Y16), mocks F6-AutoRec / F6-AutoRest / R10-AutoEdit).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AutomationView, LaneView, TrackView } from "../../../src/bridge";
@@ -266,7 +266,7 @@ describe("arrange bands (mocks F6-AutoRec / F6-AutoRest)", () => {
   });
 });
 
-describe("mixer (mocks F6-MixerAuto / F6-MixerRest)", () => {
+describe("mixer (the scenes mixerAuto and mixerRest)", () => {
   it("a fader being moved has an accent border and 「オートメーション」 below. Resting shows 「休み」 and 「もどす」. Other strips keep the same row height", () => {
     show(MixerStrips, scene("mixerRest"));
     const rows = qa("[data-test=mixer-auto]");

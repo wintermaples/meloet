@@ -1,4 +1,4 @@
-// Mounts the piano roll of a drum track (mock R7-Drum) and checks: the instrument names in the key column, scale lock disabled,
+// Mounts the piano roll of a drum track (the scene drumRoll) and checks: the instrument names in the key column, scale lock disabled,
 // the note list columns, the right panel, and the sound names in the status line and input meter. Switching to a non-drum track goes back to the normal piano roll.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ import { take } from "../../support/pianoroll-fixture";
 vi.mock("../../../src/state/app.svelte", () => import("../../support/fake-app.svelte"));
 vi.mock("../../../src/state/shown.svelte", () => import("../../support/fake-shown.svelte"));
 
-// jsdom does not measure sizes. The note area is 668 × 440 as in mock R7-Drum (row height 36).
+// jsdom does not measure sizes. The note area is 668 × 440 as in the scene drumRoll (row height 36).
 const proto = HTMLElement.prototype;
 const hadW = Object.getOwnPropertyDescriptor(proto, "clientWidth");
 const hadH = Object.getOwnPropertyDescriptor(proto, "clientHeight");
@@ -65,7 +65,7 @@ interface Song {
   take: TakeNotes;
 }
 
-/** The song of mock R7-Drum. It shows 「8ビート」 of 「3 ドラム」. */
+/** The song of the scene drumRoll. It shows 「8ビート」 of 「3 ドラム」. */
 async function drumSong(edit?: (s: AppState) => void): Promise<Song> {
   const s = fakeScene("drumRoll")!.state;
   edit?.(s);
@@ -82,7 +82,7 @@ function show(component: Component): void {
   flushSync();
 }
 
-describe("key column (mock R7-Drum)", () => {
+describe("key column (the scene drumRoll)", () => {
   it("12 sound names from the top. Rows being hit are bright, unused rows are shown too. The width is the part.drum.keys column", async () => {
     await drumSong();
     show(Roll);

@@ -201,7 +201,7 @@ export function statusTexts(ctx: StatusTextInputs) {
   const windowName = (name: string, slot: PluginSlotRef | null) => spaced(slot ? t("status.windowPlace", { strip: slotName(slot), name }) : name);
 
   /**
-   * 「選択 3 ノート ・ D4 E4 F4 ・ クオンタイズ済み（もとの位置へ戻せます）」 (mock A-PianoRoll). Repeated names are grouped as 「スネア ×2」 (spec 3 85).
+   * 「選択 3 ノート ・ D4 E4 F4 ・ クオンタイズ済み（もとの位置へ戻せます）」 (the scene pianoRoll). Repeated names are grouped as 「スネア ×2」 (spec 3 85).
    * With 5 or more names, 「…」 after 4.
    */
   /** The time signature at the first selected note of the shown take, the one the note panel counts lengths in (the song start's when none). */

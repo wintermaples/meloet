@@ -1,4 +1,4 @@
-// Horizontal zoom of the arrange (− ＋, Mod + wheel), the horizontal scroll bar, and the overview's「見えている範囲の枠」(spec 3, mock R3-Arrange, A-PianoRoll).
+// Horizontal zoom of the arrange (− ＋, Mod + wheel), the horizontal scroll bar, and the overview's「見えている範囲の枠」(spec 3, mock R3-Arrange).
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView } from "../../../src/bridge";
@@ -230,7 +230,7 @@ describe("the overview's「見えている範囲の枠」", () => {
     expect(lines().shiftX).toBe(WIDTH + 100);
   });
 
-  it("with the piano roll open, the range visible in the piano roll (A-PianoRoll: bars 1–5 → x 0–256)", () => {
+  it("with the piano roll open, the range visible in the piano roll (the scene pianoRoll: bars 1–5 → x 0–256)", () => {
     Object.assign(prView, { scrollTick: 0, areaWidth: 1280, quarterPx: 80 });
     show(overview(true));
     // The tracks' lines, then the frame over them.

@@ -1,5 +1,5 @@
 // Screen: the export dialog, 「くわしく」, progress and 「やめる」 in the status line, 「フォルダをひらく」, menu and keys
-// (spec 3 (34-B), spec 2 (Export progress), spec 6, mock F7-Export, F7-Exporting, F-Export, R11-Fit).
+// (spec 3 (34-B), spec 2 (Export progress), spec 6, mocks F7-Export, F7-Exporting, F-Export).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, ExportDialogView, ExportView } from "../../../src/bridge";
@@ -212,7 +212,7 @@ describe("export dialog (mock F7-Export, spec 3 (34-B))", () => {
     expect([pick.disabled, pick.getAttribute("aria-checked")]).toEqual([true, "true"]);
   });
 
-  it("R11-Fit: the contents are in a scrolling box, the heading and the bottom buttons are outside it", () => {
+  it(": the contents are in a scrolling box, the heading and the bottom buttons are outside it", () => {
     show(ExportDialog, scene("exportAdvanced"));
     const body = q('[data-test="export-body"]')!;
     expect(body.contains(q('[data-test="export-check"]'))).toBe(true);

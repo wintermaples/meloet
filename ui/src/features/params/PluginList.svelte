@@ -1,4 +1,4 @@
-<!-- The parameter list of a plugin (spec 3, the 「パラメータ」 rule; mocks F-ParamFew, F-ParamMany, F-ParamSearch, F-ParamNoWindow).
+<!-- The parameter list of a plugin (spec 3, the 「パラメータ」 rule; mocks F-ParamMany, F-ParamSearch).
      ParamTableBook fetches the names and groups only once; changed values come in paramValues. Rows and headings are 24 high,
      and only the part in view is made (even with 2855 rows). Only the screen keeps which groups are folded. This part lives
      as long as one plugin in one slot; if a new table (after an undo, ...) has the same groups in order, the folding and the

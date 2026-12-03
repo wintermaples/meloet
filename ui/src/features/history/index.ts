@@ -3,3 +3,4 @@ export { default as HistoryHead } from "./HistoryHead.svelte";
 export { default as HistoryList } from "./HistoryList.svelte";
 export { macroDeleteRows, macroRunRows } from "./macros";
 export { knobTieText, laneNameText, stepNameText, stepWhatText } from "./stepText";
+import "./ops";

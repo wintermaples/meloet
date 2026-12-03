@@ -1,9 +1,10 @@
 // The key actions of chords.ts as operations (types.ts). Each checks and runs the way its key does: keyActionUsable and
 // runKeyAction in keydown.ts. The menu bar puts those of its rows in its menus (shell/menu/menus.ts); the keys that are in no
-// menu are the section "keys". Does not know the DOM.
+// menu (with the markers' keys, which the timeline takes) are the section "keys". Does not know the DOM.
 
-import type { AppState, Band } from "../bridge";
+import type { AppState, Band, Command } from "../bridge";
 import { t, type TextKey } from "../text";
+import { pickTimeline } from "../state/pick";
 import { prView } from "../state/view.svelte";
 import type { KeyAction } from "./chords";
 import { arrangeDeleteUsable, keyActionUsable, pianoRollOpen, runKeyAction, songBusy } from "./keydown";
@@ -121,8 +122,33 @@ const track = (): Op[] => [
   keyOp("menu.prevTake", "menu.track", { kind: "stepTake", delta: -1 }, (k) => k.shift(t("key.take")), { usable: canStepTake }),
 ];
 
+/** Markers at the play line: the keys K and Alt ← →, which the timeline takes. */
+function marker(id: TextKey, key: (k: KeyNames) => string, usable: (c: Ctx) => boolean, command: (c: Ctx) => Command): Op {
+  return {
+    id,
+    label: id,
+    where: "keyList.group.arrange",
+    key,
+    usable,
+    run: (c) => {
+      c.deps.send(command(c));
+      pickTimeline();
+    },
+  };
+}
+
+const markersUsable = (c: Ctx) => !busy(c) && c.state.timeline.markers.length > 0;
+
 /** Keys that are in no menu (spec 4 rows of one operation). */
 const keys = (): Op[] => [
+  marker(
+    "keyList.addMarker",
+    () => t("key.marker"),
+    (c) => !busy(c),
+    (c) => ({ type: "addMarker", name: t("marker.newName", { count: c.state.timeline.markers.length + 1 }), tick: null }),
+  ),
+  marker("palette.nextMarker", (k) => k.alt(t("key.right")), markersUsable, () => ({ type: "stepMarker", forward: true })),
+  marker("palette.prevMarker", (k) => k.alt(t("key.left")), markersUsable, () => ({ type: "stepMarker", forward: false })),
   keyOp("keyList.renameTrack", "keyList.group.arrange", { kind: "renameTrack" }, () => t("key.renameTrack"), { id: "keys.renameTrack" }),
   keyOp("keyList.bypass", "keyList.group.mixer", { kind: "bypass" }, () => t("key.bypass"), { id: "keys.bypass" }),
   keyOp("keyList.menuBar", "keyList.group.view", { kind: "menuBar" }, () => t("key.f10"), { id: "keys.menuBar" }),

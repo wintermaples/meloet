@@ -1,17 +1,17 @@
 // The registry of operations (commands/registry.ts): its ids are the pinned ids of fixtures/ops.txt, each once; what it gives
-// does not depend on the order modules hand theirs in; the key actions as operations check, mark and write their keys as the
-// menu rows and the palette rows do.
+// does not depend on the order modules hand theirs in; every key action that is one operation by itself is one; what a menu
+// or the palette shows does not read the play position.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
 import { fakeScene } from "../../scenes/fake";
-import { keyNames, MENU_TREE, topMenus, type ListEntry, type ListRow } from "../../src/shell/menu/menus";
+import { keyNames, MENU_TREE } from "../../src/shell/menu/menus";
 import { MENU_OPS } from "../../src/shell/menu/menuOps";
-import { paletteOperations } from "../../src/commands/palette";
 import { allOps, opCtx } from "../../src/commands/registry";
 import { MENU_KEY_OPS } from "../../src/commands/keyOps";
+import { ACTION_ROWS } from "../../src/commands/keyList";
 import type { Op } from "../../src/commands/types";
 import type { KeyDeps } from "../../src/commands/keydown";
-import type { Platform } from "../../src/commands/chords";
+import type { KeyAction, Platform } from "../../src/commands/chords";
 import { shownOf } from "../../src/model/notes";
 import { prView } from "../../src/state/view.svelte";
 import * as app from "../support/fake-app.svelte";
@@ -46,6 +46,30 @@ function pinnedIds(): Set<string> {
   return ids;
 }
 
+/** Keys of the key list that are not operations by themselves: they belong to a part with focus, or take a direction or a value. */
+const NOT_OPERATIONS = new Set<KeyAction["kind"]>([
+  "back",
+  "chooserUp",
+  "chooserDown",
+  "chooserConfirm",
+  "shelfStep",
+  "shelfConfirm",
+  "shelfSample",
+  "shelfFavorite",
+  "historyStep",
+  "historyHome",
+  "historyConfirm",
+  "nudge",
+  "tool",
+  "toggleBand",
+  "scale",
+  "zoom",
+  "stepTake",
+  "palette",
+  // 「再生」 and 「止める」 of the 「再生」 menu.
+  "playStop",
+]);
+
 const PLATFORMS: readonly Platform[] = ["other", "mac"];
 const NOTES = take([
   [0, 480, 60],
@@ -68,12 +92,6 @@ function depsOf(state: AppState, notes: boolean, sent: Command[] = []): KeyDeps 
     pianoRoll: () => (notes ? shownOf(NOTES, 0) : null),
     playTick: () => 0,
   };
-}
-
-function rowsById(entries: readonly ListEntry[]): Map<string, ListRow> {
-  const out = new Map<string, ListRow>();
-  for (const e of entries) if (e.kind === "row" && e.id) out.set(e.id, e);
-  return out;
 }
 
 beforeEach(() => app.reset());
@@ -99,7 +117,7 @@ describe("the menu bar", () => {
   });
 });
 
-describe("the order of a read", () => {
+describe("a read", () => {
   it("does not depend on the order the sections were handed in", async () => {
     const one = (id: string): Op => ({ id, label: "menu.save", where: "menu.file", usable: () => true });
     const read = async (order: readonly ("menu.file" | "keys")[]) => {
@@ -111,35 +129,36 @@ describe("the order of a read", () => {
     expect(await read(["keys", "menu.file"])).toEqual(["c", "b", "a"]);
     expect(await read(["menu.file", "keys"])).toEqual(["c", "b", "a"]);
   });
+
+  it("of a section nobody handed in, or of an id twice, is a mistake", async () => {
+    vi.resetModules();
+    const r = await import("../../src/commands/registry");
+    expect(() => r.allOps("keys")).toThrow("not handed in");
+    const one = (id: string): Op => ({ id, label: "menu.save", where: "menu.file", usable: () => true });
+    r.defineOps("menu.file", () => [one("a")]);
+    r.defineOps("keys", () => [one("a")]);
+    expect(() => r.allOps()).toThrow("handed in twice");
+  });
 });
 
-describe("the key actions as operations", () => {
-  it("check, mark and write their keys as their menu rows do, and keys in no menu as their palette rows do", () => {
-    let compared = 0;
-    for (const s of SCENES) {
-      const state = fakeScene(s.name)!.state;
-      prView.focus = s.focus;
-      for (const platform of PLATFORMS) {
-        const deps = depsOf(state, s.notes);
-        const c = opCtx(state, deps, platform);
-        const k = keyNames(platform);
-        const rows = rowsById(topMenus(state, deps, platform, false).flatMap((m) => m.entries));
-        const palette = new Map(paletteOperations(state, deps, platform).map((o) => [o.id, o]));
-        for (const o of allOps()) {
-          const seen = { usable: o.usable(c), checked: o.checked?.(c), key: o.key?.(k), action: o.action };
-          const row = rows.get(o.id);
-          const want = row ?? palette.get(o.id);
-          expect(want, `${o.id} is a menu row or a palette row`).toBeDefined();
-          expect(seen, `${o.id} in ${s.name} (${platform})`).toEqual({ usable: want!.usable, checked: want!.checked, key: want!.key, action: want!.action });
-          compared++;
-        }
-      }
-      prView.focus = "arrange";
+describe("the key actions", () => {
+  it("that are one operation by themselves and in no menu are the operations of the keys, as the key list writes them", () => {
+    const inMenus = new Set(MENU_KEY_OPS.map((o) => o.action!.kind));
+    const alone = (Object.entries(ACTION_ROWS) as [KeyAction["kind"], (typeof ACTION_ROWS)[KeyAction["kind"]]][]).filter(
+      ([kind, rows]) => !NOT_OPERATIONS.has(kind) && !inMenus.has(kind) && rows.length === 1,
+    );
+    const keys = allOps("keys").filter((o) => o.action);
+    expect(keys.map((o) => o.id)).toEqual(alone.map(([kind]) => `keys.${kind}`));
+    for (const [kind, [row]] of alone) {
+      const o = keys.find((x) => x.action!.kind === kind)!;
+      expect([o.label, o.where]).toEqual([row!.label, `keyList.group.${row!.group}`]);
+      for (const p of PLATFORMS) expect(o.key!(keyNames(p))).toBe(row!.keys(keyNames(p)));
     }
-    expect(compared).toBe(allOps().length * SCENES.length * PLATFORMS.length);
   });
+});
 
-  it("usable and checked do not read the play position", () => {
+describe("what a menu or the palette shows", () => {
+  it("does not read the play position", () => {
     for (const s of SCENES) {
       const state = fakeScene(s.name)!.state;
       prView.focus = s.focus;
@@ -150,7 +169,7 @@ describe("the key actions as operations", () => {
         },
       };
       const c = opCtx(state, deps, "other");
-      for (const o of allOps()) expect(() => [o.usable(c), o.checked?.(c)], o.id).not.toThrow();
+      for (const o of allOps()) expect(() => [o.usable(c), o.checked?.(c), o.hint?.(c), o.items?.(c)], o.id).not.toThrow();
       prView.focus = "arrange";
     }
   });

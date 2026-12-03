@@ -1,25 +1,25 @@
-// The table of the command palette. One list of operations made from what the menu bar shows (menus.ts), the
-// right-click menus of the selected track and the chosen clip, and the keys of the key list (keyList.ts) that are in no menu.
-// Each runs the same way as its menu row or key, so the palette sends the same intents. Does not know the DOM.
+// The table of the command palette: the operations of the registry (registry.ts) in its order (the menus of the menu bar,
+// then the keys that are in no menu), with the rows of the right-click menus of the selected track and the chosen clip, and
+// the rows the groups of the screen give (provideRows of registry.ts: the macros), between them. Each runs the same way as its menu
+// row or key, so the palette sends the same intents. Does not know the DOM.
 //
-// For shortcuts the person sets and macros: `id` stays the same between runs and versions (the text key of the row's
-// name; a child row adds `/` and its place), `action` is the key's intent when the row goes the same way as a key, `key` is the
+// For shortcuts the person sets and macros: `id` stays the same between runs and versions (the operation's id; a row of a ▸
+// list adds `/` and its place), `action` is the key's intent when the row goes the same way as a key, `key` is the
 // key written now, and `run` does it.
 
 import type { AppState } from "../bridge";
-import { keyActionUsable, runKeyAction, songBusy, type KeyDeps } from "./keydown";
-import { ACTION_ROWS, labelOf } from "./keyList";
+import { songBusy, type KeyDeps } from "./keydown";
+import "./keyOps";
+import { allOps, opCtx, providedRows, SECTIONS } from "./registry";
 import { shortcutMap, shownKey } from "./shortcuts";
 import type { KeyAction, Platform } from "./chords";
+import type { Op } from "./types";
 import { t, textIn, type TextKey } from "../text";
 import { bounceable } from "../features/arrange/bounce";
 import { revealTrack } from "../state/reveal.svelte";
 import { startClipRename } from "../state/clipName.svelte";
-import { macroOperations } from "../features/history/macros";
 import { listEntries } from "../parts/menu/contextMenu.svelte";
 import { keyNames, type ListEntry } from "../parts/menu/list";
-import { TOP_MENUS, topMenus } from "../shell/menu/menus";
-import { pickTimeline } from "../state/pick";
 import { trackContextMenu } from "../features/tracks/trackMenu";
 
 export interface Operation {
@@ -43,33 +43,6 @@ export interface Operation {
   jump?: boolean;
 }
 
-/** Child lists whose rows are made from the song or the PC (their places change): not in the table. */
-const CHANGING_SUBS = new Set<string>(["menu.recentSongs", "menu.muteSets", "menu.macros", "menu.deleteMacro"]);
-
-/** Keys of the key list that are not operations by themselves: they belong to a part with focus, or take a direction or a value. */
-const NOT_OPERATIONS = new Set<KeyAction["kind"]>([
-  "back",
-  "chooserUp",
-  "chooserDown",
-  "chooserConfirm",
-  "shelfStep",
-  "shelfConfirm",
-  "shelfSample",
-  "shelfFavorite",
-  "historyStep",
-  "historyHome",
-  "historyConfirm",
-  "nudge",
-  "tool",
-  "toggleBand",
-  "scale",
-  "zoom",
-  "stepTake",
-  "palette",
-  // 「再生」 and 「止める」 of the 「再生」 menu.
-  "playStop",
-]);
-
 /** Hiragana and katakana alike, full and half width alike, case, spaces and marks left out. */
 export function fold(text: string): string {
   return text
@@ -84,8 +57,18 @@ function namesOf(key: TextKey, values?: Record<string, string | number>): string
   return [fold(textIn("ja", key, values)), fold(textIn("en", key, values))];
 }
 
+const namesKept = new WeakMap<Op, string[]>();
+
+/** The names of an operation, by its text key and the name shown: they do not change while the page lives. */
+function opNames(o: Op, label: string): string[] {
+  let names = namesKept.get(o);
+  if (!names) namesKept.set(o, (names = [...new Set([...namesOf(o.label), fold(label)])]));
+  return names;
+}
+
 /** The table. Builds anew from the state each time (rows that cannot be used now are in it too, as in the menus). */
 export function paletteOperations(state: AppState, deps: KeyDeps, platform: Platform): Operation[] {
+  const c = opCtx(state, deps, platform);
   const k = keyNames(platform);
   const out: Operation[] = [];
   const seen = new Set<string>();
@@ -98,24 +81,37 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
   // A row of a list, and the rows of its child list (「表示の大きさ ▸ 125 %」).
   const fromList = (entries: readonly ListEntry[], where: string, parent: { id: string; label: string; names: string[] } | null) => {
     entries.forEach((e, i) => {
-      if (e.kind !== "row" || e.action?.kind === "palette") return;
+      if (e.kind !== "row") return;
       const id = parent ? `${parent.id}/${i}` : e.id;
       if (!id) return;
       const label = parent ? `${parent.label} ▸ ${e.label}` : e.label;
       const own = [...new Set([...(e.id ? namesOf(e.id) : []), fold(e.label)])];
       const names = parent ? parent.names.flatMap((p) => own.map((n) => p + n)) : own;
       if (e.sub) {
-        if (!CHANGING_SUBS.has(id)) fromList(e.sub, where, { id, label, names });
+        fromList(e.sub, where, { id, label, names });
         return;
       }
       if (!e.run) return;
-      // A row of the menu bar holds the KeyAction of its operation.
-      const action = e.action as KeyAction | undefined;
-      add({ id, label, names, where, key: e.key, action, usable: e.usable, checked: e.checked, hint: e.hint, run: e.run });
+      add({ id, label, names, where, key: e.key, usable: e.usable, checked: e.checked, hint: e.hint, run: e.run });
     });
   };
 
-  topMenus(state, deps, platform, false).forEach((menu, i) => fromList(menu.entries, t(TOP_MENUS[i]!), null));
+  const fromOp = (o: Op) => {
+    if (o.palette === false) return;
+    const label = t(o.label);
+    const names = opNames(o, label);
+    const where = t(o.where);
+    if (o.items) {
+      if (!o.changing) fromList(o.items(c), where, { id: o.id, label, names });
+      return;
+    }
+    if (!o.run) return;
+    const hint = o.hint?.(c);
+    const run = () => o.run!(c);
+    add({ id: o.id, label, names, where, key: o.key?.(k), action: o.action, usable: o.usable(c), checked: o.checked?.(c), hint: hint && t(hint), run });
+  };
+
+  for (const section of SECTIONS) if (section !== "keys") allOps(section).forEach(fromOp);
 
   // The right-click menu of the selected track (what is not in the 「トラック」 menu).
   const track = state.song.tracks.find((x) => x.id === state.song.playTarget) ?? null;
@@ -142,60 +138,10 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
     deps.send({ type: "bounceToAudio", clips: [...chosen] }),
   );
 
-  // Each macro, by its name (not by its place in 「型を行う ▸」, which changes).
-  for (const op of macroOperations(state, busy, deps.send, fold)) add(op);
+  for (const op of providedRows(c)) add(op);
 
-  // Markers at the play line (the keys K and Alt ← →, taken by the timeline).
-  const markers = state.timeline.markers;
-  const whereArrange = t("keyList.group.arrange");
-  add({
-    id: "keyList.addMarker",
-    label: t("keyList.addMarker"),
-    names: namesOf("keyList.addMarker"),
-    where: whereArrange,
-    key: t("key.marker"),
-    usable: !busy,
-    run: () => {
-      deps.send({ type: "addMarker", name: t("marker.newName", { count: markers.length + 1 }), tick: null });
-      pickTimeline();
-    },
-  });
-  for (const [id, forward, key] of [
-    ["palette.nextMarker", true, k.alt(t("key.right"))],
-    ["palette.prevMarker", false, k.alt(t("key.left"))],
-  ] as const) {
-    add({
-      id,
-      label: t(id),
-      names: namesOf(id),
-      where: whereArrange,
-      key,
-      usable: !busy && markers.length > 0,
-      run: () => {
-        deps.send({ type: "stepMarker", forward });
-        pickTimeline();
-      },
-    });
-  }
+  allOps("keys").forEach(fromOp);
 
-  // Keys that are in no menu (F2, B, F10).
-  const covered = new Set(out.map((op) => op.action?.kind));
-  for (const [kind, rows] of Object.entries(ACTION_ROWS) as [KeyAction["kind"], (typeof ACTION_ROWS)[KeyAction["kind"]]][]) {
-    if (NOT_OPERATIONS.has(kind) || covered.has(kind) || rows.length !== 1) continue;
-    const row = rows[0]!;
-    const action = { kind } as KeyAction;
-    const label = labelOf(row);
-    add({
-      id: `keys.${kind}`,
-      label,
-      names: typeof row.label === "string" ? namesOf(row.label) : [fold(label)],
-      where: t(`keyList.group.${row.group}`),
-      key: row.keys(k),
-      action,
-      usable: keyActionUsable(action, deps),
-      run: () => void runKeyAction(action, deps),
-    });
-  }
   const set = shortcutMap(state.workspace.shortcuts);
   return out.map((row) => {
     const op = { ...row, defaultKey: row.key };

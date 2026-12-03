@@ -9,6 +9,7 @@
 import type { AppState } from "../bridge";
 import type { Platform } from "./chords";
 import type { KeyDeps } from "./keydown";
+import type { Operation } from "./palette";
 import type { Ctx, Op, OpId } from "./types";
 
 /** The sections in the order the command palette lists them: the menus of the menu bar, then the keys that are in no menu. */
@@ -54,10 +55,16 @@ function read(): NonNullable<typeof made> {
   return made;
 }
 
-/** Every operation, in SECTIONS order; with a section, only its own (none while it has not been handed in). */
+/**
+ * Every operation, in SECTIONS order; with a section, only its own. A section no module has handed in is a mistake: the
+ * module that hands it in is not loaded (the app loads them all through shell/ops.ts).
+ */
 export function allOps(section?: Section): readonly Op[] {
   const r = read();
-  return section === undefined ? r.all : (r.bySection.get(section) ?? []);
+  if (section === undefined) return r.all;
+  const ops = r.bySection.get(section);
+  if (!ops) fault(`the operations of ${section} are not handed in`);
+  return ops ?? [];
 }
 
 /** The operation with this id. Throws when there is none: ids are written in the code, so a missing one is a mistake. */
@@ -65,6 +72,21 @@ export function op(id: OpId): Op {
   const found = read().byId.get(id);
   if (!found) throw new Error(`no operation ${id}`);
   return found;
+}
+
+const providers = new Map<string, (c: Ctx) => readonly Operation[]>();
+
+/**
+ * Hands in rows of the command palette that are no operation: made from the song, each with an id of its own (the macros
+ * by name). The palette lists them after the rows of the selected track and the chosen clip.
+ */
+export function provideRows(name: string, rows: (c: Ctx) => readonly Operation[]): void {
+  providers.set(name, rows);
+}
+
+/** The rows handed in with provideRows, for one look. */
+export function providedRows(c: Ctx): Operation[] {
+  return [...providers.values()].flatMap((rows) => rows(c));
 }
 
 /** What operations read, for one look at the state. */

@@ -285,11 +285,8 @@
     },
     {
       "edge": "commands -> features/history",
-      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7); the palette reads macroOperations of macros.ts: the macros become a provider of the registry (R2)",
-      "imports": [
-        "commands/keydown.ts -> features/history/historyUi.svelte.ts",
-        "commands/palette.ts -> features/history/macros.ts"
-      ]
+      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7)",
+      "imports": ["commands/keydown.ts -> features/history/historyUi.svelte.ts"]
     },
     {
       "edge": "commands -> features/input",
@@ -318,11 +315,6 @@
       "edge": "commands -> features/tracks",
       "why": "the palette reads the selected track's rows from trackContextMenu of trackMenu.ts: its rows become operations (R6)",
       "imports": ["commands/palette.ts -> features/tracks/trackMenu.ts"]
-    },
-    {
-      "edge": "commands -> shell",
-      "why": "the palette makes its table from the menu bar's rows (topMenus of menus.ts): it reads the registry instead (R2)",
-      "imports": ["commands/palette.ts -> shell/menu/menus.ts"]
     },
     {
       "edge": "features/arrange -> shell",

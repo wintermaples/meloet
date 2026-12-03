@@ -11,7 +11,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../../parts/Button.svelte";
-  import { keyNames } from "../../shell/menu/menus";
+  import { keyNames } from "../../parts/menu/list";
   import { metrics } from "../../state/metrics.svelte";
   import { paletteOperations, type Operation } from "../../commands/palette";
   import { closeKeyList, keyList, toggleKeyGroup } from "./keyList.svelte";

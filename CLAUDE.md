@@ -105,15 +105,15 @@ ui/
   src/model/       pure readings of the state shapes that two parts or more share: names, words, clamps, no px, no DOM (mix.ts, params.ts, notes.ts, lanes.ts …)
   src/geom/        the lanes' coordinates: tick ↔ x and the rows (lanes.ts), the ruler (ruler.ts), folders and the tempo band (folders.ts, tempoGeom.ts), the fader scale (faderScale.ts)
   src/state/       the state two groups or more share: the app state (app.svelte.ts), the range in view (view.svelte.ts), the drag in progress and its cancel (drag.svelte.ts), the take shown (shown.svelte.ts) …
-  src/parts/       parts two features or more use that know no feature: buttons, fields, scroll bars, term tips (tip.svelte.ts), menu lists and context menus (menu/: contextMenu.svelte.ts), where a floating box opens (place.ts), the mixer's drag intents (mixDrag.ts), hiding parts by width (fit.ts) …
-  src/commands/    keys and operations: the default keys (chords.ts), the key handler and the Esc order (keydown.ts), the dialog that has the keys (back.ts), the keys the person sets (shortcuts.ts), the key list (keyList.ts), the command palette's table (palette.ts)
+  src/parts/       parts two features or more use that know no feature: buttons, fields, scroll bars, term tips (tip.svelte.ts), menu lists and context menus (menu/: contextMenu.svelte.ts; the rows of a list and how keys are written on them, list.ts), where a floating box opens (place.ts), the mixer's drag intents (mixDrag.ts), hiding parts by width (fit.ts) …
+  src/commands/    keys and operations: the default keys (chords.ts), the key handler and the Esc order (keydown.ts), the dialog that has the keys (back.ts), the keys the person sets (shortcuts.ts), the key list (keyList.ts), the registry of operations (registry.ts, types.ts; the key actions as operations in keyOps.ts), the command palette's table (palette.ts)
   src/features/    one folder per feature (arrange, tracks, pianoroll, mixer, params, shelf, timeline, automation, history, transport, input, status, settings, export, song, plugins, ai, takes, pack, help, palette); its face index.ts re-exports what the shell and other features import from it
   src/features/pianoroll/  the piano roll band (what is open in it band.svelte.ts, drag drag.ts, CC lanes cc.ts)
   src/features/mixer/      the mixer band (strips, faders, pan, sends, inserts)
   src/features/params/     the params panel on the right (built-in effects BuiltinList, plugins PluginList. The table is bridge/paramTable.ts)
   src/features/takes/      the comping band (「いいとこ取り」)
   src/features/help/       the about dialog and the key list dialog (the table is src/commands/keyList.ts)
-  src/shell/       App.svelte and what only it places: the band frames, the borders a person drags (panes.svelte.ts), the WebGL engine's start (Surface.svelte), the menu bar (menu/: menus.ts)
+  src/shell/       App.svelte and what only it places: the band frames, the borders a person drags (panes.svelte.ts), the WebGL engine's start (Surface.svelte), the menu bar (menu/: the menus as a tree of operation ids in menus.ts, the other rows' operations in menuOps.ts), the modules that hand in operations (ops.ts)
   src/dev/         an automatic helper inside the page that runs only when measuring (MELOET_UI_SCRIPT)
   tests/           the screen tests, in the folders of src/ (<layer>/, features/<feature>/, shell/), named by what they check; scenes/ for tests of the fake scenes, support/ for what tests share (setup.ts), fixtures/ (some written by Rust's tests)
 docs/

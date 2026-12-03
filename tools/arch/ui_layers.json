@@ -285,11 +285,8 @@
     },
     {
       "edge": "commands -> features/history",
-      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7); the palette reads macroOperations of macros.ts: the macros become a provider of the registry (R2)",
-      "imports": [
-        "commands/keydown.ts -> features/history/historyUi.svelte.ts",
-        "commands/palette.ts -> features/history/macros.ts"
-      ]
+      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7)",
+      "imports": ["commands/keydown.ts -> features/history/historyUi.svelte.ts"]
     },
     {
       "edge": "commands -> features/input",
@@ -320,24 +317,9 @@
       "imports": ["commands/palette.ts -> features/tracks/trackMenu.ts"]
     },
     {
-      "edge": "commands -> shell",
-      "why": "the key list and the palette read menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["commands/keyList.ts -> shell/menu/menus.ts", "commands/palette.ts -> shell/menu/menus.ts"]
-    },
-    {
       "edge": "features/arrange -> shell",
       "why": "the sizes a held border shows (shownRows, shownRightWidth of panes.svelte.ts, the shell's border drag): the shell passes them in when it composes the bands (band rebuild)",
       "imports": ["features/arrange/Arrange.svelte -> shell/panes.svelte.ts"]
-    },
-    {
-      "edge": "features/help -> shell",
-      "why": "KeyListDialog.svelte reads menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["features/help/KeyListDialog.svelte -> shell/menu/menus.ts"]
-    },
-    {
-      "edge": "features/history -> shell",
-      "why": "macros.ts reads menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["features/history/macros.ts -> shell/menu/menus.ts"]
     },
     {
       "edge": "features/params -> shell",
@@ -350,23 +332,9 @@
       "imports": ["features/shelf/Shelf.svelte -> shell/panes.svelte.ts"]
     },
     {
-      "edge": "features/tracks -> shell",
-      "why": "templates.svelte.ts reads menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["features/tracks/templates.svelte.ts -> shell/menu/menus.ts"]
-    },
-    {
       "edge": "parts -> commands",
       "why": "the key names a menu row shows come from the registry (R3, R6)",
       "imports": ["parts/menu/ContextMenu.svelte -> commands/chords.ts"]
-    },
-    {
-      "edge": "parts -> shell",
-      "why": "the menu lists read menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": [
-        "parts/menu/ContextMenu.svelte -> shell/menu/menus.ts",
-        "parts/menu/MenuList.svelte -> shell/menu/menus.ts",
-        "parts/menu/contextMenu.svelte.ts -> shell/menu/menus.ts"
-      ]
     }
   ]
 }

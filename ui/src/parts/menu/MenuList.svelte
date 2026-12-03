@@ -6,7 +6,7 @@
   import { onMount } from "svelte";
   import ScrollArea from "../ScrollArea.svelte";
   import MenuList from "./MenuList.svelte";
-  import type { ListEntry, ListRow } from "../../shell/menu/menus";
+  import type { ListEntry, ListRow } from "./list";
 
   interface Props {
     entries: readonly ListEntry[];

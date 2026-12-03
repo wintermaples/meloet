@@ -7,9 +7,9 @@ use meloet_model::{
     AudioId, AudioShape, AudioSource, AudioTake, ClipId, TakeId, TrackColor, TrackId, TrackKind,
 };
 use meloet_protocol::{
-    ArrangeCommand, AudioCommand, Command, CompPiece, GuideChoice, RetakeLate, RetakeOff,
-    SongCommand, TakeCell, TakeColumn, TakeHeard, TakeTableState, TakeTableView, TickSpan,
-    TransportCommand, TransportState, WorkspaceCommand,
+    AiCommand, ArrangeCommand, AudioCommand, Command, CompPiece, GuideChoice, RetakeLate,
+    RetakeOff, SongCommand, TakeCell, TakeColumn, TakeHeard, TakeTableState, TakeTableView,
+    TickSpan, TransportCommand, TransportState, WorkspaceCommand,
 };
 use meloet_stretch::PitchTrack;
 
@@ -705,6 +705,101 @@ fn a_recording_started_while_a_cell_is_heard_gets_the_songs_clips() {
     assert!(m.play().busy());
     assert_eq!(told_comps(&effects), [vec![]]);
     assert_eq!(table(&m).heard, None);
+}
+
+/// Keeps in `last` the clips of the vocal track the engine was told last.
+fn told_clips(last: &mut Option<String>, effects: &[Effect]) {
+    for op in engine(effects) {
+        if let EngineOp::Clips { clips, .. } = op {
+            *last = Some(format!("{clips:?}"));
+        }
+    }
+}
+
+/// A proposal that shows take 2 of the vocal clip. It waits.
+fn propose_take_2(m: &mut Model) -> u32 {
+    let mut to = m.play().song().doc.clone();
+    let track = (to.tracks.iter_mut())
+        .find(|t| t.id == TrackId(VOCAL))
+        .unwrap();
+    Arc::make_mut(&mut Arc::make_mut(track).clips[0]).active = 1;
+    m.play_mut().propose(to).expect("a proposal")
+}
+
+fn hear_proposal(m: &mut Model, proposal: u32) -> Vec<Effect> {
+    let parts = m.view().workspace.proposals.unwrap().list[0].parts.len() as u32;
+    let parts = (0..parts).collect();
+    cmd(m, Command::Ai(AiCommand::HearProposal { proposal, parts }))
+}
+
+fn proposal_heard(m: &Model) -> bool {
+    m.view().workspace.proposals.unwrap().heard.is_some()
+}
+
+#[test]
+fn a_cell_heard_while_a_proposal_is_heard_ends_the_proposal_and_the_engine_has_the_song_after() {
+    // The clips of a cell heard from the song, and the song's when it ends.
+    let (cell, songs) = {
+        let mut twin = open(true);
+        let (mut cell, mut songs) = (None, None);
+        told_clips(&mut cell, &hear(&mut twin, CUT, TAKES[1]));
+        let stop = Command::Transport(TransportCommand::PlayStop);
+        told_clips(&mut songs, &cmd(&mut twin, stop));
+        (cell, songs)
+    };
+    assert!(cell.is_some() && songs.is_some() && cell != songs);
+
+    let mut m = open(true);
+    let doc = m.play().song().doc.clone();
+    let id = propose_take_2(&mut m);
+    let mut last = None;
+    told_clips(&mut last, &hear_proposal(&mut m, id));
+    assert!(proposal_heard(&m));
+    assert!(last.is_some() && last != songs, "the proposal's clips play");
+
+    told_clips(&mut last, &hear(&mut m, CUT, TAKES[1]));
+    assert!(table(&m).heard.is_some());
+    assert!(!proposal_heard(&m), "the cell is one of the song");
+    assert_eq!(last, cell);
+
+    let stop = Command::Transport(TransportCommand::PlayStop);
+    told_clips(&mut last, &cmd(&mut m, stop));
+    assert_eq!(table(&m).heard, None);
+    assert_eq!(last, songs, "the engine has the song's clips");
+    assert!(!m.play().hears_proposal() && m.play().listening().is_none());
+    assert_eq!(m.play().song().doc, doc);
+}
+
+#[test]
+fn a_proposal_heard_while_a_cell_is_heard_ends_the_cell_first() {
+    // The clips of the proposal heard from the song, and the song's when it ends.
+    let (proposed, songs) = {
+        let mut twin = open(true);
+        let id = propose_take_2(&mut twin);
+        let (mut proposed, mut songs) = (None, None);
+        told_clips(&mut proposed, &hear_proposal(&mut twin, id));
+        let end = Command::Ai(AiCommand::EndHearProposal);
+        told_clips(&mut songs, &cmd(&mut twin, end));
+        (proposed, songs)
+    };
+    assert!(proposed.is_some() && songs.is_some() && proposed != songs);
+
+    let mut m = open(true);
+    let id = propose_take_2(&mut m);
+    let mut last = None;
+    told_clips(&mut last, &hear(&mut m, CUT, TAKES[1]));
+    assert!(table(&m).heard.is_some());
+
+    told_clips(&mut last, &hear_proposal(&mut m, id));
+    assert_eq!(table(&m).heard, None, "the cell ends");
+    assert_eq!(m.view().transport.state, TransportState::Stopped);
+    assert!(proposal_heard(&m));
+    assert_eq!(last, proposed, "the proposal's clips play");
+
+    let end = Command::Ai(AiCommand::EndHearProposal);
+    told_clips(&mut last, &cmd(&mut m, end));
+    assert_eq!(last, songs, "the engine has the song's clips");
+    assert!(!m.play().hears_proposal());
 }
 
 #[test]

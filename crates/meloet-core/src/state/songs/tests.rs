@@ -978,7 +978,12 @@ fn a_keyboard_fader_step_still_waiting_goes_with_the_song_it_was_for() {
         m.handle(Input::KeyboardFader { value });
     }
     assert_eq!(m.play().mix_previews().len(), 1);
+    // The level is a step of the song that is let go, so it is asked about; the new song
+    // has nothing of it.
     w.cmd(m, Command::Song(SongCommand::NewSong));
+    assert_eq!(m.view().song.undo_count, 1);
+    assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
+    w.answer(m, SongAnswer::DontSave);
     m.set_now(20 + 500_000, None);
     m.handle(Input::Tick);
     assert_eq!(m.view().song.undo_count, 0);

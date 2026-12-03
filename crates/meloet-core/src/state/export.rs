@@ -19,6 +19,7 @@ impl Model {
         Scene {
             doc,
             serial: self.play.serial(),
+            changes: self.play.changes(),
             song_path: self.files.path.as_deref(),
             sample_rate: (self.open.as_ref()).map_or(self.sound.sample_rate, |o| o.sample_rate),
             busy: self.play.busy(),
@@ -147,6 +148,10 @@ impl Model {
             command,
             ExportCommand::OpenExport | ExportCommand::OpenHandoff | ExportCommand::OpenPack
         );
+        // What is checked and written is the song as it is heard.
+        if opens || matches!(command, ExportCommand::StartExport) {
+            self.commit_keyboard(effects);
+        }
         if opens {
             self.drop_bake();
         }

@@ -30,6 +30,7 @@ use meloet_protocol::{
 };
 
 use super::retake::sung_of;
+use super::told::HeardBy;
 use super::voice::key_of;
 use super::{HEARD_CATCH_UP_US, Play};
 use crate::feed::EngineOp;
@@ -424,8 +425,9 @@ impl Play {
         });
         let songs = track.clips.clone();
 
-        // The position is a place of the song, not of another order that is heard.
-        self.end_hear_sections(effects);
+        // The position is a place of the song, not of another order that is heard, and the
+        // clips are the song's, not those of a proposal.
+        self.leave_heard(HeardBy::TakeLine, effects);
         if self.state == TransportState::Playing {
             self.stop(effects);
         }

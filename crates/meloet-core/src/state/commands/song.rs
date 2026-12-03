@@ -8,15 +8,15 @@ impl Model {
             SongCommand::SaveSongAs => self.save_song_as(effects),
             SongCommand::Quit => self.close_requested(effects),
             SongCommand::HistoryJump { index, step } => {
-                self.commit_knobs(effects);
+                self.commit_keyboard(effects);
                 self.notice = self.play.history_jump(index, step, effects);
             }
             SongCommand::Undo => {
-                self.commit_knobs(effects);
+                self.commit_keyboard(effects);
                 self.notice = self.play.undo(effects);
             }
             SongCommand::Redo => {
-                self.commit_knobs(effects);
+                self.commit_keyboard(effects);
                 self.notice = self.play.redo(effects);
             }
             SongCommand::NewSong => self.new_song(effects),

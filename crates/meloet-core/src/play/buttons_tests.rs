@@ -1,10 +1,12 @@
 use meloet_midi::Button;
 use meloet_model::Gain;
 use meloet_protocol::{
-    Command, MixerCommand, SongCommand, TracksCommand, TransportCommand, TransportState,
+    Command, MixerCommand, SongCommand, SongDialogKind, StripRef, TracksCommand, TransportCommand,
+    TransportState,
 };
 
 use super::Heard;
+use crate::ai::AiAsk;
 use crate::play::mix::tests::three_tracks;
 use crate::play::tests::{cmd, ready};
 use crate::state::{Effect, Input, Model};
@@ -278,4 +280,94 @@ fn a_level_set_elsewhere_must_be_reached_again() {
     assert!(m.play().mix_previews().is_empty(), "-24 dB is at 20 %");
     fader(m, 610_000, 20);
     assert_eq!(m.play().mix_previews().len(), 1);
+}
+
+/// A step (the pan of track 1), then the fader heard at a level that is not a step yet.
+/// Returns the level.
+fn a_step_then_the_fader_still_waiting(m: &mut Model) -> Option<f32> {
+    cmd(
+        m,
+        Command::Mixer(MixerCommand::SetPan {
+            strip: StripRef::Track { id: 1 },
+            pan: 30,
+            commit: true,
+        }),
+    );
+    fader(m, 0, 102);
+    fader(m, 10, 90);
+    assert_eq!(undo_count(m), 1, "the level waits for the fader to rest");
+    assert_eq!(m.play().mix_previews().len(), 1);
+    m.set_now(20, None);
+    Gain::from_position(90.0 / 127.0).db().map(|db| db as f32)
+}
+
+#[test]
+fn undo_right_after_the_fader_takes_back_the_level_of_the_fader() {
+    let m = &mut ready();
+    a_step_then_the_fader_still_waiting(m);
+    cmd(m, Command::Song(SongCommand::Undo));
+    let song = m.view().song;
+    assert_eq!(song.tracks[0].gain_db, Some(0.0), "the level is taken back");
+    assert_eq!(song.tracks[0].pan, 30, "the step before stays");
+    assert_eq!((song.undo_count, song.redo_count), (1, 1));
+    assert!(m.play().mix_previews().is_empty());
+
+    // Nothing waits any more: no step comes later, and the level can be redone.
+    tick(m, 10 + 500_000);
+    let song = m.view().song;
+    assert_eq!((song.undo_count, song.redo_count), (1, 1));
+    assert_eq!(m.wake_at_us(), None);
+}
+
+#[test]
+fn a_save_right_after_the_fader_writes_the_level_that_is_heard() {
+    let m = &mut ready();
+    let want = a_step_then_the_fader_still_waiting(m);
+    let effects = cmd(m, Command::Song(SongCommand::SaveSong));
+    let saved = (effects.iter())
+        .find_map(|e| match e {
+            Effect::SaveSong { song, .. } => Some(song.doc.clone()),
+            _ => None,
+        })
+        .expect("the song is written");
+    assert_eq!(gain_db(m, 0), want);
+    assert_eq!(saved, m.play().song().doc, "what is written has the level");
+    tick(m, 10 + 500_000);
+    assert_eq!(undo_count(m), 2, "and no step comes after the save");
+}
+
+#[test]
+fn closing_right_after_the_fader_asks_about_the_level_not_saved() {
+    let m = &mut ready();
+    assert!(!m.play().has_unsaved_changes());
+    fader(m, 0, 102);
+    fader(m, 10, 90);
+    m.set_now(20, None);
+    m.handle(Input::CloseRequested);
+    assert_eq!(undo_count(m), 1, "the level is a step of the song");
+    let dialog = m.view().workspace.song_dialog.map(|d| d.kind);
+    assert_eq!(dialog, Some(SongDialogKind::Unsaved));
+}
+
+#[test]
+fn the_level_of_the_fader_is_a_step_before_a_recording_the_end_of_the_pc_and_an_ask_of_the_ai() {
+    let doors: [fn(&mut Model); 3] = [
+        |m| {
+            cmd(m, Command::Transport(TransportCommand::Record));
+        },
+        |m| {
+            m.handle(Input::PcEnding);
+        },
+        |m| {
+            m.handle(Input::Ai(AiAsk::Begin { batch: 1 }));
+        },
+    ];
+    for (i, door) in doors.into_iter().enumerate() {
+        let m = &mut ready();
+        let want = a_step_then_the_fader_still_waiting(m);
+        door(m);
+        assert_eq!(undo_count(m), 2, "door {i}");
+        assert_eq!(gain_db(m, 0), want, "door {i}");
+        assert!(m.play().mix_previews().is_empty(), "door {i}");
+    }
 }

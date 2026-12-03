@@ -642,6 +642,91 @@ fn an_empty_song_has_nothing_to_export() {
     assert_eq!(export(&m), ExportView::default());
 }
 
+/// The keyboard's fader passes the level of the selected track, goes down and rests: one
+/// step. Returns what the export was asked meanwhile.
+fn fader_step(m: &mut Model, from_us: u64) -> Vec<ExportAsk> {
+    let steps = m.play().undo_count();
+    let mut asked = Vec::new();
+    for (t, value) in [(0u64, 100u8), (10, 103), (20, 40)] {
+        m.set_now(from_us + t, None);
+        asked.extend(asks(m.handle(Input::KeyboardFader { value })));
+    }
+    m.set_now(from_us + 20 + 500_000, None);
+    asked.extend(asks(m.handle(Input::Tick)));
+    assert_eq!(m.play().undo_count(), steps + 1, "the fader made a step");
+    asked
+}
+
+#[test]
+fn a_step_while_the_dialog_is_open_starts_the_check_anew_and_is_in_the_file() {
+    let mut m = song();
+    let opened = cmd(&mut m, Command::Export(ExportCommand::OpenExport));
+    let first = the_job(&opened).clone();
+    news(&mut m, counted(first.id, 100, Some(-6.0), true));
+
+    let asked = fader_step(&mut m, 0);
+    assert!(export(&m).dialog.is_some(), "the dialog is still open");
+    let [ExportAsk::Drop { job: dropped }, ExportAsk::Render(second)] = &asked[..] else {
+        panic!("the job of the song before goes, one of the song now comes: {asked:?}");
+    };
+    assert_eq!(*dropped, first.id);
+    assert_ne!(second.id, first.id);
+    assert_eq!(*second.doc, m.play().song().doc);
+    assert_eq!(export(&m).dialog.unwrap().check, ExportCheck::Waiting);
+
+    // Not before the new job is known of.
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
+    news(&mut m, counted(second.id, 100, Some(-9.0), true));
+    let started = cmd(&mut m, Command::Export(ExportCommand::StartExport));
+    assert!(
+        matches!(&started[..], [ExportAsk::Finish { job, .. }] if *job == second.id),
+        "{started:?}"
+    );
+}
+
+#[test]
+fn the_level_of_the_fader_not_yet_a_step_is_in_what_the_dialog_checks_and_writes() {
+    // Opening: the level is a step first, and the first job is of the song with it.
+    let mut m = song();
+    for (t, value) in [(0u64, 100u8), (10, 103), (20, 40)] {
+        m.set_now(t, None);
+        m.handle(Input::KeyboardFader { value });
+    }
+    let opened = cmd(&mut m, Command::Export(ExportCommand::OpenExport));
+    assert_eq!(m.play().undo_count(), 2);
+    assert_eq!(*the_job(&opened).doc, m.play().song().doc);
+
+    // 「書き出す」 while a level waits: nothing is written from the job of the song before.
+    let job = the_job(&opened).id;
+    news(&mut m, counted(job, 100, Some(-6.0), true));
+    for (t, value) in [(1_000_000u64, 60u8), (1_000_010, 30)] {
+        m.set_now(t, None);
+        assert!(asks(m.handle(Input::KeyboardFader { value })).is_empty());
+    }
+    let started = cmd(&mut m, Command::Export(ExportCommand::StartExport));
+    assert_eq!(m.play().undo_count(), 3);
+    let [ExportAsk::Drop { job: dropped }, ExportAsk::Render(second)] = &started[..] else {
+        panic!("checked anew: {started:?}");
+    };
+    assert_eq!(*dropped, job);
+    assert_eq!(*second.doc, m.play().song().doc);
+    assert!(export(&m).dialog.is_some());
+}
+
+#[test]
+fn a_step_while_an_export_runs_asks_nothing_new() {
+    let mut m = song();
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
+    news(&mut m, counted(job, 100, Some(-6.0), true));
+    let started = cmd(&mut m, Command::Export(ExportCommand::StartExport));
+    assert!(matches!(&started[..], [ExportAsk::Finish { .. }]));
+    assert!(fader_step(&mut m, 0).is_empty());
+    assert!(matches!(
+        export(&m).run,
+        Some(ExportRunView::Running { .. })
+    ));
+}
+
 #[test]
 fn the_check_names_the_soloed_tracks_and_the_job_stays() {
     let mut m = song();

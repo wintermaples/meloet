@@ -259,6 +259,7 @@ impl Model {
 
     /// The PC is ending: the song is written as soon as it is free.
     pub(super) fn pc_ending(&mut self, effects: &mut Vec<Effect>) {
+        self.commit_keyboard(effects);
         self.recovery.ending = true;
         self.play.stop_recording(effects);
     }

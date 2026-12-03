@@ -1828,7 +1828,12 @@ impl Model {
             Input::NewVersion(version) => self.new_version_found(version),
             Input::OpenGiven(path) => self.open_given(path, &mut effects),
             Input::AiPort(port) => self.ai.port_said(port),
-            Input::Ai(ask) => self.ai_ask(ask, &mut effects),
+            Input::Ai(ask) => {
+                // The AI link reads and writes the song as it is heard, and a batch that
+                // begins is marked after the keyboard's values are steps.
+                self.commit_keyboard(&mut effects);
+                self.ai_ask(ask, &mut effects);
+            }
             // A batch of the AI link is one step: what is played meanwhile writes nothing.
             Input::StepKey { down: true, .. } if self.batch_open() => {}
             Input::StepKey {

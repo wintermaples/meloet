@@ -301,6 +301,8 @@ pub struct Scene<'a> {
     pub doc: &'a Doc,
     /// `Play::serial`.
     pub serial: u32,
+    /// `Play::changes`: another number, another `doc`.
+    pub changes: u64,
     /// The song's file, once it has one.
     pub song_path: Option<&'a Path>,
     /// The rate of the open stream, or else the one asked for.
@@ -355,6 +357,8 @@ pub struct ExportDirs {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Asked {
     serial: u32,
+    /// `Scene::changes`: a job renders the song as it was when it was asked for.
+    changes: u64,
     span: TickSpan,
     per_track: bool,
     tail: ExportTail,
@@ -1306,6 +1310,7 @@ impl Exporting {
             };
             return (span.end > span.start && scene.tracks() > 0).then(|| Asked {
                 serial: scene.serial,
+                changes: scene.changes,
                 span,
                 per_track,
                 tail: ExportTail::UntilSilent,
@@ -1317,6 +1322,7 @@ impl Exporting {
         let midi = self.format() == ExportFormat::Midi;
         (!midi && span.end > span.start && !(per_track && scene.tracks() == 0)).then_some(Asked {
             serial: scene.serial,
+            changes: scene.changes,
             span,
             per_track,
             tail: self.tail,
@@ -1476,7 +1482,10 @@ impl Exporting {
                 && !scene.busy;
         }
         let job = self.dialog.as_ref().and_then(|d| d.job.as_ref());
+        // Not a job of the song before a step made in this input: `settle` asks for the
+        // one of the song now.
         job.is_some_and(|j| j.counted && j.failed.is_none())
+            && job.map(|j| &j.asked) == self.asked(scene).as_ref()
             && self.folder_for(scene).is_some()
             && !scene.busy
     }

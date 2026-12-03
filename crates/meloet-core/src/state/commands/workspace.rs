@@ -64,6 +64,8 @@ impl Model {
             }
             WorkspaceCommand::ToggleBand { band } => self.toggle_band(band),
             WorkspaceCommand::GoArrange => self.bands.go_arrange(),
+            // Each panel's closing work runs after the input, as for `ToggleBand`.
+            WorkspaceCommand::FoldRightPanels => self.bands.fold_sides(),
             WorkspaceCommand::Back => {
                 if !self.plugins.close_stopped()
                     && !self.cancel_remove_added()

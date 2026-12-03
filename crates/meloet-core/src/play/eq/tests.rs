@@ -264,6 +264,16 @@ fn the_watched_slot_follows_the_panel_and_its_spectrum() {
     );
     assert_ne!(m.view().workspace.layout.right_front, Some(Band::Params));
     assert_eq!(watched(&ops), Some(None));
+    let ops = go(
+        m,
+        e,
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Params }),
+    );
+    assert_eq!(watched(&ops), Some(Some((s, 0))));
+    // 「選んだノート」 pressed in front of the panels: none.
+    let ops = go(m, e, Command::Workspace(WorkspaceCommand::FoldRightPanels));
+    assert!(m.view().workspace.layout.right_open.is_empty());
+    assert_eq!(watched(&ops), Some(None));
 }
 
 #[test]

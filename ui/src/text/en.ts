@@ -2773,7 +2773,7 @@ export const enTerms: Readonly<Record<string, { readonly term: string; readonly 
   "パラメータ": { term: "Parameter", description: "Each value a plugin has that can be moved. Like a knob or a switch." },
   "プラグインの窓": { term: "Plugin window", description: "The plugin's own screen. It opens outside meloet, as a window of its own." },
   "形式の印が 2 つ": { term: "Two format marks", description: "The same plugin is here in 2 formats. The bright one is used. Press the other mark to switch." },
-  "形式の印": { term: "Format mark", description: "The kind of build of a plugin (LV2 · VST3 · CLAP). They are all used the same way." },
+  "形式の印": { term: "Format mark", description: "The kind of build of a plugin (LV2 · VST3). They are all used the same way." },
   "スキャン": { term: "Scan", description: "Looking for the plugins on the PC and putting them on the shelf." },
   "フェード": { term: "Fade", description: "Makes the start or end of a sound smoothly louder or quieter." },
   "バッファ": { term: "Buffer", description: "The size of a block of sound worked at once. The smaller, the less latency, and the busier the PC." },

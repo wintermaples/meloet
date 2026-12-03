@@ -78,7 +78,7 @@ Code names: `ui/src/features/…` are files under that folder, and those that st
 | 色 | color | `color.*` | |
 | 印 | mark | `parts/WindowMark.svelte`, `params/AutoMark.svelte` | |
 | 選ぶ印 | choice mark | | The 12×12 square mark to choose a row (chapter 2). |
-| 形式の印 | format mark | | LV2, VST3, CLAP. |
+| 形式の印 | format mark | | LV2, VST3. |
 | 内がわ | padding / inside | | The space inside a part. |
 | そろえる | align | | 「そろえる前の位置」 = the position before aligning. |
 | 一文字（キー） | one letter | | A key with no Mod, which does not work while typing (chapter 4). |

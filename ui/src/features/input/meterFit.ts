@@ -1,6 +1,7 @@
 // How the input meter fits across (spec 1 "Sizes" size.meter.name and size.meter.name.slim, "Rules for the scale",
 // spec 3 "Keyboard names are also shown as the real names..."). All widths are CSS px at the current scale.
 import { partAt, size, type Scale } from "../../design/tokens";
+import { fold, type FoldStep } from "../../parts/fit";
 
 /** The value name used for the width of the name field. The CSS variable is `--` plus the name with dots turned into hyphens. */
 export type NameWidth =
@@ -40,7 +41,12 @@ export interface MeterFitInput {
   typed?: readonly number[];
   /** Width of 「アルペジオ」 with its ▾ and the gap before. rest includes it. */
   arp?: number;
+  /** Width of the overflow button with the gap before it (0 when not given). */
+  overflow?: number;
 }
+
+/** A part of the row that can go into the overflow part (spec 3 "Fitting in the smallest window", Input meter). */
+export type MeterOverflow = "typed" | "octave" | "arp" | "sustain" | "pitchBend" | "modulation";
 
 export interface MeterFit {
   nameWidth: NameWidth;
@@ -59,13 +65,32 @@ export interface MeterFit {
   typed: number;
   /** Show 「アルペジオ」 and its ▾: only in the room left, before `typed` takes any. */
   arp: boolean;
+  /** What left the row for the overflow part. The row lists them in row order. */
+  inOverflow: ReadonlySet<MeterOverflow>;
 }
 
-type Step = "modulation" | "pitchBend" | "narrowKeys" | "instrument" | "targetLabel" | "sentence" | "sustain";
+type Step = "modulation" | "pitchBend" | "narrowKeys" | "instrument" | "targetLabel" | "sustain" | "name" | `sentence${number}`;
 
-/** The order of hiding when full (spec 1 "Rules for the scale"). sentence drops the 2nd sentence and later, one at a time from the end. */
-const TARGET_ORDER: readonly Step[] = ["modulation", "pitchBend", "narrowKeys", "instrument", "targetLabel", "sustain"];
-const MESSAGE_ORDER: readonly Step[] = ["modulation", "pitchBend", "narrowKeys", "sentence", "sustain"];
+const ov = (part: Step): FoldStep<Step> => ({ part, leaves: "overflow" });
+const hide = (part: Step): FoldStep<Step> => ({ part, leaves: "hide" });
+/** The hint sentences from the 2nd on, from the end. */
+const sentenceSteps = (count: number): FoldStep<Step>[] =>
+  Array.from({ length: Math.max(0, count - 1) }, (_, i) => hide(`sentence${count - 1 - i}`));
+
+/**
+ * The orders of hiding (spec 1 "Rules for the scale"): full with the target at the right end, full with a hint, slim. The
+ * name step is the slim name lowered from 176 to 128.
+ */
+const TARGET_ORDER: readonly FoldStep<Step>[] = [
+  ov("modulation"),
+  ov("pitchBend"),
+  hide("narrowKeys"),
+  hide("instrument"),
+  hide("targetLabel"),
+  ov("sustain"),
+];
+const messageOrder = (count: number): FoldStep<Step>[] => [ov("modulation"), ov("pitchBend"), hide("narrowKeys"), ...sentenceSteps(count), ov("sustain")];
+const slimOrder = (count: number): FoldStep<Step>[] => [ov("modulation"), ov("pitchBend"), hide("name"), ...sentenceSteps(count)];
 
 export function nameWidthPx(name: NameWidth, scale: Scale): number {
   const i = scale === 100 ? 0 : 1;
@@ -79,89 +104,80 @@ export function nameWidthPx(name: NameWidth, scale: Scale): number {
  * When full with 「弾くと鳴る先」 at the right end: modulation → pitch bend → narrow keys → instrument name →
  * the 「弾くと鳴る先」 label → sustain.
  * When full with a hint at the right end: modulation → pitch bend → narrow keys → hint sentences from the 2nd on → sustain.
- * A name or hint that still does not fit is cut with 「…」.
+ * A name or hint that still does not fit is cut with 「…」. Modulation, pitch bend and sustain go into the overflow part.
  * 「キーで弾く」 and its octave came after these rules: they are fitted as if they were not there, and shown only in the room
- * left, so they never push out what the spec shows. 「アルペジオ」 is fitted the same way, before them.
+ * left, so they never push out what the spec shows. 「アルペジオ」 is fitted the same way, before them. What has no room goes
+ * into the overflow part; its button (`overflow`) is counted once, as soon as anything goes in.
  */
 export function meterFit(input: MeterFitInput): MeterFit {
   const { meter, scale, available, pitchBend, modulation } = input;
   const typedWidths = input.typed ?? [];
   const arpWidth = input.arp ?? null;
+  const overflow = input.overflow ?? 0;
   const rest = typedWidths.reduce((r, w) => r - w, input.rest - (arpWidth ?? 0));
-  // 「アルペジオ」 first: it has no other way in (「キーで弾く」 has Mod K and the menu).
-  const extras = (need: number): Pick<MeterFit, "typed" | "arp"> => {
-    const arp = arpWidth !== null && need + arpWidth <= available;
-    if (arp) need += arpWidth;
-    let typed = 0;
-    for (const w of typedWidths) {
-      if (need + w > available) break;
-      need += w;
-      typed += 1;
-    }
-    return { typed, arp };
-  };
   const sentenceWidths = input.sentences ?? [];
-  let sentences = sentenceWidths.length;
-  const dropSentence = (need: number) => need - sentenceWidths[--sentences]!;
+  const count = sentenceWidths.length;
+  const steps: Record<Step, number> = { modulation, pitchBend, narrowKeys: 0, instrument: 0, targetLabel: 0, sustain: 0, name: 0 };
+  sentenceWidths.forEach((w, i) => (steps[`sentence${i}`] = w));
+  const fullName: NameWidth = input.nameChars > LONG_NAME_CHARS ? "part.meter.name.long" : "size.meter.name";
+  let order: readonly FoldStep<Step>[];
+  let total: number;
   if (meter === "full") {
-    const first: NameWidth = input.nameChars > LONG_NAME_CHARS ? "part.meter.name.long" : "size.meter.name";
-    const saved: Record<Exclude<Step, "sentence">, number> = {
-      modulation,
-      pitchBend,
-      narrowKeys: input.narrowKeys ?? 0,
-      instrument: input.instrument ?? 0,
-      targetLabel: input.targetLabel ?? 0,
-      sustain: input.sustain ?? 0,
-    };
-    const fit: MeterFit = {
-      nameWidth: first,
-      pitchBend: true,
-      modulation: true,
-      narrowKeys: false,
-      instrument: true,
-      targetLabel: true,
-      sustain: true,
-      sentences,
-      typed: 0,
-      arp: false,
-    };
-    let need = rest + nameWidthPx(first, scale) + pitchBend + modulation;
-    for (const step of input.sentences ? MESSAGE_ORDER : TARGET_ORDER) {
-      if (step === "sentence") {
-        while (need > available && sentences > 1) need = dropSentence(need);
-        continue;
-      }
-      if (need <= available) break;
-      if (step === "narrowKeys") fit.narrowKeys = true;
-      else fit[step] = false;
-      need -= saved[step];
-    }
-    fit.sentences = sentences;
-    return { ...fit, ...extras(need) };
+    steps.narrowKeys = input.narrowKeys ?? 0;
+    steps.instrument = input.instrument ?? 0;
+    steps.targetLabel = input.targetLabel ?? 0;
+    steps.sustain = input.sustain ?? 0;
+    order = input.sentences ? messageOrder(count) : TARGET_ORDER;
+    total = rest + nameWidthPx(fullName, scale) + pitchBend + modulation;
+  } else {
+    const slimName = Math.min(input.name, nameWidthPx("size.meter.name.slim", scale));
+    steps.name = slimName - Math.min(input.name, nameWidthPx("part.meter.name.slim-narrow", scale));
+    order = slimOrder(count);
+    total = rest + slimName + pitchBend + modulation;
   }
-  const width = (w: NameWidth, bend: boolean, mod: boolean) =>
-    rest + Math.min(input.name, nameWidthPx(w, scale)) + (bend ? pitchBend : 0) + (mod ? modulation : 0);
-  const slim = (nameWidth: NameWidth, pitchBend: boolean, modulation: boolean): MeterFit => {
-    let need = width(nameWidth, pitchBend, modulation);
-    while (need > available && sentences > 1) need = dropSentence(need);
-    return {
-      nameWidth,
-      pitchBend,
-      modulation,
-      narrowKeys: false,
-      instrument: true,
-      targetLabel: true,
-      sustain: true,
-      sentences,
-      ...extras(need),
-    };
+  // A reading with no width is not in the row (no keyboard): it has nothing to give, and no row in the overflow part.
+  order = order.filter((s) => s.leaves !== "overflow" || steps[s.part] > 0);
+  const widths = { ...steps, base: order.reduce((b, s) => b - steps[s.part], total) };
+  let folded = fold(order, available, widths, {}, overflow);
+  const extras = (arpWidth ?? 0) + typedWidths.reduce((a, w) => a + w, 0);
+  if (folded.inOverflow.size === 0 && extras > 0 && folded.need + extras > available) {
+    // Some of them go into the overflow part: its button takes its room before the rest is fitted. What the button made
+    // leave is not room for them (they never take the room of a part the spec shows).
+    const again = fold(order, available - overflow, widths, {}, 0);
+    folded = { ...again, need: Math.max(again.need, folded.need) + overflow };
+  }
+  // A step that is not in this order is never hidden.
+  const shown = (part: Step) => folded.shown[part] !== false;
+  const inOverflow = new Set<MeterOverflow>();
+  for (const part of folded.inOverflow) inOverflow.add(part as MeterOverflow);
+  let need = folded.need;
+  // 「アルペジオ」 is offered the room first; where it has none, the narrower 「キーで弾く」 may still fit.
+  const arp = arpWidth !== null && need + arpWidth <= available;
+  if (arp) need += arpWidth;
+  else if (arpWidth !== null) inOverflow.add("arp");
+  let typed = 0;
+  for (const w of typedWidths) {
+    if (need + w > available) break;
+    need += w;
+    typed += 1;
+  }
+  if (typedWidths.length > 0 && typed < 1) inOverflow.add("typed");
+  if (typedWidths.length > 1 && typed < 2) inOverflow.add("octave");
+  let sentences = count;
+  for (let i = 1; i < count; i++) if (!shown(`sentence${i}`)) sentences -= 1;
+  return {
+    nameWidth: meter === "full" ? fullName : shown("name") ? "size.meter.name.slim" : "part.meter.name.slim-narrow",
+    pitchBend: shown("pitchBend"),
+    modulation: shown("modulation"),
+    narrowKeys: !shown("narrowKeys"),
+    instrument: shown("instrument"),
+    targetLabel: shown("targetLabel"),
+    sustain: shown("sustain"),
+    sentences,
+    typed,
+    arp,
+    inOverflow,
   };
-  const fits = (w: NameWidth, bend: boolean, mod: boolean) => width(w, bend, mod) <= available;
-  const first: NameWidth = "size.meter.name.slim";
-  if (fits(first, true, true)) return slim(first, true, true);
-  if (fits(first, true, false)) return slim(first, true, false);
-  if (fits(first, false, false)) return slim(first, false, false);
-  return slim("part.meter.name.slim-narrow", false, false);
 }
 
 /** Splits a text after 「。」, or after ". " in English (the space stays with the sentence before it). */

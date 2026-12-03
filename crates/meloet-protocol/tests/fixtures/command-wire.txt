@@ -112,6 +112,7 @@
 { "type": "fixPitch", clip: number, take: number, blobs: Array<number>, change: PitchFix, }
 { "type": "foldFolder", folder: number, folded: boolean, }
 { "type": "foldLane", home: LaneHome, target: AutoTarget, folded: boolean, }
+{ "type": "foldRightPanels" }
 { "type": "goArrange" }
 { "type": "goToMarker", id: number, }
 { "type": "goToStart" }

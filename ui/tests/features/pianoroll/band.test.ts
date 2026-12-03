@@ -1,7 +1,8 @@
-// Mounts the piano roll band and checks the toolbar (text, take tags, tools, − ＋, grid list, triplets, scale lock), folding the left and right panels, and the CC tags.
+// Mounts the piano roll band and checks the toolbar (text, take tags, tools, − ＋, grid list, triplets, scale lock), folding the left and right panels,
+// the shelf and the params panel in the place of 「選んだノート」, and the CC tags.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppState } from "../../../src/bridge";
+import type { AppState, Band } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
 import LowerBand from "../../../src/shell/LowerBand.svelte";
 import { ccLanes, prPanels } from "../../../src/features/pianoroll/band.svelte";
@@ -40,6 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   if (mounted) unmount(mounted);
   mounted = null;
+  vi.restoreAllMocks();
   target.remove();
   document.querySelectorAll("[data-test=pr-grid-menu]").forEach((n) => n.parentElement?.remove());
 });
@@ -192,6 +194,15 @@ describe("left and right panels and CC tags", () => {
     expect(prPanels).toEqual({ list: true, inspector: false });
   });
 
+  it("without a right panel, the heading of a folded 「選んだノート」 only opens it (no intent)", () => {
+    prPanels.inspector = false;
+    show(scene());
+    q("[data-test=pr-inspector-open]")!.click();
+    flushSync();
+    expect(q("[data-test=pr-inspector-fold]")).not.toBeNull();
+    expect(app.sent).toEqual([]);
+  });
+
   it("CC tags show real counts and can be pressed (jsdom has width 0, so「そのほかの CC」is not shown)", async () => {
     show(scene());
     await settle();
@@ -219,5 +230,81 @@ describe("left and right panels and CC tags", () => {
     flushSync();
     expect(ccLanes.open).toEqual(["pitchBend"]);
     expect(q("[data-test=pr-lane-sustain]")).toBeNull();
+  });
+});
+
+describe("the right panel in the place of 「選んだノート」 (spec 3 “Right panel in the piano roll”)", () => {
+  /** The scene with these right panels open, the last one in front. */
+  const withPanels = (...open: Band[]) => {
+    const s = scene();
+    s.workspace.layout = { ...s.workspace.layout, rightOpen: open, rightFront: open.at(-1) ?? null };
+    return s;
+  };
+
+  it("while a right panel is open it is in front: 「選んだノート」 is its 24 heading and its content is not there", () => {
+    show(withPanels("shelf"));
+    expect(text(q("[data-test=pr-inspector-open]"))).toBe("▸ 選んだノート 3");
+    expect(q("[data-test=pr-inspector-fold]")).toBeNull();
+    expect(q("[data-test=inspector-position]")).toBeNull();
+    expect(prPanels.inspector).toBe(true);
+    // The note list stays.
+    expect(q("[data-test=pr-list-fold]")).not.toBeNull();
+  });
+
+  it("pressing the heading sends one foldRightPanels and brings 「選んだノート」 to the front; P or U brings the panel back", () => {
+    show(withPanels("shelf", "params"));
+    q("[data-test=pr-inspector-open]")!.click();
+    flushSync();
+    expect(app.sent).toEqual([{ type: "foldRightPanels" }]);
+    app.setState(withPanels());
+    flushSync();
+    expect(text(q("[data-test=pr-inspector-fold]"))).toBe("▾ 選んだノート 3");
+    expect(q("[data-test=inspector-position]")).not.toBeNull();
+    app.setState(withPanels("params"));
+    flushSync();
+    expect(q("[data-test=pr-inspector-fold]")).toBeNull();
+    expect(q("[data-test=pr-inspector-open]")).not.toBeNull();
+    expect(app.sent).toEqual([{ type: "foldRightPanels" }]);
+  });
+
+  it("folded by its own ▾, the heading in front of a panel still folds the panel and opens 「選んだノート」", () => {
+    prPanels.inspector = false;
+    show(withPanels("params"));
+    q("[data-test=pr-inspector-open]")!.click();
+    flushSync();
+    expect(app.sent).toEqual([{ type: "foldRightPanels" }]);
+    expect(prPanels.inspector).toBe(true);
+    app.setState(withPanels());
+    flushSync();
+    expect(q("[data-test=pr-inspector-fold]")).not.toBeNull();
+  });
+
+  it("selecting notes does not change which is in front", () => {
+    const s = withPanels("shelf");
+    show(s);
+    app.setState({ ...s, pianoRoll: { ...s.pianoRoll, selectedNotes: [{ start: 0, end: 1 }] } });
+    flushSync();
+    expect(text(q("[data-test=pr-inspector-open]"))).toBe("▸ 選んだノート 1");
+    expect(q("[data-test=pr-inspector-fold]")).toBeNull();
+    expect(app.sent).toEqual([]);
+  });
+
+  it("the 4 bars (640) are counted without the right panel: at 1280 with the panel open, both side panels start open", () => {
+    prPanels.list = null;
+    prPanels.inspector = null;
+    // The band at 1280 with the panel open: 1280 − rail 24 − panel 320 = 936; with 「選んだノート」 in front the notes get
+    // 936 + 320 − keys 104 − list 216 − 240 = 696.
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(936);
+    const s = withPanels("params");
+    expect(s.workspace.layout.rightWidth).toBe(320);
+    show(s);
+    expect(prPanels).toEqual({ list: true, inspector: true });
+    unmount(mounted!);
+    mounted = null;
+    // The same band with no panel open has 376 for the notes: both start folded, as before.
+    prPanels.list = null;
+    prPanels.inspector = null;
+    show(withPanels());
+    expect(prPanels).toEqual({ list: false, inspector: false });
   });
 });

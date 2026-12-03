@@ -363,6 +363,11 @@ impl Bands {
         self.bottom_open.clear();
     }
 
+    /// Folds every side panel at once (「選んだノート」 pressed in front of them).
+    pub fn fold_sides(&mut self) {
+        self.side_open.clear();
+    }
+
     /// The Rust part of Esc. Returns false when nothing was open.
     pub fn back(&mut self) -> bool {
         self.side_open.pop().is_some() || self.bottom_open.pop().is_some()
@@ -770,6 +775,19 @@ mod tests {
         assert_eq!(l.arrange_height, 1080.0 - 24.0 - 48.0 - 52.0 - 24.0 - 24.0);
         assert_eq!(l.side_front, Some(Shelf));
         assert!(!l.show_back_hint);
+    }
+
+    #[test]
+    fn folding_the_sides_folds_both_and_keeps_the_bands() {
+        let mut b = bands(1080.0);
+        b.toggle(PianoRoll.into());
+        let alone = b.layout();
+        b.toggle(Shelf.into());
+        b.toggle(Params.into());
+        b.fold_sides();
+        assert_eq!(b.layout(), alone);
+        b.fold_sides();
+        assert_eq!(b.layout(), alone);
     }
 
     #[test]

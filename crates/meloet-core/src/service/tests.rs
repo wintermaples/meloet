@@ -119,6 +119,40 @@ fn rev_goes_up_by_one_per_patch_and_nothing_goes_out_when_nothing_changed() {
 }
 
 #[test]
+fn folding_the_right_panels_is_one_patch_and_nothing_when_none_is_open() {
+    let core = Core::start(CoreOptions::offline());
+    let ws = |command| Command::Workspace(command);
+    core.send(ws(WorkspaceCommand::ToggleBand {
+        band: Band::PianoRoll,
+    }));
+    core.send(ws(WorkspaceCommand::ToggleBand { band: Band::Shelf }));
+    let rev = core.send(ws(WorkspaceCommand::ToggleBand { band: Band::Params }));
+    let before = core.snapshot();
+    assert_eq!(
+        before.state.workspace.layout.right_open,
+        [Band::Shelf, Band::Params]
+    );
+    let (messages, _telemetry) = subscribe(&core);
+
+    assert_eq!(core.send(ws(WorkspaceCommand::FoldRightPanels)), rev + 1);
+    let got = patches(&messages);
+    assert_eq!(got.len(), 1);
+    let mut state = before.state.clone();
+    for change in got.into_iter().flat_map(|p| p.changes) {
+        state.apply(change);
+    }
+    let layout = &state.workspace.layout;
+    assert!(layout.right_open.is_empty());
+    assert_eq!(layout.right_front, None);
+    assert_eq!(layout.lower, before.state.workspace.layout.lower);
+    assert_eq!(state.song.undo_count, before.state.song.undo_count);
+    assert_eq!(state, core.snapshot().state);
+
+    assert_eq!(core.send(ws(WorkspaceCommand::FoldRightPanels)), rev + 1);
+    assert!(patches(&messages).is_empty());
+}
+
+#[test]
 fn a_sink_whose_receiver_is_gone_is_dropped() {
     let core = Core::start(CoreOptions::offline());
     let (messages, telemetry) = subscribe(&core);

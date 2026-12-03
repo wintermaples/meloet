@@ -209,4 +209,8 @@ pub enum WorkspaceCommand {
     SetEqSpectrum {
         on: bool,
     },
+    /// 「選んだノート」 pressed in the piano roll while a right panel is in front of it (spec 3
+    /// "Right panel in the piano roll"): every right panel folds to its rail heading at once,
+    /// with the same closing work as folding each one. Nothing when none is open. Not a step.
+    FoldRightPanels,
 }

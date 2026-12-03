@@ -4,14 +4,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
 import { fakeScene } from "../../scenes/fake";
-import { keyNames, MENU_TREE } from "../../src/shell/menu/menus";
+import { MENU_TREE } from "../../src/shell/menu/menus";
 import { MENU_OPS } from "../../src/shell/menu/menuOps";
 import { allOps, opCtx } from "../../src/commands/registry";
 import { MENU_KEY_OPS } from "../../src/commands/keyOps";
 import { ACTION_ROWS } from "../../src/commands/keyList";
 import type { Op } from "../../src/commands/types";
 import type { KeyDeps } from "../../src/commands/keydown";
-import type { KeyAction, Platform } from "../../src/commands/chords";
+import type { KeyAction } from "../../src/commands/chords";
 import { shownOf } from "../../src/model/notes";
 import { prView } from "../../src/state/view.svelte";
 import * as app from "../support/fake-app.svelte";
@@ -73,7 +73,6 @@ const NOT_OPERATIONS = new Set<KeyAction["kind"]>([
   "playStop",
 ]);
 
-const PLATFORMS: readonly Platform[] = ["other", "mac"];
 const NOTES = take([
   [0, 480, 60],
   [480, 480, 64],
@@ -145,7 +144,8 @@ describe("a read", () => {
 });
 
 describe("the key actions", () => {
-  it("that are one operation by themselves and in no menu are the operations of the keys, as the key list writes them", () => {
+  // The key list reads a row's name and keys from the operation its id names, so what is pinned is that id and the group.
+  it("that are one operation by themselves and in no menu are the operations of the keys, each named by its key list row in its group", () => {
     const inMenus = new Set(MENU_KEY_OPS.map((o) => o.action!.kind));
     const alone = (Object.entries(ACTION_ROWS) as [KeyAction["kind"], (typeof ACTION_ROWS)[KeyAction["kind"]]][]).filter(
       ([kind, rows]) => !NOT_OPERATIONS.has(kind) && !inMenus.has(kind) && rows.length === 1,
@@ -153,9 +153,8 @@ describe("the key actions", () => {
     const keys = allOps("keys").filter((o) => o.action);
     expect(keys.map((o) => o.id)).toEqual(alone.map(([kind]) => `keys.${kind}`));
     for (const [kind, [row]] of alone) {
-      const o = keys.find((x) => x.action!.kind === kind)!;
-      expect([o.label, o.where]).toEqual([row!.label, `keyList.group.${row!.group}`]);
-      for (const p of PLATFORMS) expect(o.key!(keyNames(p))).toBe(row!.keys(keyNames(p)));
+      const o = keys.find((x) => x.action!.kind === kind);
+      expect([row!.id, `keyList.group.${row!.group}`], kind).toEqual([o?.id, o?.where]);
     }
   });
 });

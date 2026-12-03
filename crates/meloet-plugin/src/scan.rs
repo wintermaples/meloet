@@ -397,7 +397,9 @@ mod tests {
         let cache = sample();
         cache.save(&dir).unwrap();
         assert_eq!(ScanCache::load(&dir), cache);
-        assert!(!dir.join("scan.json.tmp").exists());
+        assert!(std::fs::read_dir(&dir).unwrap().flatten().all(|e| {
+            meloet_os::fs::is_left_new_file(&e.file_name().to_string_lossy()).is_none()
+        }));
         assert_eq!(cache.plugins().count(), 4);
         let stopped: Vec<_> = cache.stopped().collect();
         assert_eq!(stopped.len(), 2);

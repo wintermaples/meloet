@@ -6,6 +6,7 @@ use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::{Mutex, PoisonError};
 
 /// Writes `bytes` as the whole of `path` (docs/architecture.md 14): into a [`NewFile`] beside
 /// it, which then takes its place. A link at `path` stays a link: the file it points at is the
@@ -112,9 +113,40 @@ impl NewFile {
         Err(io::ErrorKind::AlreadyExists.into())
     }
 
+    /// Gives the new file the permissions (and group) of the file at `like`, when it is there,
+    /// in place of those of the file it replaces.
+    pub fn keep_mode_of(&self, like: &Path) {
+        if let Ok(meta) = std::fs::metadata(like) {
+            crate::imp::fs::keep_mode(&self.file, &meta);
+        }
+    }
+
+    /// What is written so far reaches the disk.
+    pub fn sync_all(&self) -> io::Result<()> {
+        self.file.sync_all()
+    }
+
     /// Syncs the new file, renames it over `path` and syncs the folder. When only the folder
     /// cannot be synced, the file is in place: that is said on stderr, not returned.
     pub fn put(self) -> io::Result<()> {
+        let path = self.path.clone();
+        if let Err(e) = self.place()? {
+            eprintln!(
+                "meloet: {} is written; its folder was not synced: {e}",
+                path.display()
+            );
+        }
+        Ok(())
+    }
+
+    /// As [`NewFile::put`], but a folder that cannot be synced is an error too: the file is in
+    /// place then, and a power cut may still take the rename back.
+    pub fn put_synced(self) -> io::Result<()> {
+        self.place()?
+    }
+
+    /// Puts the file in place; the inner result is the folder's sync.
+    fn place(self) -> io::Result<io::Result<()>> {
         let NewFile {
             file,
             mut temp,
@@ -124,13 +156,7 @@ impl NewFile {
         drop(file);
         std::fs::rename(&temp.path, &path)?;
         temp.put = true;
-        if let Err(e) = sync_dir(folder_of(&path)) {
-            eprintln!(
-                "meloet: {} is written; its folder was not synced: {e}",
-                path.display()
-            );
-        }
-        Ok(())
+        Ok(sync_dir(folder_of(&path)))
     }
 }
 
@@ -263,9 +289,25 @@ pub fn is_plain_name(name: &str) -> bool {
 /// The file at `path` as `read` takes its text. A file that is there but does not read (not
 /// UTF-8, or `read` gives `None`: broken, of another version) is copied beside it first
 /// ([`keep_copy`], stamped with the time now), since the next save writes over it; that is said
-/// on stderr. A missing or empty file, or one that cannot be opened, gives `None` and no copy.
+/// on stderr. A missing or empty file gives `None` and no copy. A file that is there but cannot
+/// be read (no permission …) gives `None` too, and [`write_back`] leaves it as it is while this
+/// meloet runs (said on stderr once).
 pub fn read_or_keep<T>(path: &Path, read: impl FnOnce(&str) -> Option<T>) -> Option<T> {
-    let bytes = std::fs::read(path).ok()?;
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+        Err(e) => {
+            let mut not_read = NOT_READ.lock().unwrap_or_else(PoisonError::into_inner);
+            if !not_read.iter().any(|p| p == path) {
+                not_read.push(path.to_path_buf());
+                eprintln!(
+                    "meloet: {} cannot be read ({e}); it is not written while meloet runs",
+                    path.display()
+                );
+            }
+            return None;
+        }
+    };
     let value = std::str::from_utf8(&bytes).ok().and_then(read);
     if value.is_none() && !bytes.is_empty() {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
@@ -280,6 +322,20 @@ pub fn read_or_keep<T>(path: &Path, read: impl FnOnce(&str) -> Option<T>) -> Opt
         }
     }
     value
+}
+
+/// The files [`read_or_keep`] found but could not read.
+static NOT_READ: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// [`write_whole`], for a file [`read_or_keep`] reads: one that was there but could not be read
+/// is not written while this meloet runs (what is in it is not known), and that is no error.
+pub fn write_back(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let not_read = NOT_READ.lock().unwrap_or_else(PoisonError::into_inner);
+    if not_read.iter().any(|p| p == path) {
+        return Ok(());
+    }
+    drop(not_read);
+    write_whole(path, bytes)
 }
 
 /// Keeps a copy of the file at `path` beside it, synced, with its permissions:
@@ -598,9 +654,45 @@ mod tests {
         // Names can be made and renamed in it, but it cannot be opened to be synced.
         std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o300)).unwrap();
         let written = write_whole(&path, b"new");
+        // Unless it is asked for: the file is in place all the same.
+        let synced = NewFile::create(&path).and_then(|mut new| {
+            new.write_all(b"newer")?;
+            new.put_synced()
+        });
         std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o700)).unwrap();
         written.unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"new");
+        assert!(synced.is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"newer");
+        assert_eq!(names_in(&closed), ["a.json"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_written_back() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = temp_dir("not-read");
+        let (path, other) = (dir.join("a.json"), dir.join("b.json"));
+        std::fs::write(&path, b"7").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::read(&path).is_ok() {
+            // Running as root: permissions do not stop anything.
+            return;
+        }
+        let number = |text: &str| text.trim().parse::<u32>().ok();
+        assert_eq!(read_or_keep(&path, number), None);
+        write_back(&path, b"0").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"7");
+        // Not even once it reads again: this meloet holds what it had when it started.
+        assert_eq!(read_or_keep(&path, number), Some(7));
+        write_back(&path, b"0").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"7");
+        // Another file is written back as ever.
+        assert_eq!(read_or_keep(&other, number), None);
+        write_back(&other, b"1").unwrap();
+        assert_eq!(std::fs::read(&other).unwrap(), b"1");
+        assert_eq!(names_in(&dir), ["a.json", "b.json"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 

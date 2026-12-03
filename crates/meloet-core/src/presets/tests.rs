@@ -99,7 +99,7 @@ fn a_file_goes_round_with_steps_and_switches_by_name() {
     );
     presets.keep(EffectKind::Gate, "静かに".into(), all_of(EffectKind::Gate));
     save(&dir, &presets).unwrap();
-    assert!(!dir.join("presets.json.tmp").exists());
+    assert_eq!(crate::settings::new_files_in(&dir), Vec::<String>::new());
     assert_eq!(load(&dir), presets);
 
     let text = std::fs::read_to_string(dir.join(FILE_NAME)).unwrap();

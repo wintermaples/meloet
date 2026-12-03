@@ -249,7 +249,7 @@ fn saved_and_read_back_as_they_were() {
     assert_eq!(json["favorites"][0]["state"], base64::encode(&state));
     assert!(json["favorites"][1].get("category").is_none());
     assert!(json["favorites"][1].get("state").is_none());
-    assert!(!dir.join(format!("{FILE_NAME}.tmp")).exists());
+    assert_eq!(crate::settings::new_files_in(&dir), Vec::<String>::new());
 
     favorites.rename_category("ベース", "歌".into());
     favorites.rename_category("歌", "低い音".into());

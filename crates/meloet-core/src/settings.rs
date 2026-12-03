@@ -620,7 +620,7 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         serde_json::to_string_pretty(&to_disk(settings)).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
+    meloet_os::fs::write_back(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 /// The fields as the file has them, `version` among them.
@@ -742,6 +742,15 @@ mod panes_tests;
 
 #[cfg(test)]
 pub(crate) use meloet_testkit::temp_dir;
+
+/// The names in `dir` of files written whole ([`meloet_os::fs::NewFile`]) not put in place.
+#[cfg(test)]
+pub(crate) fn new_files_in(dir: &Path) -> Vec<String> {
+    (std::fs::read_dir(dir).unwrap().flatten())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| meloet_os::fs::is_left_new_file(name).is_some())
+        .collect()
+}
 
 #[cfg(test)]
 mod tests {
@@ -883,7 +892,7 @@ mod tests {
         assert_eq!(again.measured_for(output, input, 44_100), None);
         save(&dir, &settings).unwrap();
         assert_eq!(load(&dir), settings);
-        assert!(!dir.join("settings.json.tmp").exists());
+        assert_eq!(new_files_in(&dir), Vec::<String>::new());
 
         let json: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(dir.join("settings.json")).unwrap())

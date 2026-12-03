@@ -227,6 +227,88 @@ fn the_song_file_names_each_rendering_as_a_sound_that_came_in_a_pack() {
     assert!(!back.doc.is_frozen(second));
 }
 
+#[test]
+fn a_pack_takes_only_the_files_an_sfz_uses_and_it_plays_from_them() {
+    let root = meloet_testkit::temp_dir("pack-sfz");
+    // This PC's copy, holding beside what it uses what a copy made before may hold.
+    let copy = root.join("sf2/sfz/Kit.sfz");
+    std::fs::create_dir_all(copy.join("samples")).unwrap();
+    std::fs::create_dir_all(copy.join(".hidden")).unwrap();
+    std::fs::write(
+        copy.join("Kit.sfz"),
+        "<region> sample=samples/kick.wav key=36",
+    )
+    .unwrap();
+    meloet_testkit::write_wav(
+        &copy.join("samples/kick.wav"),
+        48_000,
+        1,
+        16,
+        4_800,
+        |i, _| 0.5 * (i as f32 * 0.05).sin(),
+    );
+    std::fs::write(
+        copy.join("meloet-sfz.json"),
+        r#"{"sfz":"Kit.sfz","sha256":"","bytes":0}"#,
+    )
+    .unwrap();
+    std::fs::write(copy.join("secret.txt"), "private").unwrap();
+    std::fs::write(copy.join(".hidden/key"), "private").unwrap();
+
+    let mut song = Song::new_default();
+    let kit = InstrumentRef::Sfz(Arc::new(meloet_model::SfzRef {
+        file: "Kit.sfz".into(),
+        sha256: "".into(),
+        name: "Kit".into(),
+        kit: true,
+        kept: meloet_model::Kept::NONE,
+    }));
+    song.doc = edit::add_track(&song.doc, None, kit, Language::Ja)
+        .unwrap()
+        .0
+        .doc;
+    let none = |_: &str| None;
+    let sfz = |file: &str| (file == "Kit.sfz").then(|| copy.clone());
+    let find = Finding {
+        audio: &none,
+        sf2: &none,
+        sfz: &sfz,
+    };
+    let ask = PackAsk {
+        song,
+        renders: Vec::new(),
+        start: 0,
+        language: Language::Ja,
+        into_files: false,
+    };
+    let packed: Vec<(String, PathBuf)> = (folder_out(ask, &find).files.into_iter())
+        .filter_map(|f| match f {
+            FolderFile::Copy { path, from } if path.starts_with(SFZ_DIR) => Some((path, from)),
+            _ => None,
+        })
+        .collect();
+    let paths: Vec<&str> = packed.iter().map(|(p, _)| p.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "SFZ/Kit.sfz/Kit.sfz",
+            "SFZ/Kit.sfz/meloet-sfz.json",
+            "SFZ/Kit.sfz/samples/kick.wav"
+        ]
+    );
+    // Put in a folder as the box is, and read as the PC that opens the box reads it.
+    let boxed = root.join("box");
+    for (path, from) in &packed {
+        let to = boxed.join(path);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(from, &to).unwrap();
+    }
+    let folder = boxed.join("SFZ/Kit.sfz");
+    let opened = meloet_sound::sfz::SfzFile::open_copy(&folder.join("Kit.sfz"), &folder).unwrap();
+    assert_eq!(opened.load(1).unwrap().keys(), [36]);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 fn readme_of(ask: PackAsk) -> String {
     let none = |_: &str| None;
     let find = Finding {

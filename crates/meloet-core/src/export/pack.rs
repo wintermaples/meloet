@@ -2,7 +2,7 @@
 //! finds for the folder ([`folder_out`]) and the song file the job's thread writes last
 //! ([`song_bytes`]). The plan is [`crate::exporting::pack`].
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use meloet_export::folder::FolderFile;
@@ -55,7 +55,7 @@ pub fn folder_out(ask: PackAsk, find: &Finding) -> FolderOut {
     }
     for file in &sfz {
         if let Some(folder) = (find.sfz)(file) {
-            for (place, from) in files_under(&folder) {
+            for (place, from) in meloet_soundfiles::sfzstore::files_of_copy(&folder) {
                 let path = format!("{SFZ_DIR}/{file}/{place}");
                 files.push(FolderFile::Copy { path, from });
             }
@@ -88,32 +88,6 @@ pub fn folder_out(ask: PackAsk, find: &Finding) -> FolderOut {
             start: ask.start,
         })),
     }
-}
-
-/// The files under `folder`, as places in it with `/`, in order. Links are not followed.
-fn files_under(folder: &Path) -> Vec<(String, PathBuf)> {
-    let mut found = Vec::new();
-    let mut folders = vec![PathBuf::new()];
-    while let Some(at) = folders.pop() {
-        let Ok(entries) = std::fs::read_dir(folder.join(&at)) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let place = at.join(entry.file_name());
-            match entry.file_type() {
-                Ok(t) if t.is_dir() => folders.push(place),
-                Ok(t) if t.is_file() => {
-                    let parts: Vec<String> = (place.components())
-                        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                        .collect();
-                    found.push((parts.join("/"), entry.path()));
-                }
-                _ => {}
-            }
-        }
-    }
-    found.sort();
-    found
 }
 
 /// The song file of a pack: the song with the states the plugins said (`live`), and the baked

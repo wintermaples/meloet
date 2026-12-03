@@ -5,9 +5,9 @@
 
 /**
  * rows: count is the row height (ROW_PX_STEPS) to step to before the parts after it. ghosts: turns 「ほかのトラックも見る」 on
- * for the parts after it (count unused). hist*: historyScript.ts.
+ * for the parts after it (count unused). hist*: historyScript.ts. mix*: mixerScript.ts.
  */
-export type PartKind = "scroll" | "zoom" | "drag" | "rows" | "ghosts" | "histMake" | "histOpen" | "histScroll" | "histJump";
+export type PartKind = "scroll" | "zoom" | "drag" | "rows" | "ghosts" | "histMake" | "histOpen" | "histScroll" | "histJump" | "mixScroll";
 
 export interface ScriptPart {
   kind: PartKind;
@@ -26,10 +26,13 @@ const KINDS: Record<string, PartKind> = {
   "hist-open": "histOpen",
   "hist-scroll": "histScroll",
   "hist-jump": "histJump",
+  "mix-scroll": "mixScroll",
 };
 
-/** The parts of the history band (historyScript.ts); a script runs either these or the piano roll's, not both. */
+/** The parts of the history band (historyScript.ts); a script runs these, the mixer's or the piano roll's, not two of them. */
 export const isHistoryPart = (part: ScriptPart) => part.kind.startsWith("hist");
+/** The parts of the mixer (mixerScript.ts). */
+export const isMixerPart = (part: ScriptPart) => part.kind.startsWith("mix");
 
 /** `pr-scroll:100,pr-zoom,pr-drag:1000`. Null when any part is not understood. */
 export function parseUiScript(text: string): ScriptPart[] | null {

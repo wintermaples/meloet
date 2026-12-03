@@ -1,6 +1,9 @@
-<!-- The content of the mixer band (mock F4-Mixer): the row of tracks, returns A / B, the master strip and 「仕上げのメーター」 (FinishMeters). Scrolls sideways; when the band is low, only the strips
-     scroll up and down (spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts). Keeps the position from the bottom when the height changes.
-     Meters are one surface in this box's WebGL region mixerMeters (docs/architecture.md 19-5). With more than 10 tracks, at 30 Hz, the left and right halves are drawn one frame each (gl/engine.ts, architecture 7).
+<!-- The content of the mixer band (mock F4-Mixer, LA-Mix720): the row of tracks, returns A / B, the master strip and 「仕上げのメーター」 (FinishMeters). Only the track, folder and return strips
+     scroll sideways (.strips); the master and 「仕上げのメーター」 stay at the right end (.pinned; spec 3 "Mixer: the master and the finishing meters stay at the right"). When the band is low, the whole
+     mixer scrolls up and down (.view; spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts), its bar
+     at the right edge of .strips so the pinned part is not covered. Keeps the position from the bottom when the height changes.
+     Meters are one surface in the WebGL region mixerMeters of .view (docs/architecture.md 19-5); .strips is its data-gl-clip box, so no strip's meter is drawn over the pinned part.
+     The left and right halves are drawn one frame each, at 30 Hz (gl/engine.ts, architecture 7).
      Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user).
      A master with no output shows 「出口なし ▸」 (gray.8; pressing it opens the sound settings; spec 3 (86-8)).
      Each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return).
@@ -192,19 +195,27 @@
 
   // ---- Scrolling ----
 
+  /** Scrolls up and down (the whole mixer); `strips` scrolls sideways (the strips left of the pinned part). */
   let view = $state<HTMLDivElement>();
+  let strips = $state<HTMLDivElement>();
+  let line = $state<HTMLDivElement>();
+  /** left, width and viewW are of `strips`; top, height and viewH of `view`. */
   let scroll = $state({ left: 0, top: 0, width: 0, height: 0, viewW: 0, viewH: 0 });
   /** The view's sizes have been read (keepBottom); until then its width is taken as the window's. */
   let measured = $state(false);
   /** Position from the bottom. 0 (the very bottom) at first. */
   let fromBottom = 0;
 
-  /** The sizes, read when the view or the row changes size (a scroll does not change them). */
+  /** The vertical bar stops above the horizontal one, so the two do not cross at the strips' bottom right corner. Both lengths lose
+   *  the same amount, so the handle still spans the scroll range over the shorter bar. */
+  const under = $derived(scroll.viewW > 0 && scroll.width - scroll.viewW >= 1 ? metrics.px("part.scrollbar.width") : 0);
+
+  /** The sizes, read when the view or the strips change size (a scroll does not change them). */
   function measure(): void {
-    if (!view) return;
-    scroll = { left: view.scrollLeft, top: view.scrollTop, width: view.scrollWidth, height: view.scrollHeight, viewW: view.clientWidth, viewH: view.clientHeight };
+    if (!view || !strips) return;
+    scroll = { left: strips.scrollLeft, top: view.scrollTop, width: strips.scrollWidth, height: view.scrollHeight, viewW: strips.clientWidth, viewH: view.clientHeight };
     measured = true;
-    const one = view.querySelector('[data-strip^="track-"], [data-strip^="folder-"]');
+    const one = strips.querySelector('[data-strip^="track-"], [data-strip^="folder-"]');
     if (one) pitch = one.getBoundingClientRect().width;
   }
 
@@ -213,13 +224,18 @@
   /** Reads only where the view is: every other read here would lay the page out again in each frame of a scroll. */
   function onScroll(): void {
     if (!view) return;
-    const left = view.scrollLeft;
     const top = view.scrollTop;
-    if (top !== scroll.top && (placed === null || top !== placed)) {
+    if (top === scroll.top) return;
+    if (placed === null || top !== placed) {
       placed = null;
       fromBottom = Math.max(0, view.scrollHeight - view.clientHeight - top);
     }
-    if (left !== scroll.left || top !== scroll.top) scroll = { ...scroll, left, top };
+    scroll = { ...scroll, top };
+  }
+  function onSideScroll(): void {
+    if (!strips) return;
+    const left = strips.scrollLeft;
+    if (left !== scroll.left) scroll = { ...scroll, left };
   }
   /** When the size changes, keep the position from the bottom. */
   function keepBottom(): void {
@@ -230,10 +246,7 @@
   }
   onMount(() => {
     const observer = new ResizeObserver(keepBottom);
-    if (view) {
-      observer.observe(view);
-      if (view.firstElementChild) observer.observe(view.firstElementChild);
-    }
+    for (const box of [view, strips, line]) if (box) observer.observe(box);
     keepBottom();
     return () => observer.disconnect();
   });
@@ -279,128 +292,138 @@
       onfocusin={(e) => (focused = stripOf(e.target))}
       onfocusout={(e) => (focused = stripOf(e.relatedTarget))}
     >
-      {#each built as b (b.kind === "gap" ? `gap-${b.at}` : b.item.key)}
-        {#if b.kind === "gap"}
-          <div class="gap" style:width="{b.count * shownPitch}px"></div>
-        {:else if b.item.kind === "track"}
-          {@const track = b.item.track}
-          {@const strip: StripRef = { kind: "track", id: track.id }}
-          {@const auto = autoOf(track)}
-          <Strip
-            {strip}
-            mark={String(track.number)}
-            name={track.name}
-            color="var(--color-track-{((track.color - 1) % 5) + 1})"
-            frame={instrumentFrame(track)}
-            slots={track.slots}
-            selectedSlot={slotOf(strip, selected)}
-            windowSlots={windowSlots(strip)}
-            sends={{ track: track.id, buses, dbs: shownSends(track, auto), homes: track.sendDefaults, pre: track.sendsPre }}
-            sendRows={buses.length}
-            {outRow}
-            out={outOf(track.output, [], (to) => ({ type: "setTrackOutput", track: track.id, to }))}
-            pan={shownPan(track, auto.pan)}
-            gainDb={shownGain(track, auto.gain)}
-            meter={{ track: track.number }}
-            mute={{ on: shownMuted(track, app.automation.held), usable: true, run: () => send({ type: "toggleMute", track: track.id }) }}
-            {auto}
-            live={liveValues(track, auto)}
-            solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
-            arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
-            arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
-            voice={track.voice}
-            {voiceRows}
-          />
-        {:else}
-          {@const folder = b.item.folder}
-          {@const strip: StripRef = { kind: "folder", id: folder.id }}
-          <Strip
-            {strip}
-            mark=""
-            name={folder.name}
-            color="var(--color-gray-8)"
-            frame={{ text: t("mixer.folderOf", { count: folder.tracks.length }) }}
-            slots={folder.slots}
-            selectedSlot={slotOf(strip, selected)}
-            windowSlots={windowSlots(strip)}
-            sends={null}
-            sendRows={buses.length}
-            {outRow}
-            out={outOf(folder.output, folder.outputBlocked, (to) => ({ type: "setFolderOutput", folder: folder.id, to }))}
-            pan={folder.pan}
-            gainDb={folder.gainDb}
-            meter={{ folder: b.item.i }}
-            mute={{ on: folder.muted, usable: true, run: () => send({ type: "toggleFolderMute", folder: folder.id }) }}
-            solo={{ on: folder.soloed, usable: true, run: () => send({ type: "toggleFolderSolo", folder: folder.id }) }}
-            arm={off}
-            auto={noAuto}
-          />
-        {/if}
-      {/each}
-      {#each song.returns as ret (ret.bus)}
-        {@const bus = ret.bus}
-        {@const strip: StripRef = { kind: "return", bus }}
-        {@const top = ret.slots.find((e) => e !== null)}
+      <div class="strips" bind:this={strips} onscroll={onSideScroll} data-gl-clip data-test="mixer-strips">
+        <div class="line" bind:this={line}>
+          {#each built as b (b.kind === "gap" ? `gap-${b.at}` : b.item.key)}
+            {#if b.kind === "gap"}
+              <div class="gap" style:width="{b.count * shownPitch}px"></div>
+            {:else if b.item.kind === "track"}
+              {@const track = b.item.track}
+              {@const strip: StripRef = { kind: "track", id: track.id }}
+              {@const auto = autoOf(track)}
+              <Strip
+                {strip}
+                mark={String(track.number)}
+                name={track.name}
+                color="var(--color-track-{((track.color - 1) % 5) + 1})"
+                frame={instrumentFrame(track)}
+                slots={track.slots}
+                selectedSlot={slotOf(strip, selected)}
+                windowSlots={windowSlots(strip)}
+                sends={{ track: track.id, buses, dbs: shownSends(track, auto), homes: track.sendDefaults, pre: track.sendsPre }}
+                sendRows={buses.length}
+                {outRow}
+                out={outOf(track.output, [], (to) => ({ type: "setTrackOutput", track: track.id, to }))}
+                pan={shownPan(track, auto.pan)}
+                gainDb={shownGain(track, auto.gain)}
+                meter={{ track: track.number }}
+                mute={{ on: shownMuted(track, app.automation.held), usable: true, run: () => send({ type: "toggleMute", track: track.id }) }}
+                {auto}
+                live={liveValues(track, auto)}
+                solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
+                arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
+                arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
+                voice={track.voice}
+                {voiceRows}
+              />
+            {:else}
+              {@const folder = b.item.folder}
+              {@const strip: StripRef = { kind: "folder", id: folder.id }}
+              <Strip
+                {strip}
+                mark=""
+                name={folder.name}
+                color="var(--color-gray-8)"
+                frame={{ text: t("mixer.folderOf", { count: folder.tracks.length }) }}
+                slots={folder.slots}
+                selectedSlot={slotOf(strip, selected)}
+                windowSlots={windowSlots(strip)}
+                sends={null}
+                sendRows={buses.length}
+                {outRow}
+                out={outOf(folder.output, folder.outputBlocked, (to) => ({ type: "setFolderOutput", folder: folder.id, to }))}
+                pan={folder.pan}
+                gainDb={folder.gainDb}
+                meter={{ folder: b.item.i }}
+                mute={{ on: folder.muted, usable: true, run: () => send({ type: "toggleFolderMute", folder: folder.id }) }}
+                solo={{ on: folder.soloed, usable: true, run: () => send({ type: "toggleFolderSolo", folder: folder.id }) }}
+                arm={off}
+                auto={noAuto}
+              />
+            {/if}
+          {/each}
+          {#each song.returns as ret (ret.bus)}
+            {@const bus = ret.bus}
+            {@const strip: StripRef = { kind: "return", bus }}
+            {@const top = ret.slots.find((e) => e !== null)}
+            <Strip
+              {strip}
+              mark={busLetter(bus)}
+              name={top ? returnEffectName(top, app.library) : ""}
+              color="var(--color-gray-8)"
+              frame={{ text: t("mixer.returnOf", { bus: busLetter(bus) }) }}
+              slots={ret.slots}
+              selectedSlot={slotOf(strip, selected)}
+              windowSlots={windowSlots(strip)}
+              sends={null}
+              sendRows={buses.length}
+              {outRow}
+              headMenu={(e) => returnMenu(e, bus)}
+              pan={ret.pan}
+              gainDb={ret.gainDb}
+              meter={{ ret: busIndex(bus) }}
+              mute={{ on: ret.muted, usable: true, run: () => send({ type: "toggleReturnMute", bus }) }}
+              solo={off}
+              arm={off}
+              auto={noAuto}
+              {voiceRows}
+            />
+          {/each}
+          <div class="add-return">
+            <button
+              class="m-btn add"
+              aria-label={t("mixer.addReturn")}
+              aria-disabled={busy || returnsFull || undefined}
+              data-test="mixer-add-return"
+              use:tip={returnsFull ? t("mixer.returnsFull", { max: MAX_RETURNS }) : t("mixer.addReturn")}
+              onclick={() => !busy && !returnsFull && send({ type: "addReturn" })}>{t("mixer.addReturnShort")}</button
+            >
+          </div>
+        </div>
+      </div>
+      <div class="pinned" data-test="mixer-pinned">
         <Strip
-          {strip}
-          mark={busLetter(bus)}
-          name={top ? returnEffectName(top, app.library) : ""}
-          color="var(--color-gray-8)"
-          frame={{ text: t("mixer.returnOf", { bus: busLetter(bus) }) }}
-          slots={ret.slots}
-          selectedSlot={slotOf(strip, selected)}
-          windowSlots={windowSlots(strip)}
+          strip={{ kind: "master" }}
+          mark=""
+          name={stripName(song, { kind: "master" }, app.library)}
+          color="var(--color-gray-10)"
+          frame={masterFrame}
+          slots={song.master.slots}
+          selectedSlot={slotOf({ kind: "master" }, selected)}
+          windowSlots={windowSlots({ kind: "master" })}
           sends={null}
           sendRows={buses.length}
           {outRow}
-          headMenu={(e) => returnMenu(e, bus)}
-          pan={ret.pan}
-          gainDb={ret.gainDb}
-          meter={{ ret: busIndex(bus) }}
-          mute={{ on: ret.muted, usable: true, run: () => send({ type: "toggleReturnMute", bus }) }}
+          pan={song.master.pan}
+          gainDb={shownGain(master, masterAuto.gain)}
+          meter="master"
+          mute={off}
           solo={off}
           arm={off}
-          auto={noAuto}
+          auto={masterAuto}
+          live={liveValues(master, masterAuto)}
           {voiceRows}
         />
-      {/each}
-      <div class="add-return">
-        <button
-          class="m-btn add"
-          aria-label={t("mixer.addReturn")}
-          aria-disabled={busy || returnsFull || undefined}
-          data-test="mixer-add-return"
-          use:tip={returnsFull ? t("mixer.returnsFull", { max: MAX_RETURNS }) : t("mixer.addReturn")}
-          onclick={() => !busy && !returnsFull && send({ type: "addReturn" })}>{t("mixer.addReturnShort")}</button
-        >
+        <FinishMeters />
       </div>
-      <Strip
-        strip={{ kind: "master" }}
-        mark=""
-        name={stripName(song, { kind: "master" }, app.library)}
-        color="var(--color-gray-10)"
-        frame={masterFrame}
-        slots={song.master.slots}
-        selectedSlot={slotOf({ kind: "master" }, selected)}
-        windowSlots={windowSlots({ kind: "master" })}
-        sends={null}
-        sendRows={buses.length}
-        {outRow}
-        pan={song.master.pan}
-        gainDb={shownGain(master, masterAuto.gain)}
-        meter="master"
-        mute={off}
-        solo={off}
-        arm={off}
-        auto={masterAuto}
-        live={liveValues(master, masterAuto)}
-        {voiceRows}
-      />
-      <FinishMeters />
     </div>
   </div>
-  <VScrollbar total={scroll.height} visible={scroll.viewH} offset={scroll.top} onscroll={(top) => view && ((view.scrollTop = top), onScroll())} />
-  <HScrollbar total={scroll.width} visible={scroll.viewW} offset={scroll.left} onscroll={(left) => view && ((view.scrollLeft = left), onScroll())} />
+  <div class="up-bar" style:left="{scroll.viewW}px" style:bottom="{under}px">
+    <VScrollbar total={scroll.height - under} visible={scroll.viewH - under} offset={scroll.top} onscroll={(top) => view && ((view.scrollTop = top), onScroll())} />
+  </div>
+  <div class="side-bar" style:width="{scroll.viewW}px">
+    <HScrollbar total={scroll.width} visible={scroll.viewW} offset={scroll.left} onscroll={(left) => strips && ((strips.scrollLeft = left), onSideScroll())} />
+  </div>
 </div>
 
 <style>
@@ -412,16 +435,47 @@
   .view {
     position: relative;
     height: 100%;
-    overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
     scrollbar-width: none;
   }
-  .view::-webkit-scrollbar {
+  .strips {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .view::-webkit-scrollbar,
+  .strips::-webkit-scrollbar {
     display: none;
   }
   .row {
     display: flex;
-    width: max-content;
     min-height: 100%;
+  }
+  .line {
+    flex: none;
+    display: flex;
+  }
+  .pinned {
+    flex: none;
+    display: flex;
+    border-left: var(--line-hair) solid var(--color-line-thin);
+  }
+  /* The vertical bar at the right edge of the strips that scroll, left of the pinned part's line (VScrollbar lies at the right of
+     this box, which is 0 wide so it takes no presses from the strips). */
+  .up-bar {
+    position: absolute;
+    top: 0;
+    width: 0;
+  }
+  /* The horizontal bar under the strips that scroll only (HScrollbar lies at the bottom of this box). */
+  .side-bar {
+    position: absolute;
+    left: 0;
+    bottom: 0;
   }
   /* In place of strips left out (many tracks): their width, in the strips' ground. */
   .gap {

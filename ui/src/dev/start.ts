@@ -13,7 +13,8 @@ import { prView, pxPerTick, rowHeight } from "../state/view.svelte";
 import { historyUi } from "../features/history/historyUi.svelte";
 import { current, send } from "../state/app.svelte";
 import { HistoryScript, type HistoryTarget } from "./historyScript";
-import { browserClock, isHistoryPart, parseUiScript, SCRIPT_REPORT, UiScript, type Grab, type Target } from "./script";
+import { MixerScript, type MixerTarget } from "./mixerScript";
+import { browserClock, isHistoryPart, isMixerPart, parseUiScript, SCRIPT_REPORT, UiScript, type Grab, type Target } from "./script";
 import { startWatch } from "./watch";
 
 const AREA = ".roll .notes > .area";
@@ -113,6 +114,13 @@ function historyBand(): HistoryTarget {
   };
 }
 
+function mixerBand(): MixerTarget {
+  return {
+    ready: () => current.state !== null && current.connected,
+    strips: () => document.querySelector<HTMLElement>('[data-test="mixer-strips"]'),
+  };
+}
+
 /** Starts the script; returns the function that stops it. A script that does not read is reported and does nothing. */
 export function startUiScript(text: string, report: (name: string, json: string) => Promise<void>): () => void {
   // `watch`: no input; the load and the WebGL contexts are written down (watch.ts).
@@ -123,11 +131,17 @@ export function startUiScript(text: string, report: (name: string, json: string)
     return () => {};
   }
   const history = parts.filter(isHistoryPart).length;
-  if (history > 0 && history < parts.length) {
-    void report(SCRIPT_REPORT, JSON.stringify({ script: text, done: false, error: "hist-* and pr-* parts do not mix", parts: [] })).catch(() => {});
+  const mixer = parts.filter(isMixerPart).length;
+  if ((history > 0 && history < parts.length) || (mixer > 0 && mixer < parts.length)) {
+    void report(SCRIPT_REPORT, JSON.stringify({ script: text, done: false, error: "hist-*, mix-* and pr-* parts do not mix", parts: [] })).catch(() => {});
     return () => {};
   }
-  const script = history > 0 ? new HistoryScript(text, parts, historyBand(), browserClock, report) : new UiScript(text, parts, pianoRoll(), browserClock, report);
+  const script =
+    history > 0
+      ? new HistoryScript(text, parts, historyBand(), browserClock, report)
+      : mixer > 0
+        ? new MixerScript(text, parts, mixerBand(), browserClock, report)
+        : new UiScript(text, parts, pianoRoll(), browserClock, report);
   void script.run();
   return () => script.stop();
 }

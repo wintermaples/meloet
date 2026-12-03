@@ -289,6 +289,19 @@ describe("the right panel in the place of 「選んだノート」 (spec 3 “Ri
     expect(app.sent).toEqual([]);
   });
 
+  it("the heading's count is in the accent color while notes are chosen, gray with none (mocks LA-*; user)", () => {
+    const s = withPanels("shelf");
+    show(s);
+    const count = () => q("[data-test=pr-inspector-count]")!;
+    expect(count().classList.contains("accent")).toBe(true);
+    expect(count().classList.contains("m-lbl")).toBe(false);
+    app.setState({ ...s, pianoRoll: { ...s.pianoRoll, selectedNotes: [] } });
+    flushSync();
+    expect(text(count())).toBe("0");
+    expect(count().classList.contains("accent")).toBe(false);
+    expect(count().classList.contains("m-lbl")).toBe(true);
+  });
+
   it("the 4 bars (640) are counted without the right panel: at 1280 with the panel open, both side panels start open", () => {
     prPanels.list = null;
     prPanels.inspector = null;

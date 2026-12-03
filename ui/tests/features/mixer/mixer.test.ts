@@ -424,3 +424,78 @@ describe("scrolling (spec 2: only the strips, vertically. Starts at the bottom)"
     }
   });
 });
+
+describe("the master and 「仕上げのメーター」 stay at the right (spec 3)", () => {
+  it("only the track and return strips and their ＋ scroll sideways, in the clip box of the meters; the master and 「仕上げのメーター」 come after them", () => {
+    show(scene("mixer"));
+    const view = q("[data-test=mixer-view]")!;
+    const strips = q("[data-test=mixer-strips]")!;
+    const pinned = q("[data-test=mixer-pinned]")!;
+    expect(strips.hasAttribute("data-gl-clip")).toBe(true);
+    expect(view.contains(strips) && view.contains(pinned)).toBe(true);
+    for (const key of [T1, "return-a", "return-b"]) expect(strips.contains(strip(key))).toBe(true);
+    expect(strips.contains(q("[data-test=mixer-add-return]"))).toBe(true);
+    expect(strips.contains(strip("master"))).toBe(false);
+    expect(pinned.contains(strip("master"))).toBe(true);
+    expect(pinned.contains(q("[data-test=mixer-finish]"))).toBe(true);
+    expect(strips.nextElementSibling).toBe(pinned);
+    expect(pinned.nextElementSibling).toBeNull();
+  });
+
+  it("the horizontal bar follows the strips that scroll and is as wide as they are; the vertical bar follows the whole mixer", () => {
+    const observed: (() => void)[] = [];
+    const Real = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private cb: () => void) {
+        observed.push(cb);
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    } as unknown as typeof ResizeObserver;
+    try {
+      show(scene("mixer"));
+      const view = q("[data-test=mixer-view]")!;
+      const strips = q("[data-test=mixer-strips]")!;
+      Object.defineProperty(view, "scrollHeight", { configurable: true, get: () => 516 });
+      Object.defineProperty(view, "clientHeight", { configurable: true, get: () => 484 });
+      Object.defineProperty(strips, "scrollWidth", { configurable: true, get: () => 1200 });
+      Object.defineProperty(strips, "clientWidth", { configurable: true, get: () => 595 });
+      for (const cb of observed) cb();
+      flushSync();
+      expect(view.scrollTop).toBe(32);
+      expect(q("[data-test=mixer-vscrollbar]")).not.toBeNull();
+      const bar = q('[data-testid="hscrollbar"]')!;
+      expect([bar.dataset.total, bar.dataset.visible, bar.dataset.offset]).toEqual(["1200", "595", "0"]);
+      expect(bar.parentElement!.style.width).toBe("595px");
+      strips.scrollLeft = 100;
+      strips.dispatchEvent(new Event("scroll"));
+      flushSync();
+      expect(bar.dataset.offset).toBe("100");
+      expect(view.scrollTop).toBe(32);
+
+      // The vertical bar lies at the right edge of the strips that scroll (left of the pinned part's line), so it covers nothing
+      // of the master or 「仕上げのメーター」, and stops above the horizontal bar (user).
+      const up = q("[data-test=mixer-vscrollbar]")!.parentElement!;
+      expect(up.style.left).toBe("595px");
+      expect(up.style.bottom).toBe("8px");
+      expect(q("[data-test=mixer-pinned]")!.contains(up)).toBe(false);
+      const thumb = q("[data-test=mixer-vscrollbar] .thumb")!;
+      // 476 of 508 seen, at the very bottom: the handle ends at the bar's bottom, above the horizontal bar.
+      expect(parseFloat(thumb.style.height) + parseFloat(thumb.style.transform.replace(/[^\d.]/g, ""))).toBeCloseTo(476);
+      bar.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 50 }));
+      flushSync();
+      expect(strips.scrollLeft).toBe(150);
+      expect(view.scrollLeft).toBe(0);
+
+      // When the strips fit sideways there is no horizontal bar, and the vertical one runs to the bottom.
+      Object.defineProperty(strips, "scrollWidth", { configurable: true, get: () => 595 });
+      for (const cb of observed) cb();
+      flushSync();
+      expect(q('[data-testid="hscrollbar"]')).toBeNull();
+      expect(q("[data-test=mixer-vscrollbar]")!.parentElement!.style.bottom).toBe("0px");
+    } finally {
+      globalThis.ResizeObserver = Real;
+    }
+  });
+});

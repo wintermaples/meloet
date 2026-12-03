@@ -196,6 +196,50 @@ describe("pressing an open band's heading folds it", () => {
     click('[data-test="rail-fold"]');
     expect(app.sent).toEqual([{ type: "toggleBand", band: "shelf" }]);
   });
+
+  it("the rail keeps both headings in their places; the one in front has ▾ in the accent color and folds as the panel's own ▾ (mock LA-ComposeShelf720; user)", () => {
+    const rail = () => [...document.querySelectorAll<HTMLElement>("nav.tabs [data-band]")];
+    const marks = () => rail().map((b) => `${b.dataset.band} ${b.querySelector("span")!.textContent} ${b.classList.contains("front")} ${b.getAttribute("aria-expanded")}`);
+    show(
+      RightRail,
+      app.stateWith((s) => {
+        s.workspace.layout.rightOpen = ["shelf", "params"];
+        s.workspace.layout.rightFront = "params";
+      }),
+    );
+    expect(marks()).toEqual(["shelf ▸ false false", "params ▾ true true"]);
+    click('nav.tabs [data-band="params"]');
+    click('nav.tabs [data-band="shelf"]');
+    expect(app.sent).toEqual([
+      { type: "toggleBand", band: "params" },
+      { type: "toggleBand", band: "shelf" },
+    ]);
+
+    app.setState(
+      app.stateWith((s) => {
+        s.workspace.layout.rightOpen = ["shelf"];
+        s.workspace.layout.rightFront = "shelf";
+      }),
+    );
+    flushSync();
+    expect(marks()).toEqual(["shelf ▾ true true", "params ▸ false false"]);
+    // The panel's own ▾ and the rail's heading send the same intent.
+    click('[data-test="rail-fold"]');
+    click('nav.tabs [data-band="shelf"]');
+    expect(app.sent.slice(2)).toEqual([
+      { type: "toggleBand", band: "shelf" },
+      { type: "toggleBand", band: "shelf" },
+    ]);
+
+    app.setState(
+      app.stateWith((s) => {
+        s.workspace.layout.rightOpen = [];
+        s.workspace.layout.rightFront = null;
+      }),
+    );
+    flushSync();
+    expect(marks()).toEqual(["shelf ▸ false false", "params ▸ false false"]);
+  });
 });
 
 describe("scale lock ▾", () => {

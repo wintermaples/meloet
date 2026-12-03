@@ -276,7 +276,7 @@
       <button class="m-plain vtab right m-focus-in" onclick={openInspector} data-test="pr-inspector-open">
         <span class="m-lbl">▸</span>
         <span class="vt m-name">{@render noteWord(t("pr.selectedNotes"))}</span>
-        <span class="vt m-num m-lbl">{selectedCount}</span>
+        <span class="vt m-num" class:accent={selectedCount > 0} class:m-lbl={selectedCount === 0} data-test="pr-inspector-count">{selectedCount}</span>
       </button>
     {/if}
   </div>

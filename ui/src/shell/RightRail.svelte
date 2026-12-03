@@ -1,5 +1,5 @@
-<!-- Right end: the open panel (shelf or params; only the one in front) and the vertical headings of folded ones.
-     Mock F-Empty (vertical headings), F-WindowOpen (in the params vertical heading, the name and count of the chosen plugin). Contents are Shelf.svelte and params/ParamsPanel.svelte. -->
+<!-- Right end: the open panel (shelf or params; only the one in front) and the vertical headings of both, the one in front with ▾ in the accent color.
+     Mock F-Empty (vertical headings), F-WindowOpen (in the params vertical heading, the name and count of the chosen plugin), LA-ComposeShelf720 (the heading in front). Contents are Shelf.svelte and params/ParamsPanel.svelte. -->
 <script lang="ts">
   import type { Band } from "../bridge";
   import { current, send } from "../state/app.svelte";
@@ -15,7 +15,6 @@
   const front = $derived(layout.rightFront);
 
   const RIGHT: Band[] = ["shelf", "params"];
-  const tabs = $derived(RIGHT.filter((b) => b !== front));
   const toggle = (band: Band) => send(band === "shelf" ? shelfToggle(current.state!) : { type: "toggleBand", band });
   const counts = $derived(shelfCounts(current.state!.shelf, current.state!.library, current.state!.audio.midiOuts));
   const selected = $derived(current.state!.params.selected);
@@ -50,7 +49,6 @@
   });
 
   $effect(() => {
-    void tabs;
     if (!nav) return;
     const observer = new ResizeObserver(fitCounts);
     observer.observe(nav);
@@ -71,10 +69,10 @@
 {/if}
 
 <nav class="tabs" bind:this={nav}>
-  {#each tabs as band, i (band)}
+  {#each RIGHT as band, i (band)}
     {#if i > 0}<div class="rule"></div>{/if}
-    <button class="m-plain tab m-focus-in" onclick={() => toggle(band)} data-band={band}>
-      <span class="m-lbl">▸</span>
+    <button class="m-plain tab m-focus-in" class:front={band === front} aria-expanded={band === front} onclick={() => toggle(band)} data-band={band}>
+      <span class="m-lbl">{band === front ? "▾" : "▸"}</span>
       <span class="vt">{@render title(band)}</span>
       {#if band === "shelf" && countsFit}
         <span class="vt m-lbl">{t("band.shelfCount", { instruments: counts.instruments, effects: counts.effects })}</span>
@@ -107,6 +105,11 @@
   .tab:hover .m-name,
   .tab:hover .m-lbl {
     color: var(--color-gray-10);
+  }
+  .tab.front .m-name,
+  .tab.front .vt.m-lbl,
+  .tab.front > .m-lbl:first-child {
+    color: var(--color-accent-ink);
   }
   /* Pressed (spec 2: bg gray.2, border gray.8, drawn on the inside). */
   .tab:active {

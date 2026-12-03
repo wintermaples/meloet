@@ -473,10 +473,27 @@ describe("the master and 「仕上げのメーター」 stay at the right (spec 
       flushSync();
       expect(bar.dataset.offset).toBe("100");
       expect(view.scrollTop).toBe(32);
+
+      // The vertical bar lies at the right edge of the strips that scroll (left of the pinned part's line), so it covers nothing
+      // of the master or 「仕上げのメーター」, and stops above the horizontal bar (user).
+      const up = q("[data-test=mixer-vscrollbar]")!.parentElement!;
+      expect(up.style.left).toBe("595px");
+      expect(up.style.bottom).toBe("8px");
+      expect(q("[data-test=mixer-pinned]")!.contains(up)).toBe(false);
+      const thumb = q("[data-test=mixer-vscrollbar] .thumb")!;
+      // 476 of 508 seen, at the very bottom: the handle ends at the bar's bottom, above the horizontal bar.
+      expect(parseFloat(thumb.style.height) + parseFloat(thumb.style.transform.replace(/[^\d.]/g, ""))).toBeCloseTo(476);
       bar.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 50 }));
       flushSync();
       expect(strips.scrollLeft).toBe(150);
       expect(view.scrollLeft).toBe(0);
+
+      // When the strips fit sideways there is no horizontal bar, and the vertical one runs to the bottom.
+      Object.defineProperty(strips, "scrollWidth", { configurable: true, get: () => 595 });
+      for (const cb of observed) cb();
+      flushSync();
+      expect(q('[data-testid="hscrollbar"]')).toBeNull();
+      expect(q("[data-test=mixer-vscrollbar]")!.parentElement!.style.bottom).toBe("0px");
     } finally {
       globalThis.ResizeObserver = Real;
     }

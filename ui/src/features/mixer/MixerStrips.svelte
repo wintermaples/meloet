@@ -1,6 +1,7 @@
 <!-- The content of the mixer band (mock F4-Mixer, LA-Mix720): the row of tracks, returns A / B, the master strip and 「仕上げのメーター」 (FinishMeters). Only the track, folder and return strips
      scroll sideways (.strips); the master and 「仕上げのメーター」 stay at the right end (.pinned; spec 3 "Mixer: the master and the finishing meters stay at the right"). When the band is low, the whole
-     mixer scrolls up and down (.view; spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts). Keeps the position from the bottom when the height changes.
+     mixer scrolls up and down (.view; spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts), its bar
+     at the right edge of .strips so the pinned part is not covered. Keeps the position from the bottom when the height changes.
      Meters are one surface in the WebGL region mixerMeters of .view (docs/architecture.md 19-5); .strips is its data-gl-clip box, so no strip's meter is drawn over the pinned part.
      The left and right halves are drawn one frame each, at 30 Hz (gl/engine.ts, architecture 7).
      Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user).
@@ -204,6 +205,10 @@
   let measured = $state(false);
   /** Position from the bottom. 0 (the very bottom) at first. */
   let fromBottom = 0;
+
+  /** The vertical bar stops above the horizontal one, so the two do not cross at the strips' bottom right corner. Both lengths lose
+   *  the same amount, so the handle still spans the scroll range over the shorter bar. */
+  const under = $derived(scroll.viewW > 0 && scroll.width - scroll.viewW >= 1 ? metrics.px("part.scrollbar.width") : 0);
 
   /** The sizes, read when the view or the strips change size (a scroll does not change them). */
   function measure(): void {
@@ -413,7 +418,9 @@
       </div>
     </div>
   </div>
-  <VScrollbar total={scroll.height} visible={scroll.viewH} offset={scroll.top} onscroll={(top) => view && ((view.scrollTop = top), onScroll())} />
+  <div class="up-bar" style:left="{scroll.viewW}px" style:bottom="{under}px">
+    <VScrollbar total={scroll.height - under} visible={scroll.viewH - under} offset={scroll.top} onscroll={(top) => view && ((view.scrollTop = top), onScroll())} />
+  </div>
   <div class="side-bar" style:width="{scroll.viewW}px">
     <HScrollbar total={scroll.width} visible={scroll.viewW} offset={scroll.left} onscroll={(left) => strips && ((strips.scrollLeft = left), onSideScroll())} />
   </div>
@@ -456,6 +463,13 @@
     flex: none;
     display: flex;
     border-left: var(--line-hair) solid var(--color-line-thin);
+  }
+  /* The vertical bar at the right edge of the strips that scroll, left of the pinned part's line (VScrollbar lies at the right of
+     this box, which is 0 wide so it takes no presses from the strips). */
+  .up-bar {
+    position: absolute;
+    top: 0;
+    width: 0;
   }
   /* The horizontal bar under the strips that scroll only (HScrollbar lies at the bottom of this box). */
   .side-bar {

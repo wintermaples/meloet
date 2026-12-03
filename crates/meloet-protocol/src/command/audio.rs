@@ -199,8 +199,8 @@ pub enum AudioCommand {
         tick: f64,
     },
     /// 「頭を拍に寄せる」: every onset of what the clip sounds goes to the nearest line of a
-    /// grid of `grid` ticks (from the song's head), the stronger first where two cannot
-    /// both go; the clip's two ends stay. One step (`StepName::SnapOnsets`).
+    /// grid of `grid` ticks (the lines the piano roll draws: counted from the head of each
+    /// time signature), the stronger first where two cannot both go; the clip's two ends stay. One step (`StepName::SnapOnsets`).
     SnapOnsets {
         clip: u32,
         take: u32,
@@ -229,8 +229,8 @@ pub enum AudioCommand {
         tick: f64,
     },
     /// 「頭を拍に寄せる」 of the chosen blobs: the head of each goes to the nearest line of a
-    /// grid of `grid` ticks (from the song's head). A blob keeps its length when the silence
-    /// after it can take that up; else only its head moves. `StepName::SnapVoice`.
+    /// grid of `grid` ticks (the lines the piano roll draws: counted from the head of each
+    /// time signature). A blob keeps its length when the silence after it can take that up; else only its head moves. `StepName::SnapVoice`.
     SnapVoiceBlobs {
         clip: u32,
         take: u32,

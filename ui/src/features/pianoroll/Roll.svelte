@@ -154,9 +154,12 @@
   /** When the clip being recorded (or a recording with no clip yet) is shown, what is being recorded is drawn instead of the take. */
   const liveMode = $derived(rec !== null && (shown.clip === null || rec.clip === shown.clip.id));
 
-  const n = $derived(shownFor(shown.take, shown.clip));
+  const n = $derived(shownFor(shown.take, shown.takeClip));
   const origin = $derived(originFor(shown.origin, n));
-  const selectedRanges = $derived(n && !liveMode && pr.take === n.take.id ? pr.selectedNotes : []);
+  /** The selection as drawn: it stays while the clip's next take is fetched (state/shown.svelte.ts). */
+  const selectedRanges = $derived(n && !liveMode ? (shown.marks?.selectedNotes ?? []) : []);
+  /** The selection intents are made from: Rust's own, only while its take is the shown one. */
+  const sentRanges = $derived(n && !liveMode && pr.take === n.take.id ? pr.selectedNotes : []);
   const selFlags = $derived(n ? Notes.selectionFlags(Notes.noteCount(n), selectedRanges) : null);
 
   // ---- Notes of other tracks (「ほかのトラックも見る」; ghosts.ts). Only the clips in a window three widths wide; their takes are fetched once ----
@@ -164,7 +167,7 @@
   const ghostTrack = $derived(shownTrackId(shown.clip, shown.track, song.keysTarget));
   const ghostAt = $derived(ghostWindowIndex(prView.scrollTick, ppt, areaW));
   const ghostBook = takeNotesBook();
-  const { takeOf: ghostTake } = ghostBook;
+  const { takeOf: ghostTake, takeFor: ghostTakeFor } = ghostBook;
   let ghostMade = new Map<number, Notes.Shown>();
   let ghostList: readonly Notes.Shown[] = [];
   /** The same list while nothing in it changed, so the note area is not drawn again. */
@@ -182,8 +185,8 @@
     const w = ghostWindow(ghostAt, ppt, areaW);
     const made = new Map<number, Notes.Shown>();
     for (const clip of ghostClips(tracks, w.from, w.to)) {
-      const take = ghostTake(clip.takeId);
-      if (take) made.set(clip.id, ghostShown(take, clip, ghostMade.get(clip.id)));
+      const had = ghostTakeFor(clip);
+      if (had) made.set(clip.id, ghostShown(had.take, had, ghostMade.get(clip.id)));
     }
     ghostMade = made;
     const list = [...made.values()];
@@ -194,9 +197,6 @@
   // ---- 「テイク N とくらべる」 (noteDiff.ts): the other take is fetched once, the pairing is Rust's (`pianoRoll.compare`) ----
 
   const compare = comparedTake({
-    get pr() {
-      return pr;
-    },
     get n() {
       return n;
     },
@@ -234,9 +234,6 @@
     },
     get n() {
       return n;
-    },
-    get pr() {
-      return pr;
     },
   });
 
@@ -317,7 +314,7 @@
     scale: () => rollScale,
     meter: () => map,
     tool: () => prView.tool,
-    selected: () => selectedRanges,
+    selected: () => sentRanges,
     edgePx: () => metrics.px("part.note.resize"),
     stillPx: () => metrics.px("space.1"),
     velocityFullPx: () => sizes.velFull,
@@ -533,7 +530,7 @@
       const id = G.hitNote(n, g, p.x, p.y, 0) ? null : comingAt(compare.diff, g, p.x, p.y);
       if (id !== null) {
         setPickedComing(pr, more ? togglePicked(compare.pickedIds, id) : [id]);
-        if (!more && selectedRanges.length > 0) void send({ type: "clearNoteSelection" });
+        if (!more && sentRanges.length > 0) void send({ type: "clearNoteSelection" });
         return;
       }
       if (!more && G.hitNote(n, g, p.x, p.y, 0)) setPickedComing(pr, []);
@@ -1464,7 +1461,7 @@
     const p = at(e);
     const hit = G.hitNote(notes, g, p.x, p.y, 0);
     // For a note that is not selected, select only it first.
-    if (hit && notes && !Notes.indexesOf(selectedRanges).includes(hit.note)) {
+    if (hit && notes && !Notes.indexesOf(sentRanges).includes(hit.note)) {
       void send({ type: "selectNotes", take: notes.take.id, notes: [hit.note], mode: "replace" });
     }
     // A row is pressed after the list is shown, so the intent is made from the state at that time.
@@ -1472,7 +1469,7 @@
       key(k) {
         const state = current.state;
         if (!state) return;
-        const c = pianoRollCommand(k, { state, shown: liveMode ? null : n, playTick: shownTick(state.transport, current.telemetry, null) });
+        const c = pianoRollCommand(k, { state, shown: liveMode ? null : shownFor(shown.take, shown.clip), playTick: shownTick(state.transport, current.telemetry, null) });
         if (c) void send(c);
       },
       unquantize() {

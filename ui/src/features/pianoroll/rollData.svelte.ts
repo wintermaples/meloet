@@ -3,7 +3,7 @@
 // what 「弾き直し」 takes away. Each is made once by the piano roll, at the place it held this code, and lives as long as it.
 
 import { onDestroy } from "svelte";
-import { liveNotes, replayGoing, type LiveNotesBook, type PianoRollView, type RecordingView, type TakeNotes, type TransportView } from "../../bridge";
+import { liveNotes, replayGoing, type LiveNotesBook, type RecordingView, type TakeNotes, type TransportView } from "../../bridge";
 import { current } from "../../state/app.svelte";
 import { shown } from "../../state/shown.svelte";
 import * as Notes from "../../model/notes";
@@ -12,7 +12,6 @@ import { pickedComing } from "./takeCompare.svelte";
 
 /** 「テイク N とくらべる」: the shown take paired with the other one as Rust pairs them (`pianoRoll.compare`), and the coming notes picked. */
 export function comparedTake(ctx: {
-  readonly pr: PianoRollView;
   readonly n: Notes.Shown | null;
   readonly liveMode: boolean;
   readonly ghostVersion: number;
@@ -20,13 +19,13 @@ export function comparedTake(ctx: {
 }) {
   const diff = $derived.by((): NoteDiff | null => {
     void ctx.ghostVersion;
-    const c = ctx.pr.compare;
-    const clip = shown.clip;
-    if (!c || !ctx.n || !clip || ctx.liveMode || ctx.pr.take !== ctx.n.take.id || clip.takeId !== ctx.n.take.id) return null;
+    const c = shown.marks?.compare ?? null;
+    const clip = shown.takeClip;
+    if (!c || !ctx.n || !clip || ctx.liveMode || clip.takeId !== ctx.n.take.id) return null;
     const other = ctx.ghostTake(c.other);
     return other ? diffOfTakes(c, Notes.noteCount(ctx.n), other, clip) : null;
   });
-  const pickedIds = $derived(diff ? pickedComing(ctx.pr) : []);
+  const pickedIds = $derived(diff && shown.marks ? pickedComing(shown.marks) : []);
   const pickedSet = $derived(pickedIds.length > 0 ? new Set(pickedIds) : null);
   return {
     get diff() {
@@ -75,14 +74,14 @@ export function replayData(ctx: {
   readonly rec: RecordingView | null;
   readonly transport: TransportView;
   readonly n: Notes.Shown | null;
-  readonly pr: PianoRollView;
 }) {
   const replayRec = $derived(ctx.liveMode && ctx.rec !== null && ctx.rec.overdub && ctx.transport.replay.on);
   let goingVersion = $state(0);
   onDestroy(replayGoing().listen(() => (goingVersion += 1)));
   const replayDiff = $derived.by((): NoteDiff | null => {
-    if (!ctx.n || ctx.pr.take !== ctx.n.take.id) return null;
-    if (!ctx.liveMode) return ctx.pr.replay ? diffOfReplay(ctx.pr.replay, Notes.noteCount(ctx.n)) : null;
+    const marks = shown.marks;
+    if (!ctx.n || !marks) return null;
+    if (!ctx.liveMode) return marks.replay ? diffOfReplay(marks.replay, Notes.noteCount(ctx.n)) : null;
     void goingVersion;
     const going = ctx.rec ? replayGoing().of(ctx.rec.id, ctx.n.take.id) : null;
     return going ? diffOfGoing(going, Notes.noteCount(ctx.n)) : null;

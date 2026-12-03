@@ -91,7 +91,7 @@ describe("the table of the keys the person set", () => {
             const row = rows.find((r) => r.id === s.id);
             expect(row, `${name} ${s.id}`).toBeDefined();
             expect([row!.label, row!.action, row!.usable], `${name} ${s.id}`).toEqual([t(o.label), o.action, o.usable(c)]);
-            expect(settable(row!), `${name} ${s.id}`).toBe(o.action !== undefined || !o.key?.(keyNames(platform)));
+            expect(settable(row!), `${name} ${s.id}`).toBe(o.action !== undefined || !o.key?.(keyNames(platform), c));
           }
           actions.forEach((a, i) => expect(keys.movedAway(a), `${name} ${JSON.stringify(a)}`).toBe(owners[i]!.some((id) => ids.has(id))));
         }

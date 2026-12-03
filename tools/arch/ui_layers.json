@@ -264,11 +264,6 @@
       "imports": ["commands/keydown.ts -> features/ai/aiRecord.ts"]
     },
     {
-      "edge": "commands -> features/arrange",
-      "why": "the palette's clip rows read bounceable of bounce.ts: they become the arrange's operations and a provider of the registry",
-      "imports": ["commands/palette.ts -> features/arrange/bounce.ts"]
-    },
-    {
       "edge": "commands -> features/automation",
       "why": "the key actions reach laneKeys.ts; they become the feature's operations",
       "imports": ["commands/keydown.ts -> features/automation/laneKeys.ts"]
@@ -310,11 +305,6 @@
         "commands/keydown.ts -> features/timeline/keys.ts",
         "commands/keydown.ts -> features/timeline/sectionOrder.svelte.ts"
       ]
-    },
-    {
-      "edge": "commands -> features/tracks",
-      "why": "the palette reads the selected track's rows from trackContextMenu of trackMenu.ts: its rows become operations",
-      "imports": ["commands/palette.ts -> features/tracks/trackMenu.ts"]
     },
     {
       "edge": "features/arrange -> shell",

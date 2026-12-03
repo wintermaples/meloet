@@ -202,6 +202,7 @@ export function clashMenuRow(map: ClashView | null, track: TrackView, busy: bool
   return {
     kind: "row",
     label: "menu.showClash",
+    op: "menu.showClash",
     usable: shown || !busy,
     checked: shown,
     run: () => send(shown ? { type: "closeClash" } : { type: "showClash", track: track.id }),

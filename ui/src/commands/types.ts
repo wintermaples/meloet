@@ -33,10 +33,12 @@ export interface Op {
   readonly where: TextKey;
   /** The intent of its default key, when it goes the same way as that key (the keys a person sets read it). */
   readonly action?: KeyAction;
-  /** The default key as written (spec 4). */
-  readonly key?: (k: KeyNames) => string;
+  /** The default key as written (spec 4). With `c`, none when what is chosen now has no such key (no track selected). */
+  readonly key?: (k: KeyNames, c?: Ctx) => string | undefined;
   /** In the command palette (default true). */
   readonly palette?: boolean;
+  /** Listed in the command palette only while this holds: a row of a track's menu that the selected track's kind has. */
+  listed?(c: Ctx): boolean;
   usable(c: Ctx): boolean;
   /** The choice mark of an on/off row; none for an action. */
   checked?(c: Ctx): boolean;
@@ -44,9 +46,15 @@ export interface Op {
   hint?(c: Ctx): TextKey | undefined;
   /** Does it to what is chosen now. */
   run?(c: Ctx): void;
-  /** Its ▸ list. The palette names a row of it by this id, "/" and its place (headings and separators counted). */
+  /**
+   * Its ▸ list. The palette names a row of it by this id, "/" and its place: its index (headings and separators counted), or
+   * its word (ListRow.place).
+   */
   items?(c: Ctx): ListEntry[];
-  /** The rows of its ▸ list are made from the song or the PC, so their places change: the palette leaves them out. */
+  /**
+   * The rows of its ▸ list are made from the song or the PC, so their places change: the palette lists only the rows that are
+   * there whatever the data, by their own word (ListRow.place).
+   */
   readonly changing?: boolean;
 }
 

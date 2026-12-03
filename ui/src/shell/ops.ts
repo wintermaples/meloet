@@ -2,3 +2,5 @@
 import "../commands/keyOps";
 import "./menu/menus";
 import "../features/history";
+import "../features/tracks";
+import "../features/arrange";

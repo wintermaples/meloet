@@ -4,4 +4,4 @@ export { default as PluginPlaces } from "./PluginPlaces.svelte";
 export { default as ScanStoppedDialog } from "./ScanStoppedDialog.svelte";
 export { default as ScanStrip } from "./ScanStrip.svelte";
 export { default as WindowsMenu } from "./WindowsMenu.svelte";
-export { categoryHeadingMenu, favoriteRowMenu, keepFavoriteRow } from "./favorites.svelte";
+export { categoryHeadingMenu, favoriteRowMenu, keepFavoriteRow, openFavoriteBox } from "./favorites.svelte";

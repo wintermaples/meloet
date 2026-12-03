@@ -635,6 +635,63 @@ fn a_save_keeps_the_one_before_and_only_a_good_one() {
     let _ = fs::remove_dir_all(dir);
 }
 
+fn of_version(song: &Song, version: u32) -> Vec<u8> {
+    let mut v: serde_json::Value = serde_json::from_slice(&encode(song)).unwrap();
+    v["version"] = version.into();
+    serde_json::to_vec(&v).unwrap()
+}
+
+fn names_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_song_of_another_version_is_kept_beside_before_a_save() {
+    for (version, kept) in [(8, "曲.meloet.v8"), (5, "曲.meloet.v5")] {
+        let dir = temp_dir("songfile-other-version");
+        let path = dir.join("曲.meloet");
+        save(&path, &rich_song("old", 3)).unwrap();
+        save(&path, &rich_song("old2", 3)).unwrap();
+        let other = of_version(&rich_song("other", 3), version);
+        fs::write(&path, &other).unwrap();
+        let prev = read(&previous_path(&path)).unwrap();
+        save(&path, &prev).unwrap();
+        assert_eq!(read(&path).unwrap().doc.name, "old");
+        assert_eq!(fs::read(dir.join(kept)).unwrap(), other, "{version}");
+        assert_eq!(read(&previous_path(&path)).unwrap().doc.name, "old");
+        // A second save keeps nothing more: the copy is there, `.prev` stays.
+        save(&path, &rich_song("again", 3)).unwrap();
+        assert_eq!(read(&previous_path(&path)).unwrap().doc.name, "old");
+        assert_eq!(names_in(&dir).len(), 3, "{:?}", names_in(&dir));
+        let _ = fs::remove_dir_all(dir);
+    }
+}
+
+#[test]
+fn a_kept_copy_takes_the_next_name_only_for_other_bytes() {
+    let dir = temp_dir("songfile-other-version-names");
+    let path = dir.join("曲.meloet");
+    let first = of_version(&rich_song("first", 3), 8);
+    let second = of_version(&rich_song("second", 3), 8);
+    for bytes in [&first, &first, &second, &first] {
+        fs::write(&path, bytes).unwrap();
+        save(&path, &rich_song("mine", 3)).unwrap();
+    }
+    assert_eq!(fs::read(dir.join("曲.meloet.v8")).unwrap(), first);
+    assert_eq!(fs::read(dir.join("曲.meloet.v8 2")).unwrap(), second);
+    assert_eq!(
+        names_in(&dir),
+        ["曲.meloet", "曲.meloet.v8", "曲.meloet.v8 2"],
+        "the same bytes are not kept twice; no .prev of a song of another version"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
 /// The owner's decision: a save with nothing changed keeps the `.prev` there.
 #[test]
 fn a_save_of_the_same_bytes_keeps_the_one_before() {

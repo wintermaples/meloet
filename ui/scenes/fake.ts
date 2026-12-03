@@ -1632,6 +1632,7 @@ export const SCENES: Record<string, SceneDef> = {
   cannotSave: { setup: songDialog("cannotSave"), meters: QUIET },
   broken: { setup: songDialog("broken", "はじめての曲.meloet", true), meters: QUIET },
   brokenNoPrevious: { setup: songDialog("broken", "はじめての曲.meloet"), meters: QUIET },
+  tooNew: { setup: songDialog("tooNew", "はじめての曲.meloet"), meters: QUIET },
   // The mock F-Recover1: a new song never saved, brought back from the recovery file written as the PC ended.
   // Bringing it back is the first step ("1 / 1").
   recover1: {

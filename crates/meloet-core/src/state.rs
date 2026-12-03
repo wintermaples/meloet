@@ -219,9 +219,11 @@ pub enum Input {
         from_previous: bool,
     },
     /// The other answer to [`Effect::ReadSong`]. `previous`: the copy kept beside it reads.
+    /// `newer`: the file is a song of that version, written by a newer meloet.
     SongUnreadable {
         path: PathBuf,
         previous: bool,
+        newer: Option<u32>,
     },
     /// At the start: the recovery folder had a file.
     RecoveryFound(Box<RecoveryStart>),

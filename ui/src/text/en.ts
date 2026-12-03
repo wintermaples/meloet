@@ -82,6 +82,7 @@ export const enTexts: Record<TextKey, EnText> = {
   "msg.cannotSave": "It could not be saved here (no right to write, or not enough space). Choose another place. The song stays open.",
   "msg.songBroken": "This file could not be read. It can be opened from the state before, which was kept automatically.",
   "msg.songBrokenFirst": "This file could not be read.",
+  "msg.songTooNew": "This file was saved by a newer meloet. This meloet cannot open it.",
   "msg.recoveredPcEnding": "What you played before the PC shut down is back. It is not saved yet.",
   "msg.recoveredPcEndingDetail": "“{song}” as it was when the PC shut down, {month}/{day} {time}.",
   "msg.recoveredTakes": n("takes", "{takes} take.", "{takes} takes."),

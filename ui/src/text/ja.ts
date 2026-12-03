@@ -343,6 +343,8 @@ export const texts = {
     undefined,
     "part",
   ),
+  // A song file of a newer meloet: no copy before is offered (spec 7 readings).
+  "msg.songTooNew": e("このファイルは、新しい meloet で保存されています。この meloet ではひらけません。", "user"),
   // Recovery file (spec 3). Spec text for a file written when the PC shuts down; the owner's text for one written at other times.
   "msg.recoveredPcEnding": s6(
     "Restored from the recovery file",

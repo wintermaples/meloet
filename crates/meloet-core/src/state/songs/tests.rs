@@ -560,18 +560,56 @@ fn a_broken_file_with_no_copy_before_only_says_so() {
     assert_eq!(song(m), Song::new_default());
 }
 
+fn write_newer(path: &Path) {
+    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    v["version"] = (meloet_songfile::VERSION + 1).into();
+    fs::write(path, serde_json::to_vec(&v).unwrap()).unwrap();
+}
+
 #[test]
-fn a_file_from_a_newer_meloet_counts_as_broken() {
+fn a_file_from_a_newer_meloet_says_so_and_offers_no_copy() {
     let w = &mut World::new("flow-newer");
     let path = write_two_versions(&w.songs);
-    let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    v["version"] = (meloet_songfile::VERSION + 1).into();
-    fs::write(&path, serde_json::to_vec(&v).unwrap()).unwrap();
+    write_newer(&path);
     let m = &mut ready();
     w.pick_file = Some(path);
     w.cmd(m, Command::Song(SongCommand::OpenSong));
     let d = dialog(m).unwrap();
-    assert_eq!((d.kind, d.previous), (SongDialogKind::Broken, true));
+    assert_eq!(
+        (d.kind, d.title.as_str(), d.previous),
+        (SongDialogKind::TooNew, "曲.meloet", false)
+    );
+    w.answer(m, SongAnswer::OpenPrevious);
+    assert_eq!(dialog(m), Some(d), "no such button");
+    w.answer(m, SongAnswer::Cancel);
+    assert_eq!(dialog(m), None);
+    assert_eq!(song(m), Song::new_default());
+}
+
+#[test]
+fn the_ai_link_is_told_the_file_is_of_a_newer_meloet() {
+    let w = &mut World::new("flow-newer-ai");
+    let path = write_two_versions(&w.songs);
+    write_newer(&path);
+    let m = &mut ready();
+    let ask = crate::ai::AiAsk::Open { path };
+    w.input(m, Input::Ai(ask));
+    let crate::ai::AiAnswer::Done(done) = m.take_ai_answer().expect("an answer") else {
+        panic!("the open is taken on")
+    };
+    let ticket = done.ticket.expect("a ticket");
+    let outcomes = m.ai_song().outcomes;
+    let (_, outcome) = (outcomes.iter().find(|(t, _)| *t == ticket)).unwrap();
+    let crate::ai::AiOutcome::Failed(why) = outcome else {
+        panic!("{outcome:?}")
+    };
+    let newer = meloet_songfile::VERSION + 1;
+    let now = meloet_songfile::VERSION;
+    assert!(
+        why.contains(&format!("file version {newer}")) && why.contains(&format!("up to {now}")),
+        "{why}"
+    );
+    assert_eq!(dialog(m), None, "no dialog for the AI link");
 }
 
 #[test]

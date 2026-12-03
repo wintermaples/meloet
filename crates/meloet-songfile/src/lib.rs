@@ -2452,7 +2452,8 @@ pub fn read(path: &Path) -> Result<Song, ReadError> {
 }
 
 /// Writes the song over `path`. Before that, the file there (when it reads as a song and is
-/// not these same bytes) becomes `<name>.meloet.prev`. Every file is synced before it is
+/// not these same bytes) becomes `<name>.meloet.prev`; a song of a version this meloet does
+/// not read is copied to `<name>.meloet.v<version>` instead, and `.prev` stays. Every file is synced before it is
 /// renamed into place, and the folder after, so `path` is always one whole song: the one
 /// before or this one.
 pub fn save(path: &Path, song: &Song) -> io::Result<()> {
@@ -2472,10 +2473,17 @@ pub fn save(path: &Path, song: &Song) -> io::Result<()> {
         // is the song as it is written now: `.prev` stays the one before it.
         if let Ok(old) = fs::read(path)
             && old != bytes
-            && decode(&old).is_ok()
         {
-            write_synced(&kept, &old)?;
-            fs::rename(&kept, previous_path(path))?;
+            match decode(&old) {
+                Ok(_) => {
+                    write_synced(&kept, &old)?;
+                    fs::rename(&kept, previous_path(path))?;
+                }
+                Err(ReadError::TooNew { version } | ReadError::TooOld { version }) => {
+                    keep_other_version(dir, &name, &old, version, &kept)?;
+                }
+                Err(_) => {}
+            }
         }
         fs::rename(&fresh, path)?;
         sync_dir(dir)
@@ -2485,6 +2493,38 @@ pub fn save(path: &Path, song: &Song) -> io::Result<()> {
         let _ = fs::remove_file(&kept);
     }
     result
+}
+
+/// A song this meloet cannot read, of `version`, is copied to `<name>.v<version>` (then
+/// `<name>.v<version> 2`, … when that name holds other bytes) through `temp`, so that a save
+/// never writes over it. Nothing is written when one of those names already holds these bytes.
+fn keep_other_version(
+    dir: &Path,
+    name: &str,
+    old: &[u8],
+    version: u32,
+    temp: &Path,
+) -> io::Result<()> {
+    for n in 1u32.. {
+        let after = if n == 1 {
+            format!(".v{version}")
+        } else {
+            format!(".v{version} {n}")
+        };
+        let place = dir.join(fitted("", name, &after));
+        match fs::read(&place) {
+            Ok(there) if there == old => return Ok(()),
+            Ok(_) => continue,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                write_synced(temp, old)?;
+                return fs::rename(temp, place);
+            }
+            // A folder, or a file that does not open, of that name.
+            Err(_) if place.symlink_metadata().is_ok() => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!("u32 names run out")
 }
 
 /// The bytes a file name holds.

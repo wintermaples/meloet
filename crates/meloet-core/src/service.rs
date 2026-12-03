@@ -4492,9 +4492,19 @@ pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
         },
         Err(e) => {
             eprintln!("meloet: cannot read {}: {e:?}", from.display());
-            let previous =
-                !previous && meloet_songfile::read(&meloet_songfile::previous_path(&path)).is_ok();
-            Input::SongUnreadable { path, previous }
+            let newer = match e {
+                meloet_songfile::ReadError::TooNew { version } => Some(version),
+                _ => None,
+            };
+            // A newer song is not "broken": its copy before is not offered in its place.
+            let previous = !previous
+                && newer.is_none()
+                && meloet_songfile::read(&meloet_songfile::previous_path(&path)).is_ok();
+            Input::SongUnreadable {
+                path,
+                previous,
+                newer,
+            }
         }
     }
 }

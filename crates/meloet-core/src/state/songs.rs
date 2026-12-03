@@ -32,7 +32,7 @@ struct Dialog {
     title: String,
     previous: bool,
     then: Then,
-    /// `Broken`: the file that did not read.
+    /// `Broken`, `TooNew`: the file that did not read.
     path: Option<PathBuf>,
 }
 
@@ -501,23 +501,39 @@ impl Model {
                     self.close_requested(effects);
                 }
             }
-            (Input::SongUnreadable { path, previous }, _) if reading => {
+            (
+                Input::SongUnreadable {
+                    path,
+                    previous,
+                    newer,
+                },
+                _,
+            ) if reading => {
                 self.files.waiting = None;
                 self.forget_if_gone(&path, effects);
                 let close = std::mem::take(&mut self.files.close_when_answered);
                 if let Some(ticket) = self.files.ai.take() {
-                    let why = match previous {
-                        true => "the file does not read; its .prev copy might",
-                        false => "the file does not read",
+                    let why = match (newer, previous) {
+                        (Some(version), _) => format!(
+                            "the file was written by a newer meloet (file version {version}; \
+                             this meloet reads up to {})",
+                            meloet_songfile::VERSION
+                        ),
+                        (None, true) => "the file does not read; its .prev copy might".to_owned(),
+                        (None, false) => "the file does not read".to_owned(),
                     };
-                    self.ai_ended(ticket, AiOutcome::Failed(why.to_owned()));
+                    self.ai_ended(ticket, AiOutcome::Failed(why));
                     if close {
                         self.close_requested(effects);
                     }
                     return;
                 }
+                let kind = match newer {
+                    Some(_) => SongDialogKind::TooNew,
+                    None => SongDialogKind::Broken,
+                };
                 // 「ひらけない曲」 comes before a close asked meanwhile.
-                self.put_up(SongDialogKind::Broken, Then::Stay, Some(path));
+                self.put_up(kind, Then::Stay, Some(path));
                 if let Some(d) = &mut self.files.dialog {
                     d.previous = previous;
                 }

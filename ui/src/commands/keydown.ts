@@ -13,7 +13,7 @@ import {
 import type { Shown } from "../model/notes";
 import { shown } from "../state/shown.svelte";
 import { shownFor } from "../model/shownNotes";
-import { cancelDrag } from "../state/drag.svelte";
+import { cancelDrag, pointerHeld, watchPointer } from "../state/drag.svelte";
 import { prView, zoomArrangeBy, zoomBy } from "../state/view.svelte";
 import { selectedInsert } from "../model/params";
 import { songDialogEnter } from "../model/songDialog";
@@ -495,13 +495,15 @@ function focusPressedInFront(doc: Document, front: FrontDialog): boolean {
 
 /**
  * Takes one keydown. Exported for tests. held: the key is held down (a repeat); a held key does only the actions that step
- * (KeyUse.repeats), and is kept from the browser where its press is.
+ * (KeyUse.repeats), and is kept from the browser where its press is. While a mouse button is held (pointerHeld), only the
+ * PC keyboard's keys and the actions of KeyUse.whileHeld work; the others are kept from the browser the same way.
  */
 export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat): void {
   const doc = deps.doc ?? document;
   const state = deps.state();
   if (!state || ev.isComposing || MODIFIERS.has(ev.key)) return;
   const typing = isTyping(doc);
+  const holding = pointerHeld();
 
   // While 「キーで弾く」 is on, letters and digits are the PC keyboard's, before any shortcut. They are a
   // keyboard, so they leave the 「音が出ました」 hint.
@@ -535,7 +537,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat
     );
     if (lane) {
       ev.preventDefault();
-      if (lane !== "none" && !held) deps.send(lane);
+      if (lane !== "none" && !held && !holding) deps.send(lane);
       return;
     }
     const tl = timelineKeyCommand(
@@ -550,7 +552,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat
     if (tl) {
       ev.preventDefault();
       // Of these, only the steps between markers go on while held.
-      if (held && tl.type !== "stepMarker") return;
+      if (holding || (held && tl.type !== "stepMarker")) return;
       deps.send(tl);
       if (tl.type === "addMarker" || tl.type === "stepMarker") pickTimeline();
       return;
@@ -567,7 +569,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat
   const set = shortcutFor(input, action, { typing, platform, dialog: front !== null }, keys, look);
   if (set) {
     ev.preventDefault();
-    if (!held || set.repeats) set.run?.();
+    if ((!held || set.repeats) && (!holding || set.whileHeld)) set.run?.();
     return;
   }
 
@@ -582,7 +584,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat
     const bright = dialogEnter(front, state);
     if (bright === undefined || focusPressedInFront(doc, front)) return;
     ev.preventDefault();
-    if (bright && !held) deps.send(bright);
+    if (bright && !held && !holding) deps.send(bright);
     return;
   }
 
@@ -619,7 +621,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat
     if (use.keepFromBrowser) ev.preventDefault();
     return;
   }
-  if (held && !use.repeats) {
+  if ((held && !use.repeats) || (holding && !use.whileHeld)) {
     if (use.keepFromBrowser || use.taken || !typing || use.fromText) ev.preventDefault();
     return;
   }
@@ -708,7 +710,9 @@ export function attachKeys(deps: KeyDeps): () => void {
   doc.addEventListener("pointerdown", onPointer, true);
   doc.addEventListener("visibilitychange", onVisibility);
   win?.addEventListener("blur", onLeave);
+  const stopWatching = watchPointer(doc);
   return () => {
+    stopWatching();
     doc.removeEventListener("keydown", onKey);
     doc.removeEventListener("keyup", onKeyup);
     doc.removeEventListener("keyup", onKeyupSeen, true);

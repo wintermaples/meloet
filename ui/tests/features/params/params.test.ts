@@ -220,6 +220,19 @@ describe("params panel (the scene mixer)", () => {
     expect(cancelDrag()).toBe(false);
   });
 
+  it("a release the bar itself does not hear (its capture lost) still decides the value as one step", () => {
+    show(RightRail, scene("mixer"));
+    const slider = qa("[data-test=param-slider]")[1]!;
+    sizeBar(slider);
+    app.sent.length = 0;
+    pointer(slider, "pointerdown", 30);
+    pointer(document.body, "pointermove", 40);
+    pointer(document.body, "pointerup", 50);
+    const insert = { strip: { kind: "return", bus: "a" }, slot: 0 };
+    expect(app.sent.filter((c) => c.type === "setParam").at(-1)).toEqual({ type: "setParam", insert, effect: "reverb", param: 1, value: 50, commit: true });
+    expect(cancelDrag()).toBe(false);
+  });
+
   it("pressing and releasing without moving sends nothing (the value is the same)", () => {
     show(RightRail, scene("mixer"));
     const slider = qa("[data-test=param-slider]")[0]!; // decay time

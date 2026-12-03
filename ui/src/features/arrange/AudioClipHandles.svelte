@@ -19,7 +19,7 @@
   import { clipLengthLabel } from "../../model/clipFields";
   import { mapOf } from "../../time/bars";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel, type HoldEnd } from "../../state/drag.svelte";
   import { audioDrag, type AudioDragValue } from "./audioDrag.svelte";
   import { audioShapeOf, clampGain, fadeHandleBox, fadeTicksAt, fadeXs, gainAtY, gainLineY, waveArea, type AudioClipShape, type FadeEdge } from "./audioClipGeom";
   import { hasLevel } from "./level";
@@ -32,8 +32,8 @@
     clip: ClipView;
     row: number;
     pointer: number;
-    /** What holds the pointer: the gain line, the handle under the pointer, or else the clip area. */
-    el: HTMLElement;
+    /** Lets go of the pointer held by the gain line, the handle under the pointer, or else the clip area. */
+    letGo: () => void;
     /** Offset between the pressed point and the line (the handle center). */
     grab: number;
     downX: number;
@@ -186,10 +186,10 @@
       const xs = fadeXs(view, audioShapeOf(part.clip)!);
       grab = p.x - (field === "fadeIn" ? xs.inX : xs.outX);
     }
-    el.setPointerCapture?.(e.pointerId);
+    const letGo = holdPointer(el, e, { move, end });
     const vocal = field === "gainDb" ? selectedVocal().map((x) => x.clip.id) : [];
     const group = vocal.length >= 2 && vocal.includes(part.clip.id) ? vocal : null;
-    drag = { field, clip: part.clip, row: part.row, pointer: e.pointerId, el, grab, downX: p.x, downY: p.y, from, value: from, moved: false, group };
+    drag = { field, clip: part.clip, row: part.row, pointer: e.pointerId, letGo, grab, downX: p.x, downY: p.y, from, value: from, moved: false, group };
   }
 
   /** The readout in place: gain as 「−3.0 dB」, fade as a length 「0. 1. 0480」 (in the time signature at the clip start). */
@@ -229,7 +229,7 @@
   const shiftOf = (from: number, to: number) => Math.round((to - from) * 100) / 100;
 
   function release(d: Drag): void {
-    if (d.el.hasPointerCapture?.(d.pointer)) d.el.releasePointerCapture(d.pointer);
+    d.letGo();
     drag = null;
     pointerAt = null;
     dragReading.text = null;
@@ -257,6 +257,13 @@
     audioDrag.now = null;
     return true;
   }
+  /** The event that ended a handle drag: the clip area does not get it either. */
+  let endedBy: Event | null = null;
+  function end(how: HoldEnd, e: PointerEvent | null): void {
+    if (drag?.field !== "gainDb") endedBy = e;
+    if (how === "up" && e) up(e);
+    else cancel();
+  }
   onMount(() => onDragCancel(cancel));
   onDestroy(cancel);
 
@@ -268,31 +275,25 @@
   const over = (e: Event) => e.target instanceof Element && e.target.closest("[data-over-clips]") !== null;
 
   function lanesDown(e: PointerEvent): void {
-    if (e.button !== 0 || busy || drag || over(e)) return;
+    // One press starts one drag: the other listeners of the clip area that come after this one do not get a press taken here.
+    if (e.defaultPrevented || e.button !== 0 || busy || drag || over(e)) return;
     const hit = handleAt(point(e));
     if (!hit) return;
+    e.stopImmediatePropagation();
     hover = { clip: hit.part.clip.id, edge: hit.edge };
     down(e, hit.part, hit.edge, e.target === grip && grip ? grip : (e.currentTarget as HTMLElement));
   }
   function lanesMove(e: PointerEvent): void {
     if (handleDrag(e)) {
       e.stopPropagation();
-      move(e);
       return;
     }
     if (drag || e.buttons !== 0) return;
     const hit = busy || over(e) ? null : handleAt(point(e));
     if (hit?.part.clip.id !== hover?.clip || hit?.edge !== hover?.edge) hover = hit ? { clip: hit.part.clip.id, edge: hit.edge } : null;
   }
-  function lanesUp(e: PointerEvent): void {
-    if (!handleDrag(e)) return;
-    e.stopPropagation();
-    up(e);
-  }
-  function lanesCancel(e: PointerEvent): void {
-    if (!handleDrag(e)) return;
-    e.stopPropagation();
-    cancel();
+  function lanesEnd(e: PointerEvent): void {
+    if (e === endedBy) e.stopPropagation();
   }
   function lanesDouble(e: MouseEvent): void {
     if (!over(e) && handleAt(point(e))) e.stopPropagation();
@@ -306,7 +307,7 @@
       lanes.addEventListener(type, f, { capture: true });
       return () => lanes.removeEventListener(type, f, { capture: true });
     };
-    const off = [on("pointerdown", lanesDown), on("pointermove", lanesMove), on("pointerup", lanesUp), on("pointercancel", lanesCancel), on("dblclick", lanesDouble)];
+    const off = [on("pointerdown", lanesDown), on("pointermove", lanesMove), on("pointerup", lanesEnd), on("pointercancel", lanesEnd), on("dblclick", lanesDouble)];
     // Only when leaving the clip area (ignore leave events from parts inside it).
     lanes.addEventListener("pointerleave", leave);
     return () => {
@@ -361,9 +362,6 @@
         style:top="{line.y - handle / 2}px"
         style:height="{handle}px"
         onpointerdown={(e) => down(e, part, "gainDb", e.currentTarget)}
-        onpointermove={move}
-        onpointerup={up}
-        onpointercancel={cancel}
         ondblclick={(e) => double(e, part)}
       >
         <div class="gain-line" style:top="{handle / 2}px"></div>

@@ -10,7 +10,7 @@
   import { openLearnMenu, pluginKnob } from "../input";
   import { t } from "../../text";
   import { MixPreview } from "../../parts/mixDrag";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import { pluginValueText, stepCount, stepOf, valueOfStep } from "./pluginRows";
   import ValueField from "../../parts/ValueField.svelte";
@@ -56,10 +56,11 @@
     return r.width <= 0 ? (value ?? 0) : Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
   }
 
+  let letGo: (() => void) | null = null;
   function ondown(ev: PointerEvent): void {
     if (ev.button !== 0 || !bar || !usable) return;
     ev.preventDefault();
-    bar.setPointerCapture?.(ev.pointerId);
+    letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
     const v = at(ev);
     drag = { from: now.value, now: v, pointer: ev.pointerId, preview: new MixPreview(make, send) };
     drag.preview.move(v);
@@ -73,6 +74,8 @@
     drag.preview.move(v);
   }
   function end(): void {
+    letGo?.();
+    letGo = null;
     drag = null;
     paramUi.moving = null;
   }
@@ -159,9 +162,6 @@
       data-test="param-slider"
       bind:this={bar}
       onpointerdown={ondown}
-      onpointermove={onmove}
-      onpointerup={onup}
-      onpointercancel={cancel}
       {onkeydown}
     >
       <div class="track"></div>

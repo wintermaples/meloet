@@ -92,6 +92,31 @@ describe("vertical − ＋", () => {
     flushSync();
     expect(prView.rowPx).toBe(12);
   });
+
+  it("the wheel neither scrolls nor zooms while a drag in the note area is held; both again after the release", async () => {
+    await scene("pianoRoll");
+    show(Roll);
+    const middle = q(".middle")!;
+    const wheel = (init: WheelEventInit) => {
+      const e = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
+      middle.dispatchEvent(e);
+      flushSync();
+      return e.defaultPrevented;
+    };
+    pointer(q(".area")!, "pointerdown", { clientX: 40, clientY: 40, isPrimary: true });
+    flushSync();
+    expect(wheel({ deltaY: 120 })).toBe(true);
+    expect(wheel({ deltaY: 100, shiftKey: true })).toBe(true);
+    expect(wheel({ deltaY: -100, ctrlKey: true, shiftKey: true })).toBe(true);
+    expect([prView.topKey, prView.scrollTick, prView.rowPx]).toEqual([72, 0, DEFAULT_ROW_PX]);
+    pointer(document.body, "pointerup", { clientX: 40, clientY: 40, isPrimary: true });
+    flushSync();
+    expect(cancelDrag()).toBe(false);
+    wheel({ deltaY: -100, ctrlKey: true, shiftKey: true });
+    expect(prView.rowPx).not.toBe(DEFAULT_ROW_PX);
+    wheel({ deltaY: 100, shiftKey: true });
+    expect(prView.scrollTick).toBeGreaterThan(0);
+  });
 });
 
 describe("pressing the left key column plays", () => {

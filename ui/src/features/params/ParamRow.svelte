@@ -18,7 +18,7 @@
   import { current, send } from "../../state/app.svelte";
   import { findTerm, t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { fractionOf, keyStep, typedText, unitText, valueAt, valueText } from "../../model/params";
   import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import ValueField from "../../parts/ValueField.svelte";
@@ -121,10 +121,11 @@
     frame = 0;
   }
 
+  let letGo: (() => void) | null = null;
   function ondown(ev: PointerEvent): void {
     if (ev.button !== 0 || !bar || disabled) return;
     ev.preventDefault();
-    bar.setPointerCapture?.(ev.pointerId);
+    letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
     from = shown;
     answer = null;
     previewed = false;
@@ -143,6 +144,8 @@
   function onup(ev: PointerEvent): void {
     if (!dragging) return;
     stopFrame();
+    letGo?.();
+    letGo = null;
     dragging = false;
     const v = at(ev);
     if (v === from && !previewed) {
@@ -155,6 +158,8 @@
   function cancel(): boolean {
     if (!dragging) return false;
     stopFrame();
+    letGo?.();
+    letGo = null;
     dragging = false;
     held = null;
     forgetHand(command(0, false));
@@ -241,9 +246,6 @@
       bind:this={bar}
       bind:clientWidth={barWidth}
       onpointerdown={ondown}
-      onpointermove={onmove}
-      onpointerup={onup}
-      onpointercancel={cancel}
       {onkeydown}
     >
       <div class="track"></div>

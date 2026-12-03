@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { current } from "../../state/app.svelte";
   import { samplerFraction, samplerValue, type SamplerScale } from "./samplerRows";
 
@@ -65,10 +65,11 @@
     onset(v);
   }
 
+  let letGo: (() => void) | null = null;
   function ondown(ev: PointerEvent): void {
     if (ev.button !== 0 || !bar || disabled) return;
     ev.preventDefault();
-    bar.setPointerCapture?.(ev.pointerId);
+    letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
     from = shown;
     dragging = true;
     held = at(ev);
@@ -80,17 +81,27 @@
 
   function onup(ev: PointerEvent): void {
     if (!dragging) return;
+    letGo?.();
+    letGo = null;
     dragging = false;
     commit(at(ev));
   }
 
   function cancel(): boolean {
     if (!dragging) return false;
+    letGo?.();
+    letGo = null;
     dragging = false;
     held = null;
     return true;
   }
-  onMount(() => onDragCancel(cancel));
+  onMount(() => {
+    const off = onDragCancel(cancel);
+    return () => {
+      off();
+      cancel();
+    };
+  });
 
   function onkeydown(ev: KeyboardEvent): void {
     if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
@@ -136,9 +147,6 @@
       bind:this={bar}
       bind:clientWidth={barWidth}
       onpointerdown={ondown}
-      onpointermove={onmove}
-      onpointerup={onup}
-      onpointercancel={cancel}
       {onkeydown}
     >
       <div class="track"></div>

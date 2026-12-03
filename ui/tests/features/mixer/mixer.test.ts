@@ -234,6 +234,45 @@ describe("fader, pan and send drags (1 step per drag)", () => {
     expect(cancelDrag()).toBe(false);
   });
 
+  it("a release the fader itself does not hear (its capture lost) still ends the drag with one step; the next press works", () => {
+    show(scene("mixer"));
+    const fader = inStrip(T1, "[data-test=mixer-fader]");
+    box(fader, 30, 100);
+    pointer(fader, "pointerdown", 10, 100);
+    pointer(fader, "pointermove", 10, 120);
+    frame();
+    pointer(target, "pointermove", 10, 80);
+    pointer(target, "pointerup", 10, 80);
+    frame();
+    expect(setGains().map((c) => [c.db, c.commit])).toEqual([
+      [-6, false],
+      [6, true],
+    ]);
+    expect(cancelDrag()).toBe(false);
+    pointer(fader, "pointerdown", 10, 50);
+    pointer(fader, "pointermove", 10, 70);
+    expect(fader.dataset.db).toBe("-6");
+    expect(cancelDrag()).toBe(true);
+  });
+
+  it("a fader whose strip goes away during the drag takes back what was heard, once, and keeps nothing", () => {
+    const s = scene("mixer");
+    show(s);
+    const fader = inStrip(T1, "[data-test=mixer-fader]");
+    box(fader, 30, 100);
+    pointer(fader, "pointerdown", 10, 50);
+    pointer(fader, "pointermove", 10, 70);
+    frame();
+    app.setState({ ...s, song: { ...s.song, tracks: s.song.tracks.filter((t) => t.id !== 11) } });
+    flushSync();
+    expect(fader.isConnected).toBe(false);
+    pointer(target, "pointermove", 10, 90);
+    pointer(target, "pointerup", 10, 90);
+    frame();
+    expect(app.sent.map((c) => c.type)).toEqual(["setGain", "cancelMixPreview"]);
+    expect(cancelDrag()).toBe(false);
+  });
+
   it("pan: moving right or up goes right. The value is「R 20」. Release sends one setPan step", () => {
     show(scene("mixer"));
     const knob = inStrip(T1, "[data-test=mixer-pan]");

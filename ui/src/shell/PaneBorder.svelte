@@ -2,7 +2,7 @@
      border of the right panel. It takes no room: a strip space.1 deep lies just inside the band or panel it sizes, and its first hair line is
      the hover look of spec 2 (border gray.8) while hovered or held (7-readings). The rules are in panes.svelte.ts. -->
 <script lang="ts">
-  import { beginPaneDrag, dropPaneDrag, endPaneDrag, heldBorder, movePaneDrag, resetPaneSize, type Border } from "./panes.svelte";
+  import { beginPaneDrag, heldBorder, resetPaneSize, type Border } from "./panes.svelte";
 
   let { border }: { border: Border } = $props();
 </script>
@@ -13,9 +13,6 @@
     role="presentation"
     data-test="pane-border-{border}"
     onpointerdown={(e) => beginPaneDrag(border, e)}
-    onpointermove={movePaneDrag}
-    onpointerup={endPaneDrag}
-    onpointercancel={dropPaneDrag}
     ondblclick={() => resetPaneSize(border)}
   ></div>
 </div>

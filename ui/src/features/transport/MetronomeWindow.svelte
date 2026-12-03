@@ -14,7 +14,7 @@
   import { TapTempo, clickDbAt, clickDbText, clickFrac, parseClickDb } from "./metronome";
   import { KeySteps } from "../../parts/mixDrag";
   import ValueField from "../../parts/ValueField.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
 
   interface Props {
     transport: TransportView;
@@ -46,6 +46,7 @@
   let previewed = false;
   let lastSent: number | null = null;
   let frame = 0;
+  let letGo: (() => void) | null = null;
   const keys = new KeySteps<number>(volumeCommand, send);
 
   $effect(() => {
@@ -80,7 +81,7 @@
   function ondown(ev: PointerEvent): void {
     if (ev.button !== 0 || !bar) return;
     ev.preventDefault();
-    bar.setPointerCapture?.(ev.pointerId);
+    letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
     keys.flush();
     from = transport.clickVolumeDb;
     previewed = false;
@@ -99,6 +100,8 @@
   function onup(ev: PointerEvent): void {
     if (!dragging) return;
     stopFrame();
+    letGo?.();
+    letGo = null;
     dragging = false;
     const v = at(ev);
     if (v === from && !previewed) {
@@ -112,6 +115,8 @@
   function cancel(): boolean {
     if (!dragging) return false;
     stopFrame();
+    letGo?.();
+    letGo = null;
     dragging = false;
     held = null;
     if (previewed) send(volumeCommand(from, false));
@@ -122,6 +127,7 @@
     const off = onDragCancel(cancel);
     return () => {
       off();
+      cancel();
       stopFrame();
       keys.flush();
     };
@@ -255,9 +261,6 @@
       bind:this={bar}
       bind:clientWidth={barWidth}
       onpointerdown={ondown}
-      onpointermove={onmove}
-      onpointerup={onup}
-      onpointercancel={() => cancel()}
       {onkeydown}
       onkeyup={() => keys.release()}
       onblur={() => keys.flush()}

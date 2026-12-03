@@ -13,7 +13,7 @@
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { TRACK_COLORS } from "../tracks";
   import { boxColor, dropAt, dropPlaces, moveCommand, type DropPlace } from "./sectionLane";
@@ -57,8 +57,10 @@
     if (e.button !== 0) return;
     e.stopPropagation();
     drag = { box, downX: xOf(e), moved: false, place: null, copy: e.altKey };
-    row!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(row!, e, { move, end: (how, ev) => (how === "up" && ev ? up(ev) : cancel()) });
   }
+  let letGo: (() => void) | null = null;
   function move(e: PointerEvent): void {
     const d = drag;
     if (!d) return;
@@ -73,6 +75,8 @@
     if (drag?.moved) dragReading.text = null;
   }
   function up(e: PointerEvent): void {
+    letGo?.();
+    letGo = null;
     const d = drag;
     unread();
     drag = null;
@@ -85,13 +89,18 @@
     if (command) send(command);
   }
   function cancel(): boolean {
+    letGo?.();
+    letGo = null;
     if (!drag) return false;
     unread();
     drag = null;
     return true;
   }
   onMount(() => onDragCancel(cancel));
-  onDestroy(unread);
+  onDestroy(() => {
+    letGo?.();
+    unread();
+  });
 
   function orderAt(e: MouseEvent): void {
     const r = row!.getBoundingClientRect();
@@ -146,9 +155,6 @@
   class="sections"
   role="presentation"
   bind:this={row}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={cancel}
   oncontextmenu={rowMenu}
   data-test="sections-row"
 >

@@ -104,6 +104,8 @@ export interface KeyUse {
   readonly fromText?: boolean;
   /** A held key does it again on every repeat (a step: arrows, undo, zoom). Otherwise a held key does it once. */
   readonly repeats?: boolean;
+  /** Works while a mouse button is held (pointerHeld). Otherwise the key does nothing then, and is kept from the browser. */
+  readonly whileHeld?: boolean;
 }
 
 const MOD_OVER: KeyUse = { overDialogs: true, keepFromBrowser: true };
@@ -118,17 +120,17 @@ const MOD_HERE: KeyUse = { keepFromBrowser: true };
 export const KEY_USE: Readonly<Record<KeyAction["kind"], KeyUse>> = {
   arrange: {},
   toggleBand: {},
-  back: {},
+  back: { whileHeld: true },
   audioSettings: { overDialogs: true },
   scale: { overDialogs: true },
   chooserUp: { place: "outputChooser", repeats: true },
   chooserDown: { place: "outputChooser", repeats: true },
   chooserConfirm: { place: "outputChooser" },
-  playStop: { overDialogs: true, taken: true },
+  playStop: { overDialogs: true, taken: true, whileHeld: true },
   record: {},
   keepPlayed: {},
   typedKeys: MOD_OVER,
-  toStart: { overDialogs: true },
+  toStart: { overDialogs: true, whileHeld: true },
   loop: {},
   metronome: {},
   stepTake: { repeats: true },

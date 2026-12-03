@@ -8,7 +8,7 @@
   import { t } from "../../text";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { punchDragRange, startPunchDrag, type PunchDrag, type Span } from "./punchGeom";
 
   interface Props {
@@ -54,9 +54,11 @@
     if (!d) return;
     e.stopPropagation();
     e.preventDefault();
-    ruler.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(ruler, e, { move, end: (how) => (how === "up" ? up() : cancel()) });
     drag = { d, left: rect.left, downX: x, to: null, moved: false };
   }
+  let letGo: (() => void) | null = null;
   function move(e: PointerEvent): void {
     if (!drag) return;
     const x = e.clientX - drag.left;
@@ -64,6 +66,8 @@
     drag = { ...drag, moved: true, to: punchDragRange(drag.d, tickAt(x, e.shiftKey)) };
   }
   function up(): void {
+    letGo?.();
+    letGo = null;
     if (!drag) return;
     const to = drag.moved ? drag.to : null;
     drag = null;
@@ -76,6 +80,8 @@
     });
   }
   function cancel(): boolean {
+    letGo?.();
+    letGo = null;
     if (!drag) return false;
     drag = null;
     return true;
@@ -83,18 +89,12 @@
 
   onMount(() => {
     const ruler = layer!.parentElement!;
-    const stop = () => void cancel();
     ruler.addEventListener("pointerdown", down, { capture: true });
-    ruler.addEventListener("pointermove", move);
-    ruler.addEventListener("pointerup", up);
-    ruler.addEventListener("pointercancel", stop);
     const off = onDragCancel(cancel);
     return () => {
       ruler.removeEventListener("pointerdown", down, { capture: true });
-      ruler.removeEventListener("pointermove", move);
-      ruler.removeEventListener("pointerup", up);
-      ruler.removeEventListener("pointercancel", stop);
       off();
+      letGo?.();
     };
   });
 </script>

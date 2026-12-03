@@ -6,7 +6,7 @@
 import { onMount, untrack } from "svelte";
 import type { Command, StripRef } from "../../bridge";
 import { current, send } from "../../state/app.svelte";
-import { onDragCancel } from "../../state/drag.svelte";
+import { holdPointer, onDragCancel } from "../../state/drag.svelte";
 import { KeySteps, MixPreview } from "../../parts/mixDrag";
 import { dbToFrac, fracToDb } from "../../geom/faderScale";
 import { parseDb } from "../../model/mix";
@@ -30,7 +30,7 @@ export type MixControl<V> = ReturnType<typeof mixControl<V>>;
 
 export function mixControl<V>(opts: MixControlOptions<V>) {
   const same = opts.same ?? ((a: V, b: V) => a === b);
-  let press: { x: number; y: number; pointer: number; box: DOMRect; el: HTMLElement; preview: MixPreview<V> } | null = null;
+  let press: { x: number; y: number; pointer: number; box: DOMRect; letGo: () => void; preview: MixPreview<V> } | null = null;
   let live = $state<{ from: V; now: V } | null>(null);
   /** A value moved by keys that is not the song value yet. Cleared when the song value changes. */
   let keyed = $state<{ value: V } | null>(null);
@@ -52,7 +52,7 @@ export function mixControl<V>(opts: MixControlOptions<V>) {
   });
 
   function end(): void {
-    if (press?.el.hasPointerCapture?.(press.pointer)) press.el.releasePointerCapture(press.pointer);
+    press?.letGo();
     press = null;
     live = null;
   }
@@ -61,10 +61,11 @@ export function mixControl<V>(opts: MixControlOptions<V>) {
     if (e.button !== 0 || press) return;
     e.preventDefault();
     const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture?.(e.pointerId);
+    // A part removed while held (its strip gone) ends as a cancel: what was heard goes back.
+    const letGo = holdPointer(el, e, { move, end: (how, ev) => (how === "up" && ev ? up(ev) : cancel()) });
     keys.flush();
     const from = keyed ? keyed.value : opts.value();
-    press = { x: e.clientX, y: e.clientY, pointer: e.pointerId, box: el.getBoundingClientRect(), el, preview: new MixPreview(opts.make, send) };
+    press = { x: e.clientX, y: e.clientY, pointer: e.pointerId, box: el.getBoundingClientRect(), letGo, preview: new MixPreview(opts.make, send) };
     live = { from, now: from };
   }
 
@@ -161,8 +162,6 @@ export function mixControl<V>(opts: MixControlOptions<V>) {
     },
     startTyping,
     down,
-    move,
-    up,
     cancel,
     keydown,
     keyup,

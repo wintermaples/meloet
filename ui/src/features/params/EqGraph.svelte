@@ -21,7 +21,7 @@
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { KEY_COMMIT_MS } from "../../parts/mixDrag";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import {
     EQ_AXIS,
     EQ_BAND_ROWS,
@@ -119,6 +119,7 @@
     if (sel.row !== freq) void send({ type: "selectParam", param: freq });
   }
 
+  let letGo: (() => void) | null = null;
   function ondown(e: PointerEvent): void {
     if (e.button !== 0 || !graph) return;
     const { x, y, w, h } = local(e);
@@ -126,7 +127,7 @@
     if (band === null) return;
     e.preventDefault();
     flushTurn();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: onmove, end: (how) => (how === "up" ? onup() : cancel()) });
     choose(band);
     const from = bandAt(values, band);
     drag = { band, from, now: from, moved: false };
@@ -146,6 +147,8 @@
   function onup(): void {
     const d = drag;
     if (!d) return;
+    letGo?.();
+    letGo = null;
     drag = null;
     if (d.moved) commit(d.band, d.now);
     else stopPreview();
@@ -155,6 +158,8 @@
     const d = drag;
     if (!d) return false;
     stopPreview();
+    letGo?.();
+    letGo = null;
     drag = null;
     if (d.moved) void send({ type: "cancelMixPreview" });
     return true;
@@ -249,9 +254,6 @@
       role="presentation"
       class:grabbing={drag !== null}
       onpointerdown={ondown}
-      onpointermove={onmove}
-      onpointerup={onup}
-      onpointercancel={cancel}
       {onwheel}
       {ondblclick}
       {oncontextmenu}

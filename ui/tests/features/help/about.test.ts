@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { fakeState } from "../../../scenes/fake";
+import { fakeState } from "../../../scenes";
 import AboutDialog from "../../../src/features/help/AboutDialog.svelte";
 import { about, aboutBack, closeAbout, openAbout } from "../../../src/state/about.svelte";
 import {

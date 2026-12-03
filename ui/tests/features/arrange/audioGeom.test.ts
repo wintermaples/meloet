@@ -2,7 +2,7 @@
 // the fade handles and lines, the 160 row, and where an audio file is dropped. The WebGL side and the HTML side read the same numbers.
 import { describe, expect, it } from "vitest";
 import type { ClipView, TrackView } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import { clipBox, rowHeight, trackRowAt, type LaneDims, type View } from "../../../src/geom/lanes";
 import {
   audioShapeOf,

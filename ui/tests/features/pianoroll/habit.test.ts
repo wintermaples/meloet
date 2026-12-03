@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, HabitChartView } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { fakeHabit, fakeHabitChart, reduceHabit } from "../../../scenes/fakeR14E11";
+import { createFakeTransport, fakeScene } from "../../../scenes";
+import { fakeHabit, fakeHabitChart, reduceHabit } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import { habitBeatLines, habitColumns, habitMainCell, habitReadout, habitScale } from "../../../src/features/pianoroll/habit";
 import NoteInspector from "../../../src/features/pianoroll/NoteInspector.svelte";

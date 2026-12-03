@@ -4,7 +4,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { NO_SENDS_PRE, sendsOf } from "../../../src/bridge/sends";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, Command } from "../../../src/bridge";
-import { arrangeOf, fakeState, reduceClips, type FakeState, type FakeTrack as TrackView } from "../../../scenes/fake";
+import { arrangeOf, fakeState, reduceClips, type FakeState, type FakeTrack as TrackView } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import * as CD from "../../../src/features/arrange/arrangeDrag";
 import * as G from "../../../src/features/arrange/arrangeGeom";

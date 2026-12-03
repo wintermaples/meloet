@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, FolderView, TrackView } from "../../../src/bridge";
-import { createFakeTransport, encodeTelemetry, fakeScene, type FakeState } from "../../../scenes/fake";
-import { fakeFolder } from "../../../scenes/fakeP1";
+import { createFakeTransport, encodeTelemetry, fakeScene, type FakeState } from "../../../scenes";
+import { fakeFolder } from "../../../scenes";
 import { decodeTelemetry } from "../../../src/bridge/telemetry";
 import { Levels } from "../../../src/gl/levels";
 import TrackHeads from "../../../src/features/tracks/TrackHeads.svelte";

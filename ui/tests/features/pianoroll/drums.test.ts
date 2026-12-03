@@ -2,7 +2,7 @@
 // rows and names, row height, hit squares (hit test, box, picture), moving across rows, the draw tool length, ↑ ↓.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DRUM_ROWS, type Command, type IndexRange } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import { Auditioner } from "../../../src/features/pianoroll/audition";
 import { pianoRollCommand } from "../../../src/features/pianoroll/commands";
 import { RollDrag, type Mods } from "../../../src/features/pianoroll/drag";

@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { windowFrame, type AppState, type ClipView, type Command } from "../../../src/bridge";
-import { fakeScene, fakeState } from "../../../scenes/fake";
+import { fakeScene, fakeState } from "../../../scenes";
 import ContextMenu from "../../../src/parts/menu/ContextMenu.svelte";
 import { closeContextMenu, contextMenu, openContextMenu } from "../../../src/parts/menu/contextMenu.svelte";
 import MenuBar from "../../../src/shell/menu/MenuBar.svelte";

@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, MixLevelView, MixListenView, SectionBoxView } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { reduceMixListen } from "../../../scenes/fakeR14M10";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { reduceMixListen } from "../../../scenes";
 import MixListenBox from "../../../src/features/mixer/MixListenBox.svelte";
 import { mixLevelLine, mixLevelNote, mixRangeRows, mixRangeText, sameOver } from "../../../src/features/mixer/mixListen";
 import { mapOf } from "../../../src/time/bars";

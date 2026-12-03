@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, LanePoints } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import * as A from "../../../src/features/automation/autoGeom";
 import { handAt, noteHand } from "../../../src/state/handValue";

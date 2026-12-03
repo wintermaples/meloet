@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, ExportDialogView } from "../../../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../../../scenes/fake";
+import { fakeScene, reduceExport, type FakeState } from "../../../scenes";
 import ExportDialog from "../../../src/features/export/ExportDialog.svelte";
 import { checkLines, rangeLabel, replaceText, runShown, spanText } from "../../../src/features/export/exportText";
 import { topMenus, type ListEntry, type ListRow } from "../../../src/shell/menu/menus";

@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
-import { FLUID, lv2Key, vst3Key } from "../../../scenes/fakeLibrary";
+import { fakeScene } from "../../../scenes";
+import { FLUID, lv2Key, vst3Key } from "../../../scenes";
 import FileDropNotice from "../../../src/features/arrange/FileDropNotice.svelte";
 import InputMeter from "../../../src/features/input/InputMeter.svelte";
 import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";

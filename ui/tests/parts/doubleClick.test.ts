@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../scenes";
 import { decodeTake } from "../../src/bridge/take";
 import Arrange from "../../src/features/arrange/Arrange.svelte";
 import MixerStrips from "../../src/features/mixer/MixerStrips.svelte";

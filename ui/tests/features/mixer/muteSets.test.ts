@@ -4,7 +4,7 @@ import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
 import { MUTE_SET_NAME_MAX } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import { arpToggle } from "../../../src/features/input/arpTarget";
 import LowerBand from "../../../src/shell/LowerBand.svelte";
 import { closeContextMenu, contextMenu, listEntries, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";

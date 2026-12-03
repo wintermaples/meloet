@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, TrackView } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, type FakeState } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene, type FakeState } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import NoteInspector from "../../../src/features/pianoroll/NoteInspector.svelte";
 import NoteListPanel from "../../../src/features/pianoroll/NoteListPanel.svelte";

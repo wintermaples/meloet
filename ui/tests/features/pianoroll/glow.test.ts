@@ -3,7 +3,7 @@
 // width limit and the change in two frames, the picture in the track's color at the place of the note, and the fake's copy of the setting.
 import { describe, expect, it } from "vitest";
 import type { AppState, Command, TrackView } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import { trackColor } from "../../../src/geom/lanes";
 import { noteName } from "../../../src/model/meterFormat";

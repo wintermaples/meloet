@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, FreezeView, TrackView } from "../../../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../../../scenes/fake";
+import { fakeScene, reduceExport, type FakeState } from "../../../scenes";
 import ExportDialog from "../../../src/features/export/ExportDialog.svelte";
 import { packLines, rangeLabel, replaceText, runShown } from "../../../src/features/export/exportText";
 import { freezeButton } from "../../../src/features/tracks/freeze";

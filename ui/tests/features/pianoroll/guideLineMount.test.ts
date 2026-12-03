@@ -5,7 +5,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TakeNotes } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import { LIVE_SPAN } from "../../../src/features/pianoroll/guideLine";
 import Roll from "../../../src/features/pianoroll/Roll.svelte";

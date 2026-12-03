@@ -2,7 +2,7 @@
 // Esc go to that dialog. A key a part already took (defaultPrevented) is not used again.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
-import { fakeScene, fakeState } from "../../scenes/fake";
+import { fakeScene, fakeState } from "../../scenes";
 import { about, closeAbout, openAbout } from "../../src/state/about.svelte";
 import { closeKeyList, keyList, openKeyList } from "../../src/features/help/keyList.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../src/shell/menu/menus";

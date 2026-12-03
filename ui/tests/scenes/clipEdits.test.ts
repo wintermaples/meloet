@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppState, Command, HistoryRow } from "../../src/bridge";
 import { STEP_NAME_KINDS } from "../../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../../scenes/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../../scenes";
 import { decodeTake } from "../../src/bridge/take";
 import { stepNames } from "../../src/text/ja";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";

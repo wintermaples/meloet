@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
+import { fakeScene, type FakeState } from "../../../scenes";
 import { audioDrag } from "../../../src/features/arrange/audioDrag.svelte";
 import AudioClipHandles from "../../../src/features/arrange/AudioClipHandles.svelte";
 import AudioClipNotes from "../../../src/features/arrange/AudioClipNotes.svelte";

@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ChordName, ChordQuality, Command, KeyChangeView } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { stepWhatText } from "../../../src/features/history/stepText";
 import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";

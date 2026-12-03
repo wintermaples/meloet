@@ -1,7 +1,7 @@
 // Protocol 37 (the owner): the keys a plugin instrument names (TrackView.keyNames), and its drum rows (drumKeys).
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type PluginKeyName, type TrackView } from "../../src/bridge";
-import { fakeScene } from "../../scenes/fake";
+import { fakeScene } from "../../scenes";
 
 const tracks = (scene: string): TrackView[] => fakeScene(scene)!.state.song.tracks;
 

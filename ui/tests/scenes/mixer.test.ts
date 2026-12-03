@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectDefaults, encodeTelemetry, fakeScene, fakeState, reduceMixer, type FakeState as AppState } from "../../scenes/fake";
+import { effectDefaults, encodeTelemetry, fakeScene, fakeState, reduceMixer, type FakeState as AppState } from "../../scenes";
 import { decodeTelemetry } from "../../src/bridge/telemetry";
 import { EFFECT_KINDS, EFFECT_PARAMS, INSERT_SLOTS, type Command, type InsertRef } from "../../src/bridge/types";
 import { builtinOf } from "../../src/model/params";

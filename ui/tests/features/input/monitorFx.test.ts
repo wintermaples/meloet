@@ -3,7 +3,7 @@
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../../scenes";
 import InputMeter from "../../../src/features/input/InputMeter.svelte";
 import { fxAt, fxFrac, fxStep, fxText, parseFx } from "../../../src/features/input/monitorFx";
 import { cancelDrag } from "../../../src/state/drag.svelte";

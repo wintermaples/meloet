@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFakeTransport, fakeScene, fakeState } from "../../scenes/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../../scenes";
 import { ProtocolVersionError, connectWith, type Transport } from "../../src/bridge/session";
 import {
   PROTOCOL_VERSION,

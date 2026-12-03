@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { encodeTake } from "../../scenes/fake";
+import { encodeTake } from "../../scenes";
 import { CONTROL_CC, NO_FROM, TakeStore, decodeTake } from "../../src/bridge/take";
 // Both files are written by `cargo test -p meloet-protocol` from the Rust encoder.
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";

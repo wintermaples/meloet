@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCALE_MODES, type AppState, type MusicalScale } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import { scaleModeName, scaleName } from "../../../src/model/format";
 import ChordRow from "../../../src/features/pianoroll/ChordRow.svelte";
 import { keyChords, triadName } from "../../../src/features/pianoroll/chords";

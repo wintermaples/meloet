@@ -56,7 +56,7 @@ export function fakeHeardPieces(boxes: readonly SectionBoxView[], order: readonl
 }
 
 /** `null`: not one of these commands. */
-export function reduceK1(state: FakeState, command: Command): { changes: Change[]; row: HistoryRow | null } | null {
+export function reduceSectionLane(state: FakeState, command: Command): { changes: Change[]; row: HistoryRow | null } | null {
   const tl = state.timeline;
   const lane = tl.sections;
   const nothing = { changes: [], row: null };

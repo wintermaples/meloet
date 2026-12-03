@@ -1,6 +1,6 @@
 // Mod ＋ / Mod − (spec 4, horizontal zoom in / out) and where they go (the last one pressed).
 import { afterEach, describe, expect, it } from "vitest";
-import { fakeState } from "../../scenes/fake";
+import { fakeState } from "../../scenes";
 import { arrangeView, DEFAULT_ARRANGE_BAR, DEFAULT_QUARTER_PX, prView } from "../../src/state/view.svelte";
 import { handleKeydown, zoomHorizontal } from "../../src/commands/keydown";
 import { keyAction, type KeyInput } from "../../src/commands/chords";

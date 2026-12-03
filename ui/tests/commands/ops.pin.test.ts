@@ -9,7 +9,7 @@
 // UPDATE_PINS=1 npm test -- ops.pin, and say in the pull request which ids changed and why.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
-import { fakeScene } from "../../scenes/fake";
+import { fakeScene } from "../../scenes";
 import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../../src/shell/menu/menus";
 import { paletteOperations, type Operation } from "../../src/commands/palette";
 import { shownOf } from "../../src/model/notes";

@@ -21,7 +21,7 @@ export const R8_TAKES = [872, 873, 874, 875];
 const CLIP_TAKES = new Map<number, number[]>([[R8_CLIP, [...R8_TAKES]]]);
 
 /** The clip of the scene has its four takes again (a scene is set up). */
-export function resetR8Takes(): void {
+export function resetTakeCompare(): void {
   CLIP_TAKES.set(R8_CLIP, [...R8_TAKES]);
 }
 
@@ -107,7 +107,7 @@ function fakeMedian(takes: readonly FakeTake[]): FakeNote[] {
 }
 
 /** The three commands. `null`: not one of them. */
-export function reduceR8(state: FakeState, command: Command, takes: Map<number, FakeTake>): { changes: Change[]; row: HistoryRow | null } | null {
+export function reduceTakeCompare(state: FakeState, command: Command, takes: Map<number, FakeTake>): { changes: Change[]; row: HistoryRow | null } | null {
   if (command.type !== "compareTake" && command.type !== "takeFromTake" && command.type !== "medianTake") return null;
   const nothing = { changes: [], row: null };
   const song = structuredClone(state.song);

@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { fakeScene, fakeState } from "../../../scenes/fake";
+import { fakeScene, fakeState } from "../../../scenes";
 import { closeKeyList, openKeyList } from "../../../src/features/help/keyList.svelte";
 import { topMenus } from "../../../src/shell/menu/menus";
 import Palette from "../../../src/features/palette/Palette.svelte";

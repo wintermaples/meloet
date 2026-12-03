@@ -389,6 +389,46 @@ fn a_macro_with_a_step_that_does_not_read_is_left_out_whole() {
 }
 
 #[test]
+fn a_macro_this_meloet_does_not_read_is_written_back_as_it_was() {
+    let dir = temp_dir("macros-newer");
+    let legato = json!({"kind": "intent", "on": "notes",
+                        "intent": {"type": "legato", "take": 0, "notes": []}});
+    let newer = json!({"name": "新しい", "steps": [legato,
+        {"kind": "intent", "on": "song", "intent": {"type": "notYetMade", "how": 3}}]});
+    let later_kind = json!({"name": "別の", "steps": [{"kind": "stepOfLater"}]});
+    let file =
+        json!({"version": 1, "macros": [newer, {"name": "いい", "steps": [legato]}, later_kind]});
+    std::fs::write(dir.join(FILE_NAME), file.to_string()).unwrap();
+    let mut macros = load(&dir);
+    let names = |m: &Macros| m.list().iter().map(|m| m.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&macros), ["いい"]);
+    let act = shape(&Command::Mixer(MixerCommand::AddReturn)).unwrap();
+    assert!(macros.keep("足した".into(), vec![act]));
+    save(&dir, &macros).unwrap();
+
+    let text = std::fs::read_to_string(dir.join(FILE_NAME)).unwrap();
+    let written: Value = serde_json::from_str(&text).unwrap();
+    let list = written["macros"].as_array().unwrap();
+    assert!(
+        list.contains(&newer) && list.contains(&later_kind),
+        "{list:?}"
+    );
+    assert_eq!(list.len(), 4);
+    assert_eq!(names(&load(&dir)), ["いい", "足した"]);
+    // 「設定を書き出す…」 carries them too.
+    let text = crate::settings_file::to_text(
+        &crate::settings::Settings::default(),
+        &Default::default(),
+        &Default::default(),
+        &Default::default(),
+        &macros,
+    )
+    .unwrap();
+    let carried = crate::settings_file::from_text(&text).unwrap().macros;
+    assert_eq!(carried, Some(load(&dir)));
+}
+
+#[test]
 fn ids_written_into_a_file_by_hand_are_taken_out() {
     let file = json!({"version": 1, "macros": [{"name": "a", "steps": [
         {"kind": "intent", "on": "notes",

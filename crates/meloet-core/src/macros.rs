@@ -10,7 +10,8 @@
 //! Macros belong to the PC: `macros.json` next to the settings,
 //! `{"version": 1, "macros": [{"name": "上に重ねて弱く", "steps": [{"kind": "intent", "on":
 //! "notes", "intent": {"type": "moveNotes", "take": 0, "notes": [], …}}]}]}`. A macro with a
-//! step that does not read is left out whole: half of it would be another macro.
+//! step that does not read is left out whole (half of it would be another macro), and written
+//! back as it was.
 
 use std::path::Path;
 
@@ -397,6 +398,8 @@ impl Macro {
 pub struct Macros {
     /// In the order they were kept; no two of one name.
     list: Vec<Macro>,
+    /// The macros of the file this meloet does not read (a newer meloet's), as they were.
+    other: Vec<Value>,
 }
 
 /// A name as it is kept: without spaces at its ends, at most `MACRO_NAME_MAX` characters.
@@ -460,20 +463,20 @@ struct MacroFile {
     steps: Vec<Value>,
 }
 
-/// A missing, unreadable or broken file, or one of another version, has no macros.
+/// A missing, unreadable or broken file, or one of another version, has no macros. A file
+/// there that does not read is copied beside it first ([`meloet_os::fs::read_or_keep`]).
 pub fn load(dir: &Path) -> Macros {
-    let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
-        return Macros::default();
-    };
-    (serde_json::from_str(&text).ok())
-        .and_then(from_value)
-        .unwrap_or_default()
+    meloet_os::fs::read_or_keep(&dir.join(FILE_NAME), |text| {
+        serde_json::from_str(text).ok().and_then(from_value)
+    })
+    .unwrap_or_default()
 }
 
 /// The file's content, `version` among it, as [`load`] reads it. `None` when it is not an
-/// object of this version. A macro with no name, with a name another before it has, or with
-/// a step that does not read (an intent this meloet does not know, or one that cannot be
-/// done to another selection) is left out.
+/// object of this version. A macro with no name or with a step that does not read (an intent
+/// this meloet does not know, or one that cannot be done to another selection) is left out
+/// of the list, and written back as it was; one with a name another before it has is left
+/// out.
 pub(crate) fn from_value(value: Value) -> Option<Macros> {
     let disk = match serde_json::from_value::<OnDisk>(value) {
         Ok(disk) if disk.version == VERSION => disk,
@@ -481,20 +484,24 @@ pub(crate) fn from_value(value: Value) -> Option<Macros> {
     };
     let mut macros = Macros::default();
     for one in disk.macros {
-        let Ok(file) = serde_json::from_value::<MacroFile>(one) else {
-            continue;
-        };
-        let Some(name) = name_of(&file.name) else {
-            continue;
-        };
-        let acts: Option<Vec<Act>> = (file.steps.into_iter())
-            .map(|step| serde_json::from_value::<Act>(step).ok()?.checked())
-            .collect();
-        if let Some(acts) = acts {
-            macros.keep(name, acts);
+        match macro_of(&one) {
+            Some((name, acts)) => {
+                macros.keep(name, acts);
+            }
+            None => macros.other.push(one),
         }
     }
     Some(macros)
+}
+
+/// The name and the steps of a macro of the file, when this meloet reads them.
+fn macro_of(one: &Value) -> Option<(String, Vec<Act>)> {
+    let file = MacroFile::deserialize(one).ok()?;
+    let name = name_of(&file.name)?;
+    let acts: Option<Vec<Act>> = (file.steps.into_iter())
+        .map(|step| serde_json::from_value::<Act>(step).ok()?.checked())
+        .collect();
+    Some((name, acts?))
 }
 
 /// The file's content, `version` among it.
@@ -513,7 +520,7 @@ pub(crate) fn to_value(macros: &Macros) -> std::io::Result<Value> {
         .map_err(std::io::Error::other)?;
     let disk = OnDisk {
         version: VERSION,
-        macros: list,
+        macros: [list, macros.other.clone()].concat(),
     };
     serde_json::to_value(disk).map_err(std::io::Error::other)
 }

@@ -17,24 +17,23 @@ struct OnDisk {
     songs: Vec<PathBuf>,
 }
 
-/// A missing, unreadable or broken file is an empty list. Files that are gone are left out.
+/// A missing, unreadable or broken file is an empty list. A file there that does not read is
+/// copied beside it first ([`meloet_os::fs::read_or_keep`]). Files that are gone are left out.
 pub fn load(dir: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
+    let read = meloet_os::fs::read_or_keep(&dir.join(FILE_NAME), |text| {
+        (serde_json::from_str::<OnDisk>(text).ok()).filter(|disk| disk.version == VERSION)
+    });
+    let Some(disk) = read else {
         return Vec::new();
     };
-    match serde_json::from_str::<OnDisk>(&text) {
-        Ok(disk) if disk.version == VERSION => {
-            let mut songs = Vec::new();
-            for song in disk.songs {
-                if song.is_absolute() && !songs.contains(&song) && song.is_file() {
-                    songs.push(song);
-                }
-            }
-            songs.truncate(MOST);
-            songs
+    let mut songs = Vec::new();
+    for song in disk.songs {
+        if song.is_absolute() && !songs.contains(&song) && song.is_file() {
+            songs.push(song);
         }
-        _ => Vec::new(),
     }
+    songs.truncate(MOST);
+    songs
 }
 
 /// `songs` with `song` first. A path JSON cannot hold (not UTF-8) is not kept.

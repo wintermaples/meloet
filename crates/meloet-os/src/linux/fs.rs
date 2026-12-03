@@ -7,6 +7,21 @@ pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
     fs::File::open(dir)?.sync_all()
 }
 
+/// Gives `file` the permissions of `old`, and its group when this user may give it (the owner
+/// stays this user). A file system that keeps no permissions (FAT, exFAT) is left as it is.
+pub(crate) fn keep_mode(file: &fs::File, old: &fs::Metadata) {
+    let Ok(new) = file.metadata() else {
+        return;
+    };
+    if new.gid() != old.gid() {
+        let _ = std::os::unix::fs::fchown(file, None, Some(old.gid()));
+    }
+    let mode = old.mode() & 0o777;
+    if new.mode() & 0o777 != mode {
+        let _ = file.set_permissions(fs::Permissions::from_mode(mode));
+    }
+}
+
 pub(crate) fn free_bytes_at(place: &Path) -> io::Result<u64> {
     let s = rustix::fs::statvfs(place)?;
     Ok(s.f_bavail.saturating_mul(s.f_frsize))

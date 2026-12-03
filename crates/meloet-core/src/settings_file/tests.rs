@@ -194,3 +194,98 @@ fn a_part_the_file_does_not_have_is_none() {
     let read = from_text(r#"{"meloet": "settings", "version": 1}"#).unwrap();
     assert_eq!(read, SettingsFile::default());
 }
+
+/// The copies of `name` kept in `dir`, by their names.
+fn copies_of(dir: &Path, name: &str) -> Vec<String> {
+    let stem = name.strip_suffix(".json").unwrap();
+    let mut copies: Vec<String> = (std::fs::read_dir(dir).unwrap().flatten())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with(&format!("{stem}.unread-")) && n.ends_with(".json"))
+        .collect();
+    copies.sort();
+    copies
+}
+
+/// A file of a newer version: `load` gives what no file gives, and keeps one copy of the file
+/// beside it however many times it starts; the next `save` writes over the file, not the copy.
+fn an_unread_file_is_kept<T: PartialEq + std::fmt::Debug>(
+    name: &str,
+    load: impl Fn(&Path) -> T,
+    save: impl Fn(&Path, &T) -> std::io::Result<()>,
+) {
+    let dir = temp_dir(&format!("unread-{name}"));
+    let none = load(&dir);
+    assert!(copies_of(&dir, name).is_empty(), "no file, no copy");
+    let newer = br#"{"version": 99, "saidBy": "a newer meloet"}"#;
+    std::fs::write(dir.join(name), newer).unwrap();
+    let read = load(&dir);
+    assert_eq!(read, none);
+    let copies = copies_of(&dir, name);
+    assert_eq!(copies.len(), 1, "{copies:?}");
+    assert_eq!(std::fs::read(dir.join(&copies[0])).unwrap(), newer);
+    load(&dir);
+    assert_eq!(
+        copies_of(&dir, name),
+        copies,
+        "a second start makes no second copy"
+    );
+
+    save(&dir, &read).unwrap();
+    assert_ne!(std::fs::read(dir.join(name)).unwrap(), newer);
+    assert_eq!(load(&dir), none);
+    assert_eq!(
+        copies_of(&dir, name),
+        copies,
+        "a file that reads is not copied"
+    );
+    assert_eq!(std::fs::read(dir.join(&copies[0])).unwrap(), newer);
+
+    // A file that is not JSON at all is kept too.
+    std::fs::write(dir.join(name), b"{\"version\": 1,").unwrap();
+    assert_eq!(load(&dir), none);
+    assert_eq!(copies_of(&dir, name).len(), 2);
+}
+
+#[test]
+fn settings_that_do_not_read_are_kept_before_they_are_written_over() {
+    an_unread_file_is_kept(
+        "settings.json",
+        crate::settings::load,
+        crate::settings::save,
+    );
+}
+
+#[test]
+fn plugin_favorites_that_do_not_read_are_kept_before_they_are_written_over() {
+    an_unread_file_is_kept(
+        "plugin-favorites.json",
+        crate::plugin_favorites::load,
+        crate::plugin_favorites::save,
+    );
+}
+
+#[test]
+fn presets_that_do_not_read_are_kept_before_they_are_written_over() {
+    an_unread_file_is_kept("presets.json", crate::presets::load, crate::presets::save);
+}
+
+#[test]
+fn templates_that_do_not_read_are_kept_before_they_are_written_over() {
+    an_unread_file_is_kept(
+        "templates.json",
+        crate::templates::load,
+        crate::templates::save,
+    );
+}
+
+#[test]
+fn macros_that_do_not_read_are_kept_before_they_are_written_over() {
+    an_unread_file_is_kept("macros.json", crate::macros::load, crate::macros::save);
+}
+
+#[test]
+fn recent_songs_that_do_not_read_are_kept_before_they_are_written_over() {
+    an_unread_file_is_kept("recent-songs.json", crate::recent::load, |dir, songs| {
+        crate::recent::save(dir, songs)
+    });
+}

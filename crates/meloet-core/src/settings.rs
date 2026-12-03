@@ -517,15 +517,15 @@ fn read_map(
     serde_json::from_value(serde_json::Value::Object(fields))
 }
 
-/// A missing, unreadable or broken file, or one of another version, gives the defaults.
+/// A missing, unreadable or broken file, or one of another version, gives the defaults. A file
+/// there that does not read is copied beside it first ([`meloet_os::fs::read_or_keep`]).
 pub fn load(dir: &Path) -> Settings {
-    let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
-        return Settings::default();
-    };
-    match read_fields(&text) {
-        Ok(disk) if disk.version == VERSION => from_disk(disk),
-        _ => Settings::default(),
-    }
+    meloet_os::fs::read_or_keep(&dir.join(FILE_NAME), |text| {
+        (read_fields(text).ok())
+            .filter(|disk| disk.version == VERSION)
+            .map(from_disk)
+    })
+    .unwrap_or_default()
 }
 
 /// The fields as the file has them, `version` among them. `None` for another version.

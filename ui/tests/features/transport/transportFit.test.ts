@@ -73,7 +73,7 @@ describe("the bars of the master's sound (E7)", () => {
     const folded = all - w.keepPlayed + OVERFLOW;
     expect([at(folded + 30, 30).shown.keepPlayed, at(folded + 30, 30).spectrum]).toEqual([false, false]);
     // 「重ねる」 going in last leaves its room (60) beside the button: still no bars.
-    const last = folded - w.keys - (w.songName - stubs.songName) - w.load - w.countIn - w.positionLabels - 1;
+    const last = folded - w.keys - (w.songName - stubs.songName) - w.load - w.countIn - 1;
     expect(at(last, 50).shown.overdub).toBe(false);
     expect(at(last, 50).spectrum).toBe(false);
     for (let room = 0; room <= all + 300; room += 1) {

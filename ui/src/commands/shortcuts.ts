@@ -9,8 +9,11 @@
 import type { Shortcut } from "../bridge";
 import type { Operation } from "./palette";
 import { t } from "../text";
+import { keyNames } from "../parts/menu/list";
 import { ACTION_ROWS, labelOf } from "./keyList";
-import { keyAction, type KeyAction, type KeyContext, type KeyInput, type Platform } from "./chords";
+import { KEY_USE, keyAction, type KeyAction, type KeyInput, type Platform } from "./chords";
+import { allOps, opsVersion, ownRow, SECTIONS } from "./registry";
+import type { Ctx, Op, OpId } from "./types";
 
 const NAMED_KEYS = ["Home", "End", "Insert", "Delete", "PageUp", "PageDown"] as const;
 const F_KEYS = Array.from({ length: 12 }, (_, i) => `F${i + 1}`);
@@ -23,20 +26,6 @@ const FIXED_ELSEWHERE: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   K: "keyList.addMarker",
   "Mod+F": "keyList.paramFind",
 };
-
-/** Kinds that belong to the part with focus: in the shelf, the history band or the output chooser they come before a set key. */
-const PART_KINDS = new Set<KeyAction["kind"]>([
-  "chooserUp",
-  "chooserDown",
-  "chooserConfirm",
-  "shelfStep",
-  "shelfConfirm",
-  "shelfSample",
-  "shelfFavorite",
-  "historyStep",
-  "historyHome",
-  "historyConfirm",
-]);
 
 interface Parts {
   mod: boolean;
@@ -152,9 +141,61 @@ function ownerOf(action: KeyAction, ops: readonly Operation[], set: Map<string, 
   return owners.some((op) => set.has(op.id)) ? "moved" : owners[0]!;
 }
 
-/** Whether the default intent of a key is given up: an operation with that intent has a key the person set. */
-export function movedAway(action: KeyAction, ops: readonly Operation[], set: Map<string, string>): boolean {
-  return set.size > 0 && ownerOf(action, ops, set) === "moved";
+/** The keys the person set, read for the key handler (keydown.ts). */
+export interface KeyTable {
+  /** How many keys are set. */
+  readonly size: number;
+  /** The id a set key runs: the first one set for it, as the list is read. */
+  idOf(chord: string): OpId | undefined;
+  /** The operation with this set id, when the palette lists it as a row of its own; else null (it is found in the palette's table). */
+  opOf(id: OpId): Op | null;
+  /** Whether the default intent of a key is given up: an operation with that intent has a key the person set. */
+  movedAway(action: KeyAction): boolean;
+}
+
+const NO_KEYS: KeyTable = { size: 0, idOf: () => undefined, opOf: () => null, movedAway: () => false };
+
+/** The last table made, with its list as ids and keys (a list that says the same reads the same table). */
+let kept: { copy: readonly string[]; table: KeyTable } | null = null;
+
+function sameList(copy: readonly string[], list: readonly Shortcut[]): boolean {
+  if (copy.length !== list.length * 2) return false;
+  for (let i = 0; i < list.length; i++) if (copy[i * 2] !== list[i]!.id || copy[i * 2 + 1] !== list[i]!.key) return false;
+  return true;
+}
+
+/**
+ * The table of the keys the person set. Made again when the list says something else; what it reads of the registry, when a
+ * section is handed in again. The registry is first read when a key needs it, as the palette's table was.
+ */
+export function keyTable(list: readonly Shortcut[]): KeyTable {
+  if (list.length === 0) return NO_KEYS;
+  if (kept && sameList(kept.copy, list)) return kept.table;
+  const set = new Map<string, OpId>();
+  for (const s of list) if (!set.has(s.key)) set.set(s.key, s.id);
+  const ids = new Set(list.map((s) => s.id));
+  let read: { version: number; own: Map<OpId, Op>; moved: Set<string> } | null = null;
+  const registry = () => {
+    const version = opsVersion();
+    if (read?.version === version) return read;
+    const own = new Map<OpId, Op>();
+    const moved = new Set<string>();
+    for (const section of SECTIONS)
+      for (const o of allOps(section)) {
+        if (!ownRow(o) || !ids.has(o.id)) continue;
+        own.set(o.id, o);
+        if (o.action) moved.add(JSON.stringify(o.action));
+      }
+    return (read = { version, own, moved });
+  };
+  const table: KeyTable = {
+    size: list.length,
+    idOf: (chord) => set.get(chord),
+    opOf: (id) => registry().own.get(id) ?? null,
+    movedAway: (action) => registry().moved.has(JSON.stringify(action)),
+  };
+  kept = { copy: list.flatMap((s) => [s.id, s.key]), table };
+  return table;
 }
 
 export type Check =
@@ -209,26 +250,37 @@ export function shownKey(op: Operation, set: Map<string, string>, platform: Plat
   return chord !== undefined && settable(op) ? chordText(chord, platform) : op.key;
 }
 
+const overDialogs = (action: KeyAction | undefined) => action !== undefined && KEY_USE[action.kind].overDialogs === true;
+
 /**
- * The operation a pressed key was set for. null: no key is set for it here (the default keys go on). `{ op: null }`: the key is
- * taken (the browser does not get it) but does nothing now (the operation cannot be used, or a dialog is in front).
+ * What a pressed key the person set does. here: the intent keyAction read from the key. null: no key is set for it here (the
+ * default keys go on). `{ run: null }`: the key is taken (the browser does not get it) but does nothing now (the operation
+ * cannot be used, or a dialog is in front).
  */
 export function shortcutFor(
   k: KeyInput,
-  c: { typing: boolean; platform: Platform; context: KeyContext; dialog: boolean; overDialogs: ReadonlySet<KeyAction["kind"]> },
-  list: readonly Shortcut[],
-  ops: () => readonly Operation[],
-): { op: Operation | null } | null {
-  if (list.length === 0) return null;
+  here: KeyAction | null,
+  c: { typing: boolean; platform: Platform; dialog: boolean },
+  keys: KeyTable,
+  look: { ctx: () => Ctx; ops: () => readonly Operation[] },
+): { run: (() => void) | null } | null {
+  if (keys.size === 0) return null;
   const chord = chordOf(k, c.platform);
   if (chord === null) return null;
-  const entry = list.find((s) => s.key === chord);
-  if (!entry) return null;
+  const id = keys.idOf(chord);
+  if (id === undefined) return null;
   if (c.typing && !worksWhileTyping(chord)) return null;
-  const here = keyAction(k, c.typing, c.platform, c.context);
-  if (here && PART_KINDS.has(here.kind)) return null;
-  const op = ops().find((o) => o.id === entry.id && settable(o));
+  if (here && KEY_USE[here.kind].place) return null;
+  const o = keys.opOf(id);
+  if (o) {
+    // settable(), as the palette's row of this operation reads it.
+    if (o.action === undefined && o.key?.(keyNames(c.platform))) return null;
+    if (c.dialog && !overDialogs(o.action)) return { run: null };
+    const ctx = look.ctx();
+    return { run: o.usable(ctx) ? () => o.run!(ctx) : null };
+  }
+  const op = look.ops().find((x) => x.id === id && settable(x));
   if (!op) return null;
-  if (c.dialog && !(op.action && c.overDialogs.has(op.action.kind))) return { op: null };
-  return { op: op.usable ? op : null };
+  if (c.dialog && !overDialogs(op.action)) return { run: null };
+  return { run: op.usable ? () => op.run() : null };
 }

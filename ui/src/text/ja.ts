@@ -1605,6 +1605,9 @@ export const texts = {
     { strip: "A リバーブ", param: "響きの長さ" },
   ),
 
+  // The tip and the screen-reader name of the overflow part (spec 3 "Fitting in the smallest window").
+  "parts.overflow": e("入りきらない物", "user"),
+
   // Mixer
   "mixer.flow": e(
     "音は上から下へ流れます: 音源 → インサート → センド → パン → フェーダー → マスター",

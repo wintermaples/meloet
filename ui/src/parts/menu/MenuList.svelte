@@ -132,6 +132,15 @@
         <div class="separator" role="separator"></div>
       {:else if entry.kind === "heading"}
         <div class="head" role="presentation"><span class="m-lbl">{entry.label}</span></div>
+      {:else if entry.kind === "reading"}
+        <div class="item">
+          <div class="row reading" role="presentation" data-row={i} data-test="menu-reading">
+            <span class="choice none"><span class="dot"></span></span>
+            <span class="label">{entry.label}</span>
+            <span class="m-spacer"></span>
+            <span class="m-num value">{entry.value}</span>
+          </div>
+        </div>
       {:else}
         <div class="item">
           <button
@@ -231,6 +240,17 @@
   }
   .row:disabled {
     cursor: default;
+  }
+  /* A reading row cannot be pressed but does not look disabled (spec 3 "The overflow part"). */
+  .row.reading,
+  .row.reading:hover,
+  .row.reading:active {
+    background: none;
+    box-shadow: none;
+    cursor: default;
+  }
+  .value {
+    color: var(--color-gray-10);
   }
   .choice {
     flex-shrink: 0;

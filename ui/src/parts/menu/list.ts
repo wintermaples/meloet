@@ -31,7 +31,13 @@ export interface ListHeading {
 export interface ListSeparator {
   kind: "separator";
 }
-export type ListEntry = ListRow | ListHeading | ListSeparator;
+/** A reading (a number) in a list, such as in the overflow part: its name left, its value right. Not pressable. */
+export interface ListReading {
+  kind: "reading";
+  label: string;
+  value: string;
+}
+export type ListEntry = ListRow | ListHeading | ListSeparator | ListReading;
 
 /** How keys are written (「Ctrl Shift S」「Cmd ,」「Shift M」). Mac uses Cmd and Option (spec 7 A-2). */
 export function keyNames(platform: "mac" | "other") {

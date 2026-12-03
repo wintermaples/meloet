@@ -5460,6 +5460,20 @@ function mixSnapshotSong(s: AppState): void {
   Object.assign(s.song, { undoCount: 14, redoCount: 0, file: "changed" });
 }
 SCENES.r14M10 = { setup: mixSnapshotSong, bands: ["mixer"], meters: QUIET };
+// LA-Mix720: the mixer with the params panel on the reverb of return A, so the head is 936 wide at 1280: 「残したミックス ▾」
+// and 「ミュートのセット ▾」 are in the head's overflow part.
+SCENES.mixerHeadOverflow = {
+  setup(s) {
+    mixSnapshotSong(s);
+    mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+    s.song.mixSnapshots = [
+      { name: "ミックス 1", asNow: false },
+      { name: "サビを強く", asNow: false },
+    ];
+  },
+  bands: ["mixer", "params"],
+  meters: QUIET,
+};
 
 // The sample of the proposal card: the clip 「Aメロ」 has four takes of one phrase and shows take 2 in the piano roll.
 // `r14R8`: compared with take 4. `r14R8Off`: the row of the takes with nothing compared.

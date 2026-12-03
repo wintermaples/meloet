@@ -180,6 +180,13 @@ export function meterFit(input: MeterFitInput): MeterFit {
   };
 }
 
+/** Whether two fits show the row the same (the row keeps the fit it has then, so what reads it does not run again). */
+export function sameMeterFit(a: MeterFit, b: MeterFit): boolean {
+  const keys = Object.keys(a) as (keyof MeterFit)[];
+  if (a.inOverflow.size !== b.inOverflow.size || [...a.inOverflow].some((p) => !b.inOverflow.has(p))) return false;
+  return keys.every((k) => k === "inOverflow" || a[k] === b[k]);
+}
+
 /** Splits a text after 「。」, or after ". " in English (the space stays with the sentence before it). */
 export function sentences(text: string): string[] {
   if (!text.includes("。")) return text.split(/(?<=\. )/);

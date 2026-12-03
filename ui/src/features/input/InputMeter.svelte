@@ -18,14 +18,14 @@
   import { glRegion, glSlot } from "../../gl/slot";
   import { term, tip, tipOf } from "../../parts/tip.svelte";
   import { current, onEvent, post, send } from "../../state/app.svelte";
-  import { octaveNote, switchTypedKeys } from "./typed.svelte";
+  import { OCTAVE_HIGHEST, OCTAVE_LOWEST, octaveNote, switchTypedKeys } from "./typed.svelte";
   import { keyboardName } from "../../model/keyboardName";
   import { findTerm, STATUS_JOIN, t } from "../../text";
   import { dbNumber, PeakHold, textParts } from "../../model/format";
   import { CLIP_HOLD_MS } from "../../gl/dims";
   import { noteName, pad3, signed4, SUSTAIN_ON } from "../../model/meterFormat";
   import { metrics } from "../../state/metrics.svelte";
-  import { charCount, meterFit, nameWidthPx, sentences, type MeterFit, type NameWidth } from "./meterFit";
+  import { charCount, meterFit, nameWidthPx, sameMeterFit, sentences, type MeterFit, type NameWidth } from "./meterFit";
   import NumberField from "../../parts/NumberField.svelte";
   import { packBand } from "../../model/pack";
   import { PackBand } from "../pack";
@@ -250,6 +250,24 @@
   const live = $derived(held.length > 0);
 
   /**
+   * The live readings keep a room of their own whatever they show, in characters of their mono font: playing never moves
+   * the parts beside them, and the hidden copy measures the room, not the text of the moment, so what the row folds stays
+   * while playing (docs/architecture.md 10). The held notes have the room of three keys at their widest (the mocks hold three,
+   * 「C4 E4 G4」); more are cut with 「…」. A glyph is a hair wider than 1ch (7.203 px against 7.2 at 12 px), so a room is a
+   * tenth of a character more than its characters, or its widest text would be cut too.
+   */
+  function room(...samples: string[]): { text: string; width: string } {
+    const text = samples.reduce((a, b) => (charCount(b) > charCount(a) ? b : a));
+    return { text, width: `${charCount(text) + 0.1}ch` };
+  }
+  const heldRoom = $derived(room(t("meter.heldNone"), keysLabel([61, 63, 66], false)));
+  const velocityRoom = room(String(127));
+  const sustainRoom = $derived(slim ? room(t("meter.on"), t("meter.off")) : room(`${t("meter.on")} ${pad3(127)}`, `${t("meter.off")} ${pad3(127)}`));
+  const bendRoom = room(signed4(-8192), signed4(8191));
+  const modulationRoom = room(pad3(127));
+  const octaveRoom = room(noteName((OCTAVE_LOWEST + 1) * 12), noteName((OCTAVE_HIGHEST + 1) * 12));
+
+  /**
    * Splits the target value into the track part and the instrument part (the instrument name and the 「 ・ 」 around it).
    * When slim, the instrument name is not shown (「弾くと鳴る先 1 ピアノ」 in mock A-PianoRoll and F-History).
    */
@@ -292,7 +310,7 @@
   // Fitting across: measure the uncut widths with a hidden copy (ruler).
   let row = $state<HTMLElement>();
   let ruler = $state<HTMLElement>();
-  let fit = $state<MeterFit>({
+  let fit = $state.raw<MeterFit>({
     nameWidth: "size.meter.name",
     pitchBend: true,
     modulation: true,
@@ -329,7 +347,7 @@
     for (const el of ruler.querySelectorAll<HTMLElement>('[data-part="target-instrument"]')) instrumentW += el.offsetWidth;
     const trackW = valueW - instrumentW;
     nameNatural = nameW;
-    fit = meterFit({
+    const next = meterFit({
       meter: slim ? "slim" : "full",
       scale,
       nameChars: charCount(name + (more ? ` ${more}` : "")),
@@ -347,6 +365,7 @@
       arp: width("arp") + gap,
       overflow: metrics.px("part.songmenu.width") + gap,
     });
+    if (!sameMeterFit(next, fit)) fit = next;
   }
 
   /**
@@ -515,7 +534,9 @@
       />
     {/if}
   {:else if keyboard}
-    <span class="value" class:live>{velocity}</span>
+    <!-- In the full meter that is not split, the reading is in the box of the reading and its bar, which keeps its width. -->
+    {@const own = slim || split}
+    <span class="value" class:live class:room={own} style:width={own ? velocityRoom.width : null}>{measuring ? velocityRoom.text : velocity}</span>
   {/if}
 {/snippet}
 
@@ -538,7 +559,7 @@
   {#if typedOn && (measuring || fit.typed > 1)}
     <div class="item" data-part="octave">
       <span class="label">{t("input.octave")}</span>
-      <span class="value live" data-test="typed-octave">{noteName(octaveNote())}</span>
+      <span class="value live room" data-test="typed-octave" style:width={octaveRoom.width}>{measuring ? octaveRoom.text : noteName(octaveNote())}</span>
     </div>
   {/if}
 {/snippet}
@@ -597,8 +618,8 @@
   {#if keyboard}
     <div class="item">
       {#if !slim}<span class="label">{t("meter.held")}</span>{/if}
-      <span class="value" class:held={live} class:none={!live} data-test="held">
-        {live ? keysLabel(held, drums) : t("meter.heldNone")}
+      <span class="value room" class:held={live} class:none={!live} data-test="held" style:width={heldRoom.width}>
+        {measuring ? heldRoom.text : live ? keysLabel(held, drums) : t("meter.heldNone")}
       </span>
     </div>
   {/if}
@@ -629,8 +650,8 @@
     {#if measuring || fit.sustain}
       <div class="item" data-part="sustain">
         <span class="label" use:term={"サステイン"}>{t("meter.sustain")}</span>
-        <span class="value" class:live data-test="sustain">
-          {sustain >= SUSTAIN_ON ? t("meter.on") : t("meter.off")}{slim ? "" : ` ${pad3(sustain)}`}
+        <span class="value room" class:live data-test="sustain" style:width={sustainRoom.width}>
+          {measuring ? sustainRoom.text : sustainText}
         </span>
       </div>
     {/if}
@@ -638,13 +659,13 @@
     {#if measuring || fit.pitchBend}
       <div class="item" data-part="bend" data-test="pitch-bend">
         <span class="label" use:term={"ピッチベンド"}>{t("meter.pitchBend")}</span>
-        <span class="value" class:live>{signed4(bend)}</span>
+        <span class="value room" class:live style:width={bendRoom.width}>{measuring ? bendRoom.text : signed4(bend)}</span>
       </div>
     {/if}
     {#if measuring || fit.modulation}
       <div class="item" data-part="mod" data-test="modulation">
         <span class="label" use:term={"モジュレーション"}>{t("meter.modulation")}</span>
-        <span class="value" class:live>{pad3(modulation)}</span>
+        <span class="value room" class:live style:width={modulationRoom.width}>{measuring ? modulationRoom.text : pad3(modulation)}</span>
       </div>
     {/if}
   {/if}
@@ -724,8 +745,8 @@
     {#if keyboard}
       <div class="item">
         {#if !slim}<span class="label">{t("meter.held")}</span>{/if}
-        <span class="value" class:held={live} class:none={!live} data-test="held">
-          {live ? keysLabel(held, drums) : t("meter.heldNone")}
+        <span class="value room" class:held={live} class:none={!live} data-test="held" style:width={heldRoom.width}>
+          {measuring ? heldRoom.text : live ? keysLabel(held, drums) : t("meter.heldNone")}
         </span>
       </div>
     {/if}
@@ -985,6 +1006,10 @@
   }
   .value.none {
     color: var(--color-gray-7);
+  }
+  .value.room {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .velocity-row {
     display: flex;

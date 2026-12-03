@@ -36,6 +36,7 @@
   import { writeCssVariables } from "../design/tokens";
   import Surface from "./Surface.svelte";
   import { attachKeys } from "../commands/keydown";
+  import "./ops";
   import Tip from "../parts/Tip.svelte";
   import { current, post, send, start } from "../state/app.svelte";
   import { t } from "../text";

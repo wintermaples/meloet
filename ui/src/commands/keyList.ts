@@ -3,7 +3,7 @@
 // Does not know the DOM.
 
 import type { Shortcut } from "../bridge";
-import type { keyNames } from "../shell/menu/menus";
+import type { keyNames } from "../parts/menu/list";
 import type { Operation } from "./palette";
 import { t, type TextKey } from "../text";
 import type { KeyAction, Platform } from "./chords";

@@ -4,7 +4,7 @@
 
 import { MACRO_NAME_MAX, type AppState, type Command, type HistoryRow, type MacroView } from "../../bridge";
 import { t, type TextKey } from "../../text";
-import type { ListEntry } from "../../shell/menu/menus";
+import type { ListEntry } from "../../parts/menu/list";
 import type { Operation } from "../../commands/palette";
 import type { Picked } from "../../state/macroPick.svelte";
 

@@ -77,6 +77,11 @@
       stopTyping();
     });
   });
+  // A value typed for a sound's knob is not sent to the next track's sound.
+  $effect(() => {
+    void sound?.track;
+    untrack(stopTyping);
+  });
 
   const name = $derived(builtin ? t(`effect.${builtin.effect}`) : (pluginView?.name ?? ""));
   const where = $derived.by(() => {
@@ -151,16 +156,22 @@
       </label>
     {/if}
     {#if builtin}
-      <BuiltinList sel={builtin} />
+      {#key selKey}
+        <BuiltinList sel={builtin} />
+      {/key}
     {:else if plugin && plugin.table !== null}
       {#key selKey}
         <PluginList sel={plugin} plugin={name} usable={pluginView?.state !== "stopped"} />
       {/key}
     {/if}
   {:else if app.params.clips}
-    <ClipsPanel sel={app.params.clips} />
+    {#key app.params.clips.clips.join(" ")}
+      <ClipsPanel sel={app.params.clips} />
+    {/key}
   {:else if clip}
-    <ClipPanel sel={clip} />
+    {#key clip.clip}
+      <ClipPanel sel={clip} />
+    {/key}
   {:else if sound}
     <div class="who">
       <div class="line">
@@ -181,13 +192,15 @@
         >{t("params.whereInstrument", { strip: stripName(app.song, { kind: "track", id: sound.track }, app.library) })}</span
       >
     </div>
-    {#if sound.knobs}
-      <SoundKnobList sel={sound} knobs={sound.knobs} />
-    {:else if sampler}
-      <SamplerPanel track={sound.track} view={sampler} />
-    {:else if outside}
-      <OutsidePanel track={sound.track} view={outside} />
-    {/if}
+    {#key sound.track}
+      {#if sound.knobs}
+        <SoundKnobList sel={sound} knobs={sound.knobs} />
+      {:else if sampler}
+        <SamplerPanel track={sound.track} view={sampler} />
+      {:else if outside}
+        <OutsidePanel track={sound.track} view={outside} />
+      {/if}
+    {/key}
     <div class="nothing" data-test={sound.knobs || sampler || outside ? "params-sound-replace" : "params-no-sound-params"}>
       {#if !sound.knobs && !sampler && !outside}
         <span>{t("params.noSoundParams")}</span>

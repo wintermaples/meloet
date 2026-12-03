@@ -22,6 +22,7 @@
   import { fractionOf, keyStep, typedText, unitText, valueAt, valueText } from "../../model/params";
   import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import ValueField from "../../parts/ValueField.svelte";
+  import { taken, type Taken } from "../../parts/taken";
   import AutoMark from "./AutoMark.svelte";
   import { knobSpec, knobText, typedKnob, type KnobRef } from "./knobRows";
   import { insertKnob, openLearnMenu } from "../input";
@@ -49,11 +50,16 @@
 
   const spec = $derived(knob ? knobSpec(knob.knob) : EFFECT_PARAMS[kind!][param]!);
   const text = (v: number) => (knob ? knobText(v) : valueText(kind!, spec, v));
-  function command(v: number, commit: boolean): Command {
-    return knob
-      ? { type: "setSoundKnob", track: knob.track, instrument: knob.instrument, knob: knob.knob, value: v, commit }
-      : { type: "setParam", insert: insert!, effect: kind!, param, value: v, commit };
+  /** What the row acts on. */
+  type On = { knob: KnobRef } | { insert: InsertRef; effect: EffectKind; param: number };
+  const target = (): On => (knob ? { knob } : { insert: insert!, effect: kind!, param });
+  function command(on: On, v: number, commit: boolean): Command {
+    return "knob" in on
+      ? { type: "setSoundKnob", track: on.knob.track, instrument: on.knob.instrument, knob: on.knob.knob, value: v, commit }
+      : { type: "setParam", ...on, value: v, commit };
   }
+  /** What the drag in progress acts on, taken when it was pressed. */
+  let press: Taken<On> | null = null;
 
   let bar = $state<HTMLElement>();
   let dragging = $state(false);
@@ -82,19 +88,19 @@
     });
   });
 
-  function set(v: number, commit: boolean): Promise<number | null> {
-    const c = command(v, commit);
+  function set(on: On, v: number, commit: boolean): Promise<number | null> {
+    const c = command(on, v, commit);
     if (commit) forgetHand(c);
     else noteHand(c);
     return send(c);
   }
 
   /** Sends one step and shows `v` until Rust's answer has come. */
-  function commitStep(v: number): void {
+  function commitStep(on: On, v: number): void {
     held = v;
     const mine = { rev: null as number | null };
     answer = mine;
-    void set(v, true).then((rev) => {
+    void set(on, v, true).then((rev) => {
       if (answer === mine) answer = { rev: rev ?? -Infinity };
     });
   }
@@ -109,10 +115,10 @@
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      if (!dragging || held === null || held === lastSent) return;
+      if (!dragging || !press || held === null || held === lastSent) return;
       lastSent = held;
       previewed = true;
-      set(held, false);
+      set(press.at, held, false);
     });
   }
 
@@ -126,6 +132,7 @@
     if (ev.button !== 0 || !bar || disabled) return;
     ev.preventDefault();
     letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
+    press = taken(target);
     from = shown;
     answer = null;
     previewed = false;
@@ -142,7 +149,13 @@
   }
 
   function onup(ev: PointerEvent): void {
-    if (!dragging) return;
+    if (!dragging || !press) return;
+    if (!press.still()) {
+      cancel();
+      return;
+    }
+    const on = press.at;
+    press = null;
     stopFrame();
     letGo?.();
     letGo = null;
@@ -152,7 +165,7 @@
       held = null;
       return;
     }
-    commitStep(v);
+    commitStep(on, v);
   }
 
   function cancel(): boolean {
@@ -162,7 +175,8 @@
     letGo = null;
     dragging = false;
     held = null;
-    forgetHand(command(0, false));
+    if (press) forgetHand(command(press.at, 0, false));
+    press = null;
     send({ type: "cancelMixPreview" });
     return true;
   }
@@ -177,7 +191,7 @@
 
   function change(v: number): void {
     if (v === shown) return;
-    commitStep(v);
+    commitStep(target(), v);
   }
 
   // Spec 4 "In the parameters: move the value / move it finely" (← →, Shift ← →). Each press is one step.
@@ -201,7 +215,7 @@
       return;
     }
     const v = typedKnob(typed);
-    if (v !== null) set(v, true);
+    if (v !== null) set(target(), v, true);
   }
 
   const fraction = $derived(fractionOf(spec, shown));

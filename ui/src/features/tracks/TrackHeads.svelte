@@ -21,7 +21,7 @@
   import { dbNumber } from "../../model/format";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
   import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "../../parts/keysIn";
   import { freezeButton } from "./freeze";
@@ -121,7 +121,7 @@
 
   // ---- Press and reorder ----
 
-  let press: { id: number; y0: number; pointer: number; el: HTMLElement; shift: boolean } | null = null;
+  let press: { id: number; y0: number; pointer: number; shift: boolean; letGo: () => void } | null = null;
   let drag = $state<{ id: number; dy: number } | null>(null);
   /**
    * A head is being dragged: the arrange does not scroll the rows under it with the wheel.
@@ -201,9 +201,8 @@
 
   function headDown(e: PointerEvent, track: TrackView): void {
     if (e.button !== 0 || (e.target as Element | null)?.closest("button, input")) return;
-    const el = e.currentTarget as HTMLElement;
-    press = { id: track.id, y0: e.clientY, pointer: e.pointerId, el, shift: e.shiftKey };
-    el.setPointerCapture?.(e.pointerId);
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: headMove, end: (how, ev) => (how === "up" && ev ? headUp(ev) : endPress()) });
+    press = { id: track.id, y0: e.clientY, pointer: e.pointerId, shift: e.shiftKey, letGo };
   }
   function headMove(e: PointerEvent): void {
     if (!press || e.pointerId !== press.pointer) return;
@@ -231,18 +230,22 @@
     }
   }
   function endPress(): void {
-    if (press?.el.hasPointerCapture?.(press.pointer)) press.el.releasePointerCapture(press.pointer);
+    press?.letGo();
     press = null;
     drag = null;
     reordering = false;
   }
-  onMount(() =>
-    onDragCancel(() => {
+  onMount(() => {
+    const off = onDragCancel(() => {
       if (!drag) return false;
       endPress();
       return true;
-    }),
-  );
+    });
+    return () => {
+      off();
+      press?.letGo();
+    };
+  });
   // A head whose track has no row any more (gone, or folded away) is let go as with Esc.
   $effect(() => {
     const shown = rowTracks;
@@ -258,7 +261,7 @@
     const armed = track.kind.kind === "keys" ? armOn(track) || (select && !armsByHand(song)) : select;
     if (!trackEdit.chosen.includes(track.id)) trackEdit.chosen = [];
     const chosen = trackEdit.chosen.length > 0 ? song.tracks.filter((tr) => trackEdit.chosen.includes(tr.id)).map((tr) => tr.id) : [track.id];
-    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
+    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }, () => current.state!));
   }
 
   // ---- Folders ----
@@ -399,9 +402,6 @@
       data-test="track-head"
       data-row={at}
       onpointerdown={(e) => headDown(e, track)}
-      onpointermove={headMove}
-      onpointerup={headUp}
-      onpointercancel={endPress}
       oncontextmenu={(e) => headContext(e, track)}
     >
       <div class="track-color" style:background="var(--color-track-{((track.color - 1) % 5) + 1})"></div>

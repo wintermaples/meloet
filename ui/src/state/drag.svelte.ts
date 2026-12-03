@@ -95,18 +95,20 @@ export type HoldEnd = "up" | "gone";
  * was never seen), or when `el` has left the page (a part that is removed loses the capture, and its own listeners hear
  * nothing more). Listens on the window in the capture phase and never stops an event. Until it ends or is let go, a hold of
  * the main button makes pointerHeld() true. Returns a function that lets go without calling `end` (Esc, the part destroyed);
- * calling it after the end does nothing.
+ * calling it after the end does nothing. `capture: false` holds a press without taking the capture (a press that still
+ * ends as a click on what is under the pointer).
  */
 export function holdPointer(
   el: Element,
   e: PointerEvent,
   on: { move?(e: PointerEvent): void; end(how: HoldEnd, e: PointerEvent | null): void },
+  { capture = true }: { capture?: boolean } = {},
 ): () => void {
   const win = el.ownerDocument.defaultView;
   const id = e.pointerId;
   const token = {};
   if (primary(e)) holds.add(token);
-  el.setPointerCapture?.(id);
+  if (capture) el.setPointerCapture?.(id);
   let done = false;
   const letGo = () => {
     if (done) return;

@@ -10,6 +10,7 @@
   import { openLearnMenu, pluginKnob } from "../input";
   import { t } from "../../text";
   import { MixPreview } from "../../parts/mixDrag";
+  import { taken, type Taken } from "../../parts/taken";
   import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import { pluginValueText, stepCount, stepOf, valueOfStep } from "./pluginRows";
@@ -37,7 +38,7 @@
   const kind = $derived(row.kind);
 
   let bar = $state<HTMLElement>();
-  let drag = $state<{ from: number | null; now: number; pointer: number; preview: MixPreview<number> } | null>(null);
+  let drag = $state<{ from: number | null; now: number; pointer: number; on: Taken<Target>; preview: MixPreview<number> } | null>(null);
   /** A value sent and waiting for the answer. Cleared when the value comes. */
   let held = $state<number | null>(null);
   $effect(() => {
@@ -49,7 +50,10 @@
   const value = $derived(drag ? drag.now : (held ?? now.value));
   const text = $derived(pluginValueText({ value: now.value, text: now.text, kind }));
 
-  const make = (v: number, commit: boolean) => ({ type: "setPluginParam", slot, table, param: row.id, value: v, commit }) as const;
+  /** What a row acts on; a drag takes it when it is pressed. */
+  type Target = { slot: PluginSlotRef; table: number; param: number };
+  const target = (): Target => ({ slot, table, param: row.id });
+  const makeOn = (on: Target) => (v: number, commit: boolean) => ({ type: "setPluginParam", ...on, value: v, commit }) as const;
 
   function at(ev: PointerEvent): number {
     const r = bar!.getBoundingClientRect();
@@ -62,7 +66,8 @@
     ev.preventDefault();
     letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
     const v = at(ev);
-    drag = { from: now.value, now: v, pointer: ev.pointerId, preview: new MixPreview(make, send) };
+    const on = taken(target);
+    drag = { from: now.value, now: v, pointer: ev.pointerId, on, preview: new MixPreview(makeOn(on.at), send) };
     drag.preview.move(v);
     paramUi.moving = { name: plugin, param: row.name };
   }
@@ -81,6 +86,10 @@
   }
   function onup(ev: PointerEvent): void {
     if (!drag || ev.pointerId !== drag.pointer) return;
+    if (!drag.on.still()) {
+      cancel();
+      return;
+    }
     const v = at(ev);
     drag.preview.commit(v);
     held = v;
@@ -103,7 +112,7 @@
   function change(v: number): void {
     if (!usable || v === value) return;
     held = v;
-    send(make(v, true));
+    send(makeOn(target())(v, true));
   }
 
   // Spec 4 "In the parameters: move the value / move it finely" (← →, Shift ← →). Each press is one step.

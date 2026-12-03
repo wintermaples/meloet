@@ -140,6 +140,8 @@
     pointDrag = null;
     unread();
     if (!d?.moved || (d.toTick === d.tick && d.bpm === d.fromBpm)) return;
+    // The point was moved or changed meanwhile (undo, the AI link): its old tempo is not put back.
+    if (!points.some((p) => p.tick === d.tick && p.bpm === d.fromBpm)) return;
     const made = { drag: d, rev: null as number | null };
     pointPending = made;
     void send({ type: "moveTempoPoint", tick: d.tick, toTick: d.toTick, bpm: d.bpm }).then((rev) => {
@@ -174,7 +176,17 @@
     pickTimeline();
     if (!isSelected(target)) send({ type: "selectTimeline", target });
     const entries: MenuEntry[] = [
-      { kind: "row", label: "menu.tempoRamp", usable: !busy, checked: pt.ramp, run: () => send({ type: "setTempoRamp", tick: pt.tick, on: !pt.ramp }) },
+      {
+        kind: "row",
+        label: "menu.tempoRamp",
+        usable: !busy,
+        checked: pt.ramp,
+        // The point as it is when the row is pressed.
+        run: () => {
+          const now = points.find((p) => p.tick === pt.tick);
+          if (now) send({ type: "setTempoRamp", tick: now.tick, on: !now.ramp });
+        },
+      },
       { kind: "separator" },
       { kind: "row", label: "menu.delete", op: "menu.delete", key: t("key.delete"), usable: !busy && pt.tick !== 0, run: () => send({ type: "deleteTimeline", target }) },
     ];

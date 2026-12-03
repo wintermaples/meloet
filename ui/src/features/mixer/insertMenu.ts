@@ -7,6 +7,7 @@
 
 import type { AppState, Command, InsertRef, InsertView } from "../../bridge";
 import { INSERT_SLOTS } from "../../bridge/types";
+import { stripSlots } from "../../model/mix";
 import { t } from "../../text";
 import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
 import { keepFavoriteRow } from "../plugins";
@@ -14,6 +15,19 @@ import type { BoxAt } from "../../parts/place";
 import { openShelf } from "../shelf";
 import { compareRow } from "./compare";
 import { chainRows } from "../tracks";
+
+/**
+ * `send` for the rows of the menu of `insert` opened on `view`: the slot is a place, so a row sends only while the same effect
+ * (or none, for an empty slot) is still there when it is pressed (undo or the AI link may move effects while the menu is open).
+ */
+export function whileThere(insert: InsertRef, view: InsertView | null, now: () => AppState | null, send: (c: Command) => void): (c: Command) => void {
+  const id = view?.id ?? null;
+  return (c) => {
+    const state = now();
+    const slots = state ? stripSlots(state.song, insert.strip) : undefined;
+    if (slots && (slots[insert.slot]?.id ?? null) === id) send(c);
+  };
+}
 
 /** `state`: for the rows of chains, none without it. */
 export function insertMenu(
@@ -46,7 +60,7 @@ export function insertMenu(
     compareRow(insert, view, send),
     { kind: "separator" },
     ...(view?.effect.kind === "plugin"
-      ? [keepFavoriteRow({ kind: "insert", insert }, view.effect.name, view.effect.state !== "missing", at), { kind: "separator" } as const]
+      ? [keepFavoriteRow({ kind: "insert", insert }, view.effect, view.effect.state !== "missing", at), { kind: "separator" } as const]
       : []),
     ...(chains.length > 0 ? [...chains, { kind: "separator" } as const] : []),
     { kind: "row", label: "mixer.removeEffect", key: t("key.delete"), usable: filled, run: () => send({ type: "removeEffect", insert }) },

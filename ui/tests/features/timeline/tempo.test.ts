@@ -320,6 +320,43 @@ describe("the arrange row「テンポ ・ 拍子の変更」(mock F6-Tempo, F6-A
     expect(app.sent.at(-1)).toEqual({ type: "setTempoRamp", tick: 4 * BAR, on: false });
   });
 
+  /** The scene tempo with the point at `tick` changed (as undo or the AI link can do while it is held), or taken away. */
+  function pointChanged(tick: number, change: ((p: AppState["timeline"]["tempoPoints"][number]) => void) | null): AppState {
+    const s = structuredClone(scene("tempo"));
+    const i = s.timeline.tempoPoints.findIndex((p) => p.tick === tick);
+    if (change) change(s.timeline.tempoPoints[i]!);
+    else s.timeline.tempoPoints.splice(i, 1);
+    return s;
+  }
+
+  it("a point whose tempo changed while it was dragged is not put back to the old tempo: the release sends nothing", () => {
+    show(scene("tempo"));
+    const row = q('[data-test="tempo-row"]')!;
+    pointer(row, "pointerdown", 512, 12);
+    pointer(row, "pointermove", 512 + 17, 6);
+    app.setState(pointChanged(THREE_FOUR, (p) => (p.tempoBpm += 10)));
+    flushSync();
+    pointer(document.body, "pointerup", 512 + 17, 6);
+    expect(app.sent.filter((c) => c.type === "moveTempoPoint")).toEqual([]);
+  });
+
+  it("「次の点まで、だんだん」 turns the point as it is when the row is pressed; nothing once the point is gone", () => {
+    show(scene("tempo"));
+    const row = q('[data-test="tempo-row"]')!;
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 256, clientY: 32 }));
+    flushSync();
+    const ramp = contextMenu.open!.entries.find((e): e is MenuRow => e.kind === "row" && e.label === "menu.tempoRamp")!;
+    app.setState(pointChanged(4 * BAR, (p) => (p.ramp = false)));
+    flushSync();
+    ramp.run();
+    expect(app.sent.at(-1)).toEqual({ type: "setTempoRamp", tick: 4 * BAR, on: true });
+    const before = app.sent.length;
+    app.setState(pointChanged(4 * BAR, null));
+    flushSync();
+    ramp.run();
+    expect(app.sent).toHaveLength(before);
+  });
+
   it("moving a flag snaps to the bar start; a double press on empty space adds a flag", () => {
     show(scene("tempo"));
     const flag = qa('[data-test="meter-flag"]')[1]!;

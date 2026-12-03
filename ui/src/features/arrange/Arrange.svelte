@@ -53,7 +53,7 @@
   import { metrics } from "../../state/metrics.svelte";
   import { shownRows } from "../../shell/panes.svelte";
   import { arrangeView, DEFAULT_ARRANGE_BAR, prView, scrollToTick, visibleTicks, zoomArrangeBy } from "../../state/view.svelte";
-  import { dragReading, onDragCancel, pointerHeld } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel, pointerHeld } from "../../state/drag.svelte";
   import { shownTick, ticksPerBar, ticksPerBeat } from "../../time/position";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../../time/bars";
   import type { GridLine } from "../../gl/slot";
@@ -864,7 +864,7 @@
   );
 
   // When the piano roll scrolls sideways and the frame goes outside the overview, page the overview to show the frame (not while the frame is dragged).
-  let frameDrag: { x: number; tick: number } | null = null;
+  let frameDrag: { x: number; tick: number; letGo: () => void } | null = null;
   $effect(() => {
     const r = prRange;
     const width = viewWidth;
@@ -883,25 +883,27 @@
     const x = e.clientX - overviewSlot.getBoundingClientRect().left;
     if (x < Lanes.tickToX(view, prRange.start) || x > Lanes.tickToX(view, prRange.end)) return;
     e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    frameDrag = { x: e.clientX, tick: prView.scrollTick };
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: frameMove, end: (how) => (how === "up" ? frameUp() : frameCancel()) });
+    frameDrag = { x: e.clientX, tick: prView.scrollTick, letGo };
   }
   function frameMove(e: PointerEvent): void {
     if (!frameDrag) return;
     scrollToTick(frameDrag.tick + (e.clientX - frameDrag.x) / pxPerTick);
   }
   function frameUp(): void {
+    frameDrag?.letGo();
     frameDrag = null;
   }
-  // Esc: cancel the frame drag and go back to where it was before (spec 4).
-  onMount(() =>
-    onDragCancel(() => {
-      if (!frameDrag) return false;
-      scrollToTick(frameDrag.tick);
-      frameDrag = null;
-      return true;
-    }),
-  );
+  /** Esc (and the overview gone during the drag): cancel the frame drag and go back to where it was before (spec 4). */
+  function frameCancel(): boolean {
+    if (!frameDrag) return false;
+    frameDrag.letGo();
+    scrollToTick(frameDrag.tick);
+    frameDrag = null;
+    return true;
+  }
+  onMount(() => onDragCancel(frameCancel));
+  onDestroy(() => frameDrag?.letGo());
 
   // ---- Moving things: the playhead line, paging, the tip of the recording clip ----
 
@@ -1366,16 +1368,17 @@
     });
   });
 
-  let drag: { d: Ruler.RulerDrag; downX: number; left: number } | null = null;
+  let drag: { d: Ruler.RulerDrag; downX: number; left: number; letGo: () => void } | null = null;
   const still = () => metrics.px("space.1");
 
   function rulerDown(e: PointerEvent): void {
     // While recording or counting in, core takes neither a loop range nor a move of the play position.
     if (e.button !== 0 || busy) return;
-    const left = (e.currentTarget as HTMLElement).getBoundingClientRect().left;
+    const ruler = e.currentTarget as HTMLElement;
+    const left = ruler.getBoundingClientRect().left;
     const x = e.clientX - left;
-    drag = { d: Ruler.startRulerDrag(view, x, map, songLoop, metrics.px("space.2")), downX: x, left };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const letGo = holdPointer(ruler, e, { move: rulerMove, end: (how, ev) => (how === "up" && ev ? rulerUp(ev) : rulerCancel()) });
+    drag = { d: Ruler.startRulerDrag(view, x, map, songLoop, metrics.px("space.2")), downX: x, left, letGo };
   }
   function rulerMove(e: PointerEvent): void {
     if (!drag) return;
@@ -1384,6 +1387,7 @@
   }
   function rulerUp(e: PointerEvent): void {
     if (!drag) return;
+    drag.letGo();
     const step = e.shiftKey ? null : rulerLine;
     const command = Ruler.rulerCommand(drag.d, view, drag.downX, e.clientX - drag.left, map, still(), step);
     drag = null;
@@ -1404,12 +1408,14 @@
   }
   function rulerCancel(): boolean {
     if (!drag) return false;
+    drag.letGo();
     drag = null;
     preview = null;
     return true;
   }
   // Esc: cancel the loop range drag and go back to the old range (spec 4).
   onMount(() => onDragCancel(rulerCancel));
+  onDestroy(() => drag?.letGo());
 
   // Press a clip: choose it. Press and move: move (copy with Alt); on a left or right edge (part.clip.edge), the length. While recording and during count-in, only choose.
   const busy = $derived(transport.state === "recording" || transport.state === "countIn");
@@ -1463,6 +1469,15 @@
   );
   /** Pressed one of several selected clips. If released without moving, select only that one. */
   let clickedOnly: number | null = null;
+  /** Lets go of the pointer held by a box select or a clip drag. */
+  let lanesLetGo: (() => void) | null = null;
+  function holdLanes(lanes: HTMLElement, e: PointerEvent): void {
+    lanesLetGo = holdPointer(lanes, e, { move: lanesMove, end: (how, ev) => (how === "up" && ev ? lanesUp(ev) : cancelClipDrag()) });
+  }
+  function letGoLanes(): void {
+    lanesLetGo?.();
+    lanesLetGo = null;
+  }
 
   function lanesDown(e: PointerEvent): void {
     if (e.button !== 0) return;
@@ -1473,7 +1488,7 @@
     const lanes = e.currentTarget as HTMLElement;
     if (!hit) {
       boxSel = { x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, add: e.shiftKey };
-      lanes.setPointerCapture?.(e.pointerId);
+      holdLanes(lanes, e);
       return;
     }
     const id = hit.clip.id;
@@ -1497,7 +1512,11 @@
     clipPending = null;
     clipDrag = CD.startClipDrag(hit, p.x, p.y, { shift: e.shiftKey, alt: e.altKey }, CD.groupOf(rowTracks, ids));
     laneCursor = CD.clipDragCursor(clipDrag);
-    lanes.setPointerCapture?.(e.pointerId);
+    holdLanes(lanes, e);
+  }
+  /** A move over the clip area while nothing is held there (a held drag hears its moves through holdLanes). */
+  function lanesHover(e: PointerEvent): void {
+    if (!boxSel && !clipDrag) lanesMove(e);
   }
   function lanesMove(e: PointerEvent): void {
     const p = lanePoint(e);
@@ -1524,6 +1543,7 @@
     readingAt = dragReading.text ? { x: e.clientX - r.left, y: e.clientY - r.top } : null;
   }
   function lanesUp(e: PointerEvent): void {
+    letGoLanes();
     const b = boxSel;
     if (b) {
       boxSel = null;
@@ -1551,6 +1571,7 @@
     void send(command).then((rev) => (pendingRev = rev ?? -Infinity));
   }
   function cancelClipDrag(): boolean {
+    letGoLanes();
     if (boxSel) {
       boxSel = null;
       return true;
@@ -1837,9 +1858,6 @@
       bind:clientWidth={overviewWidth}
       bind:clientHeight={overviewHeight}
       onpointerdown={frameDown}
-      onpointermove={frameMove}
-      onpointerup={frameUp}
-      onpointercancel={frameUp}
     >
       <div class="fill" use:glSlot={{ kind: "rects", rects: overviewLines.rects, shiftX: view.scrollX - overviewLines.from }}></div>
       {#if prRange}<div class="fill" use:glSlot={{ kind: "rects", rects: rangeFrame }}></div>
@@ -1931,9 +1949,6 @@
         class="ruler bars"
         role="presentation"
         onpointerdown={rulerDown}
-        onpointermove={rulerMove}
-        onpointerup={rulerUp}
-        onpointercancel={rulerCancel}
       >
         <div class="bar-strip" style:transform="translateX({-view.scrollX}px)">
           {#each barNumbers as b (b.n)}
@@ -1979,10 +1994,8 @@
         style:cursor={laneCursor}
         onpointerdown={lanesDown}
         onpointerdowncapture={pressRow}
-        onpointermove={lanesMove}
-        onpointerup={lanesUp}
+        onpointermove={lanesHover}
         onpointerupcapture={() => (pressedRow = null)}
-        onpointercancel={cancelClipDrag}
         onpointercancelcapture={() => (pressedRow = null)}
         onpointerleave={() => (repeatHover = clipDrag ? repeatHover : null)}
         oncontextmenu={lanesContext}

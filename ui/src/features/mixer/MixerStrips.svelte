@@ -173,7 +173,7 @@
         context: (e: MouseEvent) => {
           e.preventDefault();
           const plugin = track.sound.kind === "plugin" ? track.sound : null;
-          const keep = plugin ? [keepFavoriteRow(slot, plugin.name, plugin.state !== "missing", { x: e.clientX, y: e.clientY })] : [];
+          const keep = plugin ? [keepFavoriteRow(slot, plugin, plugin.state !== "missing", { x: e.clientX, y: e.clientY })] : [];
           openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy, run: replace }, ...keep]);
         },
       };

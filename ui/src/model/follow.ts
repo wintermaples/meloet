@@ -1,6 +1,6 @@
 // Song tick → file frame for audio clips (the rules of `AudioClipView` in protocol 25, docs/architecture.md 22-19).
 // Same formula and same answers as `FileClock` in crates/meloet-model/src/audio/follow.rs (matches follow.table.json;
-// ui/tests/arrange.follow.test.ts). Knows neither the DOM nor Tauri.
+// ui/tests/model/follow.test.ts). Knows neither the DOM nor Tauri.
 //
 // Tick 0 of the take (`clip.start + clip.takeOffset`) is `firstFrame`. After that, two ways:
 //  - Not following (`sourceTempo` is null): the file plays at its own speed. Time is counted in seconds of the song map.

@@ -1,5 +1,5 @@
 //! The table the screen's copy of [`FileClock`] is checked against
-//! (`ui/src/model/follow.ts`, `ui/tests/arrange.follow.test.ts`): where in its
+//! (`ui/src/model/follow.ts`, `ui/tests/model/follow.test.ts`): where in its
 //! file a vocal clip is at a tick of the song, following the tempo and not.
 
 use std::path::PathBuf;

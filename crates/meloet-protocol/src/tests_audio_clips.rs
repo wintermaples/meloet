@@ -450,7 +450,7 @@ fn peaks_round_trip_and_reject_bad_input() {
     );
 }
 
-/// Writes `ui/tests/fixtures/peaks-v1.{bin,json}` for `ui/tests/bridge.peaks.test.ts`.
+/// Writes `ui/tests/fixtures/peaks-v1.{bin,json}` for `ui/tests/bridge/peaks.test.ts`.
 #[test]
 fn write_the_peaks_fixture_for_the_ui() {
     let dir = ui_dir().join("tests/fixtures");

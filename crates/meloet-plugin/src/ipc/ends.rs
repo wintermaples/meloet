@@ -115,14 +115,14 @@ pub struct EngineEnd {
 }
 
 impl EngineEnd {
-    /// Takes the slot over and empties it. Nothing of the host process may be using the slot:
-    /// call this before the plugin is loaded into it, and let the end go after it is unloaded.
+    /// Takes the slot over and empties it: call this before the plugin is loaded into it, and
+    /// let the end go after it is unloaded. A thread of the host may still be inside the block
+    /// of a plugin let go of late: the blocks are counted on from the last one asked, so that
+    /// block is still seen as under way, and nothing more is asked of that plugin.
     pub fn new(map: Arc<Mapping>, slot: u32) -> Result<EngineEnd, super::IpcError> {
         let base = map.slot_base(slot)?;
         let words = map.slot_words(base);
         for word in [
-            &words.request,
-            &words.done,
             &words.engine_waiting,
             &words.frames,
             &words.flags,
@@ -130,16 +130,15 @@ impl EngineEnd {
             &words.to_plugin_tail,
             &words.from_plugin_head,
             &words.from_plugin_tail,
-            &words.taken,
-            &words.taken_ms,
         ] {
             word.store(0, SeqCst);
         }
+        let seq = words.request.load(SeqCst);
         Ok(EngineEnd {
             map,
             slot,
             base,
-            seq: 0,
+            seq,
             frames: 0,
             flags: 0,
             pending: false,
@@ -439,20 +438,22 @@ impl PluginEnd {
     }
 
     /// As `new`, for a slot whose engine end was just made ([`EngineEnd::new`]) and has asked
-    /// nothing yet: the plugin's own words are put back as that left them, whatever a plugin
-    /// taken out of the slot late wrote there after it (its last block ended after the new
-    /// engine end was made).
+    /// nothing yet, and no thread of the host is inside the slot: the plugin's own words are
+    /// put where that end starts (its rings empty, every block asked so far answered),
+    /// whatever a plugin taken out of the slot late wrote there after it (its last block
+    /// ended after the new engine end was made).
     pub fn fresh(map: Arc<Mapping>, slot: u32) -> Result<PluginEnd, super::IpcError> {
         let words = map.slot_words(map.slot_base(slot)?);
         for word in [
-            &words.done,
             &words.to_plugin_tail,
             &words.from_plugin_head,
-            &words.taken,
             &words.taken_ms,
         ] {
             word.store(0, SeqCst);
         }
+        let asked = words.request.load(SeqCst);
+        words.done.store(asked, SeqCst);
+        words.taken.store(asked, SeqCst);
         PluginEnd::new(map, slot)
     }
 
@@ -831,6 +832,68 @@ mod tests {
         taken.store(taken.load(SeqCst).wrapping_sub(HANG_MS), SeqCst);
         assert!(!waiting.await_overdue(soon()));
         assert!(waiting.stopped() && other.stopped());
+    }
+
+    /// The place of a plugin let go of while a thread of the host is still inside its block
+    /// is given to the next plugin: that block is still seen as under way, and the plugin
+    /// let go of is not asked for another one.
+    #[test]
+    fn a_new_engine_end_leaves_a_block_still_under_way_seen() {
+        let map = Arc::new(Mapping::create(geometry()).unwrap());
+        let mut first = EngineEnd::new(map.clone(), 0).unwrap();
+        let mut late = PluginEnd::new(map.clone(), 0).unwrap();
+        let mut waiting = EngineEnd::new(map.clone(), 1).unwrap();
+        let soon = || monotonic_ns() + 3_000_000;
+        assert!(first.begin(8));
+        first.submit();
+        assert!(late.take_request().is_some());
+        // Every thread of the host is inside that block; the other slot's request waits.
+        assert!(waiting.begin(8));
+        waiting.submit();
+        assert!(!waiting.wait(soon()));
+        drop(first);
+        let mut next = EngineEnd::new(map.clone(), 0).unwrap();
+        for _ in 0..4 {
+            assert!(!waiting.await_overdue(soon()));
+            assert!(waiting.overdue() && !waiting.stopped());
+        }
+        // Its block ends; nothing more is asked of it.
+        late.finish();
+        assert_eq!(late.take_request(), None);
+        drop(late);
+        let mut plugin = PluginEnd::fresh(map.clone(), 0).unwrap();
+        assert_eq!(plugin.take_request(), None);
+        assert!(next.begin(4));
+        next.submit();
+        assert_eq!(plugin.take_request().map(|b| b.frames), Some(4));
+        plugin.finish();
+        assert!(next.wait(deadline()));
+        assert!(!waiting.stopped());
+    }
+
+    /// As above, with the block under way held for longer than any block may take: the
+    /// process is found stopped by time all the same.
+    #[test]
+    fn a_block_still_under_way_in_a_place_given_again_is_found_hanging() {
+        let map = Arc::new(Mapping::create(geometry()).unwrap());
+        let mut first = EngineEnd::new(map.clone(), 0).unwrap();
+        let mut late = PluginEnd::new(map.clone(), 0).unwrap();
+        let mut waiting = EngineEnd::new(map.clone(), 1).unwrap();
+        let soon = || monotonic_ns() + 3_000_000;
+        assert!(first.begin(8));
+        first.submit();
+        assert!(late.take_request().is_some());
+        assert!(waiting.begin(8));
+        waiting.submit();
+        assert!(!waiting.wait(soon()));
+        drop(first);
+        let _next = EngineEnd::new(map.clone(), 0).unwrap();
+        assert!(!waiting.await_overdue(soon()));
+        assert!(!waiting.stopped());
+        let taken = &map.slot_words(late.base).taken_ms;
+        taken.store(taken.load(SeqCst).wrapping_sub(HANG_MS), SeqCst);
+        assert!(!waiting.await_overdue(soon()));
+        assert!(waiting.stopped());
     }
 
     #[test]

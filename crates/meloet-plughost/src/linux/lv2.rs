@@ -6,9 +6,10 @@
 //! it can take a second and a hundred megabytes (LSP). Only the bundle asked for is read,
 //! never every bundle of the PC.
 //!
-//! The instance is shared by the two halves, and LV2 does not allow its state to be taken or
-//! put back while `run` runs. A [`Gate`] keeps the two apart: the audio thread never waits at
-//! it, a block that meets the main thread inside goes round the plugin.
+//! The instance is shared by the two halves. LV2 lets its state be taken while `run` runs
+//! ([`snapshot`]), not put back. For that a [`Gate`] keeps the two apart: the audio thread
+//! never waits at it. Asked to, it fades the plugin's sound out to that of a block passed
+//! round the plugin and then stays out ([`Shared::hold`]); the plugin is faded back in after.
 //!
 //! A plugin need not answer `patch:Get` (Surge XT 1.3.4 does not know the word), and then the
 //! value of a `patch` parameter is only what meloet last sent or the plugin last said by
@@ -26,6 +27,7 @@
 
 mod midnam;
 mod presets;
+mod snapshot;
 mod ui;
 
 use std::cell::{Cell, RefCell, UnsafeCell};
@@ -35,19 +37,24 @@ use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{
+    AtomicBool, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release,
+    Ordering::SeqCst,
+};
+use std::time::{Duration, Instant};
 
 use livi::event::{LV2AtomEventBuilder, LV2AtomSequence};
 use livi::lilv;
 use livi::{EmptyPortConnections, Features, FeaturesBuilder, PortIndex, PortType};
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{FromPlugin, MAX_LATENCY_FRAMES, ToPlugin, Transport};
 use meloet_plugin::wire::{KeyName, LoadedPlugin, ParamInfo, ParamNow, ParamShape, PresetInfo};
 use meloet_plugin::{EditorKind, Lv2Ports, PluginInfo, PluginKey, PluginKind, PluginRole};
 
 use crate::formats::outputs::{Outputs, Ports, SetShape, Side};
 use crate::formats::{
-    Activation, Candidate, Controller, GATE_WAIT, Gate, Loaded, Opened, ProcessBlock, Processor,
-    Read, Said, leading_number,
+    Activation, Candidate, Claim, Controller, GATE_WAIT, Gate, Loaded, Opened, ProcessBlock,
+    Processor, Read, Said, leading_number,
 };
 use crate::rtcheck;
 
@@ -1215,10 +1222,24 @@ struct Shared {
     handle: *mut c_void,
     extension_data: Option<ui::ExtensionData>,
     sample_rate: f64,
+    /// The instance as lilv has it, for a state taken beside `run`.
+    raw_instance: snapshot::RawInstance,
+    /// The number of the main thread's ask to have the plugin to itself ([`Shared::hold`]);
+    /// 0 for none.
+    wanted: AtomicU32,
+    /// The ask the audio thread has faded the plugin's sound out for. It stays out of the gate
+    /// until the ask ends.
+    stepped_aside: AtomicU32,
+    asks: AtomicU32,
+    /// When the audio thread last came for a block (`monotonic_ns`); 0 before the first.
+    came_ns: AtomicU64,
+    /// No block for this long: the audio thread is not running the plugin now.
+    idle_ns: u64,
 }
 
-// SAFETY: `instance` is reached only inside the gate, by one thread at a time; everything else
-// is read-only after `instantiate` or atomic.
+// SAFETY: `instance` is reached only inside the gate, by one thread at a time; `raw_instance`
+// only by lilv for `save()`, which LV2 lets run beside `run`; everything else is read-only
+// after `instantiate` or atomic.
 unsafe impl Send for Shared {}
 unsafe impl Sync for Shared {}
 
@@ -1255,6 +1276,106 @@ impl Shared {
             text: value.map(|value| param.text(value)),
         }
     }
+
+    /// On the main thread: the plugin to itself, as inside the gate, once the audio thread
+    /// has faded its sound out and stays out, or runs no blocks. `None` when that did not
+    /// happen within `GATE_WAIT` (a block stuck in the plugin): the sound goes on.
+    fn hold(&self) -> Option<Hold<'_>> {
+        let ask = self.asks.fetch_add(1, Relaxed).wrapping_add(1).max(1);
+        self.wanted.store(ask, SeqCst);
+        let until = Instant::now() + GATE_WAIT;
+        let ready = || {
+            let came = self.came_ns.load(SeqCst);
+            let idle = came == 0 || monotonic_ns().saturating_sub(came) > self.idle_ns;
+            idle || self.stepped_aside.load(SeqCst) == ask
+        };
+        loop {
+            if ready()
+                && let Some(claim) = self.gate.try_claim()
+            {
+                // Asked again with the gate taken: the end of the block that let it go last is
+                // seen now, and a long block is not taken for no block.
+                if ready() {
+                    return Some(Hold {
+                        wanted: &self.wanted,
+                        _claim: claim,
+                    });
+                }
+                drop(claim);
+            }
+            if Instant::now() > until {
+                self.wanted.store(0, SeqCst);
+                return None;
+            }
+            std::thread::sleep(Duration::from_micros(100));
+        }
+    }
+}
+
+/// [`Shared::hold`]: the audio thread comes back in, by a fade, when it is dropped.
+struct Hold<'a> {
+    wanted: &'a AtomicU32,
+    _claim: Claim<'a>,
+}
+
+impl Drop for Hold<'_> {
+    fn drop(&mut self) {
+        self.wanted.store(0, SeqCst);
+    }
+}
+
+/// How long the plugin's sound takes to go to that of a block passed round it, and back.
+const FADE_S: f64 = 0.010;
+
+/// The plugin's share of the sound, against that of a block passed round it; it moves by a
+/// step a frame.
+struct Fade {
+    share: f32,
+    step: f32,
+}
+
+impl Fade {
+    fn new(frames: usize) -> Fade {
+        Fade {
+            share: 1.0,
+            step: 1.0 / frames.max(1) as f32,
+        }
+    }
+
+    /// The plugin is not heard: a block may go round it with no step in the sound.
+    fn is_out(&self) -> bool {
+        self.share == 0.0
+    }
+
+    /// A block went round the plugin: the next one it is heard in starts from nothing.
+    fn cut(&mut self) {
+        self.share = 0.0;
+    }
+
+    /// `outputs` hold the plugin's sound, `inputs` that of a block passed round it: mixes
+    /// them, the plugin's share moving toward all (`up`) or nothing.
+    fn mix(&mut self, up: bool, outputs: &mut [&mut [f32]; 2], inputs: [&[f32]; 2]) {
+        if self.share == if up { 1.0 } else { 0.0 } {
+            return;
+        }
+        let mut share = self.share;
+        for (output, input) in outputs.iter_mut().zip(inputs) {
+            share = self.share;
+            for (out, &passed) in output.iter_mut().zip(input) {
+                share = if up {
+                    (share + self.step).min(1.0)
+                } else {
+                    (share - self.step).max(0.0)
+                };
+                *out = if share > 0.0 {
+                    passed + (*out - passed) * share
+                } else {
+                    passed
+                };
+            }
+        }
+        self.share = share;
+    }
 }
 
 fn instantiate(
@@ -1282,6 +1403,7 @@ fn instantiate(
     let handle = instance.raw().instance().handle().cast::<c_void>();
     let extension_data =
         (instance.raw().instance().descriptor()).and_then(|descriptor| descriptor.extension_data);
+    let raw_instance = snapshot::RawInstance::of(&instance);
     let known = (layout.params.iter())
         .map(|param| AtomicBool::new(matches!(param.target, Target::Port(_))))
         .collect();
@@ -1329,6 +1451,13 @@ fn instantiate(
         extension_data,
         sample_rate: activation.sample_rate,
         features: features.clone(),
+        raw_instance,
+        wanted: AtomicU32::new(0),
+        stepped_aside: AtomicU32::new(0),
+        asks: AtomicU32::new(0),
+        came_ns: AtomicU64::new(0),
+        // Two of the longest blocks, and a little more.
+        idle_ns: (2e9 * frames as f64 / activation.sample_rate) as u64 + 20_000_000,
     });
     let link = Box::new(Link {
         shared: shared.clone(),
@@ -1366,6 +1495,7 @@ fn instantiate(
         audio_inputs: counts.audio_inputs,
         cv_inputs: counts.cv_inputs,
         max_frames: frames,
+        fade: Fade::new((activation.sample_rate * FADE_S).round() as usize),
         silence: vec![0.0; frames].into_boxed_slice(),
         mono: vec![0.0; frames].into_boxed_slice(),
         out: vec![0.0; frames * counts.audio_outputs].into_boxed_slice(),
@@ -1489,6 +1619,7 @@ struct Lv2Processor {
     audio_inputs: usize,
     cv_inputs: usize,
     max_frames: usize,
+    fade: Fade,
     silence: Box<[f32]>,
     /// The input of a plugin with one main audio input.
     mono: Box<[f32]>,
@@ -1729,11 +1860,16 @@ impl Processor for Lv2Processor {
         let frames = block.outputs[0].len();
         let shared = Arc::clone(&self.shared);
         let shared = &*shared;
-        if frames > self.max_frames || !shared.gate.enter() {
-            // The main thread is taking or putting back the state: this block goes round the
-            // plugin.
+        shared.came_ns.store(monotonic_ns(), Relaxed);
+        let wanted = shared.wanted.load(Acquire);
+        if frames > self.max_frames || (wanted != 0 && self.fade.is_out()) || !shared.gate.enter() {
+            // The main thread is putting back the state: this block goes round the plugin.
             for (output, input) in block.outputs.iter_mut().zip(block.inputs) {
                 output.copy_from_slice(input);
+            }
+            self.fade.cut();
+            if wanted != 0 {
+                shared.stepped_aside.store(wanted, Release);
             }
             self.outputs.missed(frames);
             return false;
@@ -1762,7 +1898,7 @@ impl Processor for Lv2Processor {
         self.sets.clear();
         self.moving.clear();
         for (at, event) in block.events.iter().enumerate() {
-            let ToPlugin::Param { id, .. } = *event else {
+            let ToPlugin::Param { id, value, .. } = *event else {
                 continue;
             };
             let Some(&param) = shared.by_id.get(&id) else {
@@ -1774,10 +1910,16 @@ impl Processor for Lv2Processor {
                     None if self.sets.len() < self.sets.capacity() => self.sets.push((param, at)),
                     None => {}
                 },
-                Target::Port(_) => {
-                    if !self.moving.contains(&param) && self.moving.len() < self.moving.capacity() {
-                        self.moving.push(param);
-                    }
+                Target::Port(_) if self.moving.contains(&param) => {}
+                Target::Port(_) if self.moving.len() < self.moving.capacity() => {
+                    self.moving.push(param);
+                }
+                Target::Port(index) => {
+                    // No room for its line: the port takes each value at once, the last one
+                    // of the block staying.
+                    let plain = shared.params[param].plain(value);
+                    instance.set_control_input(index, plain as f32);
+                    shared.set_value(param, value);
                 }
             }
         }
@@ -1928,10 +2070,12 @@ impl Processor for Lv2Processor {
         if ran && !self.outputs.heard().is_empty() {
             let [left, right] = &mut block.outputs;
             self.outputs.mix(&self.out, self.max_frames, left, right);
+            self.fade.mix(wanted == 0, &mut block.outputs, block.inputs);
         } else {
             for (output, input) in block.outputs.iter_mut().zip(block.inputs) {
                 output.copy_from_slice(input);
             }
+            self.fade.cut();
             self.outputs.missed(frames);
         }
         if ran
@@ -1942,7 +2086,12 @@ impl Processor for Lv2Processor {
             let frames = (frames.round() as u32).min(MAX_LATENCY_FRAMES);
             shared.latency.store(frames, Relaxed);
         }
+        // A long block is not taken for one that never came.
+        shared.came_ns.store(monotonic_ns(), Relaxed);
         shared.gate.leave();
+        if wanted != 0 && self.fade.is_out() {
+            shared.stepped_aside.store(wanted, Release);
+        }
         true
     }
 
@@ -2164,6 +2313,33 @@ struct Lv2Controller {
 }
 
 impl Lv2Controller {
+    /// The plugin's state now, taken while the audio thread may run it: its control inputs at
+    /// the values meloet last set or the plugin last had.
+    fn take_state(&self) -> Result<snapshot::Taken, String> {
+        let shared = &self.shared;
+        let ports = (self.link.symbols.values().max()).map_or(0, |&last| last as usize + 1);
+        let mut values = vec![None; ports];
+        for (at, param) in shared.params.iter().enumerate() {
+            if let Target::Port(index) = param.target
+                && let Some(value) = values.get_mut(index.0)
+            {
+                *value = Some(param.plain(shared.value(at)) as f32);
+            }
+        }
+        // SAFETY: the instance lives in `shared`. The calls LV2 keeps from `save()` are made
+        // on this thread only.
+        unsafe {
+            snapshot::take(
+                &self.world.world,
+                &shared.features,
+                &self.plugin_uri,
+                shared.raw_instance,
+                &self.link.symbols,
+                &values,
+            )
+        }
+    }
+
     /// The names of a document read now, told with the next poll when they are new.
     fn rename(&mut self, document: Option<String>) {
         let names = document.map(|document| midnam::key_names(&document));
@@ -2250,41 +2426,24 @@ impl Controller for Lv2Controller {
         self.shared.params[at].read(text)
     }
 
+    /// The value reaches the plugin with the next block (`Handle::set_param`), and a state
+    /// taken before that has it.
     fn set_param(&mut self, id: u32, value: f64) {
-        let Some(&at) = self.shared.by_id.get(&id) else {
-            return;
-        };
-        self.shared.set_value(at, value);
-        // A control port is set here too, so that a state taken before the next block has it.
-        // A `patch` parameter can only be sent with a block.
-        if let Target::Port(index) = self.shared.params[at].target
-            && let Some(_claim) = self.shared.gate.claim(GATE_WAIT)
-        {
-            let plain = self.shared.params[at].plain(value);
-            // SAFETY: inside the gate nothing else touches the instance.
-            unsafe { &mut *self.shared.instance.get() }.set_control_input(index, plain as f32);
+        if let Some(&at) = self.shared.by_id.get(&id) {
+            self.shared.set_value(at, value);
         }
     }
 
     fn save_state(&mut self) -> Result<Vec<u8>, String> {
         let shared = &self.shared;
-        let (state, kept) = {
-            let _claim = (shared.gate.claim(GATE_WAIT)).ok_or("the plugin is busy")?;
-            // SAFETY: inside the gate nothing else touches the instance.
-            let instance = unsafe { &*shared.instance.get() };
-            let state = instance.state().map_err(|e| format!("state: {e:?}"))?;
-            // Only what is known: a value nobody knows is not made known by being saved.
-            let kept: Vec<(u32, f64)> = (shared.params.iter().enumerate())
-                .filter(|(at, param)| {
-                    matches!(param.target, Target::Patch { .. }) && shared.known[*at].load(Relaxed)
-                })
-                .map(|(at, param)| (param.id, shared.value(at)))
-                .collect();
-            (state, kept)
-        };
-        let text = state
-            .to_string(STATE_URI)
-            .map_err(|e| format!("state: {e:?}"))?;
+        let text = (self.take_state()?).text(&self.world.world, &shared.features, STATE_URI)?;
+        // Only what is known: a value nobody knows is not made known by being saved.
+        let kept: Vec<(u32, f64)> = (shared.params.iter().enumerate())
+            .filter(|(at, param)| {
+                matches!(param.target, Target::Patch { .. }) && shared.known[*at].load(Relaxed)
+            })
+            .map(|(at, param)| (param.id, shared.value(at)))
+            .collect();
         let mut bytes = Vec::with_capacity(8 + kept.len() * 12 + text.len());
         bytes.extend_from_slice(STATE_MAGIC);
         bytes.extend_from_slice(&(kept.len() as u32).to_le_bytes());
@@ -2313,8 +2472,15 @@ impl Controller for Lv2Controller {
             .map_err(|e| format!("state: {e:?}"))?;
         presets::applies(&state, &self.plugin_uri)
             .map_err(|_| "the state is not one of this plugin".to_string())?;
-        let _claim = (self.shared.gate.claim(GATE_WAIT)).ok_or("the plugin is busy")?;
-        // SAFETY: inside the gate nothing else touches the instance.
+        let workers = self.shared.features.worker_manager();
+        // What the plugin asked of its worker is done first, while it is still heard.
+        workers.run_workers();
+        let hold = self.shared.hold().ok_or("the plugin is busy")?;
+        // No block runs the plugin now, so nothing more is asked of its worker. What was asked
+        // since is done here; after that livi's worker thread has no `work` of this plugin to
+        // do while `restore` runs, which LV2 keeps from every other call.
+        workers.run_workers();
+        // SAFETY: held, as inside the gate: nothing else touches the instance.
         let instance = unsafe { &mut *self.shared.instance.get() };
         instance
             .restore_state(&state)
@@ -2349,7 +2515,7 @@ impl Controller for Lv2Controller {
         // The `patch` parameters are whatever the state made them: ask, for the plugins that
         // answer.
         self.shared.ask_all.store(true, Relaxed);
-        drop(_claim);
+        drop(hold);
         self.rename(document);
         Ok(())
     }
@@ -2369,13 +2535,11 @@ impl Controller for Lv2Controller {
 
     fn save_preset(&mut self, dir: &Path, file: &str, label: &str) -> Result<PresetInfo, String> {
         presets::place_ok(dir, file)?;
-        let state = {
-            let _claim = (self.shared.gate.claim(GATE_WAIT)).ok_or("the plugin is busy")?;
-            // SAFETY: inside the gate nothing else touches the instance.
-            let instance = unsafe { &*self.shared.instance.get() };
-            instance.state().map_err(|e| format!("state: {e:?}"))?
-        };
-        presets::save(&self.world, &self.plugin_uri, state, dir, file, label)
+        let state = self.take_state()?;
+        let (world, features) = (&self.world, &self.shared.features);
+        presets::save(world, &self.plugin_uri, dir, file, || {
+            state.save(&world.world, features, dir, file, label)
+        })
     }
 
     fn open_editor(&mut self, parent: u32) -> Result<Opened, String> {
@@ -2753,6 +2917,280 @@ mod piece_tests {
             let port = instance.control_input(processor.freewheel_ports[0]);
             assert_eq!(port, Some(if offline { 1.0 } else { 0.0 }), "{offline}");
         }
+    }
+}
+
+#[cfg(test)]
+mod fade_tests {
+    use super::*;
+
+    /// A plugin that gives 1.0 where a block passed round it gives 0.0: out and back in blocks
+    /// of all lengths, the sound moves by one step a frame at most, and nothing allocates.
+    #[test]
+    fn the_sound_moves_by_a_step_a_frame_between_the_plugin_and_a_passed_block() {
+        const FRAMES: usize = 480;
+        let mut fade = Fade::new(FRAMES);
+        let passed = [0.0f32; 256];
+        let mut heard = Vec::with_capacity(8 * FRAMES);
+        let before = rtcheck::count();
+        let mut length = 1;
+        for up in [false, true] {
+            let mut frames = 0;
+            while if up { fade.share < 1.0 } else { !fade.is_out() } {
+                length = length % 211 + 37;
+                let (mut left, mut right) = ([1.0f32; 256], [1.0f32; 256]);
+                {
+                    let _audio = rtcheck::enter();
+                    let mut outputs = [&mut left[..length], &mut right[..length]];
+                    fade.mix(up, &mut outputs, [&passed[..length], &passed[..length]]);
+                }
+                assert_eq!(left[..length], right[..length]);
+                heard.extend_from_slice(&left[..length]);
+                frames += length;
+                assert!(frames < 2 * FRAMES, "never got there");
+            }
+            assert!(frames >= FRAMES - 1, "{frames}");
+            if !up {
+                assert!(fade.is_out() && heard.last() == Some(&0.0));
+            }
+        }
+        assert_eq!(heard.last(), Some(&1.0));
+        let step = 1.0 / FRAMES as f32;
+        let jump = (heard.windows(2)).fold(1.0 - heard[0], |most, w| most.max((w[1] - w[0]).abs()));
+        assert!(jump <= step * 1.001, "{jump} against {step}");
+        assert_eq!(rtcheck::count(), before, "allocated on the audio thread");
+    }
+}
+
+/// What the main thread does to a plugin while its audio thread runs it. With `amp-swh`
+/// where it is installed (the tests print and pass where it is not): its gain, −70 to +70
+/// dB, is set to −20 dB, so the plugin gives 0.05 of an input of 0.5 and a block passed round
+/// it gives 0.5.
+#[cfg(test)]
+mod gate_tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::formats::{EventSink, ProcessBlock};
+
+    const AMP: &str = "http://plugin.org.uk/swh-plugins/amp";
+    const QUIET: f64 = 0.5 - 20.0 / 140.0;
+    const FRAMES: usize = 64;
+    /// Far shorter than `GATE_WAIT`.
+    const AT_ONCE: Duration = Duration::from_millis(500);
+
+    /// The two halves of `amp-swh` as `load` makes them; `None` when it is not installed.
+    fn amp() -> Option<(Lv2Processor, Lv2Controller)> {
+        let bundle = Path::new("/usr/lib/lv2/amp-swh.lv2");
+        if !bundle.exists() {
+            eprintln!("{bundle:?} is not installed; nothing tested");
+            return None;
+        }
+        let world = world(bundle).unwrap();
+        let plugin = world.world.plugin_by_uri(AMP).unwrap();
+        let activation = Activation {
+            sample_rate: 48_000.0,
+            max_frames: 256,
+            offline: false,
+            role: PluginRole::Effect,
+        };
+        let (shared, processor, link) = instantiate(&world, &plugin, activation).unwrap();
+        let controller = Lv2Controller {
+            ui: None,
+            link,
+            world,
+            shared,
+            told_latency: 0,
+            plugin_uri: AMP.into(),
+            window: None,
+            key_names: None,
+            renamed: false,
+        };
+        Some((processor, controller))
+    }
+
+    /// The gain, as `Handle::set_param` hands it to the next block.
+    fn gain(value: f64) -> ToPlugin {
+        ToPlugin::Param {
+            frame: 0,
+            id: 0,
+            value,
+        }
+    }
+
+    /// One block of 0.5: its left output.
+    fn block(processor: &mut Lv2Processor, events: &[ToPlugin]) -> [f32; FRAMES] {
+        let input = [0.5f32; FRAMES];
+        let (mut left, mut right) = ([0.0f32; FRAMES], [0.0f32; FRAMES]);
+        let mut sink = EventSink::with_capacity(16);
+        processor.process(&mut ProcessBlock {
+            inputs: [&input, &input],
+            outputs: [&mut left, &mut right],
+            events,
+            transport: &Transport::default(),
+            sink: &mut sink,
+        });
+        left
+    }
+
+    fn gain_now(controller: &mut Lv2Controller) -> f64 {
+        controller.param(0).and_then(|now| now.value).unwrap()
+    }
+
+    #[test]
+    fn a_parameter_is_set_without_waiting_for_the_audio_thread() {
+        let Some((mut processor, mut controller)) = amp() else {
+            return;
+        };
+        // As if the audio thread were inside the plugin for longer than anything waits.
+        assert!(controller.shared.gate.enter());
+        let began = Instant::now();
+        controller.set_param(0, QUIET);
+        assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
+        controller.shared.gate.leave();
+        assert_eq!(gain_now(&mut controller), QUIET);
+        let out = block(&mut processor, &[gain(QUIET)]);
+        assert!((out[0] - 0.05).abs() < 1e-3, "{}", out[0]);
+    }
+
+    /// More control inputs change in one block than it has room to follow the lines of (as
+    /// after many parameters set while no block came): each still reaches the plugin.
+    #[test]
+    fn a_parameter_with_no_room_for_its_line_still_reaches_the_plugin() {
+        let Some((mut processor, mut controller)) = amp() else {
+            return;
+        };
+        processor.moving = Vec::new();
+        controller.set_param(0, QUIET);
+        let out = block(&mut processor, &[gain(0.5), gain(QUIET)]);
+        assert!((out[0] - 0.05).abs() < 1e-3, "{}", out[0]);
+        assert_eq!(gain_now(&mut controller), QUIET);
+    }
+
+    #[test]
+    fn the_state_is_taken_while_the_audio_thread_is_inside_the_plugin() {
+        let Some((mut processor, mut controller)) = amp() else {
+            return;
+        };
+        controller.set_param(0, QUIET);
+        block(&mut processor, &[gain(QUIET)]);
+        assert!(controller.shared.gate.enter());
+        let began = Instant::now();
+        let state = controller.save_state();
+        assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
+        controller.shared.gate.leave();
+        let state = state.unwrap();
+        let (_, mut other) = amp().unwrap();
+        other.load_state(&state).unwrap();
+        assert!((gain_now(&mut other) - QUIET).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_preset_is_saved_while_the_audio_thread_is_inside_the_plugin() {
+        let Some((mut processor, mut controller)) = amp() else {
+            return;
+        };
+        controller.set_param(0, QUIET);
+        block(&mut processor, &[gain(QUIET)]);
+        let home = std::env::temp_dir().join(format!("meloet-lv2-gate-{}", std::process::id()));
+        let bundle = home.join("amp_Quiet.preset.lv2");
+        assert!(controller.shared.gate.enter());
+        let began = Instant::now();
+        let saved = controller.save_preset(&bundle, "Quiet.ttl", "Quiet");
+        assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
+        controller.shared.gate.leave();
+        let saved = saved.unwrap();
+        assert_eq!(saved.label, "Quiet");
+        let state = controller.preset_state(&saved.uri, &[]).unwrap();
+        let (_, mut other) = amp().unwrap();
+        other.load_state(&state).unwrap();
+        assert!((gain_now(&mut other) - QUIET).abs() < 1e-6);
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    /// The plugin's sound goes to that of a block passed round it before the state is put
+    /// back, and comes back after: never at once. Nothing of meloet allocates on the way.
+    #[test]
+    fn putting_a_state_back_fades_the_sound_out_and_in() {
+        let Some((mut processor, mut controller)) = amp() else {
+            return;
+        };
+        controller.set_param(0, QUIET);
+        block(&mut processor, &[gain(QUIET)]);
+        let state = controller.save_state().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let audio = std::thread::spawn({
+            let stop = stop.clone();
+            move || {
+                let input = [0.5f32; FRAMES];
+                let (mut left, mut right) = ([0.0f32; FRAMES], [0.0f32; FRAMES]);
+                let mut sink = EventSink::with_capacity(16);
+                let mut heard = Vec::with_capacity(FRAMES * 4096);
+                let allocated = rtcheck::count();
+                while !stop.load(SeqCst) && heard.len() + FRAMES <= heard.capacity() {
+                    {
+                        let _audio = rtcheck::enter();
+                        processor.process(&mut ProcessBlock {
+                            inputs: [&input, &input],
+                            outputs: [&mut left, &mut right],
+                            events: &[],
+                            transport: &Transport::default(),
+                            sink: &mut sink,
+                        });
+                    }
+                    heard.extend_from_slice(&left);
+                    // A block of 64 frames at 48 kHz.
+                    std::thread::sleep(Duration::from_micros(1_300));
+                }
+                (heard, rtcheck::count() - allocated)
+            }
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        controller.load_state(&state).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        stop.store(true, SeqCst);
+        let (heard, allocated) = audio.join().unwrap();
+        let jump = (heard.windows(2)).fold(0.0f32, |most, w| most.max((w[1] - w[0]).abs()));
+        assert!(jump < 0.01, "a jump of {jump}");
+        assert!(heard.contains(&0.5), "the plugin was never left out");
+        assert!((heard[heard.len() - 1] - 0.05).abs() < 1e-3);
+        assert_eq!(allocated, 0);
+    }
+
+    #[test]
+    fn a_state_is_put_back_at_once_when_no_block_comes() {
+        let Some((mut processor, mut controller)) = amp() else {
+            return;
+        };
+        let state = controller.save_state().unwrap();
+        let began = Instant::now();
+        controller.load_state(&state).unwrap();
+        assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
+        // Blocks came, and then no more.
+        block(&mut processor, &[]);
+        std::thread::sleep(Duration::from_millis(100));
+        let began = Instant::now();
+        controller.load_state(&state).unwrap();
+        assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
+    }
+
+    /// The audio thread stays inside the plugin: the state is not put back, and the plugin
+    /// is heard again at once from the next block.
+    #[test]
+    fn a_state_is_not_put_back_while_the_audio_thread_stays_in_the_plugin() {
+        let Some((mut processor, mut controller)) = amp() else {
+            return;
+        };
+        controller.set_param(0, QUIET);
+        block(&mut processor, &[gain(QUIET)]);
+        let state = controller.save_state().unwrap();
+        assert!(controller.shared.gate.enter());
+        let began = Instant::now();
+        assert!(controller.load_state(&state).is_err());
+        assert!(began.elapsed() >= GATE_WAIT);
+        controller.shared.gate.leave();
+        let out = block(&mut processor, &[]);
+        assert!((out[FRAMES - 1] - 0.05).abs() < 1e-3, "{}", out[FRAMES - 1]);
     }
 }
 

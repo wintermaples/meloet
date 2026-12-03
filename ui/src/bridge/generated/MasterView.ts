@@ -7,7 +7,7 @@ import type { LaneView } from "./LaneView";
  */
 export type MasterView = { gainDb: number | null, 
 /**
- * −100 to 100, as a track's (the scene mixer).
+ * −100 to 100, as a track's.
  */
 pan: number, slots: [InsertView | null, InsertView | null, InsertView | null, InsertView | null], 
 /**

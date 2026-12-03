@@ -1297,7 +1297,7 @@ impl Play {
         })
     }
 
-    /// Said once as the mixer opens (mock F6-MixerAuto, spec 7 A-19 #4): the tracks
+    /// Said once as the mixer opens (spec 7 A-19 #4): the tracks
     /// whose fader a lane moves, and whether the master's is.
     pub fn automation_moving(&self) -> Option<StatusMessage> {
         let tracks: Vec<_> = (self.doc().tracks.iter())

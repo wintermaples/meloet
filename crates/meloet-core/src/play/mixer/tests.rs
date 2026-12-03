@@ -260,7 +260,7 @@ fn an_insert_is_selected_and_the_panel_opens_in_front() {
     assert!(params_in_front(m));
     assert_eq!(undo_count(m), 0, "selecting is no step");
 
-    // A row, and the status line for it; the loop goes in front (mock F4-Mixer).
+    // A row, and the status line for it; the loop goes in front.
     cmd(
         m,
         Command::Effects(EffectsCommand::SelectParam { param: Some(0) }),

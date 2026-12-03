@@ -48,7 +48,7 @@ pub enum MixerCommand {
         commit: bool,
     },
     /// The pan knob: -100 (all left) to 100 (all right), 0 the middle ("L 20" is -20). The
-    /// master has one too (mock F4-Mixer).
+    /// master has one too.
     SetPan {
         strip: StripRef,
         pan: i32,

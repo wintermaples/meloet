@@ -459,7 +459,7 @@ pub struct InsertRef {
     pub slot: u8,
 }
 
-/// The insert slots of every strip (mock F4-Mixer).
+/// The insert slots of every strip.
 pub const INSERT_SLOTS: usize = 4;
 
 /// Where a plugin sits: as the instrument of a track (`track` is `TrackView::id`) or in an
@@ -992,7 +992,7 @@ pub struct ReturnView {
 #[serde(rename_all = "camelCase")]
 pub struct MasterView {
     pub gain_db: Option<f32>,
-    /// −100 to 100, as a track's (mock F4-Mixer).
+    /// −100 to 100, as a track's.
     pub pan: i8,
     pub slots: SlotsView,
     /// The master's lanes, of its volume only (`LaneHome::Master`). While there
@@ -2089,7 +2089,7 @@ pub enum StatusMessage {
     NotesNotResized,
     /// A row of the parameters panel is chosen (`SelectedInsert::row`), in place of the
     /// summary and also while playing: "ループ 5–9 ・ A リバーブの「響きの長さ」をえらんでいます"
-    /// (mock F4-Mixer). The screen names the strip, the effect and the parameter.
+    /// The screen names the strip, the effect and the parameter.
     ParamSelected {
         loop_bars: Option<BarSpan>,
         insert: InsertRef,
@@ -2177,8 +2177,8 @@ pub enum StatusMessage {
     PluginWindowFailed {
         name: String,
     },
-    /// The mixer was opened while insert slots are passed by (user, mock
-    /// F5-MixerBypass): "4 パッド の MVerb をとばしています ・ 3 ドラム の Brick EQ は止まって
+    /// The mixer was opened while insert slots are passed by (user):
+    /// "4 パッド の MVerb をとばしています ・ 3 ドラム の Brick EQ は止まって
     /// います（音は、その枠をとばして流しています）". Said once as the mixer opens, and only when
     /// one of the two lists is not empty. The slots in the mixer's order (tracks, returns,
     /// master; top first), the bypassed ones first.
@@ -2198,16 +2198,16 @@ pub enum StatusMessage {
         kept: String,
     },
     /// A plugin whose window meloet cannot open yet was selected (`PluginWindowKind::NotYet`):
-    /// "ループ 5–9 ・ Mossy Verb の窓はまだひらけません。パラメータは右で動かせます" (mock
-    /// F-ParamNoWindow). `name` is the plugin's alone.
+    /// "ループ 5–9 ・ Mossy Verb の窓はまだひらけません。パラメータは右で動かせます"
+    /// `name` is the plugin's alone.
     PluginWindowNotYet {
         loop_bars: Option<BarSpan>,
         name: String,
     },
     /// The left of the status line when nothing else is to be said: "ループ 5–9" when the loop
     /// is on, "選択なし" when nothing is selected, joined by " ・ ". `notes` while notes of the
-    /// piano roll are selected ("選択 3 ノート ・ D4 E4 F4 ・ クオンタイズ済み…", mock
-    /// A-PianoRoll); `nothing_selected` is false then.
+    /// piano roll are selected ("選択 3 ノート ・ D4 E4 F4 ・ クオンタイズ済み…");
+    /// `nothing_selected` is false then.
     Summary {
         loop_bars: Option<BarSpan>,
         nothing_selected: bool,
@@ -2447,7 +2447,7 @@ pub enum StatusMessage {
         target: LaneName,
     },
     /// The mixer was opened and the faders of these tracks are moved by lanes that do not
-    /// rest (mock F6-MixerAuto): "1 ピアノ と 4 パッド の音量は、オートメーションで動いて
+    /// rest: "1 ピアノ と 4 パッド の音量は、オートメーションで動いて
     /// います". Not said when `MixerPassesBy` is.
     AutomationMoving {
         tracks: Vec<TrackRef>,
@@ -3035,8 +3035,8 @@ pub enum StatusMessage {
 pub struct NoteSelection {
     pub count: u32,
     /// The keys of the first `NOTE_SELECTION_KEYS` selected notes, in the order of the take.
-    /// The mocks show at most 4 note names in the status line ("D4 E4 F4" in A-PianoRoll,
-    /// "C3 E3 G3 C4" in F-PRPlay and F-PRRec); none shows more selected notes than names.
+    /// The mocks show at most 4 note names in the status line ("D4 E4 F4",
+    /// "C3 E3 G3 C4"); none shows more selected notes than names.
     pub keys: Vec<u8>,
     /// The take is quantized (it has an origin take), so it can go back ("もとの位置へ戻せます").
     pub quantized: bool,

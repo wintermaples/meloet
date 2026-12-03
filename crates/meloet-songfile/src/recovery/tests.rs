@@ -481,6 +481,27 @@ fn the_start_reads_both_files() {
 }
 
 #[test]
+fn the_start_clears_the_temporary_file_an_older_meloet_left() {
+    let dir = temp_dir("recovery-old-new");
+    put(&dir, FILE_NAME, "new", 2);
+    fs::write(dir.join(".recovery.json.new"), b"{\"format\": \"meloet-rec").unwrap();
+    assert!(matches!(find(&dir), Some(Found::Read(_))));
+    assert_eq!(names(&dir), [FILE_NAME]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_link_under_the_old_temporary_name_is_left_alone() {
+    let dir = temp_dir("recovery-old-new-link");
+    fs::write(dir.join("elsewhere"), b"x").unwrap();
+    std::os::unix::fs::symlink(dir.join("elsewhere"), dir.join(".recovery.json.new")).unwrap();
+    assert_eq!(find(&dir), None);
+    assert_eq!(names(&dir), [".recovery.json.new", "elsewhere"]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
 fn the_kept_file_alone_becomes_the_recovery_file_when_brought() {
     let dir = temp_dir("recovery-bring");
     bring_kept(&dir).unwrap();

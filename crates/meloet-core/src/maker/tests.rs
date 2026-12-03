@@ -716,6 +716,36 @@ fn the_cache_loses_its_oldest_files_over_the_limit_and_never_what_the_song_uses(
 }
 
 #[test]
+fn the_cache_leaves_a_file_being_written_and_takes_a_gone_writers_first() {
+    let cache = temp_dir("trim-new-files");
+    let now = SystemTime::now();
+    let hours = |h: u64| Duration::from_secs(3_600 * h);
+    let writing = format!(".meloet-{}-1.aa.peaks.tmp", std::process::id());
+    let left = ".meloet-4000000000-1.bb.peaks.tmp";
+    put(
+        &cache.join(CACHE_PEAKS).join(&writing),
+        5_000,
+        hours(9),
+        now,
+    );
+    put(&cache.join(CACHE_PEAKS).join(left), 5_000, hours(1), now);
+    put(
+        &cache.join(CACHE_PEAKS).join("cc.peaks"),
+        100,
+        hours(5),
+        now,
+    );
+    let there = |name: &str| cache.join(CACHE_PEAKS).join(name).is_file();
+    let used = |_: &str, _: &str| false;
+    // Only the file that is whole counts, and it is under the limit.
+    trim_cache(&cache, 100, &used, now);
+    assert!(there(&writing) && !there(left) && there("cc.peaks"));
+    assert_eq!(trim_cache(&cache, 0, &used, now), 100);
+    assert!(there(&writing) && !there("cc.peaks"));
+    let _ = fs::remove_dir_all(cache);
+}
+
+#[test]
 fn the_maker_keeps_the_cache_under_its_limit() {
     let mut rig = Rig::new("limit");
     let uid = rig.file(1, &clicks(4).0);

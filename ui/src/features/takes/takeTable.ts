@@ -100,20 +100,18 @@ export function cellAt(view: TakeTableView, cursor: Cursor): { row: TakeRow; tak
   return row && take && row.cells[cursor.column]?.sung && !view.frozen ? { row, take: take.takeId } : null;
 }
 
-/** The pieces `clip` plays with `take` over `row`; `null` when it plays that already. */
-export function chosenPieces(clip: ClipView, row: TakeRow, take: number): CompPiece[] | null {
-  const plays = piecesOf(clip);
+/** The pieces `clip` plays (`plays`, else its own) with `take` over `row`; `null` when it plays that already. */
+export function chosenPieces(clip: ClipView, row: TakeRow, take: number, plays: readonly CompPiece[] = piecesOf(clip)): CompPiece[] | null {
   const pieces = chooseTake(plays, clip.end - clip.start, row.from, row.to, take);
   return samePieces(pieces, plays) ? null : pieces;
 }
 
 /**
- * 「おすすめで埋める」: the pieces `clip` plays with every row that has a best take filled with it; a row without one keeps
- * what it plays. `null` when the clip plays that already.
+ * 「おすすめで埋める」: the pieces `clip` plays (`plays`, else its own) with every row that has a best take filled with it; a
+ * row without one keeps what it plays. `null` when the clip plays that already.
  */
-export function filledPieces(clip: ClipView, view: TakeTableView): CompPiece[] | null {
-  const plays = piecesOf(clip);
-  let pieces = plays;
+export function filledPieces(clip: ClipView, view: TakeTableView, plays: readonly CompPiece[] = piecesOf(clip)): CompPiece[] | null {
+  let pieces = [...plays];
   for (const row of view.rows) {
     const best = row.cells.findIndex((c) => c.best);
     const take = view.takes[best];

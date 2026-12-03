@@ -6,13 +6,16 @@ import { fakeState } from "../../scenes";
 let state = $state.raw<AppState | null>(null);
 let telemetry = $state.raw<Telemetry | null>(null);
 let heardEntry = $state<number | null>(null);
+let rev = $state(0);
+/** What `send` resolves to: the rev after the command (null: it failed). */
+let reply: number | null = 0;
 
 export const current = {
   get state(): AppState | null {
     return state;
   },
   get rev(): number {
-    return 0;
+    return rev;
   },
   get failure(): string | null {
     return null;
@@ -33,7 +36,7 @@ const listeners = new Set<(e: Event) => void>();
 
 export function send(command: Command): Promise<number | null> {
   sent.push(command);
-  return Promise.resolve(0);
+  return Promise.resolve(reply);
 }
 
 /** What was sent without waiting (the keys of the PC keyboard). */
@@ -63,6 +66,16 @@ export function setState(next: AppState | null): void {
   state = next;
 }
 
+/** The rev of the state the screen has (`setState` leaves it as it is). */
+export function setRev(next: number): void {
+  rev = next;
+}
+
+/** What `send` resolves to from now on: the rev after the command, or null (it failed). */
+export function replyWith(next: number | null): void {
+  reply = next;
+}
+
 export function setTelemetry(next: Telemetry | null): void {
   telemetry = next;
 }
@@ -85,6 +98,8 @@ export function reset(): void {
   state = null;
   telemetry = null;
   heardEntry = null;
+  rev = 0;
+  reply = 0;
   sent.length = 0;
   posted.length = 0;
   listeners.clear();

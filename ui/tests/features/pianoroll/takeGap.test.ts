@@ -16,6 +16,7 @@ import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { Batch } from "../../../src/gl/batch";
 import { runFrameCallbacks, watchSlots, type GlSlot } from "../../../src/gl/slot";
 import { DEFAULT_ROW_PX, prView, pxPerTick, rowHeight } from "../../../src/state/view.svelte";
+import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
 import * as app from "../../support/fake-app.svelte";
 import { settle, SlowTakes } from "../../support/slow-takes";
 
@@ -296,20 +297,36 @@ describe("what the gap must not change early", () => {
     expect(inspector().keys).not.toBe("D4 E4 F4");
   });
 
-  it("「ペダルのにごり取り」: the box says what was found in the take that is drawn, and 「直す」 sends nothing", async () => {
+  it("「ペダルのにごり取り」: the box says what was found in the take that is drawn, and 「直す」 looks unusable and sends nothing", async () => {
     pedalFix.open = true;
     const { b } = await opened(undefined, false, "r14O2");
-    const box = () => q('[data-test="pedal-box"]')!.innerHTML;
-    const before = box();
-    expect(text(q('[data-test="pedal-found"]'))).toMatch(/\d/);
+    const found = () => [text(q('[data-test="pedal-found"]')), [...target.querySelectorAll('[data-test="pedal-row"]')].map((r) => r.innerHTML)];
+    const fix = () => q('[data-test="pedal-fix"]')!;
+    const before = found();
+    expect(before[0]).toMatch(/\d/);
+    expect(fix().getAttribute("aria-disabled")).toBe("false");
     // Rust has not looked for spots in the new take yet.
     patch({ ...b, pianoRoll: { ...b.pianoRoll, pedal: { ...b.pianoRoll.pedal!, spots: [] } } });
-    expect(box()).toBe(before);
-    q('[data-test="pedal-fix"]')!.click();
+    expect(found()).toEqual(before);
+    expect(fix().getAttribute("aria-disabled")).toBe("true");
+    fix().click();
     expect(app.sent.filter((c) => c.type === "fixPedal")).toEqual([]);
   });
 
-  it("「テイク N とくらべる」: the row of the takes says how many notes differ in the take that is drawn, and 「こちらをもらう」 sends nothing", async () => {
+  it("「ペダルのにごり取り」: once the new take's notes are drawn, 「直す」 is usable again and names that take", async () => {
+    pedalFix.open = true;
+    const { b } = await opened(undefined, false, "r14O2");
+    const fix = () => q('[data-test="pedal-fix"]')!;
+    patch(b);
+    expect(fix().getAttribute("aria-disabled")).toBe("true");
+    await book.takes.arriveAll();
+    flushSync();
+    expect(fix().getAttribute("aria-disabled")).toBe("false");
+    fix().click();
+    expect(app.sent.filter((c) => c.type === "fixPedal")).toEqual([expect.objectContaining({ type: "fixPedal", take: NEW })]);
+  });
+
+  it("「テイク N とくらべる」: the row of the takes says how many notes differ in the take that is drawn, and 「こちらをもらう」 looks unusable and sends nothing", async () => {
     const OTHER = 950;
     const { b } = await opened((s, take) => {
       const clip = s.song.tracks[0]!.clips.find((c) => c.id === s.arrange.pianoRollClip)!;
@@ -327,7 +344,7 @@ describe("what the gap must not change early", () => {
     c.pianoRoll.compare = { ...c.pianoRoll.compare!, onlyMine: [], onlyTheirs: [] };
     c.pianoRoll.selectedNotes = [];
     patch(c);
-    expect(row()).toEqual(before);
+    expect(row()).toEqual({ ...before, from: "true" });
     q('[data-test="pr-take-from"]')!.click();
     expect(app.sent).toEqual([]);
     await book.takes.arriveAll();
@@ -468,5 +485,87 @@ describe("intents in the gap carry one take's id and indexes, or are not sent", 
     const row = q<HTMLElement>('[data-test="note-list-rows"] [data-at="1"]')!;
     row.click();
     expect(app.sent).toEqual([{ type: "selectNotes", take: before.id, notes: [1], mode: "replace" }]);
+  });
+});
+
+describe("presses in the gap that need no index carry the take the state names", () => {
+  it("a note the ear-copy desk found is written into the new take", async () => {
+    // One note found on a row in view, where the shown take has no note.
+    const found = { start: 3 * TPQ, end: 4 * TPQ, cents: 7000 };
+    const { a, b } = await opened((s, take) => {
+      const clip = s.song.tracks[0]!.clips.find((c) => c.id === s.arrange.pianoRollClip)!;
+      const head = clip.start + clip.takeOffset;
+      const under = Array.from(take.keys).some((k, i) => k === 70 && head + take.starts[i]! < found.end && head + take.starts[i]! + take.lengths[i]! > found.start);
+      expect(under).toBe(false);
+      s.pianoRoll.ear = { ...fakeScene("r14E12")!.state.pianoRoll.ear!, notes: [found] };
+    });
+    b.pianoRoll.ear = a.pianoRoll.ear;
+    const g: G.RollGeom = { scrollTick: prView.scrollTick, ppt: pxPerTick(100), topKey: prView.topKey, rowH: rowHeight(100), width: W, height: H };
+    const where = { clientX: G.tickToX(g, found.start) + 3, clientY: G.keyToY(g, 70) + 3 };
+    const area = q(".notes .area")!;
+    patch(b);
+    pointer(area, "pointerdown", where);
+    pointer(area, "pointerup", where);
+    flushSync();
+    expect(app.sent.filter((c) => c.type === "addNote")).toEqual([{ type: "addNote", take: NEW, start: found.start, length: TPQ, key: 70, velocity: expect.any(Number) }]);
+  });
+
+  it("「真ん中をとる」 makes the middle take in place of the new take", async () => {
+    const three = (s: AppState) => (s.song.tracks[0]!.clips.find((c) => c.id === s.arrange.pianoRollClip)!.takes = 3);
+    const { b } = await opened(three);
+    three(b);
+    patch(b);
+    q('[data-test="pr-take-median"]')!.click();
+    flushSync();
+    [...document.querySelectorAll<HTMLButtonElement>('[data-test="pr-take-median-list"] button')].at(-1)!.click();
+    flushSync();
+    expect(app.sent).toEqual([{ type: "medianTake", take: NEW, numbers: [1, 2, 3] }]);
+  });
+});
+
+describe("the look of a note drag after release", () => {
+  /** Drags the first selected note two rows up and lets go; the answer names rev 1. */
+  async function moved(): Promise<Opened> {
+    const o = await opened();
+    const clip = o.a.song.tracks[0]!.clips.find((c) => c.id === o.a.arrange.pianoRollClip)!;
+    const note = o.a.pianoRoll.selectedNotes[0]!.start;
+    // The middle of the note, away from its edges (a press there would change its length).
+    const at = { ...noteAt(o.before, clip.start + clip.takeOffset, note), clientX: noteAt(o.before, clip.start + clip.takeOffset + o.before.lengths[note]! / 2, note).clientX };
+    const to = { clientX: at.clientX, clientY: at.clientY - 2 * rowHeight(100) };
+    const area = q(".notes .area")!;
+    app.replyWith(1);
+    pointer(area, "pointerdown", at);
+    pointer(area, "pointermove", to);
+    pointer(area, "pointerup", to);
+    flushSync();
+    expect(app.sent.filter((c) => c.type !== "audition")).toEqual([expect.objectContaining({ type: "moveNotes", take: o.before.id, keys: 2 })]);
+    return o;
+  }
+
+  it("the moved notes stay where they were let go until the new take's notes are drawn, also when the answer comes before its state", async () => {
+    const { b } = await moved();
+    const released = drawn();
+    // The answer comes first: its state (a patch of 8 KiB or more goes by a fetch of its own) is not here yet.
+    await settle();
+    flushSync();
+    expect(drawn()).toEqual(released);
+    // The state of that rev names the new take, whose notes are not here yet.
+    app.setRev(1);
+    patch(b);
+    expect(drawn()).toEqual(released);
+    await book.takes.arriveAll();
+    flushSync();
+    expect(drawn()).not.toEqual(released);
+  });
+
+  it("the state of the answer left the take as it was (core did nothing): the notes go back then", async () => {
+    const { a } = await moved();
+    const released = drawn();
+    await settle();
+    flushSync();
+    expect(drawn()).toEqual(released);
+    app.setRev(1);
+    patch(structuredClone(a));
+    expect(drawn()).not.toEqual(released);
   });
 });

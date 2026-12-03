@@ -72,6 +72,7 @@
   } from "./paint";
   import { rollMenu, type RollMenuActions } from "./rollMenu";
   import { shown } from "../../state/shown.svelte";
+  import { keptLook } from "../../parts/keptLook.svelte";
   import { originFor, shownFor } from "../../model/shownNotes";
   import { keysOf, sameKeys, soundingNotes } from "../../model/sounding";
   import { dragFixCents, VoiceDrag } from "./voice";
@@ -243,10 +244,16 @@
 
   let dragVersion = $state(0);
   let eraseHover = $state(-1);
-  /** The look kept after release and sending the intent, until the answer (a new take) comes. */
-  let pending = $state.raw<Drag | null>(null);
-  let pendingReplied = $state(false);
-  let lastSent: Promise<unknown> | null = null;
+  /**
+   * The look kept after release and sending the intent, until the state of the answer is here and the take it names is
+   * drawn. Drawn only over the take it was made on: its indexes point into that take.
+   */
+  const kept = keptLook<{ drag: Drag; take: number | null }>((k) => k.drag.kind !== "box" && pr.take !== (n?.take.id ?? null));
+  const pending = $derived.by(() => {
+    const k = kept.now;
+    return k && k.take === (n?.take.id ?? null) ? k.drag : null;
+  });
+  let lastSent: Promise<number | null> | null = null;
 
   // ---- Sound the screen plays: the keyboard column, pressing or moving notes, ↑ ↓, the draw tool ----
 
@@ -426,11 +433,6 @@
     return drag.drag ?? pending;
   });
 
-  $effect(() => {
-    if (!pending || !pendingReplied) return;
-    if (pr.take === (n?.take.id ?? null) || pending.kind === "box") pending = null;
-  });
-
   const platform = platformOf(navigator);
   const modsOf = (e: MouseEvent): Mods => ({ shift: e.shiftKey, alt: e.altKey, mod: platform === "mac" ? e.metaKey : e.ctrlKey });
 
@@ -525,7 +527,7 @@
       voiceChanged(e);
       return;
     }
-    pending = null;
+    kept.drop();
     const p = at(e);
     clearShadow();
     // A note that comes is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
@@ -544,7 +546,7 @@
     // A press on a note the ear-copy desk found, where no note of the shown take is, writes it (one step).
     if (where === "notes" && earNotes && !busy && prView.tool !== "erase" && !G.hitNote(n, g, p.x, p.y, 0)) {
       const found = earNoteAt(earNotes, g, p.x, p.y);
-      const command = found && earWriteCommand(found, n?.take.id ?? null, fixedOr100(app));
+      const command = found && earWriteCommand(found, pr.take, fixedOr100(app));
       if (found && command) {
         const sent = send(command);
         if (command.type === "addNote" && command.take === null) awaitMadeClip(command.start, sent);
@@ -625,11 +627,7 @@
     }
     lastSent = null;
     const command = drag.up();
-    if (command && lastSent) {
-      pending = was;
-      pendingReplied = false;
-      void (lastSent as Promise<unknown>).then(() => (pendingReplied = true));
-    }
+    if (command && lastSent) kept.keep({ drag: was, take: n?.take.id ?? null }, lastSent);
     changed(null);
   }
 

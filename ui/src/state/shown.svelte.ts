@@ -7,7 +7,8 @@
 // come a frame or more after the state that names it. Until they are here, what is drawn of the take before stays as it
 // was: the take (`take`), where it lies in the song (`takeClip`) and what Rust pointed at in it (`marks`). Everything
 // that draws the take reads these three, so all of it changes in the one frame the new notes arrive. What sends an
-// intent compares the state's own take id (`pianoRoll.take`) with `take.id` and reads the state's own selection.
+// intent with indexes into the take sends only while `live` and reads the state's own selection; one that needs no index
+// names the state's own take (`pianoRoll.take`).
 
 import { untrack } from "svelte";
 import { takeNotes, type ClipView, type PianoRollView, type TakeNotes, type TrackView } from "../bridge";
@@ -45,7 +46,7 @@ let last: { take: TakeNotes; serial: number; clip: ClipView; marks: TakeMarks; r
 
 // Read while drawing, so it is a $derived and not something the $effect below writes: the effect runs after the parts
 // have drawn the new state once, and that first drawing would be the empty one.
-const view = $derived.by((): { clip: ClipView | null; marks: TakeMarks | null } => {
+const view = $derived.by((): { clip: ClipView | null; marks: TakeMarks | null; live: boolean } => {
   const s = current.state;
   const now = take;
   const at = found?.clip ?? null;
@@ -56,15 +57,15 @@ const view = $derived.by((): { clip: ClipView | null; marks: TakeMarks | null } 
       // what is drawn (the state that says "stopped" still names the take before, so this is remembered with the take).
       const recorded = s.transport.recording?.clip === at.id || (last !== null && last.take === now && last.recorded);
       last = { take: now, serial: takeSerial, clip: at, marks: pr, recorded };
-      return { clip: at, marks: pr };
+      return { clip: at, marks: pr, live: true };
     }
     // Held only for the same clip of the same song, while the take the state names is on its way.
     if (following && last && !last.recorded && last.take === now && last.serial === takeSerial && last.clip.id === at.id && at.takeId === pr.take && current.connected && !late) {
-      return { clip: last.clip, marks: last.marks };
+      return { clip: last.clip, marks: last.marks, live: false };
     }
   }
   last = null;
-  return { clip: at, marks: null };
+  return { clip: at, marks: null, live: false };
 });
 
 export const shown = {
@@ -98,6 +99,13 @@ export const shown = {
    */
   get marks(): TakeMarks | null {
     return view.marks;
+  },
+  /**
+   * `marks` is the state's own (`pianoRoll` points into `take`): an intent made from `take` and `marks` may be sent. False
+   * while the next take is on its way, and while no take of the shown clip is drawn.
+   */
+  get live(): boolean {
+    return view.live;
   },
 };
 
@@ -141,7 +149,8 @@ export function followShownTake(): void {
     waitStarts();
     void takeNotes(id).then(async (got) => {
       if (ticket !== asked) return;
-      const from = got.origin !== 0 ? await takeNotes(got.origin) : null;
+      // An origin Rust no longer has: the take is drawn without the places before quantizing.
+      const from = got.origin !== 0 ? await takeNotes(got.origin).catch(() => null) : null;
       if (ticket !== asked) return;
       waitOver();
       takeSerial = serial;

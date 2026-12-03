@@ -95,8 +95,12 @@ fn another_uid_is_refused_before_any_word() {
     let socket = options.socket_path().unwrap();
     let core = Arc::new(Core::start(offline(&runtime)));
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
-    link.switch(true);
+    core.set_ai_switch(Box::new(move |on| link.switch(on)));
+    core.send(meloet_protocol::Command::Ai(
+        meloet_protocol::AiCommand::SetAiLink { on: true },
+    ));
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     let mut c = Client::connect(&socket);
     let init = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
         "protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"0"}}});
@@ -243,6 +247,12 @@ struct Recording {
     ports: Mutex<Vec<AiPort>>,
 }
 
+impl Recording {
+    fn told(&self, port: AiPort) -> bool {
+        self.ports.lock().unwrap().contains(&port)
+    }
+}
+
 impl Meloet for Recording {
     fn song(&self) -> Option<AiSong> {
         Some(AiSong {
@@ -308,6 +318,7 @@ fn while_recording_writes_are_errors_with_the_reason() {
     let link = AiLink::start(meloet.clone(), options).unwrap();
     link.switch(true);
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || meloet.told(AiPort::Waiting));
     let mut c = Client::start(&socket);
     let answer = c.call(
         "write_notes",
@@ -392,9 +403,10 @@ fn a_mute_the_lane_took_is_told_as_a_point_written() {
     let meloet = Arc::new(LaneTakesMute(Recording {
         ports: Mutex::new(Vec::new()),
     }));
-    let link = AiLink::start(meloet, options).unwrap();
+    let link = AiLink::start(meloet.clone(), options).unwrap();
     link.switch(true);
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || meloet.0.told(AiPort::Waiting));
     let mut c = Client::start(&socket);
     let answer = c.call("set_mute", json!({ "track": 1, "on": true }));
     assert_eq!(answer["isError"], false, "{answer}");
@@ -413,9 +425,10 @@ fn too_many_calls_are_turned_away() {
     let meloet = Arc::new(Recording {
         ports: Mutex::new(Vec::new()),
     });
-    let link = AiLink::start(meloet, options).unwrap();
+    let link = AiLink::start(meloet.clone(), options).unwrap();
     link.switch(true);
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || meloet.told(AiPort::Waiting));
     let mut c = Client::start(&socket);
     let refused = (0..60)
         .map(|_| c.call_once("list_sounds"))
@@ -980,8 +993,12 @@ fn without_a_private_folder_rendering_cannot_be_used() {
     let socket = options.socket_path().unwrap();
     let core = Arc::new(Core::start(offline(&runtime)));
     let link = AiLink::start(Arc::new(CoreLink(Arc::downgrade(&core))), options).unwrap();
-    link.switch(true);
+    core.set_ai_switch(Box::new(move |on| link.switch(on)));
+    core.send(meloet_protocol::Command::Ai(
+        meloet_protocol::AiCommand::SetAiLink { on: true },
+    ));
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     let mut c = Client::start(&socket);
     let text = refused(&mut c, "render_note", json!({ "track": 1, "key": 60 }));
     assert!(text.contains("cannot be used"), "{text}");
@@ -992,7 +1009,6 @@ fn without_a_private_folder_rendering_cannot_be_used() {
     );
     assert!(text.contains("cannot be used"), "{text}");
     drop(c);
-    drop(link);
 }
 
 #[test]

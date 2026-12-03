@@ -25,7 +25,7 @@ use meloet_ai::{AiLink, CoreLink};
 use meloet_core::plugins::PluginOptions;
 use meloet_core::{Core, CoreOptions};
 use meloet_plugin::surge::presets::{self, Roots};
-use meloet_protocol::{AiCommand, Command, SongCommand};
+use meloet_protocol::{AiCommand, AiPort, Command, SongCommand};
 use serde_json::{Value, json};
 
 fn waiting<T>(what: &str, most: Duration, mut look: impl FnMut() -> Option<T>) -> T {
@@ -125,6 +125,7 @@ fn live_core(name: &str) -> (Running, Client, String, String) {
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
     core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     let r = Running { core, socket };
     let mut c = Client::start(&r.socket);
     let vst3 = patiently("Surge XT (VST3)", || {

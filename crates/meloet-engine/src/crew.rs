@@ -113,27 +113,36 @@ const ASLEEP_TIME: u64 = (1 << 56) - 1;
 const ASLEEP_ONE: u64 = 1 << 56;
 
 impl Asleep {
-    /// The calling thread goes to sleep at `now_ns` ([`monotonic_ns`]).
-    pub fn begin(&self, now_ns: u64) {
-        self.change(|word| match word >> 56 {
+    /// The calling thread goes to sleep now, as `clock` ([`monotonic_ns`]) says; returns
+    /// that moment.
+    pub fn begin(&self, clock: impl Fn() -> u64) -> u64 {
+        self.change(clock, |word, now_ns| match word >> 56 {
             0 => ASLEEP_ONE | (now_ns.wrapping_sub(word) & ASLEEP_TIME),
             _ => word + ASLEEP_ONE,
-        });
+        })
     }
 
-    /// The calling thread, which called [`Asleep::begin`], is awake again at `now_ns`.
-    pub fn end(&self, now_ns: u64) {
-        self.change(|word| match word >> 56 {
+    /// The calling thread, which called [`Asleep::begin`], is awake again now, as `clock`
+    /// says; returns that moment.
+    pub fn end(&self, clock: impl Fn() -> u64) -> u64 {
+        self.change(clock, |word, now_ns| match word >> 56 {
             0 => word,
             1 => Asleep::slept(word, now_ns),
             _ => word - ASLEEP_ONE,
-        });
+        })
     }
 
-    fn change(&self, to: impl Fn(u64) -> u64) {
-        let mut seen = self.0.load(Relaxed);
-        while let Err(now) = (self.0).compare_exchange_weak(seen, to(seen), AcqRel, Relaxed) {
-            seen = now;
+    /// The clock is read after the word is seen, at every try: a moment read before, by a
+    /// thread held up before it got here, can lie before a sleep that was counted in the
+    /// meantime, and that time would be counted twice.
+    fn change(&self, clock: impl Fn() -> u64, to: impl Fn(u64, u64) -> u64) -> u64 {
+        let mut seen = self.0.load(Acquire);
+        loop {
+            let now_ns = clock();
+            match (self.0).compare_exchange_weak(seen, to(seen, now_ns), AcqRel, Acquire) {
+                Ok(_) => return now_ns,
+                Err(word) => seen = word,
+            }
         }
     }
 

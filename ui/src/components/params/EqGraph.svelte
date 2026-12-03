@@ -20,8 +20,8 @@
   import { t, type TextKey } from "../../text";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
   import { KEY_COMMIT_MS } from "../mixer/mixDrag";
-  import { metrics } from "../metrics.svelte";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import {
     EQ_AXIS,
     EQ_BAND_ROWS,

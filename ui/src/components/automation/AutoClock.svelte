@@ -4,7 +4,7 @@
   import { untrack } from "svelte";
   import { everyGlFrame } from "../../gl/slot";
   import { current } from "../../state/app.svelte";
-  import { anyLane, playTick, pointsVersion, refreshPositions, wroteVersion } from "./autoState.svelte";
+  import { anyLane, playTick, pointsVersion, refreshPositions, wroteVersion } from "../../state/autoState.svelte";
 
   const state = $derived(current.state);
   const moving = $derived(state !== null && state.transport.state !== "stopped" && anyLane(state));

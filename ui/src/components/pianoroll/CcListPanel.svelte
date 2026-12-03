@@ -10,7 +10,7 @@
   import { songBusy } from "../../keys/attach";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import {
     CC_FIELD_ORDER,
     ccGroups,
@@ -27,8 +27,8 @@
   import NoteFieldInput from "./NoteFieldInput.svelte";
   import { clampCommand, rejectCommand, type FieldRead } from "../../model/noteFields";
   import { inRanges } from "./notes";
-  import { shown } from "./shown.svelte";
-  import { ccList } from "./view.svelte";
+  import { shown } from "../../state/shown.svelte";
+  import { ccList } from "./band.svelte";
 
   const app = $derived(current.state!);
   /** Positions are counted following time signature changes (lengths in beats of the time signature at that place). */

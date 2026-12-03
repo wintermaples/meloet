@@ -8,7 +8,7 @@
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
   import Button from "../Button.svelte";
-  import { dragReading } from "../pianoroll/view.svelte";
+  import { dragReading } from "../../state/drag.svelte";
 
   interface Props {
     /** The tick right-clicked, and where the box goes (px of the page). */

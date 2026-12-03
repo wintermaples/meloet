@@ -9,14 +9,14 @@ import CcListPanel from "../src/components/pianoroll/CcListPanel.svelte";
 import { ccGroups, ccLines, ccRow, commitControl, controlFieldSpec, controlName, controlOf, neighborPoint } from "../src/components/pianoroll/ccFields";
 import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import { noteFieldSpec, readField, stepField } from "../src/model/noteFields";
-import { ccList, inspectorFolds } from "../src/components/pianoroll/view.svelte";
+import { ccList, inspectorFolds } from "../src/components/pianoroll/band.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const METER = { num: 4, den: 4 };
 

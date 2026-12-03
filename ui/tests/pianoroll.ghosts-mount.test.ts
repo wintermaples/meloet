@@ -1,4 +1,4 @@
-// 「ほかのトラックも見る ▾」 in the piano roll tool row: pressing turns it on (screen-only state, kept in view.svelte.ts),
+// 「ほかのトラックも見る ▾」 in the piano roll tool row: pressing turns it on (screen-only state, kept in pianoroll/band.svelte.ts),
 // the ▾ lists the key tracks that are not drums other than the one shown, all on at first; a row takes a track off or puts it back and the
 // list stays open. On a drum track both are 「使えない」. With no other track to show, the ▾ is 「使えない」.
 // The note area (Roll) fetches the shown takes of the clips in a window three widths wide and draws their notes in gray.6.
@@ -9,7 +9,8 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import Roll from "../src/components/pianoroll/Roll.svelte";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import { ghostView, prPanels, prView } from "../src/components/pianoroll/view.svelte";
+import { ghostView, prPanels } from "../src/components/pianoroll/band.svelte";
+import { prView } from "../src/state/view.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { watchSlots, type GlSlot } from "../src/gl/slot";
@@ -34,7 +35,7 @@ vi.mock("../src/bridge", async (importOriginal) => {
   };
 });
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 // jsdom does not measure sizes: the note area is 668 × 440.
 const proto = HTMLElement.prototype;

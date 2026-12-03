@@ -8,7 +8,7 @@ import { voicePitch, type Command, type Voice, type VoiceView } from "../../brid
 import { current, send } from "../../state/app.svelte";
 import { mapOf } from "../../time/bars";
 import type { Marker } from "../../time/warpMap";
-import { shown } from "./shown.svelte";
+import { shown } from "../../state/shown.svelte";
 import { layoutVoice, type DragFix, type PlacedBlob, type VoiceLayout, type VoiceMoving } from "./voice";
 
 // $state.raw: the pitch is a large typed array.

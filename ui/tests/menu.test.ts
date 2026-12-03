@@ -10,14 +10,15 @@ import { closeMenuBar, menuBar } from "../src/components/menu/menuBar.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
 import { textFieldRows } from "../src/components/menu/textField";
 import { shownOf } from "../src/model/notes";
-import { DEFAULT_ROW_PX, onDragCancel, prView } from "../src/components/pianoroll/view.svelte";
+import { DEFAULT_ROW_PX, prView } from "../src/state/view.svelte";
+import { onDragCancel } from "../src/state/drag.svelte";
 import { handleKeydown, handleKeyup, type KeyDeps } from "../src/keys/attach";
 import { keyAction, type KeyInput } from "../src/keys/keys";
 import { closeMenu, menuOpened, menuVisible } from "../src/lib/menu";
 import * as app from "./fake-app.svelte";
 import { take } from "./pianoroll-fixture";
-import { trackEdit } from "../src/components/tracks.svelte";
-import { pickClips, pickLane, pickTimeline } from "../src/components/timeline/pick";
+import { trackEdit } from "../src/state/trackEdit.svelte";
+import { pickClips, pickLane, pickTimeline } from "../src/state/pick";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

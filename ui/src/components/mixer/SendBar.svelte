@@ -5,11 +5,11 @@
 <script lang="ts">
   import type { SendBus } from "../../bridge";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { mixControl } from "./control.svelte";
   import ValueField from "../params/ValueField.svelte";
   import { stepDb } from "./control.svelte";
-  import { dbToFrac, fracToDb } from "./scale";
+  import { dbToFrac, fracToDb } from "../../geom/faderScale";
   import { parseDb, sendText } from "../../model/mix";
   import { learnRow } from "../knobs/learnMenu";
   import { tip } from "../../lib/tip.svelte";

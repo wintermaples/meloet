@@ -1,50 +1,12 @@
 // Macros made from the history (spec 3). Core keeps them (`LibraryView.macros`)
 // next to the settings and knows which steps can be part of one (`HistoryRow.noMacro`); the screen keeps only which rows are picked
-// while 「型にする」 is on, and the name being typed. Keeping and deleting are no steps; running one is one.
+// while 「型にする」 is on, and the name being typed (state/macroPick.svelte.ts). Keeping and deleting are no steps; running one is one.
 
-import { MACRO_NAME_MAX, MACRO_STEPS_MAX, type AppState, type Command, type HistoryRow, type MacroView } from "../../bridge";
+import { MACRO_NAME_MAX, type AppState, type Command, type HistoryRow, type MacroView } from "../../bridge";
 import { t, type TextKey } from "../../text";
 import type { ListEntry } from "../menu/menus";
 import type { Operation } from "../palette/operations";
-
-export interface Picked {
-  /** The row number (from 1). */
-  index: number;
-  step: HistoryRow["step"];
-}
-
-export const macroPick = $state({
-  /** 「型にする」 is on: pressing a row of the history band picks it. */
-  on: false,
-  picked: [] as Picked[],
-  name: "",
-});
-
-export function startMacroPick(): void {
-  macroPick.on = true;
-  macroPick.picked = [];
-  macroPick.name = "";
-}
-
-/** true if it was on. */
-export function endMacroPick(): boolean {
-  if (!macroPick.on) return false;
-  macroPick.on = false;
-  macroPick.picked = [];
-  macroPick.name = "";
-  return true;
-}
-
-/** Picks the row, or lets it go. A row that cannot be part of a macro is not picked, nor one more than a macro holds. */
-export function pickedWith(picked: readonly Picked[], row: HistoryRow): Picked[] {
-  if (picked.some((p) => p.index === row.index)) return picked.filter((p) => p.index !== row.index);
-  if (row.noMacro || picked.length >= MACRO_STEPS_MAX) return [...picked];
-  return [...picked, { index: row.index, step: row.step }].sort((a, b) => a.index - b.index);
-}
-
-export function toggleMacroRow(row: HistoryRow | null | undefined): void {
-  if (row) macroPick.picked = pickedWith(macroPick.picked, row);
-}
+import type { Picked } from "../../state/macroPick.svelte";
 
 /** As Rust's `macros::name_of`: the spaces at the ends taken off, at most MACRO_NAME_MAX characters; null when nothing is left. */
 export function macroName(draft: string): string | null {

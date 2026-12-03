@@ -7,9 +7,9 @@
   import type { MonitorEffects } from "../../bridge";
   import { send } from "../../state/app.svelte";
   import { t, type TextKey } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import ValueField from "../params/ValueField.svelte";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import { MONITOR_FX_KEYS, fxAt, fxFrac, fxStep, fxText, parseFx, withFx, type MonitorFxKey } from "./monitorFx";
 
   interface Props {

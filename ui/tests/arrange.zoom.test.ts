@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView } from "../src/bridge";
 import Arrange from "../src/components/Arrange.svelte";
-import { arrangeView, DEFAULT_ARRANGE_BAR, prView } from "../src/components/pianoroll/view.svelte";
+import { arrangeView, DEFAULT_ARRANGE_BAR, prView } from "../src/state/view.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
 import HScrollbar from "../src/lib/HScrollbar.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

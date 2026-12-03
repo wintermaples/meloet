@@ -9,7 +9,7 @@ import { EQ_SPECTRUM_BANDS } from "../src/bridge/generated/r14m5";
 import { decodeTelemetry } from "../src/bridge/telemetry";
 import { EFFECT_PARAMS } from "../src/bridge/types";
 import { stepNameText } from "../src/components/history/stepText";
-import { cancelDrag } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
 import {
   EQ_BAND_ROWS,
   bandAt,

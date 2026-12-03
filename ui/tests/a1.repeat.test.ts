@@ -14,7 +14,7 @@ import * as Lanes from "../src/geom/lanes";
 import { repeatCountOf, repeatTarget } from "../src/model/clipEdits";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { topMenus } from "../src/components/menu/menus";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
 import { handleKeydown, keyActionUsable, type KeyDeps } from "../src/keys/attach";
 import { keyAction, type KeyInput } from "../src/keys/keys";

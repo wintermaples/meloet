@@ -11,7 +11,7 @@ import { closeContextMenu, contextMenu, listEntries, type MenuEntry, type MenuRo
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
 import MuteSetBox from "../src/components/mixer/MuteSetBox.svelte";
 import { closeMuteSetBox, muteSetBox, muteSetBoxResult, muteSetEntries, muteSetName } from "../src/components/mixer/muteSets.svelte";
-import { dragReading } from "../src/components/pianoroll/view.svelte";
+import { dragReading } from "../src/state/drag.svelte";
 import type { KeyDeps } from "../src/keys/attach";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";

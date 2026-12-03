@@ -7,7 +7,7 @@
 //! Every curve is built from one map, `bias(x, m) = x / ((1/m − 2)(1 − x) + 1)`, which is at
 //! `m` in the middle. A piece of it, stretched to 0..=1 both ways, is the same map with
 //! another `m`: a point put on a bend leaves the line as it was. The screen has the same
-//! arithmetic (`ui/src/components/automation/curve.ts`), in f64, so both get the same bits.
+//! arithmetic (`ui/src/model/curve.ts`), in f64, so both get the same bits.
 
 /// How far from the middle the line's middle goes at the amount 1, as a share of the height.
 pub const BEND_MOST: f64 = 0.45;

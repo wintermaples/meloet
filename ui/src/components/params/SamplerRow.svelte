@@ -1,11 +1,11 @@
 <!-- A row of a sound of the song's audio, of the form of a parameter row (ParamRow): the name, a bar or a square
      switch, the value. While the bar is dragged only the screen moves (the old place is a gray.7 border); letting go sends
-     one step, and Esc puts it back (cancelDrag in pianoroll/view.svelte.ts). ← → move it by `step` (Shift: `fine`), each
+     one step, and Esc puts it back (cancelDrag in state/drag.svelte.ts). ← → move it by `step` (Shift: `fine`), each
      press one step. Nothing sounds while dragging: the sound is made anew from its piece once the step is in. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { metrics } from "../metrics.svelte";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import { current } from "../../state/app.svelte";
   import { samplerFraction, samplerValue, type SamplerScale } from "./samplerRows";
 

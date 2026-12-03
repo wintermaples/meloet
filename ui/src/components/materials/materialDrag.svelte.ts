@@ -4,7 +4,7 @@
 
 import type { Command } from "../../bridge";
 import { dropPlaceAt, overDropArea } from "../arrange/fileDrag.svelte";
-import { onDragCancel } from "../pianoroll/view.svelte";
+import { onDragCancel } from "../../state/drag.svelte";
 
 /** How far the pointer moves (CSS px) before a press on a row becomes a drag. */
 const DRAG_START_PX = 4;

@@ -9,7 +9,7 @@
   import type { TempoMap } from "../../time/tempoMap";
   import type { View } from "../../geom/lanes";
   import { openContextMenu } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import * as C from "./clash";
 
   interface Props {

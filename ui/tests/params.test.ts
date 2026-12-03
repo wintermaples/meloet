@@ -6,7 +6,7 @@ import { EFFECT_PARAMS } from "../src/bridge/types";
 import { fakeScene } from "../scenes/fake";
 import { allRows, fractionOf, keyStep, searchRows, stepRow, valueAt, valueText } from "../src/model/params";
 import { builtinOf } from "../src/model/params";
-import { cancelDrag } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
 import RightRail from "../src/components/RightRail.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";

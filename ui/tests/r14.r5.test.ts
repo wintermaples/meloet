@@ -13,7 +13,7 @@ import { hasLevel, levelDbAt, levelMarks, levelPointAt, levelRects, movedLine, o
 import LevelLine from "../src/components/arrange/LevelLine.svelte";
 import { levelAsk, levelUi } from "../src/components/arrange/levelUi.svelte";
 import ClipPanel from "../src/components/params/ClipPanel.svelte";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import type { GlRect } from "../src/gl/slot";
 import { enStepNames, enTexts } from "../src/text/en";
 import { stepNames, texts } from "../src/text/ja";

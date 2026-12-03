@@ -19,7 +19,7 @@ vi.mock("../src/bridge", async (original) => ({
   },
 }));
 
-const { followShownTake, shown } = await import("../src/components/pianoroll/shown.svelte");
+const { followShownTake, shown } = await import("../src/state/shown.svelte");
 
 function bytes(id: number, key: number): ArrayBuffer {
   return encodeTake({ id, length: 4 * TPQ, notes: [{ start: 0, length: TPQ, key, velocity: 80 }] });

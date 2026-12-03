@@ -7,7 +7,7 @@ import { closeKeyList, openKeyList } from "../src/components/keylist/keyList.sve
 import { topMenus } from "../src/components/menu/menus";
 import Palette from "../src/components/palette/Palette.svelte";
 import { fold, jumpOperations, paletteOperations, paletteRows, SHOWN_MAX } from "../src/components/palette/operations";
-import { closePalette, noteUsed, openPalette, palette, RECENT_MAX } from "../src/components/palette/palette.svelte";
+import { closePalette, noteUsed, openPalette, palette, RECENT_MAX } from "../src/state/palette.svelte";
 import { handleKeydown, type KeyDeps } from "../src/keys/attach";
 import { ACTION_ROWS } from "../src/keys/keyList";
 import { keyAction } from "../src/keys/keys";

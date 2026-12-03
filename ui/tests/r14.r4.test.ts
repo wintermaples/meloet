@@ -27,7 +27,7 @@ import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const BAR = 7680;
 const markersOf = (pairs: number[][]): Marker[] => pairs.map(([src, at]) => ({ src: src!, at: at! }));

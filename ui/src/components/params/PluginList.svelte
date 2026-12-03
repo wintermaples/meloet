@@ -11,8 +11,8 @@
   import { t } from "../../text";
   import Button from "../Button.svelte";
   import { openContextMenu } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
-  import { paramUi } from "./paramUi.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { paramUi } from "../../state/paramUi.svelte";
   import PluginParamRow from "./PluginParamRow.svelte";
   import { arrowToChosenRow } from "./rowKeys";
   import {

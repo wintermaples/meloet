@@ -2,11 +2,11 @@
      the value on the right (「75 %」). It jumps to the pressed place and moves sideways while held. While moving only the screen moves, and onchange is called once on release (only when the value changed).
      After release, it stays shown at the released place until Rust's value (value) changes (so it does not flicker).
      Reached with Tab; ← → move by 10, Shift ← → by 1 (spec 4 "In the parameters: move the value / move it finely"). onchange on each press.
-     Esc while dragging goes back to before moving (onDragCancel in view.svelte.ts). -->
+     Esc while dragging goes back to before moving (onDragCancel in state/drag.svelte.ts). -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { t } from "../../text";
-  import { onDragCancel } from "./view.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import ValueField from "../params/ValueField.svelte";
   import { readScaled } from "../../model/valueClamp";
 

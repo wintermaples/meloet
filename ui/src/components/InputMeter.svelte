@@ -24,7 +24,7 @@
   import { dbNumber, PeakHold, textParts } from "../model/format";
   import { CLIP_HOLD_MS } from "../gl/dims";
   import { noteName, pad3, signed4, SUSTAIN_ON } from "../model/meterFormat";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { charCount, meterFit, nameWidthPx, sentences, type MeterFit, type NameWidth } from "./meterFit";
   import NumberField from "./NumberField.svelte";
   import { packBand } from "../model/pack";

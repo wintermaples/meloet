@@ -3,7 +3,7 @@
      of 6×6 squares (「3 / 12」 from 6 steps); on/off = a 12×12 square mark.
      While dragging the bar, only the screen moves first; the sound follows SetParam { commit: false } (at most once a frame),
      and release sends commit: true as one step. The original position is a gray.7 border. Esc goes back and sends
-     CancelMixPreview (cancelDrag in pianoroll/view.svelte.ts). Choosing the row and pressing Enter, or pressing the value
+     CancelMixPreview (cancelDrag in state/drag.svelte.ts). Choosing the row and pressing Enter, or pressing the value
      twice, gives the typing box (spec 3 (86-6); ValueField). Enter sends TypeParam.
      The mark on the right writes automation (AutoMark). While a band moves it, the value is the one on the line (`auto`,
      given by the screen; architecture 21-8).
@@ -13,14 +13,14 @@
   import { onMount, untrack } from "svelte";
   import type { Command } from "../../bridge";
   import { EFFECT_PARAMS, type EffectKind, type InsertRef } from "../../bridge/types";
-  import { forgetHand, noteHand } from "../automation/handValue";
+  import { forgetHand, noteHand } from "../../state/handValue";
   import { term } from "../../lib/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { findTerm, t } from "../../text";
-  import { metrics } from "../metrics.svelte";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import { fractionOf, keyStep, typedText, unitText, valueAt, valueText } from "../../model/params";
-  import { paramUi, stopTyping } from "./paramUi.svelte";
+  import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import ValueField from "./ValueField.svelte";
   import AutoMark from "./AutoMark.svelte";
   import { knobSpec, knobText, typedKnob, type KnobRef } from "./knobRows";

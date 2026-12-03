@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { EFFECT_PARAMS, type EffectKind } from "../src/bridge/types";
 import { panAt, panPosition, paramAt, paramPosition } from "../src/model/lanes";
-import { dbToFrac, fracToDb } from "../src/components/mixer/scale";
+import { dbToFrac, fracToDb } from "../src/geom/faderScale";
 import { decimals, roundTo } from "../src/model/params";
 import table from "./fixtures/automation-positions.json";
 
@@ -19,7 +19,7 @@ const F32 = 1e-6;
 /** Rust Gain is in steps of 0.01 dB, the screen's fracToDb in steps of 0.1 dB. */
 const DB_ROUNDING = 0.05 + 1e-9;
 
-describe("fader and send position (dbToFrac and fracToDb in scale.ts)", () => {
+describe("fader and send position (dbToFrac and fracToDb in faderScale.ts)", () => {
   // The first half of the table is dB -> position, the second half position -> dB (split by order).
   const fromDb = t.fader.filter((_, i) => Object.keys(t.fader[i]!)[0] === "db");
   const fromPosition = t.fader.filter((_, i) => Object.keys(t.fader[i]!)[0] === "position");

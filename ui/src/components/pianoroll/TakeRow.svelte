@@ -10,7 +10,7 @@
   import ChoiceMenu from "../ChoiceMenu.svelte";
   import { indexesOf } from "../../model/notes";
   import { differCount, medianRows, medianTakeCommand, takeFromTakeCommand } from "./noteDiff";
-  import { shown } from "./shown.svelte";
+  import { shown } from "../../state/shown.svelte";
   import { pickedComing } from "./takeCompare.svelte";
 
   const app = $derived(current.state!);

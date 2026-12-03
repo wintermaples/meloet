@@ -27,13 +27,13 @@
   import { armCommand, armOn } from "../keysIn";
   import Strip from "./Strip.svelte";
   import FinishMeters from "./FinishMeters.svelte";
-  import { mixerLivePosition, shownMuted, shownPosition } from "../automation/autoState.svelte";
+  import { mixerLivePosition, shownMuted, shownPosition } from "../../state/autoState.svelte";
   import { hasLaneRef, laneMoves, laneOf, masterHome, masterOwner, panAt, type AutoLook, type LaneOwner, type StripAuto } from "../../model/lanes";
-  import { fracToDb } from "./scale";
+  import { fracToDb } from "../../geom/faderScale";
   import type { AutoTarget } from "../../bridge";
   import { returnEffectName, stripName } from "../../model/mix";
   import VScrollbar from "./VScrollbar.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { inView, MANY_TRACKS, runsKept, type Run } from "../../model/manyTracks";
 
   const app = $derived(current.state!);

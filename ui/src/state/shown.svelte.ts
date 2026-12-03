@@ -4,8 +4,8 @@
 // Usage: the piano roll band part calls `followShownTake()` once at the start (it is inside a part, so $effect can be used).
 
 import { untrack } from "svelte";
-import { takeNotes, type ClipView, type TakeNotes, type TrackView } from "../../bridge";
-import { current } from "../../state/app.svelte";
+import { takeNotes, type ClipView, type TakeNotes, type TrackView } from "../bridge";
+import { current } from "./app.svelte";
 
 // $state.raw: a take's content is large typed arrays, so it is not made a deep proxy.
 let clip = $state.raw<ClipView | null>(null);

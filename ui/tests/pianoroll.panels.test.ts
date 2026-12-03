@@ -7,7 +7,9 @@ import { decodeTake } from "../src/bridge/take";
 import { runFrameCallbacks } from "../src/gl/slot";
 import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import NoteListPanel from "../src/components/pianoroll/NoteListPanel.svelte";
-import { dragReading, inspectorFolds, prView } from "../src/components/pianoroll/view.svelte";
+import { dragReading } from "../src/state/drag.svelte";
+import { inspectorFolds } from "../src/components/pianoroll/band.svelte";
+import { prView } from "../src/state/view.svelte";
 import { attachKeys } from "../src/keys/attach";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
@@ -15,7 +17,7 @@ import * as shown from "./fake-shown.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const BAR = 4 * TPQ;
 const at = (bar: number, beat: number, tick: number) => (bar - 1) * BAR + (beat - 1) * TPQ + tick;

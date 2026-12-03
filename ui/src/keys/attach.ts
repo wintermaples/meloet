@@ -1,7 +1,7 @@
 // Connects the key rules (keys.ts) to the screen. The Esc order and clearing the 「音が出ました」 hint are here too.
 // Menu bar rows that have a key also go through runKeyAction here (so the choice between the piano roll and the arrange is made in one place).
 import { clockOffsetUs, historyRowBook, type AppState, type Command } from "../bridge";
-import { aboutBack } from "../components/about/about.svelte";
+import { aboutBack } from "../state/about.svelte";
 import { aiRecordBack } from "../components/airecord/aiRecord";
 import { keyListBack } from "../components/keylist/keyList.svelte";
 import { closeContextMenu } from "../components/menu/contextMenu.svelte";
@@ -11,40 +11,27 @@ import {
   type PianoRollKey,
 } from "../components/pianoroll/commands";
 import type { Shown } from "../model/notes";
-import { shown } from "../components/pianoroll/shown.svelte";
+import { shown } from "../state/shown.svelte";
 import { shownFor } from "../model/shownNotes";
-import {
-  cancelDrag,
-  prView,
-  zoomArrangeBy,
-  zoomBy,
-} from "../components/pianoroll/view.svelte";
+import { cancelDrag } from "../state/drag.svelte";
+import { prView, zoomArrangeBy, zoomBy } from "../state/view.svelte";
 import { selectedInsert } from "../model/params";
 import { songDialogEnter } from "../model/songDialog";
-import {
-  shelfConfirmCommand,
-  shelfFavoriteCommand,
-  shelfHasKeys,
-  shelfHasPick,
-  shelfSampleCommand,
-  shelfStepCommand,
-  shelfToggle,
-  shelfUi,
-  startRename,
-} from "../components/tracks.svelte";
+import { shelfConfirmCommand, shelfFavoriteCommand, shelfHasKeys, shelfHasPick, shelfSampleCommand, shelfStepCommand, shelfToggle, shelfUi } from "../components/tracks.svelte";
+import { startRename } from "../state/trackEdit.svelte";
 import { shownTick } from "../time/position";
 import { laneDeleteCommand } from "../components/automation/laneKeys";
 import { joinTarget, pasteableOnSelected, renameClipTarget, repeatTarget } from "../model/clipEdits";
 import { openRepeatBox } from "../components/arrange/repeatBox.svelte";
-import { startClipRename } from "../components/clipName.svelte";
+import { startClipRename } from "../state/clipName.svelte";
 import { historyFocused, historyHome, historyJumpCommand, historyStep, selectedRow } from "../components/history/historyUi.svelte";
-import { endMacroPick, macroPick, toggleMacroRow } from "../components/history/macros.svelte";
+import { endMacroPick, macroPick, toggleMacroRow } from "../state/macroPick.svelte";
 import { timelineKeyCommand } from "../components/timeline/keys";
-import { pickTimeline } from "../components/timeline/pick";
+import { pickTimeline } from "../state/pick";
 import { sectionOrderBack } from "../components/timeline/sectionOrder.svelte";
 import { knobEsc } from "../components/knobs/learnMenu";
 import { closeMenu, menuVisible } from "../lib/menu";
-import { togglePalette } from "../components/palette/palette.svelte";
+import { togglePalette } from "../state/palette.svelte";
 import { hideTip, tipVisible } from "../lib/tip.svelte";
 import { current } from "../state/app.svelte";
 import { copied } from "../state/copied";

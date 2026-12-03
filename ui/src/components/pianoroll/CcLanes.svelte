@@ -10,7 +10,7 @@
   import { platformOf } from "../../keys/keys";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import type { Meter } from "../../time/position";
   import { gridTick, mapOf } from "../../time/bars";
   import { fitLanes, LANE_ORDER, LaneMouse, laneControl, type LaneBox, type LaneDrag } from "./cc";
@@ -21,7 +21,9 @@
   import { paintLane, paintLaneLive, type LanePicture } from "./paint";
   import { pedalMarks } from "./pedal";
   import { pedalFix } from "./pedalFix.svelte";
-  import { ccLanes, dragReading, onDragCancel, prView, type LaneTag } from "./view.svelte";
+  import { ccLanes, type LaneTag } from "./band.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { prView } from "../../state/view.svelte";
 
   interface Props {
     g: G.RollGeom;

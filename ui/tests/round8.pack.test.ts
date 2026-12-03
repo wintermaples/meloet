@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, PackFailure } from "../src/bridge";
 import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
 import AboutDialog from "../src/components/about/AboutDialog.svelte";
-import { about, closeAbout, openAbout, showLicenses } from "../src/components/about/about.svelte";
+import { about, closeAbout, openAbout, showLicenses } from "../src/state/about.svelte";
 import Arrange from "../src/components/Arrange.svelte";
 import InputMeter from "../src/components/InputMeter.svelte";
 import { askInStatus, failedLines, fetchingLines, flowHintUp, minutesOf, packBand, packInStatus, percentOf } from "../src/model/pack";

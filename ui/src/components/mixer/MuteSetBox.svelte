@@ -9,7 +9,7 @@
   import { songBusy } from "../../keys/attach";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { dragReading } from "../pianoroll/view.svelte";
+  import { dragReading } from "../../state/drag.svelte";
   import { muteSetBoxUse, type NameBoxUse } from "./muteSets.svelte";
 
   let { use = muteSetBoxUse }: { use?: NameBoxUse } = $props();

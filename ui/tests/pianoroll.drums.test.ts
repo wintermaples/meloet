@@ -11,7 +11,7 @@ import * as G from "../src/components/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import { DRUM_FIELD_ORDER, nextField, noteFieldSpec, readField } from "../src/model/noteFields";
 import { noteMarks, paintRoll, paintRollKeys, paintVelocityLane, type RollPicture } from "../src/components/pianoroll/paint";
-import { drumFitRowPx, drumView, prView, zoomRowsBy } from "../src/components/pianoroll/view.svelte";
+import { drumFitRowPx, drumView, prView, zoomRowsBy } from "../src/state/view.svelte";
 import { THEME_IDS, palettes } from "../src/design/themes";
 import { Batch } from "../src/gl/batch";
 import { hexToRgb, rgb } from "../src/gl/color";

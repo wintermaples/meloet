@@ -15,7 +15,7 @@ import { closeContextMenu, contextMenu, type MenuRow } from "../src/components/m
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { stripName } from "../src/model/mix";
 import { trackContextMenu } from "../src/components/trackMenu";
-import { trackEdit } from "../src/components/tracks.svelte";
+import { trackEdit } from "../src/state/trackEdit.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

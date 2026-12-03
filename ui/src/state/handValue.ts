@@ -2,11 +2,11 @@
 // (commit: false), and read every frame by the lane (AutoLane) to draw the line of the part being written. The core puts the written values in as
 // one step on release (docs/architecture.md 21-9), so until then the screen draws the line from the hand's value. Values moved in a plugin window are not known.
 
-import type { AutoTarget, Command } from "../../bridge";
-import { EFFECT_PARAMS, SOUND_KNOBS } from "../../bridge/types";
-import { current } from "../../state/app.svelte";
-import { dbToFrac } from "../mixer/scale";
-import { laneKey, MASTER_HOME, panPosition, paramPosition } from "../../model/lanes";
+import type { AutoTarget, Command } from "../bridge";
+import { EFFECT_PARAMS, SOUND_KNOBS } from "../bridge/types";
+import { current } from "./app.svelte";
+import { dbToFrac } from "../geom/faderScale";
+import { laneKey, MASTER_HOME, panPosition, paramPosition } from "../model/lanes";
 
 const hands = new Map<string, number>();
 

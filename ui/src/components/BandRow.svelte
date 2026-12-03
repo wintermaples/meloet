@@ -7,7 +7,7 @@
   import { t } from "../text";
   import { bandCountsShown, bandTabWidth, textWidth } from "./fit";
   import { dbNumber, termParts } from "../model/format";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
 
   /** term is the term tip of the name; countTerm is the term inside the count text (only terms that are in spec 5). */
   type Tab = { band: Band | "arrange"; name: string; count: string; key: string; open: boolean; term?: string; countTerm?: string };

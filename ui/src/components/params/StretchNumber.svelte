@@ -4,8 +4,8 @@
      With `reading`, while moving it shows the status line text (dragReading) and a reading in place, at the top left of the cursor. -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { metrics } from "../metrics.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { dragSteps } from "../../model/clipFields";
 
   interface Props {

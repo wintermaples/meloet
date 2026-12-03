@@ -5,7 +5,7 @@ import type { AppState, LanePoints } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import Arrange from "../src/components/Arrange.svelte";
 import * as A from "../src/components/automation/autoGeom";
-import { handAt, noteHand } from "../src/components/automation/handValue";
+import { handAt, noteHand } from "../src/state/handValue";
 import HistoryHead from "../src/components/history/HistoryHead.svelte";
 import { closeContextMenu, contextMenu } from "../src/components/menu/contextMenu.svelte";
 import { keepWidthsOf, labelsBesideMarkers } from "../src/components/pianoroll/rulerMarks";
@@ -25,8 +25,8 @@ vi.mock("../src/bridge", async (original) => ({
   lanePoints: (id: number) => Promise.resolve(POINTS.get(id)!),
 }));
 let tick = 0;
-vi.mock("../src/components/automation/autoState.svelte", async (original) => ({
-  ...(await original<typeof import("../src/components/automation/autoState.svelte")>()),
+vi.mock("../src/state/autoState.svelte", async (original) => ({
+  ...(await original<typeof import("../src/state/autoState.svelte")>()),
   playTick: () => tick,
 }));
 

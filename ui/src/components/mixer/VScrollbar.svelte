@@ -3,8 +3,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { dragTo, pageTo, thumbOf, type ScrollBox } from "../../lib/scrollbar";
-  import { metrics } from "../metrics.svelte";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
 
   /** test: the data-test name (the vertical bar of the arrange is also this part). */
   let {

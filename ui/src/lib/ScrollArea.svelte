@@ -4,8 +4,8 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
-  import { metrics } from "../components/metrics.svelte";
-  import { onDragCancel } from "../components/pianoroll/view.svelte";
+  import { metrics } from "../state/metrics.svelte";
+  import { onDragCancel } from "../state/drag.svelte";
   import { dragTo, pageTo, thumbOf, type ScrollBox, type Thumb } from "./scrollbar";
 
   let {

@@ -10,12 +10,14 @@ import { closeContextMenu, contextMenu } from "../src/components/menu/contextMen
 import * as G from "../src/components/pianoroll/geom";
 import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import Roll from "../src/components/pianoroll/Roll.svelte";
-import { cancelDrag, DEFAULT_ROW_PX, inspectorFolds, prView, pxPerTick } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
+import { DEFAULT_ROW_PX, prView, pxPerTick } from "../src/state/view.svelte";
+import { inspectorFolds } from "../src/components/pianoroll/band.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 let mounted: Record<string, unknown> | null = null;
 let target: HTMLElement;

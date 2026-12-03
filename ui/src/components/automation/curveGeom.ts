@@ -6,7 +6,7 @@ import type { TempoMap } from "../../time/tempoMap";
 import { TICKS_PER_QUARTER } from "../../time/ticks";
 import { tickToX, type View } from "../../geom/lanes";
 import { addTick, dyToValue, valueToY, yToValue, type LaneDims, type Pt } from "./autoGeom";
-import { amountThrough, curveShape, handleShare, stepsOf } from "./curve";
+import { amountThrough, curveShape, handleShare, stepsOf } from "../../model/curve";
 
 // ---- Bending ----
 

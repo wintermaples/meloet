@@ -9,7 +9,7 @@ import Arrange from "../src/components/Arrange.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { historyRowText } from "../src/components/history/stepText";
 import { contextMenu, listEntries, type MenuRow } from "../src/components/menu/contextMenu.svelte";
-import { dragReading } from "../src/components/pianoroll/view.svelte";
+import { dragReading } from "../src/state/drag.svelte";
 import { closeSpaceBox, spaceBox } from "../src/components/timeline/spaceBox.svelte";
 import { readBars } from "../src/model/valueClamp";
 import { t } from "../src/text";

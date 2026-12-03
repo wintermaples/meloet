@@ -3,7 +3,7 @@
   // every box marked with glSlot (see slot.ts), wherever in the page that box is.
   import { onMount } from "svelte";
   import { clockSample, measureEnabled, measureReport, uiScript } from "../bridge";
-  import { metrics } from "../components/metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { current, onEvent, onTelemetry } from "../state/app.svelte";
   import { Engine } from "./engine";
   import { KeyToScreen } from "./measure";

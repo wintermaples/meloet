@@ -12,13 +12,14 @@ import Roll from "../src/components/pianoroll/Roll.svelte";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
 import { drumKeyOf, drumKeysOf, drumName, isPluginKit, keyLabel, keysDrums, keysLabel, pianoRollDrums, rollShowsDrums, trackDrums } from "../src/model/drums";
 import { ghostCandidates } from "../src/components/pianoroll/ghosts";
-import { drumView, prPanels, prView } from "../src/components/pianoroll/view.svelte";
+import { drumView, prView } from "../src/state/view.svelte";
+import { prPanels } from "../src/components/pianoroll/band.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const KIT_ROWS = [49, 57, 55, 52, 51, 59, 53, 46, 44, 42, 50, 48, 47, 45, 43, 41, 39, 38, 40, 37, 36, 54, 56, 58, 60, 61];
 

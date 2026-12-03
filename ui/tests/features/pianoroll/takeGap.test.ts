@@ -7,12 +7,14 @@ import type { AppState, Command, TakeNotes } from "../../../src/bridge";
 import { createFakeTransport, encodeTake, fakeScene, keyCounts } from "../../../scenes";
 import { decodeTake, NO_FROM } from "../../../src/bridge/take";
 import { attachKeys } from "../../../src/commands/keydown";
-import { prPanels } from "../../../src/features/pianoroll/band.svelte";
+import { ccLanes, ccList, prPanels } from "../../../src/features/pianoroll/band.svelte";
+import { pedalFix } from "../../../src/features/pianoroll/pedalFix.svelte";
+import { pickedComing } from "../../../src/features/pianoroll/takeCompare.svelte";
 import * as G from "../../../src/features/pianoroll/geom";
 import PianoRoll from "../../../src/features/pianoroll/PianoRoll.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { Batch } from "../../../src/gl/batch";
-import { watchSlots, type GlSlot } from "../../../src/gl/slot";
+import { runFrameCallbacks, watchSlots, type GlSlot } from "../../../src/gl/slot";
 import { DEFAULT_ROW_PX, prView, pxPerTick, rowHeight } from "../../../src/state/view.svelte";
 import * as app from "../../support/fake-app.svelte";
 import { settle, SlowTakes } from "../../support/slow-takes";
@@ -57,6 +59,9 @@ beforeEach(() => {
   book.takes = new SlowTakes();
   prPanels.list = true;
   prPanels.inspector = true;
+  ccLanes.open = [];
+  ccList.open = false;
+  pedalFix.open = false;
   prView.tool = "select";
   prView.rowPx = DEFAULT_ROW_PX;
   prView.quarterPx = 80;
@@ -136,8 +141,8 @@ interface Opened {
  * The scene pianoRoll, shown; and the answer to an edit that moved the selected notes two keys up.
  * `change` changes the state before the edit; with `status` the status line is drawn under the band.
  */
-async function opened(change?: (a: AppState, before: TakeNotes) => void, status = false): Promise<Opened> {
-  const a = fakeScene("pianoRoll")!.state;
+async function opened(change?: (a: AppState, before: TakeNotes) => void, status = false, scene = "pianoRoll"): Promise<Opened> {
+  const a = fakeScene(scene)!.state;
   // The shown take outlives the band (state/shown.svelte.ts): another song each time, so none is taken over from the test before.
   a.song.serial = ++serial;
   const clip = a.song.tracks[0]!.clips.find((c) => c.id === a.arrange.pianoRollClip)!;
@@ -148,9 +153,12 @@ async function opened(change?: (a: AppState, before: TakeNotes) => void, status 
   if (before.origin !== 0) book.takes.putBytes(before.origin, await fake.takeNotes(before.origin));
   change?.(a, before);
   const moved = new Set(a.pianoRoll.selectedNotes.flatMap((r) => Array.from({ length: r.end - r.start }, (_, i) => r.start + i)));
+  // With no note selected the edit is one that leaves every note and control point as it was.
+  const same = bytes.slice(0);
+  new DataView(same).setUint32(4, NEW, true);
   book.takes.putBytes(
     NEW,
-    encodeTake({
+    moved.size === 0 ? same : encodeTake({
       id: NEW,
       length: before.length,
       origin: before.origin === 0 ? undefined : before.origin,
@@ -175,7 +183,7 @@ async function opened(change?: (a: AppState, before: TakeNotes) => void, status 
   flushSync();
   await book.takes.arriveAll();
   flushSync();
-  if (!change) expect(inspector().keys).toBe("D4 E4 F4");
+  if (!change && scene === "pianoRoll") expect(inspector().keys).toBe("D4 E4 F4");
   app.sent.length = 0;
   return { a, before, b };
 }
@@ -241,6 +249,90 @@ describe("what the band draws through the gap", () => {
     flushSync();
     expect(drawn().pictures).toBe(held.pictures);
     expect(inspector()).toEqual({ position: expect.any(String), keys: "C3 G3", quantize: "false", restore: "false" });
+  });
+});
+
+describe("what the gap must not change early", () => {
+  it("the count of notes in the note list's heading stays until the notes arrive (the edit removed three notes)", async () => {
+    const { a, b } = await opened();
+    const before = drawn();
+    const id = a.arrange.pianoRollClip;
+    const fewer = structuredClone(b);
+    fewer.song.tracks[0]!.clips.find((c) => c.id === id)!.noteCount -= 3;
+    patch(fewer);
+    expect(drawn().html).toBe(before.html);
+  });
+
+  it("while the song plays, the keys and notes that sound stay lit (the band and the status line)", async () => {
+    // The play position is inside the first selected note.
+    const { b } = await opened((a, before) => {
+      const clip = a.song.tracks[0]!.clips.find((c) => c.id === a.arrange.pianoRollClip)!;
+      const note = a.pianoRoll.selectedNotes[0]!.start;
+      a.transport = { ...a.transport, state: "playing", position: clip.start + clip.takeOffset + before.starts[note]! + 10 };
+      a.status.message = null;
+    }, true);
+    const frame = () => {
+      runFrameCallbacks();
+      flushSync();
+    };
+    frame();
+    frame();
+    const before = drawn();
+    patch(b);
+    frame();
+    frame();
+    expect(drawn()).toEqual(before);
+  });
+
+  it("a recording ended in the shown clip: the take before is drawn without what was selected in it, as before this rule", async () => {
+    const { a, b } = await opened();
+    const id = a.arrange.pianoRollClip!;
+    const recording = { id: 1, track: a.song.tracks[0]!.id, from: 0, clip: id, lap: 0, take: 2, overdub: true };
+    patch({ ...a, transport: { ...a.transport, state: "recording", recording } });
+    // "Stopped" still names the take before; the recorded take comes with the next state.
+    patch(a);
+    expect(inspector().keys).toBe("D4 E4 F4");
+    patch(b);
+    expect(inspector().keys).not.toBe("D4 E4 F4");
+  });
+
+  it("「ペダルのにごり取り」: the box says what was found in the take that is drawn, and 「直す」 sends nothing", async () => {
+    pedalFix.open = true;
+    const { b } = await opened(undefined, false, "r14O2");
+    const box = () => q('[data-test="pedal-box"]')!.innerHTML;
+    const before = box();
+    expect(text(q('[data-test="pedal-found"]'))).toMatch(/\d/);
+    // Rust has not looked for spots in the new take yet.
+    patch({ ...b, pianoRoll: { ...b.pianoRoll, pedal: { ...b.pianoRoll.pedal!, spots: [] } } });
+    expect(box()).toBe(before);
+    q('[data-test="pedal-fix"]')!.click();
+    expect(app.sent.filter((c) => c.type === "fixPedal")).toEqual([]);
+  });
+
+  it("「テイク N とくらべる」: the row of the takes says how many notes differ in the take that is drawn, and 「こちらをもらう」 sends nothing", async () => {
+    const OTHER = 950;
+    const { b } = await opened((s, take) => {
+      const clip = s.song.tracks[0]!.clips.find((c) => c.id === s.arrange.pianoRollClip)!;
+      clip.takes = 2;
+      const notes = Array.from(take.starts, (start, i) => ({ start, length: take.lengths[i]!, key: take.keys[i]!, velocity: take.velocities[i]! }));
+      book.takes.putBytes(OTHER, encodeTake({ id: OTHER, length: take.length, notes }));
+      s.pianoRoll.compare = { other: OTHER, number: 2, offset: 0, onlyMine: [0, 1], onlyTheirs: [2], changed: [] };
+    });
+    const row = () => ({ differ: text(q('[data-test="pr-take-differ"]')), from: q('[data-test="pr-take-from"]')!.getAttribute("aria-disabled") });
+    const before = row();
+    expect(before.differ).toMatch(/3/);
+    expect(before.from).toBeNull();
+    // After the edit the takes differ in other notes, and nothing of the new take is selected.
+    const c = structuredClone(b);
+    c.pianoRoll.compare = { ...c.pianoRoll.compare!, onlyMine: [], onlyTheirs: [] };
+    c.pianoRoll.selectedNotes = [];
+    patch(c);
+    expect(row()).toEqual(before);
+    q('[data-test="pr-take-from"]')!.click();
+    expect(app.sent).toEqual([]);
+    await book.takes.arriveAll();
+    flushSync();
+    expect(row()).not.toEqual(before);
   });
 });
 
@@ -316,6 +408,58 @@ describe("intents in the gap carry one take's id and indexes, or are not sent", 
     pointer(area, "pointerup", { clientX: at.clientX + 40, clientY: at.clientY });
     flushSync();
     expect(app.sent).toEqual([{ type: "selectNotes", take: before.id, notes: [note], mode: "replace" }]);
+  });
+
+  it("「テイク N とくらべる」: a press on a note that comes picks it only while the take drawn is Rust's", async () => {
+    // The other take has every note of the shown one and one more, at a place where the shown take has none.
+    const OTHER = 950;
+    const extra = { start: 1920, length: 960, key: 75, velocity: 80 };
+    let at = -1;
+    const { a, before, b } = await opened((s, take) => {
+      const notes = Array.from(take.starts, (start, i) => ({ start, length: take.lengths[i]!, key: take.keys[i]!, velocity: take.velocities[i]! }));
+      expect(notes.some((n) => n.key === extra.key)).toBe(false);
+      at = notes.findIndex((n) => n.start > extra.start || (n.start === extra.start && n.key > extra.key));
+      if (at < 0) at = notes.length;
+      notes.splice(at, 0, extra);
+      book.takes.putBytes(OTHER, encodeTake({ id: OTHER, length: take.length, notes }));
+      s.pianoRoll.compare = { other: OTHER, number: 2, offset: 0, onlyMine: [], onlyTheirs: [at], changed: [] };
+    });
+    const clip = a.song.tracks[0]!.clips.find((c) => c.id === a.arrange.pianoRollClip)!;
+    const g: G.RollGeom = { scrollTick: prView.scrollTick, ppt: pxPerTick(100), topKey: prView.topKey, rowH: rowHeight(100), width: W, height: H };
+    const where = { clientX: G.tickToX(g, clip.start + clip.takeOffset + extra.start) + 3, clientY: G.keyToY(g, extra.key) + 3 };
+    const area = q(".notes .area")!;
+    const press = () => {
+      pointer(area, "pointerdown", where);
+      pointer(area, "pointerup", where);
+      flushSync();
+    };
+    void before;
+    patch(b);
+    press();
+    // Nothing is picked for the new take from the picture of the take before.
+    expect(pickedComing(b.pianoRoll)).toEqual([]);
+    expect(pickedComing(a.pianoRoll)).toEqual([]);
+    await book.takes.arriveAll();
+    flushSync();
+    press();
+    expect(pickedComing(b.pianoRoll)).toEqual([at]);
+  });
+
+  it("control points: a press in a CC lane and on a row of the CC list name the shown take", async () => {
+    ccLanes.open = ["pitchBend"];
+    ccList.open = true;
+    const { a, before, b } = await opened(undefined, false, "pianoRollCc");
+    const point = a.pianoRoll.selectedControls[0]!.start;
+    patch(b);
+    const body = q('[data-test="pr-lane-pitchBend"] .body')!;
+    pointer(body, "pointerdown", { clientX: 2, clientY: 2 });
+    pointer(body, "pointerup", { clientX: 2, clientY: 2 });
+    flushSync();
+    q<HTMLElement>(`[data-test="cc-list-rows"] [data-at="${point}"]`)!.click();
+    expect(app.sent.length).toBeGreaterThan(0);
+    expect(app.sent.at(-1)).toEqual({ type: "selectControls", take: before.id, points: [point], mode: "replace" });
+    // Not one intent names the new take: its indexes are not on the screen yet.
+    expect(app.sent.filter((c) => "take" in c && c.take !== before.id)).toEqual([]);
   });
 
   it("a press on a row of the note list names the shown take and that row's note", async () => {

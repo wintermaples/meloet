@@ -243,6 +243,35 @@ describe("what is held ends", () => {
     expect(drawn()).toBe("take 5 at 480 selected [[2,3]]");
   });
 
+  it("no part follows the shown take (the band is closed): nothing is held, and nothing of before is held when it opens again", async () => {
+    await shownThree();
+    stop();
+    app.setState(song({ take: 4, selected: [[1, 2]] }));
+    expect(drawn()).toBe("take 3 at 0 selected null");
+    stop = $effect.root(() => followShownTake());
+    flushSync();
+    expect(drawn()).toBe("take 3 at 0 selected null");
+    await book.takes.arrive(4);
+    flushSync();
+    expect(drawn()).toBe("take 4 at 0 selected [[1,2]]");
+  });
+
+  it("a recording ended in the shown clip: the recorded take is not an edit of what is drawn, so nothing is held", async () => {
+    const a = await shownThree();
+    const recording = { id: 1, track: 1, from: 0, clip: 9, lap: 0, take: 2, overdub: true };
+    patch({ ...a, transport: { ...a.transport, state: "recording", recording } });
+    // Core says "stopped" first, with the clip still naming the take before; the recorded take comes with the next state.
+    patch(a);
+    expect(drawn()).toBe("take 3 at 0 selected [[0,1]]");
+    patch(song({ take: 4, selected: [] }));
+    expect(drawn()).toBe("take 3 at 0 selected null");
+    await book.takes.arrive(4);
+    flushSync();
+    // An edit of the recorded take is held as any other.
+    patch(song({ take: 5, selected: [[2, 3]] }));
+    expect(drawn()).toBe("take 4 at 0 selected []");
+  });
+
   it("not connected: nothing is held", async () => {
     await shownThree();
     vi.spyOn(app.current, "connected", "get").mockReturnValue(false);

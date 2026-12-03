@@ -208,7 +208,7 @@ const playOps: Op[] = [
 /** The notes the piano roll shows, and those chosen of them. */
 function shownNotes(c: Ctx) {
   const pr = c.state.pianoRoll;
-  const notesShown = c.deps.pianoRoll ? c.deps.pianoRoll() : shownFor(shown.take, shown.clip);
+  const notesShown = c.deps.pianoRoll ? c.deps.pianoRoll() : shownFor(shown.take, shown.takeClip);
   const take = notesShown?.take ?? null;
   const live = pianoRollOpen(c.state) && take !== null && pr.take === take.id;
   const selected = live ? indexesOf(pr.selectedNotes).filter((i) => i < take!.starts.length) : [];

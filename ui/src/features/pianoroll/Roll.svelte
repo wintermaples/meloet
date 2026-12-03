@@ -160,6 +160,8 @@
   const selectedRanges = $derived(n && !liveMode ? (shown.marks?.selectedNotes ?? []) : []);
   /** The selection intents are made from: Rust's own, only while its take is the shown one. */
   const sentRanges = $derived(n && !liveMode && pr.take === n.take.id ? pr.selectedNotes : []);
+  /** The notes that come are picked for the pair of takes Rust names, so only while the take drawn is Rust's. */
+  const picks = $derived(n !== null && pr.take === n.take.id);
   const selFlags = $derived(n ? Notes.selectionFlags(Notes.noteCount(n), selectedRanges) : null);
 
   // ---- Notes of other tracks (「ほかのトラックも見る」; ghosts.ts). Only the clips in a window three widths wide; their takes are fetched once ----
@@ -524,7 +526,7 @@
     clearShadow();
     // A note that comes is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
     // A press on a note of the shown take alone lets go of them, as it does of the other selected notes.
-    if (where === "notes" && compare.diff && !busy && prView.tool === "select") {
+    if (where === "notes" && compare.diff && picks && !busy && prView.tool === "select") {
       const mods = modsOf(e);
       const more = mods.shift || mods.mod;
       const id = G.hitNote(n, g, p.x, p.y, 0) ? null : comingAt(compare.diff, g, p.x, p.y);
@@ -594,7 +596,7 @@
     if (!drag.drag) return;
     const was = drag.drag;
     // The box picks the notes that come too; a press on nothing lets go of them.
-    if (compare.diff && was.kind === "box") {
+    if (compare.diff && picks && was.kind === "box") {
       const inBox = was.press.moved ? comingInBox(compare.diff, g, was.press.x, was.press.y, was.x, was.y) : [];
       setPickedComing(pr, was.add ? [...compare.pickedIds, ...inBox] : inBox);
     }
@@ -1270,7 +1272,7 @@
       redraw("roll");
     }
     const notes = liveMode ? null : n;
-    soundingNotes(notes && notes.take, shown.clip, tick, soundScratch, notes?.maxLength);
+    soundingNotes(notes && notes.take, shown.takeClip, tick, soundScratch, notes?.maxLength);
     if (notes !== soundFor || !sameKeys(soundScratch, soundNow)) {
       soundFor = notes;
       soundNow = soundScratch.slice();
@@ -1469,7 +1471,7 @@
       key(k) {
         const state = current.state;
         if (!state) return;
-        const c = pianoRollCommand(k, { state, shown: liveMode ? null : shownFor(shown.take, shown.clip), playTick: shownTick(state.transport, current.telemetry, null) });
+        const c = pianoRollCommand(k, { state, shown: liveMode ? null : shownFor(shown.take, shown.takeClip), playTick: shownTick(state.transport, current.telemetry, null) });
         if (c) void send(c);
       },
       unquantize() {

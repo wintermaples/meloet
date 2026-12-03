@@ -176,12 +176,17 @@ describe("a clip of the arrange through the gap", () => {
         s.transport = { ...s.transport, state: "recording", recording: recording as never };
       }),
     );
-    // The recording ends: the clip names the new take, whose notes are not here yet.
+    // The recording ends in two states, as core sends them: "stopped" with the clip still naming the take before, then
+    // the clip names the new take, whose notes are not here yet.
+    patch(song([clip(9, 3)]));
     patch(song([clip(9, 8)]));
     const gap = drawn();
     await book.takes.arrive(8);
     flushSync();
     const arrived = drawn();
+    // A later edit of the same clip is held as any other: what was recorded then is not drawn again.
+    patch(song([clip(9, 4)]));
+    expect(drawn()).toBe(arrived);
 
     // The same end without a take drawn before the recording: what this gap always looked like.
     unmount(mounted!);
@@ -196,6 +201,7 @@ describe("a clip of the arrange through the gap", () => {
     );
     mounted = mount(Arrange, { target });
     flushSync();
+    patch(song([clip(9, 3)]));
     patch(song([clip(9, 8)]));
     expect(gap).toBe(drawn());
     expect(gap).not.toBe(arrived);

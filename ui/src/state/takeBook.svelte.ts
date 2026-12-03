@@ -4,6 +4,7 @@
 // A clip whose take was replaced (an edit of notes) is drawn from the take it drew last until the new one's notes are
 // here (`takeFor`), so the clip does not go empty for the frames between (docs/architecture.md 16).
 
+import { untrack } from "svelte";
 import { peekTakeNotes, takeNotes, type ClipView, type TakeNotes } from "../bridge";
 import { current } from "./app.svelte";
 
@@ -71,7 +72,8 @@ export function takeNotesBook() {
    * from last, where it lay then. Undefined when there is none to draw (never drawn, another song, refused, or HOLD_MS passed).
    */
   function takeFor(clip: Place): ClipTake | undefined {
-    const now = current.state?.song.serial ?? null;
+    // Not a reason to draw again by itself: the clip handed in is of the state the caller already read.
+    const now = untrack(() => current.state?.song.serial ?? null);
     if (now !== serial) {
       // Clip and take ids start again in another song.
       serial = now;
@@ -138,11 +140,6 @@ export function takeNotesBook() {
     },
     takeOf,
     takeFor,
-    /** No clip is drawn from the take it drew last any more (what was just recorded is drawn instead until its take comes). */
-    forget(): void {
-      drawn.clear();
-      takeVersion += 1;
-    },
     /** How many clips are drawn from a take the song no longer names (for tests). */
     held(): number {
       let n = 0;

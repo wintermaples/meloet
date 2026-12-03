@@ -34,7 +34,7 @@ function geom(): G.RollGeom {
 
 /** The visible note nearest the middle whose body (not the resize edge) can be grabbed. */
 function grab(area: HTMLElement): Grab | null {
-  const n = shownFor(shown.take, shown.clip);
+  const n = shownFor(shown.take, shown.takeClip);
   const state = current.state;
   if (!n || !state) return null;
   const g = geom();
@@ -68,7 +68,7 @@ function pianoRoll(): Target {
     area,
     ready: () => {
       const a = area();
-      return a !== null && prView.areaWidth > 0 && prView.areaHeight > 0 && Notes.noteCount(shownFor(shown.take, shown.clip)) > 0;
+      return a !== null && prView.areaWidth > 0 && prView.areaHeight > 0 && Notes.noteCount(shownFor(shown.take, shown.takeClip)) > 0;
     },
     grab: () => {
       const a = area();

@@ -11,11 +11,11 @@
   import ChoiceMenu from "./ChoiceMenu.svelte";
   import MetronomeWindow from "./MetronomeWindow.svelte";
   import { transportWithSpectrum, type TransportParts } from "./fit";
-  import { PeakHold, peakNumberText, peakText, tempoText } from "./format";
+  import { PeakHold, peakNumberText, peakText, tempoText } from "../model/format";
   import { metrics } from "./metrics.svelte";
   import NumberField from "./NumberField.svelte";
   import ReferenceButton from "./ReferenceButton.svelte";
-  import { readMeter, readPosition, readTempo, type ClampNote } from "./valueClamp";
+  import { readMeter, readPosition, readTempo, type ClampNote } from "../model/valueClamp";
   import {
     clockText,
     meterFieldOf,
@@ -25,7 +25,7 @@
     stepMeter,
     stepTempo,
     type Meter,
-  } from "./time";
+  } from "../time/position";
   import { mapOf } from "../time/bars";
 
   const song = $derived(current.state!.song);

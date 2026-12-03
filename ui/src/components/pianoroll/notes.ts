@@ -2,10 +2,10 @@
 // A note is named by "take id + its index in that take (in start order, from 0)" (docs/architecture.md 3-1, item 8).
 
 import type { ClipView, IndexRange, TakeNotes } from "../../bridge";
-import { noteLengthText, notePositionText } from "../format";
-import { noteName } from "../meterFormat";
+import { noteLengthText, notePositionText } from "../../model/format";
+import { noteName } from "../../model/meterFormat";
 import { meterAtOf } from "../../time/bars";
-import type { Bars } from "../time";
+import type { Bars } from "../../time/position";
 
 type Notes = Pick<TakeNotes, "starts" | "lengths" | "keys" | "velocities">;
 type Placed = Pick<ClipView, "start" | "end" | "takeOffset">;

@@ -8,7 +8,8 @@
   import { metrics } from "../metrics.svelte";
   import { mixControl } from "./control.svelte";
   import ValueField from "../params/ValueField.svelte";
-  import { clampPan, panAngle, panText, parsePan } from "./scale";
+  import { clampPan, panText, parsePan } from "../../model/mix";
+  import { panAngle } from "./scale";
   import { openLearnMenu } from "../knobs/learnMenu";
 
   /** auto: automation is moving it (accent border). */

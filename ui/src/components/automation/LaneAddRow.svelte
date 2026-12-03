@@ -4,7 +4,7 @@
   import type { TrackView } from "../../bridge";
   import { current } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { hasLaneRef } from "./laneValue";
+  import { hasLaneRef } from "../../model/lanes";
   import { openLaneAdd } from "./laneAdd.svelte";
 
   let { track }: { track: TrackView } = $props();

@@ -5,7 +5,7 @@ import type { AppState, Command, LibraryView, ShelfMode, SoundRef } from "../bri
 import { dialogInFront } from "../keys/front";
 import { materialModel, stepMaterial, type MaterialModel } from "./materials/materialList";
 import { headingOpen, rowIs, shelfModel, stepRow, type ShelfList, type ShelfModel, type ShelfRow } from "./shelfList";
-import { sameSound } from "./sounds";
+import { sameSound } from "../model/sounds";
 
 /** What the shelf list shows: the instruments, the effects, or the materials. */
 export type ShelfPage = ShelfList | "materials";

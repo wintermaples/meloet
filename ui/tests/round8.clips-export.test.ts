@@ -8,7 +8,7 @@ import { fakeClipsPanel } from "../scenes/fakeRound8";
 import { gainLineY, waveArea } from "../src/components/arrange/audioClipGeom";
 import AudioClipHandles from "../src/components/arrange/AudioClipHandles.svelte";
 import { audioDrag } from "../src/components/arrange/audioDrag.svelte";
-import { clipBox, type LaneDims, type View } from "../src/components/arrangeGeom";
+import { clipBox, type LaneDims, type View } from "../src/geom/lanes";
 import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { soloText } from "../src/components/export/exportText";
 import LatencyDialog from "../src/components/LatencyDialog.svelte";

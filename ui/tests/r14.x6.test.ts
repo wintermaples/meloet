@@ -6,11 +6,11 @@ import type { AppState, SfzView, StatusMessage } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import FileDropNotice from "../src/components/FileDropNotice.svelte";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
-import { drumKeysOf, keysDrums, trackDrums } from "../src/components/pianoroll/drums";
+import { drumKeysOf, keysDrums, trackDrums } from "../src/model/drums";
 import Shelf from "../src/components/Shelf.svelte";
-import { sfzProblem, sfzRowNote, sfzRowTip, sfzSaid, sfzSkippedTip } from "../src/components/sfz";
+import { sfzProblem, sfzRowNote, sfzRowTip, sfzSaid, sfzSkippedTip } from "../src/model/sfz";
 import { SFZ_HEADING, favoriteCount, shelfCounts, shelfModel, type ShelfLook } from "../src/components/shelfList";
-import { sameSound, soundNameText, soundRefName, standInTip } from "../src/components/sounds";
+import { sameSound, soundNameText, soundRefName, standInTip } from "../src/model/sounds";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

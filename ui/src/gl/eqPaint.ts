@@ -10,7 +10,7 @@ import { rgb } from "./color";
 import type { ColorName } from "../design/tokens";
 import { space } from "../design/tokens";
 import { EQ_SPECTRUM_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ, EQ_BANDS } from "../bridge/generated/r14m5";
-import { EQ_AXIS, bandAt, eqDb, inUse, xOf, yOf } from "../components/params/eq";
+import { EQ_AXIS, bandAt, eqDb, inUse, xOf, yOf } from "../model/eq";
 import { HAIR, type Box } from "./paint";
 
 /** What the drawn EQ shows, besides the sound. */

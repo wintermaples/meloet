@@ -8,7 +8,7 @@
   import { menuOpened } from "../../lib/menu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { scaleName } from "../format";
+  import { scaleName } from "../../model/format";
   import { Auditioner, fixedOr100 } from "../pianoroll/audition";
   import { chordKeys, chordText, keyChordNames, parseChord, sameChord, shapesOn } from "./chordLane";
 

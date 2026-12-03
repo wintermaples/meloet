@@ -10,7 +10,7 @@
   import { shownWork } from "../../state/audioWork.svelte";
   import { t } from "../../text";
   import { askWhole } from "../automation/coverIf";
-  import { clipBox, type LaneDims, type View } from "../arrangeGeom";
+  import { clipBox, type LaneDims, type View } from "../../geom/lanes";
   import { waveArea } from "./audioClipGeom";
 
   let {

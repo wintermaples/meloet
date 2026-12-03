@@ -6,7 +6,7 @@ import { MAX_FOLDERS } from "../bridge/types";
 import { songBusy } from "../keys/attach";
 import { t } from "../text";
 import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
-import { trackDrums } from "./pianoroll/drums";
+import { trackDrums } from "../model/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { armCommand, keysInRows } from "./keysIn";
 import { clashMenuRow } from "./arrange/clash";

@@ -19,10 +19,10 @@
   import ChoiceMenu from "../ChoiceMenu.svelte";
   import { mapOf } from "../../time/bars";
   import { toolbarWithPattern, type ToolbarParts } from "../fit";
-  import { gridText, scaleName, termParts, textParts } from "../format";
+  import { gridText, scaleName, termParts, textParts } from "../../model/format";
   import { metrics } from "../metrics.svelte";
-  import { rollShowsDrums } from "./drums";
-  import * as G from "./geom";
+  import { rollShowsDrums } from "../../model/drums";
+  import * as G from "../../model/notes";
   import { ghostCandidates, ghostHidden, shownTrackId, toggleGhostTrack } from "./ghosts";
   import PatternMenu from "./PatternMenu.svelte";
   import { listenCommand, placeCommand } from "./patterns";

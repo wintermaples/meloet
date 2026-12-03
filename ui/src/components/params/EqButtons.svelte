@@ -4,7 +4,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
-  import { freeBand } from "./eq";
+  import { freeBand } from "../../model/eq";
 
   let { sel }: { sel: SelectedInsert } = $props();
 

@@ -8,7 +8,8 @@ import type { Command, ReplayView, TakeCompareView, TakeNotes } from "../../brid
 import type { Batch } from "../../gl/batch";
 import { rgb, type Rgb } from "../../gl/color";
 import { HAIR } from "../../gl/paint";
-import { eachNoteIn, hitNote, noteEnd, noteStart, notesInBox, shownOf, type RollGeom, type Shown } from "./geom";
+import { eachNoteIn, noteEnd, noteStart, shownOf, type Shown } from "../../model/notes";
+import { hitNote, notesInBox, type RollGeom } from "./geom";
 
 /** A note only the other side has. */
 export const COME_NEW = 1;

@@ -3,7 +3,7 @@
 <script lang="ts">
   import { current } from "../state/app.svelte";
   import { t } from "../text";
-  import { textParts } from "./format";
+  import { textParts } from "../model/format";
 
   const hint = $derived(current.state?.workspace.hint ?? null);
   /**

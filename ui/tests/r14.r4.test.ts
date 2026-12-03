@@ -16,7 +16,7 @@ import { layoutVoice, noteMidY, partAt, timeMove, VoiceDrag, type VoiceLayout } 
 import { paintVoice, type VoicePicture } from "../src/components/pianoroll/voicePaint";
 import { voice as voiceState } from "../src/components/pianoroll/voice.svelte";
 import VoicePanel from "../src/components/pianoroll/VoicePanel.svelte";
-import { blobsShifted, warpTidied, type BlobPart, type BlobSpan } from "../src/components/pianoroll/voiceTime";
+import { blobsShifted, warpTidied, type BlobPart, type BlobSpan } from "../src/model/voiceTime";
 import { enStepNames, enTexts } from "../src/text/en";
 import { stepNames, texts } from "../src/text/ja";
 import { TempoMap } from "../src/time/tempoMap";

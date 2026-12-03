@@ -6,8 +6,9 @@
 
 import { clockOffsetUs, lanePoints, peekLanePoints, type AppState, type AutoTarget, type LanePoints } from "../../bridge";
 import { current } from "../../state/app.svelte";
-import { shownTick } from "../time";
-import { laneMoves, laneOf, masterOwner, targetKey, valueAt, type LaneOwner } from "./laneValue";
+import { shownTick } from "../../time/position";
+import { laneMoves, laneOf, masterOwner, targetKey, type LaneOwner } from "../../model/lanes";
+import { valueAt } from "./laneValue";
 
 let version = $state(0);
 const RETRY_MS = 100;
@@ -322,7 +323,7 @@ export const anyLane = (state: AppState) => state.song.master.lanes.length > 0 |
 let offsetUs: number | null = null;
 let askingOffset = false;
 
-/** Where the play line is (the same as the transport numbers. docs: shownTick in components/time.ts). */
+/** Where the play line is (the same as the transport numbers. docs: shownTick in time/position.ts). */
 export function playTick(): number {
   const state = current.state;
   if (!state) return 0;

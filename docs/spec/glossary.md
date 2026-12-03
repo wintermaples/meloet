@@ -158,7 +158,7 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | 音源 | instrument | `InstrumentKind`, `InstrumentRef` | |
 | 音色 | sound | `SoundView`, `SoundRef`, `SelectedSound` | |
 | グループ | group | `InstrumentGroup` | |
-| ドラム・キット | drums / kit | `pianoroll/drums.ts`, `DrumPiece` | |
+| ドラム・キット | drums / kit | `model/drums.ts`, `DrumPiece` | |
 | ためし弾き | audition | `audition` | Play an instrument from the shelf before choosing it. |
 | 弾くと鳴る先 | play target | | The track and instrument that sound when you play (input meter). |
 | 作った人 | maker | `vendor` | Of a plugin. |

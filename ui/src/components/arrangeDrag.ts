@@ -1,14 +1,14 @@
 // The mouse on arrange clips (spec 3, the arrange clip part; spec 4; mock R3-Arrange). Does not know the DOM.
 // Press → move → release. While moving, only the look changes; on release, exactly one MoveClips, TrimClip or RepeatClips is sent (architecture 17).
 // Moving and repeating take all selected clips together. Trimming or extending an edge is only for the one grabbed clip.
-// Coordinates are the same as arrangeGeom.ts (x from the left edge of the visible part, y from the top of the track rows, CSS px).
+// Coordinates are the same as geom/lanes.ts (x from the left edge of the visible part, y from the top of the track rows, CSS px).
 
 import { REPEAT_COUNT_MAX, type ClipEdge, type ClipView, type Command, type TrackView } from "../bridge";
 import { t } from "../text";
-import { blockAt, clipBox, trackRowAt, type Box, type LaneDims, type View } from "./arrangeGeom";
-import { positionText, signed, snapTick } from "./pianoroll/geom";
+import { blockAt, clipBox, trackRowAt, type Box, type LaneDims, type View } from "../geom/lanes";
+import { positionText, signed, snapTick } from "../model/notes";
 import { barFloat, barsMap } from "../time/bars";
-import { tickText, ticksPerBar, ticksPerBeat, type Bars, type Meter } from "./time";
+import { tickText, ticksPerBar, ticksPerBeat, type Bars, type Meter } from "../time/position";
 
 export interface ClipHit {
   clip: ClipView;

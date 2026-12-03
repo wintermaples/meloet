@@ -11,7 +11,7 @@ import {
   parseVelocity,
   rejectCommand,
   stepField,
-} from "../src/components/pianoroll/noteFields";
+} from "../src/model/noteFields";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { take } from "./pianoroll-fixture";
 

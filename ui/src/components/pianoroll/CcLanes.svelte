@@ -11,12 +11,13 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { metrics } from "../metrics.svelte";
-  import type { Meter } from "../time";
+  import type { Meter } from "../../time/position";
   import { gridTick, mapOf } from "../../time/bars";
   import { fitLanes, LANE_ORDER, LaneMouse, laneControl, type LaneBox, type LaneDrag } from "./cc";
   import { cursorCss } from "./cursor";
   import type { CursorKind, Mods } from "./drag";
   import * as G from "./geom";
+  import * as Notes from "../../model/notes";
   import { paintLane, paintLaneLive, type LanePicture } from "./paint";
   import { pedalMarks } from "./pedal";
   import { pedalFix } from "./pedalFix.svelte";
@@ -27,7 +28,7 @@
     meter: Meter;
     step: number;
     /** The shown take (null when what is being recorded is shown). */
-    take: G.Shown | null;
+    take: Notes.Shown | null;
     /** The height of the note area (CSS px). */
     areaH: number;
     /** The box of the pianoRollLive region (its top left is the note area's top left). */
@@ -74,7 +75,7 @@
   const marks = $derived(
     pedalFix.open && take && pr.take === take.take.id ? pedalMarks(pr.pedal, pedalFix.strength, new Set(pedalFix.excluded), g, sustainW) : [],
   );
-  const selFlags = $derived(take ? G.selectionFlags(take.take.controlTicks.length, selectedRanges) : null);
+  const selFlags = $derived(take ? Notes.selectionFlags(take.take.controlTicks.length, selectedRanges) : null);
 
   // ---- Mouse ----
 

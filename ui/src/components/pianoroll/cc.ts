@@ -5,9 +5,10 @@
 
 import { CONTROL_CC, CONTROL_PITCH_BEND, type Command, type ControlKind, type IndexRange, type TakeNotes } from "../../bridge";
 import { t } from "../../text";
-import { pad3, signed4 } from "../meterFormat";
-import type { Bars } from "../time";
-import { indexesOf, positionText, snapTick, tickToX, xToTick, type RollGeom, type Shown, type Snapper } from "./geom";
+import { pad3, signed4 } from "../../model/meterFormat";
+import type { Bars } from "../../time/position";
+import { indexesOf, positionText, snapTick, type Shown } from "../../model/notes";
+import { tickToX, xToTick, type RollGeom, type Snapper } from "./geom";
 import type { Mods } from "./drag";
 import type { LaneTag, Tool } from "./view.svelte";
 

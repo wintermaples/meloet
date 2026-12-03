@@ -8,7 +8,7 @@ import { t, type TextKey } from "../../text";
 import { openContextMenu, type MenuEntry, type MenuRow } from "../menu/contextMenu.svelte";
 import { CURVE_CHOSEN, KIND_BEND, KIND_S, kindName } from "./curve";
 import { SHAPE_RATES, SHAPES, rateTicks, type ShapeRange } from "./curveGeom";
-import { trackHome, type LaneOwner } from "./laneValue";
+import { trackHome, type LaneOwner } from "../../model/lanes";
 import { shapeTool } from "./shapeTool.svelte";
 
 /** What the list of a right click acts on besides the lane itself. */

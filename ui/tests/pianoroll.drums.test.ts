@@ -6,9 +6,10 @@ import { fakeScene } from "../scenes/fake";
 import { Auditioner } from "../src/components/pianoroll/audition";
 import { pianoRollCommand } from "../src/components/pianoroll/commands";
 import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
-import { DRUM_KEYS, drumKeyOf, drumName, drumTerm, isDrumKit, keyLabel, keysDrums, keysLabel, pianoRollDrums } from "../src/components/pianoroll/drums";
+import { DRUM_KEYS, drumKeyOf, drumName, drumTerm, isDrumKit, keyLabel, keysDrums, keysLabel, pianoRollDrums } from "../src/model/drums";
 import * as G from "../src/components/pianoroll/geom";
-import { DRUM_FIELD_ORDER, nextField, noteFieldSpec, readField } from "../src/components/pianoroll/noteFields";
+import * as Notes from "../src/model/notes";
+import { DRUM_FIELD_ORDER, nextField, noteFieldSpec, readField } from "../src/model/noteFields";
 import { noteMarks, paintRoll, paintRollKeys, paintVelocityLane, type RollPicture } from "../src/components/pianoroll/paint";
 import { drumFitRowPx, drumView, prView, zoomRowsBy } from "../src/components/pianoroll/view.svelte";
 import { THEME_IDS, palettes } from "../src/design/themes";
@@ -132,7 +133,7 @@ describe("row height (spec 3)", () => {
 
 describe("hit squares (geom.ts)", () => {
   // 0: kick at 1.1 (1 beat long), 1: snare at 1.2, 2: closed hi-hat at 1.1, 3: C4 at 1.1 (not in the kit).
-  const n = G.shownOf(
+  const n = Notes.shownOf(
     take([
       [0, TPQ, KICK, 104],
       [0, TPQ / 4, CLOSED_HH, 88],
@@ -180,7 +181,7 @@ describe("hit squares (geom.ts)", () => {
 
 describe("mouse (drag.ts)", () => {
   const NONE: Mods = { shift: false, alt: false, mod: false };
-  const n = G.shownOf(take([[TPQ, TPQ / 4, SNARE, 96]]), 0);
+  const n = Notes.shownOf(take([[TPQ, TPQ / 4, SNARE, 96]]), 0);
   let sent: Command[];
   let selected: IndexRange[];
   let drag: RollDrag;
@@ -241,7 +242,7 @@ describe("mouse (drag.ts)", () => {
 
 describe("velocity lane: notes on keys not in the kit are not shown there either (spec 3)", () => {
   // 0: C4 at 1.1 (not in the kit), 1: kick at 1.1, 2: C4 at 1.2 alone.
-  const n = G.shownOf(
+  const n = Notes.shownOf(
     take([
       [0, TPQ / 4, 60, 100],
       [0, TPQ / 4, KICK, 50],
@@ -310,7 +311,7 @@ describe("picture (paint.ts)", () => {
   const BOX = { x0: 0, y0: 0, x1: 696, y1: 440 };
   const colorOf = (r: number[]) => [r[4], r[5], r[6]].join(",");
   const is = (name: Parameters<typeof rgb>[0]) => Array.from(Float32Array.from(rgb(name))).join(",");
-  const n = G.shownOf(
+  const n = Notes.shownOf(
     take([
       [0, 2 * TPQ, KICK, 104],
       [0, TPQ / 4, 60, 80],
@@ -421,7 +422,7 @@ describe("note list panel and ↑ ↓", () => {
     const s = fakeScene("drumRoll")!.state;
     const clip = s.song.tracks[2]!.clips[0]!;
     const tk = take([[0, TPQ / 4, SNARE, 96]], clip.takeId);
-    const shownTake = G.shownOf(tk, clip.start + clip.takeOffset);
+    const shownTake = Notes.shownOf(tk, clip.start + clip.takeOffset);
     s.pianoRoll = { ...s.pianoRoll, take: clip.takeId, selectedNotes: [{ start: 0, end: 1 }] };
     const up = pianoRollCommand({ kind: "nudge", steps: 0, keys: 1 }, { state: s, shown: shownTake, playTick: 0 });
     expect(up).toEqual({ type: "moveNotes", take: clip.takeId, notes: [0], ticks: 0, keys: CLAP - SNARE, copy: false });

@@ -1,7 +1,7 @@
 // 「チューナー」 of the input meter: the text of the reading and the place of its bar. Pure functions.
 import type { MicPitch } from "../bridge";
 import { t } from "../text";
-import { noteName } from "./meterFormat";
+import { noteName } from "../model/meterFormat";
 
 /** Cents at the ends of the bar. */
 export const TUNER_CENTS = 50;

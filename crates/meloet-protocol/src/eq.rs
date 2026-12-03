@@ -4,7 +4,7 @@
 //! 0 「低い音」 (a shelf, or a cut with its slope), 1 「中の低い音」 and 2 「中の高い音」 (peaks),
 //! 3 「高い音」 (as 0), 4 to 7 four more peaks, heard only while in use. Which rows of the
 //! table each band has is `meloet_model::effects::eq4::band`; the screen's copy is
-//! `ui/src/components/params/eq.ts`, and the line it draws is the model's
+//! `ui/src/model/eq.ts`, and the line it draws is the model's
 //! (`ui/tests/fixtures/eq-curve-table.json`).
 //!
 //! Behind the line, the sound that comes out of the EQ: `Telemetry::eq_spectrum`, while the
@@ -164,7 +164,7 @@ mod tests {
     /// Writes `ui/src/bridge/generated/r14m5.ts`, the numbers of the drawn view, and
     /// `ui/tests/fixtures/eq-curve-table.json`: the model's line for several settings at
     /// many frequencies and three rates, for the screen's own arithmetic
-    /// (`ui/src/components/params/eq.ts`).
+    /// (`ui/src/model/eq.ts`).
     #[test]
     fn export_eq_numbers_and_curve_table() {
         use meloet_model::effects::eq_curve::{band_db, eq_db};

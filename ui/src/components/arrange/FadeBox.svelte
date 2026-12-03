@@ -6,9 +6,9 @@
   import { FADE_OUT_BARS_DEFAULT, FADE_OUT_BARS_MAX, type TrackView } from "../../bridge";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { tickToX, type View } from "../arrangeGeom";
+  import { tickToX, type View } from "../../geom/lanes";
   import { dragReading } from "../pianoroll/view.svelte";
-  import { readBars } from "../valueClamp";
+  import { readBars } from "../../model/valueClamp";
   import { closeFadeBox, fadeBox, songEndTick } from "./fadeBox.svelte";
 
   interface Props {

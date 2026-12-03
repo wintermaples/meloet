@@ -15,7 +15,7 @@
   import { current, send } from "../../state/app.svelte";
   import { BRACKET_CLOSE, BRACKET_OPEN, t } from "../../text";
   import { openContextMenu } from "../menu/contextMenu.svelte";
-  import { insertName } from "../sounds";
+  import { insertName } from "../../model/sounds";
   import { openShelf } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
   import { comparedHere, slotListenText } from "./compare";

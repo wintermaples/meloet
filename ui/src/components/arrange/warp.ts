@@ -8,9 +8,9 @@ import type { ColorName } from "../../design/tokens";
 import type { GlRect } from "../../gl/slot";
 import type { TempoMap } from "../../time/tempoMap";
 import { atOf, srcAt, type Marker } from "../../time/warpMap";
-import { tickToX, type View } from "../arrangeGeom";
+import { tickToX, type View } from "../../geom/lanes";
 import type { WaveArea } from "./audioClipGeom";
-import { cachedSourceMap, clipFrameAt, clipTickAt, followClipOf, type FollowClip } from "./follow";
+import { cachedSourceMap, clipFrameAt, clipTickAt, followClipOf, type FollowClip } from "../../model/follow";
 
 export { atOf, besideOnset, srcAt, warpMoved, WARP_SPEED_MOST, type Marker, type WarpMove } from "../../time/warpMap";
 

@@ -6,9 +6,11 @@ import type { AppState, AutomationView, LaneView, TrackView } from "../src/bridg
 import { fakeScene } from "../scenes/fake";
 import Arrange from "../src/components/Arrange.svelte";
 import * as A from "../src/components/automation/autoGeom";
+import * as Lanes from "../src/geom/lanes";
 import { laneDeleteCommand } from "../src/components/automation/laneKeys";
-import { bareText, handPosition, paramAt, paramPosition, positionText, valueAt } from "../src/components/automation/laneValue";
-import { blockAt, clipBox, rowTop, trackRowAt, type LaneDims as ClipDims } from "../src/components/arrangeGeom";
+import { bareText, handPosition, positionText, valueAt } from "../src/components/automation/laneValue";
+import { paramAt, paramPosition } from "../src/model/lanes";
+import { blockAt, clipBox, rowTop, trackRowAt, type LaneDims as ClipDims } from "../src/geom/lanes";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { closeContextMenu, contextMenu } from "../src/components/menu/contextMenu.svelte";
 import { pickClips, pickLane } from "../src/components/timeline/pick";
@@ -77,7 +79,7 @@ describe("track rows and band order", () => {
   ] as unknown as TrackView[];
   const d = { trackH: 64, laneH: 48, rowH: 24 };
   it("an open band is 48 each, folded bands share the 「▸」 row (24). A track with no bands has no row", () => {
-    const r = A.arrangeRows(tracks, [{ home: { kind: "track", track: 1 }, target: { kind: "pan" } }], d);
+    const r = Lanes.arrangeRows(tracks, [{ home: { kind: "track", track: 1 }, target: { kind: "pan" } }], d);
     expect(r.tops).toEqual([0, 64 + 48 + 24]);
     expect(r.lanes.map((l) => l.top)).toEqual([64]);
     expect(r.rows.map((x) => x.top)).toEqual([112]);

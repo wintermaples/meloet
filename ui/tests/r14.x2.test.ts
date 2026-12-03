@@ -7,11 +7,11 @@ import type { AppState, Command, OutsideView, ShelfView } from "../src/bridge";
 import { OUTSIDE_EARLY_MAX_MS } from "../src/bridge";
 import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
 import { FAKE_OUT_PORTS } from "../scenes/fakeR14X2";
-import { keysDrums } from "../src/components/pianoroll/drums";
+import { keysDrums } from "../src/model/drums";
 import OutsidePanel from "../src/components/params/OutsidePanel.svelte";
 import { readWhole } from "../src/components/params/outside";
 import { shelfCounts, shelfModel, type ShelfLook } from "../src/components/shelfList";
-import { sameSound, soundNameText, soundRefName, soundViewName } from "../src/components/sounds";
+import { sameSound, soundNameText, soundRefName, soundViewName } from "../src/model/sounds";
 import { stepNameText, t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

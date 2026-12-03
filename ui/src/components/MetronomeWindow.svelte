@@ -9,7 +9,7 @@
   import { CLICK_SOUNDS, CLICK_WHENS, type ClickSound, type ClickWhen, type Command, type TransportView } from "../bridge";
   import { send } from "../state/app.svelte";
   import { t, type TextKey } from "../text";
-  import { tempoText } from "./format";
+  import { tempoText } from "../model/format";
   import { metrics } from "./metrics.svelte";
   import { TapTempo, clickDbAt, clickDbText, clickFrac, parseClickDb } from "./metronome";
   import { KeySteps } from "./mixer/mixDrag";

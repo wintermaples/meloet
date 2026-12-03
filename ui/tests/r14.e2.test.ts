@@ -7,7 +7,7 @@ import type { AppState, LanePoints, LaneView } from "../src/bridge";
 import { createFakeTransport, encodeLane, fakeScene } from "../scenes/fake";
 import { decodeLane } from "../src/bridge/lane";
 import Arrange from "../src/components/Arrange.svelte";
-import type { View } from "../src/components/arrangeGeom";
+import type { View } from "../src/geom/lanes";
 import * as A from "../src/components/automation/autoGeom";
 import { CURVE_AMOUNT_STEPS, KIND_BEND, KIND_S, amountThrough, curveShape, handleShare, stepsOf } from "../src/components/automation/curve";
 import * as C from "../src/components/automation/curveGeom";

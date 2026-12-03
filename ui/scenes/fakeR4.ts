@@ -5,8 +5,8 @@
 // fake has no second voice to listen to: the lead's heads are made up, each chosen head's place moved by a few tens of
 // milliseconds that depend on the blob.
 
-import { cachedSourceMap, clipFrameAt, clipTickAt, followClipOf } from "../src/components/arrange/follow";
-import { blobsShifted, warpTidied, type BlobSpan } from "../src/components/pianoroll/voiceTime";
+import { cachedSourceMap, clipFrameAt, clipTickAt, followClipOf } from "../src/model/follow";
+import { blobsShifted, warpTidied, type BlobSpan } from "../src/model/voiceTime";
 import { TempoMap } from "../src/time/tempoMap";
 import { atOf, type Marker } from "../src/time/warpMap";
 import type { FakeState } from "./fake";

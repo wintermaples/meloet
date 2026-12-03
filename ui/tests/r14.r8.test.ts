@@ -6,7 +6,7 @@ import type { AppState, Command, TakeCompareView } from "../src/bridge";
 import { createFakeTransport, encodeTake, fakeScene } from "../scenes/fake";
 import { fakeCompare, fakeTakeIds, r8Takes, R8_CLIP, R8_TAKES } from "../scenes/fakeR8";
 import { decodeTake } from "../src/bridge/take";
-import * as G from "../src/components/pianoroll/geom";
+import * as G from "../src/model/notes";
 import {
   COME_CHANGED,
   COME_MOVED,

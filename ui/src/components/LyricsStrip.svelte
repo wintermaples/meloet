@@ -11,7 +11,7 @@
   import { t } from "../text";
   import { mapOf } from "../time/bars";
   import { characters, lyricsAt, type LyricsNow } from "./lyrics";
-  import { shownTick } from "./time";
+  import { shownTick } from "../time/position";
 
   const lyrics = $derived(current.state?.timeline.lyrics ?? []);
   const chars = $derived(lyrics.map((l) => characters(l.text)));

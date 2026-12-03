@@ -11,6 +11,7 @@ import { chordPick } from "../src/components/pianoroll/chordPick.svelte";
 import { SINGLE } from "../src/components/pianoroll/chords";
 import { heldRow, type Drag } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import { DRUM_NAME_HIGHLIGHT, paintRoll, paintRollKeys, ROW_HIGHLIGHT, type RollPicture } from "../src/components/pianoroll/paint";
 import Roll from "../src/components/pianoroll/Roll.svelte";
 import { cancelDrag, drumView, prPanels, prView } from "../src/components/pianoroll/view.svelte";
@@ -66,7 +67,7 @@ describe("the letters of the key column (geom)", () => {
 });
 
 describe("the row a drag holds (heldRow)", () => {
-  const n = G.shownOf(take([[0, TPQ, 60], [TPQ, TPQ, 64]]), 0);
+  const n = Notes.shownOf(take([[0, TPQ, 60], [TPQ, TPQ, 64]]), 0);
   const press = { x: 0, y: 0, moved: true };
   it("a move: the grabbed note's row moved by the keys the move allows; a length change: the grabbed note's row", () => {
     const move: Drag = { kind: "move", press, notes: [0, 1], grab: 1, copy: false, ticks: 0, keys: 3, selectOnClick: false };
@@ -96,7 +97,7 @@ describe("the highlighted row in the pictures (paint input `row`)", () => {
       scale: { root: 0, mode: "major", lock: true, highlight: true },
       meter: { num: 4, den: 4 },
       step: TPQ / 4,
-      shown: G.shownOf(take([[0, TPQ, 64, 100], [0, TPQ, 61, 100]]), 0),
+      shown: Notes.shownOf(take([[0, TPQ, 64, 100], [0, TPQ, 61, 100]]), 0),
       origin: null,
       selected: null,
       live: null,

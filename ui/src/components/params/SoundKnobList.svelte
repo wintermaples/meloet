@@ -7,7 +7,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { livePosition } from "../automation/autoState.svelte";
-  import { laneMoves, laneOf } from "../automation/laneValue";
+  import { laneMoves, laneOf } from "../../model/lanes";
   import ParamRow from "./ParamRow.svelte";
   import { paramUi } from "./paramUi.svelte";
   import { arrowToChosenRow } from "./rowKeys";

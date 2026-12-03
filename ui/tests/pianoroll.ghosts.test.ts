@@ -6,6 +6,7 @@ import type { ClipView, TrackView } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import { toolbarParts, toolbarWithGhost } from "../src/components/fit";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import {
   GHOST_MAX,
   ghostCandidates,
@@ -43,7 +44,7 @@ function picture(ghosts: GhostPicture | null, over: Partial<RollPicture> = {}): 
     scale: { root: 0, mode: "major", lock: false, highlight: false },
     meter: { num: 4, den: 4 },
     step: TPQ / 4,
-    shown: G.shownOf(take([[TPQ, TPQ, 64, 100]]), 0),
+    shown: Notes.shownOf(take([[TPQ, TPQ, 64, 100]]), 0),
     origin: null,
     selected: null,
     live: null,
@@ -195,7 +196,7 @@ describe("the picture", () => {
 describe("they cannot be pressed", () => {
   it("hit tests and box selection read only the shown take", () => {
     // A ghost at 1.2 on key 64; the shown take has nothing there.
-    const shown = G.shownOf(take([[3 * TPQ, TPQ, 60]]), 0);
+    const shown = Notes.shownOf(take([[3 * TPQ, TPQ, 60]]), 0);
     const x = 50;
     const y = (72 - 64) * 12 + 5;
     expect(G.hitNote(shown, GEOM, x, y, 6)).toBeNull();

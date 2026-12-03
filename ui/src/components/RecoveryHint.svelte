@@ -6,9 +6,9 @@
   import { current, send } from "../state/app.svelte";
   import { SENTENCE_JOIN, t } from "../text";
   import Button from "./Button.svelte";
-  import { dayAndTime, termParts } from "./format";
+  import { dayAndTime, termParts } from "../model/format";
   import { mapOf } from "../time/bars";
-  import { positionText } from "./time";
+  import { positionText } from "../time/position";
 
   const TERM = "なおすためのファイル";
   const recovery = $derived(current.state?.workspace.recovery ?? null);

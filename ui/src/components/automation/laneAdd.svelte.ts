@@ -7,7 +7,7 @@ import type { AutoTarget, Command, LaneName, TrackView } from "../../bridge";
 import { current, send } from "../../state/app.svelte";
 import { laneNameText } from "../history/stepText";
 import { contextMenu, openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
-import { laneOf } from "./laneValue";
+import { laneOf } from "../../model/lanes";
 
 const TARGETS: readonly { target: AutoTarget; name: LaneName }[] = [
   { target: { kind: "volume" }, name: { kind: "volume" } },

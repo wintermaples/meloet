@@ -3,11 +3,11 @@
 
 import { CONTROL_PITCH_BEND, type ClipView, type Command, type ControlKind, type TakeNotes } from "../../bridge";
 import { t } from "../../text";
-import { notePositionText, rangeText } from "../format";
-import { signed4 } from "../meterFormat";
-import type { Bars } from "../time";
+import { notePositionText, rangeText } from "../../model/format";
+import { signed4 } from "../../model/meterFormat";
+import type { Bars } from "../../time/position";
 import { isOnOff, MODULATION_CC, settle, SUSTAIN_CC, switchText, valueRange, valueText } from "./cc";
-import { readNotePositionLoose, type FieldSpec, type LooseValue } from "./noteFields";
+import { readNotePositionLoose, type FieldSpec, type LooseValue } from "../../model/noteFields";
 
 export type CcFieldName = "position" | "value";
 /** Order from left to right (the Tab order). */

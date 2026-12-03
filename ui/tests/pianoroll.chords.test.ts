@@ -27,6 +27,7 @@ import {
 } from "../src/components/pianoroll/chords";
 import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import { paintLive } from "../src/components/pianoroll/paint";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
 import { prView, type Tool } from "../src/components/pianoroll/view.svelte";
@@ -150,7 +151,7 @@ describe("chords of the key (mock P10-ChordTable A)", () => {
 
 describe("drawing chords with the draw tool (drag.ts)", () => {
   const NONE: Mods = { shift: false, alt: false, mod: false };
-  const n = G.shownOf(take([[0, TPQ, 60, 80]]), 0);
+  const n = Notes.shownOf(take([[0, TPQ, 60, 80]]), 0);
   const y = (key: number) => (GEOM.topKey - key) * GEOM.rowH + 5;
   const x = (tick: number) => tick * GEOM.ppt;
   let sent: Command[];

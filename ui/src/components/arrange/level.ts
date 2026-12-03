@@ -7,7 +7,7 @@ import type { ClipView, LevelPointView } from "../../bridge";
 import { CLIP_GAIN_MAX_DB, CLIP_GAIN_MIN_DB } from "../../bridge/types";
 import type { ColorName } from "../../design/tokens";
 import type { GlRect } from "../../gl/slot";
-import { tickToX, xToTick, type Box, type LaneDims, type View } from "../arrangeGeom";
+import { tickToX, xToTick, type Box, type LaneDims, type View } from "../../geom/lanes";
 import { clampGain, gainAtY, gainLineY, waveArea, type WaveArea } from "./audioClipGeom";
 import type { AudioDragValue } from "./audioDrag.svelte";
 

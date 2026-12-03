@@ -10,7 +10,7 @@ import {
   type Event,
   type Telemetry,
 } from "../bridge";
-import { asSong, heardEntry as entryHeard } from "../components/timeline/sectionLane";
+import { asSong, heardEntry as entryHeard } from "../time/heard";
 import { noteCopied } from "./copied";
 
 let state = $state.raw<AppState | null>(null);

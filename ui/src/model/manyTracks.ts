@@ -45,7 +45,7 @@ export function runsKept<T extends object>(items: readonly T[], from: number, to
   });
 }
 
-// Track rows with what goes with them (the folder rows above, the bands and lanes below; automation/autoGeom.ts): row `i`
+// Track rows with what goes with them (the folder rows above, the bands and lanes below; geom/lanes.ts): row `i`
 // spans from `bottoms[i - 1]` (0 for the first) to `bottoms[i]`.
 
 /** The rows from `from` to `to` (not included) whose spans meet [y0, y1). */

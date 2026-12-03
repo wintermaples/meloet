@@ -10,20 +10,11 @@ import Arrange from "../src/components/Arrange.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import TrackHeads from "../src/components/TrackHeads.svelte";
 import { closeFadeBox, fadeBox, songEndTick } from "../src/components/arrange/fadeBox.svelte";
-import { arrangeRows } from "../src/components/automation/autoGeom";
+import { arrangeRows } from "../src/geom/lanes";
 import { livePosition, refreshPositions } from "../src/components/automation/autoState.svelte";
 import { forgetHand, handAt, noteHand } from "../src/components/automation/handValue";
-import {
-  MASTER_HOME,
-  handPosition,
-  hasLaneRef,
-  isOnMaster,
-  isOnTrack,
-  laneMoves,
-  masterHome,
-  masterOwner,
-  trackHome,
-} from "../src/components/automation/laneValue";
+import { MASTER_HOME, hasLaneRef, isOnMaster, isOnTrack, laneMoves, masterHome, masterOwner, trackHome } from "../src/model/lanes";
+import { handPosition } from "../src/components/automation/laneValue";
 import { historyRowText, stepPlaceText } from "../src/components/history/stepText";
 import { closeContextMenu, contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { topMenus } from "../src/components/menu/menus";

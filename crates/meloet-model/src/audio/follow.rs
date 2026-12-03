@@ -14,7 +14,7 @@
 //! A clip follows only when it is asked to (`AudioShape::follow`) and its take has a tempo.
 //!
 //! The one who makes the stretched audio, the engine's table of clips and the waveform all
-//! use [`FileClock`]; the screen's copy is `ui/src/components/arrange/follow.ts`, checked
+//! use [`FileClock`]; the screen's copy is `ui/src/model/follow.ts`, checked
 //! against the table `tests/follow.rs` writes.
 
 use super::SourceTempo;

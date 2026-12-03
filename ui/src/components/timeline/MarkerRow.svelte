@@ -8,12 +8,12 @@
   import { t } from "../../text";
   import { nearestBeatTick } from "../../time/bars";
   import type { TempoMap } from "../../time/tempoMap";
-  import { tickToX, xToTick, type View } from "../arrangeGeom";
+  import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { openContextMenu } from "../menu/contextMenu.svelte";
   import { metrics } from "../metrics.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { positionText } from "../time";
-  import { readBars } from "../valueClamp";
+  import { positionText } from "../../time/position";
+  import { readBars } from "../../model/valueClamp";
   import { pickTimeline } from "./pick";
   import { closeSpaceBox, openSpaceBox, spaceBox } from "./spaceBox.svelte";
 

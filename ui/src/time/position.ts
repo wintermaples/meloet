@@ -1,11 +1,11 @@
 // Time in the song (docs/architecture.md 11). Gives the same answers as crates/meloet-model/src/time.rs. Pure functions with no DOM.
 
 import { positionAt, type Telemetry, type TransportView } from "../bridge";
-import { barsMap, type Bars } from "../time/bars";
-import { TICKS_PER_QUARTER } from "../time/ticks";
+import { barsMap, type Bars } from "./bars";
+import { TICKS_PER_QUARTER } from "./ticks";
 
-export type { Bars } from "../time/bars";
-export { TICKS_PER_QUARTER } from "../time/ticks";
+export type { Bars } from "./bars";
+export { TICKS_PER_QUARTER } from "./ticks";
 
 /** The usable tempo (the owner's decision). In steps of 0.01. */
 export const TEMPO_MIN = 30;

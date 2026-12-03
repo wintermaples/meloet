@@ -4,7 +4,7 @@ import { EFFECT_PARAMS } from "../src/bridge/generated/effects";
 import { EQ_SPECTRUM_BANDS } from "../src/bridge/generated/r14m5";
 import type { FakeState } from "./fake";
 import type { Change, Command, InsertRef, SelectedInsert } from "../src/bridge/types";
-import { EQ_BAND_ROWS, bandAt, freeBand, inUse, withBand } from "../src/components/params/eq";
+import { EQ_BAND_ROWS, bandAt, freeBand, inUse, withBand } from "../src/model/eq";
 
 function eqOf(state: FakeState, insert: InsertRef): SelectedInsert | null {
   const sel = state.params.selected;

@@ -1,6 +1,6 @@
 // The clash map (「ぶつかり地図」; spec 3): a thin strip under the chosen track's row,
 // a bar of cells for each slice (a bar of the song), one row of cells for each band, the high band on top. Does not know the DOM.
-// Coordinates are CSS px from the strip's top left; x as arrangeGeom: "px from the song start − horizontal scroll".
+// Coordinates are CSS px from the strip's top left; x as geom/lanes.ts: "px from the song start − horizontal scroll".
 
 import type { ClashFix, ClashPartnerView, ClashView, Command, TrackView } from "../../bridge";
 import { CLASH_ABSENT, CLASH_BANDS, CLASH_EDGES_HZ, CLASH_NOBODY, CLASH_SOME, CLASH_STRONG } from "../../bridge/types";
@@ -8,9 +8,9 @@ import type { ColorName } from "../../design/tokens";
 import type { GlRect } from "../../gl/slot";
 import { BRACKET_CLOSE, BRACKET_OPEN, RANGE_MARK, STATUS_JOIN, t } from "../../text";
 import type { TempoMap } from "../../time/tempoMap";
-import { tickToX, xToTick, type View } from "../arrangeGeom";
+import { tickToX, xToTick, type View } from "../../geom/lanes";
 import type { MenuEntry, MenuRow } from "../menu/contextMenu.svelte";
-import { freqText } from "../params/eq";
+import { freqText } from "../../model/eq";
 
 export type ClashLook = "clear" | "some" | "strong";
 

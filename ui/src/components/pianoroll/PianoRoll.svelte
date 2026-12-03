@@ -10,9 +10,10 @@
   import { textWidth } from "../fit";
   import { menuOpened } from "../../lib/menu";
   import { term } from "../../lib/tip.svelte";
-  import { termParts } from "../format";
+  import { termParts } from "../../model/format";
   import { metrics } from "../metrics.svelte";
   import * as G from "./geom";
+  import * as Notes from "../../model/notes";
   import NoteInspector from "./NoteInspector.svelte";
   import CcListPanel from "./CcListPanel.svelte";
   import NoteListPanel from "./NoteListPanel.svelte";
@@ -38,7 +39,7 @@
   const pr = $derived(current.state!.pianoRoll);
   const noteTotal = $derived(shown.clip?.noteCount ?? 0);
   /** For a vocal clip the right panel is about the chosen blobs of its voice. */
-  const selectedCount = $derived(voice.view ? voice.chosen.length : G.indexesOf(pr.selectedNotes).length);
+  const selectedCount = $derived(voice.view ? voice.chosen.length : Notes.indexesOf(pr.selectedNotes).length);
   const cc = $derived(G.ccCounts(shown.take));
 
   // Left and right panels: when first shown, if the note area is less than 4 bars (640), they start folded (the band table in spec 3).

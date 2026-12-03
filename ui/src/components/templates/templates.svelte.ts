@@ -7,7 +7,7 @@ import { t } from "../../text";
 import type { MenuEntry } from "../menu/contextMenu.svelte";
 import type { ListEntry } from "../menu/menus";
 import { INSERT_SLOTS } from "../../bridge/types";
-import { stripName, stripSlots } from "../mixer/stripName";
+import { stripName, stripSlots } from "../../model/mix";
 import type { BoxAt } from "../plugins/favorites.svelte";
 
 /** As Rust's `templates::name_of`: the spaces at the ends taken off, at most TEMPLATE_NAME_MAX characters; null when nothing is left. */

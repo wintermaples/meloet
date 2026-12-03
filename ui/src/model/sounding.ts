@@ -2,7 +2,7 @@
 // Used by 「鳴っている音 C3 E3 G3 C4」 in the status line (mock F-PRPlay), by the lit keys of the piano roll's keyboard column (spec 3, the piano roll while playing)
 // and by the lit notes of the note area (glow.ts).
 
-import type { ClipView } from "../../bridge";
+import type { ClipView } from "../bridge";
 
 export interface SoundingTake {
   id: number;

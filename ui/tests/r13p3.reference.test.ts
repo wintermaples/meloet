@@ -7,7 +7,7 @@ import type { ReferenceView } from "../src/bridge";
 import { createFakeTransport, encodeTelemetry, fakeState } from "../scenes/fake";
 import { FAKE_REFERENCE, NO_REFERENCE } from "../scenes/fakeR13P3";
 import { decodeTelemetry } from "../src/bridge/telemetry";
-import { signedDb } from "../src/components/format";
+import { signedDb } from "../src/model/format";
 import ReferenceButton from "../src/components/ReferenceButton.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";

@@ -4,14 +4,14 @@
 import { EFFECT_PARAMS } from "../../bridge/types";
 import type { EffectName, HistoryRow, KnobTieName, LaneName, LibraryView, SongView, StepName, StepPlace, StepWhat, StripName, TrackRef } from "../../bridge";
 import { fill, stepNameText as rawStepName, t, textLanguage } from "../../text";
-import { gridText, scaleName, tempoText } from "../format";
-import { noteName } from "../meterFormat";
-import { faderText, panText } from "../mixer/scale";
-import { busLetter } from "../mixer/sends";
-import { stripName } from "../mixer/stripName";
-import { paramName, valueNumberText, valueText } from "../params/paramRows";
+import { gridText, scaleName, tempoText } from "../../model/format";
+import { noteName } from "../../model/meterFormat";
+import { faderText, panText } from "../../model/mix";
+import { busLetter } from "../../model/mix";
+import { stripName } from "../../model/mix";
+import { paramName, valueNumberText, valueText } from "../../model/params";
 import { controlName } from "../pianoroll/ccFields";
-import { soundNameText } from "../sounds";
+import { soundNameText } from "../../model/sounds";
 import { chordText } from "../timeline/chordLane";
 
 /** The return name (「A リバーブ」) is made from the current song. */

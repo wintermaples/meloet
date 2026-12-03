@@ -9,10 +9,10 @@ import { WAVE } from "../../gl/dims";
 import type { GlWave } from "../../gl/slot";
 import type { WaveSource } from "../../gl/wave";
 import type { TempoMap } from "../../time/tempoMap";
-import { tickToX, xToTick, type View } from "../arrangeGeom";
+import { tickToX, xToTick, type View } from "../../geom/lanes";
 import { clampGain, gainFactor, type WaveArea } from "./audioClipGeom";
 import type { AudioDragValue } from "./audioDrag.svelte";
-import { cachedSourceMap, clipFrameAt, clipTickAt, type FollowClip } from "./follow";
+import { cachedSourceMap, clipFrameAt, clipTickAt, type FollowClip } from "../../model/follow";
 import { srcAt, type Marker } from "./warp";
 
 /**

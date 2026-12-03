@@ -6,7 +6,7 @@ import type { AutoTarget, Command } from "../../bridge";
 import { EFFECT_PARAMS, SOUND_KNOBS } from "../../bridge/types";
 import { current } from "../../state/app.svelte";
 import { dbToFrac } from "../mixer/scale";
-import { laneKey, MASTER_HOME, panPosition, paramPosition } from "./laneValue";
+import { laneKey, MASTER_HOME, panPosition, paramPosition } from "../../model/lanes";
 
 const hands = new Map<string, number>();
 

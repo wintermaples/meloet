@@ -2,7 +2,7 @@
 
 import { EXPORT_MATCH_LUFS, EXPORT_MATCH_TRUE_PEAK_DB, type Telemetry } from "../../bridge";
 import { t } from "../../text";
-import { dbNumber } from "../format";
+import { dbNumber } from "../../model/format";
 
 /** The numbers change at most 4 times a second (not every frame: docs/architecture.md 7). */
 export const FINISH_TEXT_MS = 250;

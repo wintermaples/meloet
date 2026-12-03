@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EffectKind, LibraryView, PluginRowView, SongView } from "../src/bridge/types";
-import { stripName } from "../src/components/mixer/stripName";
+import { stripName } from "../src/model/mix";
 
 const slots = (effects: (EffectKind | null)[]) =>
   effects.map((effect) => (effect === null ? null : { effect: { kind: "builtin", effect }, bypassed: false }));

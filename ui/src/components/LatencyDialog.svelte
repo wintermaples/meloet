@@ -9,7 +9,7 @@
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
   import Button from "./Button.svelte";
-  import { msText, textParts } from "./format";
+  import { msText, textParts } from "../model/format";
   import { metrics } from "./metrics.svelte";
 
   const app = $derived(current.state);

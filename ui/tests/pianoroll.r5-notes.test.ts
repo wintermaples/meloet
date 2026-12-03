@@ -8,7 +8,7 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import CcListPanel from "../src/components/pianoroll/CcListPanel.svelte";
 import { ccGroups, ccLines, ccRow, commitControl, controlFieldSpec, controlName, controlOf, neighborPoint } from "../src/components/pianoroll/ccFields";
 import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
-import { noteFieldSpec, readField, stepField } from "../src/components/pianoroll/noteFields";
+import { noteFieldSpec, readField, stepField } from "../src/model/noteFields";
 import { ccList, inspectorFolds } from "../src/components/pianoroll/view.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";

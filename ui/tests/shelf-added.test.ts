@@ -10,7 +10,7 @@ import InputMeter from "../src/components/InputMeter.svelte";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { drumMoveReading } from "../src/components/pianoroll/drag";
-import { drumKeysOf, drumName, keyCountsText, keyLabel, selectedKeysText, trackDrums } from "../src/components/pianoroll/drums";
+import { drumKeysOf, drumName, keyCountsText, keyLabel, selectedKeysText, trackDrums } from "../src/model/drums";
 import type { DrumGeom, RollGeom } from "../src/components/pianoroll/geom";
 import { paintRollKeys } from "../src/components/pianoroll/paint";
 import RightRail from "../src/components/RightRail.svelte";

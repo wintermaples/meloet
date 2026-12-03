@@ -1,132 +1,15 @@
 // The shape of automation lanes in the arrange (spec 2 "Automation point", spec 3 (Y16), mock R10-AutoEdit, F6-AutoRec). Does not know the DOM.
-// Just below a track's row come the open lanes (size.lane each) and the 「＋ 帯を足す ▾」 row (size.row).
-// Coordinates inside a lane are CSS px from the lane's top left. x is the same as arrangeGeom: "px from the song start − horizontal scroll".
+// Where the lanes go among the track rows is `arrangeRows` in geom/lanes.ts.
+// Coordinates inside a lane are CSS px from the lane's top left. x is the same as geom/lanes.ts: "px from the song start − horizontal scroll".
 
-import type { FolderView, LanePoints, LaneRef, LaneView, TrackView } from "../../bridge";
-import type { FolderSpot } from "../arrange/folders";
+import type { LanePoints } from "../../bridge";
 import type { ColorName } from "../../design/tokens";
 import type { GlRect } from "../../gl/slot";
 import { nearestBeatTick } from "../../time/bars";
 import type { TempoMap } from "../../time/tempoMap";
-import { tickToX, xToTick, type View } from "../arrangeGeom";
-import { tickText } from "../time";
+import { tickToX, xToTick, type View } from "../../geom/lanes";
+import { tickText } from "../../time/position";
 import { curveShape, handleShare } from "./curve";
-import { hasLaneRef, type LaneOwner } from "./laneValue";
-
-// ---- Track rows and the order of lanes ----
-
-export interface RowDims {
-  /** size.track */
-  trackH: number;
-  /** size.lane: one open lane */
-  laneH: number;
-  /** size.row: the 「＋ 帯を足す ▾」 row */
-  rowH: number;
-  /** The row whose vocal is being edited (ArrangeView.tallTrack), and its height (part.track.vocal). */
-  tall?: { track: number | null; h: number };
-}
-
-export interface OpenLane {
-  /** The track, or the master standing in as one (`masterOwner`). */
-  track: LaneOwner;
-  lane: LaneView;
-  top: number;
-}
-
-export interface AddRow {
-  track: TrackView;
-  top: number;
-}
-
-export interface ArrangeRows {
-  /** The top of each track row (in track order). */
-  tops: number[];
-  /** The bottom of each track block (the row, and the lanes and row below it). */
-  bottoms: number[];
-  /** The height of each track row (only the row whose vocal is being edited is taller). */
-  heights: number[];
-  lanes: OpenLane[];
-  rows: AddRow[];
-  /** The row 「マスター」 at the foot, while the master has a lane: its lane open (size.lane), or folded (size.row). */
-  master: { top: number; height: number; folded: boolean } | null;
-  /** The height of the tracks' rows, without the master's. */
-  tracksHeight: number;
-  /** The top of the band 「いいとこ取り」, when one is open. */
-  bandTop: number | null;
-  /** The rows of folders (size.row each), right above their first tracks. */
-  folders: { folder: FolderView; top: number; height: number }[];
-  height: number;
-  /** The top of the strip of the clash map, right under its track's row, when one is shown. */
-  stripTop: number | null;
-}
-
-/**
- * Tracks that show the 「＋ 帯を足す ▾」 row: only tracks that have lanes (mock F7-Answers92 and F6-AutoRec 2 to 5 have no row).
- * Where to add a gain or pan lane to a track with no lanes yet is in neither the spec nor the mock (left open for the design).
- */
-export const showsAddRow = (track: TrackView) => track.lanes.length > 0;
-
-/**
- * Lanes in the order they were added. Folded lanes are not shown (they are opened again from the 「＋ 帯を足す ▾」 list).
- * `band`: the band 「いいとこ取り」 that is open, right under its track's row and above the track's lanes.
- * `spots`: the rows of folders before the tracks they say (`folderLayout`; `tracks` are then the shown ones).
- * `strip`: the strip of the clash map, right under its track's row, above the band 「いいとこ取り」.
- */
-export function arrangeRows(
-  tracks: readonly TrackView[],
-  folded: readonly LaneRef[],
-  d: RowDims,
-  master: LaneOwner | null = null,
-  band: { track: number; height: number } | null = null,
-  spots: readonly FolderSpot[] = [],
-  strip: { track: number; height: number } | null = null,
-): ArrangeRows {
-  const out: ArrangeRows = { tops: [], bottoms: [], heights: [], lanes: [], rows: [], master: null, tracksHeight: 0, bandTop: null, folders: [], height: 0, stripTop: null };
-  let y = 0;
-  const foldersAt = (at: number) => {
-    for (const s of spots) {
-      if (s.at !== at) continue;
-      out.folders.push({ folder: s.folder, top: y, height: d.rowH });
-      y += d.rowH;
-    }
-  };
-  for (const [at, track] of tracks.entries()) {
-    foldersAt(at);
-    const h = d.tall && d.tall.track === track.id ? d.tall.h : d.trackH;
-    out.tops.push(y);
-    out.heights.push(h);
-    y += h;
-    if (strip && strip.track === track.id) {
-      out.stripTop = y;
-      y += strip.height;
-    }
-    if (band && band.track === track.id) {
-      out.bandTop = y;
-      y += band.height;
-    }
-    for (const lane of track.lanes) {
-      if (hasLaneRef(folded, track.id, lane.target)) continue;
-      out.lanes.push({ track, lane, top: y });
-      y += d.laneH;
-    }
-    if (showsAddRow(track)) {
-      out.rows.push({ track, top: y });
-      y += d.rowH;
-    }
-    out.bottoms.push(y);
-  }
-  foldersAt(tracks.length);
-  out.tracksHeight = y;
-  const lane = master?.lanes[0];
-  if (master && lane) {
-    const shut = hasLaneRef(folded, master.id, lane.target);
-    out.master = { top: y, height: shut ? d.rowH : d.laneH, folded: shut };
-    if (!shut) out.lanes.push({ track: master, lane, top: y });
-    y += out.master.height;
-  }
-  out.height = y;
-  return out;
-}
 
 // ---- Inside a lane: values and height ----
 

@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, fakeState } from "../scenes/fake";
 import { languageFromUrl } from "../scenes/fakeWave3";
-import { termParts } from "../src/components/format";
+import { termParts } from "../src/model/format";
 import { stepNameText as stepText } from "../src/components/history/stepText";
-import { DRUM_KEYS, drumName, drumTerm } from "../src/components/pianoroll/drums";
-import { rangeText } from "../src/components/format";
-import { readBars } from "../src/components/valueClamp";
+import { DRUM_KEYS, drumName, drumTerm } from "../src/model/drums";
+import { rangeText } from "../src/model/format";
+import { readBars } from "../src/model/valueClamp";
 import { BRACKET_CLOSE, BRACKET_OPEN, findTerm, LIST_COMMA, rawText, STATUS_JOIN, stepNameText, t, TERM_SEPARATOR, textLanguage, useLanguage } from "../src/text";
 import { tickRangeText } from "../src/time/bars";
 

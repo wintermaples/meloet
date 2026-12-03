@@ -29,7 +29,7 @@
   import { alsoKeysClips } from "./keysIn";
   import { closeRepeatBox, openRepeatBox, repeatBox } from "./arrange/repeatBox.svelte";
   import { reveal } from "./arrange/reveal.svelte";
-  import { clipMarks, NO_MARKS } from "./params/clipFields";
+  import { clipMarks, NO_MARKS } from "../model/clipFields";
   import { audioDrag, type AudioDragValue } from "./arrange/audioDrag.svelte";
   import * as W from "./arrange/wave";
   import { WaveBook } from "./arrange/wavePeaks.svelte";
@@ -42,14 +42,17 @@
   import { aiPointMenuRow } from "./aiPoint/aiPoint.svelte";
   import type { BoxAt } from "./plugins/favorites.svelte";
   import { openContextMenu, type MenuEntry, type MenuRow } from "./menu/contextMenu.svelte";
-  import { joinable, overdubClipName, pasteable, repeatCountOf, splitTick } from "./clipEdits";
+  import { joinable, overdubClipName, pasteable, repeatCountOf, splitTick } from "../model/clipEdits";
   import { bounceable } from "./arrange/bounce";
   import { clipEdit, renameCommand, startClipRename, stopClipRename } from "./clipName.svelte";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
   import * as CD from "./arrangeDrag";
   import * as G from "./arrangeGeom";
-  import { gridText, tempoText, termParts, textParts } from "./format";
+  import * as Ruler from "../geom/ruler";
+  import * as Lanes from "../geom/lanes";
+  import * as TimeBars from "../time/bars";
+  import { gridText, tempoText, termParts, textParts } from "../model/format";
   import { metrics } from "./metrics.svelte";
   import { shownRows } from "./panes.svelte";
   import {
@@ -62,7 +65,7 @@
     visibleTicks,
     zoomArrangeBy,
   } from "./pianoroll/view.svelte";
-  import { shownTick, ticksPerBar, ticksPerBeat } from "./time";
+  import { shownTick, ticksPerBar, ticksPerBeat } from "../time/position";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../time/bars";
   import type { GridLine } from "../gl/slot";
   import ChordsRow from "./timeline/ChordsRow.svelte";
@@ -73,13 +76,13 @@
   import MarkerRow from "./timeline/MarkerRow.svelte";
   import PunchRange from "./timeline/PunchRange.svelte";
   import TempoBand from "./timeline/TempoBand.svelte";
-  import { changeCount, summaries } from "./timeline/tempoGeom";
+  import { changeCount, summaries } from "../geom/tempoGeom";
   import { pickClips } from "./timeline/pick";
-  import { arrangeRows, showsAddRow } from "./automation/autoGeom";
+  import { arrangeRows, showsAddRow } from "../geom/lanes";
   import AutoLane from "./automation/AutoLane.svelte";
-  import { masterOwner } from "./automation/laneValue";
+  import { masterOwner } from "../model/lanes";
   import FadeBox from "./arrange/FadeBox.svelte";
-  import { folderClipRects, folderLayout } from "./arrange/folders";
+  import { folderClipRects, folderLayout } from "../geom/folders";
   import { bandHeight, compable } from "./comp/comp";
   import CompBand from "./comp/CompBand.svelte";
   import ClashStrip from "./arrange/ClashStrip.svelte";
@@ -92,7 +95,7 @@
   import { warpUi } from "./arrange/warpUi.svelte";
   import AudioClipNotes from "./arrange/AudioClipNotes.svelte";
   import DropFrame from "./arrange/DropFrame.svelte";
-  import { byKey, MANY_TRACKS, runsKept, spanAt, spansHeight, spansMeeting, type Run } from "./manyTracks";
+  import { byKey, MANY_TRACKS, runsKept, spanAt, spansHeight, spansMeeting, type Run } from "../model/manyTracks";
 
   let { children }: { children?: Snippet } = $props();
 
@@ -146,13 +149,13 @@
   const perBar = $derived(ticksPerBar({ num: timeline.meterNum, den: timeline.meterDen }));
   const pxPerTick = $derived(barPx / perBar);
   /** Whether to draw beat lines in the clip area too. Only bar lines unless zoomed in enough to snap to beats. */
-  const gridBeats = $derived(G.beatsShown(barPx, perBar, ticksPerBeat({ num: timeline.meterNum, den: timeline.meterDen }), metrics.px("mock.arrange.bar") / 2));
+  const gridBeats = $derived(Ruler.beatsShown(barPx, perBar, ticksPerBeat({ num: timeline.meterNum, den: timeline.meterDen }), metrics.px("mock.arrange.bar") / 2));
   const viewWidth = $derived(layout.arrangeOverview ? overviewWidth : timeWidth);
-  const view: G.View = $derived({ pxPerTick, scrollX: scrollTick * pxPerTick, width: viewWidth });
+  const view: Lanes.View = $derived({ pxPerTick, scrollX: scrollTick * pxPerTick, width: viewWidth });
   /** The band 「いいとこ取り」 that is open (comp/), under its track's row. */
   const comp = $derived(openCompOf(current.state!));
   const compRows = $derived(comp ? { track: comp.track.id, height: bandHeight({ headH: metrics.px("size.row"), rowH: metrics.px("size.lane") }, comp.takes.length) } : null);
-  /** Track rows and the automation bands under them (the same order as the head side; automation/autoGeom.ts). */
+  /** Track rows and the automation bands under them (the same order as the head side; geom/lanes.ts). */
   /** The master standing in as the owner of its lane: the row 「マスター」 at the foot. Null while it has none. */
   const masterLanes = $derived(song.master.lanes.length > 0 ? masterOwner(song.master) : null);
   /** The tracks that have rows (not those of a folded folder) and the folders' rows. */
@@ -177,7 +180,7 @@
       clashStrip,
     ),
   );
-  const dims: G.LaneDims = $derived({
+  const dims: Lanes.LaneDims = $derived({
     tops: rows.tops,
     heights: rows.heights,
     trackH: metrics.px("size.track"),
@@ -194,7 +197,7 @@
   /** Ruler numbers (bar number and the x of its line from the song start). The whole number strip moves with transform, so scrolling does not change these x. */
   const barNumbers = $derived.by(() => {
     const out: { n: number; x: number }[] = [];
-    eachLine(map, map.meterAt(G.xToTick(view, 0)).barTick, G.xToTick(view, viewWidth), (_, bar) => bar * barLabelEvery, (tick, _, bar) =>
+    eachLine(map, map.meterAt(Lanes.xToTick(view, 0)).barTick, Lanes.xToTick(view, viewWidth), (_, bar) => bar * barLabelEvery, (tick, _, bar) =>
       out.push({ n: bar + 1, x: tick * pxPerTick }),
     );
     return out;
@@ -202,8 +205,8 @@
   /** Bar lines (and beat lines) in the clip area. */
   const gridLines = $derived.by(() => {
     const out: GridLine[] = [];
-    eachLine(map, G.xToTick(view, 0), G.xToTick(view, viewWidth), (beat, bar) => (gridBeats ? beat : bar), (tick, kind) =>
-      out.push({ x: G.tickToX(view, tick), bar: kind === 0 }),
+    eachLine(map, Lanes.xToTick(view, 0), Lanes.xToTick(view, viewWidth), (beat, bar) => (gridBeats ? beat : bar), (tick, kind) =>
+      out.push({ x: Lanes.tickToX(view, tick), bar: kind === 0 }),
     );
     return out;
   });
@@ -256,12 +259,12 @@
    * A clip whose sound file is not found: background gray.2, top line gray.7, no waveform (spec 3 (93-3)).
    * Fade handles (gray.10 at the left and right corners) go into `handles`: the caller draws them above all clips (so an overlapping clip does not hide them).
    */
-  function paintAudioClip(rects: GlRect[], waves: GlWave[], handles: GlRect[], v: G.View, box: G.Box, track: TrackView, clip: ClipView, colors: G.ClipColors, drag: AudioDragValue | null): void {
+  function paintAudioClip(rects: GlRect[], waves: GlWave[], handles: GlRect[], v: Lanes.View, box: Lanes.Box, track: TrackView, clip: ClipView, colors: G.ClipColors, drag: AudioDragValue | null): void {
     if (paintAudioFrame(rects, handles, v, box, track, clip, colors, drag)) paintAudioWaves(waves, rects.length, v, box, track, clip, colors, drag);
   }
 
   /** The border and fade handles of an audio clip. true if this clip also draws a waveform. */
-  function paintAudioFrame(rects: GlRect[], handles: GlRect[], v: G.View, box: G.Box, track: TrackView, clip: ClipView, colors: G.ClipColors, drag: AudioDragValue | null): boolean {
+  function paintAudioFrame(rects: GlRect[], handles: GlRect[], v: Lanes.View, box: Lanes.Box, track: TrackView, clip: ClipView, colors: G.ClipColors, drag: AudioDragValue | null): boolean {
     if (clip.audio!.state === "missing") {
       const missing = colors === G.CLIP_SELECTED ? colors : { ...colors, top: WAVE.missingTop };
       G.paintClip(rects, v, dims, box, missing, [], { range: null, ground: WAVE.missingGround });
@@ -287,7 +290,7 @@
   }
 
   /** The waveform of an audio clip. `after` is the number of rectangles under the waveform. */
-  function paintAudioWaves(waves: GlWave[], after: number, v: G.View, box: G.Box, track: TrackView, clip: ClipView, colors: G.ClipColors, drag: AudioDragValue | null): void {
+  function paintAudioWaves(waves: GlWave[], after: number, v: Lanes.View, box: Lanes.Box, track: TrackView, clip: ClipView, colors: G.ClipColors, drag: AudioDragValue | null): void {
     const shown = G.clipColorsFor(colors, track.muted);
     const look = W.waveLook(waveSizes, shown.note, track.id === tallTrack);
     // One part, or with 「いいとこ取り」 a part for each piece, of its own take.
@@ -299,7 +302,7 @@
   }
 
   /** The peaks of the audio being recorded (they grow; the tip is read every frame, so growth does not ask for a redraw). None yet during count-in. */
-  function recSource(r: VocalRecordingView, v: G.View, from: number, to: number) {
+  function recSource(r: VocalRecordingView, v: Lanes.View, from: number, to: number) {
     if (r.firstFrame === null) return null;
     const timing: W.WaveTiming = { start: r.from, takeOffset: 0, firstFrame: r.firstFrame, sampleRate: r.sampleRate, source: null };
     const found = waveBook.sourceFor(song.serial, r.audio, W.waveLevel(W.framesPerPx(map, v, timing, from, to), waveSizes.pitch), true);
@@ -307,7 +310,7 @@
   }
 
   /** The waveform of [from, to] of the audio clip being recorded (rec color). `box` is the box of that part. */
-  function recWaves(waves: GlWave[], after: number, v: G.View, box: G.Box, r: VocalRecordingView, from: number, to: number, openLeft: boolean): void {
+  function recWaves(waves: GlWave[], after: number, v: Lanes.View, box: Lanes.Box, r: VocalRecordingView, from: number, to: number, openLeft: boolean): void {
     const found = recSource(r, v, from, to);
     if (!found) return;
     const area = waveArea(dims, box);
@@ -362,7 +365,7 @@
     const r = rec;
     untrack(() => {
       if (r && (!recShown || prevRecording?.id !== r.id)) {
-        const lapFrom = G.lapStart(r.from, r.lap, song.loopRange);
+        const lapFrom = TimeBars.lapStart(r.from, r.lap, song.loopRange);
         recShown = { lap: r.lap, lapFrom, commit: lapFrom };
         lastLap = r.lap;
         lastNow = lapFrom;
@@ -432,17 +435,17 @@
 
   // ---- Loop ----
 
-  const songLoop = $derived(song.loopOn ? G.loopBars(song.loopRange, map) : null);
+  const songLoop = $derived(song.loopOn ? TimeBars.loopBars(song.loopRange, map) : null);
   /** The look during a drag. Cleared when the Rust answer (the next diff) comes. */
-  let preview = $state<G.BarRange | null>(null);
-  const shownLoop = $derived(preview ? G.barLoop(preview, map) : songLoop);
+  let preview = $state<TimeBars.BarRange | null>(null);
+  const shownLoop = $derived(preview ? TimeBars.barLoop(preview, map) : songLoop);
   $effect(() => {
     void current.rev;
     untrack(() => {
       if (!drag) preview = null;
     });
   });
-  const loopX = (tick: number) => G.tickToX(view, tick);
+  const loopX = (tick: number) => Lanes.tickToX(view, tick);
 
   // ---- Clip drag (move, copy with Alt, trim an edge; arrangeDrag.ts) ----
 
@@ -498,7 +501,7 @@
       const take = takeOf(clip.takeId);
       return take ? G.takeShapes(clip, take) : shapesOf(rowTracks[row]?.id ?? -1, clip);
     };
-    const labelOf = (clip: ClipView, box: G.Box): Label => ({
+    const labelOf = (clip: ClipView, box: Lanes.Box): Label => ({
       id: clip.id,
       x: Math.max(box.x0, 0) + dims.hair,
       y: box.y0 + dims.mark,
@@ -517,8 +520,8 @@
       const rows = d.toRow - d.row;
       const first = Math.min(...d.group.map((g) => g.clip.start));
       const last = Math.max(...d.group.map((g) => g.clip.end));
-      const local: G.View = { pxPerTick, scrollX: first * pxPerTick, width: Infinity };
-      const boxes = d.group.map((g) => G.movedClipBox(local, dims, rowTracks.length, g.row, rows, g.clip.start, g.clip.end));
+      const local: Lanes.View = { pxPerTick, scrollX: first * pxPerTick, width: Infinity };
+      const boxes = d.group.map((g) => Lanes.movedClipBox(local, dims, rowTracks.length, g.row, rows, g.clip.start, g.clip.end));
       const top = Math.min(...boxes.map((b) => b.y0));
       const bottom = Math.max(...boxes.map((b) => b.y1));
       d.group.forEach(({ clip, row }, i) => {
@@ -528,15 +531,15 @@
         const moved = { ...inner, y0: inner.y0 - top, y1: inner.y1 - top };
         if (clip.audio && track) paintAudioClip(rects, waves, handles, local, moved, track, clip, G.CLIP_SELECTED, null);
         else G.paintClip(rects, local, dims, moved, colors, notesOf(row, clip));
-        labels.push(labelOf(clip, G.movedClipBox(view, dims, rowTracks.length, row, rows, clip.start, clip.end)));
+        labels.push(labelOf(clip, Lanes.movedClipBox(view, dims, rowTracks.length, row, rows, clip.start, clip.end)));
       });
       for (const h of handles) rects.push(h);
-      place = { left: G.tickToX(view, first), top, width: (last - first) * pxPerTick, height: bottom - top };
+      place = { left: Lanes.tickToX(view, first), top, width: (last - first) * pxPerTick, height: bottom - top };
     } else if (d.kind === "repeat") {
       // The frames of the copies, in a box the full width of the group's rows (only the rectangles change with the count).
       const rowsOf = d.group.map((g) => g.row);
-      const top = G.clipBox(view, dims, Math.min(...rowsOf), 0, 0).y0;
-      const bottom = G.clipBox(view, dims, Math.max(...rowsOf), 0, 0).y1;
+      const top = Lanes.clipBox(view, dims, Math.min(...rowsOf), 0, 0).y0;
+      const bottom = Lanes.clipBox(view, dims, Math.max(...rowsOf), 0, 0).y1;
       const places = d.group.map((g) => ({ row: g.row, start: g.clip.start, end: g.clip.end }));
       G.paintRepeats(rects, view, dims, places, CD.repeatBlock(d.group).length, d.count, { row: d.row, start: d.clip.start, end: d.clip.end });
       for (const q of rects) q.y -= top;
@@ -545,7 +548,7 @@
       // A clip being trimmed gets a box the full width of the row. Tick 0 of the take does not move (the notes stay at the same place in the song).
       const take = takeOf(d.clip.takeId);
       const clip = { start: d.start, end: d.end, takeOffset: d.clip.start + d.clip.takeOffset - d.start };
-      const box = G.clipBox(view, dims, d.row, d.start, d.end);
+      const box = Lanes.clipBox(view, dims, d.row, d.start, d.end);
       const notes = take ? G.takeShapes(clip, take) : notesOf(d.row, d.clip).filter((n) => n.start >= d.start && n.start < d.end);
       const track = rowTracks[d.row];
       if (d.clip.audio && track) paintAudioClip(rects, waves, handles, view, box, track, { ...d.clip, ...clip }, G.CLIP_SELECTED, null);
@@ -590,7 +593,7 @@
     void takeVersion;
     void liveVersion;
     const from = (laneWindow - 1) * viewWidth;
-    const v: G.View = { pxPerTick, scrollX: from, width: 3 * viewWidth };
+    const v: Lanes.View = { pxPerTick, scrollX: from, width: 3 * viewWidth };
     const out: GlRect[] = [];
     const handles: GlRect[] = [];
     const audio: { after: number; row: number; track: TrackView; clip: ClipView; colors: G.ClipColors }[] = [];
@@ -598,19 +601,19 @@
     for (let row = nearFrom; row < nearTo; row++) {
       const track = rowTracks[row]!;
       for (const clip of track.clips) {
-        const box = G.clipBox(v, dims, row, clip.start, clip.end);
+        const box = Lanes.clipBox(v, dims, row, clip.start, clip.end);
         if (box.x1 < 0 || box.x0 > v.width) continue;
         const dragged = dragIds.has(clip.id);
         if (dragged && dragFrame) {
           G.paintFrame(out, v, dims, box, "color.gray.7");
           continue;
         }
-        const colors = selectedSet.has(clip.id) && !dragged ? G.CLIP_SELECTED : G.CLIP_PLAIN(G.trackColor(track));
+        const colors = selectedSet.has(clip.id) && !dragged ? G.CLIP_SELECTED : G.CLIP_PLAIN(Lanes.trackColor(track));
         if (clip.audio) {
           if (paintAudioFrame(out, handles, v, box, track, clip, colors, null)) audio.push({ after: out.length, row, track, clip, colors });
         } else {
           const shapes = laneShapesOf(track.id, clip);
-          const notes = shapes.longest < 0 ? shapes.notes : notesNear(shapes, G.xToTick(v, -dims.hair), G.xToTick(v, v.width + dims.hair));
+          const notes = shapes.longest < 0 ? shapes.notes : notesNear(shapes, Lanes.xToTick(v, -dims.hair), Lanes.xToTick(v, v.width + dims.hair));
           G.paintClip(out, v, dims, box, G.clipColorsFor(colors, track.muted), notes, { range: shapes.range });
         }
       }
@@ -619,7 +622,7 @@
     if (rec && shown && shown.commit > shown.lapFrom) {
       const row = rowOf(rec.track);
       const all = G.liveShapes(book?.notesOf(rec.id, shown.lap) ?? [], shown.commit);
-      const box = G.clipBox(v, dims, row, shown.lapFrom, shown.commit);
+      const box = Lanes.clipBox(v, dims, row, shown.lapFrom, shown.commit);
       if (row >= 0) {
         G.paintClip(
           out,
@@ -636,7 +639,7 @@
       const row = rowOf(r.track);
       const commit = Math.max(r.from, vocalCommit);
       if (row < 0 || commit <= r.from) continue;
-      G.paintClip(out, v, dims, G.clipBox(v, dims, row, r.from, commit), G.CLIP_RECORDING, [], { openRight: true, range: null });
+      G.paintClip(out, v, dims, Lanes.clipBox(v, dims, row, r.from, commit), G.CLIP_RECORDING, [], { openRight: true, range: null });
       vocals.push({ after: out.length, row, rec: r, commit });
     }
     for (const r of rows.folders) {
@@ -647,7 +650,7 @@
     if (shownLoop) {
       const h = rows.height;
       for (const tick of [shownLoop.start, shownLoop.end]) {
-        const x = G.tickToX(v, tick);
+        const x = Lanes.tickToX(v, tick);
         if (x >= 0 && x < v.width) out.push({ x, y: 0, w: dims.hair, h, color: "color.gray.8" });
       }
     }
@@ -660,11 +663,11 @@
     void waveBook.version;
     const waves: GlWave[] = [];
     for (const a of lanePicture.audio) {
-      const box = G.clipBox(view, dims, a.row, a.clip.start, a.clip.end);
+      const box = Lanes.clipBox(view, dims, a.row, a.clip.start, a.clip.end);
       if (box.x1 < 0 || box.x0 > view.width) continue;
       paintAudioWaves(waves, a.after, view, box, a.track, a.clip, a.colors, null);
     }
-    for (const r of lanePicture.vocals) recWaves(waves, r.after, view, G.clipBox(view, dims, r.row, r.rec.from, r.commit), r.rec, r.rec.from, r.commit, false);
+    for (const r of lanePicture.vocals) recWaves(waves, r.after, view, Lanes.clipBox(view, dims, r.row, r.rec.from, r.commit), r.rec, r.rec.from, r.commit, false);
     W.shiftWaves(waves, view.scrollX - lanePicture.from, 0);
     return waves;
   });
@@ -706,11 +709,11 @@
     rowTracks.forEach((track, row) => {
       for (const clip of track.clips) {
         if (!clip.audio || !ids.has(clip.id)) continue;
-        const box = G.clipBox(view, dims, row, clip.start, clip.end);
+        const box = Lanes.clipBox(view, dims, row, clip.start, clip.end);
         const x0 = Math.max(box.x0, 0);
         const x1 = Math.min(box.x1, view.width);
         if (x1 <= x0) continue;
-        paintAudioClip(rects, waves, handles, view, box, track, clip, selectedSet.has(clip.id) ? G.CLIP_SELECTED : G.CLIP_PLAIN(G.trackColor(track)), d);
+        paintAudioClip(rects, waves, handles, view, box, track, clip, selectedSet.has(clip.id) ? G.CLIP_SELECTED : G.CLIP_PLAIN(Lanes.trackColor(track)), d);
         left = Math.min(left, x0);
         right = Math.max(right, x1);
         top = Math.min(top, box.y0);
@@ -748,7 +751,7 @@
     for (let row = nearFrom; row < nearTo; row++) {
       const track = rowTracks[row]!;
       for (const clip of track.clips) {
-        const box = G.clipBox(view, dims, row, clip.start, clip.end);
+        const box = Lanes.clipBox(view, dims, row, clip.start, clip.end);
         if (box.x1 < 0 || box.x0 > view.width) continue;
         // Do not show the names of clips under a recording clip.
         if (rec && shown && rec.track === track.id && clip.start < shown.commit + perBar && clip.end > shown.lapFrom) continue;
@@ -784,7 +787,7 @@
     for (const [row, track] of rowTracks.entries()) {
       const clip = track.clips.find((c) => c.id === id);
       if (!clip) continue;
-      const box = G.clipBox(view, dims, row, clip.start, clip.end);
+      const box = Lanes.clipBox(view, dims, row, clip.start, clip.end);
       const x = Math.max(box.x0, 0) + dims.hair;
       return { clip, x, y: box.y0 + dims.mark + dims.hair, w: Math.max(0, box.x1 - x - dims.hair), tag: G.takeMark(clip, box.x1 - box.x0, tagMin) === "tag" };
     }
@@ -842,7 +845,7 @@
       const clip = track.clips.find((c) => c.id === selected);
       if (!clip) continue;
       if (clip.takes < 2) return null;
-      const box = G.clipBox(view, dims, row, clip.start, clip.end);
+      const box = Lanes.clipBox(view, dims, row, clip.start, clip.end);
       if (box.x1 < 0 || box.x0 > view.width) return null;
       // With no room above inside the lanes (the first row, or a row scrolled to the top), right below the clip.
       const above = box.y0 - switchH;
@@ -910,7 +913,7 @@
   function frameDown(e: PointerEvent): void {
     if (e.button !== 0 || !prRange || !overviewSlot) return;
     const x = e.clientX - overviewSlot.getBoundingClientRect().left;
-    if (x < G.tickToX(view, prRange.start) || x > G.tickToX(view, prRange.end)) return;
+    if (x < Lanes.tickToX(view, prRange.start) || x > Lanes.tickToX(view, prRange.end)) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     frameDrag = { x: e.clientX, tick: prView.scrollTick };
@@ -963,7 +966,7 @@
   }
 
   /** The width of the play line's box, which reaches back from the line (G.lineReach). Changes only with the zoom, the scale and the tempos. */
-  const lineReach = $derived(G.lineReach(pxPerTick, G.fastestTempo(timeline), metrics.dpr));
+  const lineReach = $derived(Lanes.lineReach(pxPerTick, TimeBars.fastestTempo(timeline), metrics.dpr));
 
   // Called every frame while playing. Write only when the value changes in screen pixels (writing even the same value makes the page redo that frame).
   let drawnLine: HTMLElement | null = null;
@@ -996,9 +999,9 @@
     const r = rec;
     if (!r) return;
     const lap = current.telemetry?.position?.lap ?? r.lap;
-    const lapFrom = G.lapStart(r.from, lap, song.loopRange);
+    const lapFrom = TimeBars.lapStart(r.from, lap, song.loopRange);
     const at = Math.max(now, lapFrom);
-    const { commit, tailFrom } = G.recordingSplit(lapFrom, at, perBar);
+    const { commit, tailFrom } = TimeBars.recordingSplit(lapFrom, at, perBar);
     lastLap = lap;
     lastNow = at;
     const shown = recShown;
@@ -1034,11 +1037,11 @@
       d.row === row &&
       d.pxPerTick === pxPerTick &&
       d.trackH === dims.trackH &&
-      d.top === G.rowTop(dims, row)
+      d.top === Lanes.rowTop(dims, row)
     ) {
       return;
     }
-    const placeChanged = d.scrollX !== scrollX || d.commit !== commit || d.lapFrom !== lapFrom || d.row !== row || d.pxPerTick !== pxPerTick || d.trackH !== dims.trackH || d.top !== G.rowTop(dims, row);
+    const placeChanged = d.scrollX !== scrollX || d.commit !== commit || d.lapFrom !== lapFrom || d.row !== row || d.pxPerTick !== pxPerTick || d.trackH !== dims.trackH || d.top !== Lanes.rowTop(dims, row);
     d.nowPx = nowPx;
     d.scrollX = scrollX;
     d.live = liveVersion;
@@ -1047,10 +1050,10 @@
     d.row = row;
     d.pxPerTick = pxPerTick;
     d.trackH = dims.trackH;
-    d.top = G.rowTop(dims, row);
+    d.top = Lanes.rowTop(dims, row);
 
-    const v: G.View = { pxPerTick, scrollX, width: viewWidth };
-    const box = G.clipBox(v, dims, row, tailFrom, at);
+    const v: Lanes.View = { pxPerTick, scrollX, width: viewWidth };
+    const box = Lanes.clipBox(v, dims, row, tailFrom, at);
     if (placeChanged) {
       setStyle(tailNode, "left", box.x0);
       setStyle(tailNode, "top", box.y0);
@@ -1103,14 +1106,14 @@
   function moveVocalTails(now: number, scrollX: number): void {
     if (recVocals.length === 0) return;
     const dpr = metrics.dpr;
-    const v: G.View = { pxPerTick, scrollX, width: viewWidth };
+    const v: Lanes.View = { pxPerTick, scrollX, width: viewWidth };
     let commitAll = vocalCommit;
     for (const r of recVocals) {
       const tail = vocalTails.get(r.track);
       const row = rowOf(r.track);
       if (!tail || row < 0) continue;
       const at = Math.max(now, r.from);
-      const { commit, tailFrom } = G.recordingSplit(r.from, at, perBar);
+      const { commit, tailFrom } = TimeBars.recordingSplit(r.from, at, perBar);
       commitAll = commit;
       const nowPx = Math.round((at * pxPerTick - scrollX) * dpr);
       if (tail.label) {
@@ -1129,10 +1132,10 @@
       }
       // The waveform is also redrawn when more peaks arrive (about 10 times a second).
       const peaks = recSource(r, v, tailFrom, at)?.source;
-      const key = [nowPx, scrollX, commit, row, pxPerTick, G.rowHeight(dims, row), G.rowTop(dims, row), peaks?.id, peaks?.stamp].join(" ");
+      const key = [nowPx, scrollX, commit, row, pxPerTick, Lanes.rowHeight(dims, row), Lanes.rowTop(dims, row), peaks?.id, peaks?.stamp].join(" ");
       if (key === tail.drawn) continue;
       tail.drawn = key;
-      const box = G.clipBox(v, dims, row, tailFrom, at);
+      const box = Lanes.clipBox(v, dims, row, tailFrom, at);
       setStyle(tail.node, "left", box.x0);
       setStyle(tail.node, "top", box.y0);
       setStyle(tail.node, "width", 2 * perBar * pxPerTick + dims.hair);
@@ -1168,7 +1171,7 @@
     const tick = shownTick(transport, current.telemetry, offsetUs === null ? null : performance.now() * 1000 + offsetUs);
     let scrollX = scrollTick * pxPerTick;
     if (follow && !held) {
-      const next = G.followScroll(tick * pxPerTick, scrollX, viewWidth);
+      const next = Lanes.followScroll(tick * pxPerTick, scrollX, viewWidth);
       if (next !== scrollX) {
         scrollX = next;
         scrollTick = next / pxPerTick;
@@ -1236,7 +1239,7 @@
 
   /** Zoom in or out sideways by `by` steps. Scrolls so that position x (px from the left edge of the visible part) stays at the same place on the screen. */
   function zoomAt(by: number, x: number): void {
-    const anchor = G.xToTick(view, x);
+    const anchor = Lanes.xToTick(view, x);
     if (!zoomArrangeBy(by)) return;
     scrollTick = Math.max(0, anchor - x / pxPerTick);
   }
@@ -1294,7 +1297,7 @@
     if (rowTracks.length <= MANY_TRACKS) return { from: 0, to: rowTracks.length };
     const h = Math.max(1, rowsHeight);
     const at = Math.floor(shownY / h);
-    return G.rowsMeeting(dims, rowTracks.length, (at - 1) * h, (at + 2) * h);
+    return Lanes.rowsMeeting(dims, rowTracks.length, (at - 1) * h, (at + 2) * h);
   });
   const nearFrom = $derived(nearRows.from);
   const nearTo = $derived(nearRows.to);
@@ -1331,8 +1334,8 @@
     const row = untrack(() => rowTracks.findIndex((x) => x.id === id));
     if (row < 0) return;
     untrack(() => {
-      const top = G.rowTop(dims, row);
-      const bottom = top + G.rowHeight(dims, row);
+      const top = Lanes.rowTop(dims, row);
+      const bottom = top + Lanes.rowHeight(dims, row);
       if (top < shownY) rowsScroll(top);
       else if (bottom > shownY + rowsHeight) rowsScroll(bottom - rowsHeight);
     });
@@ -1391,7 +1394,7 @@
     });
   });
 
-  let drag: { d: G.RulerDrag; downX: number; left: number } | null = null;
+  let drag: { d: Ruler.RulerDrag; downX: number; left: number } | null = null;
   const still = () => metrics.px("space.1");
 
   function rulerDown(e: PointerEvent): void {
@@ -1399,18 +1402,18 @@
     if (e.button !== 0 || busy) return;
     const left = (e.currentTarget as HTMLElement).getBoundingClientRect().left;
     const x = e.clientX - left;
-    drag = { d: G.startRulerDrag(view, x, map, songLoop, metrics.px("space.2")), downX: x, left };
+    drag = { d: Ruler.startRulerDrag(view, x, map, songLoop, metrics.px("space.2")), downX: x, left };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   }
   function rulerMove(e: PointerEvent): void {
     if (!drag) return;
     const x = e.clientX - drag.left;
-    if (Math.abs(x - drag.downX) >= still()) preview = G.dragRange(drag.d, view, x, map);
+    if (Math.abs(x - drag.downX) >= still()) preview = Ruler.dragRange(drag.d, view, x, map);
   }
   function rulerUp(e: PointerEvent): void {
     if (!drag) return;
     const step = e.shiftKey ? null : rulerLine;
-    const command = G.rulerCommand(drag.d, view, drag.downX, e.clientX - drag.left, map, still(), step);
+    const command = Ruler.rulerCommand(drag.d, view, drag.downX, e.clientX - drag.left, map, still(), step);
     drag = null;
     if (command.type === "locate") preview = null;
     const before = current.rev;
@@ -1454,7 +1457,7 @@
   function onFadeHandle(hit: CD.ClipHit, p: { x: number; y: number }): boolean {
     const shape = audioShapeOf(hit.clip);
     if (!shape || hit.clip.audio!.state === "missing") return false;
-    const box = G.clipBox(view, dims, hit.row, hit.clip.start, hit.clip.end);
+    const box = Lanes.clipBox(view, dims, hit.row, hit.clip.start, hit.clip.end);
     return (["fadeIn", "fadeOut"] as const).some((edge) => {
       const b = fadeHandleBox(view, dims, box, shape, edge, handleSize);
       return p.x >= b.x0 && p.x < b.x1 && p.y >= b.y0 && p.y < b.y1;
@@ -1598,7 +1601,7 @@
     for (const [row, track] of rowTracks.entries()) {
       const clip = track.clips.find((c) => c.id === id);
       if (!clip) continue;
-      const g = CD.repeatGripBox(dims, G.clipBox(view, dims, row, clip.start, clip.end), repeatGrip);
+      const g = CD.repeatGripBox(dims, Lanes.clipBox(view, dims, row, clip.start, clip.end), repeatGrip);
       return g && g.x1 > 0 && g.x0 < view.width ? g : null;
     }
     return null;
@@ -1615,8 +1618,8 @@
     const { last } = CD.repeatBlock(group);
     // The clip right-clicked, else the upper one of those that end last.
     const on = group.find((g) => g.clip.id === repeatBox.at) ?? group.find((g) => g.clip.end === last)!;
-    const box = G.clipBox(view, dims, on.row, on.clip.start, on.clip.end);
-    const x = Math.min(Math.max(G.tickToX(view, last), 0), Math.max(0, view.width - repeatW));
+    const box = Lanes.clipBox(view, dims, on.row, on.clip.start, on.clip.end);
+    const x = Math.min(Math.max(Lanes.tickToX(view, last), 0), Math.max(0, view.width - repeatW));
     return { clips: group.map((g) => g.clip.id), x, y: box.y0 + dims.mark + dims.hair };
   });
   let repeatDraft = $state("");
@@ -1773,11 +1776,11 @@
     const p = lanePoint(e);
     const hit = hitAt(p);
     if (!hit) {
-      const track = rowTracks[G.trackRowAt(dims, p.y)];
-      if (track && track.kind.kind === "keys" && !busy) send({ type: "createClip", track: track.id, tick: Math.max(0, Math.round(G.xToTick(view, p.x))) });
+      const track = rowTracks[Lanes.trackRowAt(dims, p.y)];
+      if (track && track.kind.kind === "keys" && !busy) send({ type: "createClip", track: track.id, tick: Math.max(0, Math.round(Lanes.xToTick(view, p.x))) });
       return;
     }
-    const box = G.clipBox(view, dims, hit.row, hit.clip.start, hit.clip.end);
+    const box = Lanes.clipBox(view, dims, hit.row, hit.clip.start, hit.clip.end);
     if (p.y < box.y0 + dims.mark + dims.nameH) {
       if (!busy) startClipRename(hit.clip.id);
       return;
@@ -1793,7 +1796,7 @@
     if (clipDrag || boxSel || e.target instanceof HTMLInputElement) return;
     const p = lanePoint(e);
     const hit = hitAt(p);
-    const at = Math.max(0, G.xToTick(view, p.x));
+    const at = Math.max(0, Lanes.xToTick(view, p.x));
     if (hit) {
       pickClips();
       const had = selectedSet.has(hit.clip.id);
@@ -1804,7 +1807,7 @@
       return;
     }
     // Move the pressed place to the same grid as clip moves (usually 1 bar). Not with Shift.
-    const track = rowTracks[G.trackRowAt(dims, p.y)];
+    const track = rowTracks[Lanes.trackRowAt(dims, p.y)];
     const tick = e.shiftKey ? Math.round(at) : Math.max(0, nearestBarTick(map, at));
     const paste = () => {
       if (track) send({ type: "pasteClips", to: { track: track.id, tick } });
@@ -1831,7 +1834,7 @@
   // ---- Horizontal bar ----
 
   let timeBox = $state<HTMLElement>();
-  const lastTick = $derived(G.songEnd(song.tracks, song.loopRange));
+  const lastTick = $derived(TimeBars.songEnd(song.tracks, song.loopRange));
   const scrollRight = $derived(G.scrollMax(lastTick, transport.position, { pxPerTick, width: viewWidth }));
   function barScroll(offset: number): void {
     scrollTick = offset / pxPerTick;
@@ -2098,8 +2101,8 @@
             <div
               class="clip-label recording"
               bind:this={recLabel}
-              style:left="{Math.max(G.tickToX(view, recShown.lapFrom), 0) + dims.hair}px"
-              style:top="{G.rowTop(dims, row) + dims.inset + dims.mark}px"
+              style:left="{Math.max(Lanes.tickToX(view, recShown.lapFrom), 0) + dims.hair}px"
+              style:top="{Lanes.rowTop(dims, row) + dims.inset + dims.mark}px"
             >
               {overdubName === null ? t("arrange.recordingClip", { take: rec.take }) : t("arrange.overdubClip", { clip: overdubName })}
             </div>
@@ -2111,8 +2114,8 @@
                 class="clip-label recording"
                 data-test="vocal-rec-label"
                 use:vocalLabel={v.track}
-                style:left="{Math.max(G.tickToX(view, v.from), 0) + dims.hair}px"
-                style:top="{G.rowTop(dims, row) + dims.inset + dims.mark}px"
+                style:left="{Math.max(Lanes.tickToX(view, v.from), 0) + dims.hair}px"
+                style:top="{Lanes.rowTop(dims, row) + dims.inset + dims.mark}px"
               >
                 {t("arrange.recordingVocalClip", { track: rowTracks[row]!.name, take: v.take })}
               </div>

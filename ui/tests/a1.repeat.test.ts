@@ -10,7 +10,8 @@ import { audioShapeOf, fadeHandleBox } from "../src/components/arrange/audioClip
 import { closeRepeatBox, repeatBox } from "../src/components/arrange/repeatBox.svelte";
 import * as CD from "../src/components/arrangeDrag";
 import * as G from "../src/components/arrangeGeom";
-import { repeatCountOf, repeatTarget } from "../src/components/clipEdits";
+import * as Lanes from "../src/geom/lanes";
+import { repeatCountOf, repeatTarget } from "../src/model/clipEdits";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { topMenus } from "../src/components/menu/menus";
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
@@ -39,8 +40,8 @@ function clip(id: number, fromBar: number, toBar: number): ClipView {
 }
 
 // 1 bar is 64 px, rows 64 high, clips 3 px in from the row; the name strip is line.mark 2 + 16 (scale 100 %).
-const view: G.View = { pxPerTick: 64 / BAR, scrollX: 0, width: WIDTH };
-const dims: G.LaneDims = { trackH: 64, inset: 3, hair: 1, mark: 2, nameH: 16, pad: 4, noteH: 2 };
+const view: Lanes.View = { pxPerTick: 64 / BAR, scrollX: 0, width: WIDTH };
+const dims: Lanes.LaneDims = { trackH: 64, inset: 3, hair: 1, mark: 2, nameH: 16, pad: 4, noteH: 2 };
 const grip: CD.RepeatGrip = { width: 12, minClip: 28 };
 
 /** Row 1: A (bars 1–2), B (bars 9–10). Row 2: C (bars 2–3), and an audio clip D (bars 11–12) on row 3. */
@@ -330,7 +331,7 @@ describe("Arrange: the handle with the mouse, and the box", () => {
     app.sent.length = 0;
     // The fade-out handle of D overlaps the bottom of its name strip at the right end: the fade comes first.
     const d = tracks()[2]!.clips[0]!;
-    const fade = fadeHandleBox(view, dims, G.clipBox(view, dims, 2, d.start, d.end), audioShapeOf(d)!, "fadeOut", 6);
+    const fade = fadeHandleBox(view, dims, Lanes.clipBox(view, dims, 2, d.start, d.end), audioShapeOf(d)!, "fadeOut", 6);
     const x = fade.x0 + 1;
     const y = fade.y0 + 1;
     expect(CD.clipHit(view, dims, tracks(), x, y, 6, grip)).toMatchObject({ repeat: true });

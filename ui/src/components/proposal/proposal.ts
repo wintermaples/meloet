@@ -6,7 +6,7 @@ import type { Command, LibraryView, ProposalHeardView, ProposalPartKind, Proposa
 import { t, type TextKey } from "../../text";
 import { compareAmount } from "../mixer/compare";
 import type { MixLevelLine } from "../mixer/mixListen";
-import { stripName } from "../mixer/stripName";
+import { stripName } from "../../model/mix";
 
 const KIND_TEXT: Record<ProposalPartKind, TextKey> = {
   notes: "proposal.kindNotes",

@@ -17,7 +17,7 @@ import {
   sameSource,
 } from "../src/components/pianoroll/ear";
 import EarRow from "../src/components/pianoroll/EarRow.svelte";
-import * as G from "../src/components/pianoroll/geom";
+import * as G from "../src/model/notes";
 import { paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";

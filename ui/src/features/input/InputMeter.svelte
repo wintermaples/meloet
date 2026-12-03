@@ -253,11 +253,12 @@
    * The live readings keep a room of their own whatever they show, in characters of their mono font: playing never moves
    * the parts beside them, and the hidden copy measures the room, not the text of the moment, so what the row folds stays
    * while playing (docs/architecture.md 10). The held notes have the room of three keys at their widest (the mocks hold three,
-   * 「C4 E4 G4」); more are cut with 「…」.
+   * 「C4 E4 G4」); more are cut with 「…」. A glyph is a hair wider than 1ch (7.203 px against 7.2 at 12 px), so a room is a
+   * tenth of a character more than its characters, or its widest text would be cut too.
    */
   function room(...samples: string[]): { text: string; width: string } {
     const text = samples.reduce((a, b) => (charCount(b) > charCount(a) ? b : a));
-    return { text, width: `${charCount(text)}ch` };
+    return { text, width: `${charCount(text) + 0.1}ch` };
   }
   const heldRoom = $derived(room(t("meter.heldNone"), keysLabel([61, 63, 66], false)));
   const velocityRoom = room(String(127));

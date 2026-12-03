@@ -212,7 +212,7 @@ describe("the input meter's live readings keep their room", () => {
         return [test, row!.style.width, ruler!.style.width];
       });
     const before = rooms();
-    for (const [, row, ruler] of before) expect([row, row]).toEqual([ruler, expect.stringMatching(/^\d+ch$/)]);
+    for (const [, row, ruler] of before) expect([row, row]).toEqual([ruler, expect.stringMatching(/^\d+\.1ch$/)]);
     for (const k of KEYS) note(k, true);
     tel({ keys: KEYS, lastVelocity: 5, sustain: 127, pitchBend: -8192, modulation: 9 });
     typedKeys.octave = OCTAVE_HIGHEST;

@@ -77,7 +77,7 @@ impl Play {
         (self.plugin_tickets().into_iter())
             .find(|(p, _)| *p == place)
             .map(|(_, ticket)| ticket)
-            .ok_or(AiRefusal::PluginNotLoaded)
+            .ok_or_else(|| self.ai_not_loaded(place))
     }
 
     /// The AI link reads the whole state of the plugin at `place`: what the plugin said since
@@ -134,6 +134,7 @@ impl Play {
         asker: u64,
         effects: &mut Vec<Effect>,
     ) -> Result<(), AiRefusal> {
+        self.ai_plugin_door(place)?;
         let ticket = self.loaded_ticket(place)?;
         if (self.plugs.state_puts.putting.iter()).any(|p| p.ticket == ticket) {
             return Err(AiRefusal::PluginBusy);
@@ -199,6 +200,11 @@ impl Play {
             AiPutEnd::Refused(why) => AiOutcome::Failed(format!(
                 "the plugin refused the state ({why}); it has the song's state again, and no \
                  step was made"
+            )),
+            AiPutEnd::Frozen(frozen) => AiOutcome::Failed(format!(
+                "track {} ({}) is frozen; the plugin has the song's state again, and no step \
+                 was made",
+                frozen.track, frozen.name
             )),
             AiPutEnd::Stopped => AiOutcome::Failed(
                 "the plugin's process stopped while it took the state (the state may be \
@@ -267,7 +273,10 @@ impl Play {
             Some(edit) => {
                 if self.refuses(&edit) {
                     self.put_song_state_back(ticket, effects);
-                    return AiPutEnd::Refused("its track is frozen".into());
+                    return match self.frozen_refusal() {
+                        Some(track) => AiPutEnd::Frozen(self.ai_frozen(track)),
+                        None => AiPutEnd::Overtaken,
+                    };
                 }
                 if let Some(place) = self.place_of(spot)
                     && let Some(now) = edit.doc.plugin(place).cloned()

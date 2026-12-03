@@ -52,7 +52,7 @@ use std::time::{Duration, Instant};
 use crate::rules::notes::AiPlace;
 use crate::rules::{clips, timeline};
 use meloet_core::ai::{
-    AiAnswer, AiAsk, AiBusy, AiDone, AiInstrument, AiOutcome, AiRefusal, AiSong,
+    AiAnswer, AiAsk, AiBusy, AiDone, AiFrozen, AiInstrument, AiOutcome, AiRefusal, AiSong,
 };
 use meloet_model::{BuiltinInstrument, TempoMap, Track};
 use meloet_plugin::presets::PresetDirs;
@@ -376,6 +376,7 @@ pub fn refusal_text(r: &AiRefusal) -> String {
         AiRefusal::NoNoteFits(_) => "none of the notes can be written".into(),
         AiRefusal::BadTempo => "the tempo must be 30 to 300".into(),
         AiRefusal::Unchanged => "that leaves the song as it is; nothing was done".into(),
+        AiRefusal::Frozen(frozen) => frozen_text(frozen),
         AiRefusal::Cannot(why) => why.clone(),
         AiRefusal::BatchOpen => {
             "a batch of another call is changing the song now; try again in a moment".into()
@@ -400,6 +401,11 @@ pub fn refusal_text(r: &AiRefusal) -> String {
         AiRefusal::PluginNotLoaded => {
             "the plugin is not loaded yet, or it stopped; try again in a moment".into()
         }
+        AiRefusal::PluginFrozen(frozen) => format!(
+            "the plugin is not loaded while its track {} (\"{}\") is frozen: it can be neither \
+             read nor changed. Only the person can unfreeze the track, in meloet",
+            frozen.track, frozen.name
+        ),
         AiRefusal::PluginBusy => "the plugin is still taking another state; try again".into(),
         AiRefusal::HasLane => {
             "that parameter has an automation lane; write the lane (or delete it) instead".into()
@@ -453,6 +459,30 @@ pub fn refusal_text(r: &AiRefusal) -> String {
             longest_s.floor()
         ),
     }
+}
+
+/// Why a frozen track took no step.
+fn frozen_text(frozen: &AiFrozen) -> String {
+    format!(
+        "track {} (\"{}\") is frozen, and this would change its sound; no step was made. Only \
+         the person can unfreeze it, in meloet",
+        frozen.track, frozen.name
+    )
+}
+
+/// The answer for an ask with a ticket that has not ended after [`WAIT_FOR`]: meloet goes on
+/// with it, so it is no failure, and nothing to call again.
+fn still_going(what: &str, undo_count: u32) -> CallToolResult {
+    let value = json!({ "pending": true, "changed": null, "step": null, "undo_steps": undo_count });
+    done(
+        format!(
+            "Still going: meloet has not ended \"{what}\" after {} s, and goes on with it. Do \
+             not call again: it will come in by itself (a file brought in, as a step of its \
+             own); song_overview shows it.\n{value}",
+            WAIT_FOR.as_secs()
+        ),
+        value,
+    )
 }
 
 fn place(map: &TempoMap, text: &str) -> Result<u64, CallToolResult> {
@@ -645,7 +675,8 @@ impl Tools {
         .await
     }
 
-    /// An ask answered with a ticket, and then how it ended.
+    /// An ask answered with a ticket, and then how it ended. One that has not ended in time
+    /// is the answer [`still_going`], which is no error.
     async fn ticketed(&self, ask: AiAsk) -> Result<(AiDone, Option<PathBuf>), CallToolResult> {
         let what = ask.name();
         let d = self.ask(ask).await?;
@@ -658,12 +689,7 @@ impl Tools {
             let outcome = (read.outcomes.iter()).find(|(t, _)| *t == ticket);
             match outcome.map(|(_, o)| o) {
                 Some(AiOutcome::Pending) if Instant::now() < until => {}
-                Some(AiOutcome::Pending) => {
-                    return Err(failed(format!(
-                        "Could not {what}: meloet did not finish in {} s; call song_overview later",
-                        WAIT_FOR.as_secs()
-                    )));
-                }
+                Some(AiOutcome::Pending) => return Err(still_going(what, read.undo_count)),
                 Some(AiOutcome::Done(path)) => {
                     let mut d = d;
                     d.undo_count = read.undo_count;
@@ -1090,5 +1116,34 @@ impl ServerHandler for Tools {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("meloet", env!("CARGO_PKG_VERSION")))
             .with_instructions(INSTRUCTIONS)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ask_that_has_not_ended_in_time_is_answered_as_still_going_not_as_failed() {
+        let answer = still_going("import audio", 7);
+        assert_eq!(answer.is_error, Some(false));
+        let value = answer.structured_content.expect("a value");
+        assert_eq!(value["pending"], true);
+        assert_eq!(value["changed"], Value::Null);
+        assert_eq!(value["undo_steps"], 7);
+        let said = serde_json::to_string(&answer.content).unwrap();
+        assert!(said.contains("Still going") && said.contains("Do not call again"));
+        assert!(!said.contains("Could not"), "{said}");
+    }
+
+    #[test]
+    fn a_frozen_refusal_names_the_track_and_says_no_step_was_made() {
+        let frozen = AiFrozen {
+            track: 2,
+            name: "Bass".into(),
+        };
+        let said = refusal_text(&AiRefusal::Frozen(frozen));
+        assert!(said.starts_with("track 2 (\"Bass\") is frozen"), "{said}");
+        assert!(said.contains("no step was made"), "{said}");
     }
 }

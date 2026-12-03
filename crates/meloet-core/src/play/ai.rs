@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use meloet_model::automation as auto_edit;
-use meloet_model::edit::{self, EditError};
+use meloet_model::edit::{self, Edit, EditError};
 use meloet_model::effects::EffectKind;
 use meloet_model::{
     AutoTarget, ChordId, ClipGain, ClipId, FadeEnd, FolderId, Gain, INSERT_SLOTS, InstrumentRef,
@@ -22,7 +22,7 @@ use super::automation::model_target;
 use super::mixer::strip_id;
 use super::voice::key_of;
 use super::{MAX_TRACKS, Play};
-use crate::ai::{AiRefusal, Rule, RuleView, refusal};
+use crate::ai::{AiFrozen, AiRefusal, Rule, RuleView, refusal};
 use crate::convert::model_effect;
 use crate::state::Effect;
 
@@ -50,16 +50,62 @@ fn gain_of(db: Option<f32>) -> Gain {
 
 impl Play {
     /// Runs `rule` on the song as it is and makes its edit one step. An edit that is not
-    /// taken (a frozen track) leaves no step.
+    /// taken (a frozen track) leaves no step, and is refused.
     pub(crate) fn run_rule(
         &mut self,
         rule: &Rule,
         effects: &mut Vec<Effect>,
     ) -> Result<(), AiRefusal> {
         let edit = rule.run(&RuleView::of(self.doc()))?;
-        // A refusal is told by `Play::frozen_refusal`.
-        let _made = self.apply(edit, effects);
-        Ok(())
+        self.ai_step(edit, effects)
+    }
+
+    /// Makes `edit` one step for the AI link, or says which frozen track refused it.
+    pub(super) fn ai_step(
+        &mut self,
+        edit: Edit,
+        effects: &mut Vec<Effect>,
+    ) -> Result<(), AiRefusal> {
+        match self.apply(edit, effects) {
+            true => Ok(()),
+            false => Err(self.ai_frozen_refusal().unwrap_or(AiRefusal::Unchanged)),
+        }
+    }
+
+    /// `track`, a frozen one, as the AI link is told of it.
+    pub(super) fn ai_frozen(&self, track: TrackId) -> AiFrozen {
+        let number = self.track_index(track).map_or(0, |index| index as u32 + 1);
+        let name = (self.doc().track(track)).map_or_else(String::new, |t| t.name.clone());
+        AiFrozen {
+            track: number,
+            name,
+        }
+    }
+
+    /// The refusal of the AI link's ask when a frozen track refused a step inside this
+    /// input.
+    pub(crate) fn ai_frozen_refusal(&self) -> Option<AiRefusal> {
+        let track = self.frozen_refusal()?;
+        Some(AiRefusal::Frozen(self.ai_frozen(track)))
+    }
+
+    /// Why the plugin at `place`, which is in the song, has no ticket: the plugins of a
+    /// frozen track are let go of once it sounds baked.
+    pub(super) fn ai_not_loaded(&self, place: PluginPlace) -> AiRefusal {
+        match self.frozen_place(place) {
+            Some(track) => AiRefusal::PluginFrozen(self.ai_frozen(track)),
+            None => AiRefusal::PluginNotLoaded,
+        }
+    }
+
+    /// The plugin at `place` may be changed by the AI link: it is there, and its track is
+    /// not frozen. Asked before anything is sent to the plugin.
+    pub(super) fn ai_plugin_door(&self, place: PluginPlace) -> Result<(), AiRefusal> {
+        self.doc().plugin(place).ok_or(AiRefusal::NoSuchPlugin)?;
+        match self.frozen_place(place) {
+            Some(track) => Err(AiRefusal::Frozen(self.ai_frozen(track))),
+            None => Ok(()),
+        }
     }
 
     pub fn counting_in(&self) -> bool {
@@ -385,17 +431,27 @@ impl Play {
             }
             C::Transport(TransportCommand::TogglePunch)
             | C::Transport(TransportCommand::SetPunchRange { .. }) => "the punch range was not set",
-            C::Audio(AudioCommand::FixPitch { clip, take, .. }) => {
+            C::Audio(AudioCommand::FixPitch {
+                clip, take, blobs, ..
+            }) => {
                 let found = (self.doc().clip(ClipId(*clip)))
                     .and_then(|(_, c)| c.active_audio().map(|t| t.take.clone()));
-                match found {
+                let t = match found {
                     None => return AiRefusal::NoSuchClip(*clip),
                     Some(t) if t.id.0 != *take => return AiRefusal::NoSuchTake(*take),
-                    Some(t) if self.voice.get(&key_of(&t)).is_none() => {
-                        "the voice of the clip is not found yet; call get_voice first"
-                    }
-                    Some(_) => return AiRefusal::Unchanged,
-                }
+                    Some(t) => t,
+                };
+                let Some(voice) = self.voice.get(&key_of(&t)) else {
+                    return cannot("the voice of the clip is not found yet; call get_voice first");
+                };
+                let shown = voice.shown(&t.fixes);
+                let gone = blobs.iter().find(|f| !shown.iter().any(|b| b.from == **f));
+                return match gone {
+                    Some(gone) => AiRefusal::Cannot(format!(
+                        "clip {clip} has no blob from {gone}; call get_voice"
+                    )),
+                    None => AiRefusal::Unchanged,
+                };
             }
             C::Audio(AudioCommand::SetPitchMethod { .. }) => "only a vocal clip has a pitch method",
             C::Audio(AudioCommand::MakeHarmony { .. }) => {
@@ -506,7 +562,7 @@ impl Play {
             return Err(AiRefusal::NotKeys);
         }
         let e = edit::set_instrument(self.doc(), track, instrument).map_err(refusal)?;
-        let _made = self.apply(e, effects);
+        self.ai_step(e, effects)?;
         Ok(AiWrote::default())
     }
 
@@ -539,7 +595,7 @@ impl Play {
             (AiPut::Builtin(kind), true) => mixer::replace_effect(doc, strip, slot, kind),
             (AiPut::Plugin(plugin), true) => mixer::replace_plugin_effect(doc, strip, slot, plugin),
         };
-        let _made = self.apply(e.map_err(refusal)?, effects);
+        self.ai_step(e.map_err(refusal)?, effects)?;
         Ok(AiWrote::default())
     }
 
@@ -567,7 +623,7 @@ impl Play {
             });
         }
         let e = edit::set_plugin_output(self.doc(), track, id, change).map_err(refusal)?;
-        let _made = self.apply(e, effects);
+        self.ai_step(e, effects)?;
         Ok(AiWrote::default())
     }
 
@@ -582,7 +638,7 @@ impl Play {
         let below = self.doc().tracks.last().map(|t| t.id);
         let (e, id) =
             edit::add_track(self.doc(), below, instrument, self.names).map_err(refusal)?;
-        let _made = self.apply(e, effects);
+        self.ai_step(e, effects)?;
         Ok(AiWrote { track: Some(id) })
     }
 }

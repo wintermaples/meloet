@@ -274,6 +274,28 @@ fn a_plugins_state_is_read_put_back_undone_saved_and_a_broken_one_changes_nothin
 /// state before put back, undo and redo, saved and opened, and broken states.
 /// `cargo test -p meloet-ai --test plugstate -- --ignored --nocapture`
 #[test]
+fn the_state_of_a_frozen_track_s_plugin_is_not_put() {
+    let lv2 = fake_bundle("state-frozen");
+    let r = running_with_plugins("state-frozen", vec![lv2], true);
+    let mut c = Client::start(&r.socket);
+    patiently("the scan", || has_plugin(&mut c, SINE).then_some(()));
+    ok(&mut c, "add_track", json!({ "plugin": SINE }));
+    let first = state_when_loaded(&mut c, json!({ "track": 2, "inline": true }));
+    assert_eq!(first["base64"], level_state(0.5));
+    let note = json!({ "at": "1.1.0", "length": 960, "key": 60, "velocity": 100 });
+    ok(
+        &mut c,
+        "write_notes",
+        json!({ "track": 2, "notes": [note] }),
+    );
+    let frozen = freeze(&r, 2);
+    let put = json!({ "track": 2, "base64": level_state(0.25) });
+    frozen_refuses(&mut c, &r, &frozen, "set_plugin_state", put);
+    // The plugin was not given it.
+    assert_eq!(level_param(&mut c, 2), 0.5);
+}
+
+#[test]
 #[ignore = "needs Surge XT and ZamComp installed"]
 fn real_plugins_take_their_state_back() {
     // Only these VST3 bundles: the scan of every plugin of this PC takes a minute.

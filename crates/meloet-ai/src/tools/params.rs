@@ -19,7 +19,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mixer::{BusArg, screen_effect, slot_of, strip_of, strip_ref, unit_name};
-use super::{Tools, WAIT_FOR, closing, done, failed, refusal_text};
+use super::{Tools, WAIT_FOR, closing, done, failed, frozen_text, refusal_text};
 use crate::trackref::TrackRef;
 
 /// Parameters a page of `get_plugin_params` gives when no `limit` is given, and at most.
@@ -503,7 +503,8 @@ fn builtin_choices(spec: &ParamSpec) -> Option<Vec<(f64, String)>> {
 /// A built-in effect's value from `value` or `text`.
 fn builtin_value(spec: &ParamSpec, value: Option<f64>, text: Option<&str>) -> Result<f32, String> {
     match (value, text) {
-        (Some(v), None) if v.is_finite() => Ok(v as f32),
+        (Some(v), None) if v.abs() <= f64::from(f32::MAX) => Ok(v as f32),
+        (Some(v), None) if v.is_finite() => Err("the value is far out of range".into()),
         (Some(_), None) => Err("the value must be a number".into()),
         (None, Some(text)) => {
             let text = text.trim();
@@ -1280,6 +1281,10 @@ fn set_answer(
              song is as it was"
             .into(),
         AiSetEnd::Gone => "the plugin is not at that place any more".into(),
+        AiSetEnd::Frozen(frozen) => format!(
+            "{}; the plugin has the song's state again",
+            frozen_text(frozen)
+        ),
     };
     failed(format!("Could not {what} as a step: {why}.\n{answer}"))
 }
@@ -1342,6 +1347,10 @@ mod tests {
         assert_eq!(builtin_text(spec, 2.0), "eighth");
         assert_eq!(builtin_value(spec, None, Some("Sixteenth")), Ok(4.0));
         assert!(builtin_value(spec, None, Some("whole")).is_err());
+        // Beyond what a parameter's value can hold: not taken as endless.
+        assert!(builtin_value(spec, Some(1e39), None).is_err());
+        assert!(builtin_value(spec, Some(-1e39), None).is_err());
+        assert_eq!(builtin_value(spec, Some(1e30), None), Ok(1e30));
         let (_, sync) = builtin_param(delay, &json!(2)).unwrap();
         assert_eq!(builtin_text(sync, 1.0), "on");
         assert_eq!(builtin_value(sync, None, Some("off")), Ok(0.0));

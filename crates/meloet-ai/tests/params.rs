@@ -400,6 +400,30 @@ fn choices_by_name_and_sets_that_say_what_the_song_holds() {
 }
 
 #[test]
+fn the_parameters_of_a_frozen_track_s_plugin_are_not_set() {
+    let r = running_fake("params-frozen");
+    let mut c = Client::start(&r.socket);
+    let track = plugin_track(&mut c, CHOICES, Duration::from_secs(30));
+    let note = json!({ "at": "1.1.0", "length": 960, "key": 60, "velocity": 100 });
+    ok(
+        &mut c,
+        "write_notes",
+        json!({ "track": track, "notes": [note] }),
+    );
+    let frozen = freeze(&r, track as usize);
+    let one = json!({ "track": track, "param": "Level", "value": 0.9 });
+    frozen_refuses(&mut c, &r, &frozen, "set_param", one);
+    let several = json!({ "track": track, "params": [
+        { "param": "Level", "value": 0.9 },
+        { "param": "Type", "text": "Sine" },
+    ] });
+    frozen_refuses(&mut c, &r, &frozen, "set_params", several);
+    // The plugin was not asked to take anything: it says the values it had.
+    let level = ok(&mut c, "get_plugin_params", json!({ "track": track }));
+    assert_ne!(level["params"][0]["value"], 0.9, "{level}");
+}
+
+#[test]
 fn fifty_sets_in_a_row_each_end_as_a_step() {
     let r = running_fake("params-fifty");
     let mut c = Client::start(&r.socket);

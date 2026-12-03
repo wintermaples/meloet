@@ -61,7 +61,7 @@ function tracks(): TrackView[] {
     },
   ];
 }
-const input = (t: TrackView[]): CD.DragInput => ({ view, dims, tracks: t, step: BAR, stillPx: 4 });
+const input = (t: TrackView[]): CD.DragInput => ({ view, dims, tracks: t, all: t, step: BAR, stillPx: 4 });
 const none = { shift: false, alt: false };
 
 function drag(t: TrackView[], from: [number, number], toX: number, group: CD.GroupClip[] = []): CD.ClipDrag {
@@ -101,7 +101,7 @@ describe("dragging the handle (arrangeDrag)", () => {
     expect(d).toMatchObject({ kind: "repeat", count: 1, room: 3 });
     expect(CD.clipDragReading(d, METER)).toBe("1 回くり返します");
     expect(CD.clipDragCursor(d)).toBe("copy");
-    expect(CD.clipDragCommand(d, t)).toEqual({ type: "repeatClips", clips: [1], count: 1 });
+    expect(CD.clipDragCommand(d, t, t)).toEqual({ type: "repeatClips", clips: [1], count: 1 });
     expect(drag(t, [120, 10], 120 + 96)).toMatchObject({ count: 1 });
     expect(drag(t, [120, 10], 120 + 60)).toMatchObject({ count: 0 });
     expect(drag(t, [120, 10], 120 + 1000)).toMatchObject({ count: 3 });
@@ -111,13 +111,13 @@ describe("dragging the handle (arrangeDrag)", () => {
   it("no copy, or only a press: nothing is sent and nothing is read", () => {
     const t = tracks();
     const zero = drag(t, [120, 10], 120 + 20);
-    expect([CD.clipDragCommand(zero, t), CD.clipDragReading(zero, METER)]).toEqual([null, null]);
+    expect([CD.clipDragCommand(zero, t, t), CD.clipDragReading(zero, METER)]).toEqual([null, null]);
     const hit = CD.clipHit(view, dims, t, 120, 10, 6, grip)!;
-    expect(CD.clipDragCommand(CD.startClipDrag(hit, 120, 10, none), t)).toBeNull();
+    expect(CD.clipDragCommand(CD.startClipDrag(hit, 120, 10, none), t, t)).toBeNull();
     // A clip with another right after it: no room at all, the 「できない」 cursor.
     const packed = [{ ...t[0]!, clips: [clip(1, 1, 3), clip(2, 3, 4)] }];
     const full = drag(packed, [120, 10], 400);
-    expect([full.kind === "repeat" && full.room, CD.clipDragCursor(full), CD.clipDragCommand(full, packed)]).toEqual([0, "not-allowed", null]);
+    expect([full.kind === "repeat" && full.room, CD.clipDragCursor(full), CD.clipDragCommand(full, packed, packed)]).toEqual([0, "not-allowed", null]);
   });
 
   it("several chosen: one block from the earliest start to the latest end, on their own rows", () => {
@@ -128,7 +128,7 @@ describe("dragging the handle (arrangeDrag)", () => {
     expect(CD.repeatRoom(t, group)).toBe(2);
     const d = drag(t, [120, 10], 120 + 192 * 2, group);
     expect(d).toMatchObject({ count: 2 });
-    expect(CD.clipDragCommand(d, t)).toEqual({ type: "repeatClips", clips: [1, 3], count: 2 });
+    expect(CD.clipDragCommand(d, t, t)).toEqual({ type: "repeatClips", clips: [1, 3], count: 2 });
     // Not one of the chosen: only the clip pressed.
     expect(drag(t, [120, 10], 120 + 128, CD.groupOf(t, [3]))).toMatchObject({ group: [{ clip: { id: 1 } }] });
   });

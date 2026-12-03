@@ -13,6 +13,8 @@ import { tickText, ticksPerBar, ticksPerBeat, type Bars, type Meter } from "../.
 export interface ClipHit {
   clip: ClipView;
   row: number;
+  /** The id of the row's track. */
+  track: number;
   /** The left or right edge (part.clip.edge). null when not on an edge. */
   edge: ClipEdge | null;
   /** On the repeat handle. It comes before `edge`. */
@@ -44,7 +46,7 @@ export function clipHit(v: View, d: LaneDims, tracks: readonly TrackView[], x: n
     const edge: ClipEdge | null = x < b.x0 + e ? "start" : x >= b.x1 - e ? "end" : null;
     const r = grip ? repeatGripBox(d, b, grip) : null;
     const repeat = r !== null && x >= r.x0 && y < r.y1;
-    return { clip, row, edge, repeat };
+    return { clip, row, track: track.id, edge, repeat };
   }
   return null;
 }
@@ -56,30 +58,33 @@ interface Press {
   moved: boolean;
 }
 
-/** One of the clips that move together. */
+/** One of the clips that move together. `track`: the id of its track (rows may change during a drag; ids do not). */
 export interface GroupClip {
   clip: ClipView;
-  row: number;
+  track: number;
 }
 
 export type ClipDrag =
   /**
-   * clip, row: the grabbed clip. group: the clips that move together (including the grabbed clip; in track order, then start order).
-   * ticks: how far to move from the original start. toRow: the track row for the grabbed clip. ok: all stay inside tracks and overlap nothing.
+   * clip, track: the grabbed clip and its track's id. group: the clips that move together (including the grabbed clip; in track order, then start order).
+   * ticks: how far to move from the original start. rows: how many shown rows down (up when negative) from their own rows. ok: all stay inside tracks and overlap nothing.
    */
-  | { kind: "move"; press: Press; clip: ClipView; row: number; group: GroupClip[]; copy: boolean; ticks: number; toRow: number; ok: boolean }
+  | { kind: "move"; press: Press; clip: ClipView; track: number; group: GroupClip[]; copy: boolean; ticks: number; rows: number; ok: boolean }
   /** start, end: the current edge positions (ticks in the song). */
-  | { kind: "trim"; press: Press; clip: ClipView; row: number; edge: ClipEdge; start: number; end: number }
+  | { kind: "trim"; press: Press; clip: ClipView; track: number; edge: ClipEdge; start: number; end: number }
   /**
    * The repeat handle. group: the clips repeated as one block (as for a move). count: the copies now (whole ones, 0 at first).
    * room: how many copies fit before another clip, up to REPEAT_COUNT_MAX (null until it first moves).
    */
-  | { kind: "repeat"; press: Press; clip: ClipView; row: number; group: GroupClip[]; count: number; room: number | null };
+  | { kind: "repeat"; press: Press; clip: ClipView; track: number; group: GroupClip[]; count: number; room: number | null };
 
 export interface DragInput {
   view: View;
   dims: LaneDims;
+  /** The tracks that have rows (not those of a folded folder). */
   tracks: readonly TrackView[];
+  /** Every track of the song, in its order: `moveClips.tracks` counts these rows. */
+  all: readonly TrackView[];
   /** Ticks of one grid step (the arrange usually uses 1 bar). null with Shift. */
   step: number | null;
   /** Snap to the grid (for songs where time signature changes alter the bar length; otherwise steps of step). */
@@ -97,8 +102,8 @@ export interface DragMods {
 export function groupOf(tracks: readonly TrackView[], ids: Iterable<number>): GroupClip[] {
   const want = new Set(ids);
   const out: GroupClip[] = [];
-  tracks.forEach((track, row) => {
-    for (const clip of track.clips) if (want.has(clip.id)) out.push({ clip, row });
+  tracks.forEach((track) => {
+    for (const clip of track.clips) if (want.has(clip.id)) out.push({ clip, track: track.id });
   });
   return out;
 }
@@ -106,11 +111,36 @@ export function groupOf(tracks: readonly TrackView[], ids: Iterable<number>): Gr
 /** group: the clips that move (or repeat) together (only the grabbed clip if it is not in them). Not used when an edge is grabbed. */
 export function startClipDrag(hit: ClipHit, x: number, y: number, mods: DragMods, group: readonly GroupClip[] = []): ClipDrag {
   const press = { x, y, moved: false };
-  const { clip, row } = hit;
-  const members = group.some((g) => g.clip.id === clip.id) ? [...group] : [{ clip, row }];
-  if (hit.repeat) return { kind: "repeat", press, clip, row, group: members, count: 0, room: null };
-  if (hit.edge) return { kind: "trim", press, clip, row, edge: hit.edge, start: clip.start, end: clip.end };
-  return { kind: "move", press, clip, row, group: members, copy: mods.alt, ticks: 0, toRow: row, ok: true };
+  const { clip, track } = hit;
+  const members = group.some((g) => g.clip.id === clip.id) ? [...group] : [{ clip, track }];
+  if (hit.repeat) return { kind: "repeat", press, clip, track, group: members, count: 0, room: null };
+  if (hit.edge) return { kind: "trim", press, clip, track, edge: hit.edge, start: clip.start, end: clip.end };
+  return { kind: "move", press, clip, track, group: members, copy: mods.alt, ticks: 0, rows: 0, ok: true };
+}
+
+const rowIn = (tracks: readonly TrackView[], id: number) => tracks.findIndex((t) => t.id === id);
+
+/** Whether every clip of the drag is still on its track and that track still has a row. When not, the drag ends as with Esc. */
+export function dragShown(d: ClipDrag, shown: readonly TrackView[]): boolean {
+  const on = (clip: ClipView, id: number) => shown.some((t) => t.id === id && t.clips.some((c) => c.id === clip.id));
+  return on(d.clip, d.track) && (d.kind === "trim" || d.group.every((g) => on(g.clip, g.track)));
+}
+
+/**
+ * `rows` shown rows down (up when negative) for every clip of the group, as one number of rows of `all` (what `moveClips.tracks` counts).
+ * null when a clip would leave the shown rows, or when the clips would need different numbers (a folded folder between their rows).
+ */
+export function songRows(all: readonly TrackView[], shown: readonly TrackView[], group: readonly GroupClip[], rows: number): number | null {
+  let out: number | null = null;
+  for (const g of group) {
+    const from = rowIn(shown, g.track);
+    const to = from < 0 ? undefined : shown[from + rows];
+    if (!to) return null;
+    const n = rowIn(all, to.id) - rowIn(all, g.track);
+    if (out !== null && n !== out) return null;
+    out = n;
+  }
+  return out;
 }
 
 /** The block a group repeats as: the earliest start to the latest end. */
@@ -125,10 +155,10 @@ export function repeatRoom(tracks: readonly TrackView[], group: readonly GroupCl
   const { length } = repeatBlock(group);
   if (!(length > 0)) return 0;
   const fits = (k: number) =>
-    group.every(({ clip, row }) => {
+    group.every(({ clip, track }) => {
       const start = clip.start + k * length;
       const end = clip.end + k * length;
-      return !tracks[row]?.clips.some((c) => c.start < end && start < c.end);
+      return !tracks[rowIn(tracks, track)]?.clips.some((c) => c.start < end && start < c.end);
     });
   let n = 0;
   while (n < limit && fits(n + 1)) n++;
@@ -143,14 +173,15 @@ export function placeable(tracks: readonly TrackView[], row: number, start: numb
 }
 
 /**
- * Whether group can be placed after moving by ticks and rows. false if any one goes outside the tracks, onto a track of the other kind
+ * Whether group can be placed after moving by ticks and by rows of `tracks`. false if any one goes outside the tracks, onto a track of the other kind
  * (an audio clip only on a vocal track, a keyboard clip only on a keyboard track), before the song start, or overlaps another clip.
  * For a copy, the original clips are in the way too.
  */
 export function groupPlaceable(tracks: readonly TrackView[], group: readonly GroupClip[], ticks: number, rows: number, copy: boolean): boolean {
   const moving = copy ? null : new Set(group.map((g) => g.clip.id));
-  return group.every(({ clip, row }) => {
-    const track = tracks[row + rows];
+  return group.every(({ clip, track: id }) => {
+    const from = rowIn(tracks, id);
+    const track = from < 0 ? undefined : tracks[from + rows];
     const start = clip.start + ticks;
     const end = clip.end + ticks;
     if (!track || start < 0) return false;
@@ -187,8 +218,8 @@ export function neighbours(track: TrackView, clip: ClipView): { floor: number; c
   return { floor, ceiling };
 }
 
-const sameMove = (a: Extract<ClipDrag, { kind: "move" }>, b: Omit<typeof a, "kind" | "press" | "clip" | "row" | "group">) =>
-  a.ticks === b.ticks && a.toRow === b.toRow && a.copy === b.copy && a.ok === b.ok;
+const sameMove = (a: Extract<ClipDrag, { kind: "move" }>, b: Omit<typeof a, "kind" | "press" | "clip" | "track" | "group">) =>
+  a.ticks === b.ticks && a.rows === b.rows && a.copy === b.copy && a.ok === b.ok;
 
 /** Moved while pressed. Returns a new object if the look changed, the same one if not. */
 export function dragClipTo(d: ClipDrag, i: DragInput, x: number, y: number, mods: DragMods): ClipDrag {
@@ -211,19 +242,21 @@ export function dragClipTo(d: ClipDrag, i: DragInput, x: number, y: number, mods
     // The grabbed clip snaps to the grid; the others follow with the same gaps. The front clip stops at the song start.
     const earliest = Math.min(...d.group.map((g) => g.clip.start));
     const ticks = Math.max(snap(c.start + dx) - c.start, -earliest) || 0;
-    const rows = blockAt(i.dims, y) - blockAt(i.dims, press.y);
-    const toRow = Math.min(i.tracks.length - 1, Math.max(0, d.row + rows));
+    const from = rowIn(i.tracks, d.track);
+    if (from < 0) return d;
+    const toRow = Math.min(i.tracks.length - 1, Math.max(0, from + blockAt(i.dims, y) - blockAt(i.dims, press.y)));
     const copy = mods.alt;
+    const song = songRows(i.all, i.tracks, d.group, toRow - from);
     const next = {
       ticks,
-      toRow,
+      rows: toRow - from,
       copy,
-      ok: groupPlaceable(i.tracks, d.group, ticks, toRow - d.row, copy),
+      ok: song !== null && groupPlaceable(i.all, d.group, ticks, song, copy),
     };
     if (press === d.press && sameMove(d, next)) return d;
     return { ...d, press, ...next };
   }
-  const track = i.tracks[d.row];
+  const track = i.tracks[rowIn(i.tracks, d.track)];
   if (!track) return d;
   const { floor, ceiling } = neighbours(track, c);
   // When snapping, do not make it shorter than one grid step (or the original length, if that was shorter).
@@ -236,14 +269,17 @@ export function dragClipTo(d: ClipDrag, i: DragInput, x: number, y: number, mods
   return { ...d, press, start, end };
 }
 
-/** The intent to send on release. null for a plain press, a place where it cannot go, or no change. */
-export function clipDragCommand(d: ClipDrag, tracks: readonly TrackView[]): Command | null {
+/**
+ * The intent to send on release. null for a plain press, a place where it cannot go, or no change.
+ * shown: the tracks that have rows; all: every track of the song (as in DragInput).
+ */
+export function clipDragCommand(d: ClipDrag, shown: readonly TrackView[], all: readonly TrackView[]): Command | null {
   if (!d.press.moved) return null;
   if (d.kind === "repeat") return d.count > 0 ? { type: "repeatClips", clips: d.group.map((g) => g.clip.id), count: d.count } : null;
   if (d.kind === "move") {
-    const track = tracks[d.toRow];
-    if (!d.ok || !track || (d.ticks === 0 && d.toRow === d.row && !d.copy)) return null;
-    return { type: "moveClips", clips: d.group.map((g) => g.clip.id), ticks: d.ticks, tracks: d.toRow - d.row, copy: d.copy };
+    const tracks = songRows(all, shown, d.group, d.rows);
+    if (!d.ok || tracks === null || (d.ticks === 0 && tracks === 0 && !d.copy)) return null;
+    return { type: "moveClips", clips: d.group.map((g) => g.clip.id), ticks: d.ticks, tracks, copy: d.copy };
   }
   const ticks = d.edge === "start" ? d.start - d.clip.start : d.end - d.clip.end;
   return ticks === 0 ? null : { type: "trimClip", clip: d.clip.id, edge: d.edge, ticks };

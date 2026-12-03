@@ -16,7 +16,7 @@ import type { Ctx, Op, OpId } from "./types";
  * The sections in the order the command palette lists them: the menus of the menu bar, the operations of the right-click
  * menus by feature (each acting on what is chosen in it), then the keys that are in no menu.
  */
-export const SECTIONS = ["menu.file", "menu.edit", "menu.view", "menu.play", "menu.notes", "menu.track", "menu.help", "tracks", "keys"] as const;
+export const SECTIONS = ["menu.file", "menu.edit", "menu.view", "menu.play", "menu.notes", "menu.track", "menu.help", "tracks", "arrange", "keys"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 const makers = new Map<Section, () => readonly Op[]>();

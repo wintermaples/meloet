@@ -12,7 +12,10 @@ const SOURCES = import.meta.glob("../../src/**/*.{ts,svelte}", { query: "?raw", 
 /** Rows whose words are another text key than their operation's, with the same words or the operation's shorter name. */
 const OTHER_NAME: Record<string, string> = { "menu.join": "menu.joinClips", "params.bypass": "keys.bypass" };
 
-/** Every `op: "<id>"` of the source, with the label written last before it. */
+/**
+ * Every `op: "<id>"` of the source, with the label written last before it; and every `opMenuRow("<label>", …)` (a row that is
+ * the operation of its label, or of the id written last on its line).
+ */
 function named(): { file: string; label: string; id: string }[] {
   const found: { file: string; label: string; id: string }[] = [];
   for (const [file, text] of Object.entries(SOURCES)) {
@@ -20,6 +23,10 @@ function named(): { file: string; label: string; id: string }[] {
       const before = text.slice(Math.max(0, m.index - 400), m.index);
       const labels = [...before.matchAll(/(?:label: |row\()"([^"]+)"/g)];
       found.push({ file, label: labels.at(-1)?.[1] ?? "", id: m[1]! });
+    }
+    for (const line of text.split("\n")) {
+      const m = /\bopMenuRow\("([^"]+)"/.exec(line);
+      if (m) found.push({ file, label: m[1]!, id: /, "([^"]+)"\),?\s*$/.exec(line)?.[1] ?? m[1]! });
     }
   }
   return found;

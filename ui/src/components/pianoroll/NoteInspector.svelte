@@ -38,8 +38,8 @@
   import { selectedSummary } from "./notes";
   import PercentSlider from "./PercentSlider.svelte";
   import ScaleMenu from "./ScaleMenu.svelte";
-  import { shown } from "./shown.svelte";
-  import { inspectorFolds } from "./view.svelte";
+  import { shown } from "../../state/shown.svelte";
+  import { inspectorFolds } from "./band.svelte";
 
   const app = $derived(current.state!);
   const pr = $derived(app.pianoRoll);

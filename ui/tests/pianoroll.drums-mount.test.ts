@@ -10,7 +10,8 @@ import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import NoteListPanel from "../src/components/pianoroll/NoteListPanel.svelte";
 import Roll from "../src/components/pianoroll/Roll.svelte";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import { drumView, prPanels, prView } from "../src/components/pianoroll/view.svelte";
+import { drumView, prView } from "../src/state/view.svelte";
+import { prPanels } from "../src/components/pianoroll/band.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
@@ -18,7 +19,7 @@ import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { take } from "./pianoroll-fixture";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 // jsdom does not measure sizes. The note area is 668 × 440 as in mock R7-Drum (row height 36).
 const proto = HTMLElement.prototype;

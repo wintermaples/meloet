@@ -15,14 +15,14 @@
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { scaleName } from "../../model/format";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { trackDrums } from "../../model/drums";
   import ScaleMenu from "../pianoroll/ScaleMenu.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { beatHead, chordText, keyAt, laneCells } from "./chordLane";
   import ChordPicker from "./ChordPicker.svelte";
-  import { pickTimeline } from "./pick";
+  import { pickTimeline } from "../../state/pick";
 
   interface Props {
     view: View;

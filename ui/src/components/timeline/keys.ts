@@ -7,7 +7,7 @@
 
 import type { Command, TimelineView } from "../../bridge";
 import { t } from "../../text";
-import { lastPick } from "./pick";
+import { lastPick } from "../../state/pick";
 
 export interface TimelineKey {
   key: string;

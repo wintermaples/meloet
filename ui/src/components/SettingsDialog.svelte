@@ -17,7 +17,7 @@
   import EndpointRow from "./EndpointRow.svelte";
   import UnusableEndpoints from "./UnusableEndpoints.svelte";
   import { endpointGroups, type EndpointLook } from "./endpoint";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { msText } from "../model/format";
   import { openContextMenu, type MenuEntry } from "./menu/contextMenu.svelte";
   import PluginPlaces from "./plugins/PluginPlaces.svelte";

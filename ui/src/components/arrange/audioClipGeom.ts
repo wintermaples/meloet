@@ -7,7 +7,7 @@ import { CLIP_GAIN_MAX_DB, CLIP_GAIN_MIN_DB } from "../../bridge/types";
 import type { TempoMap } from "../../time/tempoMap";
 import { clipBox, rowHeight, rowTop, tickToX, trackRowAt, xToTick, type Box, type LaneDims, type View } from "../../geom/lanes";
 import type { GlRect } from "../../gl/slot";
-import { dbToFrac, fracToDb } from "../mixer/scale";
+import { dbToFrac, fracToDb } from "../../geom/faderScale";
 import { fadeGain } from "./fade";
 import { cachedSourceMap, clipFrameAt, followClipOf } from "../../model/follow";
 

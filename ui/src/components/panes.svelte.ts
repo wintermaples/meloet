@@ -6,8 +6,8 @@
 import type { BandSize, LayoutView, LowerBandView } from "../bridge";
 import { size } from "../design/tokens";
 import { current, send } from "../state/app.svelte";
-import { metrics } from "./metrics.svelte";
-import { onDragCancel } from "./pianoroll/view.svelte";
+import { metrics } from "../state/metrics.svelte";
+import { onDragCancel } from "../state/drag.svelte";
 
 /** 0: under the arrange; 1: between the two lower bands; "right": the left border of the right panel. */
 export type Border = 0 | 1 | "right";

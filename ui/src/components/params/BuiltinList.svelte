@@ -21,10 +21,10 @@
   import { arrowToChosenRow } from "./rowKeys";
   import { presetName } from "./presetName";
   import { allRows, rowCount, searchRows, stepRow, valueText } from "../../model/params";
-  import { paramUi } from "./paramUi.svelte";
+  import { paramUi } from "../../state/paramUi.svelte";
   import { current } from "../../state/app.svelte";
   import type { AutoTarget } from "../../bridge";
-  import { livePosition } from "../automation/autoState.svelte";
+  import { livePosition } from "../../state/autoState.svelte";
   import { laneMoves, laneOf, paramAt } from "../../model/lanes";
 
   let { sel }: { sel: SelectedInsert } = $props();

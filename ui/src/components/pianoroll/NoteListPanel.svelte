@@ -15,7 +15,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { noteLengthText, notePositionText } from "../../model/format";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { drumName, keyLabel, rollShowsDrums } from "../../model/drums";
   import NoteFieldInput from "./NoteFieldInput.svelte";
   import {
@@ -30,7 +30,7 @@
     type FieldRead,
   } from "../../model/noteFields";
   import { clipNoteIndexes, inRanges } from "./notes";
-  import { shown } from "./shown.svelte";
+  import { shown } from "../../state/shown.svelte";
 
   const app = $derived(current.state!);
   /** Positions are counted following time signature changes (lengths in beats of the time signature at that place). */

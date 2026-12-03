@@ -10,11 +10,11 @@
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { openContextMenu } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { readBars } from "../../model/valueClamp";
-  import { pickTimeline } from "./pick";
+  import { pickTimeline } from "../../state/pick";
   import { closeSpaceBox, openSpaceBox, spaceBox } from "./spaceBox.svelte";
 
   interface Props {

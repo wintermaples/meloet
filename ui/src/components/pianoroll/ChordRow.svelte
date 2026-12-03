@@ -17,7 +17,7 @@
   import { rollShowsDrums } from "../../model/drums";
   import { ChordSequence, chordMs, firstBar, progressionLane, progressionNotes } from "./progression";
   import ProgressionMenu from "./ProgressionMenu.svelte";
-  import { shown } from "./shown.svelte";
+  import { shown } from "../../state/shown.svelte";
 
   const app = $derived(current.state!);
   const scale = $derived(app.pianoRoll.scale);

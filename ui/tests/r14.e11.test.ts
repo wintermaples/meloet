@@ -13,7 +13,7 @@ import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 let mounted: Record<string, unknown> | null = null;
 let target: HTMLElement;

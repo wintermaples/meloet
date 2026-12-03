@@ -4,7 +4,7 @@
   import type { Band } from "../bridge";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import PaneBorder from "./PaneBorder.svelte";
   import ParamsPanel from "./params/ParamsPanel.svelte";
   import { allRows, rowCount } from "../model/params";

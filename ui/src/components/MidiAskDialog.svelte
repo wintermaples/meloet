@@ -7,7 +7,7 @@
   import { t } from "../text";
   import Button from "./Button.svelte";
   import { tempoText } from "../model/format";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { meterText } from "../time/position";
 
   const ask = $derived(current.state?.workspace.midiAsk ?? null);

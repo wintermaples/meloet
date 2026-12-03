@@ -4,11 +4,11 @@
 // AutoClock writes the position: when stopped, when the state changes; when moving, every frame of the WebGL manager.
 // It is written only when the value changes, so only the places that read it (mixer, lane headings, params panel) move.
 
-import { clockOffsetUs, lanePoints, peekLanePoints, type AppState, type AutoTarget, type LanePoints } from "../../bridge";
-import { current } from "../../state/app.svelte";
-import { shownTick } from "../../time/position";
-import { laneMoves, laneOf, masterOwner, targetKey, type LaneOwner } from "../../model/lanes";
-import { valueAt } from "./laneValue";
+import { clockOffsetUs, lanePoints, peekLanePoints, type AppState, type AutoTarget, type LanePoints } from "../bridge";
+import { current } from "./app.svelte";
+import { shownTick } from "../time/position";
+import { laneMoves, laneOf, masterOwner, targetKey, type LaneOwner } from "../model/lanes";
+import { valueAt } from "../model/curve";
 
 let version = $state(0);
 const RETRY_MS = 100;

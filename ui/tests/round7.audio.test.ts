@@ -17,7 +17,7 @@ import { topMenus } from "../src/components/menu/menus";
 import type { ListRow } from "../src/components/menu/menus";
 import { clipLengthLabel, fadeLengthText, parseClipLength, parseClipPosition } from "../src/model/clipFields";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import RecoveryHint from "../src/components/RecoveryHint.svelte";
 import TrackHeads from "../src/components/TrackHeads.svelte";
 import { trackContextMenu } from "../src/components/trackMenu";

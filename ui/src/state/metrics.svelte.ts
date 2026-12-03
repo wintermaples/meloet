@@ -3,7 +3,7 @@
 import { DEFAULT_THEME, THEME_IDS, palettes, type Palette, type ThemeId } from "../design/themes";
 import { SCALES, tokensAt, type Scale } from "../design/tokens";
 import { hexToRgb } from "../gl/color";
-import { current } from "../state/app.svelte";
+import { current } from "./app.svelte";
 
 let dpr = $state(typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
 

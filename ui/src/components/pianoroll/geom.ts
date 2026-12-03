@@ -7,7 +7,7 @@ import { isBlack } from "../../gl/keyboard";
 import type { Drums } from "../../model/drums";
 import { eachNoteIn, noteEnd, noteShown, noteStart, snapTick, type Shown } from "../../model/notes";
 import { TICKS_PER_QUARTER, ticksPerBar, type Meter } from "../../time/position";
-import { QUARTER_PX_STEPS } from "./view.svelte";
+import { QUARTER_PX_STEPS } from "../../state/view.svelte";
 
 export const KEY_MIN = 0;
 export const KEY_MAX = 127;

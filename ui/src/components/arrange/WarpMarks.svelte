@@ -4,7 +4,7 @@
      Dragging a line sideways moves that onset: during the drag only the screen moves first and writes the markers to
      audioDrag.now (the waveform reads them in the same frame); release sends one moveWarpMarker (one drag is one step).
      Near a line of the grid of 「頭を拍に寄せる」 the onset sticks to it. The start position is a gray.7 line.
-     Esc cancels first in the key order (cancelDrag in pianoroll/view.svelte.ts). -->
+     Esc cancels first in the key order (cancelDrag in state/drag.svelte.ts). -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import type { ClipView, TrackView, WarpView } from "../../bridge";
@@ -12,8 +12,8 @@
   import { t } from "../../text";
   import { mapOf } from "../../time/bars";
   import { clipBox, xToTick, type LaneDims, type View } from "../../geom/lanes";
-  import { metrics } from "../metrics.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { audioDrag } from "./audioDrag.svelte";
   import { waveArea } from "./audioClipGeom";

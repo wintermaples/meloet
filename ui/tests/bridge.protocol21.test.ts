@@ -6,7 +6,7 @@ import { PROTOCOL_VERSION, STEP_NAME_KINDS } from "../src/bridge";
 import { createFakeTransport, fakeHistoryRows, fakeScene, fakeState } from "../scenes/fake";
 import { decodeLane } from "../src/bridge/lane";
 import { historyRowText, laneNameText, stepNameText, stepPlaceText, stepWhatText } from "../src/components/history/stepText";
-import { dbToFrac } from "../src/components/mixer/scale";
+import { dbToFrac } from "../src/geom/faderScale";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { fill, stepNames, type Entry } from "../src/text/ja";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

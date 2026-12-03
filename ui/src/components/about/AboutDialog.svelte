@@ -6,8 +6,8 @@
   import { current } from "../../state/app.svelte";
   import { hasText, STATUS_JOIN, t } from "../../text";
   import Button from "../Button.svelte";
-  import { metrics } from "../metrics.svelte";
-  import { about, closeAbout, showFirstStage, showLicenses, toggleGroup, togglePart, toggleSection } from "./about.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { about, closeAbout, showFirstStage, showLicenses, toggleGroup, togglePart, toggleSection } from "../../state/about.svelte";
   import {
     allParts,
     fontsMatching,

@@ -4,9 +4,9 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LanePoints } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import { refreshPositions } from "../src/components/automation/autoState.svelte";
+import { refreshPositions } from "../src/state/autoState.svelte";
 import { faderText } from "../src/model/mix";
-import { fracToDb } from "../src/components/mixer/scale";
+import { fracToDb } from "../src/geom/faderScale";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import * as app from "./fake-app.svelte";
 

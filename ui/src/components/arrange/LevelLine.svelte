@@ -8,7 +8,7 @@
      - The line of a clip that has points: dragged up and down it is the clip's volume, as the plain gain line is
        (AudioClipHandles.svelte, which leaves such a clip to this part); press it twice for 0.0 dB.
      - Alt and a press on the line (also on the plain gain line of a clip with no points): a point there, on the line.
-     Esc cancels first in the key order (cancelDrag in pianoroll/view.svelte.ts). -->
+     Esc cancels first in the key order (cancelDrag in state/drag.svelte.ts). -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import type { ClipView, LevelPointView, TrackView } from "../../bridge";
@@ -16,8 +16,8 @@
   import { t } from "../../text";
   import { clipBox, rowHeight, rowTop, xToTick, type LaneDims, type View } from "../../geom/lanes";
   import { dbNumber, signedDb } from "../../model/format";
-  import { metrics } from "../metrics.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { audioDrag } from "./audioDrag.svelte";
   import { gainAtY, gainLineY, waveArea, type WaveArea } from "./audioClipGeom";
   import { hasLevel, levelMarks, levelPointAt, movedLine, onLevelLine, pointOnLine, shownLevel, type LevelMark } from "./level";

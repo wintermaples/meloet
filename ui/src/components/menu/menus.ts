@@ -9,10 +9,10 @@ import { chordText, shortcutMap } from "../../keys/shortcuts";
 import { t, type TextKey } from "../../text";
 import { gridText, pitchClassName, scaleModeName } from "../../model/format";
 import { GRID_DIVISIONS, indexesOf } from "../../model/notes";
-import { shown } from "../pianoroll/shown.svelte";
+import { shown } from "../../state/shown.svelte";
 import { shownFor } from "../../model/shownNotes";
-import { prView, zoomRowsBy } from "../pianoroll/view.svelte";
-import { about, openAbout } from "../about/about.svelte";
+import { prView, zoomRowsBy } from "../../state/view.svelte";
+import { about, openAbout } from "../../state/about.svelte";
 import { exportedOpen } from "../export/exported";
 import { keyList, openKeyList } from "../keylist/keyList.svelte";
 import { trackRows } from "../trackMenu";
@@ -24,7 +24,8 @@ import { muteSetEntries } from "../mixer/muteSets.svelte";
 import { mixSnapshotEntries } from "../mixer/mixSnapshots.svelte";
 import { listEntries } from "./contextMenu.svelte";
 import { addTrackRows, belowMenuBar, deleteRows, newSongRows, openTemplateBox } from "../templates/templates.svelte";
-import { macroDeleteRows, macroRunRows, startMacroPick } from "../history/macros.svelte";
+import { macroDeleteRows, macroRunRows } from "../history/macros.svelte";
+import { startMacroPick } from "../../state/macroPick.svelte";
 import { aiPointUsable, openAiPointBox } from "../aiPoint/aiPoint.svelte";
 
 export interface ListRow {

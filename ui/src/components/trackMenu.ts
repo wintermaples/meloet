@@ -10,7 +10,7 @@ import { trackDrums } from "../model/drums";
 import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
 import { armCommand, keysInRows } from "./keysIn";
 import { clashMenuRow } from "./arrange/clash";
-import { startRename } from "./tracks.svelte";
+import { startRename } from "../state/trackEdit.svelte";
 import { openTemplateBox } from "./templates/templates.svelte";
 import { aiPointMenuRow } from "./aiPoint/aiPoint.svelte";
 

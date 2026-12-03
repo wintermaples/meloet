@@ -1,7 +1,7 @@
 // Mod ＋ / Mod − (spec 4, horizontal zoom in / out) and where they go (the last one pressed).
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeState } from "../scenes/fake";
-import { arrangeView, DEFAULT_ARRANGE_BAR, DEFAULT_QUARTER_PX, prView } from "../src/components/pianoroll/view.svelte";
+import { arrangeView, DEFAULT_ARRANGE_BAR, DEFAULT_QUARTER_PX, prView } from "../src/state/view.svelte";
 import { handleKeydown, zoomHorizontal } from "../src/keys/attach";
 import { keyAction, type KeyInput } from "../src/keys/keys";
 

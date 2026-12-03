@@ -2,7 +2,7 @@
      Lines and points are WebGL (one canvas of the arrange's arrangeLanes region; no new region); the reading and the border of the part being written are HTML.
      Pressing and releasing on an empty place adds a point (with the value on the line at that place, snapped to the start of a beat). Holding a point and moving it changes the value up and down, and the position sideways.
      Holding and moving from an empty place chooses by a box. A point is removed by pressing it twice, or by choosing it and pressing Delete (laneKeys.ts).
-     While dragging, only the screen moves first, and one intent is sent on release. Esc cancels (cancelDrag in pianoroll/view.svelte.ts).
+     While dragging, only the screen moves first, and one intent is sent on release. Esc cancels (cancelDrag in state/drag.svelte.ts).
      Docs/architecture.md 27-4: the empty square on a line is held and moved up or down to bend the line (a press without a move puts a point, as anywhere on the line);
      holding a selected point with Alt scales the selected points; the box dragged from an empty place is also the stretch a shape goes into
      (it stays drawn until the next press), and the list of a right click has 「線の曲がり方」「形を入れる」「形の速さ」. -->
@@ -14,17 +14,18 @@
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, type View } from "../../geom/lanes";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { builtinOf } from "../../model/params";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { positionText as placeText, ticksPerBar, ticksPerBeat } from "../../time/position";
-  import { pickLane } from "../timeline/pick";
+  import { pickLane } from "../../state/pick";
   import * as A from "./autoGeom";
-  import { amountOf, kindName } from "./curve";
+  import { amountOf, kindName } from "../../model/curve";
   import * as C from "./curveGeom";
-  import { playTick, pointsOf } from "./autoState.svelte";
+  import { playTick, pointsOf } from "../../state/autoState.svelte";
   import { laneMenu } from "./laneMenu";
-  import { bareText, handPosition, positionText, valueAt } from "./laneValue";
+  import { bareText, handPosition, positionText } from "./laneValue";
+  import { valueAt } from "../../model/curve";
   import { hasLaneRef, isOnTrack, type LaneOwner } from "../../model/lanes";
 
   interface Props {

@@ -2,9 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import { onDragCancel, prView } from "../src/components/pianoroll/view.svelte";
-import { lastPick, pickClips, pickTimeline } from "../src/components/timeline/pick";
-import { trackEdit } from "../src/components/tracks.svelte";
+import { onDragCancel } from "../src/state/drag.svelte";
+import { prView } from "../src/state/view.svelte";
+import { lastPick, pickClips, pickTimeline } from "../src/state/pick";
+import { trackEdit } from "../src/state/trackEdit.svelte";
 import { handleKeydown, type KeyDeps } from "../src/keys/attach";
 
 describe("handleKeydown (tempo / time signature changes and markers)", () => {

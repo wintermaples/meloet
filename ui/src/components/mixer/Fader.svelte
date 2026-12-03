@@ -6,8 +6,8 @@
   import type { MixControl } from "./control.svelte";
   import { openLearnMenu } from "../knobs/learnMenu";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
-  import { dbToFrac, SCALE_MARKS } from "./scale";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dbToFrac, SCALE_MARKS } from "../../geom/faderScale";
 
   /** Strip owns the drag (so the fader value text below can also show the value while moving). */
   /** auto: automation is moving it (accent handle border; spec 2 "Handle moved by automation"). */

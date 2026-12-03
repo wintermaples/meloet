@@ -8,9 +8,9 @@
   import { platformOf, type Platform } from "../../keys/keys";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { jumpOperations, paletteOperations, paletteRows, type Operation } from "./operations";
-  import { closePalette, noteUsed, palette } from "./palette.svelte";
+  import { closePalette, noteUsed, palette } from "../../state/palette.svelte";
 
   let { platform = platformOf(navigator) }: { platform?: Platform } = $props();
 

@@ -32,7 +32,7 @@
   import { shownWork } from "../../state/audioWork.svelte";
   import { askWhole } from "../automation/coverIf";
   import ScrollArea from "../../lib/ScrollArea.svelte";
-  import { clipEdit, renameCommand, startClipRename, stopClipRename } from "../clipName.svelte";
+  import { clipEdit, renameCommand, startClipRename, stopClipRename } from "../../state/clipName.svelte";
   import { tip } from "../../lib/tip.svelte";
   import { STATUS_JOIN, t } from "../../text";
   import { mapOf } from "../../time/bars";

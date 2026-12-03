@@ -13,7 +13,7 @@
   import { mapOf } from "../../time/bars";
   import Button from "../Button.svelte";
   import { openContextMenu } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { currentMaterials, materialPlayCommand, shelfUi } from "../tracks.svelte";
   import { holdMaterial } from "./materialDrag.svelte";
   import { materialDetail, type MaterialEntry, type MaterialHeading, type MaterialRow } from "./materialList";

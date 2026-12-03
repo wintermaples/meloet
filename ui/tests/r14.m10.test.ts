@@ -14,7 +14,7 @@ import MixListenBox from "../src/components/mixer/MixListenBox.svelte";
 import { heardHere, listenStepCommand, mixListenButtons, mixListenNotes, mixListenTitle, sameMix } from "../src/components/mixer/mixListen";
 import { closeMixSnapshotBox, mixSnapshotBox, mixSnapshotBoxResult, mixSnapshotBoxUse, mixSnapshotEntries } from "../src/components/mixer/mixSnapshots.svelte";
 import MuteSetBox from "../src/components/mixer/MuteSetBox.svelte";
-import { dragReading } from "../src/components/pianoroll/view.svelte";
+import { dragReading } from "../src/state/drag.svelte";
 import type { KeyDeps } from "../src/keys/attach";
 import { t, textLanguage } from "../src/text";
 import { enStepNames, enTexts } from "../src/text/en";

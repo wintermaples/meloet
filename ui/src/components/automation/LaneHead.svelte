@@ -12,9 +12,10 @@
   import { laneNameText } from "../history/stepText";
   import { termParts, textParts, type TextPart } from "../../model/format";
   import { builtinOf } from "../../model/params";
-  import { livePosition, pointsOf } from "./autoState.svelte";
+  import { livePosition, pointsOf } from "../../state/autoState.svelte";
   import { laneMenu } from "./laneMenu";
-  import { handPosition, positionText, valueAt } from "./laneValue";
+  import { handPosition, positionText } from "./laneValue";
+  import { valueAt } from "../../model/curve";
   import { hasLaneRef, isOnTrack, laneMoves, trackHome, MASTER_HOME, type LaneOwner } from "../../model/lanes";
 
   let { track, lane }: { track: LaneOwner; lane: LaneView } = $props();

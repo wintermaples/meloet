@@ -1,7 +1,7 @@
 <!-- The time side of the band 「いいとこ取り」 under a vocal track: a heading row, then a row for each take (the newest first).
      Each row has a bar as wide as the clip with the take's wave on it; where the take is chosen the bar is accent.
      Holding a row and moving sideways chooses that take for the range: only the screen changes first (the parts chosen before keep a gray.7
-     frame), and one setComp is sent on release. The ends snap to the grid lines in view (not with Shift). Esc cancels (cancelDrag in pianoroll/view.svelte.ts).
+     frame), and one setComp is sent on release. The ends snap to the grid lines in view (not with Shift). Esc cancels (cancelDrag in state/drag.svelte.ts).
      The bars and waves are WebGL (one slot of the arrange's arrangeLanes region; no new region); the heading is HTML. -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -13,10 +13,10 @@
   import * as W from "../arrange/wave";
   import type { WaveBook } from "../arrange/wavePeaks.svelte";
   import { xToTick, type View } from "../../geom/lanes";
-  import { metrics } from "../metrics.svelte";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import * as C from "./comp";
-  import type { OpenComp } from "./compState.svelte";
+  import type { OpenComp } from "../../state/compState.svelte";
 
   interface Props {
     band: OpenComp;

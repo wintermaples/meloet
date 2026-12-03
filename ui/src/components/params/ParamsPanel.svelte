@@ -17,7 +17,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { shownRightWidth } from "../panes.svelte";
   import { stripName, stripSlots } from "../../model/mix";
   import { formatName, soundNameText } from "../../model/sounds";
@@ -28,7 +28,7 @@
   import ClipPanel from "./ClipPanel.svelte";
   import ClipsPanel from "./ClipsPanel.svelte";
   import { allRows, rowCount } from "../../model/params";
-  import { paramUi, stopTyping } from "./paramUi.svelte";
+  import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import PluginList from "./PluginList.svelte";
   import SamplerPanel from "./SamplerPanel.svelte";
   import OutsidePanel from "./OutsidePanel.svelte";

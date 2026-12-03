@@ -10,7 +10,7 @@
   import { t } from "../text";
   import Button from "./Button.svelte";
   import { msText, textParts } from "../model/format";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
 
   const app = $derived(current.state);
   const measure = $derived<LatencyMeasure | null>(app?.workspace.latencyDialog?.measure ?? null);

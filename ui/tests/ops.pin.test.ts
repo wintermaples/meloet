@@ -13,7 +13,7 @@ import { fakeScene } from "../scenes/fake";
 import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../src/components/menu/menus";
 import { paletteOperations, type Operation } from "../src/components/palette/operations";
 import { shownOf } from "../src/model/notes";
-import { prView } from "../src/components/pianoroll/view.svelte";
+import { prView } from "../src/state/view.svelte";
 import type { KeyDeps } from "../src/keys/attach";
 import { keyListGroups } from "../src/keys/keyList";
 import type { Platform } from "../src/keys/keys";

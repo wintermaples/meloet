@@ -7,7 +7,7 @@
   import { t, type TextKey } from "../text";
   import HistoryHead from "./history/HistoryHead.svelte";
   import HistoryList from "./history/HistoryList.svelte";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import MixerStrips from "./mixer/MixerStrips.svelte";
   import MuteSetsButton from "./mixer/MuteSetsButton.svelte";
   import MixSnapshotsButton from "./mixer/MixSnapshotsButton.svelte";

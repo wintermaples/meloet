@@ -9,11 +9,11 @@
   import { glSlot, type MeterSource } from "../../gl/slot";
   import { term, tip } from "../../lib/tip.svelte";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import ValueField from "../params/ValueField.svelte";
   import AutoMark from "../params/AutoMark.svelte";
   import { MASTER_HOME } from "../../model/lanes";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import { moveSlot } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
   import { send } from "../../state/app.svelte";

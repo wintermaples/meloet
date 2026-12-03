@@ -6,7 +6,7 @@ import type { AppState, LanePoints } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeLane } from "../src/bridge/lane";
 import Arrange from "../src/components/Arrange.svelte";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";

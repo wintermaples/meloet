@@ -35,7 +35,7 @@
   import * as AG from "../../geom/lanes";
   import * as TimeBars from "../../time/bars";
   import * as Ruler from "../../geom/ruler";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { shownTick, type Meter } from "../../time/position";
   import { eachLine, gridTick, mapOf, meterAtOf } from "../../time/bars";
   import CcLanes from "./CcLanes.svelte";
@@ -43,7 +43,8 @@
   import { Auditioner, chordOf, fixedOr100, NUDGE_MS, notesMayAudition, onNudgeKeys, ticksToMs } from "./audition";
   import { pianoRollCommand } from "./commands";
   import { heldRow, RollDrag, type CursorKind, type Drag, type Mods, type Shadow } from "./drag";
-  import { chordHover, chordPick } from "./chordPick.svelte";
+  import { chordHover } from "../../state/chordHover.svelte";
+  import { chordPick } from "./chordPick.svelte";
   import { SINGLE, stampStatus } from "./chords";
   import { chordRows } from "../timeline/chordLane";
   import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "../../model/drums";
@@ -68,31 +69,15 @@
     type RollSizes,
   } from "./paint";
   import { rollMenu, type RollMenuActions } from "./rollMenu";
-  import { shown } from "./shown.svelte";
+  import { shown } from "../../state/shown.svelte";
   import { originFor, shownFor } from "../../model/shownNotes";
   import { keysOf, sameKeys, soundingNotes } from "../../model/sounding";
   import { dragFixCents, VoiceDrag } from "./voice";
   import { sendFix, voice } from "./voice.svelte";
   import { paintVoice, type VoicePicture } from "./voicePaint";
-  import {
-    clampTopRow,
-    dragReading,
-    DRUM_ROW_MAX,
-    DRUM_ROW_MIN,
-    drumRowPx,
-    drumView,
-    ghostView,
-    onDragCancel,
-    prPanels,
-    prView,
-    pxPerTick,
-    ROW_PX_STEPS,
-    rowHeight,
-    scrollToTick,
-    velocityLane,
-    zoomBy,
-    zoomRowsBy,
-  } from "./view.svelte";
+  import { clampTopRow, DRUM_ROW_MAX, DRUM_ROW_MIN, drumRowPx, drumView, prView, pxPerTick, ROW_PX_STEPS, rowHeight, scrollToTick, zoomBy, zoomRowsBy } from "../../state/view.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { ghostView, prPanels, velocityLane } from "./band.svelte";
 
   let { onreading }: { onreading?: (at: { x: number; y: number } | null) => void } = $props();
 

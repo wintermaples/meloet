@@ -13,7 +13,7 @@ import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { soloText } from "../src/components/export/exportText";
 import LatencyDialog from "../src/components/LatencyDialog.svelte";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { exportShown } from "../src/state/exportShown.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

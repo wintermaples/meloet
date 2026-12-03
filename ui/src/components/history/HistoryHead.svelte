@@ -6,7 +6,8 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { textParts, type TextPart } from "../../model/format";
-  import { endMacroPick, keepMacroCommand, macroPick, startMacroPick } from "./macros.svelte";
+  import { endMacroPick, macroPick, startMacroPick } from "../../state/macroPick.svelte";
+  import { keepMacroCommand } from "./macros.svelte";
 
   const history = $derived(current.state!.history);
   const mod = platformOf(navigator) === "mac" ? t("key.cmd") : t("key.ctrl");

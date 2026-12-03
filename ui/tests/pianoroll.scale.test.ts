@@ -23,7 +23,7 @@ import * as shown from "./fake-shown.svelte";
 import { GEOM, take } from "./pianoroll-fixture";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 describe("the 9 kinds", () => {
   it("SCALE_STEPS is the table Rust writes (crates/meloet-core, write_the_scale_steps_for_the_screen), in the order of the list", () => {

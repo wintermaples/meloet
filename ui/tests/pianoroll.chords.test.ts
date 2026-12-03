@@ -9,7 +9,8 @@ import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { Auditioner } from "../src/components/pianoroll/audition";
 import ChordRow from "../src/components/pianoroll/ChordRow.svelte";
-import { chordHover, chordPick } from "../src/components/pianoroll/chordPick.svelte";
+import { chordHover } from "../src/state/chordHover.svelte";
+import { chordPick } from "../src/components/pianoroll/chordPick.svelte";
 import {
   CHORD_SHAPES,
   chordsOfSteps,
@@ -30,7 +31,7 @@ import * as G from "../src/components/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import { paintLive } from "../src/components/pianoroll/paint";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import { prView, type Tool } from "../src/components/pianoroll/view.svelte";
+import { prView, type Tool } from "../src/state/view.svelte";
 import { t } from "../src/text";
 import { findTerm, TERM_SEPARATOR } from "../src/text/ja";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
@@ -39,7 +40,7 @@ import * as shown from "./fake-shown.svelte";
 import { GEOM, take } from "./pianoroll-fixture";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): { readFileSync(p: URL, e: "utf8"): string } } }).process.getBuiltinModule("node:fs");
 const here = import.meta.url;

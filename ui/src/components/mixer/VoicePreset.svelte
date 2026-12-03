@@ -12,7 +12,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import ValueField from "../params/ValueField.svelte";
   import { mixControl } from "./control.svelte";
   import { STRENGTH_HOME, parseStrength, stepStrength, strengthAt, strengthText, voiceLabel } from "./voice";

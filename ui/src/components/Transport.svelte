@@ -12,7 +12,7 @@
   import MetronomeWindow from "./MetronomeWindow.svelte";
   import { transportWithSpectrum, type TransportParts } from "./fit";
   import { PeakHold, peakNumberText, peakText, tempoText } from "../model/format";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import NumberField from "./NumberField.svelte";
   import ReferenceButton from "./ReferenceButton.svelte";
   import { readMeter, readPosition, readTempo, type ClampNote } from "../model/valueClamp";

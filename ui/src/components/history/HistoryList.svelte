@@ -11,11 +11,12 @@
   import ScrollArea from "../../lib/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { historyJumpCommand, historyUi, pickRow, selectedRow } from "./historyUi.svelte";
   import { heardHere, listenStepCommand } from "../mixer/mixListen";
   import { historyRowText, stepPlaceText } from "./stepText";
-  import { endMacroPick, macroPick, noMacroText, toggleMacroRow } from "./macros.svelte";
+  import { endMacroPick, macroPick, toggleMacroRow } from "../../state/macroPick.svelte";
+  import { noMacroText } from "./macros.svelte";
 
   /** How many rows before and after the visible rows to fetch early. */
   const AHEAD = 16;

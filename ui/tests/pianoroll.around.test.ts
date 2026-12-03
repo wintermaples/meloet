@@ -6,7 +6,7 @@ import * as G from "../src/components/arrangeGeom";
 import { gridText, noteLengthText, notePositionText, pitchClassName, scaleName } from "../src/model/format";
 import { clipNoteIndexes, inRanges, selectedSummary } from "../src/components/pianoroll/notes";
 import { sameKeys, soundingKeys } from "../src/model/sounding";
-import { ARRANGE_BAR_STEPS, arrangeView, DEFAULT_ARRANGE_BAR, stepFrom, zoomArrangeBy } from "../src/components/pianoroll/view.svelte";
+import { ARRANGE_BAR_STEPS, arrangeView, DEFAULT_ARRANGE_BAR, stepFrom, zoomArrangeBy } from "../src/state/view.svelte";
 import { noteName } from "../src/model/meterFormat";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 

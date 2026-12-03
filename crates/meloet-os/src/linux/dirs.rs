@@ -28,8 +28,9 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
     dirs::home_dir().filter(|h| h.is_absolute())
 }
 
+/// The desktop's `XDG_MUSIC_DIR`, which may be `$HOME/…` with a home that is not absolute.
 pub(crate) fn music_dir() -> Option<PathBuf> {
-    dirs::audio_dir()
+    absolute(dirs::audio_dir().map(PathBuf::into_os_string))
 }
 
 fn meloet_in(variable: &str, in_home: &str) -> Option<PathBuf> {
@@ -76,6 +77,16 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_that_is_not_an_absolute_path_is_none() {
+        let of = |v: Option<&str>| absolute(v.map(OsString::from));
+        let run = PathBuf::from("/run/user/1000");
+        assert_eq!(of(Some("/run/user/1000")), Some(run));
+        assert_eq!(of(Some("")), None, "empty");
+        assert_eq!(of(Some("run/user/1000")), None, "relative");
+        assert_eq!(of(None), None, "unset");
+    }
+
+    #[test]
     fn meloet_has_a_folder_of_its_own_in_each() {
         let home = home_dir();
         let var = |name: &str| absolute(std::env::var_os(name));
@@ -101,5 +112,6 @@ mod tests {
         assert_eq!(state_dir(), meloet(dirs::state_dir()));
         assert_eq!(runtime_dir(), dirs::runtime_dir());
         assert_eq!(home_dir(), absolute(dirs::home_dir()));
+        assert_eq!(music_dir(), absolute(dirs::audio_dir()));
     }
 }

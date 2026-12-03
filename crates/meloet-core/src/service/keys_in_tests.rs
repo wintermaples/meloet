@@ -168,3 +168,100 @@ fn each_keyboard_reaches_its_track_and_one_pulled_out_lets_go_in_the_recording()
         "a keyboard that is gone holds nothing"
     );
 }
+
+#[test]
+fn after_an_overrun_every_keyboard_lets_go_and_stays() {
+    let hub = Arc::new(Hub::new(Model::new(Settings::default()).view()));
+    let shared = shared(0);
+    shared.stream.open.store(true, Relaxed);
+    let (tx, core) = mpsc::channel();
+    let links = Links {
+        hub,
+        shared: shared.clone(),
+        tx,
+    };
+    let mut parts = Engine::new(EngineConfig::default());
+    let mut tapes = Vec::new();
+    for track in 0..2 {
+        let (tape_tx, tape) = channel();
+        let tape_in = Box::new(Tape(tape_tx));
+        assert!(parts.handle.swap_instrument(track, tape_in).is_ok());
+        tapes.push(tape);
+    }
+    let routes = (shared.held.sources).routes(Some("a"), &[(1, Some("b".to_owned()))]);
+    assert!(
+        (parts.handle)
+            .send(EngineCommand::SetKeyRoutes { routes })
+            .is_ok()
+    );
+    let base = monotonic_us();
+    let mut blocks = 0u64;
+    let mut out = vec![0.0f32; 512];
+    let mut render = |engine: &mut Engine, n: u64| {
+        for _ in 0..n {
+            let at = base + blocks * BLOCK_US;
+            let timing = BlockTiming {
+                callback_us: at,
+                playback_us: at,
+            };
+            engine.process(&mut out, timing);
+            blocks += 1;
+        }
+    };
+    render(&mut parts.engine, 1);
+
+    let mut sink = links.midi_sink(parts.midi_in);
+    let key = |keyboard: &str, event| MidiMessage::Event {
+        keyboard: keyboard.into(),
+        channel: 0,
+        event,
+        t_us: base + 2_000,
+    };
+    let on = |note| MidiEvent::NoteOn { note, velocity: 80 };
+    let pedal = |value| MidiEvent::Control {
+        controller: 64,
+        value,
+    };
+    sink(key("a", on(60)));
+    sink(key("b", on(72)));
+    sink(key("b", pedal(127)));
+    render(&mut parts.engine, 200);
+    sink(MidiMessage::Overrun);
+    render(&mut parts.engine, 1);
+
+    let note_on = |note| InstrumentEvent::NoteOn { note, velocity: 80 };
+    let control = |value| InstrumentEvent::Control {
+        controller: 64,
+        value,
+    };
+    let heard = |tape: &mpsc::Receiver<InstrumentEvent>| tape.try_iter().collect::<Vec<_>>();
+    assert_eq!(
+        heard(&tapes[0]),
+        [note_on(60), InstrumentEvent::NoteOff { note: 60 }]
+    );
+    assert_eq!(
+        heard(&tapes[1]),
+        [
+            note_on(72),
+            control(127),
+            InstrumentEvent::NoteOff { note: 72 },
+            control(0)
+        ]
+    );
+    let b_source = routes.also[0].unwrap().1;
+    assert_eq!(
+        (shared.held.sources).held(b_source, HeldControls::default()),
+        HeldControls::default(),
+        "the pedal is up for a recording that starts now"
+    );
+
+    // The keyboards stay where they were: no word to the core, and their keys go on.
+    sink(key("b", on(74)));
+    render(&mut parts.engine, 1);
+    assert_eq!(heard(&tapes[1]), [note_on(74)]);
+    let removed = core
+        .try_iter()
+        .filter(|m| matches!(m, Msg::Input(Input::KeyboardRemoved { .. }, _)))
+        .count();
+    assert_eq!(removed, 0);
+}

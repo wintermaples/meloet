@@ -84,6 +84,19 @@ impl Hands {
         out
     }
 
+    /// [`Hands::let_go`] with `reset` for every keyboard seen, each with what it held
+    /// (perhaps nothing). The keyboards are not forgotten.
+    pub(super) fn let_go_every(&mut self) -> Vec<(String, Vec<MidiEvent>)> {
+        let keyboards: Vec<String> = self.by_keyboard.iter().map(|(k, _)| k.clone()).collect();
+        keyboards
+            .into_iter()
+            .map(|keyboard| {
+                let events = self.let_go(&keyboard, true);
+                (keyboard, events)
+            })
+            .collect()
+    }
+
     pub(super) fn forget(&mut self, keyboard: &str) {
         self.by_keyboard.retain(|(k, _)| k != keyboard);
     }
@@ -167,6 +180,35 @@ mod tests {
             [],
             "a bend in the middle is at rest"
         );
+    }
+
+    #[test]
+    fn every_keyboard_lets_go_of_its_keys_and_pedals_and_stays_known() {
+        let mut hands = Hands::default();
+        let pedal = |value| MidiEvent::Control {
+            controller: SUSTAIN,
+            value,
+        };
+        hands.saw("a", on(60));
+        hands.saw("a", pedal(127));
+        hands.saw("b", on(72));
+        hands.saw("c", on(1));
+        hands.saw("c", off(1));
+        let named = |k: &str, events: &[MidiEvent]| (k.to_owned(), events.to_vec());
+        assert_eq!(
+            hands.let_go_every(),
+            [
+                named("a", &[off(60), pedal(0)]),
+                named("b", &[off(72)]),
+                named("c", &[]),
+            ]
+        );
+        assert_eq!(
+            hands.let_go_every(),
+            [named("a", &[]), named("b", &[]), named("c", &[])]
+        );
+        hands.saw("b", on(73));
+        assert_eq!(hands.let_go("b", false), [off(73)]);
     }
 
     #[test]

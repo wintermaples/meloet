@@ -560,3 +560,124 @@ fn a_failed_thread_says_stopped_last_and_its_sink_starts_again() {
         }
     }
 }
+
+/// What came in after a burst the MIDI thread was too busy to read.
+#[derive(Debug, Default)]
+struct AfterBurst {
+    controls: usize,
+    released: bool,
+    overrun: bool,
+    removed: bool,
+}
+
+/// Holds key 60 of the virtual keyboard `name`, keeps the MIDI thread busy in its sink while
+/// the keyboard sends `burst` controller values and lets go of the key, then lets the thread
+/// read again. The thread's sink is busy until the test says so, so the burst waits in the
+/// sequencer whatever the PC's load.
+fn burst_while_busy(
+    name: &str,
+    burst: u32,
+) -> (
+    AfterBurst,
+    VirtualKeyboard,
+    MidiInput,
+    Receiver<MidiMessage>,
+) {
+    let keys = VirtualKeyboard::open(name).unwrap();
+    let (tx, rx) = channel();
+    let (busy_tx, busy) = channel::<()>();
+    let (go, go_rx) = channel::<()>();
+    let mut held = Some((busy_tx, go_rx));
+    let input = MidiInput::start(only(name), move |m| {
+        if let MidiMessage::Event {
+            event: MidiEvent::NoteOn { note: 60, .. },
+            ..
+        } = &m
+            && let Some((busy_tx, go_rx)) = held.take()
+        {
+            let _ = busy_tx.send(());
+            let _ = go_rx.recv_timeout(Duration::from_secs(20));
+        }
+        let _ = tx.send(m);
+    })
+    .expect("start the MIDI input");
+    let id = wait_for(&rx, added(name)).id;
+    wait_for(&rx, |m| (*m == MidiMessage::Ready).then_some(()));
+    keys.send(MidiEvent::NoteOn {
+        note: 60,
+        velocity: 90,
+    })
+    .unwrap();
+    busy.recv_timeout(WAIT)
+        .expect("the MIDI thread reads the key");
+    for i in 0..burst {
+        let control = MidiEvent::Control {
+            controller: 1,
+            value: (i % 128) as u8,
+        };
+        keys.send(control).unwrap();
+    }
+    keys.send(MidiEvent::NoteOff {
+        note: 60,
+        velocity: 0,
+    })
+    .unwrap();
+    go.send(()).unwrap();
+    let mut seen = AfterBurst::default();
+    let until = Instant::now() + WAIT;
+    while !seen.released && !seen.overrun {
+        let Ok(m) = rx.recv_timeout(until.saturating_duration_since(Instant::now())) else {
+            break;
+        };
+        match m {
+            MidiMessage::Event {
+                keyboard,
+                event: MidiEvent::Control { controller: 1, .. },
+                ..
+            } if keyboard == id => seen.controls += 1,
+            MidiMessage::Event {
+                keyboard,
+                event: MidiEvent::NoteOff { note: 60, .. },
+                ..
+            } if keyboard == id => seen.released = true,
+            MidiMessage::Removed { id: gone } if gone == id => seen.removed = true,
+            MidiMessage::Overrun => seen.overrun = true,
+            _ => {}
+        }
+    }
+    (seen, keys, input, rx)
+}
+
+#[test]
+fn a_burst_far_past_the_kernels_default_pool_is_read_whole() {
+    if sequencer_missing() {
+        return;
+    }
+    let (seen, _keys, input, _rx) = burst_while_busy(&unique("burst"), 1500);
+    assert!(
+        seen.released && seen.controls == 1500 && !seen.overrun && !seen.removed,
+        "{seen:?}"
+    );
+    input.stop();
+}
+
+#[test]
+fn a_burst_past_the_pool_is_told_and_the_keyboard_stays() {
+    if sequencer_missing() {
+        return;
+    }
+    let name = unique("overrun");
+    let (seen, keys, input, rx) = burst_while_busy(&name, 2500);
+    assert!(seen.overrun && !seen.removed, "{seen:?}");
+    let pressed = MidiEvent::NoteOn {
+        note: 62,
+        velocity: 90,
+    };
+    keys.send(pressed).unwrap();
+    wait_for(&rx, |m| match m {
+        MidiMessage::Removed { id } if id.starts_with(&name) => panic!("{name} was removed"),
+        MidiMessage::Event { event, .. } if *event == pressed => Some(()),
+        _ => None,
+    });
+    input.stop();
+}

@@ -49,10 +49,11 @@ pub fn report(stage: &str, tried: &[String]) -> String {
         "\nstarted with: uid={uid} pid={} cwd={cwd}",
         std::process::id()
     );
-    for name in ["XDG_RUNTIME_DIR", "HOME", "USER", "PATH"] {
+    let (always, when_set) = crate::os::report_vars();
+    for name in always {
         let _ = write!(text, "\n  {name}={}", or_unset(name));
     }
-    for name in ["SNAP", "FLATPAK_ID", "container", "APPIMAGE"] {
+    for name in when_set {
         if let Some(value) = var(name) {
             let _ = write!(text, "\n  {name}={value}");
         }

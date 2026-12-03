@@ -168,6 +168,10 @@ pub enum MidiMessage {
     /// The ports meloet can send to ([`list_out_ports`]), all of them: once right after
     /// `Ready`, then whenever the list changes.
     Outputs(Vec<OutPort>),
+    /// The MIDI thread fell so far behind that the OS dropped what was waiting: a key's or a
+    /// pedal's release may be among it. The keyboards stay; what each of them holds should be
+    /// let go. Keyboards that came or went meanwhile are reported after it.
+    Overrun,
 }
 
 /// A port of the sequencer that meloet can send to: an outside synth, a drum machine, a sound

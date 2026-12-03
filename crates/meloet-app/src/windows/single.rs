@@ -71,3 +71,8 @@ pub fn peer_uid(stream: &Stream) -> io::Result<u32> {
 pub fn path_of(bytes: Vec<u8>) -> Option<PathBuf> {
     String::from_utf8(bytes).ok().map(PathBuf::from)
 }
+
+/// No desktop token is known here.
+pub fn activation_token() -> Option<String> {
+    None
+}

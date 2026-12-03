@@ -1434,6 +1434,18 @@ impl Links {
                 }
                 let _ = tx.send(Msg::Input(Input::KeyboardRemoved { id }, None));
             }
+            MidiMessage::Overrun => {
+                // A release may have been dropped: every keyboard lets go here, as one pulled
+                // out does, and stays.
+                let t_us = meloet_engine::monotonic_us();
+                for (keyboard, events) in hands.let_go_every() {
+                    let source = numbers.of(&shared.held.sources, &keyboard);
+                    for event in events {
+                        play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
+                    }
+                }
+                shared.held.sources.let_go_all();
+            }
             MidiMessage::Ready => {
                 let _ = tx.send(Msg::Input(Input::MidiBack, None));
             }

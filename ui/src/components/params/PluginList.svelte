@@ -6,11 +6,11 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { paramTable, type ParamTable, type SelectedPlugin } from "../../bridge";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import Button from "../../parts/Button.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { paramUi } from "../../state/paramUi.svelte";
   import PluginParamRow from "./PluginParamRow.svelte";

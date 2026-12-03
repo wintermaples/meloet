@@ -6,8 +6,8 @@
   import { OUTSIDE_EARLY_MAX_MS, type OutsideView } from "../../bridge";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
-  import NumberField from "../NumberField.svelte";
+  import Button from "../../parts/Button.svelte";
+  import NumberField from "../../parts/NumberField.svelte";
   import { readWhole } from "./outside";
 
   let { track, view }: { track: number; view: OutsideView } = $props();

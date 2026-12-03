@@ -3,7 +3,7 @@
      recording). Only the screen holds "open", as the arpeggio window: Esc, a press outside and another menu close it.
      `measuring`: the copy in the input meter's ruler, for its width. -->
 <script lang="ts">
-  import { menuOpened } from "../../lib/menu";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { knobTieText } from "../history/stepText";

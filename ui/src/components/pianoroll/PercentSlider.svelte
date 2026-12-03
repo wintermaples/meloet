@@ -7,7 +7,7 @@
   import { onMount, untrack } from "svelte";
   import { t } from "../../text";
   import { onDragCancel } from "../../state/drag.svelte";
-  import ValueField from "../params/ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import { readScaled } from "../../model/valueClamp";
 
   interface Props {

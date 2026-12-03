@@ -5,7 +5,7 @@
   import type { PluginsView } from "../../bridge";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { placesReveal } from "./scan";
 
   let { plugins }: { plugins: PluginsView } = $props();

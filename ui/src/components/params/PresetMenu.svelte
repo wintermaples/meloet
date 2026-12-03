@@ -9,8 +9,8 @@
   import { FACTORY_PRESETS, PRESET_NAME_MAX } from "../../bridge/types";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { menuOpened } from "../../lib/menu";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { presetName } from "./presetName";
 
   let { sel, onclose }: { sel: SelectedInsert; onclose: () => void } = $props();
@@ -20,7 +20,7 @@
   const factory = $derived(FACTORY_PRESETS[sel.effect]);
   const mine = $derived(app.presets.user.find((u) => u.effect === sel.effect)?.names ?? []);
 
-  // In the Esc order of menus (keys/attach.ts), so Esc closes it wherever the focus is.
+  // In the Esc order of menus (commands/keydown.ts), so Esc closes it wherever the focus is.
   onMount(() => menuOpened(() => onclose()));
 
   let naming = $state(false);

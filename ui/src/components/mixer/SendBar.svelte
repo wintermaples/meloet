@@ -7,14 +7,14 @@
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
   import { mixControl } from "./control.svelte";
-  import ValueField from "../params/ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import { stepDb } from "./control.svelte";
   import { dbToFrac, fracToDb } from "../../geom/faderScale";
   import { parseDb, sendText } from "../../model/mix";
   import { learnRow } from "../knobs/learnMenu";
-  import { tip } from "../../lib/tip.svelte";
+  import { tip } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { busLetter } from "../../model/mix";
   import { sendRows } from "./sends";
 

@@ -2,7 +2,7 @@
 // core keeps the song and the shelf contents. This is only how they are shown.
 
 import type { AppState, Command, LibraryView, ShelfMode, SoundRef } from "../bridge";
-import { dialogInFront } from "../keys/front";
+import { dialogInFront } from "../commands/back";
 import { materialModel, stepMaterial, type MaterialModel } from "./materials/materialList";
 import { headingOpen, rowIs, shelfModel, stepRow, type ShelfList, type ShelfModel, type ShelfRow } from "./shelfList";
 import { sameSound } from "../model/sounds";

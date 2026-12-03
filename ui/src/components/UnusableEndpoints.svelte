@@ -2,7 +2,7 @@
      spec 3 「入口も、出口と同じに扱う…」; spec 6). Starts folded. The rows cannot be pressed.
      The heading follows mock F-Connect2 (flow 2) and F-Settings (sound settings). -->
 <script lang="ts">
-  import { tipWhenCut } from "../lib/tip.svelte";
+  import { tipWhenCut } from "../parts/tip.svelte";
   import type { UnusableLook } from "./endpoint";
 
   let {

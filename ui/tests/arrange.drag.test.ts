@@ -14,7 +14,7 @@ import * as Notes from "../src/model/notes";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { prView } from "../src/state/view.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
 import { take as fixtureTake } from "./pianoroll-fixture";

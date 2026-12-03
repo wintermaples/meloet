@@ -8,7 +8,7 @@ import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
 import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { checkLines, rangeLabel, replaceText, runShown, spanText } from "../src/components/export/exportText";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
-import type { KeyDeps } from "../src/keys/attach";
+import type { KeyDeps } from "../src/commands/keydown";
 import { exportShown } from "../src/state/exportShown.svelte";
 import { t } from "../src/text";
 import { mapOf } from "../src/time/bars";

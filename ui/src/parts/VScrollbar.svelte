@@ -1,10 +1,10 @@
-<!-- The vertical bar of the strips (spec 2 "Scroll bar"; lib/HScrollbar.svelte turned vertical). Drawn over the right end of the strips, taking no space.
+<!-- The vertical bar of the strips (spec 2 "Scroll bar"; HScrollbar.svelte turned vertical). Drawn over the right end of the strips, taking no space.
      Not shown when everything fits. Esc during a handle drag goes back to where it was before moving. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { dragTo, pageTo, thumbOf, type ScrollBox } from "../../lib/scrollbar";
-  import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { dragTo, pageTo, thumbOf, type ScrollBox } from "./scrollbar";
+  import { metrics } from "../state/metrics.svelte";
+  import { onDragCancel } from "../state/drag.svelte";
 
   /** test: the data-test name (the vertical bar of the arrange is also this part). */
   let {

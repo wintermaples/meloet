@@ -7,15 +7,15 @@
      When it does not fit the window, the heading and the bottom buttons stay and the inside scrolls (R11-Fit). -->
 <script lang="ts">
   import type { ExportChange, ExportDialogView, ExportFormat, ExportLoudness, ExportMaster, ExportMidiTracks, ExportRange, ExportTail } from "../../bridge";
-  import { movableDialog } from "../../lib/dialogMove";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import { movableDialog } from "../../parts/dialogMove";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
   import { exportShown } from "../../state/exportShown.svelte";
   import { LIST_COMMA, t, type TextKey } from "../../text";
   import { mapOf } from "../../time/bars";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { stripName } from "../../model/mix";
   import { cutHead } from "./cutHead";
   import {

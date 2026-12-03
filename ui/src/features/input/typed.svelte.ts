@@ -4,7 +4,7 @@
 // first; kept while meloet runs). Letters and digits without a modifier are not shortcuts meanwhile.
 // Does not know Tauri: the keys go out through `post`, which does not wait for Rust.
 
-import type { Command } from "../bridge";
+import type { Command } from "../../bridge";
 
 /** Semitones of each key above the C of the octave. */
 export const TYPED_NOTES: Readonly<Record<string, number>> = {

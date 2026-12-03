@@ -45,7 +45,7 @@ You are not the first one here, and you will not be the last. Leave things so th
 - Rust, Tauri 2, Svelte 5 and TypeScript.
 - Code is under both MIT and Apache-2.0. Do not bring in GPL or AGPL parts. Keep watching with `node licenses/check.mjs`. Do not change files of MPL-2.0 parts. The font (IBM Plex) stays OFL-1.1; use the @fontsource woff2 files as they are, without changes.
 - The screen runs at 60 Hz. Large faces (piano roll, arrange clips, meters) use WebGL. Do not use Canvas 2D for large faces. Text and small parts are plain HTML.
-- While dragging, only the screen moves first, and on release one intent is sent (one drag is one step). The original position is shown with a gray.7 border. Esc is first in the key order and stops the drag (`cancelDrag` in `ui/src/state/drag.svelte.ts`). Only the mixer changes the sound during a drag: it sends a "change only the sound" intent (`commit: false`, at most one per frame), "decides" on release (`commit: true`, one step), and Esc sends `CancelMixPreview` (`ui/src/components/mixer/mixDrag.ts`).
+- While dragging, only the screen moves first, and on release one intent is sent (one drag is one step). The original position is shown with a gray.7 border. Esc is first in the key order and stops the drag (`cancelDrag` in `ui/src/state/drag.svelte.ts`). Only the mixer changes the sound during a drag: it sends a "change only the sound" intent (`commit: false`, at most one per frame), "decides" on release (`commit: true`, one step), and Esc sends `CancelMixPreview` (`ui/src/parts/mixDrag.ts`).
 - Only `ui/src/bridge/` (and `crates/meloet-app` on the Rust side) knows Tauri.
 - The promise between Rust and the screen: greeting, get ready to listen and then fetch the whole state, rev, the screen sends only intents, Channel, telemetry in binary, urgent news at once. Details are in chapter 3 of `docs/architecture.md`.
 - The crate split is in chapter 1 of `docs/architecture.md`.
@@ -105,12 +105,14 @@ ui/
   src/model/       pure readings of the state shapes that two parts or more share: names, words, clamps, no px, no DOM (mix.ts, params.ts, notes.ts, lanes.ts …)
   src/geom/        the lanes' coordinates: tick ↔ x and the rows (lanes.ts), the ruler (ruler.ts), folders and the tempo band (folders.ts, tempoGeom.ts), the fader scale (faderScale.ts)
   src/state/       the state two groups or more share: the app state (app.svelte.ts), the range in view (view.svelte.ts), the drag in progress and its cancel (drag.svelte.ts), the take shown (shown.svelte.ts) …
+  src/parts/       parts two features or more use that know no feature: buttons, fields, scroll bars, term tips (tip.svelte.ts), menu lists and context menus (menu/: contextMenu.svelte.ts), where a floating box opens (place.ts), the mixer's drag intents (mixDrag.ts), hiding parts by width (fit.ts) …
+  src/commands/    keys and operations: the default keys (chords.ts), the key handler and the Esc order (keydown.ts), the dialog that has the keys (back.ts), the keys the person sets (shortcuts.ts), the key list (keyList.ts), the command palette's table (palette.ts)
   src/components/pianoroll/  the piano roll band (what is open in it band.svelte.ts, drag drag.ts, CC lanes cc.ts)
-  src/components/mixer/      the mixer band (strips, faders, pan, sends, inserts, drag mixDrag.ts)
+  src/components/mixer/      the mixer band (strips, faders, pan, sends, inserts)
   src/components/params/     the params panel on the right (built-in effects BuiltinList, plugins PluginList. The table is bridge/paramTable.ts)
-  src/components/menu/       the menu bar and context menus (menus.ts, contextMenu.svelte.ts)
+  src/components/menu/       the menu bar (menus.ts)
   src/components/comp/       the comping band (「いいとこ取り」)
-  src/components/keylist/    the key list dialog (the table is src/keys/keyList.ts)
+  src/components/keylist/    the key list dialog (the table is src/commands/keyList.ts)
   src/dev/         an automatic helper inside the page that runs only when measuring (MELOET_UI_SCRIPT)
 docs/
   spec/            the design spec, the source of truth (README.md, chapters 1-6, 7-readings.md, glossary.md; checked by tools/design/spec_check.py)

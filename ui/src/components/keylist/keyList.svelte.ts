@@ -1,7 +1,7 @@
 // Whether the 「キーの一覧」 dialog is open, and what is typed and folded in it. Only the screen holds it,
-// like 「meloet について」: it touches neither the song nor the sound. keys/attach.ts calls keyListBack() in the Esc order.
+// like 「meloet について」: it touches neither the song nor the sound. commands/keydown.ts calls keyListBack() in the Esc order.
 
-import type { ShownGroupId } from "../../keys/keyList";
+import type { ShownGroupId } from "../../commands/keyList";
 
 export const keyList = $state({
   open: false,

@@ -63,7 +63,7 @@ export type KeyAction =
   | { kind: "redo" }
   /** Zoom in (1) or out (-1) across, in whichever of the piano roll and the arrange was pressed last. */
   | { kind: "zoom"; delta: 1 | -1 }
-  // Piano roll (spec 4). attach.ts decides where these go.
+  // Piano roll (spec 4). keydown.ts decides where these go.
   | { kind: "tool"; tool: "select" | "draw" | "erase" }
   /** ← →: steps grid cells; ↑ ↓: keys semitones (an octave with Shift). */
   | { kind: "nudge"; steps: number; keys: number }

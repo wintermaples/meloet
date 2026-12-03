@@ -4,7 +4,7 @@ import type { AppState, HistoryView } from "../src/bridge";
 import { historyStep, historyUi } from "../src/components/history/historyUi.svelte";
 import { HistoryScript, type HistoryTarget } from "../src/dev/historyScript";
 import { isHistoryPart, parseUiScript, type Clock, type ScriptRecord } from "../src/dev/script";
-import { keyAction } from "../src/keys/keys";
+import { keyAction } from "../src/commands/chords";
 
 const k = (key: string, shift = false) => ({ key, ctrl: false, meta: false, alt: false, shift });
 

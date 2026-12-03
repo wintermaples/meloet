@@ -24,9 +24,9 @@
   } from "../bridge";
   import type { Scale } from "../design/tokens";
   import { everyGlFrame } from "../gl/slot";
-  import { platformOf } from "../keys/keys";
-  import { menuOpened } from "../lib/menu";
-  import { term } from "../lib/tip.svelte";
+  import { platformOf } from "../commands/chords";
+  import { menuOpened } from "../parts/menu/openMenu";
+  import { term } from "../parts/tip.svelte";
   import { current, onEvent, send } from "../state/app.svelte";
   import { shownWork } from "../state/audioWork.svelte";
   import { exportShown } from "../state/exportShown.svelte";
@@ -42,7 +42,7 @@
   import { paramName, valueText } from "../model/params";
   import { paramUi } from "../state/paramUi.svelte";
   import { EFFECT_PARAMS, GROOVES_MAX, MAX_RETURNS, PRESETS_PER_EFFECT } from "../bridge/types";
-  import WindowMark from "./WindowMark.svelte";
+  import WindowMark from "../parts/WindowMark.svelte";
   import WindowsMenu from "./WindowsMenu.svelte";
   import { keyCountsText, keysDrums, keysLabel, rollShowsDrums, selectedKeysFull } from "../model/drums";
   import { soundNameText } from "../model/sounds";

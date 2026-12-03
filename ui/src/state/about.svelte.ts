@@ -1,6 +1,6 @@
 // Whether the 「meloet について」 dialog (spec 3) is open, which page, and what is open in it. Only the screen holds it.
 // It is a read-only dialog that touches neither the song nor the sound, so core does not hold it (the protocol does not change).
-// In the Esc order it takes the same turn as other dialogs (after term tips and menus); keys/attach.ts calls aboutBack().
+// In the Esc order it takes the same turn as other dialogs (after term tips and menus); commands/keydown.ts calls aboutBack().
 
 export type AboutSection = "sounds" | "fonts";
 

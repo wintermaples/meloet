@@ -3,7 +3,7 @@
 
 import type { Command, CompareView, InsertRef, InsertView } from "../../bridge";
 import { t, type TextKey } from "../../text";
-import type { MenuEntry } from "../menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
 
 /** The same slot of the same strip. */
 export function sameInsert(a: InsertRef, b: InsertRef): boolean {

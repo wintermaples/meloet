@@ -11,7 +11,7 @@
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, type View } from "../../geom/lanes";
   import { tempoText } from "../../model/format";
-  import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { meterFieldOf, meterText, positionText, stepMeter, stepTempo, type Meter } from "../../time/position";

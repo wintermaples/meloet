@@ -4,7 +4,7 @@
      fixed at the right, just above the row of bands and the status line. Rust finds the spots (PianoRollView.pedal). -->
 <script lang="ts">
   import type { PedalSpotView } from "../../bridge";
-  import { songBusy } from "../../keys/attach";
+  import { songBusy } from "../../commands/keydown";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { mapOf } from "../../time/bars";

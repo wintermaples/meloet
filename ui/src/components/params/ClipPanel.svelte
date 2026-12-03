@@ -31,12 +31,12 @@
   import { current, send } from "../../state/app.svelte";
   import { shownWork } from "../../state/audioWork.svelte";
   import { askWhole } from "../automation/coverIf";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { clipEdit, renameCommand, startClipRename, stopClipRename } from "../../state/clipName.svelte";
-  import { tip } from "../../lib/tip.svelte";
+  import { tip } from "../../parts/tip.svelte";
   import { STATUS_JOIN, t } from "../../text";
   import { mapOf } from "../../time/bars";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { dbNumber, scaleName, signedDb, tempoText, textParts } from "../../model/format";
   import { parseDb } from "../../model/mix";
   import { stripName } from "../../model/mix";
@@ -47,7 +47,7 @@
   import { levelAsk, levelUi } from "../arrange/levelUi.svelte";
   import { LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN } from "../../bridge/types";
   import StretchNumber from "./StretchNumber.svelte";
-  import ValueField from "./ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
 
   let { sel }: { sel: SelectedClip } = $props();
 

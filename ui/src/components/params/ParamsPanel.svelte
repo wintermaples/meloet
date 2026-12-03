@@ -16,14 +16,14 @@
   import type { InsertRef, InsertView, SongView } from "../../bridge";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { shownRightWidth } from "../panes.svelte";
   import { stripName, stripSlots } from "../../model/mix";
   import { formatName, soundNameText } from "../../model/sounds";
   import { sfzSkippedTip } from "../../model/sfz";
   import { openShelf } from "../tracks.svelte";
-  import WindowMark from "../WindowMark.svelte";
+  import WindowMark from "../../parts/WindowMark.svelte";
   import BuiltinList from "./BuiltinList.svelte";
   import ClipPanel from "./ClipPanel.svelte";
   import ClipsPanel from "./ClipsPanel.svelte";

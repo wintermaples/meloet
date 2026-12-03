@@ -3,7 +3,7 @@
 // On an empty place: 「貼りつけ」 (to the pressed place snapped to the grid), 「ぜんぶ選ぶ」. The keys on the right of rows are written the same way as band tabs (Mod is Ctrl on Linux).
 
 import { t } from "../../text";
-import type { MenuEntry } from "../menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
 import type { PianoRollKey } from "./commands";
 
 export interface RollMenuFacts {

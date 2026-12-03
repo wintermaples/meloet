@@ -10,7 +10,7 @@ import * as C from "../src/components/arrange/clash";
 import ClashHead from "../src/components/arrange/ClashHead.svelte";
 import ClashStrip from "../src/components/arrange/ClashStrip.svelte";
 import { arrangeRows } from "../src/geom/lanes";
-import { closeContextMenu, contextMenu, type MenuEntry, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuEntry, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { trackContextMenu } from "../src/components/trackMenu";
 import { t } from "../src/text";
 import { enTexts } from "../src/text/en";

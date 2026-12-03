@@ -2,7 +2,7 @@
      or the measuring failed, 「はかり直す」; after a change it stands alone (the head is narrow) and its tip says why. -->
 <script lang="ts">
   import type { ClashView } from "../../bridge";
-  import { tip, tipWhenCut } from "../../lib/tip.svelte";
+  import { tip, tipWhenCut } from "../../parts/tip.svelte";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { headText } from "./clash";

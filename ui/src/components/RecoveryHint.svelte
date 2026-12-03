@@ -1,11 +1,11 @@
 <!-- Hint about the recovery file (spec 3, spec 6; mock F-Recover1, F-Recover3). Same place and form as the flow 3 hint.
      It stays until the song is saved or 「戻さない」 or 「閉じる」 is pressed (Rust decides). -->
 <script lang="ts">
-  import { platformOf } from "../keys/keys";
-  import { term } from "../lib/tip.svelte";
+  import { platformOf } from "../commands/chords";
+  import { term } from "../parts/tip.svelte";
   import { current, send } from "../state/app.svelte";
   import { SENTENCE_JOIN, t } from "../text";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import { dayAndTime, termParts } from "../model/format";
   import { mapOf } from "../time/bars";
   import { positionText } from "../time/position";

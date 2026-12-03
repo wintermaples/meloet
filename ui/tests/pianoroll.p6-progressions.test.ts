@@ -24,7 +24,7 @@ import {
   type Progression,
 } from "../src/components/pianoroll/chords";
 import { ChordSequence, chordMs, firstBar, progressionNotes, progressionUi } from "../src/components/pianoroll/progression";
-import { closeMenu } from "../src/lib/menu";
+import { closeMenu } from "../src/parts/menu/openMenu";
 import { TempoMap } from "../src/time/tempoMap";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";

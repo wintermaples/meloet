@@ -16,12 +16,12 @@
      The heading and its count are drawn by the band part (PianoRoll.svelte). -->
 <script lang="ts">
   import type { HarmonyKind, PitchMethod } from "../../bridge";
-  import { songBusy } from "../../keys/attach";
-  import { menuOpened } from "../../lib/menu";
+  import { songBusy } from "../../commands/keydown";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { gridTick, mapOf, meterAtOf } from "../../time/bars";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { guideLabel, guideRows, guideValue } from "../../model/retake";
   import { gridTicks } from "./geom";
   import PercentSlider from "./PercentSlider.svelte";

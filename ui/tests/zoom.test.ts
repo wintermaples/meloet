@@ -5,8 +5,8 @@ import type { AppState, StatusMessage } from "../src/bridge";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { statusFit } from "../src/components/statusFit";
 import ZoomMenu from "../src/components/ZoomMenu.svelte";
-import { handleKeydown } from "../src/keys/attach";
-import { menuVisible } from "../src/lib/menu";
+import { handleKeydown } from "../src/commands/keydown";
+import { menuVisible } from "../src/parts/menu/openMenu";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

@@ -1,4 +1,4 @@
-// The dialog in front takes the keys (keys/front.ts): the parts behind it (output chooser, shelf) wait, and plain Enter and
+// The dialog in front takes the keys (commands/back.ts): the parts behind it (output chooser, shelf) wait, and plain Enter and
 // Esc go to that dialog. A key a part already took (defaultPrevented) is not used again.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
@@ -7,7 +7,7 @@ import { about, closeAbout, openAbout } from "../src/state/about.svelte";
 import { closeKeyList, keyList, openKeyList } from "../src/components/keylist/keyList.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
 import { shelfUi } from "../src/components/tracks.svelte";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 
 const scene = (name: string) => fakeScene(name)!.state;
 const row = (entries: ListEntry[], label: string) => entries.find((e): e is ListRow => e.kind === "row" && e.label === label)!;

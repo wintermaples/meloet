@@ -6,7 +6,7 @@ import { INSERT_SLOTS, VOICE_PRESETS, VOICE_STRENGTH_DEFAULT } from "../src/brid
 import { fakeScene, reduceMixer } from "../scenes/fake";
 import { FAKE_VOICE_NONE, reduceVoicePreset } from "../scenes/fakeR13V3";
 import { historyRowText, type StepContext } from "../src/components/history/stepText";
-import { contextMenu } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu } from "../src/parts/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { parseStrength, stepStrength, strengthAt, voiceLabel } from "../src/components/mixer/voice";
 import { cancelDrag } from "../src/state/drag.svelte";

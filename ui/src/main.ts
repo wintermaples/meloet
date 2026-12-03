@@ -1,6 +1,6 @@
 import { mount } from "svelte";
 import "./design/fonts";
-import "./components/common.css";
+import "./parts/common.css";
 import { pageLanguage } from "./bridge";
 import { writeCssVariables } from "./design/tokens";
 import { useLanguage } from "./text";

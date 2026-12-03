@@ -13,7 +13,7 @@
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { lineEnd } from "../lyrics";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";

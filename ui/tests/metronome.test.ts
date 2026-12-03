@@ -6,7 +6,7 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { TAP_KEEP, TapTempo, clickDbAt, clickDbText, clickFrac, parseClickDb } from "../src/components/metronome";
 import Transport from "../src/components/Transport.svelte";
 import { cancelDrag } from "../src/state/drag.svelte";
-import { closeMenu, menuVisible } from "../src/lib/menu";
+import { closeMenu, menuVisible } from "../src/parts/menu/openMenu";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

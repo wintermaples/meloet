@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dragTo, pageTo, thumbOf } from "../src/lib/scrollbar";
+import { dragTo, pageTo, thumbOf } from "../src/parts/scrollbar";
 
 describe("scroll bar (spec 2)", () => {
   it("not shown when the content fits", () => {

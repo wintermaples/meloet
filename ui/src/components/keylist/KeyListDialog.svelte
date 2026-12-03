@@ -3,17 +3,17 @@
      The key of a row that is one operation is a button; pressed, the next key pressed becomes that operation's key
      (Esc gives up), unless another operation has it. Rust keeps the keys (WorkspaceView.shortcuts). -->
 <script lang="ts">
-  import { movableDialog } from "../../lib/dialogMove";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
-  import { keyListGroups, type ShownGroupId } from "../../keys/keyList";
-  import { keyInputOf, platformOf, type Platform } from "../../keys/keys";
-  import { checkChord, checkReset, chordOf } from "../../keys/shortcuts";
+  import { movableDialog } from "../../parts/dialogMove";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
+  import { keyListGroups, type ShownGroupId } from "../../commands/keyList";
+  import { keyInputOf, platformOf, type Platform } from "../../commands/chords";
+  import { checkChord, checkReset, chordOf } from "../../commands/shortcuts";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { keyNames } from "../menu/menus";
   import { metrics } from "../../state/metrics.svelte";
-  import { paletteOperations, type Operation } from "../palette/operations";
+  import { paletteOperations, type Operation } from "../../commands/palette";
   import { closeKeyList, keyList, toggleKeyGroup } from "./keyList.svelte";
 
   let { platform = platformOf(navigator) }: { platform?: Platform } = $props();

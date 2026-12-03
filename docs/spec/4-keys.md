@@ -9,7 +9,7 @@ The keys of this table are the defaults: in 「キーの一覧」 the person can
 - While a plugin window is in front, all keys, <kbd>Space</kbd> and keys with <kbd>Mod</kbd> too, belong to the plugin. meloet does not receive them. To play and stop, go back to the meloet window first.
 - Keys are shown small at the right end of band tabs and buttons.
 - While 「キーで弾く」 is on (R2), keys marked one letter and the digit keys do not work (they play notes, or nothing); keys with <kbd>Mod</kbd> or <kbd>Shift</kbd>, <kbd>Space</kbd>, the arrows, <kbd>Delete</kbd>, <kbd>Home</kbd>, <kbd>Enter</kbd>, <kbd>Tab</kbd>, the F keys and <kbd>Esc</kbd> work as usual. The keys by their place: <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> <kbd>;</kbd> are the white keys C D E F G A B C D E; <kbd>W</kbd> <kbd>E</kbd> are C# D#; <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> are F# G# A#; <kbd>O</kbd> <kbd>P</kbd> are C# D# of the next octave; <kbd>Z</kbd> / <kbd>X</kbd> move the octave down / up (C0 to C7). See spec 3, "Playing, editing, mixing and export tools".
-- A key added to the app must also be added to the key list dialog (`ui/src/keys/keyList.ts`; G1).
+- A key added to the app must also be added to the key list dialog (`ui/src/commands/keyList.ts`; G1).
 
 | Action | Linux, Windows | Mac | While typing |
 |---|---|---|---|

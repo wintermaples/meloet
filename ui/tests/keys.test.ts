@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { isTyping, keyAction, platformOf, type KeyInput } from "../src/keys/keys";
+import { isTyping, keyAction, platformOf, type KeyInput } from "../src/commands/chords";
 
 const k = (key: string, mods: Partial<KeyInput> = {}): KeyInput => ({
   key,

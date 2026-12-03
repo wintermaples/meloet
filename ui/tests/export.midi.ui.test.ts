@@ -8,7 +8,7 @@ import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { exportedOpen } from "../src/components/export/exported";
 import { midiTakenText } from "../src/components/export/exportText";
 import StatusLine from "../src/components/StatusLine.svelte";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import { exportShown } from "../src/state/exportShown.svelte";
 import * as app from "./fake-app.svelte";
 

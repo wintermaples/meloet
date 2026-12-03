@@ -7,7 +7,7 @@ import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
 import { fakeAudioClip, fakeVocalClip } from "../scenes/fakeAudio";
 import Arrange from "../src/components/Arrange.svelte";
 import { bounceable } from "../src/components/arrange/bounce";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { trackContextMenu } from "../src/components/trackMenu";
 import { t } from "../src/text";

@@ -51,9 +51,6 @@
   "legacy": {
     "App.svelte": "shell",
     "gl/Surface.svelte": "shell",
-    "keys/": "commands",
-    "keys/typed.svelte.ts": "features/input",
-    "lib/": "parts",
     "components/about/": "features/help",
     "components/aiPoint/": "features/ai",
     "components/airecord/": "features/ai",
@@ -66,10 +63,6 @@
     "components/knobs/": "features/input",
     "components/materials/": "features/shelf",
     "components/menu/": "shell",
-    "components/menu/ContextMenu.svelte": "parts",
-    "components/menu/MenuList.svelte": "parts",
-    "components/menu/contextMenu.svelte.ts": "parts",
-    "components/menu/textField.ts": "parts",
     "components/mixer/": "features/mixer",
     "components/monitorfx/": "features/input",
     "components/pack/": "features/pack",
@@ -123,77 +116,80 @@
     "components/RightRail.svelte": "shell",
     "components/PaneBorder.svelte": "shell",
     "components/panes.svelte.ts": "shell",
-    "components/Button.svelte": "parts",
-    "components/NumberField.svelte": "parts",
-    "components/ChoiceMenu.svelte": "parts",
-    "components/WindowMark.svelte": "parts",
-    "components/fit.ts": "parts",
-    "components/common.css": "parts",
-    "components/keysIn.ts": "parts",
     "components/tracks.svelte.ts": "state"
   },
   "allow": [
     {
       "edge": "commands -> features/ai",
       "why": "the key actions reach aiRecord.ts; they become the feature's operations (R4, R7)",
-      "imports": ["keys/attach.ts -> components/airecord/aiRecord.ts"]
+      "imports": ["commands/keydown.ts -> components/airecord/aiRecord.ts"]
     },
     {
       "edge": "commands -> features/arrange",
-      "why": "the key actions reach repeatBox.svelte.ts; they become the feature's operations (R4, R7)",
-      "imports": ["keys/attach.ts -> components/arrange/repeatBox.svelte.ts"]
+      "why": "the key actions reach repeatBox.svelte.ts; they become the feature's operations (R4, R7); the palette's clip rows read bounceable of bounce.ts and its jumps to a track call revealTrack of reveal.svelte.ts: they become the arrange's operations and a provider of the registry (R2, R6)",
+      "imports": [
+        "commands/keydown.ts -> components/arrange/repeatBox.svelte.ts",
+        "commands/palette.ts -> components/arrange/bounce.ts",
+        "commands/palette.ts -> components/arrange/reveal.svelte.ts"
+      ]
     },
     {
       "edge": "commands -> features/automation",
       "why": "the key actions reach laneKeys.ts; they become the feature's operations (R4, R7)",
-      "imports": ["keys/attach.ts -> components/automation/laneKeys.ts"]
+      "imports": ["commands/keydown.ts -> components/automation/laneKeys.ts"]
     },
     {
       "edge": "commands -> features/export",
       "why": "the key actions reach exported.ts; they become the feature's operations (R4, R7)",
-      "imports": ["keys/front.ts -> components/export/exported.ts"]
+      "imports": ["commands/back.ts -> components/export/exported.ts"]
     },
     {
       "edge": "commands -> features/help",
-      "why": "keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with keys/keyList (commands), so it cannot go to state/ whole",
+      "why": "keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
       "imports": [
-        "keys/attach.ts -> components/keylist/keyList.svelte.ts",
-        "keys/front.ts -> components/keylist/keyList.svelte.ts"
+        "commands/back.ts -> components/keylist/keyList.svelte.ts",
+        "commands/keydown.ts -> components/keylist/keyList.svelte.ts"
       ]
     },
     {
       "edge": "commands -> features/history",
-      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7)",
-      "imports": ["keys/attach.ts -> components/history/historyUi.svelte.ts"]
+      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7); the palette reads macroOperations of macros.ts: the macros become a provider of the registry (R2)",
+      "imports": [
+        "commands/keydown.ts -> components/history/historyUi.svelte.ts",
+        "commands/palette.ts -> components/history/macros.ts"
+      ]
     },
     {
       "edge": "commands -> features/input",
       "why": "learnMenu.ts: its rows become operations (R6); the key actions reach typed.svelte.ts; they become the feature's operations (R4, R7)",
-      "imports": ["keys/attach.ts -> components/knobs/learnMenu.ts", "keys/attach.ts -> keys/typed.svelte.ts"]
-    },
-    {
-      "edge": "commands -> features/palette",
-      "why": "operations.ts → commands/palette.ts (P4)",
-      "imports": [
-        "keys/attach.ts -> components/palette/operations.ts",
-        "keys/keyList.ts -> components/palette/operations.ts",
-        "keys/shortcuts.ts -> components/palette/operations.ts"
-      ]
+      "imports": ["commands/keydown.ts -> components/knobs/learnMenu.ts", "commands/keydown.ts -> features/input/typed.svelte.ts"]
     },
     {
       "edge": "commands -> features/pianoroll",
       "why": "the key actions reach commands.ts; they become the feature's operations (R4, R7)",
-      "imports": ["keys/attach.ts -> components/pianoroll/commands.ts"]
+      "imports": ["commands/keydown.ts -> components/pianoroll/commands.ts"]
     },
     {
       "edge": "commands -> features/timeline",
       "why": "timeline/keys.ts: becomes operations (R4); sectionOrderBack of sectionOrder.svelte.ts (Esc) sends endHearSections: it becomes a step of the Esc list (R4)",
-      "imports": ["keys/attach.ts -> components/timeline/keys.ts", "keys/attach.ts -> components/timeline/sectionOrder.svelte.ts"]
+      "imports": [
+        "commands/keydown.ts -> components/timeline/keys.ts",
+        "commands/keydown.ts -> components/timeline/sectionOrder.svelte.ts"
+      ]
+    },
+    {
+      "edge": "commands -> features/tracks",
+      "why": "the palette reads the selected track's rows from trackContextMenu of trackMenu.ts: its rows become operations (R6)",
+      "imports": ["commands/palette.ts -> components/trackMenu.ts"]
     },
     {
       "edge": "commands -> shell",
       "why": "the key actions reach menuBar.svelte.ts; they become the feature's operations (R4, R7); menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["keys/attach.ts -> components/menu/menuBar.svelte.ts", "keys/keyList.ts -> components/menu/menus.ts"]
+      "imports": [
+        "commands/keyList.ts -> components/menu/menus.ts",
+        "commands/keydown.ts -> components/menu/menuBar.svelte.ts",
+        "commands/palette.ts -> components/menu/menus.ts"
+      ]
     },
     {
       "edge": "features/ai -> features/mixer",
@@ -203,11 +199,6 @@
         "components/proposal/proposal.ts -> components/mixer/compare.ts",
         "components/proposal/proposal.ts -> components/mixer/mixListen.ts"
       ]
-    },
-    {
-      "edge": "features/ai -> features/plugins",
-      "why": "BoxAt (where a floating box opens) of favorites.svelte.ts, whose state only plugins read: review with the place of floating boxes (parts/)",
-      "imports": ["components/aiPoint/aiPoint.svelte.ts -> components/plugins/favorites.svelte.ts"]
     },
     {
       "edge": "features/arrange -> features/ai",
@@ -222,16 +213,6 @@
         "components/Arrange.svelte -> components/automation/WriteLine.svelte",
         "components/arrange/AudioClipNotes.svelte -> components/automation/coverIf.ts"
       ]
-    },
-    {
-      "edge": "features/arrange -> features/mixer",
-      "why": "VScrollbar.svelte → parts/ (P4)",
-      "imports": ["components/Arrange.svelte -> components/mixer/VScrollbar.svelte"]
-    },
-    {
-      "edge": "features/arrange -> features/plugins",
-      "why": "BoxAt (where a floating box opens) of favorites.svelte.ts, whose state only plugins read: review with the place of floating boxes (parts/)",
-      "imports": ["components/Arrange.svelte -> components/plugins/favorites.svelte.ts"]
     },
     {
       "edge": "features/arrange -> features/shelf",
@@ -279,11 +260,6 @@
       ]
     },
     {
-      "edge": "features/help -> features/palette",
-      "why": "operations.ts → commands/palette.ts (P4)",
-      "imports": ["components/keylist/KeyListDialog.svelte -> components/palette/operations.ts"]
-    },
-    {
       "edge": "features/help -> shell",
       "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
       "imports": ["components/keylist/KeyListDialog.svelte -> components/menu/menus.ts"]
@@ -292,11 +268,6 @@
       "edge": "features/history -> features/mixer",
       "why": "mixListen.ts reads compareAmount of compare.ts, which also builds menu rows (parts): no home decided yet (review when it moves)",
       "imports": ["components/history/HistoryList.svelte -> components/mixer/mixListen.ts"]
-    },
-    {
-      "edge": "features/history -> features/palette",
-      "why": "operations.ts → commands/palette.ts (P4)",
-      "imports": ["components/history/macros.svelte.ts -> components/palette/operations.ts"]
     },
     {
       "edge": "features/history -> features/pianoroll",
@@ -311,7 +282,7 @@
     {
       "edge": "features/history -> shell",
       "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["components/history/macros.svelte.ts -> components/menu/menus.ts"]
+      "imports": ["components/history/macros.ts -> components/menu/menus.ts"]
     },
     {
       "edge": "features/input -> features/history",
@@ -322,11 +293,6 @@
       "edge": "features/input -> features/pack",
       "why": "composition: InputMeter.svelte nests PackBand.svelte (until the band rebuild passes it in)",
       "imports": ["components/InputMeter.svelte -> components/pack/PackBand.svelte"]
-    },
-    {
-      "edge": "features/input -> features/params",
-      "why": "ValueField.svelte → parts/ (P4)",
-      "imports": ["components/monitorfx/MonitorFxWindow.svelte -> components/params/ValueField.svelte"]
     },
     {
       "edge": "features/mixer -> features/automation",
@@ -344,18 +310,12 @@
     },
     {
       "edge": "features/mixer -> features/params",
-      "why": "ValueField.svelte → parts/ (P4); composition: Strip.svelte nests AutoMark.svelte (until the band rebuild passes it in)",
-      "imports": [
-        "components/mixer/PanKnob.svelte -> components/params/ValueField.svelte",
-        "components/mixer/SendBar.svelte -> components/params/ValueField.svelte",
-        "components/mixer/Strip.svelte -> components/params/AutoMark.svelte",
-        "components/mixer/Strip.svelte -> components/params/ValueField.svelte",
-        "components/mixer/VoicePreset.svelte -> components/params/ValueField.svelte"
-      ]
+      "why": "composition: Strip.svelte nests AutoMark.svelte (until the band rebuild passes it in)",
+      "imports": ["components/mixer/Strip.svelte -> components/params/AutoMark.svelte"]
     },
     {
       "edge": "features/mixer -> features/plugins",
-      "why": "keepFavoriteRow of favorites.svelte.ts: its row becomes an operation (R6); BoxAt (where a floating box opens) of favorites.svelte.ts, whose state only plugins read: review with the place of floating boxes (parts/)",
+      "why": "keepFavoriteRow of favorites.svelte.ts: its row becomes an operation (R6)",
       "imports": [
         "components/mixer/MixerStrips.svelte -> components/plugins/favorites.svelte.ts",
         "components/mixer/insertMenu.ts -> components/plugins/favorites.svelte.ts"
@@ -368,29 +328,6 @@
         "components/mixer/MixerStrips.svelte -> components/trackMenu.ts",
         "components/mixer/insertMenu.ts -> components/templates/templates.svelte.ts"
       ]
-    },
-    {
-      "edge": "features/palette -> features/arrange",
-      "why": "operations.ts (features/palette) reads bounce.ts (features/arrange): no home decided yet (review when it moves); operations.ts (features/palette) reads reveal.svelte.ts (features/arrange): no home decided yet (review when it moves)",
-      "imports": [
-        "components/palette/operations.ts -> components/arrange/bounce.ts",
-        "components/palette/operations.ts -> components/arrange/reveal.svelte.ts"
-      ]
-    },
-    {
-      "edge": "features/palette -> features/history",
-      "why": "operations.ts reads macroOperations of macros.svelte.ts: the macros become a provider of the registry (R2)",
-      "imports": ["components/palette/operations.ts -> components/history/macros.svelte.ts"]
-    },
-    {
-      "edge": "features/palette -> features/tracks",
-      "why": "trackMenu.ts: its rows become operations (R6)",
-      "imports": ["components/palette/operations.ts -> components/trackMenu.ts"]
-    },
-    {
-      "edge": "features/palette -> shell",
-      "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["components/palette/operations.ts -> components/menu/menus.ts"]
     },
     {
       "edge": "features/params -> features/arrange",
@@ -414,14 +351,6 @@
       ]
     },
     {
-      "edge": "features/params -> features/mixer",
-      "why": "mixDrag.ts → parts/ (P4)",
-      "imports": [
-        "components/params/EqGraph.svelte -> components/mixer/mixDrag.ts",
-        "components/params/PluginParamRow.svelte -> components/mixer/mixDrag.ts"
-      ]
-    },
-    {
       "edge": "features/params -> shell",
       "why": "the sizes a held border shows (shownRows, shownRightWidth of panes.svelte.ts, the shell's border drag): the shell passes them in when it composes the bands (band rebuild)",
       "imports": ["components/params/ParamsPanel.svelte -> components/panes.svelte.ts"]
@@ -435,22 +364,12 @@
       ]
     },
     {
-      "edge": "features/pianoroll -> features/params",
-      "why": "ValueField.svelte → parts/ (P4)",
-      "imports": ["components/pianoroll/PercentSlider.svelte -> components/params/ValueField.svelte"]
-    },
-    {
       "edge": "features/pianoroll -> features/timeline",
       "why": "Roll.svelte and paint.ts read the chord rows of chordLane.ts (features/timeline): no home decided yet (review when it moves)",
       "imports": [
         "components/pianoroll/Roll.svelte -> components/timeline/chordLane.ts",
         "components/pianoroll/paint.ts -> components/timeline/chordLane.ts"
       ]
-    },
-    {
-      "edge": "features/settings -> features/params",
-      "why": "ValueField.svelte → parts/ (P4)",
-      "imports": ["components/SettingsDialog.svelte -> components/params/ValueField.svelte"]
     },
     {
       "edge": "features/settings -> features/plugins",
@@ -487,7 +406,7 @@
     },
     {
       "edge": "features/status -> features/help",
-      "why": "keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with keys/keyList (commands), so it cannot go to state/ whole",
+      "why": "keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
       "imports": ["components/StatusLine.svelte -> components/keylist/keyList.svelte.ts"]
     },
     {
@@ -556,17 +475,9 @@
       "imports": ["components/TrackHeads.svelte -> components/mixer/control.svelte.ts"]
     },
     {
-      "edge": "features/tracks -> features/params",
-      "why": "ValueField.svelte → parts/ (P4)",
-      "imports": ["components/TrackHeads.svelte -> components/params/ValueField.svelte"]
-    },
-    {
       "edge": "features/tracks -> features/plugins",
-      "why": "BoxAt (where a floating box opens) of favorites.svelte.ts, whose state only plugins read: review with the place of floating boxes (parts/); keepFavoriteRow of favorites.svelte.ts: its row becomes an operation (R6)",
-      "imports": [
-        "components/templates/templates.svelte.ts -> components/plugins/favorites.svelte.ts",
-        "components/trackMenu.ts -> components/plugins/favorites.svelte.ts"
-      ]
+      "why": "keepFavoriteRow of favorites.svelte.ts: its row becomes an operation (R6)",
+      "imports": ["components/trackMenu.ts -> components/plugins/favorites.svelte.ts"]
     },
     {
       "edge": "features/tracks -> features/takes",
@@ -582,27 +493,17 @@
       "imports": ["components/templates/templates.svelte.ts -> components/menu/menus.ts"]
     },
     {
-      "edge": "features/transport -> features/mixer",
-      "why": "mixDrag.ts → parts/ (P4)",
-      "imports": ["components/MetronomeWindow.svelte -> components/mixer/mixDrag.ts"]
-    },
-    {
-      "edge": "features/transport -> features/params",
-      "why": "ValueField.svelte → parts/ (P4)",
-      "imports": ["components/MetronomeWindow.svelte -> components/params/ValueField.svelte"]
-    },
-    {
       "edge": "parts -> commands",
       "why": "the key names a menu row shows come from the registry (R3, R6)",
-      "imports": ["components/menu/ContextMenu.svelte -> keys/keys.ts"]
+      "imports": ["parts/menu/ContextMenu.svelte -> commands/chords.ts"]
     },
     {
       "edge": "parts -> shell",
       "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
       "imports": [
-        "components/menu/ContextMenu.svelte -> components/menu/menus.ts",
-        "components/menu/MenuList.svelte -> components/menu/menus.ts",
-        "components/menu/contextMenu.svelte.ts -> components/menu/menus.ts"
+        "parts/menu/ContextMenu.svelte -> components/menu/menus.ts",
+        "parts/menu/MenuList.svelte -> components/menu/menus.ts",
+        "parts/menu/contextMenu.svelte.ts -> components/menu/menus.ts"
       ]
     },
     {
@@ -641,7 +542,7 @@
     },
     {
       "edge": "shell -> features/help",
-      "why": "the shell mounts AboutDialog.svelte by its file; it comes through the face at P5; the shell mounts KeyListDialog.svelte by its file; it comes through the face at P5; keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with keys/keyList (commands), so it cannot go to state/ whole",
+      "why": "the shell mounts AboutDialog.svelte by its file; it comes through the face at P5; the shell mounts KeyListDialog.svelte by its file; it comes through the face at P5; keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
       "imports": [
         "App.svelte -> components/about/AboutDialog.svelte",
         "App.svelte -> components/keylist/KeyListDialog.svelte",
@@ -651,11 +552,11 @@
     },
     {
       "edge": "shell -> features/history",
-      "why": "the shell mounts HistoryHead.svelte by its file; it comes through the face at P5; the shell mounts HistoryList.svelte by its file; it comes through the face at P5; the menu bar reads macros.svelte.ts; its rows become operations (R3)",
+      "why": "the shell mounts HistoryHead.svelte by its file; it comes through the face at P5; the shell mounts HistoryList.svelte by its file; it comes through the face at P5; the menu bar reads macros.ts; its rows become operations (R3)",
       "imports": [
         "components/LowerBand.svelte -> components/history/HistoryHead.svelte",
         "components/LowerBand.svelte -> components/history/HistoryList.svelte",
-        "components/menu/menus.ts -> components/history/macros.svelte.ts"
+        "components/menu/menus.ts -> components/history/macros.ts"
       ]
     },
     {
@@ -761,7 +662,7 @@
     {
       "edge": "state -> commands",
       "why": "the Esc order moves to commands/back.ts reading state/boxes.svelte.ts (R4)",
-      "imports": ["components/tracks.svelte.ts -> keys/front.ts"]
+      "imports": ["components/tracks.svelte.ts -> commands/back.ts"]
     },
     {
       "edge": "state -> features/shelf",

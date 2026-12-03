@@ -6,11 +6,11 @@ import { fakeScene, fakeState } from "../scenes/fake";
 import { closeKeyList, openKeyList } from "../src/components/keylist/keyList.svelte";
 import { topMenus } from "../src/components/menu/menus";
 import Palette from "../src/components/palette/Palette.svelte";
-import { fold, jumpOperations, paletteOperations, paletteRows, SHOWN_MAX } from "../src/components/palette/operations";
+import { fold, jumpOperations, paletteOperations, paletteRows, SHOWN_MAX } from "../src/commands/palette";
 import { closePalette, noteUsed, openPalette, palette, RECENT_MAX } from "../src/state/palette.svelte";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
-import { ACTION_ROWS } from "../src/keys/keyList";
-import { keyAction } from "../src/keys/keys";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
+import { ACTION_ROWS } from "../src/commands/keyList";
+import { keyAction } from "../src/commands/chords";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

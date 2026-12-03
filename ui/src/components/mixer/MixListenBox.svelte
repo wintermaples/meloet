@@ -5,11 +5,11 @@
      press sends one intent, never a step. Only one in App. -->
 <script lang="ts">
   import type { MixMatchOver } from "../../bridge";
-  import { menuOpened } from "../../lib/menu";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { mapOf } from "../../time/bars";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { mixLevelLine, mixLevelNote, mixListenButtons, mixListenNotes, mixListenTitle, mixRangeRows, mixRangeText } from "./mixListen";
 
   const listen = $derived(current.state?.workspace.mixListen ?? null);

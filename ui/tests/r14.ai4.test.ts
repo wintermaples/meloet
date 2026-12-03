@@ -8,9 +8,9 @@ import { reduceAiPoint } from "../scenes/fakeR14AI4";
 import AiPointBox from "../src/components/aiPoint/AiPointBox.svelte";
 import { aiPointBox, aiPointMenuRow, closeAiPointBox, openAiPointBox, pointCommand } from "../src/components/aiPoint/aiPoint.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
-import { paletteOperations } from "../src/components/palette/operations";
+import { paletteOperations } from "../src/commands/palette";
 import { trackContextMenu } from "../src/components/trackMenu";
-import type { KeyDeps } from "../src/keys/attach";
+import type { KeyDeps } from "../src/commands/keydown";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

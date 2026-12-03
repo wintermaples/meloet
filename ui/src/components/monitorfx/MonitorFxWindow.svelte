@@ -8,7 +8,7 @@
   import { send } from "../../state/app.svelte";
   import { t, type TextKey } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
-  import ValueField from "../params/ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import { onDragCancel } from "../../state/drag.svelte";
   import { MONITOR_FX_KEYS, fxAt, fxFrac, fxStep, fxText, parseFx, withFx, type MonitorFxKey } from "./monitorFx";
 
@@ -121,7 +121,7 @@
     };
   });
 
-  /** The window is in body, where Svelte hears its keys on document: the document's key handler (keys/attach.ts) is the next listener there. */
+  /** The window is in body, where Svelte hears its keys on document: the document's key handler (commands/keydown.ts) is the next listener there. */
   function keepKey(ev: KeyboardEvent): void {
     ev.preventDefault();
     ev.stopImmediatePropagation();

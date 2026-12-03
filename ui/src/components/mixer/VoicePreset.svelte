@@ -8,12 +8,12 @@
      `rows` keeps the strips level: every strip has as many rows as the strip that has the most (MixerStrips), empty where there is nothing. -->
 <script lang="ts">
   import { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, type VoicePresetView } from "../../bridge";
-  import { tipOf } from "../../lib/tip.svelte";
+  import { tipOf } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import ValueField from "../params/ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import { mixControl } from "./control.svelte";
   import { STRENGTH_HOME, parseStrength, stepStrength, strengthAt, strengthText, voiceLabel } from "./voice";
 

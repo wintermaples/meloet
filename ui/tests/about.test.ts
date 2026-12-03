@@ -19,7 +19,7 @@ import {
   type TextsFile,
 } from "../src/components/about/licenses";
 import { topMenus, type ListRow } from "../src/components/menu/menus";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import { texts } from "../src/text/ja";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

@@ -14,14 +14,14 @@
   import type { Command } from "../../bridge";
   import { EFFECT_PARAMS, type EffectKind, type InsertRef } from "../../bridge/types";
   import { forgetHand, noteHand } from "../../state/handValue";
-  import { term } from "../../lib/tip.svelte";
+  import { term } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { findTerm, t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
   import { onDragCancel } from "../../state/drag.svelte";
   import { fractionOf, keyStep, typedText, unitText, valueAt, valueText } from "../../model/params";
   import { paramUi, stopTyping } from "../../state/paramUi.svelte";
-  import ValueField from "./ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import AutoMark from "./AutoMark.svelte";
   import { knobSpec, knobText, typedKnob, type KnobRef } from "./knobRows";
   import { insertKnob, openLearnMenu } from "../knobs/learnMenu";

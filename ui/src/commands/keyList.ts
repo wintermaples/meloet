@@ -1,12 +1,12 @@
 // The table of the key list dialog: docs/spec/4-keys.md as (group, wording, keys).
-// Every KeyAction kind has an entry, so a key added to keys.ts without a row here fails the type check.
+// Every KeyAction kind has an entry, so a key added to chords.ts without a row here fails the type check.
 // Does not know the DOM.
 
 import type { Shortcut } from "../bridge";
 import type { keyNames } from "../components/menu/menus";
-import type { Operation } from "../components/palette/operations";
+import type { Operation } from "./palette";
 import { t, type TextKey } from "../text";
-import type { KeyAction, Platform } from "./keys";
+import type { KeyAction, Platform } from "./chords";
 import { settable, shortcutMap, chordText } from "./shortcuts";
 
 export type KeyNames = ReturnType<typeof keyNames>;
@@ -21,7 +21,7 @@ export interface KeyRow {
   /** Several keys are shown joined with 「 ／ 」. */
   label: TextKey | readonly TextKey[];
   keys: (k: KeyNames) => string;
-  /** The command palette's id of the one operation the row is (operations.ts): its key can be set. */
+  /** The command palette's id of the one operation the row is (palette.ts): its key can be set. */
   id?: string;
 }
 
@@ -31,7 +31,7 @@ const row = (group: KeyGroup, label: KeyRow["label"], keys: KeyRow["keys"], id?:
 /** Cut, copy, paste and the like go to whichever of the arrange and the piano roll was pressed last: listed in both. */
 const inBoth = (label: TextKey, keys: KeyRow["keys"]): KeyRow[] => [row("arrange", label, keys, label), row("pianoRoll", label, keys, label)];
 
-/** The keys of keys.ts. An empty list is a key that is not shown (the output chooser's keys live in its own hint). */
+/** The keys of chords.ts. An empty list is a key that is not shown (the output chooser's keys live in its own hint). */
 export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
   newSong: [row("file", "menu.newSong", (k) => k.mod(t("key.newSong")), "menu.newSong")],
   openSong: [row("file", "menu.openSong", (k) => k.mod(t("key.openSong")), "menu.openSong")],
@@ -107,7 +107,7 @@ export const ACTION_ROWS: Record<KeyAction["kind"], readonly KeyRow[]> = {
   palette: [row("view", "menu.palette", (k) => k.modShift(t("key.palette")))],
 };
 
-/** Keys spec 4 lists that are taken outside keys.ts (the timeline, the mixer, the parameters panel, drags, boxes, windows and dialogs). */
+/** Keys spec 4 lists that are taken outside chords.ts (the timeline, the mixer, the parameters panel, drags, boxes, windows and dialogs). */
 export const OTHER_ROWS: readonly KeyRow[] = [
   row("file", "keyList.closeExported", () => or(t("key.esc"), t("key.enter"))),
   row("play", "keyList.metronome", () => or(both("key.left", "key.right"), both("key.playStop", "key.enter"))),

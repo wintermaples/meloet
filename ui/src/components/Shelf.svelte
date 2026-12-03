@@ -11,13 +11,13 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { clockOffsetUs, type AddedFileRef, type EffectRef, type MissingView, type PluginFavoriteView, type PluginRowView, type PluginSlotRef, type SoundRef } from "../bridge";
-  import ScrollArea from "../lib/ScrollArea.svelte";
-  import { term, tip } from "../lib/tip.svelte";
+  import ScrollArea from "../parts/ScrollArea.svelte";
+  import { term, tip } from "../parts/tip.svelte";
   import { current, send } from "../state/app.svelte";
   import { findTerm, t } from "../text";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import { textParts } from "../model/format";
-  import { openContextMenu, type MenuEntry } from "./menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../parts/menu/contextMenu.svelte";
   import { metrics } from "../state/metrics.svelte";
   import { shownRightWidth } from "./panes.svelte";
   import { stripName } from "../model/mix";

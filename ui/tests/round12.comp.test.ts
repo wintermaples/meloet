@@ -13,7 +13,7 @@ import * as C from "../src/components/comp/comp";
 import * as CompRules from "../src/model/comp";
 import { closeComp, compBand, openComp, openCompOf } from "../src/state/compState.svelte";
 import { waveParts } from "../src/components/arrange/wave";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { cancelDrag } from "../src/state/drag.svelte";
 import TrackHeads from "../src/components/TrackHeads.svelte";
 import type { GlRect, GlSlot } from "../src/gl/slot";

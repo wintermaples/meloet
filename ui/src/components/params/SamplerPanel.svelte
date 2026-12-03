@@ -7,7 +7,7 @@
   import type { SamplerKeysView, SamplerLayout, SamplerView } from "../../bridge";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import SamplerRow from "./SamplerRow.svelte";
   import { keysOf, keysRows, pieceText, withField, type KeysField } from "./samplerRows";
 

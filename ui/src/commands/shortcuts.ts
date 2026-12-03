@@ -1,16 +1,16 @@
 // Keys the person sets for operations. spec 4 is the table of the default keys; a key set in 「キーの一覧」 takes the
 // place of the operation's default key, which then does nothing. Rust keeps the keys (WorkspaceView.shortcuts, a meloet setting);
-// which keys are free is decided here, since the default keys live in keys.ts. Does not know the DOM.
+// which keys are free is decided here, since the default keys live in chords.ts. Does not know the DOM.
 //
 // A key is written "Mod+Alt+Shift+K": the modifiers in that order, then a letter, a digit, F1–F12 or one of NAMED_KEYS.
 // Not allowed: Esc (always 「ひとつ戻る」 and the end of a drag), Enter, Space, Tab, Backspace and the arrows (they belong to
 // the part with focus and to text), and keys that read differently by layout (marks).
 
 import type { Shortcut } from "../bridge";
-import type { Operation } from "../components/palette/operations";
+import type { Operation } from "./palette";
 import { t } from "../text";
 import { ACTION_ROWS, labelOf } from "./keyList";
-import { keyAction, type KeyAction, type KeyContext, type KeyInput, type Platform } from "./keys";
+import { keyAction, type KeyAction, type KeyContext, type KeyInput, type Platform } from "./chords";
 
 const NAMED_KEYS = ["Home", "End", "Insert", "Delete", "PageUp", "PageDown"] as const;
 const F_KEYS = Array.from({ length: 12 }, (_, i) => `F${i + 1}`);
@@ -18,7 +18,7 @@ const LETTERS = Array.from({ length: 26 }, (_, i) => String.fromCharCode(65 + i)
 const DIGITS = Array.from({ length: 10 }, (_, i) => String(i));
 const ALL_KEYS: readonly string[] = [...LETTERS, ...DIGITS, ...F_KEYS, ...NAMED_KEYS];
 
-/** Keys taken outside keys.ts (spec 4): K adds a marker (the timeline), Mod F goes to the parameters' search box. */
+/** Keys taken outside chords.ts (spec 4): K adds a marker (the timeline), Mod F goes to the parameters' search box. */
 const FIXED_ELSEWHERE: Readonly<Record<string, Parameters<typeof t>[0]>> = {
   K: "keyList.addMarker",
   "Mod+F": "keyList.paramFind",

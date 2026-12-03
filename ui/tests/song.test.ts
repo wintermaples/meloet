@@ -6,9 +6,9 @@ import BandRow from "../src/components/BandRow.svelte";
 import SongDialog from "../src/components/SongDialog.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import Transport from "../src/components/Transport.svelte";
-import { handleKeydown } from "../src/keys/attach";
-import { keyAction, type KeyInput } from "../src/keys/keys";
-import { closeMenu, menuVisible } from "../src/lib/menu";
+import { handleKeydown } from "../src/commands/keydown";
+import { keyAction, type KeyInput } from "../src/commands/chords";
+import { closeMenu, menuVisible } from "../src/parts/menu/openMenu";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

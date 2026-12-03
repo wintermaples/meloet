@@ -7,7 +7,7 @@ import { fakeScene } from "../scenes/fake";
 import { FLUID, lv2Key, vst3Key } from "../scenes/fakeLibrary";
 import FileDropNotice from "../src/components/FileDropNotice.svelte";
 import InputMeter from "../src/components/InputMeter.svelte";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { drumMoveReading } from "../src/components/pianoroll/drag";
 import { drumKeysOf, drumName, keyCountsText, keyLabel, selectedKeysText, trackDrums } from "../src/model/drums";
@@ -19,7 +19,7 @@ import TrackHeads from "../src/components/TrackHeads.svelte";
 import { shelfUi } from "../src/components/tracks.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

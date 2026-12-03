@@ -12,7 +12,7 @@ import ChordRow from "../src/components/pianoroll/ChordRow.svelte";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
 import { prView } from "../src/state/view.svelte";
 import { topMenus, type ListRow } from "../src/components/menu/menus";
-import { handleKeydown } from "../src/keys/attach";
+import { handleKeydown } from "../src/commands/keydown";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";

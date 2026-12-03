@@ -6,15 +6,15 @@ import type { AppState, Change, Command, UnaddAskView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { FLUID } from "../scenes/fakeLibrary";
 import { reduceUnadd } from "../scenes/fakeR14Unadd";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import Shelf from "../src/components/Shelf.svelte";
 import { SFZ_HEADING } from "../src/components/shelfList";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { shelfUi } from "../src/components/tracks.svelte";
 import UnaddDialog from "../src/components/UnaddDialog.svelte";
 import { addedFileOfSound, unaddMenu } from "../src/components/unadd";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
-import { dialogInFront } from "../src/keys/front";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
+import { dialogInFront } from "../src/commands/back";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

@@ -1,5 +1,5 @@
 {
-  "about": "Which color is drawn on which color, for tools/design/contrast.py. The minimums are the owner's rule (not WCAG AA). Names are those of docs/spec/1-tokens.md without the 'color.' head. Every fg is checked against every name in bg. 'except' lists the themes where the owner decided to keep a pair under its minimum, and why (printed, never failing). 'where' says where the screen draws it (spec 2 and 3, ui/src/components CSS and the WebGL rgb(\"color.…\") calls).",
+  "about": "Which color is drawn on which color, for tools/design/contrast.py. The minimums are the owner's rule (not WCAG AA). Names are those of docs/spec/1-tokens.md without the 'color.' head. Every fg is checked against every name in bg. 'except' lists the themes where the owner decided to keep a pair under its minimum, and why (printed, never failing). 'where' says where the screen draws it (spec 2 and 3, the CSS of ui/src/components and ui/src/parts, and the WebGL rgb(\"color.…\") calls).",
   "kinds": {
     "text": {"min": 4.5, "about": "Body text on its ground (normal size)."},
     "weak": {"min": 3.0, "about": "Weak text: labels, units, key hints, note names (gray.8 as text) (user)."},

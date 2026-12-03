@@ -5,11 +5,11 @@
      MixListenBox; it stands fixed at the right, just above the row of bands and the status line. Rust keeps all of it. -->
 <script lang="ts">
   import type { GuideChoice, RetakeRow } from "../../bridge";
-  import { songBusy } from "../../keys/attach";
-  import { menuOpened } from "../../lib/menu";
+  import { songBusy } from "../../commands/keydown";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { guideLabel, guideRows, guideValue, retakeSummary, retakeTitle, rowText } from "../../model/retake";
 
   const app = $derived(current.state);

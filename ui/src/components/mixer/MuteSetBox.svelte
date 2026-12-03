@@ -5,8 +5,8 @@
       (also the mix snapshots). -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { menuOpened } from "../../lib/menu";
-  import { songBusy } from "../../keys/attach";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import { songBusy } from "../../commands/keydown";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { dragReading } from "../../state/drag.svelte";
@@ -84,7 +84,7 @@
       return;
     }
     e.preventDefault();
-    // The box is in body, where Svelte hears its keys on document: the document's key handler (keys/attach.ts) is the next listener there.
+    // The box is in body, where Svelte hears its keys on document: the document's key handler (commands/keydown.ts) is the next listener there.
     e.stopImmediatePropagation();
   }
 </script>

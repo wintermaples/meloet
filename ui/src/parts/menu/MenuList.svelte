@@ -4,9 +4,9 @@
      A list taller than the window scrolls (ScrollArea); the child list sits outside the scrolling box, and scrolling closes it. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../ScrollArea.svelte";
   import MenuList from "./MenuList.svelte";
-  import type { ListEntry, ListRow } from "./menus";
+  import type { ListEntry, ListRow } from "../../components/menu/menus";
 
   interface Props {
     entries: readonly ListEntry[];

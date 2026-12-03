@@ -14,7 +14,7 @@ import * as C from "../src/components/automation/curveGeom";
 import { curveRows, laneEntries, shapeRows } from "../src/components/automation/laneMenu";
 import { valueAt } from "../src/model/curve";
 import { shapeTool } from "../src/components/automation/shapeTool.svelte";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
 import { stepNames, texts } from "../src/text/ja";

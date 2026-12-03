@@ -8,13 +8,13 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import type { ChordLaneView, ChordName, KeyChangeView, KeyName, MusicalScale, TimelineRef, TrackView } from "../../bridge";
-  import { menuOpened } from "../../lib/menu";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { scaleName } from "../../model/format";
-  import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { trackDrums } from "../../model/drums";
   import ScaleMenu from "../pianoroll/ScaleMenu.svelte";

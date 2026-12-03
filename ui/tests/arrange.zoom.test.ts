@@ -5,7 +5,7 @@ import type { AppState, ClipView } from "../src/bridge";
 import Arrange from "../src/components/Arrange.svelte";
 import { arrangeView, DEFAULT_ARRANGE_BAR, prView } from "../src/state/view.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
-import HScrollbar from "../src/lib/HScrollbar.svelte";
+import HScrollbar from "../src/parts/HScrollbar.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
 

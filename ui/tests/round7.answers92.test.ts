@@ -7,7 +7,7 @@ import Arrange from "../src/components/Arrange.svelte";
 import * as A from "../src/components/automation/autoGeom";
 import { handAt, noteHand } from "../src/state/handValue";
 import HistoryHead from "../src/components/history/HistoryHead.svelte";
-import { closeContextMenu, contextMenu } from "../src/components/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu } from "../src/parts/menu/contextMenu.svelte";
 import { keepWidthsOf, labelsBesideMarkers } from "../src/components/pianoroll/rulerMarks";
 import StatusLine from "../src/components/StatusLine.svelte";
 import TempoBand from "../src/components/timeline/TempoBand.svelte";

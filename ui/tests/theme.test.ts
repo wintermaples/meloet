@@ -296,7 +296,7 @@ describe("the whole screen (?scene=pianoRoll&theme=pinkDark), then 「ライム 
     style = document.head.appendChild(document.createElement("style"));
     // The parts' own <style> is not in the test page; the shared one is put in by hand.
     const here = decodeURIComponent(new URL(import.meta.url).pathname);
-    style.textContent = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../src/components/common.css`));
+    style.textContent = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../src/parts/common.css`));
     history.replaceState(null, "", "/?scene=pianoRoll&scale=100&theme=pinkDark");
     const App = (await import("../src/App.svelte")).default;
     app = mount(App, { target: document.body });

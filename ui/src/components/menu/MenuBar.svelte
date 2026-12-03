@@ -1,13 +1,13 @@
 <!-- Menu bar (spec 2 "Menu bar", mock R5-Menus). Above the transport, height size.menubar. From the left 「ファイル 編集 表示 再生 ノート トラック」.
-     A press opens the list right below (MenuList). While open, hovering another name switches to it. F10 is in keys/attach.ts.
-     Esc takes the 「用語の説明やメニュー」 turn in the Esc order (keys/attach.ts). A press outside closes it.
+     A press opens the list right below (MenuList). While open, hovering another name switches to it. F10 is in commands/keydown.ts.
+     Esc takes the 「用語の説明やメニュー」 turn in the Esc order (commands/keydown.ts). A press outside closes it.
      The same row is the window's title bar (TitleBar): "<song name> — meloet" in the empty part, and the window's buttons. -->
 <script lang="ts">
-  import { platformOf } from "../../keys/keys";
-  import { menuOpened } from "../../lib/menu";
+  import { platformOf } from "../../commands/chords";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import MenuList from "./MenuList.svelte";
+  import MenuList from "../../parts/menu/MenuList.svelte";
   import TitleBar from "./TitleBar.svelte";
   import { windowTitle } from "./windowTitle";
   import { closeMenuBar, menuBar, openMenuBar } from "./menuBar.svelte";

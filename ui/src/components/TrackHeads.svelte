@@ -15,15 +15,15 @@
   import { onMount, tick } from "svelte";
   import type { TrackView } from "../bridge";
   import { glSlot } from "../gl/slot";
-  import { term, tip } from "../lib/tip.svelte";
+  import { term, tip } from "../parts/tip.svelte";
   import { current, send } from "../state/app.svelte";
   import { findTerm, t } from "../text";
   import { dbNumber } from "../model/format";
-  import { openContextMenu } from "./menu/contextMenu.svelte";
+  import { openContextMenu } from "../parts/menu/contextMenu.svelte";
   import { metrics } from "../state/metrics.svelte";
   import { onDragCancel } from "../state/drag.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
-  import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "./keysIn";
+  import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "../parts/keysIn";
   import { freezeButton } from "./freeze";
   import { soundRefName, soundViewName, standInTip } from "../model/sounds";
   import { openShelf } from "./tracks.svelte";
@@ -44,8 +44,8 @@
   import { openCompOf } from "../state/compState.svelte";
   import { laneAddOpenFor, openLaneAdd } from "./automation/laneAdd.svelte";
   import { windowOf } from "../model/params";
-  import WindowMark from "./WindowMark.svelte";
-  import ValueField from "./params/ValueField.svelte";
+  import WindowMark from "../parts/WindowMark.svelte";
+  import ValueField from "../parts/ValueField.svelte";
   import { gainCommand } from "./mixer/control.svelte";
   import { faderText, parseDb } from "../model/mix";
 

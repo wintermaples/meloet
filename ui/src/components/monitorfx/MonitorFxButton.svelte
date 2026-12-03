@@ -3,8 +3,8 @@
      monitor going off or another vocal track close it. `measuring`: the copy the input meter measures its widths with. -->
 <script lang="ts">
   import type { TrackView } from "../../bridge";
-  import { menuOpened } from "../../lib/menu";
-  import { tip } from "../../lib/tip.svelte";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import { tip } from "../../parts/tip.svelte";
   import { t } from "../../text";
   import MonitorFxWindow from "./MonitorFxWindow.svelte";
   import { monitorFxOf } from "./monitorFx";

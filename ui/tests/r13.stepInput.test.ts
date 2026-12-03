@@ -7,7 +7,7 @@ import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
 import * as G from "../src/model/notes";
 import { prView } from "../src/state/view.svelte";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";

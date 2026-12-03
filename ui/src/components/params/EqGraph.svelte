@@ -18,8 +18,8 @@
   import { glRegion, glSlot } from "../../gl/slot";
   import { current, send } from "../../state/app.svelte";
   import { t, type TextKey } from "../../text";
-  import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
-  import { KEY_COMMIT_MS } from "../mixer/mixDrag";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
+  import { KEY_COMMIT_MS } from "../../parts/mixDrag";
   import { metrics } from "../../state/metrics.svelte";
   import { onDragCancel } from "../../state/drag.svelte";
   import {

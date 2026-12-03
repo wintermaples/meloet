@@ -6,7 +6,7 @@ import { onDragCancel } from "../src/state/drag.svelte";
 import { prView } from "../src/state/view.svelte";
 import { lastPick, pickClips, pickTimeline } from "../src/state/pick";
 import { trackEdit } from "../src/state/trackEdit.svelte";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 
 describe("handleKeydown (tempo / time signature changes and markers)", () => {
   let state: AppState;

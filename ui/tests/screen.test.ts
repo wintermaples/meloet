@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeBands, SCENES, encodeTelemetry, fakeScene, fakeState, unfitScales } from "../scenes/fake";
 import { decodeTelemetry, keyIsDown } from "../src/bridge/telemetry";
 import type { AppState, Command } from "../src/bridge";
-import { bandCountsShown, bandTabWidth, toolbarParts, transportParts, type TransportParts, type TransportWidths } from "../src/components/fit";
+import { bandCountsShown, bandTabWidth, toolbarParts, transportParts, type TransportParts, type TransportWidths } from "../src/parts/fit";
 import { PeakHold, dbNumber, msText, peakNumberText, peakText, textParts } from "../src/model/format";
 import { mock, tokensAt } from "../src/design/tokens";
-import { handleKeydown, handlePointerdown } from "../src/keys/attach";
-import { hideTip, term, tipVisible } from "../src/lib/tip.svelte";
+import { handleKeydown, handlePointerdown } from "../src/commands/keydown";
+import { hideTip, term, tipVisible } from "../src/parts/tip.svelte";
 
 // docs/ is outside ui/, so read it with Node's fs, as design-sources.ts does.
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): { readFileSync(p: URL, e: "utf8"): string } } }).process.getBuiltinModule("node:fs");

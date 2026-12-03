@@ -314,7 +314,7 @@ From the top, the screen has the transport, the input meter, the arrange, the op
   - The 「ヘルプ」 menu is 「キーの一覧」, 「使い方をひらく」, a separator, 「meloet について」.
   - 「キーの一覧」 is a dialog: groups 「曲とファイル」 / 「再生と録音」 / 「帯」 / 「アレンジ」 / 「ピアノロール」 / 「ミキサー」 / 「表示」 in that order, each with a ▾ heading that folds; a filter box on top (placeholder 「さがす…」) that looks at the row words, the keys and the group name; groups with a match open while something is typed; opening it again starts with nothing typed and nothing folded. Keys are written as in the menus (Ctrl / Cmd, Alt / Option). Foot: 「使い方のページをひらく」 (a link, left) and 「閉じる」 (right). Esc closes it (in the Esc order after a drag, menus and 「meloet について」; in the filter box the first Esc only leaves the box). The status line says 「キーの一覧 をひらいています」. 「キーの一覧」 and 「meloet について」 are not open at the same time.
   - 「使い方をひらく」 and 「使い方のページをひらく」 open `https://github.com/wintermaples/meloet/blob/main/docs/user/README.ja.md` in the PC's browser.
-  - A key added later must also get its row in the key list (`ui/src/keys/keyList.ts`).
+  - A key added later must also get its row in the key list (`ui/src/commands/keyList.ts`).
 - **A3, duplicating a track**:
   - 「トラックを複製」 is in the right-click menu of a track head, right under 「名前を変える」, with no key; not in the menu bar. Disabled while counting in and recording.
   - The copy goes right below and is selected. Name: the track's name with the smallest free number from 2 (a number the naming rule put at the end is replaced: 「ピアノ」 → 「ピアノ 2」, 「ピアノ 2」 → 「ピアノ 3」). Color: the track's.

@@ -6,7 +6,7 @@ import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, encodeTelemetry, fakeScene, fakeState } from "../scenes/fake";
 import { fakeSpectrum } from "../scenes/fakeWave3";
 import { decodeTelemetry } from "../src/bridge/telemetry";
-import { transportWithKeep, transportWithSpectrum } from "../src/components/fit";
+import { transportWithKeep, transportWithSpectrum } from "../src/parts/fit";
 import { metrics } from "../src/state/metrics.svelte";
 import { topMenus, type ListRow } from "../src/components/menu/menus";
 import Transport from "../src/components/Transport.svelte";

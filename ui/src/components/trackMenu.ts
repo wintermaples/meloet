@@ -3,12 +3,13 @@
 
 import { VOCAL_INPUTS, type AppState, type Command, type TrackView, type VocalInput } from "../bridge";
 import { MAX_FOLDERS } from "../bridge/types";
-import { songBusy } from "../keys/attach";
+import { songBusy } from "../commands/keydown";
 import { t } from "../text";
-import type { MenuEntry, MenuRow } from "./menu/contextMenu.svelte";
+import type { MenuEntry, MenuRow } from "../parts/menu/contextMenu.svelte";
 import { trackDrums } from "../model/drums";
-import { keepFavoriteRow, type BoxAt } from "./plugins/favorites.svelte";
-import { armCommand, keysInRows } from "./keysIn";
+import { keepFavoriteRow } from "./plugins/favorites.svelte";
+import type { BoxAt } from "../parts/place";
+import { armCommand, keysInRows } from "../parts/keysIn";
 import { clashMenuRow } from "./arrange/clash";
 import { startRename } from "../state/trackEdit.svelte";
 import { openTemplateBox } from "./templates/templates.svelte";

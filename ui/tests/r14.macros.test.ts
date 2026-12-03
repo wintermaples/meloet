@@ -8,13 +8,13 @@ import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeMacro, reduceMacros } from "../scenes/fakeF5";
 import HistoryHead from "../src/components/history/HistoryHead.svelte";
 import { endMacroPick, macroPick, pickedWith, startMacroPick, toggleMacroRow, type Picked } from "../src/state/macroPick.svelte";
-import { keepMacroCommand, macroDeleteRows, macroName, macroRunRows, noMacroText } from "../src/components/history/macros.svelte";
+import { keepMacroCommand, macroDeleteRows, macroName, macroRunRows, noMacroText } from "../src/components/history/macros";
 import { stepNameText } from "../src/components/history/stepText";
 import { topMenus, type ListRow } from "../src/components/menu/menus";
-import { paletteOperations } from "../src/components/palette/operations";
+import { paletteOperations } from "../src/commands/palette";
 import StatusLine from "../src/components/StatusLine.svelte";
-import type { KeyDeps } from "../src/keys/attach";
-import { keyListGroups } from "../src/keys/keyList";
+import type { KeyDeps } from "../src/commands/keydown";
+import { keyListGroups } from "../src/commands/keyList";
 import { keyNames } from "../src/components/menu/menus";
 import * as app from "./fake-app.svelte";
 

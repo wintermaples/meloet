@@ -4,9 +4,9 @@
 
 import type { AppState, Command } from "../../bridge";
 import { MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, mixSnapshotName } from "../../bridge/mixSnapshots";
-import { songBusy } from "../../keys/attach";
+import { songBusy } from "../../commands/keydown";
 import { t } from "../../text";
-import type { MenuEntry } from "../menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
 import type { MuteSetBoxAt, MuteSetBoxKind, NameBoxUse } from "./muteSets.svelte";
 
 export const mixSnapshotBox = $state({ open: null as (MuteSetBoxKind & { at: MuteSetBoxAt }) | null });

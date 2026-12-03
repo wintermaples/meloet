@@ -7,8 +7,8 @@
      focus; Space still plays and stops. The look of RetakeBox; it stands fixed at the left, above the row of bands. Plain
      HTML: nothing changes at 60 Hz. -->
 <script lang="ts">
-  import { songBusy } from "../../keys/attach";
-  import { tip } from "../../lib/tip.svelte";
+  import { songBusy } from "../../commands/keydown";
+  import { tip } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import {

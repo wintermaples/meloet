@@ -5,7 +5,7 @@
 import { MACRO_NAME_MAX, type AppState, type Command, type HistoryRow, type MacroView } from "../../bridge";
 import { t, type TextKey } from "../../text";
 import type { ListEntry } from "../menu/menus";
-import type { Operation } from "../palette/operations";
+import type { Operation } from "../../commands/palette";
 import type { Picked } from "../../state/macroPick.svelte";
 
 /** As Rust's `macros::name_of`: the spaces at the ends taken off, at most MACRO_NAME_MAX characters; null when nothing is left. */

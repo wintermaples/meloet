@@ -7,7 +7,7 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import InputMeter from "../src/components/InputMeter.svelte";
 import { fxAt, fxFrac, fxStep, fxText, parseFx } from "../src/components/monitorfx/monitorFx";
 import { cancelDrag } from "../src/state/drag.svelte";
-import { closeMenu, menuVisible } from "../src/lib/menu";
+import { closeMenu, menuVisible } from "../src/parts/menu/openMenu";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

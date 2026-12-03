@@ -1,11 +1,11 @@
 <!-- 「AI の手伝いの記録」 (no mock; the proposal card). Read only: a row for each track with the share the person made alone,
      the lyrics, the mixer and the settings, and the note an export can write. The frame is the MIDI question's (spec 2 "Dialog").
-     Esc and 「閉じる」 close it (keys/attach.ts, aiRecordBack). -->
+     Esc and 「閉じる」 close it (commands/keydown.ts, aiRecordBack). -->
 <script lang="ts">
-  import { movableDialog } from "../../lib/dialogMove";
+  import { movableDialog } from "../../parts/dialogMove";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { aiMarks } from "./aiMarks.svelte";
   import { countsLine, ownPercent, settingsLines, total } from "./aiRecord";

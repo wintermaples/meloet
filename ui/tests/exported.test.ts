@@ -6,7 +6,7 @@ import { EXPORT_WAVE_BARS } from "../src/bridge";
 import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
 import ExportedDialog from "../src/components/export/ExportedDialog.svelte";
 import { exportedDetails, exportedLength, exportedLoudness, exportedOpen, wavePath, type ExportedDone } from "../src/components/export/exported";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

@@ -24,14 +24,14 @@
   import { clockOffsetUs, liveNotes, peekTakeNotes, replayGoing, takeNotes, type Command, type LiveNote, type LiveNotesBook, type TakeNotes } from "../../bridge";
   import type { ColorName } from "../../design/tokens";
   import { everyGlFrame, glRegion, glSlot, type GlSlot } from "../../gl/slot";
-  import { platformOf } from "../../keys/keys";
-  import HScrollbar from "../../lib/HScrollbar.svelte";
-  import { term, tipAround } from "../../lib/tip.svelte";
+  import { platformOf } from "../../commands/chords";
+  import HScrollbar from "../../parts/HScrollbar.svelte";
+  import { term, tipAround } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { termParts, textParts } from "../../model/format";
   import { aiPointMenuRow } from "../aiPoint/aiPoint.svelte";
-  import { closeContextMenu, openContextMenu } from "../menu/contextMenu.svelte";
+  import { closeContextMenu, openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import * as AG from "../../geom/lanes";
   import * as TimeBars from "../../time/bars";
   import * as Ruler from "../../geom/ruler";
@@ -147,7 +147,7 @@
   const rollScale = $derived(drums ? { ...pr.scale, lock: false } : pr.scale);
 
   const rec = $derived(transport.state === "recording" ? transport.recording : null);
-  /** While recording or counting in Rust takes no edit (songBusy in keys/attach.ts): no drag that edits starts. */
+  /** While recording or counting in Rust takes no edit (songBusy in commands/keydown.ts): no drag that edits starts. */
   const busy = $derived(transport.state === "recording" || transport.state === "countIn");
   /** When the clip being recorded (or a recording with no clip yet) is shown, what is being recorded is drawn instead of the take. */
   const liveMode = $derived(rec !== null && (shown.clip === null || rec.clip === shown.clip.id));

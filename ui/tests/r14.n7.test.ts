@@ -15,7 +15,7 @@ import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/m
 import { paintMadeMark } from "../src/components/pianoroll/paint";
 import type { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
-import type { KeyDeps } from "../src/keys/attach";
+import type { KeyDeps } from "../src/commands/keydown";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

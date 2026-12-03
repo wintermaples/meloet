@@ -6,10 +6,10 @@
   import { line, space } from "../../design/tokens";
   import { current } from "../../state/app.svelte";
   import { t } from "../../text";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
-  import { textWidth } from "../fit";
-  import { menuOpened } from "../../lib/menu";
-  import { term } from "../../lib/tip.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
+  import { textWidth } from "../../parts/fit";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import { term } from "../../parts/tip.svelte";
   import { termParts } from "../../model/format";
   import { metrics } from "../../state/metrics.svelte";
   import * as G from "./geom";

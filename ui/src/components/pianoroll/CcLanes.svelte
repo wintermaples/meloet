@@ -7,7 +7,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Command } from "../../bridge";
   import { glSlot, type GlSlot } from "../../gl/slot";
-  import { platformOf } from "../../keys/keys";
+  import { platformOf } from "../../commands/chords";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";

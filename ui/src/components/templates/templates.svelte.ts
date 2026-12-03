@@ -4,11 +4,11 @@
 
 import { TEMPLATE_NAME_MAX, type AppState, type Command, type InsertRef, type StripRef, type TemplateFrom, type TemplateKind, type TemplateView } from "../../bridge";
 import { t } from "../../text";
-import type { MenuEntry } from "../menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
 import type { ListEntry } from "../menu/menus";
 import { INSERT_SLOTS } from "../../bridge/types";
 import { stripName, stripSlots } from "../../model/mix";
-import type { BoxAt } from "../plugins/favorites.svelte";
+import type { BoxAt } from "../../parts/place";
 
 /** As Rust's `templates::name_of`: the spaces at the ends taken off, at most TEMPLATE_NAME_MAX characters; null when nothing is left. */
 export function templateName(draft: string): string | null {

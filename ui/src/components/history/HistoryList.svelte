@@ -2,13 +2,13 @@
      The newest step is at the top. Only the visible rows are made; bridge's historyRowBook fetches and keeps only the visible rows.
      Pressing a row chooses it. A hovered or chosen row has a gray.4 background and 「ここまで戻す Enter」 on the right. Pressing it or Enter sends HistoryJump.
      Before it, 「ミックスだけこの時にして聞く」 sends ListenMix; the row whose mix is heard says so when not lit.
-     Keys (↑ ↓ Home Enter Esc) come from keys/attach.ts while the band has focus.
-     While 「型にする」 is on (macros.svelte.ts), pressing a row (or Enter) picks it for the macro or lets it go; a picked row says so,
+     Keys (↑ ↓ Home Enter Esc) come from commands/keydown.ts while the band has focus.
+     While 「型にする」 is on (macros.ts), pressing a row (or Enter) picks it for the macro or lets it go; a picked row says so,
      a row that cannot be part of a macro has the 「使えない」 look and says why, and the buttons of a lit row are not shown. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { historyRowBook } from "../../bridge";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
@@ -16,7 +16,7 @@
   import { heardHere, listenStepCommand } from "../mixer/mixListen";
   import { historyRowText, stepPlaceText } from "./stepText";
   import { endMacroPick, macroPick, toggleMacroRow } from "../../state/macroPick.svelte";
-  import { noMacroText } from "./macros.svelte";
+  import { noMacroText } from "./macros";
 
   /** How many rows before and after the visible rows to fetch early. */
   const AHEAD = 16;

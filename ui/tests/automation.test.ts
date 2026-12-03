@@ -13,7 +13,7 @@ import { valueAt } from "../src/model/curve";
 import { paramAt, paramPosition } from "../src/model/lanes";
 import { blockAt, clipBox, rowTop, trackRowAt, type LaneDims as ClipDims } from "../src/geom/lanes";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
-import { closeContextMenu, contextMenu } from "../src/components/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu } from "../src/parts/menu/contextMenu.svelte";
 import { pickClips, pickLane } from "../src/state/pick";
 import { moveSlotAt } from "../src/components/tracks.svelte";
 import { EFFECT_PARAMS } from "../src/bridge/types";

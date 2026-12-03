@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import type { Command, PluginWindowView } from "../bridge";
   import { t } from "../text";
-  import WindowMark from "./WindowMark.svelte";
+  import WindowMark from "../parts/WindowMark.svelte";
 
   interface Props {
     list: readonly PluginWindowView[];

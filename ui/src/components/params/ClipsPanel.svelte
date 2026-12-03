@@ -5,7 +5,7 @@
      and cents apart (the same form as the panel for one clip). At the bottom, 「位置 ・ 長さ ・ フェード ・ この音のテンポは、1 つだけ選ぶと出ます。」. -->
 <script lang="ts">
   import { CLIP_CENTS_MAX, CLIP_SEMITONES_MAX, type SelectedClips, type StretchChange } from "../../bridge";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
   import { STATUS_JOIN, t } from "../../text";
   import { dbNumber, textParts } from "../../model/format";
@@ -14,7 +14,7 @@
   import { signed } from "../../model/notes";
   import { centsText, parseWhole, pitchReading } from "../../model/clipFields";
   import StretchNumber from "./StretchNumber.svelte";
-  import ValueField from "./ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
 
   let { sel }: { sel: SelectedClips } = $props();
 

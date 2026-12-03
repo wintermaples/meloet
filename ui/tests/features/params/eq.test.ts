@@ -172,6 +172,10 @@ describe("where things are", () => {
     v[at("lowCut")] = 1;
     expect(chosenText(v, 0)).toBe("選択：帯域 1 ・ 100 Hz ・ 24 dB/oct");
     expect(chosenText(v, 3, { freq: 12000, gain: 3, width: 1 })).toBe("選択：帯域 4 ・ 12 kHz ・ +3.0 dB");
+    expect(chosenText(v, 3, { freq: 9990, gain: 3, width: 1 })).toBe("選択：帯域 4 ・ 10 kHz ・ +3.0 dB");
+    expect(chosenText(v, 3, { freq: 999.6, gain: 3, width: 1 })).toBe("選択：帯域 4 ・ 1.0 kHz ・ +3.0 dB");
+    expect(chosenText(v, 3, { freq: 999.4, gain: 3, width: 1 })).toBe("選択：帯域 4 ・ 999 Hz ・ +3.0 dB");
+    expect(chosenText(v, 3, { freq: 9949, gain: 3, width: 1 })).toBe("選択：帯域 4 ・ 9.9 kHz ・ +3.0 dB");
   });
 });
 

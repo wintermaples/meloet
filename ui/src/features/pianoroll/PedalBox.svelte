@@ -16,7 +16,6 @@
   // Drawn from what Rust found in the take that is drawn; 「直す」 is sent only while that take is Rust's.
   const view = $derived(shown.marks?.pedal ?? null);
   const take = $derived(app?.pianoRoll.take ?? null);
-  const live = $derived(shown.marks !== null && shown.marks.take === take);
   const busy = $derived(app ? songBusy(app) : true);
   const map = $derived(app ? mapOf(app.timeline) : null);
   const excluded = $derived(new Set(pedalFix.excluded));
@@ -36,7 +35,7 @@
   }
 
   function fix(): void {
-    if (busy || !command || !live) return;
+    if (busy || !command || !shown.live) return;
     send(command);
   }
 </script>
@@ -73,7 +72,9 @@
     {/if}
     <div class="row foot">
       <span class="m-lbl grow">{t("pedal.note")}</span>
-      <button class="m-btn" class:on={count > 0 && !busy} aria-disabled={busy || count === 0} data-test="pedal-fix" onclick={fix}>{t("pedal.fix", { count })}</button>
+      <button class="m-btn" class:on={count > 0 && !busy && shown.live} aria-disabled={busy || count === 0 || !shown.live} data-test="pedal-fix" onclick={fix}
+        >{t("pedal.fix", { count })}</button
+      >
     </div>
   </div>
 {/if}

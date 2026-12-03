@@ -8,6 +8,7 @@
   import { textParts, type TextPart } from "../../model/format";
   import { endMacroPick, macroPick, startMacroPick } from "../../state/macroPick.svelte";
   import { keepMacroCommand } from "./macros";
+  import { charLimit } from "../../parts/charLimit";
 
   const history = $derived(current.state!.history);
   const mod = platformOf(navigator) === "mac" ? t("key.cmd") : t("key.ctrl");
@@ -45,7 +46,7 @@
   <input
     class="field"
     type="text"
-    maxlength={MACRO_NAME_MAX}
+    use:charLimit={MACRO_NAME_MAX}
     spellcheck="false"
     autocomplete="off"
     placeholder={t("history.macroName")}

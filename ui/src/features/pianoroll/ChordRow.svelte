@@ -18,6 +18,7 @@
   import { ChordSequence, chordMs, firstBar, progressionLane, progressionNotes } from "./progression";
   import ProgressionMenu from "./ProgressionMenu.svelte";
   import { shown } from "../../state/shown.svelte";
+  import { holdPointer } from "../../state/drag.svelte";
 
   const app = $derived(current.state!);
   const scale = $derived(app.pianoRoll.scale);
@@ -28,15 +29,23 @@
   );
 
   const audition = new Auditioner((c) => void send(c));
-  onDestroy(() => audition.stop());
+  let letGo: (() => void) | null = null;
+  onDestroy(() => {
+    letGo?.();
+    audition.stop();
+  });
 
   function press(e: PointerEvent, pick: Extract<ChordPick, { kind: "key" }>): void {
     if (e.button !== 0) return;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    letGo = holdPointer(e.currentTarget as HTMLElement, e, {
+      end: () => {
+        letGo = null;
+        audition.stop();
+      },
+    });
     chooseChord(pick);
     audition.play(auditionKeys(pick.root, pick.triad), fixedOr100(app));
   }
-  const release = () => audition.stop();
 
   // ---- 「進行から並べる ▾」 ----
 
@@ -123,8 +132,6 @@
             class:on
             aria-pressed={on}
             onpointerdown={(e) => press(e, chord.pick)}
-            onpointerup={release}
-            onpointercancel={release}
             onclick={() => chooseChord(chord.pick)}
             data-test="pr-key-chord">{chord.name}</button
           >

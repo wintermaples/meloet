@@ -1,18 +1,20 @@
 <!-- The small window of 「設定ごとお気に入りに…」 (spec 3), where the slot's right-click menu was
      opened: 「名前」 (at first 「（プラグイン） ・ 1」, the next free number), 「カテゴリ」 (▾: the categories made so far, 「カテゴリなし」 and
      「新しく作る…」, which turns the row into a field for the new name; 「カテゴリなし」 at first), 「残す」 and 「やめる」. Enter in a field is
-     「残す」; Esc or a press outside closes it without sending; so does the slot's plugin going away.
+     「残す」; Esc or a press outside closes it without sending; so does the slot's plugin going away or being another.
      The same place holds the one-field boxes of a favorite's 「名前を変える」 and of 「新しく作る…」 in 「カテゴリを変える ▸」 (the look of the
      mute set name box): Enter sends, Esc or leaving the field closes it. So does the box of 「カテゴリの名前を変える」 of a category heading of
      the shelf, over the heading. Only one in App. -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, type AppState, type PluginSlotRef } from "../../bridge";
+  import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "../../bridge";
+  import { pluginAt } from "../../model/params";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../../parts/Button.svelte";
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { closeFavoriteBox, defaultFavoriteName, favoriteBox, favoriteText, keepCommand, renameCategoryCommand } from "./favorites.svelte";
+  import { charLimit } from "../../parts/charLimit";
 
   const open = $derived(favoriteBox.open);
   const app = $derived(current.state);
@@ -59,25 +61,12 @@
     });
   });
 
-  /** Whether the slot still holds a plugin (undo can take it away). */
-  function slotHasPlugin(state: AppState, slot: PluginSlotRef): boolean {
-    if (slot.kind === "instrument") return state.song.tracks.find((tr) => tr.id === slot.track)?.sound.kind === "plugin";
-    const strip = slot.insert.strip;
-    const slots =
-      strip.kind === "track"
-        ? state.song.tracks.find((tr) => tr.id === strip.id)?.slots
-        : strip.kind === "return"
-          ? state.song.returns.find((r) => r.bus === strip.bus)?.slots
-          : state.song.master.slots;
-    return slots?.[slot.insert.slot]?.effect.kind === "plugin";
-  }
-
   $effect(() => {
     if (!open || !app) return;
     const favorites = app.library.favorites;
     const gone =
       open.kind === "keep"
-        ? !slotHasPlugin(app, open.slot)
+        ? pluginAt(app.song, open.slot)?.key !== open.key
         : open.kind === "renameCategory"
           ? !favorites.categories.includes(open.from)
           : !favorites.list.some((f) => f.id === open.id);
@@ -176,7 +165,7 @@
           <input
             class="field"
             type="text"
-            maxlength={PLUGIN_FAVORITE_NAME_MAX}
+            use:charLimit={PLUGIN_FAVORITE_NAME_MAX}
             spellcheck="false"
             autocomplete="off"
             data-test="favorite-name"
@@ -190,7 +179,7 @@
             <input
               class="field"
               type="text"
-              maxlength={PLUGIN_FAVORITE_CATEGORY_MAX}
+              use:charLimit={PLUGIN_FAVORITE_CATEGORY_MAX}
               spellcheck="false"
               autocomplete="off"
               aria-label={t("favorite.categoryLabel")}
@@ -218,7 +207,7 @@
         <input
           class="field one"
           type="text"
-          maxlength={open.kind === "rename" ? PLUGIN_FAVORITE_NAME_MAX : PLUGIN_FAVORITE_CATEGORY_MAX}
+          use:charLimit={open.kind === "rename" ? PLUGIN_FAVORITE_NAME_MAX : PLUGIN_FAVORITE_CATEGORY_MAX}
           spellcheck="false"
           autocomplete="off"
           aria-label={t(open.kind === "rename" ? "favorite.nameLabel" : "favorite.categoryLabel")}

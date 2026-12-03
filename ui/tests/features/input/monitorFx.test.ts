@@ -174,6 +174,19 @@ describe("「効果 ▾」 in the input meter", () => {
     flushSync();
     expect(app.sent).toEqual([fx(30, 1.6, true), fx(30, 1.5, true), fx(30, 1.4, true)]);
   });
+
+  it("the window closing during a drag puts the sound back with the value from before; the release then sends nothing", async () => {
+    await open(scene("r13V2"));
+    sizeBar(bar("reverb"));
+    pointer(bar("reverb"), "pointerdown", 100);
+    pointer(bar("reverb"), "pointermove", 110);
+    nextFrame();
+    closeMenu();
+    flushSync();
+    expect(q('[data-test="monitor-fx-reverb"]')).toBeNull();
+    pointer(document.body, "pointerup", 170);
+    expect(app.sent).toEqual([fx(55, 1.5, false), fx(30, 1.5, true)]);
+  });
 });
 
 describe("the fake", () => {

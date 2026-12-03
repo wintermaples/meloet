@@ -10,7 +10,8 @@
   import { openLearnMenu, pluginKnob } from "../input";
   import { t } from "../../text";
   import { MixPreview } from "../../parts/mixDrag";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { taken, type Taken } from "../../parts/taken";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import { pluginValueText, stepCount, stepOf, valueOfStep } from "./pluginRows";
   import ValueField from "../../parts/ValueField.svelte";
@@ -37,31 +38,39 @@
   const kind = $derived(row.kind);
 
   let bar = $state<HTMLElement>();
-  let drag = $state<{ from: number | null; now: number; pointer: number; preview: MixPreview<number> } | null>(null);
-  /** A value sent and waiting for the answer. Cleared when the value comes. */
+  let drag = $state<{ from: number | null; now: number; pointer: number; on: Taken<Target>; preview: MixPreview<number> } | null>(null);
+  /**
+   * A value sent and waiting for the plugin's values (they come on their own message, not with a state). Cleared when they
+   * come, and when the plugin stops (a stopped plugin sends none).
+   */
   let held = $state<number | null>(null);
   $effect(() => {
-    void now;
+    void [now, usable];
     untrack(() => {
-      if (!drag) held = null;
+      if (!drag || !usable) held = null;
     });
   });
   const value = $derived(drag ? drag.now : (held ?? now.value));
   const text = $derived(pluginValueText({ value: now.value, text: now.text, kind }));
 
-  const make = (v: number, commit: boolean) => ({ type: "setPluginParam", slot, table, param: row.id, value: v, commit }) as const;
+  /** What a row acts on; a drag takes it when it is pressed. */
+  type Target = { slot: PluginSlotRef; table: number; param: number };
+  const target = (): Target => ({ slot, table, param: row.id });
+  const makeOn = (on: Target) => (v: number, commit: boolean) => ({ type: "setPluginParam", ...on, value: v, commit }) as const;
 
   function at(ev: PointerEvent): number {
     const r = bar!.getBoundingClientRect();
     return r.width <= 0 ? (value ?? 0) : Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
   }
 
+  let letGo: (() => void) | null = null;
   function ondown(ev: PointerEvent): void {
     if (ev.button !== 0 || !bar || !usable) return;
     ev.preventDefault();
-    bar.setPointerCapture?.(ev.pointerId);
+    letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
     const v = at(ev);
-    drag = { from: now.value, now: v, pointer: ev.pointerId, preview: new MixPreview(make, send) };
+    const on = taken(target);
+    drag = { from: now.value, now: v, pointer: ev.pointerId, on, preview: new MixPreview(makeOn(on.at), send) };
     drag.preview.move(v);
     paramUi.moving = { name: plugin, param: row.name };
   }
@@ -73,14 +82,20 @@
     drag.preview.move(v);
   }
   function end(): void {
+    letGo?.();
+    letGo = null;
     drag = null;
     paramUi.moving = null;
   }
   function onup(ev: PointerEvent): void {
     if (!drag || ev.pointerId !== drag.pointer) return;
+    if (!drag.on.still()) {
+      cancel();
+      return;
+    }
     const v = at(ev);
     drag.preview.commit(v);
-    held = v;
+    if (usable) held = v;
     end();
   }
   function cancel(): boolean {
@@ -100,7 +115,7 @@
   function change(v: number): void {
     if (!usable || v === value) return;
     held = v;
-    send(make(v, true));
+    send(makeOn(target())(v, true));
   }
 
   // Spec 4 "In the parameters: move the value / move it finely" (← →, Shift ← →). Each press is one step.
@@ -159,9 +174,6 @@
       data-test="param-slider"
       bind:this={bar}
       onpointerdown={ondown}
-      onpointermove={onmove}
-      onpointerup={onup}
-      onpointercancel={cancel}
       {onkeydown}
     >
       <div class="track"></div>

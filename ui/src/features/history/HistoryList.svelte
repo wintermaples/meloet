@@ -15,7 +15,7 @@
   import { historyJumpCommand, historyUi, pickRow, selectedRow } from "./historyUi.svelte";
   import { heardHere, listenStepCommand } from "../mixer";
   import { historyRowText, stepPlaceText } from "./stepText";
-  import { endMacroPick, macroPick, toggleMacroRow } from "../../state/macroPick.svelte";
+  import { endMacroPick, isPicked, macroPick, stillPicked, toggleMacroRow } from "../../state/macroPick.svelte";
   import { noMacroText } from "./macros";
 
   /** How many rows before and after the visible rows to fetch early. */
@@ -80,6 +80,8 @@
   interface Line {
     line: number;
     index: number;
+    /** null until the row has come. */
+    step: number | null;
     text: string | null;
     place: string | null;
     heard: boolean;
@@ -96,6 +98,7 @@
       out.push({
         line,
         index,
+        step: row?.step ?? null,
         text: row ? historyRowText(row, ctx) : null,
         place: row ? stepPlaceText(row.place, ctx) : null,
         heard: heardHere(app.workspace.mixListen, index, row),
@@ -103,6 +106,17 @@
       });
     }
     return out;
+  });
+
+  // A picked step that undo and a new step took away is no longer picked.
+  $effect(() => {
+    void version;
+    const n = total;
+    if (!macroPick.on) return;
+    untrack(() => {
+      const kept = stillPicked(macroPick.picked, n, (i) => book.row(i));
+      if (kept !== macroPick.picked) macroPick.picked = kept;
+    });
   });
 
   /** The number of steps before the lowest visible row (「… 6 手目より前は、下へスクロール」). */
@@ -174,7 +188,7 @@
         {@const now = l.index === history.current}
         {@const undone = l.index > history.current}
         {@const picking = macroPick.on}
-        {@const picked = picking && macroPick.picked.some((p) => p.index === l.index)}
+        {@const picked = picking && l.step !== null && isPicked(macroPick.picked, { step: l.step })}
         {@const lit = picking ? picked : !now && (l.index === hover || l.index === selected)}
         <div
           class="row"

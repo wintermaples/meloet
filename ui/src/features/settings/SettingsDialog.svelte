@@ -19,6 +19,7 @@
   import { endpointGroups, type EndpointLook } from "./endpoint";
   import { metrics } from "../../state/metrics.svelte";
   import { msText } from "../../model/format";
+  import { tidy } from "../../model/valueClamp";
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { PluginPlaces } from "../plugins";
   import ValueField from "../../parts/ValueField.svelte";
@@ -76,7 +77,7 @@
   let typingLatency = $state(false);
   /** Typed text to ms. Empty clears the hand-set number (null). Unreadable gives undefined. */
   function parseLatency(text: string): number | null | undefined {
-    const s = text.normalize("NFKC").replace(/\s+/g, "").replace(/ms$/i, "");
+    const s = tidy(text).replace(/\s+/g, "").replace(/ms$/i, "");
     if (s === "") return null;
     if (!/^(\d+(\.\d*)?|\.\d+)$/.test(s)) return undefined;
     return Number(s);

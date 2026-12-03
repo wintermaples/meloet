@@ -8,6 +8,7 @@ import { noteName } from "./meterFormat";
 import { barAt, barsMap, meterAtOf, perBeatOf, tickOfPosition, tickRangeText } from "../time/bars";
 import { ticksPerBeat, type Bars, type Meter } from "../time/position";
 import { drumKeyOf, keyLabel, type Drums } from "./drums";
+import { tidy } from "./valueClamp";
 
 const kitOf = (d: Drums | boolean): Drums => (d === true ? "builtin" : d);
 
@@ -22,9 +23,6 @@ const VALUE_FIELDS: Record<FieldName, ValueField> = { position: "position", key:
 
 type Notes = Pick<TakeNotes, "starts" | "lengths" | "keys" | "velocities">;
 type Placed = Pick<ClipView, "start" | "end" | "takeOffset">;
-
-/** Normalizes typed text so full-width digits and signs can be read too. */
-const tidy = (s: string) => s.normalize("NFKC").trim();
 
 /** Position 「3.1.0000」 (also 「3.1」「3」) to ticks in the song. Null if it cannot be read. The range is not checked. */
 export function parseNotePosition(s: string, bars: Bars): number | null {
@@ -73,13 +71,11 @@ export interface LooseValue {
   unit: ClampedUnit | null;
 }
 
-/** Normalizes with NFKC, and the math − to - too. */
-const tidyMinus = (s: string) => tidy(s).replaceAll("\u2212", "-");
 const clampTo = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 
 /** Also reads positions 「3.5.0000」「0.1.0000」「3.1.9999」, and puts the bar from 1, the beat in 1 to the time signature's top, and the tick in 0 to one beat's ticks − 1. */
 export function readNotePositionLoose(s: string, bars: Bars): LooseValue | null {
-  const m = tidyMinus(s).match(/^(-?\d{1,4})(?:\.(\d{1,2})(?:\.(\d{1,4}))?)?$/);
+  const m = tidy(s).match(/^(-?\d{1,4})(?:\.(\d{1,2})(?:\.(\d{1,4}))?)?$/);
   if (!m) return null;
   const rawBar = Number(m[1]);
   const rawBeat = m[2] === undefined ? 1 : Number(m[2]);
@@ -111,7 +107,7 @@ export function readNoteLengthLoose(s: string, meter: Meter): LooseValue | null 
 
 /** Note names to key numbers, also outside 0 to 127 (「C10」「C-2」). */
 export function readKeyNameLoose(s: string): LooseValue | null {
-  const m = tidyMinus(s).match(/^([A-Ga-g])([#b]?)(-?\d{1,2})$/);
+  const m = tidy(s).match(/^([A-Ga-g])([#b]?)(-?\d{1,2})$/);
   if (!m) return null;
   const octave = Number(m[3]);
   return { value: (octave + 1) * 12 + PITCH[m[1]!.toUpperCase()]! + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0), unit: null };
@@ -119,7 +115,7 @@ export function readKeyNameLoose(s: string): LooseValue | null {
 
 /** Velocity. Also reads negative numbers and decimals; decimals are rounded. */
 export function readVelocityLoose(s: string): LooseValue | null {
-  const m = tidyMinus(s).match(/^(-?)(\d{1,6}(?:\.\d+)?|\.\d+)$/);
+  const m = tidy(s).match(/^(-?)(\d{1,6}(?:\.\d+)?|\.\d+)$/);
   if (!m) return null;
   const v = Math.round(Number(m[2]));
   return { value: m[1] ? -v : v, unit: null };
@@ -221,8 +217,9 @@ export function noteFieldSpec(
     case "position": {
       const firstStart = Math.min(...starts);
       const lastEnd = Math.max(...picked.map((i) => at + take.starts[i]! + take.lengths[i]!));
-      const low = clip.start;
-      const high = Math.max(low, clip.end - (lastEnd - firstStart));
+      // A note already outside the clip (its end trimmed) keeps its own place in range: it is not pulled in, as Rust moves it.
+      const low = Math.min(clip.start, firstStart);
+      const high = Math.max(low, clip.end - (lastEnd - firstStart), firstStart);
       const format = (v: number) => notePositionText(v, bars);
       return {
         name,
@@ -269,7 +266,8 @@ export function noteFieldSpec(
     case "length": {
       const lengths = picked.map((i) => take.lengths[i]!);
       const same = lengths.every((l) => l === lengths[0]);
-      const high = Math.max(unit, clip.end - Math.max(...starts));
+      // Up to the longest chosen length too, so a note that hangs past the clip's end keeps its own; Rust fits each note to its room.
+      const high = Math.max(unit, clip.end - Math.max(...starts), ...lengths);
       const format = (v: number) => noteLengthText(v, meter);
       const initial = format(same ? lengths[0]! : take.lengths[first]!);
       return {

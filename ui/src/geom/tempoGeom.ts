@@ -253,7 +253,9 @@ export function dragPoint(d: PointDrag, v: View, s: TempoScale, map: TempoMap, x
   const moved = d.moved || Math.hypot(x - d.downX, y - d.downY) >= still;
   if (!moved) return d;
   const at = d.tick + (x - d.downX) / v.pxPerTick;
-  const toTick = d.tick === 0 ? 0 : Math.max(1, nearestBeatTick(map, at));
+  const near = nearestBeatTick(map, at);
+  // The head is not a place for a point: the first beat after it.
+  const toTick = d.tick === 0 ? 0 : near <= 0 ? Math.max(1, map.nextBeat(1).tick) : near;
   const bpm = tidyBpm(d.fromBpm - (y - d.downY) / s.pxPerBpm);
   return { ...d, moved, toTick, bpm };
 }

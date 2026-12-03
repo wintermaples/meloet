@@ -6,6 +6,7 @@ import { t } from "../text";
 import { signed } from "./notes";
 import { parseNoteLength, parseNotePosition } from "./noteFields";
 import { noteLengthText } from "./format";
+import { tidy as typed } from "./valueClamp";
 import { tickText, ticksPerBar, ticksPerBeat, type Bars, type Meter } from "../time/position";
 
 /** 「2. 0. 0000」: the clip length. */
@@ -20,7 +21,7 @@ export function clipLengthLabel(ticks: number, meter: Meter): string {
 export const fadeLengthText = (ticks: number, meter: Meter) => noteLengthText(ticks, meter);
 
 /** Removes spaces from the typed text and makes full-width characters normal (so 「7. 1. 0000」 is read too). */
-const tidy = (s: string) => s.normalize("NFKC").replace(/\s+/g, "");
+const tidy = (s: string) => typed(s).replace(/\s+/g, "");
 
 /** Position 「7. 1. 0000」 (also 「7.1」, 「7」) to the tick in the song. null if it cannot be read. */
 export function parseClipPosition(s: string, bars: Bars): number | null {
@@ -49,7 +50,7 @@ export const dragSteps = (dy: number, stepPx: number) => (stepPx > 0 ? Math.trun
 
 /** Typed semitones or cents (「+2」「−1」「3」). Decimals go to the nearest whole number. null if it cannot be read. The range is not checked. */
 export function parseWhole(s: string): number | null {
-  const text = tidy(s).replace(/−/g, "-");
+  const text = tidy(s);
   if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text)) return null;
   return Math.round(Number(text));
 }

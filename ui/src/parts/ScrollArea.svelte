@@ -2,10 +2,10 @@
      Esc while dragging the handle goes back to where it was (spec 4).
      Other attributes (data-test, data-gl-scroll, ...) go to the scrolling box. -->
 <script lang="ts">
-  import { onMount, type Snippet } from "svelte";
+  import { onDestroy, onMount, type Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
   import { metrics } from "../state/metrics.svelte";
-  import { onDragCancel } from "../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../state/drag.svelte";
   import { dragTo, pageTo, thumbOf, type ScrollBox, type Thumb } from "./scrollbar";
 
   let {
@@ -18,7 +18,7 @@
   let bar = $state<HTMLDivElement>();
   let thumb = $state<Thumb | null>(null);
   let dragging = $state(false);
-  let drag: { y: number; top: number } | null = null;
+  let drag: { y: number; top: number; letGo: () => void } | null = null;
 
   /** The shortest handle. Not in the spec, so the same as the bar width. */
   const minLength = () => metrics.px("part.scrollbar.width");
@@ -45,8 +45,9 @@
     if (e.button !== 0 || !viewport) return;
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    drag = { y: e.clientY, top: viewport.scrollTop };
+    // A handle that went away (everything fits now) just ends the drag, as in HScrollbar.
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: onThumbMove, end: onThumbUp });
+    drag = { y: e.clientY, top: viewport.scrollTop, letGo };
     dragging = true;
   }
 
@@ -57,9 +58,11 @@
   }
 
   function onThumbUp(): void {
+    drag?.letGo();
     drag = null;
     dragging = false;
   }
+  onDestroy(onThumbUp);
 
   onMount(() =>
     onDragCancel(() => {
@@ -102,9 +105,6 @@
         style:height="{thumb.length}px"
         style:transform="translateY({thumb.offset}px)"
         onpointerdown={onThumbDown}
-        onpointermove={onThumbMove}
-        onpointerup={onThumbUp}
-        onpointercancel={onThumbUp}
         data-test="scrollbar-thumb"
       ></div>
     {/if}

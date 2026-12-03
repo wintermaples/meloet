@@ -21,7 +21,7 @@
   import { dbNumber } from "../../model/format";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
   import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "../../parts/keysIn";
   import { freezeButton } from "./freeze";
@@ -121,8 +121,8 @@
 
   // ---- Press and reorder ----
 
-  let press: { id: number; from: number; y0: number; pointer: number; el: HTMLElement; shift: boolean } | null = null;
-  let drag = $state<{ id: number; from: number; dy: number } | null>(null);
+  let press: { id: number; y0: number; pointer: number; shift: boolean; letGo: () => void } | null = null;
+  let drag = $state<{ id: number; dy: number } | null>(null);
   /**
    * A head is being dragged: the arrange does not scroll the rows under it with the wheel.
    * `near`: the rows whose heads are in the page (more tracks than MANY_TRACKS, docs/architecture.md 27-1); all without it.
@@ -161,11 +161,17 @@
       ...rows.folders.map((r): DropEntry => ({ kind: "folder", top: r.top, bottom: r.top + r.height, folder: r.folder })),
     ].sort((a, b) => a.top - b.top),
   );
-  const dropOf = (d: { from: number; dy: number }) => trackDrop(entries, rows.tops[d.from]! + rows.heights[d.from]! / 2 + d.dy, song.tracks, song.folders);
+  const rowOf = (id: number) => rowTracks.findIndex((tr) => tr.id === id);
+  /** Where the lifted head's middle is, from its track's row now. null when the track has no row. */
+  const dropOf = (d: { id: number; dy: number }) => {
+    const at = rowOf(d.id);
+    return at < 0 ? null : trackDrop(entries, rows.tops[at]! + rows.heights[at]! / 2 + d.dy, song.tracks, song.folders);
+  };
   /** The `PlaceTrack` of a drag; null when it changes nothing. */
-  const placeFor = (d: { id: number; from: number; dy: number }) => {
+  const placeFor = (d: { id: number; dy: number }) => {
     const track = song.tracks.find((tr) => tr.id === d.id);
-    return track ? placeOf(dropOf(d), song.tracks.indexOf(track), track, song.folders) : null;
+    const drop = dropOf(d);
+    return track && drop ? placeOf(drop, song.tracks.indexOf(track), track, song.folders) : null;
   };
   const drop = $derived(drag && placeFor(drag) ? dropOf(drag) : null);
 
@@ -181,7 +187,8 @@
   const keptRows = $derived.by(() => {
     const ids = [trackEdit.renaming, typingGain];
     const out = rowTracks.flatMap((tr, at) => (ids.includes(tr.id) ? [at] : []));
-    if (drag) out.push(drag.from);
+    const lifted = drag ? rowOf(drag.id) : -1;
+    if (lifted >= 0) out.push(lifted);
     const spot = renamingFolder === null ? undefined : folderLay.spots.find((s) => s.folder.id === renamingFolder);
     if (spot) out.push(spot.at);
     if (focusedRow !== null) out.push(focusedRow);
@@ -192,18 +199,17 @@
   const lanesOf = $derived(byKey(rows.lanes, (l) => l.track.id));
   const spotsAt = $derived(byKey(folderLay.spots, (s) => s.at));
 
-  function headDown(e: PointerEvent, track: TrackView, at: number): void {
+  function headDown(e: PointerEvent, track: TrackView): void {
     if (e.button !== 0 || (e.target as Element | null)?.closest("button, input")) return;
-    const el = e.currentTarget as HTMLElement;
-    press = { id: track.id, from: at, y0: e.clientY, pointer: e.pointerId, el, shift: e.shiftKey };
-    el.setPointerCapture?.(e.pointerId);
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: headMove, end: (how, ev) => (how === "up" && ev ? headUp(ev) : endPress()) });
+    press = { id: track.id, y0: e.clientY, pointer: e.pointerId, shift: e.shiftKey, letGo };
   }
   function headMove(e: PointerEvent): void {
     if (!press || e.pointerId !== press.pointer) return;
     const dy = e.clientY - press.y0;
     if (!drag) {
       if (busy || Math.abs(dy) < metrics.px("space.1")) return;
-      drag = { id: press.id, from: press.from, dy };
+      drag = { id: press.id, dy };
       reordering = true;
     } else drag = { ...drag, dy };
   }
@@ -224,18 +230,27 @@
     }
   }
   function endPress(): void {
-    if (press?.el.hasPointerCapture?.(press.pointer)) press.el.releasePointerCapture(press.pointer);
+    press?.letGo();
     press = null;
     drag = null;
     reordering = false;
   }
-  onMount(() =>
-    onDragCancel(() => {
+  onMount(() => {
+    const off = onDragCancel(() => {
       if (!drag) return false;
       endPress();
       return true;
-    }),
-  );
+    });
+    return () => {
+      off();
+      press?.letGo();
+    };
+  });
+  // A head whose track has no row any more (gone, or folded away) is let go as with Esc.
+  $effect(() => {
+    const shown = rowTracks;
+    if (press && !shown.some((tr) => tr.id === press!.id)) endPress();
+  });
 
   function headContext(e: MouseEvent, track: TrackView): void {
     e.preventDefault();
@@ -246,7 +261,7 @@
     const armed = track.kind.kind === "keys" ? armOn(track) || (select && !armsByHand(song)) : select;
     if (!trackEdit.chosen.includes(track.id)) trackEdit.chosen = [];
     const chosen = trackEdit.chosen.length > 0 ? song.tracks.filter((tr) => trackEdit.chosen.includes(tr.id)).map((tr) => tr.id) : [track.id];
-    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }));
+    openContextMenu(e.clientX, e.clientY, trackContextMenu(current.state!, track, armed, send, shiftKey, chosen, { x: e.clientX, y: e.clientY }, () => current.state!));
   }
 
   // ---- Folders ----
@@ -386,10 +401,7 @@
       role="presentation"
       data-test="track-head"
       data-row={at}
-      onpointerdown={(e) => headDown(e, track, at)}
-      onpointermove={headMove}
-      onpointerup={headUp}
-      onpointercancel={endPress}
+      onpointerdown={(e) => headDown(e, track)}
       oncontextmenu={(e) => headContext(e, track)}
     >
       <div class="track-color" style:background="var(--color-track-{((track.color - 1) % 5) + 1})"></div>

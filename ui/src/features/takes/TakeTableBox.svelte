@@ -7,8 +7,10 @@
      focus; Space still plays and stops. The look of RetakeBox; it stands fixed at the left, above the row of bands. Plain
      HTML: nothing changes at 60 Hz. -->
 <script lang="ts">
+  import type { ClipView, CompPiece } from "../../bridge";
   import { songBusy } from "../../commands/keydown";
   import { tip } from "../../parts/tip.svelte";
+  import { keptLook } from "../../parts/keptLook.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import {
@@ -34,7 +36,10 @@
   const clip = $derived(view ? tableClip(view, tracks) : null);
   const busy = $derived(app ? songBusy(app) : true);
   const ready = $derived(view !== null && view.state === "ready" && view.rows.length > 0);
-  const fill = $derived(view && clip && ready && !view.frozen ? filledPieces(clip, view) : null);
+  /** The pieces last sent, until the state of the answer is here: a choice made before then is laid over them. */
+  const sent = keptLook<{ clip: number; pieces: CompPiece[] }>();
+  const plays = $derived(clip && sent.now?.clip === clip.id ? sent.now.pieces : undefined);
+  const fill = $derived(view && clip && ready && !view.frozen ? filledPieces(clip, view, plays) : null);
 
   /** Where the keys are (the screen's). */
   let placed = $state<Cursor>({ row: 0, column: 0 });
@@ -66,14 +71,18 @@
   function choose(at: Cursor): boolean {
     const cell = view ? cellAt(view, at) : null;
     if (!cell || !clip || busy) return false;
-    const pieces = chosenPieces(clip, cell.row, cell.take);
-    if (pieces) send({ type: "setComp", clip: clip.id, span: { start: clip.start, end: clip.end }, pieces });
+    const pieces = chosenPieces(clip, cell.row, cell.take, plays);
+    if (pieces) setComp(clip, pieces);
     return true;
   }
 
   function fillAll(): void {
     box?.focus();
-    if (fill && clip && !busy) send({ type: "setComp", clip: clip.id, span: { start: clip.start, end: clip.end }, pieces: fill });
+    if (fill && clip && !busy) setComp(clip, fill);
+  }
+
+  function setComp(clip: ClipView, pieces: CompPiece[]): void {
+    sent.keep({ clip: clip.id, pieces }, send({ type: "setComp", clip: clip.id, span: { start: clip.start, end: clip.end }, pieces }));
   }
 
   function onKey(ev: KeyboardEvent): void {
@@ -81,7 +90,8 @@
     if ((ev.target as HTMLElement | null)?.closest("button")) return;
     if (ev.key === "Enter") {
       ev.preventDefault();
-      if (!choose(cursor)) return;
+      // A held Enter chooses once; the arrows go on.
+      if (ev.repeat || !choose(cursor)) return;
       const next = { row: cursor.row + 1, column: cursor.column };
       if (next.row < view.rows.length) {
         placed = next;

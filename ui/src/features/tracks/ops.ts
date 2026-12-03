@@ -89,7 +89,7 @@ defineOps("tracks", () => [
     run: (c) => {
       const track = target(c);
       const plugin = keptPlugin(c);
-      if (track && plugin) openFavoriteBox({ kind: "keep", slot: { kind: "instrument", track: track.id }, plugin: plugin.name }, belowMenuBar());
+      if (track && plugin) openFavoriteBox({ kind: "keep", slot: { kind: "instrument", track: track.id }, plugin: plugin.name, key: plugin.key }, belowMenuBar());
     },
   },
 ]);

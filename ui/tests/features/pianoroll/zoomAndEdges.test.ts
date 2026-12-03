@@ -126,6 +126,22 @@ describe("left edge of notes", () => {
     expect(G.resizeStartDelta(n, [1], 1, -(25 * TPQ) / 12, TPQ / 4)).toBe(-TPQ);
   });
 
+  it("a start moved later stops at the clip's last tick for notes that start inside the clip; a note already outside is not held by it", () => {
+    // Two notes hanging past the clip end [0, 2 * TPQ): one starting inside it, one already outside.
+    const long = take(
+      [
+        [TPQ, 4 * TPQ, 60],
+        [3 * TPQ, 2 * TPQ, 62],
+      ],
+      7,
+    );
+    const clip = Notes.shownOf(long, 0, { from: 0, to: 2 * TPQ });
+    expect(G.resizeStartDelta(clip, [0], 0, 3 * TPQ, null)).toBe(TPQ - 1);
+    expect(G.resizeStartDelta(clip, [0], 0, 3 * TPQ, TPQ / 4)).toBe(TPQ - 1);
+    expect(G.resizeStartDelta(clip, [1], 1, TPQ, null)).toBe(TPQ);
+    expect(G.resizeStartDelta(clip, [0, 1], 0, 3 * TPQ, null)).toBe(TPQ - 1);
+  });
+
   describe("drag", () => {
     let sent: Command[];
     let selected: IndexRange[];

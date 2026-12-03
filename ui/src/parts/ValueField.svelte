@@ -18,9 +18,15 @@
   let done = false;
   /** What had the focus when the box opened (the fader, the parameter list …). */
   let opener: Element | null = null;
+  /** The text the box opened with. Deciding it unchanged stops: the shown text is rounded, so sending it would move the value.
+   *  An empty box is still sent (empty can mean "drop the value set by hand"). */
+  let opened = "";
 
+  // Put in once: a `value` attribute would follow `initial` and rewrite what is being typed (onMount reads untracked).
   onMount(() => {
     opener = document.activeElement;
+    opened = initial;
+    if (input) input.value = initial;
     input?.focus();
     input?.select();
   });
@@ -31,7 +37,13 @@
       e.preventDefault();
       e.stopPropagation();
       done = true;
-      onsubmit(input?.value ?? "");
+      const text = input?.value ?? "";
+      if (opened !== "" && text === opened) {
+        oncancel();
+        giveBack();
+        return;
+      }
+      onsubmit(text);
       giveBack();
       // Text that could not be read keeps the box open; leaving it then stops as before.
       void tick().then(() => {
@@ -66,7 +78,6 @@
     bind:this={input}
     class="m-num"
     type="text"
-    value={initial}
     aria-label={label}
     data-test="param-input"
     {onkeydown}

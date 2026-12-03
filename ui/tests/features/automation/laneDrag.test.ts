@@ -204,3 +204,43 @@ describe("the reading of a lane is on the status line too", () => {
     expect(dragReading.text).toBeNull();
   });
 });
+
+describe("a double press on a lane", () => {
+  it("on a place that was empty at the first press adds one point and deletes nothing, though the new point is under the second", async () => {
+    const state = fakeScene("autoMove")!.state;
+    app.setState(state);
+    mounted = mount(Arrange, { target });
+    flushSync();
+    await settle();
+    const before = squares();
+    const beat = (before[1]!.x - before[0]!.x) / 8;
+    const x = before[2]!.x + 2 * beat;
+    pointer("pointerdown", x, 10);
+    pointer("pointerup", x, 10);
+    expect(app.sent.at(-1)).toMatchObject({ type: "addAutoPoint", tick: 3 * BAR + 2 * TPQ });
+    // The answer comes before the second press: the lane has the new point.
+    const added: [number, number][] = [...LIST.slice(0, 3), [3 * BAR + 2 * TPQ, 0.9], LIST[3]!];
+    POINTS.set(520, lanePoints(520, added));
+    app.setState(withLaneId(state, 520));
+    await settle();
+    const made = squares()[3]!;
+    pointer("pointerdown", made.x, made.y);
+    pointer("pointerup", made.x, made.y);
+    pointer("dblclick", made.x, made.y);
+    expect(app.sent.some((c) => c.type === "deleteAutoPoints")).toBe(false);
+  });
+
+  it("on a point deletes it", async () => {
+    app.setState(fakeScene("autoMove")!.state);
+    mounted = mount(Arrange, { target });
+    flushSync();
+    await settle();
+    const p = squares()[2]!;
+    for (let i = 0; i < 2; i++) {
+      pointer("pointerdown", p.x, p.y);
+      pointer("pointerup", p.x, p.y);
+    }
+    pointer("dblclick", p.x, p.y);
+    expect(app.sent.at(-1)).toEqual({ type: "deleteAutoPoints", lane: OLD, points: [2] });
+  });
+});

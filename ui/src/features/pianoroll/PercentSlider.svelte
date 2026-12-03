@@ -6,7 +6,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { t } from "../../text";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import ValueField from "../../parts/ValueField.svelte";
   import { readScaled } from "../../model/valueClamp";
 
@@ -48,10 +48,11 @@
     return Math.round(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * 100);
   }
 
+  let letGo: (() => void) | null = null;
   function ondown(ev: PointerEvent): void {
     if (ev.button !== 0 || !bar || disabled) return;
     ev.preventDefault();
-    bar.setPointerCapture?.(ev.pointerId);
+    letGo = holdPointer(bar, ev, { move: onmove, end: (how, e) => (how === "up" && e ? onup(e) : cancel()) });
     from = shown;
     dragging = true;
     held = at(ev);
@@ -63,11 +64,19 @@
 
   function cancel(): boolean {
     if (!dragging) return false;
+    letGo?.();
+    letGo = null;
     dragging = false;
     held = null;
     return true;
   }
-  onMount(() => onDragCancel(cancel));
+  onMount(() => {
+    const off = onDragCancel(cancel);
+    return () => {
+      off();
+      cancel();
+    };
+  });
 
   function onkeydown(ev: KeyboardEvent): void {
     if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
@@ -97,6 +106,8 @@
 
   function onup(ev: PointerEvent): void {
     if (!dragging) return;
+    letGo?.();
+    letGo = null;
     dragging = false;
     const v = at(ev);
     if (v === value) {
@@ -121,9 +132,6 @@
   data-test={test}
   bind:this={bar}
   onpointerdown={ondown}
-  onpointermove={onmove}
-  onpointerup={onup}
-  onpointercancel={cancel}
   {onkeydown}
 >
   <div class="track"></div>

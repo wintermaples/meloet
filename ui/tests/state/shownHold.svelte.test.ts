@@ -4,7 +4,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../../src/bridge";
-import { fakeState } from "../../scenes";
+import { encodeTake, fakeState } from "../../scenes";
 import { HOLD_MS } from "../../src/state/takeBook.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";
 import * as app from "../support/fake-app.svelte";
@@ -178,6 +178,41 @@ describe("the gap between the state that names a new take and its notes", () => 
   });
 });
 
+describe("whether an intent may be made from what is drawn (`live`)", () => {
+  it("only while the state's piano roll points into the take drawn: not through the gap, again once the notes arrive", async () => {
+    await shownThree();
+    expect(shown.live).toBe(true);
+    patch(song({ take: 4, selected: [[1, 2]] }));
+    expect(shown.live).toBe(false);
+    await book.takes.arrive(4);
+    flushSync();
+    expect(shown.live).toBe(true);
+  });
+
+  it("not while the take of the clip shown before stays", async () => {
+    await shownThree();
+    patch(song({ clip: 10, take: 7, selected: [[1, 2]] }));
+    expect(drawn()).toBe("take 3 at 0 selected null");
+    expect(shown.live).toBe(false);
+  });
+
+  it("not once holding ended and the notes are still not here", async () => {
+    await shownThree();
+    vi.useFakeTimers();
+    patch(song({ take: 4, selected: [[1, 2]] }));
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    flushSync();
+    expect(drawn()).toBe("take 3 at 0 selected null");
+    expect(shown.live).toBe(false);
+  });
+
+  it("not when nothing is drawn", async () => {
+    patch(song({ take: 3 }));
+    expect(drawn()).toBe("take - at 0 selected null");
+    expect(shown.live).toBe(false);
+  });
+});
+
 describe("what is held ends", () => {
   it("another song: nothing of the song before is drawn, also when its ids are the same", async () => {
     await shownThree();
@@ -211,6 +246,19 @@ describe("what is held ends", () => {
     await shownThree();
     patch(song({ take: 4, prTake: null, selected: [] }));
     expect(drawn()).toBe("take 3 at 0 selected null");
+  });
+
+  it("Rust has the new take but not the take it was quantized from: the new take is drawn, with no origin", async () => {
+    await shownThree();
+    book.takes.putBytes(4, encodeTake({ id: 4, length: 16 * TPQ, origin: 8, notes: [{ start: 0, length: TPQ, key: 61, velocity: 80, from: 0 }] }));
+    patch(song({ take: 4, selected: [[0, 1]] }));
+    await book.takes.arrive(4);
+    expect(book.takes.waits(8)).toBe(true);
+    await book.takes.refuse(8);
+    flushSync();
+    expect(drawn()).toBe("take 4 at 0 selected [[0,1]]");
+    expect(shown.origin).toBeNull();
+    expect(shown.live).toBe(true);
   });
 
   it("Rust has no such take: nothing is drawn", async () => {

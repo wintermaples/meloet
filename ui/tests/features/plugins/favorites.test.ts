@@ -9,6 +9,7 @@ import { lv2Key } from "../../../scenes";
 import { reduceP11 } from "../../../scenes";
 import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import { insertMenu } from "../../../src/features/mixer/insertMenu";
+import { pluginAt } from "../../../src/model/params";
 import FavoriteBox from "../../../src/features/plugins/FavoriteBox.svelte";
 import {
   categoryHeadingMenu,
@@ -193,7 +194,7 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
     const rows = insertMenu(insert, plugin, () => {}, { x: 3, y: 4 });
     expect(labels(rows)).toEqual(["insert.replace", "insert.moveUp", "insert.moveDown", "params.bypass", "insert.compare", "-", "favorite.keep", "-", "mixer.removeEffect"]);
     (rows[6] as MenuRow).run();
-    expect(favoriteBox.open).toEqual({ kind: "keep", slot: { kind: "insert", insert }, plugin: "MVerb", at: { x: 3, y: 4 } });
+    expect(favoriteBox.open).toEqual({ kind: "keep", slot: { kind: "insert", insert }, plugin: "MVerb", key: lv2Key("MVerb"), at: { x: 3, y: 4 } });
     const builtin = { id: 2, effect: { kind: "builtin" as const, effect: "reverb" as const }, bypassed: false, key: null };
     expect(labels(insertMenu(insert, builtin, () => {}))).not.toContain("favorite.keep");
     const missing = { ...plugin, effect: { ...plugin.effect, state: "missing" as const } };
@@ -204,7 +205,7 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
     const s = scene("r13P11");
     show(FavoriteBox, s);
     const slot = { kind: "insert", insert: { strip: { kind: "track", id: s.song.tracks[4]!.id }, slot: 0 } } as const;
-    openFavoriteBox({ kind: "keep", slot, plugin: "Calf Reverb" }, { x: 40, y: 50 });
+    openFavoriteBox({ kind: "keep", slot, plugin: "Calf Reverb", key: pluginAt(s.song, slot)!.key }, { x: 40, y: 50 });
     flushSync();
     const box = document.querySelector("[data-test=favorite-keep]")!;
     const name = box.querySelector<HTMLInputElement>("[data-test=favorite-name]")!;
@@ -230,7 +231,7 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
     const s = scene("r13P11");
     show(FavoriteBox, s);
     const slot = { kind: "instrument", track: s.song.tracks[4]!.id } as const;
-    openFavoriteBox({ kind: "keep", slot, plugin: "Surge XT" }, { x: 0, y: 0 });
+    openFavoriteBox({ kind: "keep", slot, plugin: "Surge XT", key: pluginAt(s.song, slot)!.key }, { x: 0, y: 0 });
     flushSync();
     expect(document.querySelector<HTMLInputElement>("[data-test=favorite-name]")!.value).toBe("Surge XT ・ 2");
     document.querySelector<HTMLButtonElement>("[data-test=favorite-category]")!.click();
@@ -245,12 +246,30 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
     flushSync();
     expect(app.sent).toEqual([{ type: "keepPluginFavorite", slot, name: "Surge XT ・ 2", category: "リード" }]);
 
-    openFavoriteBox({ kind: "keep", slot, plugin: "Surge XT" }, { x: 0, y: 0 });
+    openFavoriteBox({ kind: "keep", slot, plugin: "Surge XT", key: pluginAt(s.song, slot)!.key }, { x: 0, y: 0 });
     flushSync();
     document.querySelector("[data-test=favorite-name]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     flushSync();
     expect(favoriteBox.open).toBeNull();
     expect(app.sent).toHaveLength(1);
+  });
+
+  it("closes without sending once another plugin is in the slot (undo, the AI link)", () => {
+    const s = scene("r13P11");
+    show(FavoriteBox, s);
+    const slot = { kind: "instrument", track: s.song.tracks[4]!.id } as const;
+    openFavoriteBox({ kind: "keep", slot, plugin: "Surge XT", key: pluginAt(s.song, slot)!.key }, { x: 0, y: 0 });
+    flushSync();
+    const name = document.querySelector<HTMLInputElement>("[data-test=favorite-name]")!;
+    const next = structuredClone(s);
+    const sound = next.song.tracks[4]!.sound;
+    if (sound.kind === "plugin") Object.assign(sound, { key: lv2Key("Other Synth"), name: "Other Synth" });
+    app.setState(next);
+    flushSync();
+    expect(favoriteBox.open).toBeNull();
+    name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(app.sent).toEqual([]);
   });
 
   it("the name box of 「名前を変える」 sends a new name only", () => {
@@ -271,6 +290,21 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
     again.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     flushSync();
     expect(app.sent).toEqual([{ type: "renamePluginFavorite", id: 2, name: "もっと太いベース" }]);
+  });
+
+  it("the name boxes stop at as many characters as Rust keeps, also for characters of two UTF-16 units", () => {
+    show(FavoriteBox, scene("r13P11"));
+    openFavoriteBox({ kind: "rename", id: 2, from: "太いベース" }, { x: 0, y: 0 });
+    flushSync();
+    const field = document.querySelector<HTMLInputElement>("[data-test=favorite-rename]")!;
+    expect(field.hasAttribute("maxlength")).toBe(false);
+    field.value = "𠮷".repeat(PLUGIN_FAVORITE_NAME_MAX + 5);
+    field.dispatchEvent(new Event("input"));
+    flushSync();
+    expect(field.value).toBe("𠮷".repeat(PLUGIN_FAVORITE_NAME_MAX));
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(app.sent).toEqual([{ type: "renamePluginFavorite", id: 2, name: "𠮷".repeat(PLUGIN_FAVORITE_NAME_MAX) }]);
   });
 });
 
@@ -332,7 +366,13 @@ describe("「カテゴリの名前を変える」 of a category heading", () => 
     flushSync();
     const field = document.querySelector<HTMLInputElement>("[data-test=favorite-category-rename]")!;
     expect(field.value).toBe("パッド");
-    expect(field.maxLength).toBe(PLUGIN_FAVORITE_CATEGORY_MAX);
+    field.value = "パッド".repeat(PLUGIN_FAVORITE_CATEGORY_MAX);
+    field.dispatchEvent(new Event("input"));
+    flushSync();
+    expect([...field.value].length).toBe(PLUGIN_FAVORITE_CATEGORY_MAX);
+    field.value = "パッド";
+    field.dispatchEvent(new Event("input"));
+    flushSync();
     const press = (el: HTMLInputElement, key: string) => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     press(field, "Enter");
     flushSync();

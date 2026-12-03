@@ -15,9 +15,9 @@ import { GRID_DIVISIONS, indexesOf } from "../../model/notes";
 import { shown } from "../../state/shown.svelte";
 import { shownFor } from "../../model/shownNotes";
 import { prView, zoomRowsBy } from "../../state/view.svelte";
-import { about, openAbout } from "../../state/about.svelte";
-import { exportedOpen } from "../../features/export";
-import { keyList, openKeyList } from "../../features/help";
+import { openAbout } from "../../state/about.svelte";
+import { dialogInFront } from "../../commands/back";
+import { openKeyList } from "../../features/help";
 import { trackRows, addTrackRows, belowMenuBar, deleteRows, newSongRows, openTemplateBox } from "../../features/tracks";
 import { armCommand, armOn } from "../../parts/keysIn";
 import { openShelf } from "../../features/shelf";
@@ -54,21 +54,8 @@ const choice = (label: string, checked: boolean, usable: boolean, run: () => voi
   run,
 });
 
-/** 「AI の手伝いの記録…」 opens while no dialog is in front. */
-function aiRecordUsable(state: AppState): boolean {
-  const w = state.workspace;
-  return (
-    !w.songDialog &&
-    !w.settings &&
-    !w.midiAsk &&
-    !state.plugins.stoppedOpen &&
-    state.export.dialog === null &&
-    exportedOpen(state) === null &&
-    !about.open &&
-    !keyList.open &&
-    !state.aiHelp.record
-  );
-}
+/** A row that opens a dialog opens it only while no dialog is in front (so the Esc order stays single). */
+const noDialog = (c: Ctx) => dialogInFront(c.state) === null;
 
 /** The id of the selected track if it is a vocal track. */
 function vocalTarget(state: AppState): number | null {
@@ -109,7 +96,7 @@ const fileOps: Op[] = [
   // The same dialog at 「箱に詰める」.
   file("menu.pack", exportable, (c) => c.deps.send({ type: "openPack" })),
   // Read only; not over another dialog (so the Esc order stays single).
-  file("menu.aiRecord", (c) => aiRecordUsable(c.state), (c) => c.deps.send({ type: "openAiRecord" })),
+  file("menu.aiRecord", noDialog, (c) => c.deps.send({ type: "openAiRecord" })),
 ];
 
 const aiHint = (c: Ctx): TextKey | undefined => (aiPointUsable(c.state) ? undefined : "aiPoint.needsLink");
@@ -313,17 +300,11 @@ const trackOps: Op[] = [
   trackRow("menu.deleteTrack", (r) => r.remove),
 ];
 
-/** Not opened while another dialog (song, sound settings, export) is open (so the Esc order stays single). */
-function noDialog(state: AppState): boolean {
-  const w = state.workspace;
-  return !w.songDialog && !w.settings && !state.plugins.stoppedOpen && state.export.dialog === null && exportedOpen(state) === null;
-}
-
 const help = rowsOf("menu.help");
 const helpOps: Op[] = [
-  help("menu.keyList", (c) => noDialog(c.state) && !about.open, () => openKeyList()),
+  help("menu.keyList", noDialog, () => openKeyList()),
   help("menu.userGuide", always, (c) => c.deps.send({ type: "openUserGuide" })),
-  help("menu.about", (c) => noDialog(c.state) && !keyList.open, () => openAbout()),
+  help("menu.about", noDialog, () => openAbout()),
 ];
 
 /** The operations of the menu bar's rows that are not key actions. */

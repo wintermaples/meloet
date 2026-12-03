@@ -228,7 +228,10 @@ describe("「プリセット ▾」 in the params panel", () => {
     q("preset-save")!.click();
     flushSync();
     const box = q("preset-name") as HTMLInputElement;
-    expect(box.maxLength).toBe(40);
+    box.value = "𠮷".repeat(45);
+    box.dispatchEvent(new Event("input"));
+    flushSync();
+    expect(box.value).toBe("𠮷".repeat(40));
     box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     flushSync();
     expect(q("preset-name")).toBeNull();

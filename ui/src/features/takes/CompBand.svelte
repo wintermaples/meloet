@@ -14,7 +14,7 @@
   import type { WaveBook } from "../arrange";
   import { xToTick, type View } from "../../geom/lanes";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import * as C from "./comp";
   import type { OpenComp } from "../../state/compState.svelte";
 
@@ -84,6 +84,7 @@
   };
   const tickAt = (x: number, shift: boolean) => C.dragTick(clip, xToTick(view, x), shift ? null : snap);
 
+  let letGo: (() => void) | null = null;
   function down(e: PointerEvent): void {
     // The band is not the track's row: a press here never reaches the clips.
     e.stopPropagation();
@@ -92,7 +93,8 @@
     const row = C.rowAt(dims, band.takes.length, p.y);
     const bar = bars[row];
     if (!bar || p.x < bar.x || p.x >= bar.x + bar.w) return;
-    node!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(node!, e, { move, end: (how) => (how === "up" ? up() : cancel()) });
     pending = null;
     const tick = tickAt(p.x, e.shiftKey);
     drag = { take: bar.take.takeId, from: tick, to: tick, downX: p.x, moved: false };
@@ -106,6 +108,8 @@
     if (moved !== d.moved || to !== d.to) drag = { ...d, to, moved };
   }
   function up(): void {
+    letGo?.();
+    letGo = null;
     const d = drag;
     if (!d) return;
     drag = null;
@@ -119,11 +123,19 @@
     });
   }
   function cancel(): boolean {
+    letGo?.();
+    letGo = null;
     if (!drag) return false;
     drag = null;
     return true;
   }
-  onMount(() => onDragCancel(cancel));
+  onMount(() => {
+    const off = onDragCancel(cancel);
+    return () => {
+      off();
+      letGo?.();
+    };
+  });
 
   const clear = () => send({ type: "clearComp", clip: clip.id });
   const canClear = $derived(!busy && clip.comp.length > 0);
@@ -136,9 +148,6 @@
   style:height="{C.bandHeight(dims, band.takes.length)}px"
   use:glSlot={{ kind: "rects", rects: picture.rects, waves: picture.waves }}
   onpointerdown={down}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={cancel}
   oncontextmenu={(e) => (e.preventDefault(), e.stopPropagation())}
   ondblclick={(e) => e.stopPropagation()}
   data-test="comp-band"

@@ -5,24 +5,37 @@ import { about } from "../state/about.svelte";
 import { exportedOpen } from "../features/export/exported";
 import { keyList } from "../features/help/keyList.svelte";
 
-export type FrontDialog = "about" | "keyList" | "scanStopped" | "unadd" | "midiAsk" | "song" | "export" | "exported" | "latency" | "settings";
+/**
+ * Every dialog, in the order they take the keys: the screen's own dialogs first, then the order core's Back closes them
+ * (the question about removing an added file and the MIDI file's tempo right after the scan's list). The screen paints
+ * the open ones in the opposite order, so the one that has the keys is on top.
+ */
+export const DIALOGS = ["about", "keyList", "aiRecord", "scanStopped", "unadd", "midiAsk", "song", "export", "exported", "latency", "settings"] as const;
 
-/** The dialog that has the keys, in the Esc order (the screen's own dialogs first, then the order core's Back closes them). null when none is open. */
+export type FrontDialog = (typeof DIALOGS)[number];
+
+const IS_OPEN: Readonly<Record<FrontDialog, (state: AppState) => boolean>> = {
+  about: () => about.open,
+  keyList: () => keyList.open,
+  aiRecord: (s) => s.aiHelp.record !== null,
+  scanStopped: (s) => s.plugins.stoppedOpen,
+  unadd: (s) => s.shelf.unadd.ask !== null,
+  midiAsk: (s) => s.workspace.midiAsk !== null,
+  song: (s) => s.workspace.songDialog !== null,
+  export: (s) => s.export.dialog !== null,
+  exported: (s) => exportedOpen(s) !== null,
+  latency: (s) => s.workspace.latencyDialog !== null,
+  settings: (s) => s.workspace.settings !== null,
+};
+
+/** The open dialogs, the one that has the keys first. */
+export function openDialogs(state: AppState): FrontDialog[] {
+  return DIALOGS.filter((d) => IS_OPEN[d](state));
+}
+
+/** The dialog that has the keys; null when none is open. A row that opens a dialog is usable only while this is null. */
 export function dialogInFront(state: AppState): FrontDialog | null {
-  const ws = state.workspace;
-  if (about.open) return "about";
-  if (keyList.open) return "keyList";
-  if (state.plugins.stoppedOpen) return "scanStopped";
-  // Core's Back puts away the question about removing an added file right after the scan's list.
-  if (state.shelf.unadd.ask !== null) return "unadd";
-  // Core's Back puts it away right after the scan's list.
-  if (ws.midiAsk !== null) return "midiAsk";
-  if (ws.songDialog !== null) return "song";
-  if (state.export.dialog !== null) return "export";
-  if (exportedOpen(state) !== null) return "exported";
-  if (ws.latencyDialog !== null) return "latency";
-  if (ws.settings !== null) return "settings";
-  return null;
+  return DIALOGS.find((d) => IS_OPEN[d](state)) ?? null;
 }
 
 /** 「やめる」 of the latency dialog (Esc): while measuring, stops measuring; otherwise closes the dialog. */

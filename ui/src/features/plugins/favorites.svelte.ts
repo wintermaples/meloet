@@ -25,8 +25,8 @@ export function defaultFavoriteName(plugin: string, favorites: readonly PluginFa
 }
 
 export type FavoriteBoxKind =
-  /** 「設定ごとお気に入りに…」 of the plugin in `slot`, named `plugin`. */
-  | { kind: "keep"; slot: PluginSlotRef; plugin: string }
+  /** 「設定ごとお気に入りに…」 of the plugin in `slot`, named `plugin`, whose key is `key` (the window closes once another is there). */
+  | { kind: "keep"; slot: PluginSlotRef; plugin: string; key: string }
   /** 「名前を変える」 of a favorite's row. */
   | { kind: "rename"; id: number; from: string }
   /** 「新しく作る…」 of 「カテゴリを変える ▸」. */
@@ -59,8 +59,8 @@ export function keepCommand(slot: PluginSlotRef, name: string, category: string 
  * The row 「設定ごとお気に入りに…」 of the right-click menu of a plugin in a slot. The window opens where the menu was opened.
  * For a track's instrument it is the operation favorite.keep (on the selected track's instrument).
  */
-export function keepFavoriteRow(slot: PluginSlotRef, plugin: string, usable: boolean, at: BoxAt): MenuEntry {
-  const run = () => openFavoriteBox({ kind: "keep", slot, plugin }, at);
+export function keepFavoriteRow(slot: PluginSlotRef, plugin: { name: string; key: string }, usable: boolean, at: BoxAt): MenuEntry {
+  const run = () => openFavoriteBox({ kind: "keep", slot, plugin: plugin.name, key: plugin.key }, at);
   return slot.kind === "instrument" ? { kind: "row", label: "favorite.keep", op: "favorite.keep", usable, run } : { kind: "row", label: "favorite.keep", usable, run };
 }
 

@@ -204,6 +204,13 @@ describe("full-width digits", () => {
     expect(typedKnob("３５")).toBe(35);
     expect(typedKnob("３５％")).toBe(35);
   });
+
+  it("−∞ is read only with its minus", () => {
+    expect(parseDb("−∞")).toBeNull();
+    expect(parseDb("-inf")).toBeNull();
+    expect(parseDb("－ＩＮＦ")).toBeNull();
+    for (const bad of ["∞", "inf", "+∞", "+inf"]) expect(parseDb(bad), bad).toBeUndefined();
+  });
 });
 
 describe("the strength and swing bars show where the drag started", () => {

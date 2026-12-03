@@ -149,6 +149,27 @@ describe("「パンチ」 and the range on the screen", () => {
     expect(app.sent).toEqual([]);
   });
 
+  it("after release the bar keeps the new range until the state of the answer's rev; a range core kept goes back then", async () => {
+    show({ range, on: true });
+    app.setRev(3);
+    // Other states come between the release and the state of the answer (R was pressed during the drag).
+    app.replyWith(5);
+    pointer("pointerdown", 303, 15);
+    pointer("pointermove", 500, 15);
+    pointer("pointerup", 500, 15);
+    expect(app.sent).toEqual([{ type: "setPunchRange", start: BAR, end: 5 * BAR }]);
+    for (let i = 0; i < 3; i++) await Promise.resolve();
+    flushSync();
+    expect(place(mark())).toEqual([100, 400]);
+    app.setRev(4);
+    flushSync();
+    expect(place(mark())).toEqual([100, 400]);
+    // The state of the answer's rev still has the old range: core refused it (busy).
+    app.setRev(5);
+    flushSync();
+    expect(place(mark())).toEqual([100, 200]);
+  });
+
   it("while recording nothing can be dragged", () => {
     show({ range, on: true, busy: true });
     expect(pointer("pointerdown", 100, 15).defaultPrevented).toBe(false);

@@ -8,6 +8,7 @@
   import { t } from "../../text";
   import Button from "../../parts/Button.svelte";
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
+  import { stripSlots } from "../../model/mix";
 
   let { sel, choices }: { sel: SelectedInsert; choices: readonly KeyChoice[] } = $props();
 
@@ -26,12 +27,15 @@
 
   let box = $state<HTMLElement>();
 
-  function choose(source: number | null): void {
-    if (source !== key) send({ type: "setKey", insert: sel.insert, source });
-  }
-
   function open(): void {
     const r = box?.getBoundingClientRect();
+    // The rows act on the effect the list was opened for, as long as it is still in that slot.
+    const insert = sel.insert;
+    const id = stripSlots(app.song, insert.strip)?.[insert.slot]?.id;
+    const choose = (source: number | null) => {
+      const now = stripSlots(current.state!.song, insert.strip)?.[insert.slot];
+      if (now && now.id === id && source !== now.key) send({ type: "setKey", insert, source });
+    };
     const entries: MenuEntry[] = [
       { kind: "row", label: "params.keyOwn", checked: key === null, usable: true, run: () => choose(null) },
       { kind: "separator" },

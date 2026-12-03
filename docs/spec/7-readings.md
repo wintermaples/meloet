@@ -136,6 +136,9 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Space | When text is not being typed, both the press and the release of Space are stopped (a button with focus is not pressed) | the table of spec 4 |
 | Esc and Enter on 「くわしい設定」 (the sound settings' second page) | Esc goes back to the first page (as 「◂ 音の設定」); Enter is the bright button 「閉じる」. The first page: Esc closes it, Enter is 「これで決まり」. | decided by the owner |
 | Keys while a dialog is in front | The keys that act on the chosen parts behind the dialog do nothing: one letter (with Shift too), digits, arrows (Alt ← → too), Delete, F2, and Mod A, X, C, V, D, J, R. Still working: Esc and the dialog's Enter, Space (play / stop), Home, F10, and the other Mod keys (new, open, save, save as, export, sound settings, quit, undo, redo, zoom, the screen scale, 「キーで弾く」), which are rows of the menu bar that stays usable. Keys a part inside the dialog takes are its own. | spec 4 says nothing of dialogs; the developers' reading of the lead's rule |
+| Enter in a dialog and the focus | Plain Enter is the dialog's bright button, unless the focus is on a button, check box, switch, link or ▾ inside that dialog: then Enter presses that one. A focus left behind the dialog, or in a text box of it, does not count. In 「AI の手伝いの記録」 Enter is 「閉じる」. | user |
+| Two dialogs at once | The dialog that takes the keys (Enter and Esc) is the one painted on top. Rows that open a dialog of the screen (「キーの一覧」, 「meloet について」, 「AI の手伝いの記録…」, 「名前でさがして実行…」) do not open while another dialog is in front. | the developers' reading |
+| Keys while a mouse button is held | Only Esc (it cancels the drag first), Space (play / stop), Home and the keys of 「キーで弾く」 work; every other key does nothing. Held: pressed in the main window outside a text box, or holding something that is being dragged anywhere; a press in a text box, a dialog or a list on top leaves typing as it is. The keys work again when the button is let go, the pointer moves with no button down, the window loses the focus, or the next press comes. | user |
 
 ## A-10 The song line, piano roll lists and menus
 
@@ -308,6 +311,8 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Dragging to reorder inserts | The slot itself follows the pointer (the same as track heads). The drag starts after the pointer moves `space.1`. No gray.7 border at the original place (the same as reordering tracks). | the developers' reading |
 | The key B | Works only when an insert is chosen and the mixer or the params panel can be seen. | the developers' reading |
 | Enter on a fader, pan or send (spec 3, 86-7) | The value text becomes an input box. For dB it reads 「−3」, 「+2 dB」, 「−∞」; for pan, 「C」, 「L 20」, 「R20」, 「-20」. Text that cannot be read keeps the box open (no status line text, because the spec has none for it). | the developers' reading |
+| A minus typed in a number box | In every number box, 「ー」 (the long vowel mark, what a Japanese input gives for the minus key) is read as a minus. | user |
+| ← → on a chosen on/off or stepped row (spec 4 "In the parameters: move the value") | → turns an on/off row on and ← turns it off; on a stepped row → is one step up and ← one step down, stopping at the ends. | user |
 | Where the 「窓」 list opens | Its right end lines up with the right end of the 「窓」 button. | the developers' reading |
 | The order on the right side of the status line | Output, input, windows, buffer, scale. | mock F-ParamMany, spec 3 |
 | The 30 Hz of the mixer meters | The left half and the right half of the meters are drawn on alternate frames (so every meter is 30 Hz). A frame in which the scroll or the size changed draws both at once. | spec 3, architecture 7 |

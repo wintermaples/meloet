@@ -19,7 +19,7 @@
   import { openShelf } from "../shelf";
   import WindowMark from "../../parts/WindowMark.svelte";
   import { comparedHere, slotListenText } from "./compare";
-  import { insertMenu } from "./insertMenu";
+  import { insertMenu, whileThere } from "./insertMenu";
 
   interface Props {
     insert: InsertRef;
@@ -57,7 +57,8 @@
     e.preventDefault();
     // An empty slot's menu has only 「残した並びを入れる ▸」.
     if (view === null && !current.state) return;
-    openContextMenu(e.clientX, e.clientY, insertMenu(insert, view, send, { x: e.clientX, y: e.clientY }, current.state));
+    const rowsSend = whileThere(insert, view, () => current.state, send);
+    openContextMenu(e.clientX, e.clientY, insertMenu(insert, view, rowsSend, { x: e.clientX, y: e.clientY }, current.state));
   }
 
   function key(e: KeyboardEvent): void {

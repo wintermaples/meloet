@@ -72,13 +72,14 @@
   } from "./paint";
   import { rollMenu, type RollMenuActions } from "./rollMenu";
   import { shown } from "../../state/shown.svelte";
+  import { keptLook } from "../../parts/keptLook.svelte";
   import { originFor, shownFor } from "../../model/shownNotes";
   import { keysOf, sameKeys, soundingNotes } from "../../model/sounding";
   import { dragFixCents, VoiceDrag } from "./voice";
   import { sendFix, voice } from "./voice.svelte";
   import { paintVoice, type VoicePicture } from "./voicePaint";
   import { clampTopRow, DRUM_ROW_MAX, DRUM_ROW_MIN, drumRowPx, drumView, prView, pxPerTick, ROW_PX_STEPS, rowHeight, scrollToTick, zoomBy, zoomRowsBy } from "../../state/view.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel, pointerHeld as anyPointerHeld } from "../../state/drag.svelte";
   import { ghostView, prPanels, velocityLane } from "./band.svelte";
 
   let { onreading }: { onreading?: (at: { x: number; y: number } | null) => void } = $props();
@@ -243,10 +244,16 @@
 
   let dragVersion = $state(0);
   let eraseHover = $state(-1);
-  /** The look kept after release and sending the intent, until the answer (a new take) comes. */
-  let pending = $state.raw<Drag | null>(null);
-  let pendingReplied = $state(false);
-  let lastSent: Promise<unknown> | null = null;
+  /**
+   * The look kept after release and sending the intent, until the state of the answer is here and the take it names is
+   * drawn. Drawn only over the take it was made on: its indexes point into that take.
+   */
+  const kept = keptLook<{ drag: Drag; take: number | null }>((k) => k.drag.kind !== "box" && pr.take !== (n?.take.id ?? null));
+  const pending = $derived.by(() => {
+    const k = kept.now;
+    return k && k.take === (n?.take.id ?? null) ? k.drag : null;
+  });
+  let lastSent: Promise<number | null> | null = null;
 
   // ---- Sound the screen plays: the keyboard column, pressing or moving notes, ↑ ↓, the draw tool ----
 
@@ -282,22 +289,25 @@
 
   // The keyboard column on the left: plays only while held. Sliding up or down while held switches to the next key. It also plays while recording (not put in the take).
   let keyHeld: number | null = null;
-  function keyAt(e: PointerEvent): number | null {
-    const top = (e.currentTarget as HTMLElement).getBoundingClientRect().top;
+  function keyAt(e: PointerEvent, column: Element): number | null {
+    const top = column.getBoundingClientRect().top;
     const key = G.yToKey(g, e.clientY - top);
     return key >= G.KEY_MIN && key <= G.KEY_MAX ? key : null;
   }
   function keysDown(e: PointerEvent): void {
     if (e.button !== 0) return;
-    const key = keyAt(e);
+    const column = e.currentTarget as HTMLElement;
+    const key = keyAt(e, column);
     if (key === null) return;
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    keysLetGo = holdPointer(column, e, { move: (ev) => keysMove(ev, column), end: keysUp });
     keyHeld = key;
     audition.play([key], fixedOr100(app));
   }
-  function keysMove(e: PointerEvent): void {
+  let keysLetGo: (() => void) | null = null;
+  onDestroy(() => keysLetGo?.());
+  function keysMove(e: PointerEvent, column: Element): void {
     if (keyHeld === null) return;
-    const key = keyAt(e);
+    const key = keyAt(e, column);
     if (key === null || key === keyHeld) return;
     keyHeld = key;
     audition.play([key], fixedOr100(app));
@@ -373,6 +383,7 @@
   }
   function voiceCancel(): boolean {
     if (!voiceDrag.cancel()) return false;
+    letGoHold();
     voiceChanged(null);
     return true;
   }
@@ -420,11 +431,6 @@
   const shownDrag = $derived.by(() => {
     void dragVersion;
     return drag.drag ?? pending;
-  });
-
-  $effect(() => {
-    if (!pending || !pendingReplied) return;
-    if (pr.take === (n?.take.id ?? null) || pending.kind === "box") pending = null;
   });
 
   const platform = platformOf(navigator);
@@ -517,11 +523,11 @@
       if (where !== "notes") return;
       const p = at(e);
       voiceDrag.down(p.x, p.y, modsOf(e));
-      if (voiceDrag.drag) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      if (voiceDrag.drag) hold(e, where);
       voiceChanged(e);
       return;
     }
-    pending = null;
+    kept.drop();
     const p = at(e);
     clearShadow();
     // A note that comes is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
@@ -540,7 +546,7 @@
     // A press on a note the ear-copy desk found, where no note of the shown take is, writes it (one step).
     if (where === "notes" && earNotes && !busy && prView.tool !== "erase" && !G.hitNote(n, g, p.x, p.y, 0)) {
       const found = earNoteAt(earNotes, g, p.x, p.y);
-      const command = found && earWriteCommand(found, n?.take.id ?? null, fixedOr100(app));
+      const command = found && earWriteCommand(found, pr.take, fixedOr100(app));
       if (found && command) {
         const sent = send(command);
         if (command.type === "addNote" && command.take === null) awaitMadeClip(command.start, sent);
@@ -554,11 +560,30 @@
       drag.downVelocity(p.x, e.clientY - r.top);
     }
     eraseHover = -1;
-    if (drag.drag) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    if (drag.drag) hold(e, where);
     changed(e);
   }
 
-  function move(e: PointerEvent, where: "notes" | "velocity"): void {
+  /** Lets go of the pointer a note, velocity or voice drag holds; meanwhile the area's own moves are not hovers. */
+  let holding: (() => void) | null = null;
+  function hold(e: PointerEvent, where: "notes" | "velocity"): void {
+    const el = e.currentTarget as HTMLElement;
+    holding?.();
+    holding = holdPointer(el, e, {
+      move: (ev) => move(ev, where, el),
+      end: (how) => {
+        holding = null;
+        if (how === "up") up();
+        else if (!voiceCancel() && drag.cancel()) changed(null);
+      },
+    });
+  }
+  function letGoHold(): void {
+    holding?.();
+    holding = null;
+  }
+
+  function move(e: PointerEvent, where: "notes" | "velocity", el = e.currentTarget as HTMLElement): void {
     const p = at(e);
     if (voiceMode) {
       if (where !== "notes") return;
@@ -571,13 +596,13 @@
       return;
     }
     if (drag.drag) {
-      const y = where === "velocity" ? e.clientY - (e.currentTarget as HTMLElement).getBoundingClientRect().top : p.y;
+      const y = where === "velocity" ? e.clientY - el.getBoundingClientRect().top : p.y;
       if (drag.move(p.x, y, modsOf(e))) changed(e);
       else if (dragReading.text) onreading?.({ x: e.clientX, y: e.clientY });
       return;
     }
     if (where === "velocity") {
-      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const r = el.getBoundingClientRect();
       cursor = drag.overVelocityBar(p.x, e.clientY - r.top) ? "ns-resize" : "default";
       return;
     }
@@ -602,11 +627,7 @@
     }
     lastSent = null;
     const command = drag.up();
-    if (command && lastSent) {
-      pending = was;
-      pendingReplied = false;
-      void (lastSent as Promise<unknown>).then(() => (pendingReplied = true));
-    }
+    if (command && lastSent) kept.keep({ drag: was, take: n?.take.id ?? null }, lastSent);
     changed(null);
   }
 
@@ -620,11 +641,13 @@
     onDragCancel(() => {
       if (voiceCancel()) return true;
       if (!drag.cancel()) return false;
+      letGoHold();
       changed(null);
       return true;
     }),
   );
   onDestroy(() => {
+    letGoHold();
     if (drag.cancel()) {
       dragReading.text = null;
       onreading?.(null);
@@ -644,6 +667,11 @@
   });
 
   function wheel(e: WheelEvent): void {
+    // Drags count px from the press, so a scroll or zoom while a button is held would slip what is held from the pointer.
+    if (anyPointerHeld()) {
+      e.preventDefault();
+      return;
+    }
     const unit = e.deltaMode === 1 ? rowH : e.deltaMode === 2 ? areaH : 1;
     if (modsOf(e).mod && e.shiftKey) {
       e.preventDefault();
@@ -1402,7 +1430,7 @@
   /** The look while dragging. Removed when Rust's answer (the next diff) comes. */
   let loopPreview = $state<TimeBars.BarRange | null>(null);
   const shownLoop = $derived(loopPreview ? TimeBars.barLoop(loopPreview, map) : songLoop);
-  let rulerDrag: { d: Ruler.RulerDrag; downX: number; left: number } | null = null;
+  let rulerDrag: { d: Ruler.RulerDrag; downX: number; left: number; letGo: () => void } | null = null;
   $effect(() => {
     void current.rev;
     untrack(() => {
@@ -1415,8 +1443,8 @@
     if (e.button !== 0 || busy) return;
     const left = (e.currentTarget as HTMLElement).getBoundingClientRect().left;
     const x = e.clientX - left;
-    rulerDrag = { d: Ruler.startRulerDrag(rulerView, x, map, songLoop, metrics.px("space.2")), downX: x, left };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: rulerMove, end: (how, ev) => (how === "up" && ev ? rulerUp(ev) : rulerCancel()) });
+    rulerDrag = { d: Ruler.startRulerDrag(rulerView, x, map, songLoop, metrics.px("space.2")), downX: x, left, letGo };
   }
   function rulerMove(e: PointerEvent): void {
     if (!rulerDrag) return;
@@ -1426,6 +1454,7 @@
   function rulerUp(e: PointerEvent): void {
     if (!rulerDrag) return;
     const r = rulerDrag;
+    r.letGo();
     rulerDrag = null;
     const x = e.clientX - r.left;
     let command: Command;
@@ -1445,12 +1474,14 @@
   }
   function rulerCancel(): boolean {
     if (!rulerDrag) return false;
+    rulerDrag.letGo();
     rulerDrag = null;
     loopPreview = null;
     return true;
   }
   // Esc: cancels the loop range drag and goes back to the previous range (spec 4).
   onMount(() => onDragCancel(rulerCancel));
+  onDestroy(() => rulerDrag?.letGo());
 
   // ---- Context menu: on a note, and on an empty place in the note area ----
 
@@ -1547,9 +1578,6 @@
       class="ruler-marks"
       role="presentation"
       onpointerdown={rulerDown}
-      onpointermove={rulerMove}
-      onpointerup={rulerUp}
-      onpointercancel={rulerCancel}
       data-test="pr-ruler"
     >
       {#if shownLoop}
@@ -1568,9 +1596,6 @@
       class="keys"
       role="presentation"
       onpointerdown={keysDown}
-      onpointermove={keysMove}
-      onpointerup={keysUp}
-      onpointercancel={keysUp}
       onpointerenter={() => (areaBox = null)}
       data-test="pr-keys"
     >
@@ -1612,9 +1637,7 @@
       bind:contentRect={areaRect}
       style:cursor={cursorStyle}
       onpointerdown={(e) => down(e, "notes")}
-      onpointermove={(e) => move(e, "notes")}
-      onpointerup={up}
-      onpointercancel={() => voiceCancel() || (drag.cancel() && changed(null))}
+      onpointermove={(e) => holding === null && move(e, "notes")}
       onpointerleave={leave}
       oncontextmenu={contextMenu}
     >
@@ -1666,9 +1689,7 @@
       bind:clientHeight={velH}
       style:cursor={cursorStyle}
       onpointerdown={(e) => down(e, "velocity")}
-      onpointermove={(e) => move(e, "velocity")}
-      onpointerup={up}
-      onpointercancel={() => drag.cancel() && changed(null)}
+      onpointermove={(e) => holding === null && move(e, "velocity")}
     >
       <div class="fill" use:painted={"vel"}></div>
     </div>

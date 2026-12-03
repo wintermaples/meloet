@@ -13,7 +13,7 @@
   import { tempoText } from "../../model/format";
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { meterFieldOf, meterText, positionText, stepMeter, stepTempo, type Meter } from "../../time/position";
   import { readMeter, readTempo, type ClampNote } from "../../model/valueClamp";
   import * as T from "../../geom/tempoGeom";
@@ -115,8 +115,11 @@
     if (busy) return;
     pointPending = null;
     pointDrag = { tick: pt.tick, fromBpm: pt.bpm, toTick: pt.tick, bpm: pt.bpm, downX: p.x, downY: p.y, moved: false };
-    lane!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(lane!, e, { move: laneMove, end: (how) => (how === "up" ? laneUp() : cancel()) });
   }
+  /** Lets go of the pointer a point or flag drag holds; meanwhile the lane's own moves are not hovers. */
+  let letGo: (() => void) | null = null;
   function laneMove(e: PointerEvent): void {
     const p = at(e, lane);
     const d = pointDrag;
@@ -131,10 +134,14 @@
     }
   }
   function laneUp(): void {
+    letGo?.();
+    letGo = null;
     const d = pointDrag;
     pointDrag = null;
     unread();
     if (!d?.moved || (d.toTick === d.tick && d.bpm === d.fromBpm)) return;
+    // The point was moved or changed meanwhile (undo, the AI link): its old tempo is not put back.
+    if (!points.some((p) => p.tick === d.tick && p.bpm === d.fromBpm)) return;
     const made = { drag: d, rev: null as number | null };
     pointPending = made;
     void send({ type: "moveTempoPoint", tick: d.tick, toTick: d.toTick, bpm: d.bpm }).then((rev) => {
@@ -169,7 +176,17 @@
     pickTimeline();
     if (!isSelected(target)) send({ type: "selectTimeline", target });
     const entries: MenuEntry[] = [
-      { kind: "row", label: "menu.tempoRamp", usable: !busy, checked: pt.ramp, run: () => send({ type: "setTempoRamp", tick: pt.tick, on: !pt.ramp }) },
+      {
+        kind: "row",
+        label: "menu.tempoRamp",
+        usable: !busy,
+        checked: pt.ramp,
+        // The point as it is when the row is pressed.
+        run: () => {
+          const now = points.find((p) => p.tick === pt.tick);
+          if (now) send({ type: "setTempoRamp", tick: now.tick, on: !now.ramp });
+        },
+      },
       { kind: "separator" },
       { kind: "row", label: "menu.delete", op: "menu.delete", key: t("key.delete"), usable: !busy && pt.tick !== 0, run: () => send({ type: "deleteTimeline", target }) },
     ];
@@ -199,7 +216,8 @@
     if (busy) return;
     flagPending = null;
     flagDrag = { bar: f.bar, toBar: f.bar, downX: at(e, meterRow).x, moved: false };
-    meterRow!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(meterRow!, e, { move: rowMove, end: (how) => (how === "up" ? rowUp() : cancel()) });
   }
   function rowDown(e: PointerEvent): void {
     if (e.button === 0 && selected) send({ type: "selectTimeline", target: null });
@@ -214,6 +232,8 @@
     }
   }
   function rowUp(): void {
+    letGo?.();
+    letGo = null;
     const d = flagDrag;
     flagDrag = null;
     unread();
@@ -277,6 +297,8 @@
   // ---- Cancel ----
 
   function cancel(): boolean {
+    letGo?.();
+    letGo = null;
     if (!pointDrag && !flagDrag) return false;
     pointDrag = null;
     flagDrag = null;
@@ -284,7 +306,10 @@
     return true;
   }
   onMount(() => onDragCancel(cancel));
-  onDestroy(unread);
+  onDestroy(() => {
+    letGo?.();
+    unread();
+  });
 </script>
 
 <div class="band" class:open={timeline.open} bind:this={band} data-test="tempo-band">
@@ -294,9 +319,6 @@
       role="presentation"
       bind:this={meterRow}
       onpointerdown={rowDown}
-      onpointermove={rowMove}
-      onpointerup={rowUp}
-      onpointercancel={cancel}
       ondblclick={rowDouble}
       oncontextmenu={(e) => e.preventDefault()}
       data-test="meter-row"
@@ -356,9 +378,7 @@
       bind:this={lane}
       use:glSlot={{ kind: "rects", rects }}
       onpointerdown={laneDown}
-      onpointermove={laneMove}
-      onpointerup={laneUp}
-      onpointercancel={cancel}
+      onpointermove={(e) => letGo === null && laneMove(e)}
       onpointerleave={laneLeave}
       ondblclick={laneDouble}
       oncontextmenu={laneMenu}

@@ -5,6 +5,7 @@
   import { tick } from "svelte";
   import { AI_NOTE_MAX } from "../../bridge";
   import { send } from "../../state/app.svelte";
+  import { charLimit } from "../../parts/charLimit";
   import { t } from "../../text";
   import { aiPointBox, closeAiPointBox, pointCommand } from "./aiPoint.svelte";
 
@@ -57,7 +58,7 @@
       <input
         class="field"
         type="text"
-        maxlength={AI_NOTE_MAX}
+        use:charLimit={AI_NOTE_MAX}
         spellcheck="false"
         autocomplete="off"
         placeholder={t("aiPoint.noteLabel")}

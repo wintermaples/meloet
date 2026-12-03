@@ -11,7 +11,7 @@
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { readBars } from "../../model/valueClamp";
   import { pickTimeline } from "../../state/pick";
@@ -68,8 +68,10 @@
     const el = e.currentTarget as HTMLElement;
     pending = null;
     drag = { id: m.id, tick: m.tick, toTick: m.tick, downX: xOf(e), moved: false, width: el.offsetWidth };
-    row!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(row!, e, { move, end: (how) => (how === "up" ? up() : cancel()) });
   }
+  let letGo: (() => void) | null = null;
   function move(e: PointerEvent): void {
     const d = drag;
     if (!d) return;
@@ -89,6 +91,8 @@
     reading = null;
   }
   function up(): void {
+    letGo?.();
+    letGo = null;
     const d = drag;
     drag = null;
     unread();
@@ -103,13 +107,18 @@
     }
   }
   function cancel(): boolean {
+    letGo?.();
+    letGo = null;
     if (!drag) return false;
     drag = null;
     unread();
     return true;
   }
   onMount(() => onDragCancel(cancel));
-  onDestroy(unread);
+  onDestroy(() => {
+    letGo?.();
+    unread();
+  });
 
   function rowDown(e: PointerEvent): void {
     if (e.button === 0 && timeline.selected?.kind === "marker") send({ type: "selectTimeline", target: null });
@@ -255,9 +264,6 @@
   role="presentation"
   bind:this={row}
   onpointerdown={rowDown}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={cancel}
   ondblclick={rowDouble}
   oncontextmenu={rowMenu}
   data-test="marker-row"

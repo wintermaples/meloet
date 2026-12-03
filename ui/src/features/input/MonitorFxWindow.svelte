@@ -9,7 +9,7 @@
   import { t, type TextKey } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
   import ValueField from "../../parts/ValueField.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { MONITOR_FX_KEYS, fxAt, fxFrac, fxStep, fxText, parseFx, withFx, type MonitorFxKey } from "./monitorFx";
 
   interface Props {
@@ -31,6 +31,7 @@
   let previewed = false;
   let lastSent: number | null = null;
   let frame = 0;
+  let letGo: (() => void) | null = null;
   let bars: Partial<Record<MonitorFxKey, HTMLElement>> = {};
   let widths = $state<Record<MonitorFxKey, number>>({ reverb: 0, brightnessDb: 0 });
 
@@ -75,7 +76,7 @@
   function ondown(key: MonitorFxKey, ev: PointerEvent): void {
     if (ev.button !== 0 || !bars[key]) return;
     ev.preventDefault();
-    bars[key]!.setPointerCapture?.(ev.pointerId);
+    letGo = holdPointer(bars[key]!, ev, { move: (e) => onmove(key, e), end: (how, e) => (how === "up" && e ? onup(key, e) : cancel()) });
     from = effects[key];
     previewed = false;
     lastSent = null;
@@ -93,6 +94,8 @@
   function onup(key: MonitorFxKey, ev: PointerEvent): void {
     if (dragging !== key) return;
     stopFrame();
+    letGo?.();
+    letGo = null;
     dragging = null;
     const v = at(key, ev);
     if (v === from && !previewed) {
@@ -107,6 +110,8 @@
     const key = dragging;
     if (key === null) return false;
     stopFrame();
+    letGo?.();
+    letGo = null;
     dragging = null;
     held = {};
     if (previewed) sendFx(key, from, true);
@@ -117,6 +122,7 @@
     const off = onDragCancel(cancel);
     return () => {
       off();
+      cancel();
       stopFrame();
     };
   });
@@ -212,9 +218,6 @@
         data-test="monitor-fx-{key}"
         use:bind={key}
         onpointerdown={(ev) => ondown(key, ev)}
-        onpointermove={(ev) => onmove(key, ev)}
-        onpointerup={(ev) => onup(key, ev)}
-        onpointercancel={() => cancel()}
         onkeydown={(ev) => onkeydown(key, ev)}
       >
         <div class="track"></div>

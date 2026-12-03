@@ -15,10 +15,11 @@
   import { lineEnd } from "./lyrics";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import LyricsPasteBox from "./LyricsPasteBox.svelte";
   import { pickTimeline } from "../../state/pick";
+  import { charLimit } from "../../parts/charLimit";
 
   interface Props {
     view: View;
@@ -80,8 +81,10 @@
     const el = e.currentTarget as HTMLElement;
     pending = null;
     drag = { id: l.id, tick: l.tick, toTick: l.tick, downX: xOf(e), moved: false, width: el.offsetWidth };
-    row!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(row!, e, { move, end: (how) => (how === "up" ? up() : cancel()) });
   }
+  let letGo: (() => void) | null = null;
   function move(e: PointerEvent): void {
     const d = drag;
     if (!d) return;
@@ -99,6 +102,8 @@
     reading = null;
   }
   function up(): void {
+    letGo?.();
+    letGo = null;
     const d = drag;
     drag = null;
     unread();
@@ -110,13 +115,18 @@
     });
   }
   function cancel(): boolean {
+    letGo?.();
+    letGo = null;
     if (!drag) return false;
     drag = null;
     unread();
     return true;
   }
   onMount(() => onDragCancel(cancel));
-  onDestroy(unread);
+  onDestroy(() => {
+    letGo?.();
+    unread();
+  });
 
   function rowDown(e: PointerEvent): void {
     if (e.button === 0 && selected?.kind === "lyric") send({ type: "selectTimeline", target: null });
@@ -221,9 +231,6 @@
   role="presentation"
   bind:this={row}
   onpointerdown={rowDown}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={cancel}
   ondblclick={rowDouble}
   oncontextmenu={rowMenu}
   data-test="lyrics-row"
@@ -258,7 +265,7 @@
         type="text"
         spellcheck="false"
         autocomplete="off"
-        maxlength={LYRIC_CHARS_MAX}
+        use:charLimit={LYRIC_CHARS_MAX}
         aria-label={t("arrange.lyrics")}
         data-test="lyric-field"
         style:width="{sizerW}px"

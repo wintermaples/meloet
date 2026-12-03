@@ -188,6 +188,19 @@ describe("the metronome window", () => {
     expect(app.sent).toEqual([]);
   });
 
+  it("the window closing during the drag (another menu opened) puts the sound back; the release then sends nothing", async () => {
+    await open(scene());
+    sizeBar(volume());
+    pointer(volume(), "pointerdown", 260);
+    nextFrame();
+    closeMenu();
+    flushSync();
+    expect(q('[data-test="metronome-window"]')).toBeNull();
+    pointer(document.body, "pointerup", 260);
+    expect(app.sent).toEqual([click(2, null, null, false), click(-12, null, null, false)]);
+    expect(cancelDrag()).toBe(false);
+  });
+
   it("← → by 1 dB: the sound each time, kept a second after the key is let go", async () => {
     vi.useFakeTimers();
     await open(scene());

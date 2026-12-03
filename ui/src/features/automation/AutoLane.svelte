@@ -16,7 +16,7 @@
   import { tickToX, type View } from "../../geom/lanes";
   import { metrics } from "../../state/metrics.svelte";
   import { builtinOf } from "../../model/params";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { positionText as placeText, ticksPerBar, ticksPerBeat } from "../../time/position";
   import { pickLane } from "../../state/pick";
   import * as A from "./autoGeom";
@@ -156,13 +156,23 @@
     read({ text: value === null ? position : t("lane.readAdd", { position, value }), x: p.x, y: p.y });
   }
 
+  /** Lets go of the pointer held from a press until its release; meanwhile the lane's own moves are not hovers. */
+  let letGo: (() => void) | null = null;
   function down(e: PointerEvent): void {
     if (e.button !== 0) return;
     e.stopPropagation();
     const p = at(e);
     const i = A.pointAt(view, pts, dims, p.x, p.y, dims.point);
     pickLane();
-    node!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(node!, e, {
+      move,
+      end: (how, ev) => {
+        letGo = null;
+        if (how === "up" && ev) up(ev);
+        else cancel();
+      },
+    });
     stretch = null;
     const line = i < 0 && !busy ? A.lineAt(view, pts, lane.step, dims, p.x, p.y, dims.point) : -1;
     const held = line < 0 ? null : C.startCurveDrag(pts, line, p.y);
@@ -264,6 +274,8 @@
   }
   function cancel(): boolean {
     if (!drag && !box && !bend) return false;
+    letGo?.();
+    letGo = null;
     drag = null;
     bend = null;
     box = null;
@@ -271,7 +283,10 @@
     return true;
   }
   onMount(() => onDragCancel(cancel));
-  onDestroy(() => read(null));
+  onDestroy(() => {
+    letGo?.();
+    read(null);
+  });
 
   function double(e: MouseEvent): void {
     e.stopPropagation();
@@ -334,9 +349,7 @@
   bind:this={node}
   use:glSlot={{ kind: "rects", rects }}
   onpointerdown={down}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={cancel}
+  onpointermove={(e) => letGo === null && move(e)}
   onpointerleave={() => {
     if (!drag) hovered = -1;
     if (!bend) hoveredLine = -1;

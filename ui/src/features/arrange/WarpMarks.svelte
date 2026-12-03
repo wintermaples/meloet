@@ -13,7 +13,7 @@
   import { mapOf } from "../../time/bars";
   import { clipBox, xToTick, type LaneDims, type View } from "../../geom/lanes";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel, type HoldEnd } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { audioDrag } from "./audioDrag.svelte";
   import { waveArea } from "./audioClipGeom";
@@ -32,7 +32,7 @@
     /** The markers when the drag began. */
     from: readonly Marker[];
     pointer: number;
-    el: HTMLElement;
+    letGo: () => void;
     /** Offset between the pressed point and the line. */
     grab: number;
     downX: number;
@@ -92,7 +92,7 @@
   }
 
   function release(d: Drag): void {
-    if (d.el.hasPointerCapture?.(d.pointer)) d.el.releasePointerCapture(d.pointer);
+    d.letGo();
     drag = null;
     dragReading.text = null;
   }
@@ -112,17 +112,17 @@
   const mine = (e: PointerEvent) => drag !== null && e.pointerId === drag.pointer;
 
   function lanesDown(e: PointerEvent): void {
-    if (e.button !== 0 || busy || drag || over(e) || !target || !root) return;
+    // One press starts one drag: a press another listener of the clip area took comes here marked, and one taken here goes no further.
+    if (e.defaultPrevented || e.button !== 0 || busy || drag || over(e) || !target || !root) return;
     const p = point(e);
     const mark = hit(p);
     if (!mark) return;
     const audio = target.clip.audio!;
     const beside = besideOnset(target.warp.onsets, mark.onset, audio.firstFrame, audio.frames);
     if (!beside) return;
-    e.stopPropagation();
+    e.stopImmediatePropagation();
     e.preventDefault();
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture?.(e.pointerId);
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: dragMove, end });
     hover = mark.onset;
     drag = {
       clip: target.clip,
@@ -131,7 +131,7 @@
       ...beside,
       from: audio.warp,
       pointer: e.pointerId,
-      el,
+      letGo,
       grab: p.x - mark.x,
       downX: p.x,
       originX: mark.x,
@@ -140,14 +140,18 @@
   }
 
   function lanesMove(e: PointerEvent): void {
-    const d = drag;
-    if (!d || !mine(e)) {
-      if (drag || e.buttons !== 0) return;
-      const mark = busy || over(e) || !root ? null : hit(point(e));
-      if ((mark?.onset ?? null) !== hover) hover = mark?.onset ?? null;
+    if (drag) {
+      if (mine(e)) e.stopPropagation();
       return;
     }
-    e.stopPropagation();
+    if (e.buttons !== 0) return;
+    const mark = busy || over(e) || !root ? null : hit(point(e));
+    if ((mark?.onset ?? null) !== hover) hover = mark?.onset ?? null;
+  }
+
+  function dragMove(e: PointerEvent): void {
+    const d = drag;
+    if (!d) return;
     const p = point(e);
     if (d.now === null && Math.abs(p.x - d.downX) < still()) return;
     const timing = timingOf(d.clip);
@@ -161,10 +165,9 @@
     dragReading.text = t("msg.warpDragging", { clip: d.clip.name, position: positionText(Math.max(0, Math.round(tick)), map), cancelKey: t("key.esc") });
   }
 
-  function lanesUp(e: PointerEvent): void {
+  function dragUp(): void {
     const d = drag;
-    if (!d || !mine(e)) return;
-    e.stopPropagation();
+    if (!d) return;
     release(d);
     const now = d.now;
     const was = d.from.find((m) => m.src === d.onset)?.at;
@@ -177,10 +180,15 @@
     void send({ type: "moveWarpMarker", clip: d.clip.id, take: d.take, onset: d.onset, tick: now.tick }).then((rev) => (pendingRev = rev ?? -Infinity));
   }
 
-  function lanesCancel(e: PointerEvent): void {
-    if (!mine(e)) return;
-    e.stopPropagation();
-    cancel();
+  /** The event that ended the drag: the clip area does not get it either. */
+  let endedBy: Event | null = null;
+  function end(how: HoldEnd, e: PointerEvent | null): void {
+    endedBy = e;
+    if (how === "up") dragUp();
+    else cancel();
+  }
+  function lanesEnd(e: PointerEvent): void {
+    if (e === endedBy) e.stopPropagation();
   }
 
   onMount(() => {
@@ -192,7 +200,7 @@
       lanes.addEventListener(type, f, { capture: true });
       return () => lanes.removeEventListener(type, f, { capture: true });
     };
-    const off = [on("pointerdown", lanesDown), on("pointermove", lanesMove), on("pointerup", lanesUp), on("pointercancel", lanesCancel)];
+    const off = [on("pointerdown", lanesDown), on("pointermove", lanesMove), on("pointerup", lanesEnd), on("pointercancel", lanesEnd)];
     lanes.addEventListener("pointerleave", leave);
     return () => {
       off.forEach((f) => f());

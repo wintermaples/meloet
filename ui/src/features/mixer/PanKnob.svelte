@@ -41,9 +41,6 @@
     data-test="mixer-pan"
     data-pan={c.shown}
     onpointerdown={c.down}
-    onpointermove={c.move}
-    onpointerup={c.up}
-    onpointercancel={() => c.cancel()}
     onkeydown={c.keydown}
     onkeyup={c.keyup}
     onblur={c.blur}

@@ -95,9 +95,6 @@
             data-test="mixer-voice-strength"
             data-strength={c.shown}
             onpointerdown={(e) => !busy && c.down(e)}
-            onpointermove={c.move}
-            onpointerup={c.up}
-            onpointercancel={() => c.cancel()}
             onkeydown={(e) => !busy && c.keydown(e)}
             onkeyup={c.keyup}
             onblur={c.blur}

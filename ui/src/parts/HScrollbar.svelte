@@ -5,9 +5,9 @@
      vertical bar; spec 7 A-3). Pressing outside the handle moves one screen.
      Esc while dragging the handle goes back to where it was (spec 4). -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { metrics } from "../state/metrics.svelte";
-  import { onDragCancel } from "../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../state/drag.svelte";
   import { dragTo, pageTo, thumbOf, type ScrollBox } from "./scrollbar";
 
   interface Props {
@@ -28,14 +28,15 @@
 
   let bar = $state<HTMLDivElement>();
   let dragging = $state(false);
-  let drag: { x: number; offset: number; box: ScrollBox } | null = null;
+  let drag: { x: number; offset: number; box: ScrollBox; letGo: () => void } | null = null;
 
   function onThumbDown(e: PointerEvent): void {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    drag = { x: e.clientX, offset, box };
+    // The view already is where the handle put it, so a handle that went away (everything fits now) just ends the drag.
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: onThumbMove, end: onThumbUp });
+    drag = { x: e.clientX, offset, box, letGo };
     dragging = true;
   }
 
@@ -45,9 +46,11 @@
   }
 
   function onThumbUp(): void {
+    drag?.letGo();
     drag = null;
     dragging = false;
   }
+  onDestroy(onThumbUp);
 
   onMount(() =>
     onDragCancel(() => {
@@ -99,9 +102,6 @@
       style:width="{thumb.length}px"
       style:transform="translateX({thumb.offset}px)"
       onpointerdown={onThumbDown}
-      onpointermove={onThumbMove}
-      onpointerup={onThumbUp}
-      onpointercancel={onThumbUp}
       data-testid="hscrollbar-thumb"
     ></div>
   </div>

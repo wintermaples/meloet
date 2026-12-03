@@ -53,7 +53,7 @@
   import { metrics } from "../../state/metrics.svelte";
   import { shownRows } from "../../shell/panes.svelte";
   import { arrangeView, DEFAULT_ARRANGE_BAR, prView, scrollToTick, visibleTicks, zoomArrangeBy } from "../../state/view.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, onDragCancel, pointerHeld } from "../../state/drag.svelte";
   import { shownTick, ticksPerBar, ticksPerBeat } from "../../time/position";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../../time/bars";
   import type { GridLine } from "../../gl/slot";
@@ -1212,9 +1212,13 @@
     scrollTick = Math.max(0, anchor - x / pxPerTick);
   }
 
-  /** The wheel. With Mod held, zoom in or out sideways around the cursor (spec 3). */
+  /** The wheel. With Mod held, zoom in or out sideways around the cursor (spec 3). Nothing while a mouse button is held: drags count px from the press, so what is held would slip from the pointer. */
   function wheelOn(area: () => HTMLElement | undefined) {
     return (e: WheelEvent): void => {
+      if (pointerHeld()) {
+        e.preventDefault();
+        return;
+      }
       if (mac ? e.metaKey : e.ctrlKey) {
         e.preventDefault();
         const z = G.wheelZoomSteps(zoomWheel, e.deltaY, e.deltaMode);

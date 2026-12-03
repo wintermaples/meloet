@@ -44,9 +44,6 @@
   data-db={c.shown ?? "-inf"}
   bind:contentRect={box}
   onpointerdown={c.down}
-  onpointermove={c.move}
-  onpointerup={c.up}
-  onpointercancel={() => c.cancel()}
   onkeydown={c.keydown}
   onkeyup={c.keyup}
   onblur={c.blur}

@@ -112,7 +112,10 @@ impl Model {
             }
         }
         for file in sfz.into_iter().filter(|f| plain(f)) {
-            let found = pack::sfz_in(&dir.join(pack::SFZ_DIR).join(&file));
+            let folder = dir.join(pack::SFZ_DIR).join(&file);
+            let plain_folder =
+                std::fs::symlink_metadata(&folder).is_ok_and(|f| f.file_type().is_dir());
+            let found = pack::sfz_in(&folder).filter(|_| plain_folder);
             if let (None, Some(path)) = (self.catalog.sfz(&file), found) {
                 effects.push(Effect::AddSfz(path));
                 adding.push(file);

@@ -40,6 +40,8 @@ impl Play {
             .collect()
     }
 
+    // The steps below change only mutes, their resting lanes and the sets, none of which is in
+    // a baked sound: a frozen track never refuses them, so `_made` is always true.
     fn keep_mute_set(
         &mut self,
         name: &str,

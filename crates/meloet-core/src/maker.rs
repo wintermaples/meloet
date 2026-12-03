@@ -755,13 +755,25 @@ pub fn trim_cache(
 ) -> u64 {
     let mut total = 0u64;
     let mut loose: Vec<(SystemTime, u64, PathBuf)> = Vec::new();
+    let mut gone = 0;
     for folder in CACHE_FOLDERS {
         for (path, meta) in files_of(&cache.join(folder)) {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+            // A file being written is left to its writer; one whose writer is gone goes first.
+            match name.as_deref().and_then(meloet_os::fs::is_left_new_file) {
+                Some(false) => continue,
+                Some(true) => {
+                    if fs::remove_file(&path).is_ok() {
+                        gone += meta.len();
+                    }
+                    continue;
+                }
+                None => {}
+            }
             total += meta.len();
             if is_part(&path) {
                 continue;
             }
-            let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
             if name.is_some_and(|name| used(folder, &name)) {
                 set_used(&path, now);
             } else {
@@ -771,7 +783,6 @@ pub fn trim_cache(
         }
     }
     loose.sort();
-    let mut gone = 0;
     for (_, len, path) in loose {
         if total <= limit {
             break;

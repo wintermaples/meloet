@@ -291,8 +291,13 @@ pub fn swap(dir: &Path) -> io::Result<()> {
 
 /// Ends a [`swap`] that stopped half way. The kept file on its way goes on to be the
 /// recovery file when that name is free (the recovery file is the kept one already), else
-/// back to its own name. With both names taken it is left alone.
+/// back to its own name. With both names taken it is left alone. The temporary file an older
+/// meloet left (`.recovery.json.new`) is cleared, when it is a plain file.
 fn settle(dir: &Path) {
+    let old_new = dir.join(format!(".{FILE_NAME}.new"));
+    if fs::symlink_metadata(&old_new).is_ok_and(|f| f.file_type().is_file()) {
+        let _ = fs::remove_file(&old_new);
+    }
     let between = dir.join(BETWEEN_NAME);
     if !between.exists() {
         return;

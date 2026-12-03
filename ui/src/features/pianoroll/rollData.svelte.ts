@@ -1,44 +1,14 @@
-// What the piano roll draws besides the shown take, fetched and kept (no drawing): the takes of other tracks' clips and
-// the compared take, the pairing with it, the notes being recorded and what 「弾き直し」 takes away. Each is made once by
-// the piano roll, at the place it held this code, and lives as long as it.
+// What the piano roll draws besides the shown take, fetched and kept (no drawing): the pairing with the compared take
+// (the takes of other tracks' clips and the compared take are in state/takeBook.svelte.ts), the notes being recorded and
+// what 「弾き直し」 takes away. Each is made once by the piano roll, at the place it held this code, and lives as long as it.
 
 import { onDestroy } from "svelte";
-import { liveNotes, peekTakeNotes, replayGoing, takeNotes, type LiveNotesBook, type PianoRollView, type RecordingView, type TakeNotes, type TransportView } from "../../bridge";
+import { liveNotes, replayGoing, type LiveNotesBook, type PianoRollView, type RecordingView, type TakeNotes, type TransportView } from "../../bridge";
 import { current } from "../../state/app.svelte";
 import { shown } from "../../state/shown.svelte";
 import * as Notes from "../../model/notes";
 import { diffOfGoing, diffOfReplay, diffOfTakes, type NoteDiff } from "./noteDiff";
 import { pickedComing } from "./takeCompare.svelte";
-
-/** Takes other than the shown one (other tracks' clips, the compared take): fetched once, then kept by id (`ghostTake`); `ghostVersion` goes up when one arrives. */
-export function ghostTakeBook() {
-  let ghostVersion = $state(0);
-  const ghostAsked = new Set<number>();
-  function ghostTake(id: number): TakeNotes | undefined {
-    const had = peekTakeNotes(id);
-    if (had || ghostAsked.has(id)) return had;
-    ghostAsked.add(id);
-    try {
-      takeNotes(id).then(
-        () => {
-          ghostAsked.delete(id);
-          ghostVersion += 1;
-        },
-        () => ghostAsked.delete(id),
-      );
-    } catch {
-      // Before connecting. Asked again with the next state.
-      ghostAsked.delete(id);
-    }
-    return undefined;
-  }
-  return {
-    get ghostVersion() {
-      return ghostVersion;
-    },
-    ghostTake,
-  };
-}
 
 /** 「テイク N とくらべる」: the shown take paired with the other one as Rust pairs them (`pianoRoll.compare`), and the coming notes picked. */
 export function comparedTake(ctx: {

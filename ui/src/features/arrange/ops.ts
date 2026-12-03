@@ -2,11 +2,11 @@
 // clips: the command palette lists them under 「選んだクリップ」, and a key can be set for them. The menu's rows name them
 // (MenuRow.op) and do the same to the clip pressed.
 
-import type { SamplerLayout } from "../../bridge";
 import { busy, chosenClip } from "../../commands/keyOps";
 import { defineOps } from "../../commands/registry";
 import type { Ctx, Op } from "../../commands/types";
 import { compable } from "../../model/comp";
+import { SAMPLER_LAYOUTS } from "../../model/sampler";
 import type { ListRow } from "../../parts/menu/list";
 import { startClipRename } from "../../state/clipName.svelte";
 import { closeComp, compBand, openComp } from "../../state/compState.svelte";
@@ -127,9 +127,3 @@ const sampled = (c: Ctx) => {
   const clip = audioClip(c);
   return clip !== null && clip.comp.length === 0 && !busy(c);
 };
-
-const SAMPLER_LAYOUTS: readonly (readonly [SamplerLayout, TextKey])[] = [
-  ["keys", "sampler.layoutKeys"],
-  ["onsets", "sampler.layoutOnsets"],
-  ["beats", "sampler.layoutBeats"],
-];

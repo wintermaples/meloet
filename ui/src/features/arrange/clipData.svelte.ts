@@ -1,40 +1,11 @@
-// What the arrange's clips are drawn from, fetched and kept (no drawing): the take notes, the waveform peaks and the notes
-// being recorded. Each is made once by the arrange, at the place it held this code, and lives as long as the arrange.
+// What the arrange's clips are drawn from, fetched and kept (no drawing): the waveform peaks and the notes being recorded
+// (the take notes are state/takeBook.svelte.ts). Each is made once by the arrange, at the place it held this code, and
+// lives as long as the arrange.
 
 import { onDestroy } from "svelte";
-import { liveNotes, peekTakeNotes, takeNotes, type LiveNotesBook, type SongView, type TakeNotes } from "../../bridge";
+import { liveNotes, type LiveNotesBook, type SongView } from "../../bridge";
 import { current } from "../../state/app.svelte";
 import { WaveBook } from "./wavePeaks.svelte";
-
-/** The notes of takes, fetched once and then kept by id (`takeOf`); `takeVersion` goes up when one arrives. */
-export function takeNotesBook() {
-  let takeVersion = $state(0);
-  const asked = new Set<number>();
-  function takeOf(id: number): TakeNotes | undefined {
-    const had = peekTakeNotes(id);
-    if (had || asked.has(id)) return had;
-    asked.add(id);
-    try {
-      // Remove from asked when it arrives (so it can be fetched again if it is cleaned up later and needed).
-      takeNotes(id).then(
-        () => {
-          asked.delete(id);
-          takeVersion += 1;
-        },
-        () => asked.delete(id),
-      );
-    } catch {
-      asked.delete(id);
-    }
-    return undefined;
-  }
-  return {
-    get takeVersion() {
-      return takeVersion;
-    },
-    takeOf,
-  };
-}
 
 /** The waveform peaks the arrange draws; it drops those of a song that went. */
 export function songWaveBook(ctx: { readonly song: SongView }): WaveBook {

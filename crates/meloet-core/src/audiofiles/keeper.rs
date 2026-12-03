@@ -430,6 +430,9 @@ impl Work {
             }) => return Finding::Mismatch,
             Err(_) => return Finding::Unreadable,
         }
+        if !meloet_os::fs::is_plain_name(&source.file) {
+            return Finding::NotCopied;
+        }
         let to = work.join(&source.file);
         let copied =
             std::fs::create_dir_all(&work).and_then(|()| super::copy_into(path, &to, &mut |_| {}));

@@ -65,12 +65,8 @@ const HELD_BLOCKS: usize = 2;
 /// `<track name> <audio id>.wav`, with what a file name cannot hold taken out, and the track
 /// name cut to fit a file name.
 pub fn file_name(track_name: &str, id: u32) -> String {
-    let clean: String = track_name
-        .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
-        .collect();
-    let clean = meloet_os::fs::cut_name(clean.trim().trim_matches('.'));
-    let name = if clean.is_empty() { "歌" } else { clean };
+    let clean = meloet_os::fs::clean_name(track_name);
+    let name = if clean.is_empty() { "歌" } else { &clean };
     format!("{name} {id}.wav")
 }
 

@@ -944,3 +944,83 @@ fn an_mp3_clips_whatever_bits_were_kept_for_wav() {
     format(&mut m, ExportFormat::Wav);
     assert!(!clips(&m));
 }
+
+/// Names a song file made elsewhere can hold, and the one plain name each becomes.
+const NAMES_FROM_A_FILE: [(&str, &str); 7] = [
+    ("a/../b", "a..b"),
+    ("/etc/x", "etcx"),
+    ("..", "_"),
+    ("", "_"),
+    ("....", "_"),
+    ("a\0b\nc", "abc"),
+    ("はじめての曲", "はじめての曲"),
+];
+
+/// The paths 「書き出す」 writes for a song named `name`, its first track named `track`:
+/// the whole song as wav, or MIDI in `range`.
+fn exported(name: &str, track: &str, midi: Option<ExportRange>) -> Vec<PathBuf> {
+    let mut m = song();
+    let id = m.view().song.tracks[0].id;
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::RenameTrack {
+            track: id,
+            name: track.to_owned(),
+        }),
+    );
+    m.play_mut().saved_as(name.to_owned());
+    let job = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenExport))).id;
+    news(&mut m, counted(job, 100, Some(-6.0), true));
+    if let Some(range) = midi {
+        let format = ExportFormat::Midi;
+        set(&mut m, ExportChange::Format { format });
+        set(&mut m, ExportChange::Range { range });
+    }
+    match &cmd(&mut m, Command::Export(ExportCommand::StartExport))[..] {
+        [ExportAsk::Finish { target, .. }] => vec![target.path.clone()],
+        [ExportAsk::WriteMidi { files, .. }] => files.iter().map(|f| f.path.clone()).collect(),
+        other => panic!("{name:?}: {other:?}"),
+    }
+}
+
+#[test]
+fn a_songs_name_from_a_file_is_one_plain_file_name_in_the_folder() {
+    let folder = PathBuf::from("/home/me/音楽");
+    for (name, plain) in NAMES_FROM_A_FILE {
+        assert_eq!(
+            exported(name, "Piano", None),
+            [folder.join(format!("{plain}.wav"))],
+            "{name:?}"
+        );
+        assert_eq!(
+            exported(name, "Piano", Some(ExportRange::Song)),
+            [folder.join(format!("{plain}.mid"))],
+            "{name:?}"
+        );
+    }
+}
+
+#[test]
+fn a_tracks_name_from_a_file_is_one_plain_file_name_in_the_folder() {
+    let folder = PathBuf::from("/home/me/音楽");
+    for (name, plain) in NAMES_FROM_A_FILE {
+        // An empty name keeps the track's own; the rule's own answer is still checked.
+        if !name.is_empty() {
+            assert_eq!(
+                exported("曲", name, Some(ExportRange::Tracks)),
+                [folder.join(format!("{plain}.mid"))],
+                "{name:?}"
+            );
+        }
+        let file = super::free_name(name, "wav", &[]);
+        assert_eq!(folder.join(file), folder.join(format!("{plain}.wav")));
+    }
+}
+
+#[test]
+fn a_file_name_is_free_only_when_no_name_taken_is_the_same_without_case() {
+    let taken = ["Piano.wav".to_owned()];
+    assert_eq!(super::free_name("piano", "wav", &taken), "piano 2.wav");
+    assert_eq!(super::free_name("PIANO", "wav", &taken), "PIANO 2.wav");
+    assert_eq!(super::free_name("Bass", "wav", &taken), "Bass.wav");
+}

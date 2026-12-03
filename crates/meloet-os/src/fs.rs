@@ -81,6 +81,24 @@ pub fn cut_name(name: &str) -> &str {
     name[..end].trim_end().trim_end_matches('.')
 }
 
+/// `name` (a song's or a track's, perhaps from a file made elsewhere) as one plain part of a
+/// file name: `/`, `\`, NUL and control characters taken out, no space at either end, no
+/// dot at the start or the end, cut by [`cut_name`]. It can be empty: the caller puts its own
+/// name in then.
+pub fn clean_name(name: &str) -> String {
+    let kept: String = name
+        .chars()
+        .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
+        .collect();
+    cut_name(kept.trim().trim_matches('.')).to_owned()
+}
+
+/// `name` is one part of a path that stays in its folder: not empty, not `.` or `..`, and
+/// with no `/`, `\` or NUL.
+pub fn is_plain_name(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,5 +177,38 @@ mod tests {
         assert!(!private_dir(&dir.join("file"), me).unwrap(), "a file");
         assert!(private_dir(&dir.join("no/parent"), me).is_err());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_clean_name_is_one_plain_part_of_a_path_or_empty() {
+        for (name, clean) in [
+            ("Piano", "Piano"),
+            ("  Lead 2 ", "Lead 2"),
+            ("AC/DC", "ACDC"),
+            ("a/../b", "a..b"),
+            ("/etc/passwd", "etcpasswd"),
+            ("C:\\x", "C:x"),
+            ("..", ""),
+            (".", ""),
+            ("....", ""),
+            ("", ""),
+            (".hidden.", "hidden"),
+            ("a\0b\nc\td", "abcd"),
+        ] {
+            assert_eq!(clean_name(name), clean, "{name:?}");
+            let clean = clean_name(name);
+            assert!(clean.is_empty() || is_plain_name(&clean), "{name:?}");
+        }
+        assert_eq!(clean_name(&"あ".repeat(100)), "あ".repeat(66));
+    }
+
+    #[test]
+    fn a_plain_name_stays_in_its_folder() {
+        for name in ["a", "a..b", "...", " x", "曲.wav"] {
+            assert!(is_plain_name(name), "{name:?}");
+        }
+        for name in ["", ".", "..", "a/b", "/x", "a\\b", "a\0b"] {
+            assert!(!is_plain_name(name), "{name:?}");
+        }
     }
 }

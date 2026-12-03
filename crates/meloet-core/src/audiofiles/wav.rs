@@ -116,7 +116,7 @@ impl WavPcm {
                         _ => return Err(bad("samples of a kind that is not read as they are")),
                     };
                     if !(1..=2).contains(&channels)
-                        || sample_rate == 0
+                        || !super::decode::RATES.contains(&sample_rate)
                         || block != coding.bytes() * usize::from(channels)
                     {
                         return Err(bad("not 1 or 2 channels of plain samples"));

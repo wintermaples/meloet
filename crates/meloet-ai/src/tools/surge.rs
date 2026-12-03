@@ -560,6 +560,13 @@ impl Tools {
             Some(_) => return Ok(failed("`scene` is \"a\" or \"b\"")),
         };
         let edits = check!(edits_of(a.params.as_deref().unwrap_or_default()).map_err(failed));
+        // Surge XT keeps a depth as a 32-bit float; past its range the patch would say "inf".
+        if !(a.depth as f32).is_finite() {
+            return Ok(failed(
+                "the depth must be a number Surge XT can keep (a 32-bit float: at most about \
+                 3.4e38 either way)",
+            ));
+        }
         let read = check!(self.read().await);
         let s = check!(self.surge_at(&read, a.track, a.bus, a.slot).await);
         let target = a.target.trim().to_owned();

@@ -63,14 +63,57 @@ fn clear_stale(path: &Path) -> Result<(), OpenError> {
     }
 }
 
-/// Binds `<runtime>/meloet/ai.sock`, only for this user and not blocking.
+/// The name a meloet binds its socket at first, before it has the name others look for.
+fn name_on_the_way(pid: u32) -> String {
+    format!("{SOCKET}.{pid}")
+}
+
+/// Takes away the names [`name_on_the_way`] of meloets that ended between the two steps.
+fn clear_left_on_the_way(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let pid = (name.to_str())
+            .and_then(|n| n.strip_prefix(SOCKET)?.strip_prefix('.'))
+            .and_then(|pid| pid.parse::<u32>().ok());
+        if let Some(pid) = pid
+            && name.to_str() == Some(name_on_the_way(pid).as_str())
+            && meloet_os::process::is_gone(pid)
+        {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
+/// Gives the socket bound at `on_the_way` the name `path`, unless something has that name
+/// already: a meloet that started at the same time keeps its socket.
+fn take_name(on_the_way: &Path, path: &Path) -> Result<(), OpenError> {
+    match fs::hard_link(on_the_way, path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(OpenError::InUse),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Binds `<runtime>/meloet/ai.sock`, only for this user and not blocking. The socket is
+/// bound, listening and 0600 under a name of its own first, and takes the name others
+/// connect to only then: whoever finds `ai.sock` finds a socket that answers.
 pub fn open(runtime: Option<&Path>, uid: u32) -> Result<(Socket, SocketFile), OpenError> {
     let runtime = runtime.ok_or(OpenError::NoPlace)?;
     let dir = runtime.join(DIR);
     prepare_dir(&dir, uid)?;
+    clear_left_on_the_way(&dir);
     let path = dir.join(SOCKET);
     clear_stale(&path)?;
-    let socket = crate::os::port::bind(&path)?;
+    let on_the_way = dir.join(name_on_the_way(std::process::id()));
+    // Only this process binds that name, and it takes the name away after each try.
+    let _ = fs::remove_file(&on_the_way);
+    let made = (crate::os::port::bind(&on_the_way).map_err(OpenError::from))
+        .and_then(|socket| take_name(&on_the_way, &path).map(|()| socket));
+    let _ = fs::remove_file(&on_the_way);
+    let socket = made?;
     let bound = SocketFile::of(&path)?;
     Ok((socket, bound))
 }
@@ -115,6 +158,75 @@ mod linux_tests {
         let (_listener, bound) = open(Some(&runtime), my_uid()).unwrap();
         assert_eq!(mode(&runtime.join(DIR)), 0o700);
         bound.remove();
+        let _ = fs::remove_dir_all(runtime);
+    }
+
+    fn names_in(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = (fs::read_dir(dir).unwrap())
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn the_folder_holds_only_the_socket_and_it_answers_at_once() {
+        let runtime = scratch("only");
+        let (_listener, bound) = open(Some(&runtime), my_uid()).unwrap();
+        assert_eq!(names_in(&runtime.join(DIR)), [SOCKET]);
+        assert_eq!(mode(bound.path()), 0o600);
+        crate::os::port::connect(bound.path()).unwrap();
+        bound.remove();
+        let _ = fs::remove_dir_all(runtime);
+    }
+
+    #[test]
+    fn a_name_a_gone_meloet_bound_on_the_way_is_taken_away() {
+        let runtime = scratch("on-the-way");
+        let dir = runtime.join(DIR);
+        fs::create_dir(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        // No process has an id this large (Linux's largest is 4194304). A child that ended
+        // would do as well, but its fork would hold the other tests' sockets open a moment.
+        let gone = u32::MAX;
+        assert!(meloet_os::process::is_gone(gone));
+        let left = format!("{SOCKET}.{gone}");
+        drop(std::os::unix::net::UnixListener::bind(dir.join(&left)).unwrap());
+        // A process that runs (the first one), and a name of no process: they stay.
+        for name in [format!("{SOCKET}.1"), format!("{SOCKET}.x")] {
+            fs::write(dir.join(name), b"").unwrap();
+        }
+        let (_listener, bound) = open(Some(&runtime), my_uid()).unwrap();
+        let socket_1 = format!("{SOCKET}.1");
+        let socket_x = format!("{SOCKET}.x");
+        assert_eq!(
+            names_in(&dir),
+            [SOCKET, socket_1.as_str(), socket_x.as_str()]
+        );
+        bound.remove();
+        let _ = fs::remove_dir_all(runtime);
+    }
+
+    /// Two meloets that both found no socket: the one that gives its socket the name second
+    /// leaves the first one's in place.
+    #[test]
+    fn a_name_taken_in_the_meantime_stays_with_its_socket() {
+        let runtime = scratch("meantime");
+        let (_first, bound) = open(Some(&runtime), my_uid()).unwrap();
+        let on_the_way = runtime.join(DIR).join(name_on_the_way(1));
+        let _second = crate::os::port::bind(&on_the_way).unwrap();
+        assert!(matches!(
+            take_name(&on_the_way, bound.path()),
+            Err(OpenError::InUse)
+        ));
+        let first_id = fs::symlink_metadata(bound.path()).unwrap().ino();
+        let second_id = fs::symlink_metadata(&on_the_way).unwrap().ino();
+        assert_ne!(first_id, second_id);
+        bound.remove();
+        assert!(
+            !bound.path().exists(),
+            "the first one's file was still its own"
+        );
         let _ = fs::remove_dir_all(runtime);
     }
 

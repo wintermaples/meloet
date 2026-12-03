@@ -4536,15 +4536,12 @@ pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
 /// The MIDI file at `path`, and whether it was refused for holding more notes than a read
 /// takes.
 pub(crate) fn read_midi(path: &Path) -> (Option<Box<meloet_smf::smf::Smf>>, bool) {
-    use meloet_smf::{import::MAX_READ_NOTES, smf::SmfError};
+    use meloet_smf::import::ReadError;
     match meloet_smf::import::read_path(path) {
         Ok(file) => (Some(Box::new(file)), false),
         Err(why) => {
             eprintln!("meloet: {why}");
-            let refused = SmfError::TooManyNotes {
-                max: MAX_READ_NOTES,
-            };
-            (None, why.ends_with(&format!(": {refused}")))
+            (None, matches!(why, ReadError::TooManyNotes { .. }))
         }
     }
 }

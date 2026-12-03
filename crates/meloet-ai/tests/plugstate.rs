@@ -524,4 +524,13 @@ fn the_state_tools_say_what_they_are() {
     // No plugins in this core: the place is checked first.
     let text = refused(&mut c, "get_plugin_state", json!({ "track": 1 }));
     assert!(text.contains("no plugin"), "{text}");
+    // Base64 text longer than a message of the link carries with room to spare is asked
+    // for as a file, before anything else.
+    let long = "A".repeat((15 << 20) + 4);
+    let text = refused(
+        &mut c,
+        "set_plugin_state",
+        json!({ "track": 1, "base64": long }),
+    );
+    assert!(text.contains("give a larger state as `file`"), "{text}");
 }

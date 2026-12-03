@@ -8,7 +8,7 @@ import { busy, target } from "../../commands/keyOps";
 import { defineOps, once } from "../../commands/registry";
 import type { Ctx, Op } from "../../commands/types";
 import type { TextKey } from "../../text";
-import type { MenuRow } from "../../parts/menu/contextMenu.svelte";
+import { listEntries, type MenuRow } from "../../parts/menu/contextMenu.svelte";
 import { keyNames } from "../../parts/menu/list";
 import { openFavoriteBox } from "../plugins";
 import { openShelf } from "../shelf";
@@ -44,6 +44,16 @@ function trackOp(id: TextKey, { noTrack = false, mark = false } = {}): Op {
 defineOps("tracks", () => [
   trackOp("menu.openInPianoRoll", { noTrack: true }),
   trackOp("menu.armAlso", { mark: true }),
+  // Its keyboards are the PC's: only 「すべての鍵盤」 is listed.
+  {
+    id: "menu.keysFrom",
+    label: "menu.keysFrom",
+    where: "palette.whereTrack",
+    listed: (c) => rowOf(c, "menu.keysFrom") !== undefined,
+    usable: (c) => rowOf(c, "menu.keysFrom")?.usable ?? false,
+    items: (c) => listEntries(rowOf(c, "menu.keysFrom")?.sub ?? []),
+    changing: true,
+  },
   trackOp("menu.bounceTrack", { noTrack: true }),
   trackOp("menu.duplicateTrack", { noTrack: true }),
   trackOp("menu.groupTracks", { noTrack: true }),

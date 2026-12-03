@@ -58,7 +58,7 @@ export function keysFromRows(track: TrackView, list: readonly KeyboardView[], bu
   const choose = (keyboard: string | null) => () => {
     if (keyboard !== from) send({ type: "setKeysFrom", track: track.id, keyboard });
   };
-  const rows: MenuEntry[] = [{ kind: "row", label: "keysIn.all", usable: !busy, checked: from === null, run: choose(null) }];
+  const rows: MenuEntry[] = [{ kind: "row", label: "keysIn.all", place: "all", usable: !busy, checked: from === null, run: choose(null) }];
   for (const k of plugged) {
     rows.push({ kind: "row", label: "keysIn.keyboard", text: keyboardLabel(k, plugged), usable: !busy, checked: from === k.id, run: choose(k.id) });
   }

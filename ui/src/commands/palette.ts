@@ -74,11 +74,12 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
     out.push(op);
   };
 
-  // A row of a list, and the rows of its child list (「表示の大きさ ▸ 125 %」).
-  const fromList = (entries: readonly ListEntry[], where: string, parent: { id: string; label: string; names: string[] } | null) => {
+  // A row of a list, and the rows of its child list (「表示の大きさ ▸ 125 %」). Of a list made from data (`changing`), only
+  // the rows that are there whatever the data.
+  const fromList = (entries: readonly ListEntry[], where: string, parent: { id: string; label: string; names: string[] } | null, changing = false) => {
     entries.forEach((e, i) => {
-      if (e.kind !== "row") return;
-      const id = parent ? `${parent.id}/${i}` : e.id;
+      if (e.kind !== "row" || (changing && e.place === undefined)) return;
+      const id = parent ? `${parent.id}/${e.place ?? i}` : e.id;
       if (!id) return;
       const label = parent ? `${parent.label} ▸ ${e.label}` : e.label;
       const own = [...new Set([...(e.id ? namesOf(e.id) : []), fold(e.label)])];
@@ -98,7 +99,7 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
     const names = opNames(o, label);
     const where = t(o.where);
     if (o.items) {
-      if (!o.changing) fromList(o.items(c), where, { id: o.id, label, names });
+      fromList(o.items(c), where, { id: o.id, label, names }, o.changing);
       return;
     }
     if (!ownRow(o)) return;

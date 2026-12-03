@@ -46,9 +46,15 @@ export interface Op {
   hint?(c: Ctx): TextKey | undefined;
   /** Does it to what is chosen now. */
   run?(c: Ctx): void;
-  /** Its ▸ list. The palette names a row of it by this id, "/" and its place (headings and separators counted). */
+  /**
+   * Its ▸ list. The palette names a row of it by this id, "/" and its place: its index (headings and separators counted), or
+   * its word (ListRow.place).
+   */
   items?(c: Ctx): ListEntry[];
-  /** The rows of its ▸ list are made from the song or the PC, so their places change: the palette leaves them out. */
+  /**
+   * The rows of its ▸ list are made from the song or the PC, so their places change: the palette lists only the rows that are
+   * there whatever the data, by their own word (ListRow.place).
+   */
   readonly changing?: boolean;
 }
 

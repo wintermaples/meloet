@@ -61,6 +61,7 @@ export function mixSnapshotEntries(state: AppState, send: (c: Command) => void, 
   const save: MenuEntry = {
     kind: "row",
     label: "mixer.mixSnapshotSave",
+    place: "keep",
     usable: !busy && !full,
     hint: full ? t("mixer.mixSnapshotsFull", { max: MIX_SNAPSHOTS_MAX }) : undefined,
     run: () => openMixSnapshotBox({ kind: "save" }, at),

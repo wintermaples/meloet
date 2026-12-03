@@ -4,9 +4,10 @@
 // The ids must not drift: the keys a person sets in 「キーの一覧」 are kept by Rust in settings.json as
 // "shortcuts": {"<id>": "<key>"} (crates/meloet-core/src/shortcuts.rs); the palette's recent list holds them while the page lives. An
 // id is the text key of the row's name, and a row of a ▸ list adds "/<place>" (headings and separators counted:
-// fromList in commands/palette.ts). Renaming a text key or moving a row changes an id, and the key the
-// person set then stays in settings.json but does nothing. A change here must be on purpose: write the file again with
-// UPDATE_PINS=1 npm test -- ops.pin, and say in the pull request which ids changed and why.
+// fromList in commands/palette.ts; a row that is there whatever the data adds its word, ListRow.place). Renaming a text
+// key or moving a row changes an id, and the key the person set then stays in settings.json but does nothing. A change
+// here must be on purpose: write the file again with UPDATE_PINS=1 npm test -- ops.pin, and say in the pull request which
+// ids changed and why.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
 import { fakeScene } from "../../scenes";
@@ -92,7 +93,7 @@ function menuText(state: AppState, deps: KeyDeps): string[] {
       if (e.kind === "separator") return void out.push(`${pad}---`);
       if (e.kind === "heading") return void out.push(`${pad}# ${e.label}`);
       if (e.kind === "reading") return void out.push(`${pad}= ${e.label}\t${e.value}`);
-      const id = parent ? `${parent}/${i}` : (e.id ?? "(no id)");
+      const id = parent ? `${parent}/${e.place ?? i}` : (e.id ?? "(no id)");
       const key = keys(lists.map((l) => (l[i] as typeof e).key));
       out.push([`${pad}${id}`, e.label, `key=${key}`, `action=${e.action ? JSON.stringify(e.action) : "-"}`, flags(e.usable, e.checked)].join("\t"));
       if (e.sub) walk(lists.map((l) => (l[i] as typeof e).sub!), id, depth + 1);

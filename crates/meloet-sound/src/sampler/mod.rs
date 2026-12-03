@@ -13,8 +13,8 @@ mod shape;
 
 pub use bank::SampleBank;
 pub(crate) use bank::ZoneSpec;
+pub(crate) use load::{Budget, Shape, TOO_LONG, decode_file};
 pub use load::{LoadError, Pack, load_instrument, read_pack};
-pub(crate) use load::{TOO_LONG, decode_file};
 pub use own::OwnAudio;
 pub use player::Sampler;
 pub(crate) use sfz::SfzPart;

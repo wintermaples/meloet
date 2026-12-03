@@ -135,6 +135,19 @@ impl Model {
         }
     }
 
+    /// What the keyboard holds that is not a step yet (the level of its fader, the values of
+    /// its knobs) becomes steps now. At the door of whatever reads the history, the song as
+    /// it is written or rendered, or whether it has unsaved changes: what is heard is the
+    /// song there. Not while a batch of the AI link is open: the steps wait for it, as on a
+    /// tick.
+    pub(super) fn commit_keyboard(&mut self, effects: &mut Vec<Effect>) {
+        if self.batch_open() {
+            return;
+        }
+        self.commit_fader(effects);
+        self.commit_knobs(effects);
+    }
+
     fn commit_fader(&mut self, effects: &mut Vec<Effect>) {
         if let Some(p) = self.fader.pending.take() {
             let strip = StripRef::Track { id: p.track };

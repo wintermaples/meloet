@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 
 use meloet_model::TrackColor;
 use meloet_protocol::{
-    AutoTarget, AutomationCommand, Command, HeardPieceView, LaneHome, SectionJumpView, SongCommand,
-    StatusMessage, StepName, StepWhat, TimelineCommand, TransportCommand, TransportState,
+    AiCommand, AutoTarget, AutomationCommand, Command, HeardPieceView, LaneHome, SectionJumpView,
+    SongCommand, StatusMessage, StepName, StepWhat, TimelineCommand, TransportCommand,
+    TransportState,
 };
 
 use crate::feed::EngineOp;
@@ -689,6 +690,62 @@ fn the_position_moved_and_a_recording_asked_for_end_what_is_heard_first() {
             "{what}: {loops:?}"
         );
     }
+}
+
+#[test]
+fn another_order_heard_while_a_proposal_is_heard_ends_the_proposal_and_is_heard_whole() {
+    let hear_order = |m: &mut Model, [a, _, c]: [u32; 3]| {
+        let order = vec![c, a, c];
+        cmd(
+            m,
+            Command::Timeline(TimelineCommand::HearSections { order, from: 0 }),
+        )
+    };
+    // What the engine has of the other order when it is heard from the song.
+    let want = {
+        let (mut twin, ids) = song();
+        let mut told = Told::of(&mut twin);
+        told.take(&hear_order(&mut twin, ids));
+        told
+    };
+
+    let (mut m, ids) = song();
+    let home = Told::of(&mut m);
+    let mut told = home.clone();
+    // A proposal with one more note on the track, heard.
+    let song = m.play().song().doc.clone();
+    let note = meloet_model::Note {
+        start: Q,
+        length: Q,
+        key: 100,
+        velocity: 100,
+        from: None,
+        made: meloet_model::Made::Person,
+    };
+    let at = meloet_model::notes::WriteAt::Track(song.tracks[0].id);
+    let to = meloet_model::notes::write_notes(&song, at, &[note]).unwrap();
+    let proposal = m.play_mut().propose(to.edit.doc).expect("a proposal");
+    let parts = m.view().workspace.proposals.unwrap().list[0].parts.len() as u32;
+    let parts = (0..parts).collect();
+    let o = cmd(
+        &mut m,
+        Command::Ai(AiCommand::HearProposal { proposal, parts }),
+    );
+    told.take(&o);
+    assert_ne!(told, home, "the proposal is heard");
+    assert!(m.view().workspace.proposals.unwrap().heard.is_some());
+
+    told.take(&hear_order(&mut m, ids));
+    assert_eq!(told, want, "every track plays the other order of the song");
+    assert_eq!(m.view().workspace.proposals.unwrap().heard, None);
+    assert!(matches!(m.play().listening(), Some(Listening::Sections(_))));
+    assert_eq!(m.view().transport.state, TransportState::Playing);
+
+    hear(&mut m, 300, BAR as f64, TransportState::Playing, 0);
+    told.take(&cmd(&mut m, Command::Transport(TransportCommand::PlayStop)));
+    assert_eq!(told, home, "the engine has the song again");
+    assert!(m.play().listening().is_none());
+    assert_eq!(m.play().song().doc, song);
 }
 
 fn status_of(m: &Model) -> Option<StatusMessage> {

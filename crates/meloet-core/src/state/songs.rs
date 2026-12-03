@@ -570,6 +570,7 @@ impl Model {
     /// Asks first when there is something unsaved to lose.
     fn let_go(&mut self, then: Then, effects: &mut Vec<Effect>) {
         self.files.save_as = None;
+        self.commit_keyboard(effects);
         if self.play.has_unsaved_changes() {
             self.put_up(SongDialogKind::Unsaved, then, None);
         } else {
@@ -578,6 +579,7 @@ impl Model {
     }
 
     fn save(&mut self, then: Then, folder: Option<PathBuf>, effects: &mut Vec<Effect>) {
+        self.commit_keyboard(effects);
         let to = match (folder, &self.files.path) {
             (Some(folder), _) => SaveTo::NewFolder(Some(folder)),
             (None, Some(path)) => SaveTo::File(path.clone()),

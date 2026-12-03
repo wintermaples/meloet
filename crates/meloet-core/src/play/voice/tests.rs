@@ -685,3 +685,31 @@ fn a_vocal_clip_chosen_while_the_piano_roll_is_open_is_shown_there() {
     assert!(!roll_open(&m));
     assert_eq!(roll_clip(&m), Some(35));
 }
+
+#[test]
+fn the_ai_link_is_told_which_blob_of_a_pitch_fix_the_voice_does_not_have() {
+    use crate::ai::{AiAnswer, AiAsk, AiRefusal};
+
+    let mut m = shown();
+    let take = take(&m);
+    let mut ask = |blobs: &[u64], cents: i32| {
+        m.handle(Input::Ai(AiAsk::Screen(Command::Audio(
+            AudioCommand::FixPitch {
+                clip: CLIP,
+                take,
+                blobs: blobs.to_vec(),
+                change: PitchFix::Move { cents },
+            },
+        ))));
+        m.take_ai_answer().expect("an answer")
+    };
+    assert_eq!(
+        ask(&[12_345], 100),
+        AiAnswer::Refused(AiRefusal::Cannot(
+            "clip 31 has no blob from 12345; call get_voice".into()
+        ))
+    );
+    // Its blobs, moved by nothing: the song is so already.
+    assert_eq!(ask(&[FIRST], 0), AiAnswer::Refused(AiRefusal::Unchanged));
+    assert_eq!(steps(&m), 0);
+}

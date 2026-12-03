@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::mixer::{BusArg, slot_of, strip_of};
-use super::{Tools, closing, done, done_value, failed, path_ok, refusal_text};
+use super::{Tools, closing, done, done_value, failed, frozen_text, path_ok, refusal_text};
 use crate::trackref::TrackRef;
 use readable::readable;
 
@@ -273,6 +273,10 @@ impl Tools {
             AiPutEnd::Refused(why) => format!(
                 "the plugin refused the state ({why}); it has the song's state again, and no \
                  step was made"
+            ),
+            AiPutEnd::Frozen(frozen) => format!(
+                "{}; the plugin has the song's state again",
+                frozen_text(&frozen)
             ),
             AiPutEnd::Stopped => "the plugin's process stopped while it took the state (the \
                  state may be broken); it is loaded again with the state it had before the put \

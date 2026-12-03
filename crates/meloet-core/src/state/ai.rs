@@ -133,6 +133,9 @@ impl Model {
     }
 
     pub(super) fn ai_ask(&mut self, ask: AiAsk, effects: &mut Vec<Effect>) {
+        // The notice of a frozen track is taken at the end of every input: one noted now
+        // is of this ask.
+        debug_assert!(self.play.frozen_refusal().is_none());
         // Every step an ask makes is the AI link's.
         self.play.set_author(meloet_model::Author::Ai);
         let answer = self.ai_answer(ask, effects);
@@ -430,6 +433,9 @@ impl Model {
                     self.notice = said_before;
                 }
                 if self.play.undo_count() == before {
+                    if let Some(frozen) = self.play.ai_frozen_refusal() {
+                        return Err(frozen);
+                    }
                     if was == (self.play.changes(), self.play.session_switches()) {
                         return Err(self.play.ai_why_not(&command, said));
                     }
@@ -590,7 +596,7 @@ impl Model {
         };
         let undo_count = self.play.undo_count();
         if undo_count == before && !no_step {
-            return Err(AiRefusal::Unchanged);
+            return Err((self.play.ai_frozen_refusal()).unwrap_or(AiRefusal::Unchanged));
         }
         let doc = &self.play.song().doc;
         let track = (wrote.track)

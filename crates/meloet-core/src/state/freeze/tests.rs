@@ -698,6 +698,31 @@ fn the_plugins_of_a_frozen_track_are_let_go_of_once_it_sounds_baked_and_come_bac
     assert!(silent, "{effects:?}");
     assert!(m.plugin_tickets().is_empty());
     assert_eq!(state_of(&m, 1), FreezeState::Frozen);
+    // The AI link is told why the plugin is not there, and that nothing of it is set.
+    {
+        use crate::ai::{AiAnswer, AiAsk, AiFrozen, AiRefusal};
+        let frozen = AiFrozen {
+            track: 2,
+            name: tracks(&m)[1].name.clone(),
+        };
+        let mut ask = |ask: AiAsk| {
+            let effects = m.handle(Input::Ai(ask));
+            assert!(
+                effects
+                    .iter()
+                    .all(|e| !matches!(e, Effect::AskPlugin { .. }))
+            );
+            m.take_ai_answer()
+        };
+        let not_loaded = Some(AiAnswer::Refused(AiRefusal::PluginFrozen(frozen.clone())));
+        assert_eq!(ask(AiAsk::PluginParams { place }), not_loaded);
+        assert_eq!(ask(AiAsk::PluginState { place }), not_loaded);
+        let refused = Some(AiAnswer::Refused(AiRefusal::Frozen(frozen)));
+        let values = vec![(0, 0.9)];
+        assert_eq!(ask(AiAsk::SetPluginParams { place, values }), refused);
+        let state = std::sync::Arc::from(&b"another"[..]);
+        assert_eq!(ask(AiAsk::SetPluginState { place, state }), refused);
+    }
     assert!(
         loads(&tick(&mut m, now + 10 * SECOND)).is_empty(),
         "stays so"
@@ -749,9 +774,18 @@ fn a_song_opened_with_a_frozen_track_does_not_load_its_plugins() {
     assert!(loads(&tick(&mut other, 900 * SECOND)).is_empty());
 }
 
+/// What the AI link is told when track 1 「ピアノ」 refuses a step.
+fn piano_frozen() -> Option<crate::ai::AiAnswer> {
+    use crate::ai::{AiAnswer, AiFrozen, AiRefusal};
+    Some(AiAnswer::Refused(AiRefusal::Frozen(AiFrozen {
+        track: 1,
+        name: "ピアノ".to_owned(),
+    })))
+}
+
 #[test]
-fn a_rule_that_would_change_the_sound_of_a_frozen_track_makes_no_step() {
-    use crate::ai::{AiAnswer, AiAsk, AiInstrument, AiRefusal};
+fn a_rule_that_would_change_the_sound_of_a_frozen_track_makes_no_step_and_says_so() {
+    use crate::ai::{AiAsk, AiInstrument};
 
     let (mut m, _) = frozen();
     let before = steps(&m);
@@ -767,23 +801,191 @@ fn a_rule_that_would_change_the_sound_of_a_frozen_track_makes_no_step() {
         1,
         vec![note],
     )));
-    // As for an ask core knows.
-    assert_eq!(
-        m.take_ai_answer(),
-        Some(AiAnswer::Refused(AiRefusal::Unchanged))
-    );
+    assert_eq!(m.take_ai_answer(), piano_frozen());
     m.handle(Input::Ai(AiAsk::SetInstrument {
         track: 1,
         instrument: AiInstrument::Builtin(meloet_model::BuiltinInstrument::SynthBass),
     }));
-    assert_eq!(
-        m.take_ai_answer(),
-        Some(AiAnswer::Refused(AiRefusal::Unchanged))
-    );
+    assert_eq!(m.take_ai_answer(), piano_frozen());
     assert_eq!(steps(&m), before);
     let track = TrackRef {
         number: 1,
         name: "ピアノ".to_owned(),
     };
     assert_eq!(status(&m), Some(StatusMessage::FrozenTrack { track }));
+}
+
+#[test]
+fn a_screen_intent_of_the_ai_link_that_a_frozen_track_refuses_says_the_track_is_frozen() {
+    use crate::ai::AiAsk;
+    use meloet_protocol::{ChordName, ChordQuality, NoteAt, NotesCommand};
+
+    let mut m = model();
+    let take = m.view().piano_roll.take;
+    let notes = [60u8, 64, 67]
+        .into_iter()
+        .flat_map(|key| {
+            [0, BAR].map(|start| NoteAt {
+                start,
+                length: BAR,
+                key,
+                velocity: 100,
+            })
+        })
+        .collect();
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::AddNotesAt { take, notes }),
+    );
+    let chord = ChordName {
+        root: 0,
+        quality: ChordQuality::Major,
+    };
+    for tick in [0, BAR] {
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::AddChord { tick, chord }),
+        );
+    }
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetFollowChords { track: 1, on: true }),
+    );
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    let job = asked(&effects).expect("a baked sound is asked for").job.id;
+    made(&mut m, job, audio("ピアノ（フリーズ） 4.wav", 9));
+    let before = (steps(&m), m.play().song().doc.clone());
+
+    let chords = m.view().timeline.chords.chords;
+    let second = chords.iter().find(|c| c.tick == BAR).unwrap().id;
+    let chord = ChordName {
+        root: 5,
+        quality: ChordQuality::Major,
+    };
+    m.handle(Input::Ai(AiAsk::Screen(Command::Timeline(
+        TimelineCommand::SetChord { id: second, chord },
+    ))));
+    assert_eq!(m.take_ai_answer(), piano_frozen());
+    let clip = tracks(&m)[0].clips[0].id;
+    m.handle(Input::Ai(AiAsk::Screen(Command::Arrange(
+        ArrangeCommand::SplitClipAt { clip, tick: BAR },
+    ))));
+    assert_eq!(m.take_ai_answer(), piano_frozen());
+    assert_eq!((steps(&m), m.play().song().doc.clone()), before);
+    assert!(matches!(
+        status(&m),
+        Some(StatusMessage::FrozenTrack { .. })
+    ));
+}
+
+#[test]
+fn the_parameters_of_a_frozen_track_s_effect_are_not_set_for_the_ai_link() {
+    use crate::ai::{AiAnswer, AiAsk, AiEffect};
+    use meloet_model::effects::EffectKind;
+    use meloet_model::{StripId, TrackId};
+
+    let mut m = model();
+    let strip = StripId::Track(TrackId(1));
+    m.handle(Input::Ai(AiAsk::PutEffect {
+        strip,
+        slot: 0,
+        effect: AiEffect::Builtin(EffectKind::Compressor),
+        replace: false,
+    }));
+    assert!(matches!(m.take_ai_answer(), Some(AiAnswer::Done(_))));
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    let job = asked(&effects).expect("a baked sound is asked for").job.id;
+    made(&mut m, job, audio("ピアノ（フリーズ） 4.wav", 9));
+    let before = (steps(&m), m.play().song().doc.clone());
+
+    let spec = EffectKind::Compressor.params()[0];
+    let other = if spec.default == spec.min {
+        spec.max
+    } else {
+        spec.min
+    };
+    m.handle(Input::Ai(AiAsk::SetEffectParams {
+        strip,
+        slot: 0,
+        values: vec![(0, other)],
+    }));
+    assert_eq!(m.take_ai_answer(), piano_frozen());
+    assert_eq!((steps(&m), m.play().song().doc.clone()), before);
+}
+
+#[test]
+fn a_chord_moved_under_a_frozen_follower_is_a_step_only_when_none_of_its_notes_would_move() {
+    use meloet_protocol::{ChordName, ChordQuality, NoteAt, NotesCommand};
+
+    let mut m = model();
+    let take = m.view().piano_roll.take;
+    let notes = [60u8, 64, 67]
+        .into_iter()
+        .flat_map(|key| {
+            [0, BAR].map(|start| NoteAt {
+                start,
+                length: BAR,
+                key,
+                velocity: 100,
+            })
+        })
+        .collect();
+    cmd(
+        &mut m,
+        Command::Notes(NotesCommand::AddNotesAt { take, notes }),
+    );
+    for (tick, root) in [(0, 0), (BAR, 5)] {
+        let chord = ChordName {
+            root,
+            quality: ChordQuality::Major,
+        };
+        cmd(
+            &mut m,
+            Command::Timeline(TimelineCommand::AddChord { tick, chord }),
+        );
+    }
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::SetFollowChords { track: 1, on: true }),
+    );
+    let effects = cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    let job = asked(&effects).expect("a baked sound is asked for").job.id;
+    made(&mut m, job, audio("ピアノ（フリーズ） 4.wav", 9));
+    let before = steps(&m);
+    let track = m.play().song().doc.tracks[0].clone();
+    let chords = m.view().timeline.chords.chords;
+    let second = chords.iter().find(|c| c.tick == BAR).unwrap().id;
+    let beat = BAR / 4;
+
+    // A beat later: the notes of bar 2 would be under the first chord, and move.
+    let later = TimelineCommand::MoveChord {
+        id: second,
+        tick: BAR + beat,
+    };
+    cmd(&mut m, Command::Timeline(later));
+    assert_eq!(steps(&m), before, "refused");
+    assert!(matches!(
+        status(&m),
+        Some(StatusMessage::FrozenTrack { .. })
+    ));
+    // A beat earlier: no note starts in that beat, so the track is as it was baked.
+    let earlier = TimelineCommand::MoveChord {
+        id: second,
+        tick: BAR - beat,
+    };
+    cmd(&mut m, Command::Timeline(earlier));
+    assert_eq!(steps(&m), before + 1);
+    assert_eq!(newest(&m), StepName::MoveChord);
+    let now = &m.play().song().doc.tracks[0];
+    assert!(meloet_model::freeze::same_sound_track(&track, now));
+    assert_eq!(track.clips, now.clips);
 }

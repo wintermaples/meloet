@@ -231,7 +231,7 @@ impl Play {
         (self.plugin_tickets().into_iter())
             .find(|(p, _)| *p == place)
             .map(|(_, ticket)| ticket)
-            .ok_or(AiRefusal::PluginNotLoaded)
+            .ok_or_else(|| self.ai_not_loaded(place))
     }
 
     /// The AI link reads the parameters of the plugin at `place`: the list the plugin gave,
@@ -270,6 +270,7 @@ impl Play {
         value: f64,
         effects: &mut Vec<Effect>,
     ) -> Result<u64, AiRefusal> {
+        self.ai_plugin_door(place)?;
         let ticket = self.ai_ticket(place)?;
         let key = self.ticket_lane(ticket, param);
         if key.is_some_and(|key| self.lane_at(key).is_some()) {
@@ -287,12 +288,13 @@ impl Play {
         values: &[(u32, f64)],
         effects: &mut Vec<Effect>,
     ) -> Result<u64, AiRefusal> {
+        self.ai_plugin_door(place)?;
         let plugin = self.ai_ticket(place)?;
         let Some(&(first, _)) = values.first() else {
             return Err(AiRefusal::Unchanged);
         };
         if values.iter().any(|(_, value)| !value.is_finite()) {
-            return Err(AiRefusal::Unchanged);
+            return Err(AiRefusal::Cannot("the value is not a number".into()));
         }
         for &(param, _) in values {
             let key = self.ticket_lane(plugin, param);
@@ -425,7 +427,7 @@ impl Play {
         for &(param, value) in values {
             kind.param(param).ok_or(AiRefusal::NoSuchParam(param))?;
             if !value.is_finite() {
-                return Err(AiRefusal::Unchanged);
+                return Err(AiRefusal::Cannot("the value is not a number".into()));
             }
             if let Some((key, _)) = self.param_lane(strip, slot, kind, param, value)
                 && self.lane_at(key).is_some()
@@ -438,7 +440,8 @@ impl Play {
         let Some(edit) = edit else {
             return Ok(false);
         };
-        Ok(self.apply(edit, effects))
+        self.ai_step(edit, effects)?;
+        Ok(true)
     }
 
     /// `values` set one after the other on the insert, on one copy of the song: the song after
@@ -954,15 +957,14 @@ impl Play {
                 }
                 if let Some(ai) = ai {
                     let now = self.undo_count();
-                    let end = match (placed, current) {
-                        (false, _) => AiSetEnd::Gone,
-                        (true, false) => AiSetEnd::Overtaken,
+                    let end = match (placed, current, self.frozen_refusal()) {
+                        (false, ..) => AiSetEnd::Gone,
+                        (true, false, _) => AiSetEnd::Overtaken,
                         _ if now > steps => {
                             AiSetEnd::Step(self.history_rows(now, now).pop().map(Box::new))
                         }
-                        // A frozen track refused the step: the plugin has the song's
-                        // state again.
-                        _ if self.frozen_refusal().is_some() => AiSetEnd::Overtaken,
+                        // The step was refused: the plugin has the song's state again.
+                        (.., Some(track)) => AiSetEnd::Frozen(self.ai_frozen(track)),
                         _ => AiSetEnd::Same,
                     };
                     self.ai_set_ended(ai, end);

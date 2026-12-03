@@ -351,26 +351,11 @@ describe("when there is not enough width (spec 1 (1), spec 2 (Song ▾, Metronom
     expect(tipView.value?.term).toBeNull();
   });
 
-  it("the slim master drops 「dB」 (−∞), hover shows 「マスター ・ −∞ dB」. The normal form is 「−∞ dB」 with a term tip (spec 3)", () => {
+  it("the master is 「−∞ dB」 with a term tip, also when the row is narrow", () => {
     vi.useFakeTimers();
     folded();
     show(Transport, ready());
     const db = () => q('[data-test="transport-master-db"]')!;
-    expect(q(".master")!.classList.contains("narrow")).toBe(true);
-    expect(db().textContent).toBe("−∞");
-    db().dispatchEvent(new PointerEvent("pointerenter"));
-    vi.advanceTimersByTime(600);
-    flushSync();
-    expect(tipView.value?.body).toBe("マスター ・ −∞ dB");
-    expect(tipView.value?.term).toBeNull();
-    db().dispatchEvent(new PointerEvent("pointerleave"));
-    unmount(mounted!);
-    mounted = null;
-
-    vi.restoreAllMocks();
-    widths(1920, () => 10);
-    show(Transport, ready());
-    expect(q(".master")!.classList.contains("narrow")).toBe(false);
     expect(db().textContent).toBe("−∞ dB");
     db().dispatchEvent(new PointerEvent("pointerenter"));
     vi.advanceTimersByTime(600);

@@ -14,7 +14,7 @@ const FOUR = { num: 4, den: 4 };
 const BAR = 4 * TPQ;
 const at = (bar: number, beat: number, tick: number) => (bar - 1) * BAR + (beat - 1) * TPQ + tick;
 
-/** The take shown in the fake scene pianoRoll (mock A-PianoRoll). */
+/** The take shown in the fake scene pianoRoll. */
 async function sceneTake(name = "pianoRoll") {
   const scene = fakeScene(name)!;
   const s = scene.state;
@@ -23,7 +23,7 @@ async function sceneTake(name = "pianoRoll") {
   return { s, clip, take };
 }
 
-describe("note list numbers (mock A-PianoRoll)", () => {
+describe("note list numbers (the scene pianoRoll)", () => {
   it("position is 「小節.拍.ティック」, length is 「拍.ティック」", () => {
     expect(notePositionText(at(3, 1, 0), FOUR)).toBe("3.1.0000");
     expect(notePositionText(at(1, 4, TPQ / 2), FOUR)).toBe("1.4.0960");
@@ -48,7 +48,7 @@ describe("note list numbers (mock A-PianoRoll)", () => {
   });
 });
 
-describe("summary of the selected notes (the right panel of mock A-PianoRoll)", () => {
+describe("summary of the selected notes (the right panel of the scene pianoRoll)", () => {
   it("D4 E4 F4: position is the earliest, 3.1.0000; lengths differ (null); velocity is 77 – 83", async () => {
     const { s, clip, take } = await sceneTake();
     const sum = selectedSummary(take, clip, s.pianoRoll.selectedNotes, FOUR)!;
@@ -82,7 +82,7 @@ describe("summary of the selected notes (the right panel of mock A-PianoRoll)", 
   });
 });
 
-describe("notes playing (mock F-PRPlay 「鳴っている音 C3 E3 G3 C4」)", () => {
+describe("notes playing (the scene pianoRollPlay 「鳴っている音 C3 E3 G3 C4」)", () => {
   it("at 4.1.0960, C3 E3 G3 C4 are playing (low to high)", async () => {
     const { clip, take } = await sceneTake("pianoRollPlay");
     expect(soundingKeys(take, clip, at(4, 1, TPQ / 2)).map(noteName)).toEqual(["C3", "E3", "G3", "C4"]);
@@ -154,11 +154,11 @@ describe("arrange horizontal zoom in and out", () => {
   });
 });
 
-describe("the overview's 「見えている範囲の枠」 (spec 3, mock A-PianoRoll, F-PRPlay)", () => {
+describe("the overview's 「見えている範囲の枠」 (spec 3, the scenes pianoRoll and pianoRollPlay)", () => {
   const view = { pxPerTick: 64 / BAR, scrollX: 0, width: 1000 };
   const o = { inset: 1, hair: 1, dpr: 1 };
 
-  it("A-PianoRoll: the frame for bars 1 to 5 (4 bars) is x 0 to 256, a 1px accent line leaving 1 above and below", () => {
+  it("the scene pianoRoll: the frame for bars 1 to 5 (4 bars) is x 0 to 256, a 1px accent line leaving 1 above and below", () => {
     const rects = G.rangeFrameRects(view, { start: 0, end: 4 * BAR }, 39, o);
     expect(rects).toEqual([
       { x: 0, y: 1, w: 256, h: 1, color: "color.accent.ink" },

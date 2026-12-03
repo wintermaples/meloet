@@ -206,7 +206,6 @@ export const part = {
   "part.dialognext.height": p(32, "s2", "Row to the second page of a dialog", "Height 32"),
   "part.unusable.height": p(24, "s2", "Output row that cannot be chosen", "Height 24"),
   "part.meter.name.long": p(148, "s1", "size.meter.name", "148 for a long name"),
-  "part.meter.name.slim-narrow": p(128, "s1", "size.meter.name.slim", "128 in a narrow window"),
   "part.meter.name.split-narrow": p(88, "s3", null, "the keyboard name (cut with 「…」 at 88)"),
   "part.track.vocal": p(160, "s1", "size.track", "160 when editing a vocal"),
   "part.audioclip.handle": p(6, "s2", "Audio clip", "6×6"),
@@ -238,7 +237,10 @@ export const part = {
 } as const satisfies Record<string, PartToken>;
 export type PartName = keyof typeof part;
 
-/** Sizes that only the mocks have (px at 100 %). board is the mock the value was read from (docs/design/mock/<board>.dc.html). */
+/**
+ * Sizes that only the mocks have (px at 100 %). board is the mock the value was read from (docs/design/mock/<board>.dc.html), or
+ * "user" for a value the owner keeps with no board that draws it.
+ */
 export interface MockToken {
   value: number;
   board: string;
@@ -270,9 +272,6 @@ export const mock = {
   "mock.transport.name": m(132, "F-Empty"),
   "mock.transport.readout": m(40, "F-Empty"),
   "mock.transport.master": m(132, "F-Empty"),
-  // The height of the position box and the width of the master when the position label is hidden.
-  "mock.transport.readout-narrow": m(32, "F-PR150"),
-  "mock.transport.master-narrow": m(100, "F-PR150"),
   "mock.arrange.bar": m(64, "F-Empty"),
   "mock.arrange.add-track": m(32, "F-Empty"),
   "mock.arrange.add-keys": m(120, "F7-VocalTrack"),
@@ -285,47 +284,47 @@ export const mock = {
   "mock.wave.pitch": m(3, "F7-AudioEdit"),
   "mock.wave.bar": m(1, "F7-AudioEdit"),
   "mock.wave.min": m(2, "F7-AudioEdit"),
-  "mock.overview.label": m(104, "A-PianoRoll"),
+  "mock.overview.label": m(104, "LA-Mix720"),
   // The space above and below the frame of the visible range (`top:1px; height:37px`; the band is 39 high).
-  "mock.range-frame.inset": m(1, "A-PianoRoll"),
+  "mock.range-frame.inset": m(1, "user"),
   // The width of the scale column in the scale list.
   "mock.zoom.rate": m(56, "F-Zoom"),
   // The note list panel (`grid-template-columns:76px 40px 52px 1fr`, panel sides `padding:0 6px`).
-  "mock.notelist.position": m(76, "A-PianoRoll"),
-  "mock.notelist.key": m(40, "A-PianoRoll"),
-  "mock.notelist.length": m(52, "A-PianoRoll"),
-  "mock.notelist.cell-pad": m(6, "A-PianoRoll"),
+  "mock.notelist.position": m(76, "user"),
+  "mock.notelist.key": m(40, "user"),
+  "mock.notelist.length": m(52, "user"),
+  "mock.notelist.cell-pad": m(6, "user"),
   // The left indent of the selected note rows (`.rw{padding:0 12px 0 28px}`), the label and value widths of the knob bars, the fill thickness (knobs are part.param.knob-*).
-  "mock.inspector.indent": m(28, "A-PianoRoll"),
-  "mock.inspector.slider-label": m(60, "A-PianoRoll"),
-  "mock.inspector.slider-value": m(40, "A-PianoRoll"),
-  "mock.inspector.slider-fill": m(3, "A-PianoRoll"),
+  "mock.inspector.indent": m(28, "user"),
+  "mock.inspector.slider-label": m(60, "user"),
+  "mock.inspector.slider-value": m(40, "user"),
+  "mock.inspector.slider-fill": m(3, "user"),
   // The space above and below the button row (`padding:6px 12px 6px 28px`).
-  "mock.inspector.buttons-pad-y": m(6, "A-PianoRoll"),
+  "mock.inspector.buttons-pad-y": m(6, "user"),
   // The rows that change many at once (same length, change velocity together). The spec 2 numbers, written as the mock does (height 32, text width 60,
   // input box 72 wide, 20 high, 6 on each side).
-  "mock.inspector.bulk-row": m(32, "A-PianoRoll"),
-  "mock.inspector.bulk-label": m(60, "A-PianoRoll"),
-  "mock.inspector.bulk-field": m(72, "A-PianoRoll"),
-  "mock.inspector.bulk-field-h": m(20, "A-PianoRoll"),
-  "mock.inspector.bulk-field-pad": m(6, "A-PianoRoll"),
+  "mock.inspector.bulk-row": m(32, "user"),
+  "mock.inspector.bulk-label": m(60, "user"),
+  "mock.inspector.bulk-field": m(72, "user"),
+  "mock.inspector.bulk-field-h": m(20, "user"),
+  "mock.inspector.bulk-field-pad": m(6, "user"),
   // The piano roll band: the ruler height, the note name column of the key column.
-  "mock.pianoroll.ruler": m(20, "A-PianoRoll"),
-  "mock.pianoroll.key-label": m(48, "A-PianoRoll"),
+  "mock.pianoroll.ruler": m(20, "LA-Compose1080"),
+  "mock.pianoroll.key-label": m(48, "user"),
   // The bars of the velocity band (3 wide, a 7-wide line on top, 64 high at 127) and the middle line (36 from the top of the band).
-  "mock.pianoroll.vel-bar": m(3, "A-PianoRoll"),
-  "mock.pianoroll.vel-cap": m(7, "A-PianoRoll"),
-  "mock.pianoroll.vel-full": m(64, "A-PianoRoll"),
-  "mock.pianoroll.vel-mid": m(36, "A-PianoRoll"),
+  "mock.pianoroll.vel-bar": m(3, "user"),
+  "mock.pianoroll.vel-cap": m(7, "user"),
+  "mock.pianoroll.vel-full": m(64, "user"),
+  "mock.pianoroll.vel-mid": m(36, "user"),
   // The height of the gray.7 line at the old end while a length is being stretched.
   "mock.pianoroll.end-mark": m(16, "R3-PRMouse"),
   // In the CC band, the distance of the point centers at 127 and 0 (both ends for pitch bend) from the band top and bottom (6×6 points at `top:6px`; 9 and 31 in a 40-high band).
   "mock.pianoroll.cc-pad": m(9, "R3-Lanes"),
   // The vertical − + in the top corner of the key column (`.q` 20 wide, `height:18px`, `gap:2px` between).
-  "mock.pianoroll.row-zoom-h": m(18, "A-PianoRoll"),
-  "mock.pianoroll.row-zoom-gap": m(2, "A-PianoRoll"),
+  "mock.pianoroll.row-zoom-h": m(18, "LA-Compose1080"),
+  "mock.pianoroll.row-zoom-gap": m(2, "LA-Compose1080"),
   // The width of the hint box where there are no clips (`width:460px`).
-  "mock.pianoroll.empty-hint": m(460, "F-PREmpty"),
+  "mock.pianoroll.empty-hint": m(460, "user"),
   // The shelf: the height of the search row and the 「すべて ・ お気に入り」 row (`height:32px`), the area of the star you can press (`width:16px;height:16px`).
   "mock.shelf.bar": m(32, "F4-ShelfSample"),
   "mock.shelf.star-hit": m(16, "F4-ShelfSample"),

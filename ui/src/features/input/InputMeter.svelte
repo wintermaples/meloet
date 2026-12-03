@@ -1,7 +1,7 @@
 <!-- The input meter (the input meter row of the table in spec 3; mock F-Connect1, 2, 3, F-Empty, F-MeterLongName, Opt-Meter 1-B).
      The 「固定」 switch is right of the velocity reading. It is never removed at any width, and shows even with no keyboard.
      When there is a vocal track with ●, or a selected vocal track, it takes the split form (spec 2 "Input meter band (split left and right)", spec 3 31-C,
-     mock F7-VocalTrack, R11-Fit, R12-Meters): the keyboard meter on the left (pedals and such hidden), the mic meter on the right. When narrow, hide 「弾くと鳴る先」,
+     mocks F7-VocalTrack, R12-Meters): the keyboard meter on the left (pedals and such hidden), the mic meter on the right. When narrow, hide 「弾くと鳴る先」,
      then the 「モニター」 text, then the keyboard picture, and cut the keyboard name at 88 with 「…」 (spec 3 94-16, 37-A). 「固定」 and the held notes stay.
      The mic meter bar is inside the inputMeter slot (no new slot or context). The scale is −60 to −12 on the left half and −12 to 0 on the right half, background meter.ground.mic;
      the white vertical line is the 1-second peak (the same number as the dB text; spec 3 94-17, 38-B). The current dB text is an out-of-flow box under the same canvas (cover).
@@ -269,7 +269,7 @@
 
   /**
    * Splits the target value into the track part and the instrument part (the instrument name and the 「 ・ 」 around it).
-   * When slim, the instrument name is not shown (「弾くと鳴る先 1 ピアノ」 in mock A-PianoRoll and F-History).
+   * When slim, the instrument name is not shown (「弾くと鳴る先 1 ピアノ」 in mock F-History).
    */
   function targetPieces(trackName: string): { text: string; instrument: boolean }[] {
     const track = t("track.label", { number: TRACK, name: trackName });
@@ -1152,7 +1152,7 @@
   .rec {
     color: var(--color-rec);
   }
-  /* The split form (mock F7-VocalTrack, R11-Fit): half each, the right divided by a gray.6 line. The keyboard always has narrow keys (width 8). */
+  /* The split form (mock F7-VocalTrack): half each, the right divided by a gray.6 line. The keyboard always has narrow keys (width 8). */
   .meter.split {
     gap: 0;
     padding: 0;

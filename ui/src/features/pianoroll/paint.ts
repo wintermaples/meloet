@@ -508,8 +508,8 @@ export function paintRollKeys(
   const rowH = g.rowH * dpr;
   out.rect(box.x0, box.y0, box.x1, box.y1, rgb("color.gray.1"));
   if (g.drum) {
-    // The background of drum row names (mock R7-Drum: gray.5, a gray.1 line below). The names are HTML.
-    // Sounding rows and played rows get a mark-width mark on the left (spec 3 (85), mock R8-DrumPlay).
+    // The background of drum row names (the scene drumRoll: gray.5, a gray.1 line below). The names are HTML.
+    // Sounding rows and played rows get a mark-width mark on the left (spec 3 (85), the scene drumPlay).
     const rows = Math.min(g.drum.keys.length - g.drum.top, rowsShown(g) + 1);
     const markW = Math.max(HAIR, Math.round(mark.width * dpr));
     for (let r = 0; r < rows; r++) {

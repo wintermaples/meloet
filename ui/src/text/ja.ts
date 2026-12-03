@@ -643,7 +643,7 @@ export const texts = {
     count: "1",
   }),
   // The count in the heading while searching (「合う数 / 全部」).
-  "shelf.matchCount": e("{shown} / {total}", "mock:F5-ShelfSearch", {
+  "shelf.matchCount": e("{shown} / {total}", "user", {
     shown: "4",
     total: "506",
   }),
@@ -653,11 +653,11 @@ export const texts = {
   "shelf.formatsTip": e("{formats} があります。押すと、使う形式をえらべます。", "mock:F5-PluginAudition", {
     formats: "LV2 ・ VST3",
   }),
-  "shelf.favoriteKey": e("印 {favoriteKey}", "mock:F5-ShelfFx", { favoriteKey: "F" }),
+  "shelf.favoriteKey": e("印 {favoriteKey}", "mock:F-ShelfArrange", { favoriteKey: "F" }),
   "shelf.loadingTitle": e("読みこみ中", "mock:F5-PluginLoading"),
   "shelf.sampleLoading": e("読みこみ中…", "spec:3"),
   "shelf.windowHint": e("音色は窓でえらべます", "mock:F5-PluginAudition"),
-  "shelf.mixStart": e("ミックスは、はじめ 30 %。", "mock:F5-ShelfFx"),
+  "shelf.mixStart": e("ミックスは、はじめ 30 %。", "mock:R8-MixerFx"),
   // The name of an SF2 sound (status line; mock F5-SF2Shelf 「Clean Guitar ・ FluidR3_GM.sf2」).
   "sound.sf2Name": e("{name} ・ {file}", "mock:F5-SF2Shelf", {
     name: "Clean Guitar",
@@ -670,9 +670,9 @@ export const texts = {
   "track.standInPluginTip": e("{name} が見つからないので、サイン波で鳴らしています。", "spec:3", { name: "Surge XT" }),
   "track.standInUnreadableTip": e("{name} を読みこめなかったので、サイン波で鳴らしています。", "spec:3", { name: "Surge XT" }),
   "mixer.stoppedMark": e("止", "spec:3"),
-  "shelf.missingRow": e("見つかりません", "mock:A-Mixer"),
-  // The box of stopped plugins under the shelf (mock A-Mixer: the heading and the rest of the spec 6 text 「プラグインが止まった」).
-  "plugin.stoppedHead": e("{name} が止まりました ・ {track}", "mock:A-Mixer", { name: "Brick EQ", track: "3 ドラム" }),
+  "shelf.missingRow": e("見つかりません", "spec:3"),
+  // The box of stopped plugins under the shelf (the heading and the rest of the spec 6 text 「プラグインが止まった」).
+  "plugin.stoppedHead": e("{name} が止まりました ・ {track}", "user", { name: "Brick EQ", track: "3 ドラム" }),
   "plugin.stoppedBody": s6(
     "Plugin stopped",
     "曲のほかの部分は動いています。音はこの枠をとばして流しています。パラメータの値は残っています。",
@@ -680,7 +680,7 @@ export const texts = {
     "part",
   ),
   "status.cancelKey": e("やめるには {key}", "mock:F5-PluginLoading", { key: "Esc" }),
-  "status.shelfSearch": e("さがす「{query}」・ 合う物 {count} 個", "mock:F5-ShelfSearch", {
+  "status.shelfSearch": e("さがす「{query}」・ 合う物 {count} 個", "user", {
     query: "Dragonfly",
     count: "4",
   }),
@@ -850,12 +850,12 @@ export const texts = {
   }),
   "status.windowNotYet": e(
     "{name} の窓はまだひらけません。パラメータは右で動かせます",
-    "mock:F-ParamNoWindow",
+    "user",
     { name: "Mossy Verb" },
   ),
   "status.paramMoving": e(
     "{name} の {param} を動かしています",
-    "mock:F-ParamFew",
+    "user",
     { name: "Dragonfly Reverb", param: "Decay" },
   ),
   "status.paramSearching": e(
@@ -875,8 +875,8 @@ export const texts = {
     { strip: "3 ドラム", name: "Brick EQ" },
     "part",
   ),
-  "windows.heading": e("ひらいている窓 ・ 押すと前に出ます", "mock:F-WindowOpen"),
-  "windows.raiseAll": e("ぜんぶ前に出す", "mock:F-WindowOpen"),
+  "windows.heading": e("ひらいている窓 ・ 押すと前に出ます", "user"),
+  "windows.raiseAll": e("ぜんぶ前に出す", "spec:2"),
   "params.whereInstrument": e("{strip} ・ 音源", "mock:F-ParamMany", {
     strip: "1 ピアノ",
   }),
@@ -1104,7 +1104,7 @@ export const texts = {
   "transport.songNew": e("新しい曲", "mock:F-Connect1"),
   "transport.songNewUndo": e(
     "新しい曲 ・ 取り消し {undo} / {total}",
-    "mock:F-PREmpty",
+    "mock:F-Connect1",
     { undo: "0", total: "0" },
   ),
   "transport.songSaved": e(
@@ -1204,9 +1204,6 @@ export const texts = {
   "common.dbSilent": e("−∞ dB", "mock:Main"),
   "common.dbBare": e("{value}", "spec:3", { value: "−6.2" }),
   "common.dbSilentBare": e("−∞", "spec:3"),
-  "transport.masterTip": e("マスター ・ {value}", "spec:3", {
-    value: "−6.2 dB",
-  }),
 
   // Input meter
   "meter.input": e("入力", "mock:Main"),
@@ -1578,30 +1575,30 @@ export const texts = {
   "param.off": e("オフ", "mock:R6-Delay"),
 
   // Params panel (built-in effects)
-  "params.builtin": e("最初から入っている", "mock:F4-Mixer"),
+  "params.builtin": e("最初から入っている", "mock:LA-Mix1080"),
   // When a built-in sound or an SF2 sound is pressed on the left (spec 3 (92-1, 19-A)).
   "params.noSoundParams": e("この音色には、動かせるパラメータがありません。", "spec:3"),
   "params.noSoundParamsHint": e("音量とパンはミキサーで、音色を変えるには入れかえます。", "spec:3"),
   "msg.noSoundParams": s6("No parameters to move", "{name}には、動かせるパラメータがありません", { name: "グランドピアノ" }),
   "button.replaceSound": e("音源を入れかえる…", "spec:6"),
-  "params.where": e("{strip} ・ インサート {slot}", "mock:F4-Mixer", {
+  "params.where": e("{strip} ・ インサート {slot}", "mock:LA-Mix1080", {
     strip: "A リバーブ",
     slot: "1",
   }),
-  "params.search": e("さがす", "mock:F4-Mixer"),
-  "params.searchLabel": e("名前", "mock:F4-Mixer"),
-  "params.count": e("{shown} / {total}", "mock:F4-Mixer", {
+  "params.search": e("さがす", "mock:LA-Mix1080"),
+  "params.searchLabel": e("名前", "spec:3"),
+  "params.count": e("{shown} / {total}", "mock:LA-Mix1080", {
     shown: "7",
     total: "7",
   }),
-  "params.automation": e("オートメーションに書く", "mock:F4-Mixer"),
-  "params.tabCount": e("{name} {count}", "mock:F-WindowOpen", {
+  "params.automation": e("オートメーションに書く", "spec:3"),
+  "params.tabCount": e("{name} {count}", "user", {
     name: "Surge XT",
     count: "2855",
   }),
   "status.paramSelected": e(
     "{strip}の「{param}」をえらんでいます",
-    "mock:F4-Mixer",
+    "mock:LA-Mix720",
     { strip: "A リバーブ", param: "響きの長さ" },
   ),
 
@@ -1611,32 +1608,32 @@ export const texts = {
   // Mixer
   "mixer.flow": e(
     "音は上から下へ流れます: 音源 → インサート → センド → パン → フェーダー → マスター",
-    "mock:F4-Mixer",
+    "mock:LA-Mix1080",
   ),
-  "mixer.meterUnit": e("メーターの単位", "mock:F4-Mixer"),
-  "mixer.instrument": e("音源 ・ {name}", "mock:F4-Mixer", {
+  "mixer.meterUnit": e("メーターの単位", "mock:LA-Mix1080"),
+  "mixer.instrument": e("音源 ・ {name}", "mock:LA-Mix1080", {
     name: "グランドピアノ",
   }),
-  "mixer.inserts": e("インサート", "mock:F4-Mixer"),
-  "mixer.emptySlot": e("空き", "mock:F4-Mixer"),
-  "mixer.emptySlotAdd": e("＋", "mock:F4-Mixer"),
-  "mixer.sends": e("センド", "mock:F4-Mixer"),
-  "mixer.sendA": e("A", "mock:F4-Mixer"),
-  "mixer.sendB": e("B", "mock:F4-Mixer"),
-  "mixer.pan": e("パン", "mock:F4-Mixer"),
-  "mixer.panCenter": e("C", "mock:F4-Mixer"),
-  "mixer.panLeft": e("L {value}", "mock:F4-Mixer", { value: "20" }),
-  "mixer.panRight": e("R {value}", "mock:F4-Mixer", { value: "20" }),
+  "mixer.inserts": e("インサート", "mock:LA-Mix1080"),
+  "mixer.emptySlot": e("空き", "mock:LA-Mix1080"),
+  "mixer.emptySlotAdd": e("＋", "mock:LA-Mix1080"),
+  "mixer.sends": e("センド", "mock:LA-Mix1080"),
+  "mixer.sendA": e("A", "mock:LA-Mix1080"),
+  "mixer.sendB": e("B", "mock:LA-Mix1080"),
+  "mixer.pan": e("パン", "mock:LA-Mix1080"),
+  "mixer.panCenter": e("C", "mock:LA-Mix1080"),
+  "mixer.panLeft": e("L {value}", "spec:3", { value: "20" }),
+  "mixer.panRight": e("R {value}", "user", { value: "20" }),
   "mixer.removeEffect": e("外す", "user"),
   "mixer.returnName": e("{bus} {effect}", "user", {
     bus: "A",
     effect: "リバーブ",
   }),
-  "mixer.returnOf": e("センド {bus} の戻り", "mock:F4-Mixer", { bus: "A" }),
+  "mixer.returnOf": e("センド {bus} の戻り", "mock:LA-Mix1080", { bus: "A" }),
   // The slot of a folder's bus strip where a track has its instrument.
   "mixer.folderOf": e("{count} トラック", "builder", { count: "3" }),
-  "mixer.master": e("マスター", "mock:F4-Mixer"),
-  "mixer.output": e("出口 ・ {name}", "mock:F4-Mixer", { name: "ヘッドホン" }),
+  "mixer.master": e("マスター", "mock:LA-Mix1080"),
+  "mixer.output": e("出口 ・ {name}", "mock:F-WideArrange", { name: "ヘッドホン" }),
   // 「フェーダーの前から送る」「フェーダーの後から送る」 and 「出し先」 are the proposal card's (the owner chose it).
   "mixer.sendPre": e("フェーダーの前から送る", "user"),
   "mixer.sendPost": e("フェーダーの後から送る", "user"),
@@ -1649,7 +1646,7 @@ export const texts = {
   "mixer.removeReturn": e("このリターンを消す", "user"),
   "mixer.returnsFull": e("リターンは {max} 本までです", "user", { max: "8" }),
   "mixer.returnStays": e("A と B は消せません", "user"),
-  "mixer.db": e("dB", "mock:F4-Mixer"),
+  "mixer.db": e("dB", "mock:LA-Mix1080"),
   // 「声の音 ▾」 above the inserts of a vocal track's strip (the button is the name and the mark), its list, and
   // 「強さ」 under it while a preset is chosen (the value with param.value.percent).
   "voice.title": e("声の音", "spec:3"),
@@ -1724,7 +1721,7 @@ export const texts = {
     "トラックを増やすには左下の「＋ 鍵盤のトラック」か「＋ 歌のトラック」",
     "user",
   ),
-  "arrange.overview": e("アレンジ 全体", "mock:A-PianoRoll"),
+  "arrange.overview": e("アレンジ 全体", "mock:LA-Mix720"),
   "arrange.markerLoop": e("マーカー ・ ループ {range}", "mock:Main", {
     range: "5–9",
   }),
@@ -1830,10 +1827,10 @@ export const texts = {
     undo: "12",
     total: "14",
   }),
-  "band.shelf": e("棚", "mock:F-ParamFew"),
+  "band.shelf": e("棚", "mock:LA-Mix1080"),
   "band.shelfCount": e(
     "音源 {instruments} ・ エフェクト {effects}",
-    "mock:F-ParamFew",
+    "mock:F-ArrangeRec",
     { instruments: "9", effects: "12" },
   ),
   "band.params": e("パラメータ", "mock:F-ShelfArrange"),
@@ -1956,12 +1953,12 @@ export const texts = {
   "zoom.outMark": e("−", "mock:R3-Arrange"),
   "zoom.inMark": e("＋", "mock:R3-Arrange"),
   "grid.bar": e("1 小節", "mock:R3-Arrange"),
-  "grid.division": e("1/{division}", "mock:A-PianoRoll", { division: "16" }),
-  "grid.triplet": e("三連符", "mock:A-PianoRoll"),
-  "note.position": e("位置", "mock:A-PianoRoll"),
-  "note.key": e("音", "mock:A-PianoRoll"),
-  "note.length": e("長さ", "mock:A-PianoRoll"),
-  "noteList.velocity": e("Vel", "mock:A-PianoRoll"),
+  "grid.division": e("1/{division}", "mock:LA-Compose1080", { division: "16" }),
+  "grid.triplet": e("三連符", "mock:LA-Compose1080"),
+  "note.position": e("位置", "mock:LA-Compose720"),
+  "note.key": e("音", "mock:LA-Compose1080"),
+  "note.length": e("長さ", "mock:LA-Compose1080"),
+  "noteList.velocity": e("Vel", "spec:1"),
   "inspector.from": s6(
     "Reading of the selected notes",
     "{position} 〜",
@@ -1980,29 +1977,29 @@ export const texts = {
     { low: "77", high: "83" },
     "quoted",
   ),
-  "inspector.quantize": e("クオンタイズ", "mock:A-PianoRoll"),
-  "inspector.quantized": e("かけてある", "mock:A-PianoRoll"),
-  "inspector.strength": e("強さ", "mock:A-PianoRoll"),
-  "inspector.swing": e("スウィング", "mock:A-PianoRoll"),
-  "inspector.percent": e("{value} %", "mock:A-PianoRoll", { value: "75" }),
-  "inspector.align": e("そろえる所", "mock:A-PianoRoll"),
+  "inspector.quantize": e("クオンタイズ", "mock:LA-Compose720"),
+  "inspector.quantized": e("かけてある", "mock:LA-Compose720"),
+  "inspector.strength": e("強さ", "mock:LA-Compose720"),
+  "inspector.swing": e("スウィング", "mock:LA-Compose720"),
+  "inspector.percent": e("{value} %", "mock:LA-Compose720", { value: "75" }),
+  "inspector.align": e("そろえる所", "mock:LA-Compose720"),
   "inspector.alignStart": e("はじまり", "mock:R5-Lists"),
   "inspector.alignStartAndEnd": e("はじまりと終わり", "user"),
   "inspector.quantizeApply": e("かける", "spec:3"),
   "inspector.requantize": e("かけなおす", "spec:3"),
-  "inspector.unquantize": e("もとの位置へ戻す", "mock:A-PianoRoll"),
-  "inspector.scale": e("スケール", "mock:A-PianoRoll"),
-  "inspector.musicalScale": e("音階", "mock:A-PianoRoll"),
-  "inspector.lock": e("固定", "mock:A-PianoRoll"),
-  "inspector.on": e("オン", "mock:A-PianoRoll"),
+  "inspector.unquantize": e("もとの位置へ戻す", "spec:3"),
+  "inspector.scale": e("スケール", "mock:LA-Compose1080"),
+  "inspector.musicalScale": e("音階", "spec:3"),
+  "inspector.lock": e("固定", "mock:LA-Compose1080"),
+  "inspector.on": e("オン", "mock:LA-Compose1080"),
   "inspector.off": s6("Note outside the scale (reading)", "オフ", undefined, "quoted"),
-  "inspector.sameLength": e("長さをそろえる", "mock:A-PianoRoll"),
-  "inspector.velocityAll": e("ベロシティをまとめて変える", "mock:A-PianoRoll"),
-  "scale.name": e("{root} {mode}", "mock:A-PianoRoll", {
+  "inspector.sameLength": e("長さをそろえる", "spec:3"),
+  "inspector.velocityAll": e("ベロシティをまとめて変える", "spec:3"),
+  "scale.name": e("{root} {mode}", "mock:LA-Compose1080", {
     root: "C",
     mode: "メジャー",
   }),
-  "scale.major": e("メジャー", "mock:A-PianoRoll"),
+  "scale.major": e("メジャー", "mock:LA-Compose1080"),
   "scale.minor": e("マイナー", "user"),
   "scale.harmonicMinor": e("ハーモニックマイナー", "user"),
   "scale.melodicMinor": e("メロディックマイナー", "user"),
@@ -2028,7 +2025,7 @@ export const texts = {
   ),
   "status.notesQuantized": e(
     "クオンタイズ済み（もとの位置へ戻せます）",
-    "mock:A-PianoRoll",
+    "mock:F-WidePR",
   ),
   // While playing with the piano roll open. The take is arrange.takeSwitch. With no sounding notes, that part is not shown.
   "status.pianoRollClip": s6(
@@ -2057,7 +2054,7 @@ export const texts = {
     "part",
   ),
   // When the piano roll is open where there is no clip (the left side when stopped).
-  "status.noClip": e("{track} ・ クリップなし", "mock:F-PREmpty", {
+  "status.noClip": e("{track} ・ クリップなし", "user", {
     track: "1 ピアノ",
   }),
   // While 「1 音ずつ」 is on, in place of the usual left text.
@@ -2070,7 +2067,7 @@ export const texts = {
     { key: "D#", scale: "C メジャー" },
   ),
   // The piano roll band: toolbar, headings of the left and right panels, velocity and CC tags, the live reading.
-  "pr.recordingDot": e("●", "mock:F-PRRec"),
+  "pr.recordingDot": e("●", "mock:LA-Compose1080"),
   // The hint where there is no clip (top left of the note area). {key} is the key of the draw tool (key.toolDraw).
   "pr.emptyTitle": s6(
     "Piano roll where there is no clip",
@@ -2084,11 +2081,11 @@ export const texts = {
     { key: "2" },
     "quoted",
   ),
-  "pr.toolSelect": e("選ぶ", "mock:A-PianoRoll"),
-  "pr.toolDraw": e("書く", "mock:A-PianoRoll"),
-  "pr.toolErase": e("消す", "mock:A-PianoRoll"),
-  "pr.grid": e("グリッド", "mock:A-PianoRoll"),
-  "pr.scaleLock": e("スケール固定", "mock:A-PianoRoll"),
+  "pr.toolSelect": e("選ぶ", "mock:LA-Compose1080"),
+  "pr.toolDraw": e("書く", "mock:LA-Compose1080"),
+  "pr.toolErase": e("消す", "mock:LA-Compose1080"),
+  "pr.grid": e("グリッド", "mock:LA-Compose1080"),
+  "pr.scaleLock": e("スケール固定", "mock:LA-Compose1080"),
   // Step input, a toggle after the tools.
   "pr.stepInput": e("1 音ずつ", "spec:3"),
   "pr.stepInputBusy": e("止まっているあいだだけ使えます。", "builder"),
@@ -2198,8 +2195,8 @@ export const texts = {
   ),
   "takes.medianHeading": e("真ん中をとるテイク", "user"),
   "takes.medianMake": e("{count} 個のテイクから作る", "user", { count: "3" }),
-  "pr.noteList": e("ノートの一覧", "mock:A-PianoRoll"),
-  "pr.selectedNotes": e("選んだノート", "mock:A-PianoRoll"),
+  "pr.noteList": e("ノートの一覧", "mock:LA-Compose1080"),
+  "pr.selectedNotes": e("選んだノート", "mock:LA-Compose1080"),
   // The voice of a vocal clip in the piano roll. The two names are the spec's; the rest is the developers'.
   "voice.flatten": e("揺れを平らに", "user"),
   "voice.toScale": e("スケールに寄せる", "user"),
@@ -2232,23 +2229,23 @@ export const texts = {
   "voice.harmonyThirdBelow": e("3 度下", "user"),
   "voice.harmonyOctaveAbove": e("オクターブ上", "user"),
   "voice.harmonyOctaveBelow": e("オクターブ下", "user"),
-  "pr.ccList": e("CC の一覧", "mock:A-PianoRoll"),
-  "pr.velocity": e("ベロシティ", "mock:A-PianoRoll"),
-  "pr.velocitySelected": e("選択 {values}", "mock:A-PianoRoll", {
+  "pr.ccList": e("CC の一覧", "spec:3"),
+  "pr.velocity": e("ベロシティ", "mock:LA-Compose1080"),
+  "pr.velocitySelected": e("選択 {values}", "mock:F-WidePR", {
     values: "80 83 77",
   }),
-  "pr.velocityScale": e("目盛 0–127", "mock:A-PianoRoll"),
-  "pr.sustain": e("サステイン", "mock:A-PianoRoll"),
-  "pr.sustainDetail": e("CC 64 ・ 踏む {count}", "mock:A-PianoRoll", {
+  "pr.velocityScale": e("目盛 0–127", "mock:F-WidePR"),
+  "pr.sustain": e("サステイン", "mock:LA-Compose1080"),
+  "pr.sustainDetail": e("CC 64 ・ 踏む {count}", "mock:F-WidePR", {
     count: "5",
   }),
-  "pr.pitchBend": e("ピッチベンド", "mock:A-PianoRoll"),
-  "pr.points": e("点 {count}", "mock:A-PianoRoll", { count: "6" }),
-  "pr.modulation": e("モジュレーション", "mock:A-PianoRoll"),
-  "pr.modulationDetail": e("CC 1 ・ 点 {count}", "mock:A-PianoRoll", {
+  "pr.pitchBend": e("ピッチベンド", "mock:LA-Compose1080"),
+  "pr.points": e("点 {count}", "mock:F-WidePR", { count: "6" }),
+  "pr.modulation": e("モジュレーション", "mock:LA-Compose1080"),
+  "pr.modulationDetail": e("CC 1 ・ 点 {count}", "mock:F-WidePR", {
     count: "0",
   }),
-  "pr.otherCc": e("そのほかの CC", "mock:A-PianoRoll"),
+  "pr.otherCc": e("そのほかの CC", "mock:LA-Compose1080"),
   "pr.readDraw": e("{key} ・ {position} ・ 長さ {length}", "mock:R3-PRMouse", {
     key: "D3",
     position: "1.2.000",
@@ -2547,7 +2544,7 @@ export const texts = {
     track: "4 パッド",
     target: "音量",
   }),
-  "msg.automationMoving": e("{tracks} の音量は、オートメーションで動いています", "mock:F6-MixerAuto", { tracks: "1 ピアノ と 4 パッド" }),
+  "msg.automationMoving": e("{tracks} の音量は、オートメーションで動いています", "user", { tracks: "1 ピアノ と 4 パッド" }),
   // Names of what a band moves (band heading 「オートメーション ・ （何を）」, status line, history rows). Pan is mixer.pan.
   "lane.volume": s6("Writing automation", "音量", undefined, "part"),
   "lane.mute": e("ミュート", "spec:3"),
@@ -3057,7 +3054,6 @@ export const texts = {
   "pack.ask": e("音の素材（約 {mb} MB）を取りにいきます", "spec:3", { mb: "240" }),
   "pack.askDetail": e("グランドピアノなど {count} の音色 ・ 取っている間も弾けます", "spec:3", { count: "31" }),
   // When the small text of the asking band does not fit.
-  "pack.askDetailShort": e("取っている間も弾けます", "mock:R12-Fit"),
   "pack.soundReady": e("{instrument} が鳴るようになりました ・ のこりの音色を取っています", "spec:3", { instrument: "グランドピアノ" }),
   "pack.askingStatus": e("音の素材がまだありません ・ いまはサイン波で鳴ります", "mock:F8-PackAsk"),
   "pack.failedTitle": e("音の素材を取りにいけませんでした", "mock:F8-PackFail"),

@@ -1,5 +1,5 @@
 //! Writing the song out as an audio file (protocol 26; spec 3 「書き出し（34-B）」 and
-//! 「書き出している間」, spec 2 「書き出しの進み」; mocks F7-Export, F7-Exporting, R11-Fit;
+//! 「書き出している間」, spec 2 「書き出しの進み」; mocks F7-Export, F7-Exporting;
 //! docs/architecture.md 22-11, 22-14, 22-20), or as a MIDI file (protocol 36; spec 3
 //! "MIDI export", spec 7 A-31).
 

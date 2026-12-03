@@ -147,7 +147,6 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Space between the vertical − ＋ | A-PianoRoll and others: 2px (not a value of the space table) | The mock value 2 under the name `mock.pianoroll.row-zoom-gap` | mock |
 | When the mute text is shown | Main is stopped with no notice | Only when stopped, and only when there is no notice or there is a summary such as 「選択なし」. Not shown during other notices or while moving | the developers' reading |
 | Kind headings of the CC list | Spec 3: grouped by kind, each group folds by its heading | The order is the same as the CC tabs (sustain, pitch bend, modulation, then the others by number). All open at first. The folded state is kept when the band folds. Moving with keys skips folded rows | the developers' reading |
-| Hover on the slim master | Spec 3: 「マスター ・ −6.2 dB」 on hover (no picture) | Shown with `use:tip`, the same as the song ▾. In the slim form, the term tip of 「dB」 on the value is removed | the song ▾ |
 | Place of the CC list | In A-PianoRoll, a heading under the note list | When it opens, it shares the height half and half with the note list | the developers' reading |
 | Value field of the CC list | Spec 3: on/off CCs are 0 or 127 | On/off CCs snap to 0 or 127 when the value is decided (snapping a value inside the range is not reported). ↑ ↓ go between 0 and 127 | the developers' reading |
 | Mark of rows that do something | R5-Menus: an empty 12px place with no border | No border; only the place is kept. The band rows of 「表示」 show whether the band is open | R5-Menus, spec 3 |
@@ -266,8 +265,8 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The window count text while the 「窓」 list is open | While the 「窓」 list on the status line is open, the screen shows 「プラグインの窓が 2 つひらいています」 (or the one-window text) in place of the usual summary on the left, in the same form as 「ループ 5–9 ・ …」. | the owner's decision, mock F-WindowOpen |
 | A window larger than the screen opens | Only 「…（1597×995 ・ この画面より大きい窓です）…」 is said, in place of the window count text of spec 3 (90). | the owner's decision, the developers' reading |
 | The 0.2 seconds of 「（名前）の窓をひらいています…」 | Counted from when the intent to open the window is received. The text goes away when the window opens or when it cannot be opened. | the developers' reading |
-| 「（名前）の窓はまだひらけません。パラメータは右で動かせます」 | Said on the status line when a plugin whose window cannot be opened yet is chosen (`PluginWindowNotYet`). A plugin that has no window gets no status line text. | mock F-ParamNoWindow |
-| 「（名前）の（パラメータ）を動かしています」 | Shown by the screen while a row of the params panel is being dragged (the value during a drag does not come back from the core). | mock F-ParamFew |
+| 「（名前）の窓はまだひらけません。パラメータは右で動かせます」 | Said on the status line when a plugin whose window cannot be opened yet is chosen (`PluginWindowNotYet`). A plugin that has no window gets no status line text. | user |
+| 「（名前）の（パラメータ）を動かしています」 | Shown by the screen while a row of the params panel is being dragged (the value during a drag does not come back from the core). | user |
 | 「パラメータをさがしています ・「cutoff」・ 24 個」 | Shown by the screen while the search box has text (the screen does the search). | mock F-ParamSearch |
 | Parameters in no group (「そのほか 1200」 in F-ParamMany) | A 「そのほか」 heading only when the plugin also gives named groups. A plugin that gives no groups gets one list with no heading. | spec 3, mock F-ParamMany |
 | Nested groups (the unit tree of VST3) | Put together by the name at the top level. | mock F-ParamMany (one level only) |
@@ -320,7 +319,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 
 | Where | Rule | Basis |
 |---|---|---|
-| 「1 ピアノ と 4 パッド の音量は、オートメーションで動いています」 (only in mock F6-MixerAuto) | The mock wording (`mock:F6-MixerAuto`). Said once when the mixer opens, only when a volume band is moving some track (not resting). If the summary of bypassed and stopped slots (spec 3, 90) is shown, that comes first and this text is not shown. | the developers' decision |
+| 「1 ピアノ と 4 パッド の音量は、オートメーションで動いています」 | The wording the owner keeps (`user`). Said once when the mixer opens, only when a volume band is moving some track (not resting). If the summary of bypassed and stopped slots (spec 3, 90) is shown, that comes first and this text is not shown. | the developers' decision |
 | Typing the tempo or time signature in the transport, in a song with changes | It changes the value of the point in effect at the play line (the start of the song if there is none). Inside a ramp, the point at the start of that ramp. The status line says which point was changed. | the developers' decision (spec 3: 92-11 to 92-16 stay) |
 | Automation of returns A and B and the master | No bands (bands are only under tracks). The 「オートメーションに書く」 mark of return and master inserts has the disabled look. The master has one lane, of its volume (M5, A-29); the returns, the master's pan and the master's inserts have none. | the developers' decision; the master's lane: the owner's request (user) |
 | Removing or replacing an effect that has bands, replacing an instrument that has bands | The parameter bands of that slot (or instrument) go away in the same step (undo brings them back). A replaced effect gets a new `InsertId`, so its bands are not kept even for the same kind. Volume, pan, send and mute bands belong to the track and stay (architecture 21-5). | the developers' decision (spec 3, 92-19) |
@@ -863,22 +862,22 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Scales | 100 % and 125 % only (no 150 %). Its key Mod Alt 3 is free and not given to anything else. A settings file that holds 150 (meloet 0.3.x) is read as 125; any other unknown scale as 100. | user |
 | The smallest window | 1280×720 at 100 % and 1600×900 at 125 % (1280×720 times the scale). A scale whose smallest window does not fit the screen cannot be chosen. | user |
 | What must fit | Everything of the screen can be reached in a page of 1280×720 (1280×720 at 100 %, 1600×900 at 125 %), by the rules of spec 3 “Fitting in the smallest window” (A-34). | user |
-| Rules for narrower or lower pages | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed; the ones still reached at a page of 1024×640 stay (the next table). | user |
+| Rules for narrower or lower pages | Rules, wording and scenes only for pages narrower than 1280 or lower than 720 are removed; the ones still reached at a page of 1280×720 stay (the next table). | user |
 
 ### Pages that cannot be reached (B-98-38)
 
-Each was checked at a page of 1024×640 (1024×640 at 100 % and 1280×800 at 125 %), in Japanese and in English, with the band rules (`crates/meloet-core/src/layout.rs`) and the fake scenes in Chrome.
+Each was checked at a page of 1280×720 (1280×720 at 100 % and 1600×900 at 125 %), in Japanese and in English, with the band rules (`crates/meloet-core/src/layout.rs`) and the fake scenes in Chrome.
 
 | Where | Rule | Basis |
 |---|---|---|
-| The piano roll in a window 448 high (notes 9 rows, the inside scrolls) and "the piano roll works from 452, the history from 432" (spec 1) | Removed. At a page 640 high or more the band rules never give the piano roll or the history less than its smallest height (292, 248): alone the piano roll gets 456 or more, and two bands stay open only when both smallest heights fit. Only a mixer open alone is lower than its smallest, below 700; that rule stays. | the developers' check, every order of bands from 640 to 2399 |
+| The piano roll in a window 448 high (notes 9 rows, the inside scrolls) and "the piano roll works from 452, the history from 432" (spec 1) | Removed. At a page 720 high or more the band rules never give the piano roll or the history less than its smallest height (292, 248): alone the piano roll gets 368 or more, and two bands stay open only when both smallest heights fit. Only the mixer with the lyrics strip is lower than its smallest (512 at 720; spec 3 “The lyrics strip and the mixer”). | the developers' check (`ui/tests/fixtures/layout.table.json`, windows 720 to 2160) |
 | Tests at sizes below the smallest window | None: the examples use reachable sizes that test the same rule (`layout.rs`, `state/tests.rs`). The band rules are a pure function and work for any size; the range tests cover any size. | the developers' decision |
-| The split input meter when the halves do not fit (spec 3 94-16; the name cut at 88, `part.meter.name.split-narrow`) | Kept. At a page 1024 wide each half is 512, and every vocal scene takes this form, in both languages. | the developers' check |
-| The slim input meter's name lowered to 128 (`part.meter.name.slim-narrow`) | Kept. At 1024 wide a long keyboard name with a long track name in 「弾くと鳴る先」 reaches it. | the developers' check |
-| 「取っている間も弾けます」 alone (`pack.askDetailShort`, mock R12-Fit) | Kept. At 1024 wide, in the slim input meter, ten held keys leave too little room for the long text (both languages). | the developers' check |
-| The narrow form of the transport (mock F-PR150; spec 1) | Kept. At 1024 wide at 100 % it is reached when the position's bar has five digits (bar 10000 or later can be typed into the position box). Up to bar 1000, 12/16 and 300.00, the position labels fit. | the developers' check |
-| The export dialog scrolling inside (spec 3, R11-Fit) | Kept. At a page 640 high the contents are taller than the room with 「くわしく」 open. | the developers' check |
-| The scenes `vocalFit` and `exportFit` and the 853×448 pictures of `tools/design/shoot_ui.py` | None. The forms of the smallest window are in `vocalTrack`, `vocalRec`, `twoRec`, `exportAdvanced` and the other scenes shot at 1280×800 at 125 %; `audioNormalized` and `bouncing` are shot at 1280×800 at 125 % instead. | the developers' decision |
+| The split input meter when the halves do not fit (spec 3 94-16; the name cut at 88, `part.meter.name.split-narrow`) | Kept. Still reached at a page 1280 wide (each half is 640). | the developers' check |
+| The slim input meter's name lowered to 128 (spec 1) | Removed. At 1280 wide the parts that leave the row go into the overflow part first, so the name keeps 176. | the developers' check; user |
+| 「取っている間も弾けます」 alone (spec 3, the short small text of the asking band) | Removed. At 1280 wide the long text fits; a text that still does not fit has its end cut with 「…」. | the developers' check; user |
+| The narrow form of the transport (position labels hidden, the master without 「dB」; spec 1, spec 3) | Removed. At 1280 wide it is reached only past bar 1000000; the parts that leave the row go into the overflow part first. | the developers' check; user |
+| The export dialog scrolling inside (spec 3) | Kept. At a page 720 high the contents are taller than the room with 「くわしく」 open. | the developers' check |
+| The scenes `vocalFit` and `exportFit` and the 853×448 pictures of `tools/design/shoot_ui.py` | None. The forms of the smallest window are in `vocalTrack`, `vocalRec`, `twoRec`, `exportAdvanced` and the other scenes shot at 1280×720 at 100 % and 1600×900 at 125 %; `audioNormalized` and `bouncing` are shot there instead. | the developers' decision |
 
 ## A-30 The owner's answers: mute sets, the batch row and more
 
@@ -914,7 +913,7 @@ How the owner's answers to the open questions are built is architecture 25-37.
 | Where | Rule | Basis |
 |---|---|---|
 | The N of 「まとめて変える（N 個）」 | N is the number of operations that changed the song; a batch with one change keeps that step's own name. | the developers' decision, chosen by the owner (user) |
-| Pages that cannot be reached | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed, each after a check at 1024×640 (what went and what stays: "Pages that cannot be reached" above). | the lead's proposal, chosen by the owner (user) |
+| Pages that cannot be reached | Rules, wording and scenes only for pages narrower than 1280 or lower than 720 are removed, each after a check at 1280×720 (what went and what stays: "Pages that cannot be reached" above). | the lead's proposal, chosen by the owner (user) |
 | The arpeggio on drum tracks | 「再生 ▸ アルペジオ」 and the input meter's button work on drum tracks too (neither the button nor core refuses them). | decided by the owner as it is (user) |
 
 ### Piano roll and top band
@@ -1236,7 +1235,7 @@ The rules are in spec 3, "Singing, step input, folders and plugin favorites"; ho
 | The release | Keeps the heights of every open lower band as shown, not only the two at the border: the newest band grows first, so a band left automatic would take the room given to the arrange. A band can so keep a height it was given in a lower window; a double click gives the automatic heights back. Nothing is sent when nothing moved. | the developers' decision |
 | The double click | On either border of the lower bands: every open lower band to its automatic height. On the panel's border: the automatic width. | the developers' decision |
 | Heights | A chosen height may be more than the spec's largest (the undo history, 248 smallest and largest, could not change otherwise), never less than its smallest, and never more than fits with the arrange at 40 and the other band at its smallest. | the developers' reading of user |
-| Widths | From `size.shelf` up to where the arrange keeps 680 (1024 − 24 − 320: its width in the smallest window with a panel open). | the developers' reading of user |
+| Widths | From `size.shelf` up to where the arrange keeps 680 (`WORK_MIN_WIDTH` in `crates/meloet-core/src/layout.rs`; A-34). | the developers' reading of user |
 | Known limit | While the lyrics strip is shown (V1), releasing the arrange less than 24 under the height where it becomes track rows takes the strip away, and the arrange gets those 24 back. Not with the mixer alone (A-34). | the developers' note |
 
 ## A-33 Tools for intermediate and advanced users (the owner's request)
@@ -2205,7 +2204,11 @@ The owner chose to keep the stacked bands and fit them by rules (layout A), with
 | The split input meter's overflow part | One, at the right end of the mic half (the right end of the whole row). It holds only 「モニターの効果」: the left half has no 「アルペジオ ▾」, 「キーで弾く」 or pedals to move (spec 3, the split form) | the developers' reading |
 | 「にごり n」 in the CC tab row | It leaves in the order of the row, between pitch bend and sustain; its row in the overflow part is on while its box is open and opens or closes the box, as the tab does | the developers' reading |
 | The current value of 「そのほかの CC」 | 「CC 7」 after the open tab is a current value: it hides with the counts | the developers' reading |
-| 「スケール固定」 with its ▾ in the overflow part | One row with ▸ and a check while the lock is on; its list is the menu bar's 「スケール固定 ▸」 (「オン」, 「オフ」, then the kinds and the roots), so the lock can also be turned off from there | the developers' reading of spec 3 “a button with its own ▾” |
+| A button with its own ▾ in the overflow part | One row with ▸, in the menu bar's form: its list starts with what the button itself does, then the rows of its ▾ | user |
+| 「スケール固定」 with its ▾ in the overflow part | One row with ▸ and a check while the lock is on; its list is the menu bar's 「スケール固定 ▸」 (「オン」, 「オフ」, then the kinds and the roots), so the lock can also be turned off from there | user |
+| Rows that cannot be used in the overflow part's list | Shown 「使えない」, with no reason text | user |
+| A small window started from a row of the overflow part (「アルペジオの設定」, the monitor's effects) | Opens under the overflow button, right edges lined up | user |
+| The piano roll tool row's own hiding | Before any part goes into the overflow part, in this order: the label of 「パターン ▾」 (its ▾ stays), the label of 「ほかのトラックも見る」 (its ▾ stays), the tool keys, the track name | the developers' reading (spec 3 names them without an order) |
 | Which is in front when the piano roll opens | The right panel, while one is open: it is in front exactly while it is open, so opening the piano roll (or closing and opening it) beside an open shelf or params panel shows 「選んだノート」 as its heading | the developers' reading of “the one opened later” |
 | The 4 bars (640) of the note list and 「選んだノート」 | Counted with 「選んだノート」 in front, without the right panel: at 1280 both start open (1256 − 104 − 216 − 240 = 696) also when the piano roll first opens beside the right panel | the developers' reading |
 | The line left of the mixer's pinned part | Counted in the 596 of the strips that scroll: at 1280 with the params panel open the strips show 595, the line 1, the master 124 and 「仕上げのメーター」 216 | spec 3 “Fitting …”, Mixer; the developers' reading |

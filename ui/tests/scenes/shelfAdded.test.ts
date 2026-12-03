@@ -117,15 +117,13 @@ describe("fake contents (the mock's numbers)", () => {
     );
   });
 
-  it("plugins are the 506 effects of F5-ShelfFx and the 34 instruments of F5-PluginLoading. In name order", () => {
+  it("plugins are 506 effects and the 34 instruments of F5-PluginLoading. In name order", () => {
     const rows = fakePluginRows();
     const effects = rows.filter((r) => r.kind.role === "effect");
     const instruments = rows.filter((r) => r.kind.role === "instrument");
     expect([effects.length, instruments.length]).toEqual([506, 34]);
     const count = (category: string) => rows.filter((r) => r.kind.category === category && r.kind.role === "effect").length;
     expect(PLUGIN_EFFECT_CATEGORIES.map(count)).toEqual([64, 88, 23, 31, 52, 40, 36, 9, 14, 70, 79]);
-    const fx = mockScreenText("F5-ShelfFx");
-    for (const heading of ["EQ 64", "ダイナミクス 88", "リバーブ 23", "ディレイ 31", "そのほか 79"]) expect(fx).toContain(squash(heading));
     expect(PLUGIN_INSTRUMENT_CATEGORIES.map((c) => instruments.filter((r) => r.kind.category === c).length)).toEqual([21, 6, 4, 2, 1]);
     expect(mockScreenText("F5-PluginLoading")).toContain(squash("シンセ 21"));
     const names = rows.map((r) => r.name.toLowerCase());
@@ -138,7 +136,6 @@ describe("fake contents (the mock's numbers)", () => {
     const dragonfly = rows.find((r) => r.name === "Dragonfly Hall Reverb")!;
     expect([dragonfly.vendor, dragonfly.kind, dragonfly.formats.map((f) => f.format)]).toEqual(["Michael Willis", { role: "effect", category: "reverb" }, ["vst3", "lv2"]]);
     expect(dragonfly.key).toBe(lv2Key("Dragonfly Hall Reverb"));
-    expect(fx).toContain(squash("Dragonfly Hall Reverb Michael Willis LV2 ＋2"));
     const vital = rows.find((r) => r.name === "Vital")!;
     expect(vital.key.startsWith("vst3:")).toBe(true);
     expect(vital.key).toMatch(/^vst3:[0-9A-F]{32}$/);
@@ -201,7 +198,7 @@ describe("protocol 17 fake scenes", () => {
     expect(held.s.workspace.fileDrop).toBeNull();
   });
 
-  it("shelfFx (mock F5-ShelfFx): inserts with plugins, a stopped slot, the chosen effect", () => {
+  it("shelfFx: inserts with plugins, a stopped slot, the chosen effect", () => {
     const s = state("shelfFx");
     const surge = s.song.tracks[4]!;
     expect([surge.number, surge.name, surge.instrument]).toEqual([5, "Surge XT", "sine"]);
@@ -216,15 +213,12 @@ describe("protocol 17 fake scenes", () => {
     expect(names(3)).toEqual(["MVerb:ready", "eq4", null, null]);
     expect(names(4)).toEqual(["Calf Reverb:ready", null, null, null]);
     expect(s.song.tracks[3]!.inserts).toEqual([null, "eq4", null, null]);
-    const mock = mockScreenText("F5-ShelfFx");
-    for (const text of ["5 Surge XT にエフェクトを入れる", "Brick EQ 止", "5 Surge XT のインサート 2 に入れます。", "エフェクト 512"]) expect(mock).toContain(squash(text));
     expect(s.library.plugins.filter((r) => r.kind.role === "effect").length + 6).toBe(512);
-    // F5-ShelfSearch is the same shelf. The search text is held by the screen.
+    // shelfSearch is the same shelf. The search text is held by the screen.
     const search = state("shelfSearch");
     expect(search.shelf.chosenEffect).toBeNull();
     expect(search.library).toEqual(s.library);
     expect(search.library.plugins.filter((r) => r.vendor.includes("Michael Willis") && r.name.includes("Dragonfly"))).toHaveLength(4);
-    expect(mockScreenText("F5-ShelfSearch")).toContain(squash("さがす「Dragonfly」・ 合う物 4 個"));
   });
 
   it("pluginLoading / pluginAudition / pluginUnreadable (mocks F5-PluginLoading / F5-PluginAudition)", () => {
@@ -303,12 +297,11 @@ describe("protocol 17 fake scenes", () => {
     expect(b.held.s.song.tracks[4]!.standIn).toBe("pluginMissing");
   });
 
-  it("drumPlay (mock R8-DrumPlay) and drumRollSf2: the position while playing, the SF2 kit rows", () => {
+  it("drumPlay and drumRollSf2: the position while playing, the SF2 kit rows", () => {
     const play = fakeScene("drumPlay")!;
     expect(play.state.transport.state).toBe("playing");
     expect(play.meters.position).toMatchObject({ tick: 4 * TPQ + TPQ, state: "playing" });
     expect(play.state.arrange.pianoRollClip).not.toBeNull();
-    expect(mockScreenText("R8-DrumPlay")).toContain(squash("鳴っている音 クローズハイハット スネア"));
     const kit = state("drumRollSf2").song.tracks[2]!;
     expect(kit.sound).toEqual({ kind: "sf2", file: FLUID, bank: 128, program: 0, name: "Standard", family: "drumKit" });
     expect(kit.drumKeys).toHaveLength(47);

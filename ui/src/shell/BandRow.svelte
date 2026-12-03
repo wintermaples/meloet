@@ -1,4 +1,4 @@
-<!-- The row of band tabs (spec 2 "Band tab", spec 3; mock F-Empty, A-PianoRoll second row from the bottom). -->
+<!-- The row of band tabs (spec 2 "Band tab", spec 3; mock F-Empty second row from the bottom). -->
 <script lang="ts">
   import type { Band } from "../bridge";
   import { space } from "../design/tokens";

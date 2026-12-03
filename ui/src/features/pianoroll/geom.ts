@@ -170,7 +170,7 @@ export function inScale(key: number, s: Pick<MusicalScale, "root" | "mode">): bo
 /** With scale lock on, rows outside the scale cannot be written. */
 export const writable = (key: number, s: MusicalScale) => !s.lock || inScale(key, s);
 
-/** C4 = 60 (the keyboard column in mock A-PianoRoll). */
+/** C4 = 60 (the keyboard column in the scene pianoRoll). */
 export function noteName(key: number): string {
   return `${NOTE_NAMES[((key % 12) + 12) % 12]}${Math.floor(key / 12) - 1}`;
 }
@@ -199,7 +199,7 @@ export function velocityStrength(v: number): number {
 
 /**
  * The key of the top row when opened. Leave 4 rows above the highest note, and if that does not leave 3 rows below the lowest note,
- * show the low side (A-PianoRoll is 41 rows with E5, F-PR150 is 18 rows with D4; both have notes C3 to C5).
+ * show the low side (the scene pianoRoll is 41 rows with E5, the scene pianoRoll125 is 18 rows with D4; both have notes C3 to C5).
  * With no notes, C4 in the middle.
  */
 export function fitTopKey(range: { low: number; high: number } | null, rows: number): number {

@@ -1,5 +1,5 @@
 // The parameters of the fake's plugins, as `plugin_params` gives them: the lists of the mocks
-// F-ParamFew, F-ParamMany, F-ParamSearch, F-ParamNoWindow and F5-MixerBypass. Where a mock shows
+// F-ParamMany and F-ParamSearch, and of the scenes paramFew, paramNoWindow and mixerBypass. Where a mock shows
 // only some rows of a group, the rest are filler with plain names.
 
 import type { Language, ParamGroup, ParamKind, ParamRow, ParamTable, ParamValues } from "../src/bridge/types";
@@ -17,7 +17,7 @@ function rows(from: number, specs: Spec[]): ParamRow[] {
 
 const one = (specs: Spec[]): ParamGroup[] => [{ name: null, params: rows(0, specs) }];
 
-// F-ParamFew: 18 parameters, no groups.
+// paramFew: 18 parameters, no groups.
 const DRAGONFLY: Spec[] = [
   ["Dry Level", "80 %", 0.8],
   ["Early Level", "10 %", 0.1],
@@ -39,7 +39,7 @@ const DRAGONFLY: Spec[] = [
   ["High Decay Mult", "0.50 x", 0.25],
 ];
 
-// F-ParamNoWindow: 12 parameters. The mock names only the step each of the two lists is on ("Hall", "Sine", "3 / 12").
+// paramNoWindow: 12 parameters. Of the two lists, only the step each is on is named ("Hall", "Sine", "3 / 12").
 const MOSSY: Spec[] = [
   ["Type", "Hall", 0.25, steps(["Room", "Hall", "Plate", "Chamber", "Spring"])],
   ["Freeze", "オフ", 0, TOGGLE],
@@ -55,7 +55,7 @@ const MOSSY: Spec[] = [
   ["Bypass", "オフ", 0, TOGGLE],
 ];
 
-// F5-MixerBypass: 9 parameters.
+// mixerBypass: 9 parameters.
 const MVERB: Spec[] = [
   ["Damping", "50 %", 0.5],
   ["Density", "50 %", 0.5],

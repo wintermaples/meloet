@@ -113,7 +113,7 @@ describe("input meter", () => {
     expect(text('[data-test="meter-right"] [data-part="target-instrument"]')).toBe("・ グランドピアノ");
   });
 
-  it("slim: the play target is only「1 ピアノ」, without the instrument name (mock A-PianoRoll, F-History)", () => {
+  it("slim: the play target is only「1 ピアノ」, without the instrument name (mock F-History)", () => {
     show(
       InputMeter,
       app.stateWith((s) => {

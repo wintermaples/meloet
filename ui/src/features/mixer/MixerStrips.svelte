@@ -1,4 +1,4 @@
-<!-- The content of the mixer band (mock F4-Mixer, LA-Mix720): the row of tracks, returns A / B, the master strip and 「仕上げのメーター」 (FinishMeters). Only the track, folder and return strips
+<!-- The content of the mixer band (mock LA-Mix720): the row of tracks, returns A / B, the master strip and 「仕上げのメーター」 (FinishMeters). Only the track, folder and return strips
      scroll sideways (.strips); the master and 「仕上げのメーター」 stay at the right end (.pinned; spec 3 "Mixer: the master and the finishing meters stay at the right"). When the band is low, the whole
      mixer scrolls up and down (.view; spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts), its bar
      at the right edge of .strips so the pinned part is not covered. Keeps the position from the bottom when the height changes.

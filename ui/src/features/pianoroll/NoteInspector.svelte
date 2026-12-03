@@ -1,4 +1,4 @@
-<!-- The content of 「選んだノート」 on the right of the piano roll (the right panel of mock A-PianoRoll, F-WidePR: selected notes, quantize, scale, align length,
+<!-- The content of 「選んだノート」 on the right of the piano roll (the right panel of mock F-WidePR: selected notes, quantize, scale, align length,
      change velocity together). The heading (「▾ 選んだノート 3」) and the folded vertical heading are drawn by the band part (PianoRoll.svelte). This draws only the open content, filling the parent box.
      The position, note, length and velocity of the selected notes become an 「入力の枠」 when pressed (the same as the note list; deciding sends setNotesField to all selected).
      Each change to the quantize settings sends setQuantize (all current settings). 「かける」 (「かけなおす」 after applying) sends quantize,
@@ -6,7 +6,7 @@
      「長さをそろえる」 and 「ベロシティをまとめて変える」, when opened, give one 「まとめて変える行」 row (spec 2). Enter or the button sends matchLength / matchVelocity.
      「ノートを加工する」 sends shapeNotes; its boxes follow the P3 rules.
      Numbers in fields out of range are set to the nearest end and decided.
-     On a drum track, the note is the drum piece name, and the scale is 「—」 with lock 「使えない」 (spec 3, mock R7-Drum). -->
+     On a drum track, the note is the drum piece name, and the scale is 「—」 with lock 「使えない」 (spec 3, the scene drumRoll). -->
 <script lang="ts">
   import { mapOf, meterAtOf } from "../../time/bars";
   import type { Command, NoteShape, QuantizeAlign, QuantizeSettings, ScaleMode } from "../../bridge";
@@ -737,7 +737,7 @@
     flex: 1;
     min-width: 0;
   }
-  /* Heading (.hd in mock A-PianoRoll). */
+  /* Heading (.hd in the scene pianoRoll). */
   .hd {
     width: 100%;
     height: var(--size-row);
@@ -750,7 +750,7 @@
     border-bottom: var(--line-hair) solid var(--color-line-thin);
     white-space: nowrap;
   }
-  /* Inspector rows (.rw in mock A-PianoRoll; the left is indented). */
+  /* Inspector rows (.rw in the scene pianoRoll; the left is indented). */
   .rw {
     height: var(--size-row);
     flex-shrink: 0;
@@ -778,7 +778,7 @@
   .off {
     color: var(--color-gray-7);
   }
-  /* The change-all row (spec 2, mock A-PianoRoll). */
+  /* The change-all row (spec 2, the scene pianoRoll). */
   .bulk-row {
     height: var(--mock-inspector-bulk-row);
     flex-shrink: 0;
@@ -894,7 +894,7 @@
     color: var(--color-gray-8);
   }
 
-  /* The label of slider rows (mock A-PianoRoll: 60). */
+  /* The label of slider rows (the scene pianoRoll: 60). */
   .slider-label {
     width: var(--mock-inspector-slider-label);
     flex-shrink: 0;

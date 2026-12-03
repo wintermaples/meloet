@@ -1,4 +1,4 @@
-<!-- Measuring the latency (spec 3 25-B, 33-A; spec 6 "Measuring the latency", "Latency cannot be measured" (spread, no input); mock F7-Latency, R11-Fit).
+<!-- Measuring the latency (spec 3 25-B, 33-A; spec 6 "Measuring the latency", "Latency cannot be measured" (spread, no input); mock F7-Latency).
      Opened from 「遅れを測る…」 in sound settings ▸ advanced settings (WorkspaceView.latencyDialog). Plays a click 5 times and takes the average;
      「この数を使う」 makes it the setting of that PC (it belongs to the PC, not the song). The number the PC reports is AudioView.latency. -->
 <script lang="ts">

@@ -64,7 +64,7 @@ function show(): void {
   flushSync();
 }
 
-/** The song (A-PianoRoll), and the clip, track and take of its piano roll. */
+/** The song (the scene pianoRoll), and the clip, track and take of its piano roll. */
 async function pianoRollSong(): Promise<{ s: AppState; clip: ClipView; track: TrackView; take: TakeNotes }> {
   const s = fakeScene("pianoRoll")!.state;
   const track = s.song.tracks[0]!;

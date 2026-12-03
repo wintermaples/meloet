@@ -1,4 +1,4 @@
-// The mixer band (mock F4-Mixer): strip order, fader, pan and send drags, insert slots, recording, scrolling.
+// The mixer band (the scene mixer): strip order, fader, pan and send drags, insert slots, recording, scrolling.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
@@ -78,7 +78,7 @@ describe("how scale marks and numbers are shown", () => {
   });
 });
 
-describe("strips (mock F4-Mixer)", () => {
+describe("strips (the scene mixer)", () => {
   it("order: tracks, returns A and B, master. Heading, frame, inserts, sends, pan, value", () => {
     show(scene("mixer"));
     const keys = qa("[data-test=mixer-strip]").map((e) => e.dataset.strip);

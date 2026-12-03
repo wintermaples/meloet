@@ -4,11 +4,7 @@ import { partAt, size, type Scale } from "../../design/tokens";
 import { fold, type FoldStep } from "../../parts/fit";
 
 /** The value name used for the width of the name field. The CSS variable is `--` plus the name with dots turned into hyphens. */
-export type NameWidth =
-  | "size.meter.name"
-  | "part.meter.name.long"
-  | "size.meter.name.slim"
-  | "part.meter.name.slim-narrow";
+export type NameWidth = "size.meter.name" | "part.meter.name.long" | "size.meter.name.slim";
 
 /** When full, the name field widens if the name is longer than this many characters. */
 export const LONG_NAME_CHARS = 8;
@@ -69,7 +65,7 @@ export interface MeterFit {
   inOverflow: ReadonlySet<MeterOverflow>;
 }
 
-type Step = "modulation" | "pitchBend" | "narrowKeys" | "instrument" | "targetLabel" | "sustain" | "name" | `sentence${number}`;
+type Step = "modulation" | "pitchBend" | "narrowKeys" | "instrument" | "targetLabel" | "sustain" | `sentence${number}`;
 
 const ov = (part: Step): FoldStep<Step> => ({ part, leaves: "overflow" });
 const hide = (part: Step): FoldStep<Step> => ({ part, leaves: "hide" });
@@ -77,10 +73,7 @@ const hide = (part: Step): FoldStep<Step> => ({ part, leaves: "hide" });
 const sentenceSteps = (count: number): FoldStep<Step>[] =>
   Array.from({ length: Math.max(0, count - 1) }, (_, i) => hide(`sentence${count - 1 - i}`));
 
-/**
- * The orders of hiding (spec 1 "Rules for the scale"): full with the target at the right end, full with a hint, slim. The
- * name step is the slim name lowered from 176 to 128.
- */
+/** The orders of hiding (spec 1 "Rules for the scale"): full with the target at the right end, full with a hint, slim. */
 const TARGET_ORDER: readonly FoldStep<Step>[] = [
   ov("modulation"),
   ov("pitchBend"),
@@ -90,7 +83,7 @@ const TARGET_ORDER: readonly FoldStep<Step>[] = [
   ov("sustain"),
 ];
 const messageOrder = (count: number): FoldStep<Step>[] => [ov("modulation"), ov("pitchBend"), hide("narrowKeys"), ...sentenceSteps(count), ov("sustain")];
-const slimOrder = (count: number): FoldStep<Step>[] => [ov("modulation"), ov("pitchBend"), hide("name"), ...sentenceSteps(count)];
+const slimOrder = (count: number): FoldStep<Step>[] => [ov("modulation"), ov("pitchBend"), ...sentenceSteps(count)];
 
 export function nameWidthPx(name: NameWidth, scale: Scale): number {
   const i = scale === 100 ? 0 : 1;
@@ -99,8 +92,7 @@ export function nameWidthPx(name: NameWidth, scale: Scale): number {
 
 /**
  * Which readings to show, and the width of the name field.
- * When slim: hide modulation, then pitch bend; if still not enough, lower the name limit from 176 to 128.
- * After that, hide the hint sentences from the 2nd on.
+ * When slim: hide modulation, then pitch bend, then the hint sentences from the 2nd on.
  * When full with 「弾くと鳴る先」 at the right end: modulation → pitch bend → narrow keys → instrument name →
  * the 「弾くと鳴る先」 label → sustain.
  * When full with a hint at the right end: modulation → pitch bend → narrow keys → hint sentences from the 2nd on → sustain.
@@ -117,7 +109,7 @@ export function meterFit(input: MeterFitInput): MeterFit {
   const rest = typedWidths.reduce((r, w) => r - w, input.rest - (arpWidth ?? 0));
   const sentenceWidths = input.sentences ?? [];
   const count = sentenceWidths.length;
-  const steps: Record<Step, number> = { modulation, pitchBend, narrowKeys: 0, instrument: 0, targetLabel: 0, sustain: 0, name: 0 };
+  const steps: Record<Step, number> = { modulation, pitchBend, narrowKeys: 0, instrument: 0, targetLabel: 0, sustain: 0 };
   sentenceWidths.forEach((w, i) => (steps[`sentence${i}`] = w));
   const fullName: NameWidth = input.nameChars > LONG_NAME_CHARS ? "part.meter.name.long" : "size.meter.name";
   let order: readonly FoldStep<Step>[];
@@ -131,7 +123,6 @@ export function meterFit(input: MeterFitInput): MeterFit {
     total = rest + nameWidthPx(fullName, scale) + pitchBend + modulation;
   } else {
     const slimName = Math.min(input.name, nameWidthPx("size.meter.name.slim", scale));
-    steps.name = slimName - Math.min(input.name, nameWidthPx("part.meter.name.slim-narrow", scale));
     order = slimOrder(count);
     total = rest + slimName + pitchBend + modulation;
   }
@@ -166,7 +157,7 @@ export function meterFit(input: MeterFitInput): MeterFit {
   let sentences = count;
   for (let i = 1; i < count; i++) if (!shown(`sentence${i}`)) sentences -= 1;
   return {
-    nameWidth: meter === "full" ? fullName : shown("name") ? "size.meter.name.slim" : "part.meter.name.slim-narrow",
+    nameWidth: meter === "full" ? fullName : "size.meter.name.slim",
     pitchBend: shown("pitchBend"),
     modulation: shown("modulation"),
     narrowKeys: !shown("narrowKeys"),

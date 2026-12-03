@@ -95,5 +95,5 @@ export const WAVE = {
   missingTop: "color.gray.7",
 } as const satisfies Record<string, ColorName>;
 
-/** A-PianoRoll, the frame of the visible range. */
+/** The frame of the visible range in the shrunk arrange. */
 export const OVERVIEW = { frame: "color.accent.ink", inset: mock["mock.range-frame.inset"].value } as const;

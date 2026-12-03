@@ -476,16 +476,16 @@ describe("「重ねる」(A of mock P10-Overdub)", () => {
   });
 
   it("in a narrow window, it hides after the other things hide (the loop does not hide), into the overflow part", () => {
-    const w = { base: 800, keepPlayed: 0, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20, overdub: 60 };
+    const w = { base: 800, keepPlayed: 0, keys: 100, songName: 144, load: 60, countIn: 227, overdub: 60 };
     const stubs = { songName: 40 };
     const fit = (room: number) => transportFit(room, w, stubs, 40, null);
-    const all = w.base + w.keys + w.songName + w.load + w.countIn + w.positionLabels;
+    const all = w.base + w.keys + w.songName + w.load + w.countIn;
     expect(Object.values(fit(all + 60).shown).every(Boolean)).toBe(true);
     // 「さっきのを残す」 (0 wide here) leaves first and the overflow button comes: then the keys.
     expect(fit(all + 59).shown.overdub).toBe(true);
     expect(fit(all + 59).shown.keys).toBe(false);
     const least = w.base + stubs.songName + 40;
-    expect(fit(least + 60).shown).toEqual({ keepPlayed: false, keys: false, songName: false, load: false, countIn: false, positionLabels: false, overdub: true });
+    expect(fit(least + 60).shown).toEqual({ keepPlayed: false, keys: false, songName: false, load: false, countIn: false, overdub: true });
     expect(fit(least + 59).shown.overdub).toBe(false);
     expect(fit(least + 59).inOverflow.has("overdub")).toBe(true);
   });

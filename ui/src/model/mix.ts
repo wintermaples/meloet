@@ -57,7 +57,7 @@ export function busLetter(bus: SendBus): string {
   return bus === "a" ? t("mixer.sendA") : bus === "b" ? t("mixer.sendB") : bus.toUpperCase();
 }
 
-/** The fader value number (「0.0」「−3.0」「−∞」). The unit 「dB」 is shown on its own beside it (mock F4-Mixer). */
+/** The fader value number (「0.0」「−3.0」「−∞」). The unit 「dB」 is shown on its own beside it (the scene mixer). */
 export function faderText(db: number | null): string {
   return db === null ? t("common.dbSilentBare") : t("common.dbBare", { value: dbNumber(db) });
 }

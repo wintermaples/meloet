@@ -275,7 +275,7 @@ describe("fake scenes: automation", () => {
     expect(s.status.message).toEqual({ id: "automationRested", track: { number: 1, name: "ピアノ" }, target: { kind: "volume" } });
   });
 
-  it("mixerAuto / mixerRest (F6-MixerAuto / F6-MixerRest): gain bands of 「1 ピアノ」 and 「4 パッド」. 「4 パッド」 rests", async () => {
+  it("mixerAuto / mixerRest: gain bands of 「1 ピアノ」 and 「4 パッド」. 「4 パッド」 rests", async () => {
     const auto = scene("mixerAuto").state;
     expect(auto.workspace.layout.lower.map((b) => b.band)).toEqual(["mixer"]);
     expect([lanesOf(auto, 1)[0]!.laneId, lanesOf(auto, 4)[0]!.laneId]).toEqual([501, 504]);
@@ -426,7 +426,7 @@ describe("status line text", () => {
     expect(says({ id: "automationRestored", track: pad, target: { kind: "volume" } })).toBe("4 パッド の音量を、オートメーションのとおりに戻しました。");
   });
 
-  it("mock F6-MixerAuto text, and temporary forms", () => {
+  it("the scene mixerAuto text, and temporary forms", () => {
     expect(says(scene("mixerAuto").state.status.message!, scene("mixerAuto").state)).toBe("1 ピアノ と 4 パッド の音量は、オートメーションで動いています");
     expect(says({ id: "automationMoving", tracks: [piano], master: false })).toBe("1 ピアノ の音量は、オートメーションで動いています");
     expect(says({ id: "automationMoving", tracks: [piano, { number: 2, name: "ベース" }, pad], master: false })).toBe("1 ピアノ、2 ベース と 4 パッド の音量は、オートメーションで動いています");

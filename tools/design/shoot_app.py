@@ -259,11 +259,11 @@ STATES = {
                      commands=[(400, {"type": "openSettings", "advanced": False})]),
     "settingsAdv": dict(board="F-SettingsAdvFixed", remembered=True,
                         commands=[(400, {"type": "openSettings", "advanced": True})]),
-    "pianoRoll": dict(board="A-PianoRoll", remembered=True, commands=band("pianoRoll")),
-    "mixer": dict(board="A-Mixer", remembered=True, commands=band("mixer")),
+    "pianoRoll": dict(remembered=True, commands=band("pianoRoll")),
+    "mixer": dict(remembered=True, commands=band("mixer")),
     "history": dict(board="F-History", remembered=True, commands=band("history")),
     "shelf": dict(board="F-ShelfArrange", remembered=True, commands=band("shelf")),
-    "params": dict(board="F-ParamFew", remembered=True, commands=band("params")),
+    "params": dict(remembered=True, commands=band("params")),
     # Times of commands and of the snapshot count from the page load (about 1.3 s after
     # the start); --lead-ms counts from the start.
     "flow4": dict(board="F-Connect4", remembered=True,
@@ -280,7 +280,7 @@ STATES = {
                   keys=[played(4500, 8), played(12000, 8, 230)], snap=16000),
     # song: notes of the one clip of a song made by tools/measure/make_song.py, opened
     # with MELOET_OPEN_SONG; its clip (id 2) is selected and shown in the piano roll.
-    "pianoRollSong": dict(board="A-PianoRoll", remembered=True, song=200,
+    "pianoRollSong": dict(remembered=True, song=200,
                           commands=[(600, {"type": "selectClip", "clip": 2}),
                                     (800, {"type": "toggleBand", "band": "pianoRoll"})], snap=2500),
     # The picture at the top of the READMEs: a song of six tracks with markers, its first clip
@@ -325,7 +325,7 @@ STATES = {
                             commands=band("shelf"),
                             evals=[(1200, click('[data-test="shelf-effects"]')),
                                    (1600, click('[data-group="c:effect:reverb"]'))]),
-    "shelfSearchApp": dict(board="F5-ShelfSearch", remembered=True, sf2=True, snap=2500,
+    "shelfSearchApp": dict(remembered=True, sf2=True, snap=2500,
                            commands=band("shelf"),
                            evals=[(1200, click('[data-test="shelf-effects"]')), (1600, typed("Dragonfly"))]),
     "pluginAuditionApp": dict(board="F5-PluginAudition", remembered=True, sf2=True, only_virtual=True,
@@ -359,7 +359,7 @@ STATES = {
                                    "--plugin", "Surge XT", "--effect-plugin", "ZamComp", "--sf2", "{sf2}:0:4:Rhodes EP"]),
     # Plugin windows, the parameters panel, the mixer's inserts. The windows of
     # Surge XT and Dragonfly open on the X screen for real (they are not in the shot).
-    "windowOpenApp": dict(board="F-WindowOpen", remembered=True, snap=4800, song=WINDOWS_SONG,
+    "windowOpenApp": dict(remembered=True, snap=4800, song=WINDOWS_SONG,
                        commands=[(1500, {"type": "toggleBand", "band": "mixer"}),
                                  (2000, {"type": "openPluginWindow", "slot": {"kind": "instrument", "track": 1}}),
                                  (2700, {"type": "openPluginWindow", "slot": REVERB_SLOT})],
@@ -373,14 +373,14 @@ STATES = {
                         commands=[(1500, {"type": "selectInstrument", "track": 1}),
                                   (2200, {"type": "toggleBand", "band": "params"})],
                         evals=[(3300, typed("cutoff", "params-search"))]),
-    "paramNoWindowApp": dict(board="F-ParamNoWindow", remembered=True, snap=4000,
+    "paramNoWindowApp": dict(remembered=True, snap=4000,
                           song=["--tracks", "2", "--notes", "60", "--bars", "8", "--instruments", "plugin,builtin",
                                 "--plugin", "Surge XT", "--effect-plugin", "abGate", "--effect-format", "lv2"],
                           commands=[(1500, {"type": "toggleBand", "band": "mixer"}),
                                     # Selecting a plugin that has no window meloet can open
                                     # unfolds the parameters panel by itself.
                                     (2000, {"type": "selectInsert", "insert": REVERB_SLOT["insert"]})]),
-    "mixerBypassApp": dict(board="F5-MixerBypass", remembered=True, snap=3500, song=WINDOWS_SONG,
+    "mixerBypassApp": dict(remembered=True, snap=3500, song=WINDOWS_SONG,
                         commands=[(1500, {"type": "toggleBypass", "insert": REVERB_SLOT["insert"]}),
                                   (2200, {"type": "toggleBand", "band": "mixer"})]),
     "insertReplaceApp": dict(board="R9-Inserts", remembered=True, snap=4000, song=WINDOWS_SONG,
@@ -418,10 +418,10 @@ STATES = {
                         evals=[(1800, core_js("await send({type: 'selectAutoPoints', lane: lane(1, 'volume'), "
                                               "points: [1, 2, 3]});"))]),
     # The mixer opened while playing: the status line names the faders lanes move.
-    "mixerAutoApp": dict(board="F6-MixerAuto", remembered=True, snap=8000, song=lanes_song("1,4", 8),
+    "mixerAutoApp": dict(remembered=True, snap=8000, song=lanes_song("1,4", 8),
                          commands=[(1500, {"type": "locate", "tick": q(24)}),
                                    (1600, {"type": "playStop"}), (1800, {"type": "toggleBand", "band": "mixer"})]),
-    "mixerRestApp": dict(board="F6-MixerRest", remembered=True, snap=8000, song=lanes_song("1,4", 8),
+    "mixerRestApp": dict(remembered=True, snap=8000, song=lanes_song("1,4", 8),
                          commands=[(1500, {"type": "locate", "tick": q(24)}),
                                    (1600, {"type": "playStop"}), (1800, {"type": "toggleBand", "band": "mixer"}),
                                    (4500, gain(10, -10.0, False)), (4700, gain(10, -12.0, True))]),
@@ -543,7 +543,7 @@ STATES = {
                                           "change": {"kind": "semitones", "semitones": 2}})]),
     # The input meter in two halves and the export dialog, at once (at 1280x800 at 125 %, the
     # smallest window, a page of 1024x640).
-    "r11FitApp": dict(board="R11-Fit", remembered=True, snap=9000, song=SONG7, loop=(5, 9), vocal=ONE_CLIP,
+    "r11FitApp": dict(remembered=True, snap=9000, song=SONG7, loop=(5, 9), vocal=ONE_CLIP,
                       env=SINK_MONITOR,
                       commands=[(1500, {"type": "selectTrack", "track": VOCAL, "fromArm": False}),
                                 (1700, {"type": "openExport"})]),
@@ -586,7 +586,7 @@ STATES = {
                          commands=[(1500, {"type": "toggleMetronome"}), (1700, {"type": "addVocalTrack"}),
                                    (1900, {"type": "playStop"})]),
     # The same with the mixer open below: the slim input meter.
-    "r12FitApp": dict(board="R12-Fit", remembered=True, snap=3600, song=SONG7, env=SINK_MONITOR,
+    "r12FitApp": dict(remembered=True, snap=3600, song=SONG7, env=SINK_MONITOR,
                       shots=[BIG, SMALLEST],
                       commands=[(1500, {"type": "toggleMetronome"}), (1700, {"type": "addVocalTrack"}),
                                 (1800, {"type": "toggleBand", "band": "mixer"}), (1900, {"type": "playStop"})]),

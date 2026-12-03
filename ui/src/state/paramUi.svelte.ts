@@ -1,4 +1,4 @@
-// State of the params panel that only the screen has. The status line reads it too (「パラメータをさがしています…」「…を動かしています」; mocks F-ParamSearch, F-ParamFew).
+// State of the params panel that only the screen has. The status line reads it too (「パラメータをさがしています…」「…を動かしています」; mock F-ParamSearch).
 
 export const paramUi = $state({
   /** The text in the search box. Emptied when the chosen plugin changes. */

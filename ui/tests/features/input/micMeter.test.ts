@@ -151,7 +151,7 @@ describe("mic meter (spec 3 (94-17, 38-B), mic meter background and line)", () =
   });
 });
 
-describe("input meter split left and right in the smallest window (spec 3 (94-16, 37-A), mock R12-Meters, Opt8-NarrowMeter)", () => {
+describe("input meter split left and right in the smallest window (spec 3 (94-16, 37-A), mock R12-Meters)", () => {
   // fakes the width of ruler (the hidden copy) and of the half box.
   function withWidths(parts: Record<string, number>, boxes: { left: number; right: number }, run: () => void): void {
     const proto = HTMLElement.prototype;

@@ -8,7 +8,7 @@ import { texts } from "../../src/text/ja";
 const scene = (name: string) => fakeScene(name)!.state;
 
 describe("protocol 14: fake scene (mixer)", () => {
-  it("mixer is the song of mock F4-Mixer", () => {
+  it("the song of the scene mixer", () => {
     const s = scene("mixer");
     expect(s.song.tracks.map((t) => [t.number, t.name, t.instrument, t.gainDb, t.pan, t.sends, t.inserts[0]])).toEqual([
       [1, "ピアノ", "grandPiano", 0, 0, [-15, null, null, null, null, null, null, null], null],

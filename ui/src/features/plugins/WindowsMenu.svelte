@@ -1,4 +1,4 @@
-<!-- The 「窓」 list of the status line (spec 2 "「窓」 in the status line", mock F-WindowOpen). Width 380, rows 24 high: window mark, plugin name, where it lives.
+<!-- The 「窓」 list of the status line (spec 2 "「窓」 in the status line", the scene windowOpen). Width 380, rows 24 high: window mark, plugin name, where it lives.
      「ぜんぶ前に出す」 at the bottom. Pressing a row brings that window to the front (OpenPluginWindow). On open, focus goes to the first row; ↑ ↓ choose, Enter decides.
      On Esc or a press outside, StatusLine closes it (the same turn as menus). -->
 <script lang="ts">

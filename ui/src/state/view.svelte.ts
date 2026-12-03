@@ -12,7 +12,7 @@ export type Tool = "select" | "draw" | "erase";
 
 /**
  * Steps of horizontal zoom (px per quarter note at 100 % scale). When a clip is opened, the largest step at which that clip fits
- * (fitQuarterPx in geom.ts; mock A-PianoRoll is 40 px per beat, F-WidePR 80 px). DEFAULT_QUARTER_PX is the step before any clip is opened.
+ * (fitQuarterPx in geom.ts; the scene pianoRoll is 40 px per beat, F-WidePR 80 px). DEFAULT_QUARTER_PX is the step before any clip is opened.
  */
 export const QUARTER_PX_STEPS = [10, 14, 20, 28, 40, 57, 80, 113, 160, 226, 320] as const;
 export const DEFAULT_QUARTER_PX = 80;

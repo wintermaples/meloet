@@ -1,6 +1,6 @@
-<!-- Hint in the input meter band (sound pack; spec 2 "Hint band (sound pack)", spec 3 43-B, 44-A; mock F8-PackAsk, F8-PackGet, F8-PackFail, R12-Fit).
+<!-- Hint in the input meter band (sound pack; spec 2 "Hint band (sound pack)", spec 3 43-B, 44-A; mock F8-PackAsk, F8-PackGet, F8-PackFail).
      On the right, from a line.mark line in accent: the hint text (2 lines), a 160 bar, buttons. Asking / fetching / failed. Only the buttons send intents.
-     When it does not fit, the small text of the asking band becomes the short text of R12-Fit; if it still does not fit, the end of the text is cut with 「…」 (the bar and buttons stay).
+     When the text does not fit, its end is cut with 「…」 (the bar and buttons stay).
      When the input meter is slim (a lower band is open), the 2 lines go on 1 line. -->
 <script lang="ts">
   import { current, send } from "../../state/app.svelte";
@@ -11,52 +11,15 @@
   let { band, slim }: { band: PackBand; slim: boolean } = $props();
 
   const sounds = $derived(current.state!.sounds);
-  let short = $state(false);
   const lines = $derived.by((): [string, string] => {
-    if (band.kind === "ask") return askLines(sounds, short);
+    if (band.kind === "ask") return askLines(sounds);
     if (band.kind === "fetching") return fetchingLines(band.fetch);
     return failedLines(band.fetch.failure, band.fetch.doneBytes, band.fetch.totalBytes);
   });
   const percent = $derived(band.kind === "fetching" ? percentOf(band.fetch.doneBytes, band.fetch.totalBytes) : 0);
-
-  // Asking band: whether the width of the long text (a hidden copy) fits in the band.
-  let box = $state<HTMLElement>();
-  let ruler = $state<HTMLElement>();
-  function measure(): void {
-    if (!box || !ruler || band.kind !== "ask") return;
-    const style = getComputedStyle(box);
-    const available = box.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-    const next = ruler.offsetWidth > available;
-    if (next !== short) short = next;
-  }
-  $effect(() => {
-    const b = box;
-    const r = ruler;
-    if (!b || !r) return;
-    const observer = new ResizeObserver(() => measure());
-    observer.observe(b);
-    observer.observe(r);
-    return () => observer.disconnect();
-  });
-  $effect(() => {
-    void [band.kind, slim, sounds.packBytes, sounds.total];
-    measure();
-  });
 </script>
 
-{#snippet buttons(measuring: boolean)}
-  {#if band.kind === "ask"}
-    <Button primary test={measuring ? undefined : "pack-fetch"} onclick={() => send({ type: "fetchPack" })}>{t("button.fetchPack")}</Button>
-    <Button test={measuring ? undefined : "pack-later"} onclick={() => send({ type: "packLater" })}>{t("button.packLater")}</Button>
-  {:else if band.kind === "fetching"}
-    <Button test={measuring ? undefined : "pack-stop"} onclick={() => send({ type: "stopPackFetch" })}>{t("button.cancel")}</Button>
-  {:else}
-    <Button primary test={measuring ? undefined : "pack-again"} onclick={() => send({ type: "fetchPack" })}>{againLabel(band.fetch.failure)}</Button>
-    <Button test={measuring ? undefined : "pack-later"} onclick={() => send({ type: "packLater" })}>{t("button.packLater")}</Button>
-  {/if}
-{/snippet}
-
-<div class="band" class:slim data-test="pack-band" data-kind={band.kind} bind:this={box}>
+<div class="band" class:slim data-test="pack-band" data-kind={band.kind}>
   <div class="in">
     <div class="lines">
       <span class="title" data-test="pack-title">{lines[0]}</span>
@@ -65,22 +28,20 @@
     {#if band.kind === "fetching"}
       <span class="bar" data-test="pack-bar"><span class="fill" style:transform="scaleX({percent / 100})"></span></span>
     {/if}
-    {@render buttons(false)}
+    {#if band.kind === "ask"}
+      <Button primary test="pack-fetch" onclick={() => send({ type: "fetchPack" })}>{t("button.fetchPack")}</Button>
+      <Button test="pack-later" onclick={() => send({ type: "packLater" })}>{t("button.packLater")}</Button>
+    {:else if band.kind === "fetching"}
+      <Button test="pack-stop" onclick={() => send({ type: "stopPackFetch" })}>{t("button.cancel")}</Button>
+    {:else}
+      <Button primary test="pack-again" onclick={() => send({ type: "fetchPack" })}>{againLabel(band.fetch.failure)}</Button>
+      <Button test="pack-later" onclick={() => send({ type: "packLater" })}>{t("button.packLater")}</Button>
+    {/if}
   </div>
-  {#if band.kind === "ask"}
-    <div class="in ruler" aria-hidden="true" bind:this={ruler}>
-      <div class="lines">
-        <span class="title">{askLines(sounds, false)[0]}</span>
-        <span class="detail">{askLines(sounds, false)[1]}</span>
-      </div>
-      {@render buttons(true)}
-    </div>
-  {/if}
 </div>
 
 <style>
   .band {
-    position: relative;
     flex: 1;
     min-width: 0;
     height: 100%;
@@ -143,13 +104,5 @@
   /* In the slim input meter (height 24), buttons are the same height as 「やめる」 in the status line. */
   .slim :global(.b) {
     height: var(--mock-exporting-stop);
-  }
-  .ruler {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: max-content;
-    visibility: hidden;
-    pointer-events: none;
   }
 </style>

@@ -12,7 +12,7 @@ use crate::instrument::{InstrumentGroup, PluginRef};
 use crate::song::{Doc, Song, Track};
 use crate::{InstrumentRef, TrackId};
 
-/// The insert slots of a strip (mock F4-Mixer).
+/// The insert slots of a strip.
 pub const INSERT_SLOTS: usize = 4;
 
 /// A fader or send level: −∞, or −60.00 to +6.00 dB in steps of 0.01 (spec 2 「メーターと

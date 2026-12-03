@@ -142,7 +142,7 @@ describe("toolbar", () => {
   });
 });
 
-describe("where there is no clip (mock F-PREmpty, spec 3 and 6)", () => {
+describe("where there is no clip (the scene pianoRollEmpty, spec 3 and 6)", () => {
   it("the toolbar has the name of the track of 「弾くと鳴る先」 (user). Two hint sentences at the top left of the note area (「2」is Mono)", async () => {
     show(fakeScene("pianoRollEmpty")!.state);
     await settle();

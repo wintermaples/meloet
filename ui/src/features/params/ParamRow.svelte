@@ -1,4 +1,4 @@
-<!-- A parameter row (spec 2 "Parameter row"; mocks F4-Mixer, R6-Delay). From the left: name (104), control, value (68, right-aligned),
+<!-- A parameter row (spec 2 "Parameter row"; mock R6-Delay). From the left: name (104), control, value (68, right-aligned),
      the mark for writing automation (20×20). Three kinds of control: a smooth value = a horizontal bar; steps = ◂ ▸ and a row
      of 6×6 squares (「3 / 12」 from 6 steps); on/off = a 12×12 square mark.
      While dragging the bar, only the screen moves first; the sound follows SetParam { commit: false } (at most once a frame),
@@ -296,7 +296,7 @@
 </div>
 
 <style>
-  /* Mock F4-Mixer: rows have 8 left and right, gap 8, a line.row line below. */
+  /* The scene mixer: rows have 8 left and right, gap 8, a line.row line below. */
   .row {
     height: var(--part-param-height);
     flex-shrink: 0;

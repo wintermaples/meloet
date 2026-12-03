@@ -1106,7 +1106,7 @@ const RECORDING_LIVE: LiveNotesSnapshot = {
   ],
 };
 
-// ---- the piano roll (mocks A-PianoRoll, F-PR720, F-PR150, F-WidePR, F-PRPlay, F-PRRec) ----
+// ---- the piano roll (mock F-WidePR) ----
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 /** The mocks write the tick of a position or a length as 480 to a beat. */
@@ -1152,7 +1152,7 @@ const MOCK_NOTES: [string, string, string, number][] = [
 ];
 /** D4 E4 F4 of bar 3: quantized, and selected. */
 const QUANTIZED: IndexRange = { start: 14, end: 17 };
-/** Where D4 E4 F4 were played, before they were quantized (read off the gray.7 frames of A-PianoRoll). */
+/** Where D4 E4 F4 were played, before they were quantized (read off the gray.7 frames of the scene pianoRoll). */
 const PLAYED_AT: Record<number, number> = { 14: at("3.1.036"), 15: at("3.1.312"), 16: at("3.2.276") };
 
 const PLAYED_TAKE = 11;
@@ -1168,7 +1168,7 @@ FAKE_TAKES.set(PLAYED_TAKE, {
   })),
 });
 /**
- * The CC tags of A-PianoRoll: sustain pressed 5 times, 6 pitch bend points (shaped like R3-Lanes), no modulation;
+ * The CC tags of the scene pianoRoll: sustain pressed 5 times, 6 pitch bend points (shaped like R3-Lanes), no modulation;
  * and CC 7 for 「そのほかの CC」.
  */
 const MOCK_CONTROLS: NonNullable<FakeTake["controls"]> = [
@@ -1218,7 +1218,7 @@ for (const t of [phrase(14, 4, 21, 6), phrase(15, 4, 19, 7)]) FAKE_TAKES.set(t.i
 const NO_NOTES_TAKE = 16;
 FAKE_TAKES.set(NO_NOTES_TAKE, { id: NO_NOTES_TAKE, length: 4 * BAR, notes: [] });
 
-/** The quantized take of A-PianoRoll with G4 written at 5.1.000, after the clip's end: the clip grew to bar 5. */
+/** The quantized take of the scene pianoRoll with G4 written at 5.1.000, after the clip's end: the clip grew to bar 5. */
 const GROWN_TAKE = 18;
 FAKE_TAKES.set(GROWN_TAKE, {
   ...FAKE_TAKES.get(QUANTIZED_TAKE)!,
@@ -1257,7 +1257,7 @@ function pianoRollView(take: number, scaleLock: boolean): PianoRollView {
   };
 }
 
-/** A-PianoRoll: the clip 「イントロ」 (bars 1–4, one take) in the piano roll, D4 E4 F4 selected, stopped at 3.1.000. */
+/** the clip 「イントロ」 (bars 1–4, one take) in the piano roll, D4 E4 F4 selected, stopped at 3.1.000. */
 function pianoRollSong(s: AppState): void {
   ready(s);
   s.song.undoCount = 14;
@@ -1275,7 +1275,7 @@ function pianoRollSong(s: AppState): void {
   };
 }
 
-/** A-PianoRoll with the reverb of return A in the params panel (LA-Compose1080). */
+/** The scene pianoRoll with the reverb of return A in the params panel (LA-Compose1080). */
 function pianoRollParams(s: AppState): void {
   pianoRollSong(s);
   const insert: InsertRef = { strip: RETURN_A, slot: 0 };
@@ -1297,7 +1297,7 @@ function pianoRollWide(s: AppState): void {
   });
 }
 
-/** F-PRPlay and F-PRRec: the clip 「Aメロ」 (bars 1–4) with 3 takes, the second shown. */
+/** the clip 「Aメロ」 (bars 1–4) with 3 takes, the second shown. */
 function aMelody(s: AppState, takes: number[]): void {
   ready(s);
   s.song.undoCount = 14;
@@ -1309,7 +1309,7 @@ function aMelody(s: AppState, takes: number[]): void {
   s.status.message = null;
 }
 
-/** F-PRRec: recording take 3 from bar 1; at 4.2.000, C3 E3 G3 held since 4.1.000 and C4 since 4.1.120. */
+/** recording take 3 from bar 1; at 4.2.000, C3 E3 G3 held since 4.1.000 and C4 since 4.1.120. */
 const PIANO_ROLL_LIVE: LiveNotesSnapshot = {
   seq: 22,
   recording: 1,
@@ -1426,7 +1426,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["pianoRoll", "params"],
     meters: QUIET,
   },
-  // A-PianoRoll with the pitch bend point at 2.2.000 selected, for the CC lanes (R3-Lanes). The lanes are opened by clicking their tags.
+  // The scene pianoRoll with the pitch bend point at 2.2.000 selected, for the CC lanes (R3-Lanes). The lanes are opened by clicking their tags.
   pianoRollCc: {
     setup(s) {
       pianoRollSong(s);
@@ -1444,7 +1444,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["pianoRoll"],
     meters: PIANO_ROLL_PLAYING,
   },
-  // No mock board: F-PRPlay playing at 1.3.240, where C3 G3 and C5 sound (E4 and G4 have just ended) and light in the track's color.
+  // No mock board: the scene pianoRollPlay playing at 1.3.240, where C3 G3 and C5 sound (E4 and G4 have just ended) and light in the track's color.
   pianoRollGlow: {
     setup(s) {
       aMelody(s, [14, QUANTIZED_TAKE, 15]);
@@ -1471,14 +1471,14 @@ export const SCENES: Record<string, SceneDef> = {
     },
     live: PIANO_ROLL_LIVE,
   },
-  // The mock F-PREmpty: a new song with no clip, the piano roll open (spec 3: only the grid, and the hint at the top left).
+  // The scene pianoRollEmpty: a new song with no clip, the piano roll open (spec 3: only the grid, and the hint at the top left).
   pianoRollEmpty: {
     setup: ready,
     bands: ["pianoRoll"],
     after: (s) => (s.status.message = { id: "summary", loopBars: null, nothingSelected: true, notes: null }),
     meters: QUIET,
   },
-  // Not from a mock: A-PianoRoll after every note was deleted (the clip stays, its take has no note).
+  // Not from a mock: the scene pianoRoll after every note was deleted (the clip stays, its take has no note).
   pianoRollNoNotes: {
     setup(s) {
       pianoRollSong(s);
@@ -1490,7 +1490,7 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["pianoRoll"],
     meters: QUIET,
   },
-  // Not from a mock: A-PianoRoll after G4 was written at 5.1.000; the clip grew to bars 1–5, the note is selected.
+  // Not from a mock: the scene pianoRoll after G4 was written at 5.1.000; the clip grew to bars 1–5, the note is selected.
   pianoRollGrown: {
     setup(s) {
       pianoRollSong(s);
@@ -2018,7 +2018,7 @@ function shelfSong(s: AppState, shelf: Partial<ShelfView>): void {
 }
 
 // R7-Arrange6: the ● of 「2 ベース」 was pressed, so it is the selected track now.
-// A-PianoRoll in D blues with scale lock on (rows outside in row.out).
+// The scene pianoRoll in D blues with scale lock on (rows outside in row.out).
 SCENES.scaleLocked = {
   setup(s) {
     pianoRollSong(s);
@@ -2158,7 +2158,7 @@ SCENES.shelfReplace = {
   meters: { ...QUIET, keys: [60, 64, 67], velocity: 87, sustain: 127, modulation: 12 },
 };
 
-// F4-Mixer: five tracks, the two returns and the master, playing at 9.2.000. The reverb of return A is the selected
+// five tracks, the two returns and the master, playing at 9.2.000. The reverb of return A is the selected
 // insert, and its first row 「響きの長さ」 is chosen in the parameters panel.
 const RETURN_A: StripRef = { kind: "return", bus: "a" };
 const RETURN_B: StripRef = { kind: "return", bus: "b" };
@@ -2344,7 +2344,7 @@ SCENES.recordingMoving = {
   },
 };
 
-// R7-Drum: 「3 ドラム」 (「スタジオキット」) with its clip 「8ビート」 (bars 1–4, 53 notes) in the piano roll. An 8-beat for three
+// 「3 ドラム」 (「スタジオキット」) with its clip 「8ビート」 (bars 1–4, 53 notes) in the piano roll. An 8-beat for three
 // bars and a half, a tom fill in the last two beats; the snares of 1.2 and 2.2 selected; 「キック」 and 「スネア」 held.
 const DRUM_TAKE = 80;
 const DRUM_CLIP = 81;
@@ -2514,7 +2514,7 @@ SCENES.sf2AddedMany = {
   meters: QUIET,
 };
 
-/** F5-ShelfFx: the inserts of the five strips, with the plugins among them ("Brick EQ" has stopped). */
+/** the inserts of the five strips, with the plugins among them ("Brick EQ" has stopped). */
 function surgeMixer(s: AppState): void {
   surgeSong(s);
   const [piano, bass, drums, pad, surge] = s.song.tracks as [TrackView, TrackView, TrackView, TrackView, TrackView];
@@ -2531,7 +2531,7 @@ function surgeMixer(s: AppState): void {
   for (const t of [piano, bass, drums]) t.gainDb = 0;
 }
 
-// F5-ShelfFx: 「空き ＋」 of the second slot of "5 Surge XT" opened the shelf on the effects; "Dragonfly Hall Reverb" is chosen.
+// 「空き ＋」 of the second slot of "5 Surge XT" opened the shelf on the effects; "Dragonfly Hall Reverb" is chosen.
 SCENES.shelfFx = {
   setup(s) {
     surgeMixer(s);
@@ -2543,7 +2543,7 @@ SCENES.shelfFx = {
   bands: ["mixer", "shelf"],
   meters: { ...QUIET, loadPermille: 240, master: [dbfs(-6.2), dbfs(-7)], position: { tick: at("9.2.000"), ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } },
 };
-// F5-ShelfSearch: the same before a row is chosen. What is typed into the search field is the screen's own
+// the same before a row is chosen. What is typed into the search field is the screen's own
 // (tools/design/shoot_ui.py types "Dragonfly").
 SCENES.shelfSearch = {
   ...SCENES.shelfFx,
@@ -2722,7 +2722,7 @@ SCENES.missingPlugin = {
   bands: ["mixer", "shelf"],
   meters: QUIET,
 };
-// R8-DrumPlay: the scene drumRoll while it plays, at 2.2.000: the closed hi-hat and the snare sound.
+// The scene drumRoll while it plays, at 2.2.000: the closed hi-hat and the snare sound.
 SCENES.drumPlay = {
   ...SCENES.drumRoll!,
   setup(s) {
@@ -2822,7 +2822,7 @@ SCENES.patternMenu = {
     s.transport.position = 2 * BAR;
   },
 };
-// 「1 音ずつ」 on in A-PianoRoll, with a chord held, the grid at 1/8 triplets; the clip has two takes, so the
+// 「1 音ずつ」 on in the scene pianoRoll, with a chord held, the grid at 1/8 triplets; the clip has two takes, so the
 // tool row also carries the take switch (the widest row of a keys clip).
 SCENES.r13W4 = {
   ...SCENES.pianoRoll!,
@@ -2929,7 +2929,7 @@ const pluginSelected = (slot: PluginSlotRef, table: number, more: Partial<Select
 const playingAt = (text: string): FakeMeters["position"] => ({ tick: at(text), ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 });
 
 /**
- * The song of the mocks F-WindowOpen, F-ParamFew and F-ParamNoWindow, playing at 9.2.000: "Brick EQ" on 「3 ドラム」
+ * The song of the scenes windowOpen, paramFew and paramNoWindow, playing at 9.2.000: "Brick EQ" on 「3 ドラム」
  * has stopped, "Dragonfly Reverb" sits on return A. The mocks' fifth track is a voice from the microphone,
  * which is not made yet: here it keeps the band's fifth instrument.
  */
@@ -2961,7 +2961,7 @@ const DRAGONFLY_SLOT: PluginSlotRef = { kind: "insert", insert: { strip: RETURN_
 const SURGE_SLOT: PluginSlotRef = { kind: "instrument", track: BAND_TRACK_ID + 1 };
 const SURGE_WINDOW: PluginWindowView = { slot: SURGE_SLOT, name: "Surge XT", width: 1597, height: 995, largerThanScreen: true };
 
-// F-WindowOpen: the windows of Surge XT (「1 ピアノ」) and of Dragonfly Reverb (return A) are open. The list above
+// the windows of Surge XT (「1 ピアノ」) and of Dragonfly Reverb (return A) are open. The list above
 // 「窓 2」 is the screen's own (tools/design/shoot_ui.py clicks it open). The mock gives no size for the second window.
 SCENES.windowOpen = {
   setup(s) {
@@ -2973,7 +2973,7 @@ SCENES.windowOpen = {
   bands: ["mixer"],
   meters: WINDOW_METERS,
 };
-// F-ParamFew: Dragonfly Reverb (LV2, 18 parameters, no groups) in the panel; its window is not open.
+// Dragonfly Reverb (LV2, 18 parameters, no groups) in the panel; its window is not open.
 // 「…の Decay を動かしています」 of the mock's status line is the screen's own, while a row is dragged.
 SCENES.paramFew = {
   setup(s) {
@@ -2983,7 +2983,7 @@ SCENES.paramFew = {
   bands: ["mixer", "params"],
   meters: WINDOW_METERS,
 };
-// F-ParamNoWindow: Mossy Verb on 「4 パッド」 has a window meloet cannot open yet; a list of steps and switches among its 12 parameters.
+// Mossy Verb on 「4 パッド」 has a window meloet cannot open yet; a list of steps and switches among its 12 parameters.
 SCENES.paramNoWindow = {
   setup(s) {
     windowSong(s);
@@ -3016,7 +3016,7 @@ SCENES.paramSearch = {
   ...SCENES.paramMany,
   after: (s) => (s.status.message = { id: "summary", loopBars: null, nothingSelected: true, notes: null }),
 };
-// F5-MixerBypass: MVerb on 「4 パッド」 is passed by (13-A) and selected; "Brick EQ" on 「3 ドラム」 has stopped. When the
+// MVerb on 「4 パッド」 is passed by (13-A) and selected; "Brick EQ" on 「3 ドラム」 has stopped. When the
 // mock's status line (「… をとばしています ・ … は止まっています…」) is said is not decided.
 SCENES.mixerBypass = {
   setup(s) {
@@ -3214,7 +3214,7 @@ SCENES.markerMoving = {
   meters: QUIET,
 };
 
-// R10-Markers, 「ピアノロールの目盛」: the piano roll of A-PianoRoll with markers in its ruler (names only, not pressable).
+// R10-Markers, 「ピアノロールの目盛」: the piano roll of the scene pianoRoll with markers in its ruler (names only, not pressable).
 SCENES.pianoRollMarkers = {
   setup(s) {
     pianoRollSong(s);
@@ -3278,11 +3278,11 @@ const laneView = (target: AutoTarget, name: LaneName, lane: FakeLane, resting = 
 
 // The fader's places are those of spec 2 「メーターとフェーダーの目盛」: 0.80 is 0 dB, 0.72 −2.4, 0.64 −4.8,
 // 0.52 −8.4, 0.45 −10.5, 0.40 −12.
-/** The volume of 「1 ピアノ」: −4.8 dB at bar 8 (F6-AutoRec, R10-AutoEdit 「いま −4.8 dB」), −2.4 dB at 9.2.000 (F6-MixerAuto). 5 points (F6-ParamMany 「点 5」). */
+/** The volume of 「1 ピアノ」: −4.8 dB at bar 8 (F6-AutoRec, R10-AutoEdit 「いま −4.8 dB」), −2.4 dB at 9.2.000 (the scene mixerAuto). 5 points (F6-ParamMany 「点 5」). */
 const PIANO_VOLUME = fakeLane(501, [["1.1.000", 0.8], ["5.1.000", 0.64], ["8.1.000", 0.64], ["9.2.000", 0.72], ["13.1.000", 0.6]]);
 const PIANO_PAN = fakeLane(502, [["1.1.000", 0.5], ["9.1.000", 0.4]]);
 const PIANO_THRESHOLD = fakeLane(503, [["1.1.000", 0.6], ["9.1.000", 0.45], ["13.1.000", 0.6]]);
-/** The volume of 「4 パッド」: −10.5 dB at 9.2.000, where the hand of F6-MixerRest takes it to −12. */
+/** The volume of 「4 パッド」: −10.5 dB at 9.2.000, where the hand of the scene mixerRest takes it to −12. */
 const PAD_VOLUME = fakeLane(504, [["1.1.000", 0.4], ["9.1.000", 0.45], ["13.1.000", 0.45]]);
 const SURGE_CUTOFF = fakeLane(505, [["1.1.000", 0.6], ["5.1.000", 0.75], ["9.1.000", 0.5]]);
 const SURGE_PITCH = fakeLane(506, [["1.1.000", 0.5], ["13.1.000", 0.5]]);
@@ -3296,7 +3296,7 @@ const PIANO_REF: TrackRef = { number: 1, name: "ピアノ" };
 const PAD_REF: TrackRef = { number: 4, name: "パッド" };
 
 /**
- * The song of the mocks F6-Auto* and F6-Mixer*: the strips of F5-ShelfFx (EQ and compressor on 「1 ピアノ」, MVerb on
+ * The song of the mocks F6-Auto*: the strips of the scene shelfFx (EQ and compressor on 「1 ピアノ」, MVerb on
  * 「4 パッド」), playing. 「1 ピアノ」 has three lanes: the volume, and folded the pan and the compressor's threshold
  * (the mock's 「▸ パン ▸ プラグインのパラメータ 1」).
  */
@@ -3343,7 +3343,7 @@ SCENES.autoRest = {
   after: (s) => (s.status.message = { id: "automationRested", track: PIANO_REF, target: { kind: "volume" } }),
   meters: autoMeters("8.1.000"),
 };
-// F6-MixerAuto: the mixer while the lanes move the faders of 「1 ピアノ」 (−2.4 dB at the play line) and 「4 パッド」.
+// the mixer while the lanes move the faders of 「1 ピアノ」 (−2.4 dB at the play line) and 「4 パッド」.
 SCENES.mixerAuto = {
   setup(s) {
     autoSong(s, "9.2.000");
@@ -3354,7 +3354,7 @@ SCENES.mixerAuto = {
   after: (s) => (s.status.message = { id: "automationMoving", tracks: [PIANO_REF, PAD_REF], master: false }),
   meters: autoMeters("9.2.000"),
 };
-// F6-MixerRest: the fader of 「4 パッド」 was taken to −12 dB by hand; under it 「休み」 and 「もどす」.
+// the fader of 「4 パッド」 was taken to −12 dB by hand; under it 「休み」 and 「もどす」.
 SCENES.mixerRest = {
   setup(s) {
     autoSong(s, "9.2.000");
@@ -3407,7 +3407,7 @@ SCENES.masterFadeWriting = {
 };
 // 「編集 ▸ 曲の終わりにフェードアウトをつける…」 in a song with no clip.
 SCENES.fadeOutNoClips = { setup: () => {}, after: (s) => (s.status.message = { id: "fadeOutNoClips" }), meters: QUIET };
-// The mixer while the master's lane moves its fader (−6 dB at the play line), with the lanes of F6-MixerAuto.
+// The mixer while the master's lane moves its fader (−6 dB at the play line), with the lanes of the scene mixerAuto.
 SCENES.mixerMasterAuto = {
   setup(s) {
     autoSong(s, "11.1.000");
@@ -5204,7 +5204,7 @@ SCENES.spectrumOff = spectrumScene(false);
 // The same at bars 10 and 100, where the position readout is one and two characters longer.
 SCENES.spectrumBar10 = spectrumScene(true, "10.1.000");
 SCENES.spectrumBar100 = spectrumScene(true, "100.1.000");
-// Bar 10000, four characters longer: whether the transport at the smallest window takes the narrow form (spec 1).
+// Bar 10000, four characters longer than the position keeps room for.
 SCENES.spectrumBar10000 = spectrumScene(true, "10000.1.000");
 // ---- 「参考曲」 on while the band plays: the toggle lit, the reference's marks over the bars, the gain in the
 // status line. shoot_ui.py r13P3Menu opens its ▾.
@@ -5844,7 +5844,7 @@ SCENES.r14N7 = {
   },
   meters: QUIET,
 };
-// The piano roll of A-PianoRoll with a take whose notes carry marks: every third one as the AI link wrote it, some changed by both.
+// The piano roll of the scene pianoRoll with a take whose notes carry marks: every third one as the AI link wrote it, some changed by both.
 const N7_TAKE = 881;
 SCENES.r14N7Roll = {
   setup(s) {

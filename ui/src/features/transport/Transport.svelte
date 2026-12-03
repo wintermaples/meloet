@@ -1,4 +1,4 @@
-<!-- The transport band (the top band of mock Main, F-Empty, F-Connect3, F-Connect4, F-ArrangeRec; the ▾ from F-Menus, F-PR150;
+<!-- The transport band (the top band of mock Main, F-Empty, F-Connect3, F-Connect4, F-ArrangeRec; the ▾ from F-Menus, the scene pianoRoll125;
      the overflow part left of the master's box from LA-Rows1280, its order in transportFit.ts). -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
@@ -15,7 +15,7 @@
   import { ALL_SHOWN, sameFit, transportFit, type TransportFit } from "./transportFit";
   import Overflow from "../../parts/Overflow.svelte";
   import { keyNames, type ListEntry } from "../../parts/menu/list";
-  import { PeakHold, peakNumberText, peakText, tempoText } from "../../model/format";
+  import { PeakHold, peakText, tempoText } from "../../model/format";
   import { metrics } from "../../state/metrics.svelte";
   import NumberField from "../../parts/NumberField.svelte";
   import ReferenceButton from "./ReferenceButton.svelte";
@@ -79,14 +79,6 @@
         !(el instanceof HTMLCanvasElement),
     ) as HTMLElement[];
     const w = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.offsetWidth ?? 0;
-    // When the position labels are hidden, the position field and the master also take the narrow form of mock F-PR150.
-    const narrowing =
-      metrics.px("mock.transport.master") -
-      metrics.px("mock.transport.master-narrow") +
-      2 * (metrics.px("space.3") - metrics.px("space.2")) +
-      (metrics.px("space.4") - metrics.px("space.3"));
-    const labels = [0, 1].reduce((sum, i) => sum + Math.max(0, w(`label-${i}`) - w(`readout-${i}`)), 0) + narrowing;
-    const shownLabels = parts.positionLabels ? labels : 0;
     // A key adds its width plus the gap inside the button (space.1).
     const keys = KEYS.reduce((sum, _, i) => sum + (w(`key-${i}`) > 0 ? w(`key-${i}`) + metrics.px("space.1") : 0), 0);
     const shownKeys = parts.keys ? keys : 0;
@@ -101,7 +93,6 @@
       pad +
       widths +
       gap * Math.max(0, fixed.length - 1) -
-      shownLabels -
       shownKeys -
       (parts.overdub ? overdub : 0) -
       (parts.keepPlayed ? keep : 0) -
@@ -115,7 +106,6 @@
         songName: w("songName") + gap,
         load: w("load") + gap,
         countIn: Math.max(w("countIn"), w("countInCounting")) + gap,
-        positionLabels: labels,
         overdub,
       },
       { songName: w("songStub") + gap },
@@ -487,9 +477,9 @@
     {/if}
   </div>
 
-  <div class="position" class:narrow={!parts.positionLabels}>
+  <div class="position">
     <div class="col" use:glSlot={positionCover}>
-      {#if parts.positionLabels}<span class="m-lbl" use:term={"小節 . 拍 . ティック"}>{t("transport.position")}</span>{/if}
+      <span class="m-lbl" use:term={"小節 . 拍 . ティック"}>{t("transport.position")}</span>
       <NumberField
         value={position}
         parse={(s) => readPosition(s, map)}
@@ -503,7 +493,7 @@
       />
     </div>
     <div class="col" use:glSlot={positionCover}>
-      {#if parts.positionLabels}<span class="m-lbl">{t("transport.time")}</span>{/if}
+      <span class="m-lbl">{t("transport.time")}</span>
       <span class="m-readout" data-test="transport-time">{clock}</span>
     </div>
   </div>
@@ -587,20 +577,14 @@
   <!-- No slot: it does not change at 60 Hz. -->
   <Overflow rows={overflowRows} test="transport-overflow" />
 
-  <div class="master" class:narrow={!parts.positionLabels} use:glSlot={COVER}>
+  <div class="master" use:glSlot={COVER}>
     {#if spectrumShown}
       <div class="spectrum" aria-hidden="true" data-test="transport-spectrum" use:glSlot={SPECTRUM}></div>
     {/if}
     <div class="master-col">
       <div class="master-head">
         <span class="m-lbl" use:term={"マスター"}>{t("transport.master")}</span>
-        {#if parts.positionLabels}
-          <span class="m-num master-db" data-test="transport-master-db" use:term={"dB"}>{peakText(masterPeak)}</span>
-        {:else}
-          <span class="m-num master-db" data-test="transport-master-db" use:tip={t("transport.masterTip", { value: peakText(masterPeak) })}
-            >{peakNumberText(masterPeak)}</span
-          >
-        {/if}
+        <span class="m-num master-db" data-test="transport-master-db" use:term={"dB"}>{peakText(masterPeak)}</span>
       </div>
       <div class="meter" use:glSlot={{ kind: "meter", source: "master", gap: metrics.px("space.1") }}></div>
     </div>
@@ -616,10 +600,6 @@
     <span class="m-btn" data-part="replay">{t("transport.replay")}</span>
     <span class="m-btn" data-part="keepPlayed">{t("transport.keepPlayed")}</span>
     <span class="spectrum" data-part="spectrum"></span>
-    <span class="m-lbl" data-part="label-0">{t("transport.position")}</span>
-    <span class="m-readout" data-part="readout-0" style:min-width="{positionChars}ch">{position}</span>
-    <span class="m-lbl" data-part="label-1">{t("transport.time")}</span>
-    <span class="m-readout" data-part="readout-1">{clock}</span>
     {#each KEYS as k, i (i)}<span class="m-num" data-part="key-{i}">{k}</span>{/each}
   </div>
 </header>
@@ -745,12 +725,6 @@
     background: var(--color-gray-0);
     border: var(--line-hair) solid var(--color-line-thin);
   }
-  /* When the position labels are hidden (mock F-PR150, F-Menus). */
-  .position.narrow {
-    height: var(--mock-transport-readout-narrow);
-    gap: var(--space-3);
-    padding: 0 var(--space-2);
-  }
   .col {
     display: flex;
     flex-direction: column;
@@ -796,9 +770,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-  }
-  .master.narrow .master-col {
-    width: var(--mock-transport-master-narrow);
   }
   /* 24 bars in part.spectrum.width, as tall as the master's box. */
   .spectrum {

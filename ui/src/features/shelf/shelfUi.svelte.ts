@@ -183,7 +183,7 @@ export type ShelfStatus =
 
 /**
  * The shelf state shown in the status line. Only when the shelf is in front and nothing is auditioning or playing a sample.
- * While searching: 「さがす「Dragonfly」・ 合う物 4 個」 (mock F5-ShelfSearch).
+ * While searching: 「さがす「Dragonfly」・ 合う物 4 個」 (the scene shelfSearch).
  * The instrument list: 「音色 31 ・ ピアノ ・ 鍵盤 と ギター をひらいています」; the effect list: 「エフェクト 512 ・ リバーブ をひらいています」
  * (spec 6). count is the number of rows shown; groups are the open headings.
  */

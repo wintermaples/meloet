@@ -22,5 +22,5 @@ export function take(notes: [number, number, number, number?][], id = 7, extra: 
   };
 }
 
-/** 40 px per beat (40 / TPQ px per tick), top row C5, 12 px per row, 696 × 492 (the size of mock A-PianoRoll). */
+/** 40 px per beat (40 / TPQ px per tick), top row C5, 12 px per row, 696 × 492 (the size of the scene pianoRoll). */
 export const GEOM: RollGeom = { scrollTick: 0, ppt: 40 / TPQ, topKey: 72, rowH: 12, width: 696, height: 492 };

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ALL_SHOWN, TRANSPORT_ORDER, sameFit, transportFit, type TransportFit } from "../../../src/features/transport/transportFit";
 
 // Widths are examples (CSS px at 100 %). overflow is the overflow button (28) with the gap before it (12).
-const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20, overdub: 60 };
+const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, overdub: 60 };
 const stubs = { songName: 40 };
 const OVERFLOW = 40;
 const all = Object.values(w).reduce((a, b) => a + b, 0);
@@ -26,7 +26,7 @@ describe("the order of hiding", () => {
     expect(hidden(at(afterKeep - 1))).toEqual(["keepPlayed", "keys"]);
   });
 
-  it("then the keys, the song name (its ▾ stays), 「処理の負荷」 (into the overflow part), the count-in (the metronome's ▾ stays), the position labels, and 「重ねる」 last", () => {
+  it("then the keys, the song name (its ▾ stays), 「処理の負荷」 (into the overflow part), the count-in (the metronome's ▾ stays), and 「重ねる」 last", () => {
     let room = all - w.keepPlayed + OVERFLOW - w.keys;
     expect(hidden(at(room))).toEqual(["keepPlayed", "keys"]);
     room -= w.songName - stubs.songName;
@@ -35,13 +35,11 @@ describe("the order of hiding", () => {
     expect(hidden(at(room))).toEqual(["keepPlayed", "keys", "songName", "load"]);
     room -= w.countIn;
     expect(hidden(at(room))).toEqual(["keepPlayed", "keys", "songName", "load", "countIn"]);
-    room -= w.positionLabels;
-    expect(hidden(at(room))).toEqual(["keepPlayed", "keys", "songName", "load", "countIn", "positionLabels"]);
-    expect(hidden(at(room - 1))).toEqual(["keepPlayed", "keys", "songName", "load", "countIn", "positionLabels", "overdub"]);
+    expect(hidden(at(room - 1))).toEqual(["keepPlayed", "keys", "songName", "load", "countIn", "overdub"]);
     expect(at(room).shown.overdub).toBe(true);
   });
 
-  it("the overflow part holds only what leaves no ▾ of its own; the key hints and the labels are not moved", () => {
+  it("the overflow part holds only what leaves no ▾ of its own; the key hints are not moved", () => {
     const least = at(0);
     expect(inOverflow(least)).toEqual(["keepPlayed", "load", "overdub"]);
     expect(Object.values(least.shown).every((s) => !s)).toBe(true);
@@ -75,7 +73,7 @@ describe("the bars of the master's sound (E7)", () => {
     const folded = all - w.keepPlayed + OVERFLOW;
     expect([at(folded + 30, 30).shown.keepPlayed, at(folded + 30, 30).spectrum]).toEqual([false, false]);
     // 「重ねる」 going in last leaves its room (60) beside the button: still no bars.
-    const last = folded - w.keys - (w.songName - stubs.songName) - w.load - w.countIn - w.positionLabels - 1;
+    const last = folded - w.keys - (w.songName - stubs.songName) - w.load - w.countIn - 1;
     expect(at(last, 50).shown.overdub).toBe(false);
     expect(at(last, 50).spectrum).toBe(false);
     for (let room = 0; room <= all + 300; room += 1) {

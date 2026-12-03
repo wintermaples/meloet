@@ -79,7 +79,10 @@ pub fn of_track(doc: &Doc, track: TrackId, language: Language) -> Option<Song> {
     let mut doc = song_template(doc);
     doc.tracks = vec![Arc::new(kept)];
     doc.folders = Vec::new();
-    Some(song_of(doc, language))
+    Some(song_of(
+        meloet_model::templates::without_lost_marks(doc),
+        language,
+    ))
 }
 
 /// The song a chain template keeps of the effects of `strip` of `doc`. `None` for a strip
@@ -99,7 +102,10 @@ pub fn of_chain(doc: &Doc, strip: StripId, language: Language) -> Option<Song> {
     }
     doc.tracks = vec![Arc::new(track)];
     doc.folders = Vec::new();
-    Some(song_of(doc, language))
+    Some(song_of(
+        meloet_model::templates::without_lost_marks(doc),
+        language,
+    ))
 }
 
 /// The song a song template keeps of `song`.

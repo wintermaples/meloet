@@ -1,10 +1,10 @@
 // Folders in the arrange (spec 3). Pure functions that do not know the DOM.
 // A folder's row (size.row) is right above its first track; folded (▸), its tracks have no rows and the row shows their clips thin.
-// x is as in arrangeGeom: "px from the song start − horizontal scroll"; y is px from the top of the track rows.
+// x is as in lanes.ts: "px from the song start − horizontal scroll"; y is px from the top of the track rows.
 
-import type { FolderView, TrackView } from "../../bridge";
-import type { GlRect } from "../../gl/slot";
-import { tickToX, trackColor, type View } from "../arrangeGeom";
+import type { FolderView, TrackView } from "../bridge";
+import type { GlRect } from "../gl/slot";
+import { tickToX, trackColor, type View } from "./lanes";
 
 /** A folder's row: before the shown track at `at` (`shown.length`: after the last one). */
 export interface FolderSpot {

@@ -4,10 +4,10 @@
 
 import type { ChordName, ChordQuality, ChordView, KeyChangeView, KeyName, MusicalScale } from "../../bridge";
 import { t, type TextKey } from "../../text";
-import { pitchClassName } from "../format";
+import { pitchClassName } from "../../model/format";
 import type { TempoMap } from "../../time/tempoMap";
 import { keyChords } from "../pianoroll/chords";
-import { ticksPerBeat } from "../time";
+import { ticksPerBeat } from "../../time/position";
 
 /** The order of the lists (Rust's `ChordQuality::ALL`). */
 export const CHORD_QUALITIES: readonly ChordQuality[] = [

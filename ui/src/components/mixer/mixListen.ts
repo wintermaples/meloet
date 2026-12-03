@@ -4,7 +4,7 @@
 import type { Command, HistoryRow, MixFrom, MixLevelView, MixListenView, MixMatchOver, SectionBoxView, SongView, TickSpan } from "../../bridge";
 import { MIX_MATCH_HERE_BARS } from "../../bridge/mixSnapshots";
 import { t, type TextKey } from "../../text";
-import { barBeatTick, type Bars } from "../time";
+import { barBeatTick, type Bars } from "../../time/position";
 import { compareAmount } from "./compare";
 
 /** The same mix: the same history row (index and step) or the same snapshot. */

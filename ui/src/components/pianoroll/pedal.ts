@@ -3,8 +3,8 @@
 
 import type { Command, PedalFixView, PedalSpotView } from "../../bridge";
 import { STATUS_JOIN, t } from "../../text";
-import { noteName } from "../meterFormat";
-import { barBeatTick, type Bars } from "../time";
+import { noteName } from "../../model/meterFormat";
+import { barBeatTick, type Bars } from "../../time/position";
 
 /** 「強さ」: 0 「はっきりにごる所だけ」, 1 「ふつう」, 2 「全部」. */
 export type PedalStrength = 0 | 1 | 2;

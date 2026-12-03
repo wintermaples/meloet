@@ -6,7 +6,7 @@
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
   import { bandCountsShown, bandTabWidth, textWidth } from "./fit";
-  import { dbNumber, termParts } from "./format";
+  import { dbNumber, termParts } from "../model/format";
   import { metrics } from "./metrics.svelte";
 
   /** term is the term tip of the name; countTerm is the term inside the count text (only terms that are in spec 5). */

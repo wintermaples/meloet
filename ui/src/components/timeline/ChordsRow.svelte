@@ -12,14 +12,14 @@
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
-  import { tickToX, xToTick, type View } from "../arrangeGeom";
-  import { scaleName } from "../format";
+  import { tickToX, xToTick, type View } from "../../geom/lanes";
+  import { scaleName } from "../../model/format";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
   import { metrics } from "../metrics.svelte";
-  import { trackDrums } from "../pianoroll/drums";
+  import { trackDrums } from "../../model/drums";
   import ScaleMenu from "../pianoroll/ScaleMenu.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { positionText } from "../time";
+  import { positionText } from "../../time/position";
   import { beatHead, chordText, keyAt, laneCells } from "./chordLane";
   import ChordPicker from "./ChordPicker.svelte";
   import { pickTimeline } from "./pick";

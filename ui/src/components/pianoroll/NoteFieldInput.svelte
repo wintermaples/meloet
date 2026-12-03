@@ -5,7 +5,7 @@
      The text being typed (draft) is kept by the parent (so it is not lost when the list row goes out of view and is made again). -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { readField, stepField, type FieldRead, type FieldSpec } from "./noteFields";
+  import { readField, stepField, type FieldRead, type FieldSpec } from "../../model/noteFields";
 
   interface Props {
     spec: FieldSpec;

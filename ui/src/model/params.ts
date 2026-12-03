@@ -1,12 +1,15 @@
-// Rows of the params panel (spec 2 "Parameter row", the reverb and delay of spec 3, architecture 19-3). Pure functions that do not know the DOM.
+// Rows of the params panel (spec 2 "Parameter row", the reverb and delay of spec 3, architecture 19-3), and what the panel
+// shows. Pure functions that do not know the DOM.
 
+import type { InsertRef, ParamsView, PluginSlotRef, PluginView, PluginWindowView, SelectedInsert, SelectedPlugin, SongView, WindowsView } from "../bridge";
 import {
   EFFECT_PARAMS,
   type EffectKind,
   type EffectParam,
-} from "../../bridge/types";
-import { t, type TextKey } from "../../text";
+} from "../bridge/types";
+import { t, type TextKey } from "../text";
 import { eqRowIdle, eqRowShown } from "./eq";
+import { stripSlots } from "./mix";
 
 const MINUS = "−";
 
@@ -216,4 +219,51 @@ export function stepRow(
     selected === null ? -1 : rows.findIndex((r) => r.covers.includes(selected));
   if (at < 0) return (delta > 0 ? rows[0]! : rows.at(-1)!).param;
   return rows[Math.max(0, Math.min(rows.length - 1, at + delta))]!.param;
+}
+
+// ---- What the parameters panel shows and which plugins have a window open, read off the state
+// (protocol 18: `ParamsView`, `WindowsView`) ----
+
+const sameSlot = (a: PluginSlotRef | null, b: PluginSlotRef | null) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The selection when it is an effect that comes with meloet. */
+export function builtinOf(params: ParamsView): SelectedInsert | null {
+  return params.selected?.kind === "builtin" ? params.selected : null;
+}
+
+/** The selection when it is a plugin (in an insert slot, or the instrument of a track). */
+export function pluginOf(params: ParamsView): SelectedPlugin | null {
+  return params.selected?.kind === "plugin" ? params.selected : null;
+}
+
+/** The insert slot the selection sits in, whatever it holds: the slot the mixer frames. null for an instrument. */
+export function selectedInsert(params: ParamsView): InsertRef | null {
+  const sel = params.selected;
+  if (!sel) return null;
+  if (sel.kind === "builtin") return sel.insert;
+  return sel.kind === "plugin" && sel.slot.kind === "insert" ? sel.slot.insert : null;
+}
+
+/** The track whose instrument is the selection. */
+export function selectedInstrument(params: ParamsView): number | null {
+  const sel = params.selected;
+  if (sel?.kind === "sound") return sel.track;
+  return sel?.kind === "plugin" && sel.slot.kind === "instrument" ? sel.slot.track : null;
+}
+
+/** The plugin that sits at `slot` in the song: its name, format and state. */
+export function pluginAt(song: SongView, slot: PluginSlotRef): PluginView | null {
+  if (slot.kind === "instrument") {
+    const sound = song.tracks.find((t) => t.id === slot.track)?.sound;
+    return sound?.kind === "plugin" ? sound : null;
+  }
+  const { strip, slot: index } = slot.insert;
+  const slots = stripSlots(song, strip);
+  const held = slots?.[index]?.effect;
+  return held?.kind === "plugin" ? held : null;
+}
+
+/** The open window of the plugin at `slot` (null: the plugin the shelf auditions), for the mark 「窓がひらいている」. */
+export function windowOf(windows: WindowsView, slot: PluginSlotRef | null): PluginWindowView | null {
+  return windows.list.find((w) => sameSlot(w.slot, slot)) ?? null;
 }

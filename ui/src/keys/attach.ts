@@ -10,17 +10,17 @@ import {
   pianoRollCommand,
   type PianoRollKey,
 } from "../components/pianoroll/commands";
-import type { Shown } from "../components/pianoroll/geom";
+import type { Shown } from "../model/notes";
 import { shown } from "../components/pianoroll/shown.svelte";
-import { shownFor } from "../components/pianoroll/shownNotes";
+import { shownFor } from "../model/shownNotes";
 import {
   cancelDrag,
   prView,
   zoomArrangeBy,
   zoomBy,
 } from "../components/pianoroll/view.svelte";
-import { selectedInsert } from "../components/params/selected";
-import { songDialogEnter } from "../components/songDialog";
+import { selectedInsert } from "../model/params";
+import { songDialogEnter } from "../model/songDialog";
 import {
   shelfConfirmCommand,
   shelfFavoriteCommand,
@@ -32,9 +32,9 @@ import {
   shelfUi,
   startRename,
 } from "../components/tracks.svelte";
-import { shownTick } from "../components/time";
+import { shownTick } from "../time/position";
 import { laneDeleteCommand } from "../components/automation/laneKeys";
-import { joinTarget, pasteableOnSelected, renameClipTarget, repeatTarget } from "../components/clipEdits";
+import { joinTarget, pasteableOnSelected, renameClipTarget, repeatTarget } from "../model/clipEdits";
 import { openRepeatBox } from "../components/arrange/repeatBox.svelte";
 import { startClipRename } from "../components/clipName.svelte";
 import { historyFocused, historyHome, historyJumpCommand, historyStep, selectedRow } from "../components/history/historyUi.svelte";

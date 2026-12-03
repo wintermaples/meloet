@@ -8,13 +8,13 @@ import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.sv
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
 import { timelineKeyCommand } from "../src/components/timeline/keys";
 import { lastPick, pickClips, pickTimeline } from "../src/components/timeline/pick";
-import * as T from "../src/components/timeline/tempoGeom";
+import * as T from "../src/geom/tempoGeom";
 import TempoBand from "../src/components/timeline/TempoBand.svelte";
 import Transport from "../src/components/Transport.svelte";
-import { readPosition } from "../src/components/valueClamp";
-import { barsText } from "../src/components/pianoroll/geom";
+import { readPosition } from "../src/model/valueClamp";
+import { barsText } from "../src/model/notes";
 import { eachGridTick, eachLine, gridTick, mapOf, nearestBarTick, nearestBeatTick, snapToStep, tickOfPosition } from "../src/time/bars";
-import { noteFieldSpec } from "../src/components/pianoroll/noteFields";
+import { noteFieldSpec } from "../src/model/noteFields";
 import { selectedSummary } from "../src/components/pianoroll/notes";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";

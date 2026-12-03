@@ -7,7 +7,7 @@
   import { tipOf } from "../../lib/tip.svelte";
   import { send } from "../../state/app.svelte";
   import type { TempoMap } from "../../time/tempoMap";
-  import type { View } from "../arrangeGeom";
+  import type { View } from "../../geom/lanes";
   import { openContextMenu } from "../menu/contextMenu.svelte";
   import { metrics } from "../metrics.svelte";
   import * as C from "./clash";

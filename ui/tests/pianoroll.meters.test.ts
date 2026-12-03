@@ -10,6 +10,7 @@ import { LaneMouse, valueText, type LaneBox } from "../src/components/pianoroll/
 import { pianoRollCommand } from "../src/components/pianoroll/commands";
 import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import Roll from "../src/components/pianoroll/Roll.svelte";
 import { DEFAULT_ROW_PX, dragReading, prView, pxPerTick } from "../src/components/pianoroll/view.svelte";
 import { gridTick, mapOf, meterAtOf } from "../src/time/bars";
@@ -48,7 +49,7 @@ const ppt = GEOM.ppt;
 const keyY = (key: number) => (GEOM.topKey - key) * GEOM.rowH + 5;
 
 /** The piano roll's mouse wired the way Roll.svelte wires it. */
-function rollDrag(tl: TimelineShape, grid: Grid, shown: G.Shown | null, scrollTick: number, sent: Command[], tool: "draw" | "select" = "draw"): RollDrag {
+function rollDrag(tl: TimelineShape, grid: Grid, shown: Notes.Shown | null, scrollTick: number, sent: Command[], tool: "draw" | "select" = "draw"): RollDrag {
   const map = mapOf(tl);
   const step = G.gridTicks(grid, { num: tl.meterNum, den: tl.meterDen });
   return new RollDrag({
@@ -73,7 +74,7 @@ function rollDrag(tl: TimelineShape, grid: Grid, shown: G.Shown | null, scrollTi
 }
 
 /** A CC lane (pitch bend) wired the way CcLanes.svelte wires it. */
-function laneMouse(tl: TimelineShape, grid: Grid, shown: G.Shown | null, sent: Command[], tool: "draw" | "select"): LaneMouse {
+function laneMouse(tl: TimelineShape, grid: Grid, shown: Notes.Shown | null, sent: Command[], tool: "draw" | "select"): LaneMouse {
   const map = mapOf(tl);
   const step = G.gridTicks(grid, { num: tl.meterNum, den: tl.meterDen });
   return new LaneMouse({
@@ -110,7 +111,7 @@ describe("readings while dragging follow the time signature changes", () => {
     const draw = rollDrag(FOUR_THEN_SIX, EIGHTH, null, 0, sent);
     draw.down(7680 * ppt + 2, keyY(50), NONE);
     expect(draw.reading()).toBe("D3 ・ 2.1.0000 ・ 長さ 1.0000");
-    const n = G.shownOf(take([[7680, 960, 60]]), 0);
+    const n = Notes.shownOf(take([[7680, 960, 60]]), 0);
     const move = rollDrag(FOUR_THEN_SIX, EIGHTH, n, 0, sent, "select");
     move.down(7680 * ppt + 10, keyY(60), NONE);
     move.move(7680 * ppt + 10 + 960 * ppt, keyY(60), NONE);
@@ -119,7 +120,7 @@ describe("readings while dragging follow the time signature changes", () => {
 
   it("a CC point added at bar 7 of the same song reads 7.1.0000", () => {
     const sent: Command[] = [];
-    const m = laneMouse(FOUR_THEN_THREE, SIXTEENTH, G.shownOf(take([[0, TPQ, 60]]), 0), sent, "draw");
+    const m = laneMouse(FOUR_THEN_THREE, SIXTEENTH, Notes.shownOf(take([[0, TPQ, 60]]), 0), sent, "draw");
     m.down(42240 * ppt + 2, 24, NONE);
     expect(m.reading()).toBe(`${valueText(PB, 0)} ・ 7.1.0000`);
   });
@@ -128,7 +129,7 @@ describe("readings while dragging follow the time signature changes", () => {
 describe("CC points and pastes land on the grid lines", () => {
   it("3/4 with 4/4 from bar 2, grid 1/2: a CC point drawn at tick 9000 lands on 9600", () => {
     const sent: Command[] = [];
-    const m = laneMouse(THREE_THEN_FOUR, HALF, G.shownOf(take([[0, TPQ, 60]]), 0), sent, "draw");
+    const m = laneMouse(THREE_THEN_FOUR, HALF, Notes.shownOf(take([[0, TPQ, 60]]), 0), sent, "draw");
     m.down(9000 * ppt, 24, NONE);
     expect(m.up()).toEqual({ type: "addControl", take: 7, tick: 9600, control: PB, value: 0 });
   });
@@ -141,7 +142,7 @@ describe("CC points and pastes land on the grid lines", () => {
       controlNumbers: Uint8Array.from([0]),
       controlValues: Int16Array.from([0]),
     });
-    const m = laneMouse(THREE_THEN_FOUR, HALF, G.shownOf(withPoint, 0), sent, "select");
+    const m = laneMouse(THREE_THEN_FOUR, HALF, Notes.shownOf(withPoint, 0), sent, "select");
     m.down(5760 * ppt, 24, NONE);
     m.move(9000 * ppt, 24, NONE);
     expect(m.up()).toEqual({ type: "moveControls", take: 7, points: [0], ticks: 3840, value: 0 });
@@ -151,7 +152,7 @@ describe("CC points and pastes land on the grid lines", () => {
     const state = fakeState();
     state.timeline = { ...state.timeline, ...THREE_THEN_FOUR };
     state.pianoRoll = { ...state.pianoRoll, clipboardNotes: 2, grid: HALF };
-    const n = G.shownOf(take([[0, TPQ, 60]]), 0, { from: 0, to: 20000 });
+    const n = Notes.shownOf(take([[0, TPQ, 60]]), 0, { from: 0, to: 20000 });
     expect(pianoRollCommand({ kind: "paste" }, { state, shown: n, playTick: 9000 })).toEqual({ type: "pasteNotes", at: 9600 });
   });
 });
@@ -168,10 +169,10 @@ describe("the 「1 小節」 grid in bars of another time signature", () => {
     const state = fakeState();
     state.timeline = { ...state.timeline, ...FOUR_THEN_THREE };
     state.pianoRoll = { ...state.pianoRoll, take: 7, selectedNotes: [{ start: 0, end: 1 }], grid: BAR_GRID };
-    const at5 = G.shownOf(take([[30720, TPQ, 60]]), 0);
+    const at5 = Notes.shownOf(take([[30720, TPQ, 60]]), 0);
     expect(pianoRollCommand({ kind: "nudge", steps: 1, keys: 0 }, { state, shown: at5, playTick: 0 })).toMatchObject({ ticks: 5760 });
     expect(pianoRollCommand({ kind: "nudge", steps: -1, keys: 0 }, { state, shown: at5, playTick: 0 })).toMatchObject({ ticks: -7680 });
-    const at6 = G.shownOf(take([[36480, TPQ, 60]]), 0);
+    const at6 = Notes.shownOf(take([[36480, TPQ, 60]]), 0);
     expect(pianoRollCommand({ kind: "duplicate" }, { state, shown: at6, playTick: 0 })).toMatchObject({ type: "moveNotes", ticks: 5760, copy: true });
   });
 });

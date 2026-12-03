@@ -19,21 +19,21 @@
   import Button from "../Button.svelte";
   import { metrics } from "../metrics.svelte";
   import { shownRightWidth } from "../panes.svelte";
-  import { stripName, stripSlots } from "../mixer/stripName";
-  import { formatName, soundNameText } from "../sounds";
-  import { sfzSkippedTip } from "../sfz";
+  import { stripName, stripSlots } from "../../model/mix";
+  import { formatName, soundNameText } from "../../model/sounds";
+  import { sfzSkippedTip } from "../../model/sfz";
   import { openShelf } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
   import BuiltinList from "./BuiltinList.svelte";
   import ClipPanel from "./ClipPanel.svelte";
   import ClipsPanel from "./ClipsPanel.svelte";
-  import { allRows, rowCount } from "./paramRows";
+  import { allRows, rowCount } from "../../model/params";
   import { paramUi, stopTyping } from "./paramUi.svelte";
   import PluginList from "./PluginList.svelte";
   import SamplerPanel from "./SamplerPanel.svelte";
   import OutsidePanel from "./OutsidePanel.svelte";
   import SoundKnobList from "./SoundKnobList.svelte";
-  import { builtinOf, pluginAt, pluginOf, selectedInsert, windowOf } from "./selected";
+  import { builtinOf, pluginAt, pluginOf, selectedInsert, windowOf } from "../../model/params";
 
   let { onfold }: { onfold: () => void } = $props();
 

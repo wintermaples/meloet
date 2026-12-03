@@ -6,7 +6,7 @@
   import { SCALE_MODES, type MusicalScale, type ScaleMode } from "../../bridge";
   import ScrollArea from "../../lib/ScrollArea.svelte";
   import { t } from "../../text";
-  import { pitchClassName, scaleModeName } from "../format";
+  import { pitchClassName, scaleModeName } from "../../model/format";
 
   interface Props {
     scale: MusicalScale;

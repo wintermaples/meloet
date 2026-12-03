@@ -1,6 +1,6 @@
 // Out-of-range values: set to the nearest end and build the ClampValue content. Unreadable gives null.
 import { describe, expect, it } from "vitest";
-import { nearestDen, readMeter, readPosition, readScaled, readTempo, readVelocity } from "../src/components/valueClamp";
+import { nearestDen, readMeter, readPosition, readScaled, readTempo, readVelocity } from "../src/model/valueClamp";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 const M44 = { num: 4, den: 4 };

@@ -8,7 +8,7 @@ import { COMP_CLIP, createFakeTransport, fakeScene } from "../scenes/fake";
 import { fakeAudioClip, fakeVocalClip } from "../scenes/fakeAudio";
 import { fakeCompValid, fakeCompWindow, fakeTakes } from "../scenes/fakeComp";
 import Arrange from "../src/components/Arrange.svelte";
-import { arrangeRows } from "../src/components/automation/autoGeom";
+import { arrangeRows } from "../src/geom/lanes";
 import * as C from "../src/components/comp/comp";
 import { closeComp, compBand, openComp, openCompOf } from "../src/components/comp/compState.svelte";
 import { waveParts } from "../src/components/arrange/wave";

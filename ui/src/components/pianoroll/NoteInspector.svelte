@@ -17,10 +17,10 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../ChoiceMenu.svelte";
-  import { gridText, scaleName } from "../format";
-  import { keyLabel, rollShowsDrums, selectedKeysFull, selectedKeysText } from "./drums";
+  import { gridText, scaleName } from "../../model/format";
+  import { keyLabel, rollShowsDrums, selectedKeysFull, selectedKeysText } from "../../model/drums";
   import { newSeed, readTool, stepTool, TOOL_FIELDS, TOOL_INPUTS, toolCommand, toolInitial, type Tool, type ToolField } from "./bulkTools";
-  import { GRID_DIVISIONS, indexesOf } from "./geom";
+  import { GRID_DIVISIONS, indexesOf } from "../../model/notes";
   import { grooveChoice, grooveLabel, grooveRows, grooveUses, grooveValue, setGrooveCommand } from "./groove";
   import HabitChart from "./HabitChart.svelte";
   import NoteFieldInput from "./NoteFieldInput.svelte";
@@ -34,7 +34,7 @@
     stepField,
     type FieldName,
     type FieldRead,
-  } from "./noteFields";
+  } from "../../model/noteFields";
   import { selectedSummary } from "./notes";
   import PercentSlider from "./PercentSlider.svelte";
   import ScaleMenu from "./ScaleMenu.svelte";

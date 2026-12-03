@@ -1,15 +1,15 @@
 // The shape of the arrange's 「テンポ ・ 拍子の変更」 band (spec 3 (Y17, 18-C), mock F6-Tempo, Opt6-Tempo). Does not know the DOM.
-// Coordinates of the lower (tempo) row are CSS px from the row's top left. x is the same as arrangeGeom: "px from the song start − horizontal scroll".
+// Coordinates of the lower (tempo) row are CSS px from the row's top left. x is the same as lanes.ts: "px from the song start − horizontal scroll".
 
-import type { TimelineRef, TimelineView } from "../../bridge";
-import type { ColorName } from "../../design/tokens";
-import type { GlRect } from "../../gl/slot";
-import { t } from "../../text";
-import { nearestBarLine, nearestBeatTick } from "../../time/bars";
-import type { TempoMap } from "../../time/tempoMap";
-import { tickToX, xToTick, type View } from "../arrangeGeom";
-import { tempoText } from "../format";
-import { TEMPO_MAX, TEMPO_MIN } from "../time";
+import type { TimelineRef, TimelineView } from "../bridge";
+import type { ColorName } from "../design/tokens";
+import type { GlRect } from "../gl/slot";
+import { t } from "../text";
+import { nearestBarLine, nearestBeatTick } from "../time/bars";
+import type { TempoMap } from "../time/tempoMap";
+import { tickToX, xToTick, type View } from "./lanes";
+import { tempoText } from "../model/format";
+import { TEMPO_MAX, TEMPO_MIN } from "../time/position";
 
 /** A tempo point, including the start of the song (tick 0). */
 export interface TempoPt {

@@ -1,7 +1,7 @@
 // Text cut with "…" anywhere on the page shows its whole text in the term tip box (the owner).
 // jsdom has no layout, so the tests set scrollWidth / clientWidth and the text-overflow by hand.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { selectedKeysFull, selectedKeysText } from "../src/components/pianoroll/drums";
+import { selectedKeysFull, selectedKeysText } from "../src/model/drums";
 import { TIP_DELAY_MS, findCutText, findCutThrough, hideTip, term, tip, tipView, tipVisible, watchCutText } from "../src/lib/tip.svelte";
 
 const LONG = "Arturia KeyLab Essential 61 mk3 MIDI 1";

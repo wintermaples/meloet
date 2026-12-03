@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SamplerView, ShelfView } from "../src/bridge";
 import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
 import { FIRST_SLICE_KEY, MAX_ENVELOPE_MS } from "../src/bridge/types";
-import { drumKeysOf, drumName, keysDrums, trackDrums } from "../src/components/pianoroll/drums";
+import { drumKeysOf, drumName, keysDrums, trackDrums } from "../src/model/drums";
 import { keysOf, keysRows, loopOf, pieceText, samplerFraction, samplerValue, withField } from "../src/components/params/samplerRows";
 import SamplerPanel from "../src/components/params/SamplerPanel.svelte";
 import { shelfCounts, shelfModel, type ShelfLook } from "../src/components/shelfList";
-import { sameSound, soundNameText, soundRefName } from "../src/components/sounds";
+import { sameSound, soundNameText, soundRefName } from "../src/model/sounds";
 import { stepNameText, t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

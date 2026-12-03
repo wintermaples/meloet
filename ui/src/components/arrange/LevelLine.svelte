@@ -14,8 +14,8 @@
   import type { ClipView, LevelPointView, TrackView } from "../../bridge";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { clipBox, rowHeight, rowTop, xToTick, type LaneDims, type View } from "../arrangeGeom";
-  import { dbNumber, signedDb } from "../format";
+  import { clipBox, rowHeight, rowTop, xToTick, type LaneDims, type View } from "../../geom/lanes";
+  import { dbNumber, signedDb } from "../../model/format";
   import { metrics } from "../metrics.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
   import { audioDrag } from "./audioDrag.svelte";

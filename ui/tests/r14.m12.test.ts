@@ -9,7 +9,7 @@ import { CLASH_ABSENT, CLASH_BANDS, CLASH_NOBODY } from "../src/bridge/types";
 import * as C from "../src/components/arrange/clash";
 import ClashHead from "../src/components/arrange/ClashHead.svelte";
 import ClashStrip from "../src/components/arrange/ClashStrip.svelte";
-import { arrangeRows } from "../src/components/automation/autoGeom";
+import { arrangeRows } from "../src/geom/lanes";
 import { closeContextMenu, contextMenu, type MenuEntry, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { trackContextMenu } from "../src/components/trackMenu";
 import { t } from "../src/text";

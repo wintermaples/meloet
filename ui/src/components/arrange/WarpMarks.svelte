@@ -11,13 +11,13 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { mapOf } from "../../time/bars";
-  import { clipBox, xToTick, type LaneDims, type View } from "../arrangeGeom";
+  import { clipBox, xToTick, type LaneDims, type View } from "../../geom/lanes";
   import { metrics } from "../metrics.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { positionText } from "../time";
+  import { positionText } from "../../time/position";
   import { audioDrag } from "./audioDrag.svelte";
   import { waveArea } from "./audioClipGeom";
-  import { clipFrameAt } from "./follow";
+  import { clipFrameAt } from "../../model/follow";
   import { besideOnset, clipOnsetMarks, magnet, markAt, timingOf, warpMoved, warpedTickOf, type Marker } from "./warp";
   import { warpUi } from "./warpUi.svelte";
 

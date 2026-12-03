@@ -6,7 +6,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { metrics } from "../metrics.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { dragSteps } from "./clipFields";
+  import { dragSteps } from "../../model/clipFields";
 
   interface Props {
     /** The value in the song. */

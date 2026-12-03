@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, ClipView, TrackView } from "../src/bridge";
 import { fakeAudioClip, fakeVocalClip } from "../scenes/fakeAudio";
 import Arrange from "../src/components/Arrange.svelte";
-import { joinable, joinTarget } from "../src/components/clipEdits";
+import { joinable, joinTarget } from "../src/model/clipEdits";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { handleKeydown, keyActionUsable, type KeyDeps } from "../src/keys/attach";

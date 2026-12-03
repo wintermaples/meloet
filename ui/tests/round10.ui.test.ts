@@ -6,7 +6,7 @@ import type { AppState, ClipView, TrackView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeAudioClip, fakeVocalClip } from "../scenes/fakeAudio";
 import Arrange from "../src/components/Arrange.svelte";
-import { joinable, joinTarget, overdubClipName, renameClipTarget, splitTick } from "../src/components/clipEdits";
+import { joinable, joinTarget, overdubClipName, renameClipTarget, splitTick } from "../src/model/clipEdits";
 import { clipEdit, renameCommand, stopClipRename } from "../src/components/clipName.svelte";
 import { transportWithOverdub } from "../src/components/fit";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";

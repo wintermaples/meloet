@@ -5,7 +5,7 @@
   import { platformOf } from "../../keys/keys";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { textParts, type TextPart } from "../format";
+  import { textParts, type TextPart } from "../../model/format";
   import { endMacroPick, keepMacroCommand, macroPick, startMacroPick } from "./macros.svelte";
 
   const history = $derived(current.state!.history);

@@ -28,7 +28,7 @@ pub const AUDIO_EXTENSIONS: [&str; 4] = ["wav", "mp3", "flac", "ogg"];
 ///
 /// Where the waveform goes: the take's tick 0 is at `ClipView::start + take_offset` in the
 /// song, and there the file is at `first_frame`. From there on (`meloet_model::FileClock`;
-/// the screen's copy is `ui/src/components/arrange/follow.ts`):
+/// the screen's copy is `ui/src/model/follow.ts`):
 ///
 /// - `source_tempo` is `None`: the audio plays at the file's own speed. The frame of the
 ///   file at a song tick `t` is `first_frame + (seconds(t) − seconds(tick 0 of the take)) ×

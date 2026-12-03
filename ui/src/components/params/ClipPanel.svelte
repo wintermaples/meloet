@@ -37,12 +37,12 @@
   import { STATUS_JOIN, t } from "../../text";
   import { mapOf } from "../../time/bars";
   import Button from "../Button.svelte";
-  import { dbNumber, scaleName, signedDb, tempoText, textParts } from "../format";
-  import { parseDb } from "../mixer/scale";
-  import { stripName } from "../mixer/stripName";
-  import { signed } from "../pianoroll/geom";
-  import { positionText } from "../time";
-  import { centsText, clipLengthLabel, fadeLengthText, parseClipLength, parseClipPosition, parseSourceBpm, parseWhole, pitchReading } from "./clipFields";
+  import { dbNumber, scaleName, signedDb, tempoText, textParts } from "../../model/format";
+  import { parseDb } from "../../model/mix";
+  import { stripName } from "../../model/mix";
+  import { signed } from "../../model/notes";
+  import { positionText } from "../../time/position";
+  import { centsText, clipLengthLabel, fadeLengthText, parseClipLength, parseClipPosition, parseSourceBpm, parseWhole, pitchReading } from "../../model/clipFields";
   import { SNAP_GRIDS, warpUi } from "../arrange/warpUi.svelte";
   import { levelAsk, levelUi } from "../arrange/levelUi.svelte";
   import { LEVEL_MOST_DB_MAX, LEVEL_MOST_DB_MIN } from "../../bridge/types";

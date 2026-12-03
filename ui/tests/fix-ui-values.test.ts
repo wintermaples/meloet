@@ -8,10 +8,10 @@ import { fakeScene } from "../scenes/fake";
 import { historyRowText } from "../src/components/history/stepText";
 import { parseClickDb } from "../src/components/metronome";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
-import { parseDb, parsePan } from "../src/components/mixer/scale";
+import { parseDb, parsePan } from "../src/model/mix";
 import { typedKnob } from "../src/components/params/knobRows";
 import ParamRow from "../src/components/params/ParamRow.svelte";
-import { keyStep } from "../src/components/params/paramRows";
+import { keyStep } from "../src/model/params";
 import PercentSlider from "../src/components/pianoroll/PercentSlider.svelte";
 import * as app from "./fake-app.svelte";
 

@@ -4,10 +4,11 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SCALE_MODES, type AppState, type MusicalScale } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import { scaleModeName, scaleName } from "../src/components/format";
+import { scaleModeName, scaleName } from "../src/model/format";
 import ChordRow from "../src/components/pianoroll/ChordRow.svelte";
 import { keyChords, triadName } from "../src/components/pianoroll/chords";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import { paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
 import table from "../src/components/pianoroll/scaleSteps.table.json";
@@ -90,7 +91,7 @@ function draw(scale: MusicalScale): Batch {
     scale,
     meter: { num: 4, den: 4 },
     step: TPQ / 4,
-    shown: G.shownOf(take([[0, TPQ, 64, 100]]), 0),
+    shown: Notes.shownOf(take([[0, TPQ, 64, 100]]), 0),
     origin: null,
     selected: null,
     live: null,

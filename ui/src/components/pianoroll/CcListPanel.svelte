@@ -25,7 +25,7 @@
     type CcRow,
   } from "./ccFields";
   import NoteFieldInput from "./NoteFieldInput.svelte";
-  import { clampCommand, rejectCommand, type FieldRead } from "./noteFields";
+  import { clampCommand, rejectCommand, type FieldRead } from "../../model/noteFields";
   import { inRanges } from "./notes";
   import { shown } from "./shown.svelte";
   import { ccList } from "./view.svelte";

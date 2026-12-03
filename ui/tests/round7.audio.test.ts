@@ -9,13 +9,13 @@ import AudioClipHandles from "../src/components/arrange/AudioClipHandles.svelte"
 import AudioClipNotes from "../src/components/arrange/AudioClipNotes.svelte";
 import { fileDrag, heardFileEvent, setDropResolver } from "../src/components/arrange/fileDrag.svelte";
 import { audioShapeOf, fadeHandleBox, handleRects, waveArea, gainLineY } from "../src/components/arrange/audioClipGeom";
-import { clipBox, type LaneDims, type View } from "../src/components/arrangeGeom";
+import { clipBox, type LaneDims, type View } from "../src/geom/lanes";
 import type { GlRect } from "../src/gl/slot";
-import { arrangeRows } from "../src/components/automation/autoGeom";
+import { arrangeRows } from "../src/geom/lanes";
 import FileDropNotice from "../src/components/FileDropNotice.svelte";
 import { topMenus } from "../src/components/menu/menus";
 import type { ListRow } from "../src/components/menu/menus";
-import { clipLengthLabel, fadeLengthText, parseClipLength, parseClipPosition } from "../src/components/params/clipFields";
+import { clipLengthLabel, fadeLengthText, parseClipLength, parseClipPosition } from "../src/model/clipFields";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
 import RecoveryHint from "../src/components/RecoveryHint.svelte";

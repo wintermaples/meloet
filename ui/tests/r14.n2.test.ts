@@ -7,7 +7,7 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { fakeReplay, n2Take, N2_CLIP, N2_START } from "../scenes/fakeN2";
 import { ReplayGoingBook } from "../src/bridge/replayGoing";
 import { decodeTake } from "../src/bridge/take";
-import * as G from "../src/components/pianoroll/geom";
+import * as G from "../src/model/notes";
 import { COME_NEW, comingAt, diffOfGoing, diffOfReplay, goingColor } from "../src/components/pianoroll/noteDiff";
 import { paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
 import ReplayRow from "../src/components/pianoroll/ReplayRow.svelte";

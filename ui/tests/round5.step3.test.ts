@@ -9,7 +9,7 @@ import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.sv
 import { stepDb } from "../src/components/mixer/control.svelte";
 import { KEY_COMMIT_MS, KeySteps } from "../src/components/mixer/mixDrag";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
-import { parseDb, parsePan } from "../src/components/mixer/scale";
+import { parseDb, parsePan } from "../src/model/mix";
 import { paramUi } from "../src/components/params/paramUi.svelte";
 import { FOLD_OVER, foldedAtFirst, matchCount, pluginEntries, pluginValueText, sameGroups, stepLabels } from "../src/components/params/pluginRows";
 import { cancelDrag } from "../src/components/pianoroll/view.svelte";

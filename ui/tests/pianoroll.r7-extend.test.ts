@@ -6,6 +6,7 @@ import { Auditioner } from "../src/components/pianoroll/audition";
 import { pianoRollCommand } from "../src/components/pianoroll/commands";
 import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import type { Tool } from "../src/components/pianoroll/view.svelte";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
@@ -15,7 +16,7 @@ const NONE: Mods = { shift: false, alt: false, mod: false };
 const BAR = 4 * TPQ;
 
 // the clip is bar 2 [BAR, 2 * BAR). Note 0 is C4 for 1 beat from 2.1, note 1 is D4 for 1 beat from 2.4 (up to the clip end).
-const n = G.shownOf(
+const n = Notes.shownOf(
   take([
     [0, TPQ, 60],
     [3 * TPQ, TPQ, 62],
@@ -127,6 +128,6 @@ describe("notices", () => {
     const s = fakeScene("pianoRollGrown")!.state;
     const clip = s.song.tracks[0]!.clips[0]!;
     expect([clip.start, clip.end]).toEqual([0, 5 * BAR]);
-    expect(G.barsText(clip.start, clip.end, { num: 4, den: 4 })).toBe("1–5");
+    expect(Notes.barsText(clip.start, clip.end, { num: 4, den: 4 })).toBe("1–5");
   });
 });

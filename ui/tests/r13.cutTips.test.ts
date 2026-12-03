@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TakeNotes } from "../src/bridge";
 import EndpointRow from "../src/components/EndpointRow.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
-import { selectedKeysFull } from "../src/components/pianoroll/drums";
+import { selectedKeysFull } from "../src/model/drums";
 import { TIP_DELAY_MS, cutTextOf, findCutText, hideTip, tipAround, tipView, tipVisible, watchCutText } from "../src/lib/tip.svelte";
 import * as app from "./fake-app.svelte";
 

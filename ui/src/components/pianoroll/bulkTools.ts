@@ -3,7 +3,7 @@
 // Pure functions that do not know the DOM: the fields' ranges, reading typed text, and the intents to send. Rust does the maths.
 
 import type { Command, ValueField } from "../../bridge";
-import { readVelocityLoose, type FieldRead } from "./noteFields";
+import { readVelocityLoose, type FieldRead } from "../../model/noteFields";
 
 export type ToolField = "percent" | "rampFrom" | "rampTo" | "spread" | "strum" | "jitter";
 export type Tool = "percent" | "ramp" | "spread" | "strumTop" | "strumBottom" | "jitter";

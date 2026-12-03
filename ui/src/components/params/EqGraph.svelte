@@ -40,7 +40,7 @@
     withBand,
     xOf,
     type EqBandAt,
-  } from "./eq";
+  } from "../../model/eq";
 
   let { sel }: { sel: SelectedInsert } = $props();
 

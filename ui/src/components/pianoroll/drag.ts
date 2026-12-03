@@ -3,39 +3,14 @@
 // Esc (cancel) goes back to before moving. Coordinates are CSS px of the note area (the velocity lane uses the same horizontal coordinate).
 
 import type { Command, MusicalScale } from "../../bridge";
-import type { Bars } from "../time";
+import type { Bars } from "../../time/position";
 import { meterAtOf } from "../../time/bars";
 import type { Snapper } from "./geom";
 import { chordOf } from "./audition";
 import { isChord, rootOf, SINGLE, stampKeys, type ChordPick } from "./chords";
-import {
-  clampVelocity,
-  drawLength,
-  drawStart,
-  drumMoveKeys,
-  hitNote,
-  indexesOf,
-  keyToY,
-  lengthText,
-  moveDelta,
-  noteEnd,
-  noteShown,
-  noteStart,
-  notesInBox,
-  positionText,
-  resizeDelta,
-  resizeStartDelta,
-  signed,
-  signedLength,
-  tickToX,
-  velocityDelta,
-  writable,
-  xToTick,
-  yToKey,
-  type RollGeom,
-  type Shown,
-} from "./geom";
-import { keyLabel } from "./drums";
+import { clampVelocity, drawLength, drawStart, drumMoveKeys, hitNote, keyToY, moveDelta, notesInBox, resizeDelta, resizeStartDelta, tickToX, velocityDelta, writable, xToTick, yToKey, type RollGeom } from "./geom";
+import { indexesOf, lengthText, noteEnd, noteShown, noteStart, positionText, signed, signedLength, type Shown } from "../../model/notes";
+import { keyLabel } from "../../model/drums";
 import type { Tool } from "./view.svelte";
 import { t } from "../../text";
 import type { IndexRange } from "../../bridge";

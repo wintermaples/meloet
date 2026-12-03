@@ -7,10 +7,10 @@ import { arrangeDeleteUsable, keyActionUsable, pianoRollOpen, runKeyAction, song
 import type { KeyAction, Platform } from "../../keys/keys";
 import { chordText, shortcutMap } from "../../keys/shortcuts";
 import { t, type TextKey } from "../../text";
-import { gridText, pitchClassName, scaleModeName } from "../format";
-import { GRID_DIVISIONS, indexesOf } from "../pianoroll/geom";
+import { gridText, pitchClassName, scaleModeName } from "../../model/format";
+import { GRID_DIVISIONS, indexesOf } from "../../model/notes";
 import { shown } from "../pianoroll/shown.svelte";
-import { shownFor } from "../pianoroll/shownNotes";
+import { shownFor } from "../../model/shownNotes";
 import { prView, zoomRowsBy } from "../pianoroll/view.svelte";
 import { about, openAbout } from "../about/about.svelte";
 import { exportedOpen } from "../export/exported";

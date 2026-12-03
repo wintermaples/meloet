@@ -8,7 +8,7 @@ import AboutDialog from "../src/components/about/AboutDialog.svelte";
 import { about, closeAbout, openAbout, showLicenses } from "../src/components/about/about.svelte";
 import Arrange from "../src/components/Arrange.svelte";
 import InputMeter from "../src/components/InputMeter.svelte";
-import { askInStatus, failedLines, fetchingLines, flowHintUp, minutesOf, packBand, packInStatus, percentOf } from "../src/components/pack/pack";
+import { askInStatus, failedLines, fetchingLines, flowHintUp, minutesOf, packBand, packInStatus, percentOf } from "../src/model/pack";
 import RightRail from "../src/components/RightRail.svelte";
 import SettingsDialog from "../src/components/SettingsDialog.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";

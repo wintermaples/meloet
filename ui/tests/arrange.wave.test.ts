@@ -15,7 +15,7 @@ import { audioDrag } from "../src/components/arrange/audioDrag.svelte";
 import { clipFadeGain } from "../src/components/arrange/fade";
 import * as W from "../src/components/arrange/wave";
 import { WAVE_POLL_MS, WaveBook, type WaveFetch } from "../src/components/arrange/wavePeaks.svelte";
-import * as G from "../src/components/arrangeGeom";
+import * as G from "../src/geom/lanes";
 import { mock, tokensAt } from "../src/design/tokens";
 import { runFrameCallbacks, watchSlots, type GlSlot, type GlWave } from "../src/gl/slot";
 import type { WaveSource } from "../src/gl/wave";

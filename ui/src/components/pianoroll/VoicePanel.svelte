@@ -22,7 +22,7 @@
   import { t } from "../../text";
   import { gridTick, mapOf, meterAtOf } from "../../time/bars";
   import ChoiceMenu from "../ChoiceMenu.svelte";
-  import { guideLabel, guideRows, guideValue } from "../retake/retake";
+  import { guideLabel, guideRows, guideValue } from "../../model/retake";
   import { gridTicks } from "./geom";
   import PercentSlider from "./PercentSlider.svelte";
   import { sendFix, voice } from "./voice.svelte";

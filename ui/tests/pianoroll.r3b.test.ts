@@ -17,7 +17,8 @@ import {
 import { pianoRollCommand } from "../src/components/pianoroll/commands";
 import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
-import { noteFieldSpec, readField, clampCommand } from "../src/components/pianoroll/noteFields";
+import * as Notes from "../src/model/notes";
+import { noteFieldSpec, readField, clampCommand } from "../src/model/noteFields";
 import { noteMarks } from "../src/components/pianoroll/paint";
 import { rollMenu, type RollMenuFacts } from "../src/components/pianoroll/rollMenu";
 import { DEFAULT_ROW_PX, prView, ROW_PX_STEPS, rowHeight, zoomRowsBy } from "../src/components/pianoroll/view.svelte";
@@ -84,7 +85,7 @@ describe("vertical zoom", () => {
 
 describe("left edge of notes", () => {
   // 1 beat is 40 px. Note 0: C4 from 1.1 for 1 beat, note 1: D4 from 1.2 for 1 beat, note 2: E4 from 1.3 for 1/16 (TPQ / 4 ticks, 10 px).
-  const n = G.shownOf(
+  const n = Notes.shownOf(
     take([
       [0, TPQ, 60, 80],
       [TPQ, TPQ, 62, 100],
@@ -239,7 +240,7 @@ describe("playing or not", () => {
   });
 
   describe("pressing and moving notes", () => {
-    const n = G.shownOf(
+    const n = Notes.shownOf(
       take([
         [0, TPQ, 60, 80],
         [TPQ, 2 * TPQ, 62, 100],
@@ -325,7 +326,7 @@ describe("playing or not", () => {
 
   it("intents made by ↑ ↓ (nudge in pianoRollCommand) are told to the piano roll component. ← → are not", () => {
     const s = fakeScene("pianoRoll")!.state;
-    const shown = G.shownOf(take([[0, TPQ, 60, 80]], s.pianoRoll.take!), 0);
+    const shown = Notes.shownOf(take([[0, TPQ, 60, 80]], s.pianoRoll.take!), 0);
     s.pianoRoll.selectedNotes = [{ start: 0, end: 1 }];
     const heard: Command[] = [];
     const stop = onNudgeKeys((c) => heard.push(c));

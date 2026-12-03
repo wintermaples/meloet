@@ -4,8 +4,9 @@
 import type { AppState, Command } from "../../bridge";
 import { gridTick, mapOf, meterAtOf } from "../../time/bars";
 import { nudgedKeys } from "./audition";
-import { drumKeysOf, pianoRollDrums, pianoRollTrack } from "./drums";
-import { drumMoveKeys, duplicateTicks, gridTicks, indexesOf, noteStart, type Shown } from "./geom";
+import { drumKeysOf, pianoRollDrums, pianoRollTrack } from "../../model/drums";
+import { drumMoveKeys, duplicateTicks, gridTicks } from "./geom";
+import { indexesOf, noteStart, type Shown } from "../../model/notes";
 
 export type PianoRollKey =
   | { kind: "nudge"; steps: number; keys: number }

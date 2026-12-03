@@ -1,7 +1,7 @@
 // Functions that do not know the DOM, used by the scan strip, the stopped-plugins dialog and plugin locations (spec 2, spec 3 Y13, spec 6).
 import type { PluginFormat, ScanStopReason } from "../../bridge";
 import { STATUS_JOIN, t, type TextKey } from "../../text";
-import { textParts } from "../format";
+import { textParts } from "../../model/format";
 
 export interface ScanStripText {
   /** 「スキャン中」 */

@@ -8,13 +8,13 @@
   import type { LaneView } from "../../bridge";
   import { everyGlFrame, glSlot, type GlRect } from "../../gl/slot";
   import { current } from "../../state/app.svelte";
-  import { tickToX, type View } from "../arrangeGeom";
+  import { tickToX, type View } from "../../geom/lanes";
   import { metrics } from "../metrics.svelte";
   import { TICKS_PER_QUARTER } from "../../time/ticks";
   import * as A from "./autoGeom";
   import { playTick, pointsOf } from "./autoState.svelte";
   import { handAt } from "./handValue";
-  import { isOnTrack, sameTarget, type LaneOwner } from "./laneValue";
+  import { isOnTrack, sameTarget, type LaneOwner } from "../../model/lanes";
 
   interface Props {
     track: LaneOwner;

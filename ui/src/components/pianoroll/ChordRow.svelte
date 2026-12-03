@@ -10,11 +10,11 @@
   import { term } from "../../lib/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { scaleName } from "../format";
+  import { scaleName } from "../../model/format";
   import { Auditioner, fixedOr100 } from "./audition";
   import { chooseChord, chordPick } from "./chordPick.svelte";
   import { auditionKeys, keyChords, listenKeys, progressionChords, samePick, triadName, type ChordPick, type Progression, type Voicing } from "./chords";
-  import { rollShowsDrums } from "./drums";
+  import { rollShowsDrums } from "../../model/drums";
   import { ChordSequence, chordMs, firstBar, progressionLane, progressionNotes } from "./progression";
   import ProgressionMenu from "./ProgressionMenu.svelte";
   import { shown } from "./shown.svelte";

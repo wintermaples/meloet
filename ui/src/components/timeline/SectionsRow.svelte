@@ -10,11 +10,11 @@
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
-  import { tickToX, xToTick, type View } from "../arrangeGeom";
+  import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { openContextMenu } from "../menu/contextMenu.svelte";
   import { metrics } from "../metrics.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { positionText } from "../time";
+  import { positionText } from "../../time/position";
   import { TRACK_COLORS } from "../trackMenu";
   import { boxColor, dropAt, dropPlaces, moveCommand, type DropPlace } from "./sectionLane";
   import { openSectionOrder } from "./sectionOrder.svelte";

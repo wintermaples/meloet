@@ -9,14 +9,14 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
-  import { tickToX, type View } from "../arrangeGeom";
-  import { tempoText } from "../format";
+  import { tickToX, type View } from "../../geom/lanes";
+  import { tempoText } from "../../model/format";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
   import { metrics } from "../metrics.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { meterFieldOf, meterText, positionText, stepMeter, stepTempo, type Meter } from "../time";
-  import { readMeter, readTempo, type ClampNote } from "../valueClamp";
-  import * as T from "./tempoGeom";
+  import { meterFieldOf, meterText, positionText, stepMeter, stepTempo, type Meter } from "../../time/position";
+  import { readMeter, readTempo, type ClampNote } from "../../model/valueClamp";
+  import * as T from "../../geom/tempoGeom";
   import { pickTimeline } from "./pick";
   import ValueInput from "./ValueInput.svelte";
 

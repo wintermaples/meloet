@@ -21,7 +21,7 @@ import {
   type SoundRef,
 } from "../bridge";
 import { t, type TextKey } from "../text";
-import { rowHasKey, sameEffect, sameSound } from "./sounds";
+import { rowHasKey, sameEffect, sameSound } from "../model/sounds";
 
 export type ShelfList = "instruments" | "effects";
 

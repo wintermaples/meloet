@@ -2,11 +2,11 @@
 // Reading and writing field text, the allowed ranges, the step for ↑ ↓, and the intents to send (SetNotesField, RejectValue, ClampValue).
 // If it reads as a number but is out of range, it is set to the nearest end and decided. Only what cannot be read is "broken".
 
-import type { ClipView, Command, NoteField, TakeNotes, ValueField } from "../../bridge";
-import { noteLengthText, notePositionText, rangeText } from "../format";
-import { noteName } from "../meterFormat";
-import { barAt, barsMap, meterAtOf, perBeatOf, tickOfPosition, tickRangeText } from "../../time/bars";
-import { ticksPerBeat, type Bars, type Meter } from "../time";
+import type { ClipView, Command, NoteField, TakeNotes, ValueField } from "../bridge";
+import { noteLengthText, notePositionText, rangeText } from "./format";
+import { noteName } from "./meterFormat";
+import { barAt, barsMap, meterAtOf, perBeatOf, tickOfPosition, tickRangeText } from "../time/bars";
+import { ticksPerBeat, type Bars, type Meter } from "../time/position";
 import { drumKeyOf, keyLabel, type Drums } from "./drums";
 
 const kitOf = (d: Drums | boolean): Drums => (d === true ? "builtin" : d);

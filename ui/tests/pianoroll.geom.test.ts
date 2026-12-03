@@ -1,6 +1,7 @@
-// Piano roll shape math (geom.ts): grid, scales, row colors, how it shows when opened, drag amounts, reading text, CC counts.
+// Piano roll shape math (geom.ts, model/notes.ts): grid, scales, row colors, how it shows when opened, drag amounts, reading text, CC counts.
 import { describe, expect, it } from "vitest";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";
 
@@ -89,7 +90,7 @@ describe("how it shows when opened", () => {
 });
 
 describe("hit test and box selection", () => {
-  const n = G.shownOf(take([[0, TPQ, 60], [TPQ, TPQ, 62], [2 * TPQ, TPQ / 2, 64]]), 4 * TPQ);
+  const n = Notes.shownOf(take([[0, TPQ, 60], [TPQ, TPQ, 62], [2 * TPQ, TPQ / 2, 64]]), 4 * TPQ);
 
   it("on a note, the right 6px (length), empty space", () => {
     const y60 = (72 - 60) * 12 + 5;
@@ -109,7 +110,7 @@ describe("hit test and box selection", () => {
 });
 
 describe("drag amounts", () => {
-  const n = G.shownOf(take([[0, TPQ, 60], [TPQ, TPQ, 62], [2 * TPQ, TPQ / 2, 127]]), 0);
+  const n = Notes.shownOf(take([[0, TPQ, 60], [TPQ, TPQ, 62], [2 * TPQ, TPQ / 2, 127]]), 0);
 
   it("move: the start of the held note snaps to the grid. With Shift (no step) it does not snap", () => {
     expect(G.moveDelta(n, [0, 1], 1, (13 * TPQ) / 48, 2, TPQ / 4)).toEqual({ ticks: TPQ / 4, keys: 2 });
@@ -153,16 +154,16 @@ describe("drag amounts", () => {
 
 describe("text", () => {
   it("position「3.1.0000」, length「1.0960」, signed「+0.0960」「−2」", () => {
-    expect(G.positionText(8 * TPQ, METER)).toBe("3.1.0000");
-    expect(G.positionText(8 * TPQ + TPQ + TPQ / 2, METER)).toBe("3.2.0960");
-    expect(G.lengthText((3 * TPQ) / 2, METER)).toBe("1.0960");
-    expect(G.lengthText((3 * TPQ) / 4, METER)).toBe("0.1440");
-    expect(G.signedLength(TPQ / 2, METER)).toBe("+0.0960");
-    expect(G.signedLength(-TPQ, METER)).toBe("−1.0000");
-    expect(G.signed(2)).toBe("+2");
-    expect(G.signed(-12)).toBe("−12");
-    expect(G.barsText(0, 16 * TPQ, METER)).toBe("1–4");
-    expect(G.barsText(16 * TPQ, 32 * TPQ, METER)).toBe("5–8");
+    expect(Notes.positionText(8 * TPQ, METER)).toBe("3.1.0000");
+    expect(Notes.positionText(8 * TPQ + TPQ + TPQ / 2, METER)).toBe("3.2.0960");
+    expect(Notes.lengthText((3 * TPQ) / 2, METER)).toBe("1.0960");
+    expect(Notes.lengthText((3 * TPQ) / 4, METER)).toBe("0.1440");
+    expect(Notes.signedLength(TPQ / 2, METER)).toBe("+0.0960");
+    expect(Notes.signedLength(-TPQ, METER)).toBe("−1.0000");
+    expect(Notes.signed(2)).toBe("+2");
+    expect(Notes.signed(-12)).toBe("−12");
+    expect(Notes.barsText(0, 16 * TPQ, METER)).toBe("1–4");
+    expect(Notes.barsText(16 * TPQ, 32 * TPQ, METER)).toBe("5–8");
   });
 });
 

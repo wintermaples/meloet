@@ -6,7 +6,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
-  import { againLabel, askLines, failedLines, fetchingLines, percentOf, type PackBand } from "./pack";
+  import { againLabel, askLines, failedLines, fetchingLines, percentOf, type PackBand } from "../../model/pack";
 
   let { band, slim }: { band: PackBand; slim: boolean } = $props();
 

@@ -1,6 +1,7 @@
 // Reads the bar and beat lines from the tempo map (tempoMap.ts). Even when time signatures change the bar length, the ruler, grid and snapping use the same lines.
 // Knows neither the DOM nor Tauri. Not used at 60 Hz (only when scrolling or when the song changes).
 
+import type { TickSpan, TimelineView, TrackView } from "../bridge";
 import { RANGE_MARK } from "../text";
 import { TempoMap, type TimelineShape } from "./tempoMap";
 import { TICKS_PER_QUARTER } from "./ticks";
@@ -186,4 +187,69 @@ export function eachLine(
     head += perBar;
     bar += 1;
   }
+}
+
+/** Where bar lines go: ticks per bar (a song with one time signature), or the tempo map (a song with time signature changes). */
+export type BarGrid = number | TempoMap;
+
+/** The tick of a bar line number (from 1). */
+export const lineTick = (g: BarGrid, line: number) => (g instanceof TempoMap ? barLineTick(g, line) : (line - 1) * g);
+
+/** The fastest tempo in the song (quarter notes per minute). A ramp never goes past the points at its ends. */
+export function fastestTempo(timeline: Pick<TimelineView, "tempoBpm" | "tempoPoints">): number {
+  let bpm = timeline.tempoBpm;
+  for (const p of timeline.tempoPoints) bpm = Math.max(bpm, p.tempoBpm);
+  return bpm;
+}
+
+export interface BarRange {
+  from: number;
+  to: number;
+}
+
+/** A loop range: bar line numbers (the 5 and 9 of 「5–9」) and the ticks where it is drawn (`start`, `end`). */
+export interface LoopRange extends BarRange {
+  start: number;
+  end: number;
+}
+
+/**
+ * The loop range (ticks) as it is: drawn at its ticks, numbered as core numbers it in the status line (`Play::bars`):
+ * the bar that holds the start, and the bar line at the end or after it.
+ */
+export function loopBars(range: TickSpan | null, perBar: BarGrid): LoopRange | null {
+  if (!range) return null;
+  const start = Math.max(0, range.start);
+  const end = Math.max(0, range.end);
+  if (perBar instanceof TempoMap) {
+    const s = perBar.meterAt(start);
+    const e = perBar.meterAt(end);
+    return { from: s.bar + 1, to: (e.barTick === end ? e.bar : e.bar + 1) + 1, start: range.start, end: range.end };
+  }
+  return { from: Math.floor(start / perBar) + 1, to: Math.ceil(end / perBar) + 1, start: range.start, end: range.end };
+}
+
+/** A range of bar lines (a ruler drag), drawn at those bar lines. */
+export const barLoop = (r: BarRange, perBar: BarGrid): LoopRange => ({ ...r, start: lineTick(perBar, r.from), end: lineTick(perBar, r.to) });
+
+/** The start of the current lap of a recording clip. */
+export function lapStart(from: number, lap: number, loop: TickSpan | null): number {
+  return lap > 0 && loop ? loop.start : from;
+}
+
+/**
+ * How a recording clip is split. [lapFrom, commit) is on the big face (arrangeLanes); [tailFrom, now] is on the small face (recordingClip).
+ * commit moves bar by bar. tailFrom starts 1 bar before commit, so there is no gap even in the one frame before the big face finishes drawing.
+ */
+export function recordingSplit(lapFrom: number, now: number, perBar: number): { commit: number; tailFrom: number } {
+  const done = Math.max(0, Math.floor((now - lapFrom) / perBar));
+  const commit = lapFrom + done * perBar;
+  return { commit, tailFrom: Math.max(lapFrom, commit - perBar) };
+}
+
+/** Where the last thing in the song ends (ticks): the end of the last clip or of the loop range. Walks every clip: keep it per song. */
+export function songEnd(tracks: readonly TrackView[], loop: TickSpan | null): number {
+  let end = loop?.end ?? 0;
+  for (const t of tracks) for (const c of t.clips) end = Math.max(end, c.end);
+  return end;
 }

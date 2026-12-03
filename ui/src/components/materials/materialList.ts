@@ -4,7 +4,7 @@
 
 import type { MaterialKey, MaterialView, MaterialsView } from "../../bridge";
 import { STATUS_JOIN, t } from "../../text";
-import { pitchClassName } from "../format";
+import { pitchClassName } from "../../model/format";
 
 export interface MaterialLook {
   query: string;

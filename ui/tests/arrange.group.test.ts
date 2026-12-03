@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NO_SENDS_PRE, sendsOf } from "../src/bridge/sends";
 import type { ClipView, TrackView } from "../src/bridge";
 import * as CD from "../src/components/arrangeDrag";
-import type * as G from "../src/components/arrangeGeom";
+import type * as G from "../src/geom/lanes";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 const BAR = 4 * TPQ;

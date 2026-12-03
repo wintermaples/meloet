@@ -4,7 +4,7 @@
 
 import type { ClipView, CompPiece, TakeCell, TakeRow, TakeTableView, TrackView } from "../../bridge";
 import { STATUS_JOIN, t } from "../../text";
-import { rowProblems } from "../retake/retake";
+import { rowProblems } from "../../model/retake";
 import { chooseTake, piecesOf, samePieces } from "./comp";
 
 /** 「テイク表 ・ 2 歌 ・ サビ」. */

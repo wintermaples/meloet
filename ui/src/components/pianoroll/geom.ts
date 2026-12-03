@@ -1,12 +1,12 @@
 // Shape math for the piano roll (rows, grid, note area, drag amounts, reading text). Pure functions that do not know the DOM.
 // Positions are ticks in the song. x is "CSS px from the left edge of the note area", y is "CSS px from the top edge of the note area".
 
-import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type Grid, type IndexRange, type MusicalScale, type ScaleMode, type TakeNotes } from "../../bridge";
+import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, type Grid, type MusicalScale, type ScaleMode, type TakeNotes } from "../../bridge";
 import type { ColorName } from "../../design/tokens";
 import { isBlack } from "../../gl/keyboard";
-import type { Drums } from "./drums";
-import { barsMap } from "../../time/bars";
-import { barBeatTick, TICKS_PER_QUARTER, tickText, ticksPerBar, ticksPerBeat, type Bars, type Meter } from "../time";
+import type { Drums } from "../../model/drums";
+import { eachNoteIn, noteEnd, noteShown, noteStart, snapTick, type Shown } from "../../model/notes";
+import { TICKS_PER_QUARTER, ticksPerBar, type Meter } from "../../time/position";
 import { QUARTER_PX_STEPS } from "./view.svelte";
 
 export const KEY_MIN = 0;
@@ -62,60 +62,6 @@ const hitTicks = (g: RollGeom) => (g.drum ? g.drum.hitW / g.ppt : 0);
 export const rowsShown = (g: RollGeom) => Math.ceil(g.height / g.rowH);
 /** The number of fully visible rows (the row count in spec 3 "Adding up the piano roll height"). */
 export const wholeRows = (height: number, rowH: number) => Math.floor(height / rowH);
-
-// ---- Notes of the shown take (read at their positions in the song) ----
-
-export interface Shown {
-  take: TakeNotes;
-  /** The song position of the take's tick 0 (clip start + take_offset). */
-  base: number;
-  /** The longest note (to find what is visible). */
-  maxLength: number;
-  /** The clip's range [from, to) (in the song). Notes that start outside it (moved out by trimming the edge) are not shown. */
-  from: number;
-  to: number;
-}
-
-export function shownOf(take: TakeNotes, base: number, range: { from: number; to: number } = { from: -Infinity, to: Infinity }): Shown {
-  let maxLength = 0;
-  for (let i = 0; i < take.lengths.length; i++) maxLength = Math.max(maxLength, take.lengths[i]!);
-  return { take, base, maxLength, from: range.from, to: range.to };
-}
-
-/** Whether to show note i (whether it starts inside the clip's range). */
-export const noteShown = (n: Shown, i: number) => {
-  const s = n.base + n.take.starts[i]!;
-  return s >= n.from && s < n.to;
-};
-
-export const noteStart = (n: Shown, i: number) => n.base + n.take.starts[i]!;
-export const noteEnd = (n: Shown, i: number) => n.base + n.take.starts[i]! + n.take.lengths[i]!;
-export const noteCount = (n: Shown | null) => n?.take.starts.length ?? 0;
-
-/** The first index of the notes that may touch ticks [from, to) (binary search, since they are in start order). */
-export function firstNoteFrom(n: Shown, from: number): number {
-  const target = from - n.base - n.maxLength;
-  const s = n.take.starts;
-  let lo = 0;
-  let hi = s.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (s[mid]! < target) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
-}
-
-/** Passes the indexes of notes touching ticks [from, to) to each, in order. Notes that start outside the clip's range are not passed. */
-export function eachNoteIn(n: Shown, from: number, to: number, each: (i: number) => void): void {
-  const s = n.take.starts;
-  const l = n.take.lengths;
-  for (let i = firstNoteFrom(n, from); i < s.length; i++) {
-    const start = n.base + s[i]!;
-    if (start >= to || start >= n.to) break;
-    if (start + l[i]! > from && start >= n.from) each(i);
-  }
-}
 
 export interface Hit {
   note: number;
@@ -187,20 +133,6 @@ export function notesInBox(n: Shown | null, g: RollGeom, ax: number, ay: number,
   return out;
 }
 
-// ---- Selection ----
-
-export function indexesOf(ranges: readonly IndexRange[]): number[] {
-  const out: number[] = [];
-  for (const r of ranges) for (let i = r.start; i < r.end; i++) out.push(i);
-  return out;
-}
-
-export function selectionFlags(count: number, ranges: readonly IndexRange[]): Uint8Array {
-  const flags = new Uint8Array(count);
-  for (const r of ranges) flags.fill(1, Math.min(r.start, count), Math.min(r.end, count));
-  return flags;
-}
-
 // ---- Grid and scale ----
 
 /** The ticks of one grid step. division 0 is one bar. Triplets are 2/3. */
@@ -209,8 +141,6 @@ export function gridTicks(grid: Grid, meter: Meter): number {
   return Math.max(1, Math.round(grid.triplet ? (plain * 2) / 3 : plain));
 }
 
-export const snapTick = (tick: number, step: number) => Math.round(tick / step) * step;
-
 /**
  * Snaps to the grid (in songs with time signature changes, counted from the start of the time signature span; gridTick in time/bars.ts).
  * With floor, the start of the grid step at the pressed place. If not given, an even grid from 0 in steps of step.
@@ -218,9 +148,6 @@ export const snapTick = (tick: number, step: number) => Math.round(tick / step) 
 export type Snapper = (tick: number, floor: boolean) => number;
 const snapWith = (grid: Snapper | undefined, tick: number, step: number) => (grid ? grid(tick, false) : snapTick(tick, step));
 export const floorTick = (tick: number, step: number) => Math.floor(tick / step) * step;
-
-/** The list of grids (the owner's decision). 0 is one bar. */
-export const GRID_DIVISIONS = [0, 2, 4, 8, 16, 32] as const;
 
 /** The same table as `ScaleMode::steps` in crates/meloet-model/src/roll.rs (held to scaleSteps.table.json by ui/tests). */
 export const SCALE_STEPS = {
@@ -428,36 +355,6 @@ export function movedFrom(take: TakeNotes, origin: TakeNotes, i: number): number
   if (j === NO_FROM || j >= origin.starts.length) return -1;
   const same = origin.starts[j] === take.starts[i] && origin.lengths[j] === take.lengths[i] && origin.keys[j] === take.keys[i];
   return same ? -1 : j;
-}
-
-// ---- Text ----
-
-/** 「3.1.0000」 (bar . beat . tick). */
-export function positionText(tick: number, bars: Bars): string {
-  const b = barBeatTick(tick, bars);
-  return `${b.bar}.${b.beat}.${tickText(b.tick)}`;
-}
-
-/** 「1.0960」 (beat . tick). */
-export function lengthText(ticks: number, meter: Meter): string {
-  const perBeat = ticksPerBeat(meter);
-  const t = Math.max(0, Math.round(Math.abs(ticks)));
-  const beats = Math.floor(t / perBeat);
-  return `${beats}.${tickText(t % perBeat)}`;
-}
-
-/** 「+2」「−2」. 0 is 「+0」. */
-export const signed = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v)}`;
-/** 「+0.0960」「−1.0000」。 */
-export const signedLength = (ticks: number, meter: Meter) => `${ticks < 0 ? "−" : "+"}${lengthText(ticks, meter)}`;
-
-/** 「1–4」: the bars of the clip (including the last bar). */
-export function barsText(start: number, end: number, bars: Bars): string {
-  const map = barsMap(bars);
-  const first = map.meterAt(start).bar + 1;
-  const e = map.meterAt(end);
-  const last = Math.max(first, e.barTick === Math.max(0, Math.floor(end)) ? e.bar : e.bar + 1);
-  return `${first}–${last}`;
 }
 
 // ---- CC tab counts ----

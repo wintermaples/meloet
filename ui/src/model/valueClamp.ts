@@ -4,7 +4,7 @@
 import type { ValueField } from "../bridge";
 import { rangeText, tempoText } from "./format";
 import { barAt, barsMap, perBeatOf, tickOfPosition, tickRangeText } from "../time/bars";
-import { METER_DENS, METER_NUM_MAX, positionText, TEMPO_MAX, TEMPO_MIN, type Bars, type Meter } from "./time";
+import { METER_DENS, METER_NUM_MAX, positionText, TEMPO_MAX, TEMPO_MIN, type Bars, type Meter } from "../time/position";
 
 export interface ClampNote {
   field: ValueField;

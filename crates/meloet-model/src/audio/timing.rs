@@ -126,7 +126,7 @@ fn drag_plan(blobs: &[BlobSpan], chosen: &[usize], part: BlobPart) -> (Vec<(u64,
 /// The markers after the blobs `chosen` of `blobs` are dragged by `d` frames (to the right
 /// for more than 0), not tidied, and how far they went. `None` for blobs that cannot be
 /// blobs and for an index that names none. The screen draws a drag with the same arithmetic
-/// (`ui/src/components/pianoroll/voiceTime.ts`).
+/// (`ui/src/model/voiceTime.ts`).
 pub fn blobs_shifted(
     markers: &[WarpMarker],
     blobs: &[BlobSpan],

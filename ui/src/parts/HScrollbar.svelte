@@ -42,6 +42,8 @@
 
   function onThumbMove(e: PointerEvent): void {
     if (!drag) return;
+    // No button down: the release was not seen (let go outside the window). The view stays where the handle put it.
+    if (e.buttons === 0) return onThumbUp();
     onscroll(dragTo(drag.box, drag.offset, e.clientX - drag.x, minLength));
   }
 

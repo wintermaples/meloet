@@ -188,7 +188,7 @@ describe("horizontal scroll bar (spec 2 (Scroll bar), laid on its side)", () => 
     const thumb = q('[data-testid="hscrollbar-thumb"]')!;
     expect(thumb.style.width).toBe("10px");
     thumb.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientX: 0 }));
-    thumb.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 100 }));
+    thumb.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, buttons: 1, clientX: 100 }));
     expect(seen.at(-1)).toBeCloseTo(10_000, 5);
     unmount(mounted);
     mounted = mount(HScrollbar, { target, props: { total: 1_000_000, visible: 1000, offset: 0, onscroll: () => {} } });

@@ -129,6 +129,38 @@ describe("points in the band", () => {
     expect(down.dValue).toBeCloseTo(-0.2);
     expect(A.draggedPoints(pts, down).pts.map((p) => +p.value.toFixed(3))).toEqual([0.5, 0.6, 0]);
   });
+  it("on a lane of steps the points first stop together at 0 and 1, then each goes to its own nearest step (as Rust's move_points)", () => {
+    const off: A.Pt[] = [
+      { tick: 0, value: Math.fround(0.1) },
+      { tick: 2 * BAR, value: Math.fround(0.45) },
+      { tick: 4 * BAR, value: Math.fround(0.8) },
+    ];
+    const all = (dValue: number): A.PointDrag => ({ points: [0, 1, 2], grab: 1, downX: 96, downY: 40, moved: true, dTick: 0, dValue });
+    expect(A.draggedPoints(off, all(0.1), 2).pts.map((p) => p.value)).toEqual([0, 1, 1]);
+    const held = A.dragPoints({ ...all(0), moved: false }, off, v, d, map, 96, 40 - 39, 4, true);
+    expect(held.dValue).toBeCloseTo(0.2);
+    expect(A.draggedPoints(off, held, 2).pts.map((p) => p.value)).toEqual([0, 1, 1]);
+    expect(A.draggedPoints(off, all(-0.3), 3).pts.map((p) => p.value)).toEqual([0, 0, 0.5]);
+    // Scaled with Alt: each scaled value on its step.
+    expect(A.draggedPoints(off, { ...all(0), scale: { pivot: Math.fround(0.1), factor: 0.5 } }, 2).pts.map((p) => p.value)).toEqual([0, 0, 0]);
+    expect(A.movedValue(0, 0.5, 2)).toBe(1);
+    expect(A.movedValue(0, 0.49, 2)).toBe(0);
+    expect(A.movedValue(0.3, 0.1, null)).toBeCloseTo(0.4);
+  });
+
+  it("a drag that leaves each point on the step it was on, with no move sideways, changes nothing", () => {
+    const on: A.Pt[] = [
+      { tick: 0, value: 0 },
+      { tick: 2 * BAR, value: 1 },
+    ];
+    const drag = (dValue: number, dTick = 0): A.PointDrag => ({ points: [0], grab: 0, downX: 0, downY: 0, moved: true, dTick, dValue });
+    expect(A.leavesAsIs(on, drag(0.3), 2)).toBe(true);
+    expect(A.leavesAsIs(on, drag(0.6), 2)).toBe(false);
+    expect(A.leavesAsIs(on, drag(0.3, TPQ), 2)).toBe(false);
+    // A value a song file had between two steps is put on one: a change.
+    expect(A.leavesAsIs([{ tick: 0, value: Math.fround(0.3) }], drag(0.1), 2)).toBe(false);
+  });
+
   it("a point moved onto the tick of another point swaps with it", () => {
     const drag: A.PointDrag = { points: [1], grab: 1, downX: 0, downY: 0, moved: true, dTick: 2 * BAR, dValue: 0 };
     const shown = A.draggedPoints(pts, drag);

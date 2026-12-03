@@ -1,7 +1,7 @@
 // Rows of the params panel (spec 2 "Parameter row", the reverb and delay of spec 3, architecture 19-3), and what the panel
 // shows. Pure functions that do not know the DOM.
 
-import type { InsertRef, ParamsView, PluginSlotRef, PluginView, PluginWindowView, SelectedInsert, SelectedPlugin, SongView, WindowsView } from "../bridge";
+import type { InsertRef, ParamsView, PluginSlotRef, PluginView, PluginWindowView, SelectedInsert, SelectedPlugin, SongView, TrackView, WindowsView } from "../bridge";
 import {
   EFFECT_PARAMS,
   type EffectKind,
@@ -249,6 +249,21 @@ export function selectedInstrument(params: ParamsView): number | null {
   const sel = params.selected;
   if (sel?.kind === "sound") return sel.track;
   return sel?.kind === "plugin" && sel.slot.kind === "instrument" ? sel.slot.track : null;
+}
+
+/**
+ * Whether the track is frozen, also while its baked sound is still being made (spec 3 M7): what is in its baked sound (its sound,
+ * its inserts, their lanes) is not changed by any intent and keys played on it make no sound, so the parts that would change it
+ * or record to it are shown disabled.
+ */
+export const frozen = (track: Pick<TrackView, "freeze"> | null | undefined): boolean =>
+  track?.freeze?.state === "frozen" || track?.freeze?.state === "preparing";
+
+/** Whether the selection is in a frozen track's baked sound (its sound or one of its inserts): nothing of it changes then. */
+export function selectionFrozen(params: ParamsView, song: SongView): boolean {
+  const insert = selectedInsert(params);
+  const track = insert ? (insert.strip.kind === "track" ? insert.strip.id : null) : selectedInstrument(params);
+  return track !== null && frozen(song.tracks.find((x) => x.id === track));
 }
 
 /** The plugin that sits at `slot` in the song: its name, format and state. */

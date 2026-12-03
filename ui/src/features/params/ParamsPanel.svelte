@@ -33,7 +33,7 @@
   import SamplerPanel from "./SamplerPanel.svelte";
   import OutsidePanel from "./OutsidePanel.svelte";
   import SoundKnobList from "./SoundKnobList.svelte";
-  import { builtinOf, pluginAt, pluginOf, selectedInsert, windowOf } from "../../model/params";
+  import { builtinOf, pluginAt, pluginOf, selectedInsert, selectionFrozen, windowOf } from "../../model/params";
 
   let { onfold }: { onfold: () => void } = $props();
 
@@ -61,6 +61,8 @@
   });
   const clip = $derived(app.params.selected?.kind === "clip" ? app.params.selected : null);
   const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
+  /** In a frozen track's baked sound: its rows, its plugin's window and its knobs' ties are shown disabled. */
+  const locked = $derived(selectionFrozen(app.params, app.song));
 
   function slotView(song: SongView, at: InsertRef): InsertView | null {
     const { strip, slot } = at;
@@ -133,7 +135,7 @@
           >
         {/if}
         {#if plugin?.window === "opens"}
-          <Button disabled={!ready} onclick={() => send({ type: "openPluginWindow", slot: plugin!.slot })} test="params-window"
+          <Button disabled={!ready || locked} onclick={() => send({ type: "openPluginWindow", slot: plugin!.slot })} test="params-window"
             >{#if open}<WindowMark />{t("button.raiseWindow")}{:else}{t("button.openWindow")}{/if}</Button
           >
         {/if}
@@ -157,11 +159,11 @@
     {/if}
     {#if builtin}
       {#key selKey}
-        <BuiltinList sel={builtin} />
+        <BuiltinList sel={builtin} {locked} />
       {/key}
     {:else if plugin && plugin.table !== null}
       {#key selKey}
-        <PluginList sel={plugin} plugin={name} usable={pluginView?.state !== "stopped"} />
+        <PluginList sel={plugin} plugin={name} usable={pluginView?.state !== "stopped"} {locked} />
       {/key}
     {/if}
   {:else if app.params.clips}
@@ -194,9 +196,9 @@
     </div>
     {#key sound.track}
       {#if sound.knobs}
-        <SoundKnobList sel={sound} knobs={sound.knobs} />
+        <SoundKnobList sel={sound} knobs={sound.knobs} {locked} />
       {:else if sampler}
-        <SamplerPanel track={sound.track} view={sampler} />
+        <SamplerPanel track={sound.track} view={sampler} {locked} />
       {:else if outside}
         <OutsidePanel track={sound.track} view={outside} />
       {/if}

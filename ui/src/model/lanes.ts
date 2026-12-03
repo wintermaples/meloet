@@ -1,9 +1,9 @@
 // Automation lanes as the screen names them (docs/architecture.md 21-5, 21-8): the key of a lane, its home and owner, and
 // the position (0 to 1) of a value. Pure functions that do not know the DOM.
 
-import type { AutoTarget, LaneHome, LaneRef, LaneView, MasterView, TrackView } from "../bridge";
+import type { AutoTarget, LaneHome, LaneRef, LaneView, MasterView, ParamKind, PluginSlotRef, TrackView } from "../bridge";
 import { sendsOf } from "../bridge/sends";
-import type { EffectParam } from "../bridge/types";
+import { EFFECT_PARAMS, type EffectParam } from "../bridge/types";
 import { fractionOf, valueAt as paramValueAt } from "./params";
 
 export const targetKey = (target: AutoTarget): string => {
@@ -54,6 +54,45 @@ export const laneOf = (track: Pick<LaneOwner, "lanes">, target: AutoTarget): Lan
 /** The position of steps and on/off is n / (number of steps − 1) (21-5). */
 function stepsOf(p: EffectParam): number {
   return p.shape === "switch" ? 2 : p.steps.length;
+}
+
+/**
+ * The nearest of `steps` values spread evenly over 0 to 1 (step n is n / (steps − 1)); from the middle between two, the later one,
+ * so the mute is on from 0.5. Where core puts a value of a lane of steps (`on_step`, 21-5), as the f32 the song keeps. With fewer
+ * than two steps, the value as it is.
+ */
+export function onStep(value: number, steps: number): number {
+  if (steps < 2 || Number.isNaN(value)) return value;
+  const last = steps - 1;
+  return Math.fround(Math.round(Math.min(1, Math.max(0, value)) * last) / last);
+}
+
+/**
+ * How many values core gives the points of `lane` of `owner` (21-5): the mute and an on/off of meloet's own effects 2, a stepped
+ * one its steps. A plugin's parameter by `pluginKind`, its kind in the table of the plugin the params panel shows at that place:
+ * core knows a plugin's steps only then. Null: any value (a lane not of steps, the master's, a plugin not shown).
+ */
+export function laneSteps(
+  owner: Pick<LaneOwner, "id" | "slots">,
+  lane: Pick<LaneView, "step" | "target">,
+  pluginKind: (place: PluginSlotRef, param: number) => ParamKind | undefined,
+): number | null {
+  const target = lane.target;
+  if (!lane.step) return null;
+  if (target.kind === "mute") return 2;
+  if (owner.id === MASTER_HOME) return null;
+  let kind: ParamKind | undefined;
+  if (target.kind === "instrument") kind = pluginKind({ kind: "instrument", track: owner.id }, target.param);
+  else if (target.kind === "insert") {
+    const slot = owner.slots.findIndex((s) => s?.id === target.insert);
+    const held = owner.slots[slot]?.effect;
+    if (held?.kind === "builtin") {
+      const p = EFFECT_PARAMS[held.effect][target.param];
+      return p && p.shape !== "continuous" ? stepsOf(p) : null;
+    }
+    if (held) kind = pluginKind({ kind: "insert", insert: { strip: { kind: "track", id: owner.id }, slot } }, target.param);
+  }
+  return kind?.kind === "toggle" ? 2 : kind?.kind === "steps" ? kind.steps : null;
 }
 
 /** Position → value of a built-in effect (the bar position in the params panel; steps are the step index, on/off is 0 or 1). */

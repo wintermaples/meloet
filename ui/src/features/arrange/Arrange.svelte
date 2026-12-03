@@ -107,7 +107,11 @@
    */
   let held = false;
   const holdDown = () => (held = true);
-  const holdUp = () => (held = false);
+  const holdUp = (e: Event) => {
+    held = false;
+    // A release over the rows lets go of the pressed row there, once the drags held in that row have ended.
+    if (!(e.target instanceof Node && lanesBox?.contains(e.target))) pressedRow = null;
+  };
   onMount(() => {
     const opts = { capture: true };
     window.addEventListener("pointerup", holdUp, opts);

@@ -2,6 +2,7 @@
 //  (spec 3). Used by the track heads, the mixer strips, the track's context menu and the 「トラック」 menu.
 
 import type { Command, KeyboardView, KeysRecordingView, SongView, TrackView, VocalRecordingView } from "../bridge";
+import { frozen } from "../model/params";
 import { BRACKET_CLOSE, BRACKET_OPEN, t } from "../text";
 import type { MenuEntry } from "./menu/contextMenu.svelte";
 
@@ -10,11 +11,15 @@ type Tracks = Pick<SongView, "tracks" | "keysTarget">;
 /** A ● of some keys track was set by hand: from then on each ● of a keys track is a switch, and selecting a track moves none. */
 export const armsByHand = (song: Tracks): boolean => song.tracks.some((x) => x.keysIn?.byHand === true);
 
+/** Whether the ● of a track can be pressed: not on a frozen track, whose keys make no sound (user). */
+export const armUsable = (track: TrackView): boolean => !frozen(track);
+
 /**
  * Whether the ● of a track is lit: R records to it. Of a keys track as `KeysInView.armed` says it: the ones set by hand, or while none
- * is, the track the keyboards play.
+ * is, the track the keyboards play. Never of a frozen track.
  */
 export function armOn(song: Tracks, track: TrackView): boolean {
+  if (!armUsable(track)) return false;
   if (track.kind.kind === "vocal") return track.kind.armed;
   return armsByHand(song) ? track.keysIn?.byHand === true : song.keysTarget === track.id;
 }
@@ -88,8 +93,8 @@ export function keysInRows(track: TrackView, list: readonly KeyboardView[], busy
       kind: "row",
       label: "menu.armAlso",
       op: "menu.armAlso",
-      usable: !busy,
-      checked: track.keysIn?.byHand === true,
+      usable: !busy && armUsable(track),
+      checked: track.keysIn?.byHand === true && armUsable(track),
       run: () => send({ type: "toggleKeysArm", track: track.id }),
     },
     { kind: "row", label: "menu.keysFrom", usable: !busy, run: () => {}, sub: keysFromRows(track, list, busy, send) },

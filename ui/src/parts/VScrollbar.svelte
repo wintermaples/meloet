@@ -33,7 +33,9 @@
     dragging = true;
   }
   function onThumbMove(e: PointerEvent): void {
-    if (drag) onscroll(dragTo(drag.box, drag.offset, e.clientY - drag.y, minLength));
+    // No button down: the release was not seen, as in HScrollbar.
+    if (drag && e.buttons === 0) onThumbUp();
+    else if (drag) onscroll(dragTo(drag.box, drag.offset, e.clientY - drag.y, minLength));
   }
   function onThumbUp(): void {
     drag?.letGo();

@@ -19,7 +19,7 @@ import { openAbout } from "../../state/about.svelte";
 import { dialogInFront } from "../../commands/back";
 import { openKeyList } from "../../features/help";
 import { trackRows, addTrackRows, belowMenuBar, deleteRows, newSongRows, openTemplateBox } from "../../features/tracks";
-import { armCommand, armOn } from "../../parts/keysIn";
+import { armCommand, armOn, armUsable } from "../../parts/keysIn";
 import { openShelf } from "../../features/shelf";
 import { openFadeBox } from "../../state/fadeBox.svelte";
 import { arpTarget, arpToggle } from "../../features/input";
@@ -266,7 +266,10 @@ const trackOps: Op[] = [
   // Once a ● of a keys track was set by hand, this row is the switch of the selected track's.
   track(
     "menu.arm",
-    (c) => target(c) !== null && !busy(c),
+    (c) => {
+      const tr = target(c);
+      return tr !== null && !busy(c) && armUsable(tr);
+    },
     (c) => {
       const tr = target(c);
       if (tr) c.deps.send(armCommand(c.state.song, tr, false));

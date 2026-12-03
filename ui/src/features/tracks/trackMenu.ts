@@ -9,7 +9,7 @@ import type { MenuEntry, MenuRow } from "../../parts/menu/contextMenu.svelte";
 import { trackDrums } from "../../model/drums";
 import { keepFavoriteRow } from "../plugins";
 import type { BoxAt } from "../../parts/place";
-import { armCommand, keysInRows } from "../../parts/keysIn";
+import { armCommand, armUsable, keysInRows } from "../../parts/keysIn";
 import { clashMenuRow } from "../arrange";
 import { startRename } from "../../state/trackEdit.svelte";
 import { openTemplateBox } from "./templates.svelte";
@@ -102,7 +102,7 @@ export function trackContextMenu(
     track.kind.kind === "vocal"
       ? // The ● of a vocal track is set and cleared on its own, even when not selected (spec 3 (24-C)). Selecting sets it.
         { kind: "row", label: "menu.arm", op: "menu.arm", usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }), checked: track.kind.armed || selected }
-      : { kind: "row", label: "menu.arm", op: "menu.arm", usable: true, run: () => send(armCommand(state.song, track, false)), checked: selected },
+      : { kind: "row", label: "menu.arm", op: "menu.arm", usable: armUsable(track), run: () => send(armCommand(state.song, track, false)), checked: selected && armUsable(track) },
     // Keys tracks only.
     ...keysInRows(track, state.keyboards.list, songBusy(state), send),
     { kind: "separator" },

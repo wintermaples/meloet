@@ -155,7 +155,7 @@
     const p = point(e);
     if (d.now === null && Math.abs(p.x - d.downX) < still()) return;
     const timing = timingOf(d.clip);
-    const wanted = magnet(xToTick(view, p.x - d.grab), warpUi.grid, handle / view.pxPerTick);
+    const wanted = magnet(map, xToTick(view, p.x - d.grab), warpUi.grid, handle / view.pxPerTick);
     const at = Math.max(0, Math.round(clipFrameAt(map, timing.source, timing, wanted)));
     const moved = warpMoved(d.from, { src: d.onset, at, before: d.before, after: d.after });
     if (!moved) return;

@@ -165,6 +165,22 @@ describe("tempo band shape", () => {
     ]);
   });
 
+  it("drag: a point between two beats moved only up or down stays where it is, as core keeps a point that is not moved", () => {
+    // A time signature change put in before it can leave a point between beats (core's move_tempo_point does not snap it then).
+    const pts = T.tempoPoints(tl);
+    const s = T.tempoScale(pts, 48, 12, 1);
+    const v = { pxPerTick: 64 / BAR, scrollX: 0, width: 1000 };
+    const between = 4 * BAR + 300;
+    const start: T.PointDrag = { tick: between, fromBpm: 104, toTick: between, bpm: 104, downX: 300, downY: 12, moved: false };
+    const up = T.dragPoint(start, v, s, map, 300 + 1, 12 - 6, 4);
+    expect(up).toMatchObject({ moved: true, toTick: between, bpm: 110 });
+    // Moved sideways as far as a drag begins: on the nearest beat start.
+    expect(T.dragPoint(up, v, s, map, 300 + 4, 12 - 6, 4).toTick).toBe(4 * BAR);
+    expect(T.dragPoint(up, v, s, map, 300 + 17, 12 - 6, 4).toTick).toBe(4 * BAR + TPQ);
+    // Back near where it was taken: where it was.
+    expect(T.dragPoint(up, v, s, map, 300 - 2, 12, 4).toTick).toBe(between);
+  });
+
   it("drag: a point taken nearer the song start than the second beat goes to the second beat, as core puts it", () => {
     const pts = T.tempoPoints(tl);
     const s = T.tempoScale(pts, 48, 12, 1);

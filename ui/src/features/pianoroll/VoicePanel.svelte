@@ -23,7 +23,7 @@
   import { gridTick, mapOf, meterAtOf } from "../../time/bars";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { guideLabel, guideRows, guideValue } from "../../model/retake";
-  import { gridTicks } from "./geom";
+  import { barGrid, gridTicks } from "./geom";
   import PercentSlider from "./PercentSlider.svelte";
   import { sendFix, voice } from "./voice.svelte";
 
@@ -46,7 +46,7 @@
   const grid = $derived(app.pianoRoll.grid);
   /** One step of the piano roll's grid at `tick`, and the line of it nearest to `tick`. */
   const stepAt = (tick: number) => gridTicks(grid, meterAtOf(map, tick));
-  const lineOf = (tick: number) => gridTick(map, tick, stepAt(tick), false, grid.division === 0);
+  const lineOf = (tick: number) => gridTick(map, tick, stepAt(tick), false, barGrid(grid));
   /** How far the head of the first chosen blob is after the nearest line, in whole ms (before it: less than 0). */
   const headMs = $derived.by(() => {
     const head = chosen[0]?.head;

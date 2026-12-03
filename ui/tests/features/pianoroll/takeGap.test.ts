@@ -14,6 +14,7 @@ import * as G from "../../../src/features/pianoroll/geom";
 import PianoRoll from "../../../src/features/pianoroll/PianoRoll.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { Batch } from "../../../src/gl/batch";
+import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
 import { runFrameCallbacks, watchSlots, type GlSlot } from "../../../src/gl/slot";
 import { DEFAULT_ROW_PX, prView, pxPerTick, rowHeight } from "../../../src/state/view.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
@@ -425,6 +426,31 @@ describe("intents in the gap carry one take's id and indexes, or are not sent", 
     pointer(area, "pointerup", { clientX: at.clientX + 40, clientY: at.clientY });
     flushSync();
     expect(app.sent).toEqual([{ type: "selectNotes", take: before.id, notes: [note], mode: "replace" }]);
+  });
+
+  it("a right press on a note opens no menu and selects nothing (the menu's rows would act on the new take's selection); after the notes arrive it does both", async () => {
+    const { a, before, b } = await opened();
+    const clip = a.song.tracks[0]!.clips.find((c) => c.id === a.arrange.pianoRollClip)!;
+    const at = noteAt(before, clip.start + clip.takeOffset, 3);
+    patch(b);
+    const area = q(".notes .area")!;
+    closeContextMenu();
+    const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at });
+    area.dispatchEvent(e);
+    flushSync();
+    expect(e.defaultPrevented).toBe(true);
+    expect(contextMenu.open).toBeNull();
+    expect(app.sent).toEqual([]);
+    await book.takes.arriveAll();
+    flushSync();
+    const g: G.RollGeom = { scrollTick: prView.scrollTick, ppt: pxPerTick(100), topKey: prView.topKey, rowH: rowHeight(100), width: W, height: H };
+    const now = book.takes.peek(NEW)!;
+    const atNew = { clientX: G.tickToX(g, clip.start + clip.takeOffset + now.starts[3]!) + 3, clientY: G.keyToY(g, now.keys[3]!) + 3 };
+    area.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...atNew }));
+    flushSync();
+    expect(contextMenu.open).not.toBeNull();
+    expect(app.sent).toEqual([{ type: "selectNotes", take: NEW, notes: [3], mode: "replace" }]);
+    closeContextMenu();
   });
 
   it("「テイク N とくらべる」: a press on a note that comes picks it only while the take drawn is Rust's", async () => {

@@ -151,4 +151,126 @@ describe("the sound of a frozen track", () => {
     flushSync();
     expect(app.sent).toEqual([]);
   });
+
+  it("↑ ↓ still choose a knob, as in the other lists of a frozen track: choosing changes nothing of the sound", async () => {
+    const s = scene("paramsSoundKnobs");
+    const sel = s.params.selected!;
+    if (sel.kind !== "sound") throw new Error("the scene shows a sound");
+    freeze(s.song.tracks.find((x) => x.id === sel.track), "frozen");
+    await show(s);
+    key(q("[data-test=sound-knobs]")!, "ArrowDown");
+    expect(app.sent.map((c) => c.type)).toEqual(["selectParam"]);
+  });
+
+  it("「音源を入れかえる…」 is disabled and opens no shelf; standing in, it opens it", async () => {
+    const s = scene("paramsSoundKnobs");
+    const sel = s.params.selected!;
+    if (sel.kind !== "sound") throw new Error("the scene shows a sound");
+    const track = s.song.tracks.find((x) => x.id === sel.track);
+    freeze(track, "frozen");
+    await show(s);
+    const replace = q<HTMLButtonElement>("[data-test=params-replace-sound]")!;
+    expect(replace.disabled).toBe(true);
+    replace.click();
+    expect(app.sent).toEqual([]);
+    unmount(mounted!);
+    freeze(track, "standIn");
+    await show(s);
+    q<HTMLButtonElement>("[data-test=params-replace-sound]")!.click();
+    expect(app.sent.map((c) => c.type)).toEqual(["openShelf"]);
+  });
+
+  it("a sound of the song's audio that a frozen track plays too: disabled on a track that is not frozen, as a change changes both", async () => {
+    const s = scene("r14E4Keys");
+    const sel = s.params.selected!;
+    if (sel.kind !== "sound") throw new Error("the scene shows a sound");
+    const mine = s.song.tracks.find((x) => x.id === sel.track)!;
+    const other = s.song.tracks.find((x) => x.id !== sel.track && x.kind.kind === "keys")!;
+    other.sound = structuredClone(mine.sound);
+    freeze(other, "frozen");
+    await show(s);
+    expect(q<HTMLButtonElement>("[data-test=sampler-layout-onsets]")!.disabled).toBe(true);
+    (q("[data-test=sampler-row-loop] [data-test=sampler-switch]") as HTMLButtonElement).click();
+    q<HTMLButtonElement>("[data-test=sampler-layout-onsets]")!.click();
+    flushSync();
+    expect(app.sent).toEqual([]);
+    // Its own sound may still be replaced: that changes this track only.
+    expect(q<HTMLButtonElement>("[data-test=params-replace-sound]")!.disabled).toBe(false);
+    unmount(mounted!);
+    freeze(other, "standIn");
+    await show(s);
+    expect(q<HTMLButtonElement>("[data-test=sampler-layout-onsets]")!.disabled).toBe(false);
+  });
+});
+
+describe("an insert of a frozen track, beyond its rows", () => {
+  /** The EQ of 2 ベース, in its first slot, with 「帯域 3」 chosen. */
+  async function eq(state: FreezeState = "frozen"): Promise<void> {
+    const s = scene("r14M5");
+    freeze(s.song.tracks[1], state);
+    await show(s);
+    q("[data-test=eq-graph] .graph")!.getBoundingClientRect = () => new DOMRect(0, 0, 300, 144);
+  }
+
+  it("「とばす」 is disabled and sends nothing; standing in, it sends", async () => {
+    await eq();
+    const bypass = q<HTMLButtonElement>("[data-test=params-bypass]")!;
+    expect(bypass.disabled).toBe(true);
+    bypass.click();
+    expect(app.sent).toEqual([]);
+    unmount(mounted!);
+    await eq("standIn");
+    q<HTMLButtonElement>("[data-test=params-bypass]")!.click();
+    expect(app.sent.map((c) => c.type)).toEqual(["toggleBypass"]);
+  });
+
+  it("a preset cannot be used; the list still opens, and 「いまの設定を残す…」 still works", async () => {
+    await eq();
+    q<HTMLButtonElement>("[data-test=preset-button]")!.click();
+    flushSync();
+    const rows = qa("[data-test=preset-factory]") as HTMLButtonElement[];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((r) => r.disabled)).toBe(true);
+    rows[0]!.click();
+    expect(app.sent).toEqual([]);
+    expect(q<HTMLButtonElement>("[data-test=preset-save]")!.disabled).toBe(false);
+  });
+
+  it("the EQ: 「＋ 帯域」 is disabled, 「スペクトル」 is not; the drawn view takes no drag, double click, wheel or menu", async () => {
+    await eq();
+    const add = q<HTMLButtonElement>("[data-test=eq-add]")!;
+    expect(add.disabled).toBe(true);
+    add.click();
+    const hit = q("[data-test=eq-hit]")!;
+    expect(hit.classList.contains("locked")).toBe(true);
+    const point = (type: string, x: number, y: number) =>
+      hit.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }));
+    // Over every point of the view and between them.
+    for (let x = 0; x <= 300; x += 15)
+      for (let y = 0; y <= 144; y += 12) {
+        point("pointerdown", x, y);
+        point("pointermove", x + 20, y - 10);
+        point("pointerup", x + 20, y - 10);
+        point("dblclick", x, y);
+        point("contextmenu", x, y);
+        hit.dispatchEvent(new WheelEvent("wheel", { clientX: x, clientY: y, deltaY: -100, bubbles: true, cancelable: true }));
+      }
+    flushSync();
+    expect(contextMenu.open).toBeNull();
+    expect(app.sent).toEqual([]);
+    q<HTMLButtonElement>("[data-test=eq-spectrum]")!.click();
+    expect(app.sent.map((c) => c.type)).toEqual(["setEqSpectrum"]);
+  });
+
+  it("「何の音で下げるか」 is disabled and opens nothing", async () => {
+    const s = scene("presetsNone");
+    freeze(s.song.tracks[0], "frozen");
+    await show(s);
+    const button = q<HTMLButtonElement>("[data-test=param-key-button]")!;
+    expect(button.disabled).toBe(true);
+    button.click();
+    flushSync();
+    expect(contextMenu.open).toBeNull();
+    expect(app.sent).toEqual([]);
+  });
 });

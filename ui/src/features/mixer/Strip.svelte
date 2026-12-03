@@ -81,6 +81,8 @@
     /** 「声の音 ▾」 of a vocal track, and the rows every strip keeps for it above the inserts (0 to 2). */
     voice?: VoicePresetView | null;
     voiceRows?: number;
+    /** The inserts are in a frozen track's baked sound: none is added, removed, moved or bypassed (chosen still). */
+    locked?: boolean;
   }
   let {
     strip,
@@ -107,6 +109,7 @@
     arp = null,
     voice = null,
     voiceRows = 0,
+    locked = false,
   }: Props = $props();
   const moving = $derived(auto?.gain === "moving");
   // What lanes move (docs/architecture.md 7 "The Region collected during layout").
@@ -144,7 +147,7 @@
 
   function slotDown(e: PointerEvent, slot: number): void {
     const id = slots[slot]?.id;
-    if (e.button !== 0 || drag || id === undefined) return;
+    if (e.button !== 0 || drag || id === undefined || locked) return;
     const boxes = [...(group?.querySelectorAll<HTMLElement>('[data-test="mixer-insert"]') ?? [])].map((el) => el.getBoundingClientRect());
     const pitch = boxes.length > 1 ? boxes[1]!.top - boxes[0]!.top : boxes[0]?.height ?? 1;
     const el = e.currentTarget as HTMLElement;
@@ -254,6 +257,7 @@
         windowOpen={windowSlots.includes(slot)}
         lift={drag?.slot === slot ? drag.dy : null}
         line={lineOf(slot)}
+        {locked}
         ondown={(e) => slotDown(e, slot)}
       />
     {/each}

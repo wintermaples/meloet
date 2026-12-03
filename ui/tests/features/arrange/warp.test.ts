@@ -260,6 +260,25 @@ describe("the fake", () => {
     expect(selectedWarp(state)).toBeNull();
   });
 
+  it("「頭を拍に寄せる」 puts the onsets on the screen's lines, counted again from the head of each time signature", () => {
+    // One bar of 3/8 before the 4/4: the quarters of the 4/4 begin at 3/8 of a whole, not at the song's head.
+    let state = structuredClone(fakeScene("stretchNoTempo")!.state);
+    state.timeline.meterNum = 3;
+    state.timeline.meterDen = 8;
+    state.timeline.meterChanges = [{ bar: 1, meterNum: 4, meterDen: 4 }];
+    const send = (command: Command) => {
+      for (const c of fakeWarpCommand(state, command) ?? []) state = { ...state, [c.section]: c.value };
+    };
+    const clipOf = () => state.song.tracks.flatMap((t) => t.clips).find((c) => c.audio !== null)!;
+    send({ type: "showWarp", on: true });
+    send({ type: "snapOnsets", clip: clipOf().id, take: clipOf().takeId, grid: TPQ });
+    const map = mapOf(state.timeline);
+    const t = timingOf(clipOf());
+    const inner = clipOf().audio!.warp.slice(1, -1);
+    expect(inner.length).toBeGreaterThan(2);
+    for (const m of inner) expect(onGrid(map, warpedTickOf(map, t.source, t, clipOf().audio!.warp, m.src), TPQ), `${m.src}`).toBe(true);
+  });
+
   it("the scenes: found, still looked for, and snapped", () => {
     expect(selectedWarp(warpScene().state)).toMatchObject({ state: "ready" });
     expect(selectedWarp(warpScene("warpListening").state)).toMatchObject({ state: "listening", onsets: [], tempoGuessCenti: null });

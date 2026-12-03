@@ -1,14 +1,16 @@
 // The ● of a frozen track (spec 3 M7: keys played on it make no sound; the owner's reading): shown disabled and never lit, in the
-// track head, the track's menu, the 「トラック」 menu and the key set for 「録音待機」; a press sends nothing.
+// track head, the mixer strip, the track's menu, the 「トラック」 menu and the key set for 「録音待機」; a press sends nothing.
+// Its sound is not replaced either (core refuses it).
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import { handleKeydown, type KeyDeps } from "../../../src/commands/keydown";
 import { keysInRows } from "../../../src/parts/keysIn";
-import type { MenuEntry, MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../../src/shell/menu/menus";
 import TrackHeads from "../../../src/features/tracks/TrackHeads.svelte";
+import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { trackContextMenu } from "../../../src/features/tracks/trackMenu";
 import { t } from "../../../src/text";
 import * as app from "../../support/fake-app.svelte";
@@ -70,6 +72,34 @@ describe("the ● of a frozen track", () => {
     flushSync();
     expect(arms()[0]!.classList.contains("on")).toBe(false);
     expect(arms()[0]!.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("in the mixer strip: disabled and not lit, though the view names it the keys target; a press sends nothing", () => {
+    app.setState(band());
+    mounted = mount(MixerStrips, { target });
+    flushSync();
+    const [frozen, other] = [...target.querySelectorAll<HTMLButtonElement>('[data-strip^="track-"] [data-test="mixer-arm"]')];
+    expect(frozen!.classList.contains("on")).toBe(false);
+    expect(frozen!.classList.contains("live")).toBe(false);
+    expect(frozen!.getAttribute("aria-disabled")).toBe("true");
+    expect(frozen!.getAttribute("aria-pressed")).toBeNull();
+    frozen!.click();
+    expect(app.sent).toEqual([]);
+    expect(other!.classList.contains("live")).toBe(true);
+    other!.click();
+    expect(app.sent).toEqual([{ type: "selectTrack", track: band().song.tracks[1]!.id, fromArm: true }]);
+  });
+
+  it("the track head's 「音源を入れかえる…」 cannot be pressed", () => {
+    app.setState(band());
+    mounted = mount(TrackHeads, { target });
+    flushSync();
+    const name = target.querySelector<HTMLElement>('[data-test="track-instrument"]')!;
+    name.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    flushSync();
+    const row = rows(contextMenu.open!.entries).find((r) => r.label === "track.replaceSound")!;
+    expect(row.usable).toBe(false);
+    contextMenu.open = null;
   });
 
   it("in the track's menu: 「録音待機」 and 「ほかのトラックといっしょに録る」 cannot be pressed and are not checked", () => {

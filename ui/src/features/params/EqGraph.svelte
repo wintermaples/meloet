@@ -10,7 +10,8 @@
      Above the view, what the chosen band is (an out-of-flow box: it changes every frame of a drag), or how to move a point.
      「スペクトル」 and 「＋ 帯域」 are in the row of 「プリセット ▾」 (EqButtons).
      The canvas shares its top and bottom with the track heads' meters, which change in the same frames while the song plays
-     (`alignY`; it grows up over the rows above the view, transparent there; docs/architecture.md 27-17). -->
+     (`alignY`; it grows up over the rows above the view, transparent there; docs/architecture.md 27-17).
+     The EQ of a frozen track (`locked`) is drawn as it is and takes no press, wheel or menu. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { Command, InsertRef, SelectedInsert } from "../../bridge";
@@ -44,7 +45,7 @@
     type EqBandAt,
   } from "../../model/eq";
 
-  let { sel }: { sel: SelectedInsert } = $props();
+  let { sel, locked = false }: { sel: SelectedInsert; locked?: boolean } = $props();
 
   const values = $derived(sel.values);
   const chosen = $derived(sel.row === null ? null : bandOfRow(sel.row));
@@ -123,7 +124,7 @@
 
   let letGo: (() => void) | null = null;
   function ondown(e: PointerEvent): void {
-    if (e.button !== 0 || !graph) return;
+    if (e.button !== 0 || !graph || locked) return;
     const { x, y, w, h } = local(e);
     const band = bandNear(values, x, y, w, h, reach);
     if (band === null) return;
@@ -183,7 +184,7 @@
   }
 
   function onwheel(e: WheelEvent): void {
-    if (drag || e.deltaY === 0) return;
+    if (drag || e.deltaY === 0 || locked) return;
     const { x, y, w, h } = local(e);
     const band = bandNear(values, x, y, w, h, reach) ?? chosen;
     if (band === null || !inUse(values, band) || EQ_BAND_ROWS[band]!.width === null) return;
@@ -199,6 +200,7 @@
   }
 
   function ondblclick(e: MouseEvent): void {
+    if (locked) return;
     const { x, y, w, h } = local(e);
     if (bandNear(values, x, y, w, h, reach) !== null || freeBand(values) === null) return;
     const gain = Math.round(Math.min(18, Math.max(-18, dbAt(y, h))) * 10) / 10;
@@ -206,6 +208,7 @@
   }
 
   function oncontextmenu(e: MouseEvent): void {
+    if (locked) return;
     const { x, y, w, h } = local(e);
     const band = bandNear(values, x, y, w, h, reach);
     if (band === null) return;
@@ -262,6 +265,7 @@
       class="hit"
       role="presentation"
       class:grabbing={drag !== null}
+      class:locked
       onpointerdown={ondown}
       {onwheel}
       {ondblclick}
@@ -322,6 +326,9 @@
   }
   .hit.grabbing {
     cursor: grabbing;
+  }
+  .hit.locked {
+    cursor: default;
   }
   .axis {
     position: relative;

@@ -39,7 +39,7 @@
   import { bandHeight, CompHead } from "../takes";
   import { ClashHead } from "../arrange";
   import { openCompOf } from "../../state/compState.svelte";
-  import { windowOf } from "../../model/params";
+  import { frozen, windowOf } from "../../model/params";
   import WindowMark from "../../parts/WindowMark.svelte";
   import ValueField from "../../parts/ValueField.svelte";
   import { gainCommand } from "../mixer";
@@ -309,13 +309,13 @@
   }
 
   function replaceInstrument(track: TrackView): void {
-    if (!busy) send(openShelf({ kind: "replace", track: track.id }));
+    if (!busy && !frozen(track)) send(openShelf({ kind: "replace", track: track.id }));
   }
   function instrumentContext(e: MouseEvent, track: TrackView): void {
     e.preventDefault();
     e.stopPropagation();
     openContextMenu(e.clientX, e.clientY, [
-      { kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy, run: () => replaceInstrument(track) },
+      { kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy && !frozen(track), run: () => replaceInstrument(track) },
       ...pluginKeepRows(track, { x: e.clientX, y: e.clientY }).filter((r) => r.kind === "row"),
     ]);
   }

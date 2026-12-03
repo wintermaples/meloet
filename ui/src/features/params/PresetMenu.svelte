@@ -14,10 +14,11 @@
   import { presetName } from "./presetName";
   import { charLimit } from "../../parts/charLimit";
 
-  let { sel, onclose }: { sel: SelectedInsert; onclose: () => void } = $props();
+  /** `locked`: the effect of a frozen track; no preset is used (one is still kept or deleted). */
+  let { sel, locked = false, onclose }: { sel: SelectedInsert; locked?: boolean; onclose: () => void } = $props();
 
   const app = $derived(current.state!);
-  const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
+  const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn" || locked);
   const factory = $derived(FACTORY_PRESETS[sel.effect]);
   const mine = $derived(app.presets.user.find((u) => u.effect === sel.effect)?.names ?? []);
 

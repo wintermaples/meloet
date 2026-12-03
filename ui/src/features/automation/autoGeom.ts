@@ -167,10 +167,20 @@ export function movedValue(value: number, dValue: number, steps: number | null):
   return onStep(Math.fround(value + Math.fround(dValue)), steps);
 }
 
-/** The value a point at `value` is given by a scaling, as core gives it (`scale_points`). */
-function scaledValue(value: number, s: { pivot: number; factor: number }, steps: number | null): number {
-  const v = Math.min(1, Math.max(0, s.pivot + (value - s.pivot) * s.factor));
-  return steps === null ? v : onStep(Math.fround(v), steps);
+/**
+ * The values `values` are given by a scaling, as core gives them (`scale_points`). On a lane of `steps`, in core's f32 sums
+ * and with its stop at 0 and 1 worked out again in f32, so that a value at an exact half of a step goes the same way.
+ */
+function scaledValues(values: readonly number[], s: { pivot: number; factor: number }, steps: number | null): number[] {
+  if (steps === null) return values.map((value) => Math.min(1, Math.max(0, s.pivot + (value - s.pivot) * s.factor)));
+  const f = Math.fround;
+  const pivot = f(Math.min(1, Math.max(0, s.pivot)));
+  const room = (value: number) => {
+    const d = f(value - pivot);
+    return d > 0 ? f(f(1 - pivot) / d) : d < 0 ? f(pivot / f(-d)) : Infinity;
+  };
+  const factor = Math.min(Math.max(f(s.factor), 0), ...values.map(room));
+  return values.map((value) => onStep(Math.min(1, Math.max(0, f(pivot + f(f(value - pivot) * factor)))), steps));
 }
 
 /**
@@ -183,7 +193,9 @@ export function draggedPoints(pts: readonly Pt[], drag: PointDrag | null, steps:
   const chosen = new Set(drag.points);
   const s = drag.scale;
   if (s) {
-    const scaled = pts.map((p, i) => (chosen.has(i) ? { ...p, value: scaledValue(p.value, s, steps) } : p));
+    const values = scaledValues(drag.points.map((i) => pts[i]!.value), s, steps);
+    const at = new Map(drag.points.map((i, k) => [i, values[k]!]));
+    const scaled = pts.map((p, i) => (at.has(i) ? { ...p, value: at.get(i)! } : p));
     return { pts: scaled, moving: pts.map((_, i) => chosen.has(i)) };
   }
   const moved = drag.points.map((i) => ({ ...pts[i]!, tick: pts[i]!.tick + drag.dTick, value: movedValue(pts[i]!.value, drag.dValue, steps) }));

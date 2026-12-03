@@ -10,7 +10,7 @@ import * as Lanes from "../../../src/geom/lanes";
 import { laneDeleteCommand } from "../../../src/features/automation/laneKeys";
 import { bareText, handPosition, positionText } from "../../../src/features/automation/laneValue";
 import { valueAt } from "../../../src/model/curve";
-import { paramAt, paramPosition } from "../../../src/model/lanes";
+import { onStep, paramAt, paramPosition } from "../../../src/model/lanes";
 import { blockAt, clipBox, rowTop, trackRowAt, type LaneDims as ClipDims } from "../../../src/geom/lanes";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
@@ -146,6 +146,23 @@ describe("points in the band", () => {
     expect(A.movedValue(0, 0.5, 2)).toBe(1);
     expect(A.movedValue(0, 0.49, 2)).toBe(0);
     expect(A.movedValue(0.3, 0.1, null)).toBeCloseTo(0.4);
+  });
+
+  it("scaled with Alt on a lane of steps, a value at an exact half goes where core's f32 sums put it (scale_points, on_step)", () => {
+    // In f64 each of these lands just under the half; in core's f32 sums it is the half itself, which goes up.
+    const cases = [
+      { steps: 2, pivot: 0.2514301538467407, factor: 1.790306568145752, value: 0.39027220010757446, step: 1 },
+      { steps: 3, pivot: 0.37312567234039307, factor: 1.4140057563781738, value: 0.28604987263679504, step: 0.5 },
+      { steps: 5, pivot: 0.4288843274116516, factor: 1.0613272190093994, value: 0.8492218255996704, step: 1 },
+    ];
+    for (const { steps, pivot, factor, value, step } of cases) {
+      const pts: A.Pt[] = [
+        { tick: 0, value: pivot },
+        { tick: 2 * BAR, value },
+      ];
+      const drag: A.PointDrag = { points: [0, 1], grab: 1, downX: 0, downY: 0, moved: true, dTick: 0, dValue: 0, scale: { pivot, factor } };
+      expect(A.draggedPoints(pts, drag, steps).pts.map((p) => p.value), `${steps} steps`).toEqual([onStep(pivot, steps), step]);
+    }
   });
 
   it("a drag that leaves each point on the step it was on, with no move sideways, changes nothing", () => {

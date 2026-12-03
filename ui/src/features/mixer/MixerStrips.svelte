@@ -24,7 +24,7 @@
   import { soundRefName, soundViewName, standInTip } from "../../model/sounds";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { keepFavoriteRow } from "../plugins";
-  import { selectedInsert, windowOf } from "../../model/params";
+  import { frozen, selectedInsert, windowOf } from "../../model/params";
   import { openShelf } from "../shelf";
   import { vocalInputRows } from "../tracks";
   import { armCommand, armOn, armUsable } from "../../parts/keysIn";
@@ -162,6 +162,8 @@
     const trial = shelf.mode.kind === "replace" && shelf.mode.track === track.id ? shelf.selectedSound : null;
     const name = trial ? soundRefName(trial, app.library, app.shelf.samplers, app.audio.midiOuts) : track.standIn ? t("track.standIn") : soundViewName(track.sound);
     const replace = () => send(openShelf({ kind: "replace", track: track.id }));
+    // A frozen track takes no new sound (core refuses it).
+    const replaceable = !busy && !frozen(track);
     if (trial === null && track.sound.kind === "plugin" && !track.standIn) {
       const slot: PluginSlotRef = { kind: "instrument", track: track.id };
       return {
@@ -174,7 +176,7 @@
           e.preventDefault();
           const plugin = track.sound.kind === "plugin" ? track.sound : null;
           const keep = plugin ? [keepFavoriteRow(slot, plugin, plugin.state !== "missing", { x: e.clientX, y: e.clientY })] : [];
-          openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy, run: replace }, ...keep]);
+          openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: replaceable, run: replace }, ...keep]);
         },
       };
     }
@@ -184,11 +186,11 @@
       dim: trial === null && track.standIn !== null,
       tip: trial === null && track.standIn ? standInTip(track.standIn, track.sound) : null,
       stopped: trial === null && !track.standIn && track.sound.kind === "plugin" && track.sound.state === "stopped",
-      usable: !busy,
+      usable: replaceable,
       run: replace,
       context: (e: MouseEvent) => {
         e.preventDefault();
-        openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy, run: replace }]);
+        openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: replaceable, run: replace }]);
       },
     };
   }
@@ -333,6 +335,7 @@
                 arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
                 voice={track.voice}
                 {voiceRows}
+                locked={frozen(track)}
               />
             {:else}
               {@const folder = b.item.folder}

@@ -15,7 +15,7 @@ import { shown } from "../state/shown.svelte";
 import { shownFor } from "../model/shownNotes";
 import { cancelDrag, pointerHeld, watchPointer } from "../state/drag.svelte";
 import { prView, zoomArrangeBy, zoomBy } from "../state/view.svelte";
-import { selectedInsert } from "../model/params";
+import { selectedInsert, stripFrozen } from "../model/params";
 import { songDialogEnter } from "../model/songDialog";
 import { shelfConfirmCommand, shelfFavoriteCommand, shelfHasKeys, shelfHasPick, shelfSampleCommand, shelfStepCommand, shelfToggle, shelfUi } from "../features/shelf/shelfUi.svelte";
 import { startRename } from "../state/trackEdit.svelte";
@@ -288,7 +288,7 @@ function command(action: KeyAction, state: AppState): Command | null {
     case "bypass": {
       const insert = selectedInsert(state.params);
       const seen = state.workspace.layout.lower.some((l) => l.band === "mixer") || state.workspace.layout.rightFront === "params";
-      return insert && seen ? { type: "toggleBypass", insert } : null;
+      return insert && seen && !stripFrozen(state.song, insert.strip) ? { type: "toggleBypass", insert } : null;
     }
     default:
       return null;

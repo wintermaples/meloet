@@ -1,7 +1,7 @@
 // Rows of the params panel (spec 2 "Parameter row", the reverb and delay of spec 3, architecture 19-3), and what the panel
 // shows. Pure functions that do not know the DOM.
 
-import type { InsertRef, ParamsView, PluginSlotRef, PluginView, PluginWindowView, SelectedInsert, SelectedPlugin, SongView, TrackView, WindowsView } from "../bridge";
+import type { InsertRef, ParamsView, PluginSlotRef, PluginView, PluginWindowView, SelectedInsert, SelectedPlugin, SongView, StripRef, TrackView, WindowsView } from "../bridge";
 import {
   EFFECT_PARAMS,
   type EffectKind,
@@ -264,6 +264,16 @@ export function selectionFrozen(params: ParamsView, song: SongView): boolean {
   const insert = selectedInsert(params);
   const track = insert ? (insert.strip.kind === "track" ? insert.strip.id : null) : selectedInstrument(params);
   return track !== null && frozen(song.tracks.find((x) => x.id === track));
+}
+
+/** Whether `strip` is a frozen track's: its inserts are in its baked sound. */
+export const stripFrozen = (song: SongView, strip: StripRef): boolean =>
+  strip.kind === "track" && frozen(song.tracks.find((x) => x.id === strip.id));
+
+/** Whether the sound of the song's audio that `track` plays is played by a frozen track too: a change of it changes every track that plays it. */
+export function samplerFrozen(song: SongView, track: number): boolean {
+  const sound = song.tracks.find((x) => x.id === track)?.sound;
+  return sound?.kind === "sampler" && song.tracks.some((x) => x.sound.kind === "sampler" && x.sound.id === sound.id && frozen(x));
 }
 
 /** The plugin that sits at `slot` in the song: its name, format and state. */

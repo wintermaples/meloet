@@ -8,6 +8,7 @@
 import type { AppState, Command, InsertRef, InsertView } from "../../bridge";
 import { INSERT_SLOTS } from "../../bridge/types";
 import { stripSlots } from "../../model/mix";
+import { stripFrozen } from "../../model/params";
 import { t } from "../../text";
 import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
 import { keepFavoriteRow } from "../plugins";
@@ -37,16 +38,20 @@ export function insertMenu(
   at: BoxAt = { x: 0, y: 0 },
   state: AppState | null = null,
 ): MenuEntry[] {
-  const chains = state ? chainRows(state, insert, send, at) : [];
+  // A frozen track's effects are in its baked sound: what would change them cannot be pressed (core refuses it).
+  const locked = state !== null && stripFrozen(state.song, insert.strip);
+  const chains = (state ? chainRows(state, insert, send, at) : []).map((e) =>
+    locked && e.kind === "row" && e.label === "insert.putChain" ? { ...e, usable: false } : e,
+  );
   if (view === null && state) return chains.filter((e) => e.kind === "row" && e.label === "insert.putChain" && e.usable);
   if (view?.effect.kind === "plugin" && view.effect.state === "stopped") {
     const slot = { kind: "insert", insert } as const;
     return [
       { kind: "row", label: "button.reload", usable: true, run: () => send({ type: "reloadPlugin", slot }) },
-      { kind: "row", label: "button.remove", usable: true, run: () => send({ type: "removePlugin", slot }) },
+      { kind: "row", label: "button.remove", usable: !locked, run: () => send({ type: "removePlugin", slot }) },
     ];
   }
-  const filled = view !== null;
+  const filled = view !== null && !locked;
   return [
     { kind: "row", label: "insert.replace", usable: filled, run: () => send(openShelf({ kind: "replaceEffect", strip: insert.strip, slot: insert.slot })) },
     { kind: "row", label: "insert.moveUp", usable: filled && insert.slot > 0, run: () => send({ type: "moveInsert", insert, to: insert.slot - 1 }) },
@@ -57,7 +62,7 @@ export function insertMenu(
       run: () => send({ type: "moveInsert", insert, to: insert.slot + 1 }),
     },
     { kind: "row", label: "params.bypass", op: "keys.bypass", key: t("key.bypass"), checked: view?.bypassed === true, usable: filled, run: () => send({ type: "toggleBypass", insert }) },
-    compareRow(insert, view, send),
+    compareRow(insert, locked ? null : view, send),
     { kind: "separator" },
     ...(view?.effect.kind === "plugin"
       ? [keepFavoriteRow({ kind: "insert", insert }, view.effect, view.effect.state !== "missing", at), { kind: "separator" } as const]

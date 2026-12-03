@@ -101,15 +101,8 @@
   let scrollTick = $state(0);
   /** Whether to page along with the playhead. Stops when moved sideways by hand, and follows again on the next play. */
   let follow = true;
-  /**
-   * A pointer is held down inside the arrange (a clip, box select, ruler, marker, tempo point, lane or comp band drag).
-   * No paging then: drags count px from the press, so what is held would land a page away from the pointer.
-   */
-  let held = false;
-  const holdDown = () => (held = true);
+  // A release over the rows lets go of the pressed row there, once the drags held in that row have ended.
   const holdUp = (e: Event) => {
-    held = false;
-    // A release over the rows lets go of the pressed row there, once the drags held in that row have ended.
     if (!(e.target instanceof Node && lanesBox?.contains(e.target))) pressedRow = null;
   };
   onMount(() => {
@@ -1144,7 +1137,8 @@
   function frame(): void {
     const tick = shownTick(transport, current.telemetry, offsetUs === null ? null : performance.now() * 1000 + offsetUs);
     let scrollX = scrollTick * pxPerTick;
-    if (follow && !held) {
+    // No paging while a mouse button is held: drags count px from the press, so what is held would land a page away from the pointer.
+    if (follow && !pointerHeld()) {
       const next = Lanes.followScroll(tick * pxPerTick, scrollX, viewWidth);
       if (next !== scrollX) {
         scrollX = next;
@@ -1875,10 +1869,7 @@
   <section
     class="arrange"
     style:height="{height}px"
-    onpointerdowncapture={() => {
-      focusArrange();
-      holdDown();
-    }}
+    onpointerdowncapture={focusArrange}
   >
     <div class="head" onwheel={wheelHeads}>
       <div class="row title-row">

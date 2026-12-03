@@ -135,21 +135,21 @@
 
 <div class="presets">
   {#if sel.effect === "eq4"}
-    <EqButtons {sel} />
+    <EqButtons {sel} {locked} />
   {/if}
   <span class="m-spacer"></span>
   <Button on={sel.preset !== null} onclick={() => (presetsOpen = !presetsOpen)} test="preset-button">{presetText}</Button>
 </div>
 {#if sel.effect === "eq4"}
-  <EqGraph {sel} />
+  <EqGraph {sel} {locked} />
 {/if}
 <ScrollArea data-test="params-list">
   <div class="list" role="presentation" tabindex="-1" bind:this={list} {onkeydown}>
     {#if presetsOpen}
-      <PresetMenu {sel} onclose={() => (presetsOpen = false)} />
+      <PresetMenu {sel} {locked} onclose={() => (presetsOpen = false)} />
     {/if}
     {#if sel.keyChoices !== null && (paramUi.query.trim() === "" || t("params.key").includes(paramUi.query.trim()))}
-      <KeyRow {sel} choices={sel.keyChoices} />
+      <KeyRow {sel} choices={sel.keyChoices} {locked} />
     {/if}
     {#each found as g, gi (g.group ?? `-${gi}`)}
       {#if g.group !== null}

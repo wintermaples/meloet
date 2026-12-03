@@ -33,7 +33,7 @@
   import SamplerPanel from "./SamplerPanel.svelte";
   import OutsidePanel from "./OutsidePanel.svelte";
   import SoundKnobList from "./SoundKnobList.svelte";
-  import { builtinOf, pluginAt, pluginOf, selectedInsert, selectionFrozen, windowOf } from "../../model/params";
+  import { builtinOf, pluginAt, pluginOf, samplerFrozen, selectedInsert, selectionFrozen, windowOf } from "../../model/params";
 
   let { onfold }: { onfold: () => void } = $props();
 
@@ -61,7 +61,7 @@
   });
   const clip = $derived(app.params.selected?.kind === "clip" ? app.params.selected : null);
   const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
-  /** In a frozen track's baked sound: its rows, its plugin's window and its knobs' ties are shown disabled. */
+  /** In a frozen track's baked sound: what would change it (its rows, 「とばす」, its plugin's window, its knobs' ties, 「音源を入れかえる…」) is shown disabled. */
   const locked = $derived(selectionFrozen(app.params, app.song));
 
   function slotView(song: SongView, at: InsertRef): InsertView | null {
@@ -130,7 +130,7 @@
         {/if}
         <span class="m-spacer"></span>
         {#if insert}
-          <Button on={held?.bypassed === true} disabled={!canBypass} onclick={() => send({ type: "toggleBypass", insert: insert! })} test="params-bypass"
+          <Button on={held?.bypassed === true} disabled={!canBypass || locked} onclick={() => send({ type: "toggleBypass", insert: insert! })} test="params-bypass"
             >{t(held?.bypassed ? "params.bypassing" : "params.bypass")} <span class="m-num m-lbl">{t("key.bypass")}</span></Button
           >
         {/if}
@@ -198,7 +198,7 @@
       {#if sound.knobs}
         <SoundKnobList sel={sound} knobs={sound.knobs} {locked} />
       {:else if sampler}
-        <SamplerPanel track={sound.track} view={sampler} {locked} />
+        <SamplerPanel track={sound.track} view={sampler} locked={locked || samplerFrozen(app.song, sound.track)} />
       {:else if outside}
         <OutsidePanel track={sound.track} view={outside} />
       {/if}
@@ -210,7 +210,7 @@
         {#if sfzSkipped}<span class="m-lbl" data-test="params-sfz-skipped">{sfzSkipped}</span>{/if}
       {/if}
       <span
-        ><Button test="params-replace-sound" disabled={busy} onclick={() => send(openShelf({ kind: "replace", track: sound.track }))}
+        ><Button test="params-replace-sound" disabled={busy || locked} onclick={() => send(openShelf({ kind: "replace", track: sound.track }))}
           >{t("button.replaceSound")}</Button
         ></span
       >

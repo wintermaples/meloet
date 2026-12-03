@@ -5,6 +5,7 @@
      Pressing a filled slot chooses that item (SelectInsert; a plugin also opens its window). Right-click opens the menu without choosing (insertMenu; rows point to this slot by InsertRef,
      because choosing opens the plugin window). Delete removes the chosen slot.
      Pressing an empty slot opens the shelf as 「（ストリップ）にエフェクトを入れる」. Also usable while recording and during count-in (A-14).
+     A slot of a frozen track (`locked`): the on mark and an empty slot are disabled, Delete does nothing; a filled slot is still chosen.
      Strip owns the reorder drag (lift: the vertical offset of the slot being moved, line: the line where it goes in).
      While the slot is compared and what is heard is not what the song has, 「切って聞いています」 (or 「入れて聞いています」) is
      in place of its name (the strip has no room for both); the name is in the tip. The box 「聞きくらべ」 stands next to the slot
@@ -28,9 +29,10 @@
     windowOpen?: boolean;
     lift?: number | null;
     line?: "above" | "below" | null;
+    locked?: boolean;
     ondown?: (e: PointerEvent) => void;
   }
-  let { insert, view, selected, windowOpen = false, lift = null, line = null, ondown }: Props = $props();
+  let { insert, view, selected, windowOpen = false, lift = null, line = null, locked = false, ondown }: Props = $props();
 
   const pluginState = $derived(view?.effect.kind === "plugin" ? view.effect.state : null);
   const marked = $derived(view !== null && pluginState !== "stopped");
@@ -49,8 +51,9 @@
 
   // Pressing the chosen plugin's slot again brings its window to the front (spec 3 (params panel)). Built-in ones do nothing.
   function press(): void {
-    if (view === null) send(openShelf({ kind: "insertEffect", strip: insert.strip, slot: insert.slot }));
-    else if (!selected || view.effect.kind === "plugin") send({ type: "selectInsert", insert });
+    if (view === null) {
+      if (!locked) send(openShelf({ kind: "insertEffect", strip: insert.strip, slot: insert.slot }));
+    } else if (!selected || view.effect.kind === "plugin") send({ type: "selectInsert", insert });
   }
 
   function context(e: MouseEvent): void {
@@ -62,7 +65,7 @@
   }
 
   function key(e: KeyboardEvent): void {
-    if (e.key !== "Delete" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || view === null) return;
+    if (e.key !== "Delete" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || view === null || locked) return;
     e.preventDefault();
     // Do not pass it on to other deletes (chosen clips or notes).
     e.stopPropagation();
@@ -78,6 +81,7 @@
   class:missing={pluginState === "missing"}
   class:bypassed={view?.bypassed === true}
   class:lifted={lift !== null}
+  class:disabled={locked && view === null}
   style:transform={lift !== null ? `translateY(${lift}px)` : null}
   role="presentation"
   data-test="mixer-insert"
@@ -95,6 +99,7 @@
       role="switch"
       aria-checked={!view!.bypassed}
       aria-label={t("params.bypass")}
+      disabled={locked}
       data-test="mixer-bypass"
       onpointerdown={(e) => e.stopPropagation()}
       onclick={(e) => {
@@ -145,6 +150,17 @@
   .slot.selected,
   .slot.selected:hover {
     border-color: var(--color-accent-ink);
+  }
+  /* Disabled (spec 2): border gray.5, text gray.7, cannot be pressed. */
+  .slot.disabled,
+  .slot.disabled:hover,
+  .slot.disabled:active {
+    background: var(--color-gray-1);
+    border-color: var(--color-gray-5);
+    color: var(--color-gray-7);
+  }
+  .slot.disabled .press {
+    cursor: default;
   }
   .slot.missing {
     color: var(--color-gray-8);
@@ -207,6 +223,13 @@
   }
   .mark.on span {
     background: var(--color-accent-ink);
+  }
+  .mark:disabled {
+    border-color: var(--color-gray-5);
+    cursor: default;
+  }
+  .mark.on:disabled span {
+    background: var(--color-gray-7);
   }
   /* Where it goes in: an accent line.mark horizontal line (as in track reordering). Laid over the gap between slots. */
   .line {

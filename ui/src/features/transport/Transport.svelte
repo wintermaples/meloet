@@ -1,8 +1,10 @@
-<!-- The transport band (the top band of mock Main, F-Empty, F-Connect3, F-Connect4, F-ArrangeRec; the ▾ from F-Menus, F-PR150). -->
+<!-- The transport band (the top band of mock Main, F-Empty, F-Connect3, F-Connect4, F-ArrangeRec; the ▾ from F-Menus, F-PR150;
+     the overflow part left of the master's box from LA-Rows1280, its order in transportFit.ts). -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { clockOffsetUs, type Command } from "../../bridge";
   import { platformOf } from "../../commands/chords";
+  import { chordText, shortcutMap } from "../../commands/shortcuts";
   import { glRegion, glSlot, type GlSlot } from "../../gl/slot";
   import { menuOpened } from "../../parts/menu/openMenu";
   import { term, tip } from "../../parts/tip.svelte";
@@ -10,7 +12,9 @@
   import { t } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import MetronomeWindow from "./MetronomeWindow.svelte";
-  import { transportWithSpectrum, type TransportParts } from "../../parts/fit";
+  import { ALL_SHOWN, sameFit, transportFit, type TransportFit } from "./transportFit";
+  import Overflow from "../../parts/Overflow.svelte";
+  import { keyNames, type ListEntry } from "../../parts/menu/list";
   import { PeakHold, peakNumberText, peakText, tempoText } from "../../model/format";
   import { metrics } from "../../state/metrics.svelte";
   import NumberField from "../../parts/NumberField.svelte";
@@ -52,19 +56,11 @@
   const SPECTRUM: GlSlot = { kind: "spectrum", reference: true };
   let row = $state<HTMLElement>();
   let ruler = $state<HTMLElement>();
-  let parts = $state<TransportParts & { overdub: boolean; keepPlayed: boolean; spectrum: boolean }>({
-    keys: true,
-    songName: true,
-    load: true,
-    countIn: true,
-    positionLabels: true,
-    overdub: true,
-    keepPlayed: true,
-    spectrum: false,
-  });
+  let fit = $state.raw<TransportFit>(ALL_SHOWN);
+  const parts = $derived(fit.shown);
   // The bars of the master's sound: 「表示 ▸ 音の動きを見せる」, and only in room nothing else needs.
   const spectrumOn = $derived(current.state!.workspace.spectrum);
-  const spectrumShown = $derived(spectrumOn && parts.spectrum);
+  const spectrumShown = $derived(spectrumOn && fit.spectrum);
 
   // The keys at the right end of buttons (spec 4, mock F-WideArrange). Not on stop and count-in.
   const KEYS = [t("key.toStart"), t("key.playStop"), t("key.record"), t("key.loop"), t("key.metronome")] as const;
@@ -74,8 +70,13 @@
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
     const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    // The overflow button is counted by fold() once something is in it.
     const fixed = [...row.children].filter(
-      (el) => el !== ruler && !(el as HTMLElement).dataset.part && !(el instanceof HTMLCanvasElement),
+      (el) =>
+        el !== ruler &&
+        !(el as HTMLElement).dataset.part &&
+        (el as HTMLElement).dataset.test !== "transport-overflow" &&
+        !(el instanceof HTMLCanvasElement),
     ) as HTMLElement[];
     const w = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.offsetWidth ?? 0;
     // When the position labels are hidden, the position field and the master also take the narrow form of mock F-PR150.
@@ -105,21 +106,23 @@
       (parts.overdub ? overdub : 0) -
       (parts.keepPlayed ? keep : 0) -
       (spectrumShown ? spectrum : 0);
-    parts = transportWithSpectrum(
+    const next = transportFit(
       row.clientWidth,
       {
         base,
+        keepPlayed: keep,
         keys,
         songName: w("songName") + gap,
         load: w("load") + gap,
         countIn: Math.max(w("countIn"), w("countInCounting")) + gap,
         positionLabels: labels,
+        overdub,
       },
       { songName: w("songStub") + gap },
-      overdub,
-      keep,
+      metrics.px("part.songmenu.width") + gap,
       spectrumOn ? spectrum : null,
     );
+    if (!sameFit(next, fit)) fit = next;
   }
 
   onMount(() => {
@@ -198,6 +201,45 @@
   function record(): void {
     if (transport.canPlay) send({ type: "record" });
   }
+
+  // The key of 「さっきの演奏を残す」 as the menu bar writes it: the one set in 「キーの一覧」, else Shift R.
+  const keepKey = $derived.by(() => {
+    const set = shortcutMap(current.state!.workspace.shortcuts).get("menu.keepPlayed");
+    return set === undefined ? keyNames(platform).shift(t("key.keepLast")) : chordText(set, platform);
+  });
+  // The parts that left the row for the overflow part, in row order. 「処理の負荷」 is a reading that changes as the row's did.
+  const overflowRows = $derived.by((): ListEntry[] => {
+    const inside = fit.inOverflow;
+    if (inside.size === 0) return [];
+    const rows: ListEntry[] = [];
+    if (inside.has("overdub"))
+      rows.push(
+        {
+          kind: "row",
+          label: t("transport.overdub"),
+          usable: true,
+          checked: transport.overdub,
+          run: () => send({ type: "setOverdub", on: !transport.overdub }),
+        },
+        {
+          kind: "row",
+          label: t("transport.replay"),
+          usable: true,
+          checked: transport.replay.on,
+          run: () => send({ type: "setReplay", on: !transport.replay.on }),
+        },
+      );
+    if (inside.has("keepPlayed"))
+      rows.push({
+        kind: "row",
+        label: t("transport.keepPlayed"),
+        key: keepKey,
+        usable: transport.canKeepPlayed,
+        run: () => send({ type: "keepPlayed" }),
+      });
+    if (inside.has("load")) rows.push({ kind: "reading", label: t("transport.cpu"), value: t("transport.cpuValue", { percent: load }) });
+    return rows;
+  });
 
   // The count-in list, the song name list and the metronome window. Only the screen holds "open"; core decides (the screen only sends intents).
   type Menu = "countIn" | "song" | "metronome";
@@ -537,6 +579,9 @@
   {#if parts.load}
     <div class="col end" data-part="load" use:glSlot={COVER}>{@render loadValue()}</div>
   {/if}
+
+  <!-- No slot: it does not change at 60 Hz. -->
+  <Overflow rows={overflowRows} test="transport-overflow" />
 
   <div class="master" class:narrow={!parts.positionLabels} use:glSlot={COVER}>
     {#if spectrumShown}

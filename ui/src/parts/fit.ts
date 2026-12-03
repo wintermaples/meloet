@@ -1,28 +1,7 @@
 // What to hide when the width is not enough (spec 1 "Rules for the scale", the band tabs in spec 3).
-// The transport uses measured widths; band tabs are estimated in px at 100 % and multiplied by the scale. Pure functions with no DOM.
+// The rows measure their widths; band tabs are estimated in px at 100 % and multiplied by the scale. Pure functions with no DOM.
 
 import { line, space, text } from "../design/tokens";
-
-/**
- * The order of hiding (spec 1 (1)). The keys at the right end of buttons (spec 4 "Keys are shown small at the right end of band tabs and buttons")
- * are hidden before that.
- */
-const TRANSPORT_ORDER = ["keys", "songName", "load", "countIn", "positionLabels"] as const;
-export type TransportPart = (typeof TRANSPORT_ORDER)[number];
-export type TransportParts = Record<TransportPart, boolean>;
-
-/**
- * Measured widths of the transport (CSS px). base is what is always shown (with the padding and gaps).
- * The others are the width a part adds when shown (with the gap before it).
- * For the count-in, pass the larger of the normal width and the width during the count-in (so nothing moves when it starts).
- */
-export type TransportWidths = { base: number } & Record<TransportPart, number>;
-
-/**
- * Width of what stays after hiding (spec 1: the song name becomes a ▾ of width 28, the count-in the metronome's ▾).
- * The added width, with the gap before it.
- */
-export type TransportStubs = Partial<Record<TransportPart, number>>;
 
 /** Hides in the order of order until it fits in available. widths is base and the added width of each part. stubs is the width of what stays after hiding. */
 function foldParts<K extends string>(
@@ -40,63 +19,6 @@ function foldParts<K extends string>(
     need -= widths[k] - (stubs[k] ?? 0);
   }
   return shown;
-}
-
-/** The set of parts to show. available is the usable width of the transport (CSS px). Hides in the spec's order until it fits. */
-export function transportParts(available: number, widths: TransportWidths, stubs: TransportStubs = {}): TransportParts {
-  return foldParts(TRANSPORT_ORDER, available, widths, stubs);
-}
-
-/**
- * The transport with 「重ねる」 (7 A-27: it hides before 「ループ」, which never hides). It hides only when
- * nothing else is left to hide. overdub is the width it adds (with the gap before it).
- */
-export function transportWithOverdub(
-  available: number,
-  widths: TransportWidths,
-  stubs: TransportStubs,
-  overdub: number,
-): TransportParts & { overdub: boolean } {
-  const parts = transportParts(available - overdub, widths, stubs);
-  const need = TRANSPORT_ORDER.reduce((sum, k) => sum + (parts[k] ? widths[k] : (stubs[k] ?? 0)), widths.base);
-  if (need + overdub <= available) return { ...parts, overdub: true };
-  return { ...transportParts(available, widths, stubs), overdub: false };
-}
-
-/**
- * The transport with 「さっきのを残す」 too: it is the first thing to hide, so that nothing that was
- * there before it gives way to it. keep is the width it adds (with the gap before it).
- */
-export function transportWithKeep(
-  available: number,
-  widths: TransportWidths,
-  stubs: TransportStubs,
-  overdub: number,
-  keep: number,
-): TransportParts & { overdub: boolean; keepPlayed: boolean } {
-  const rest = transportWithOverdub(available - keep, widths, stubs, overdub);
-  if (rest.overdub && TRANSPORT_ORDER.every((k) => rest[k])) return { ...rest, keepPlayed: true };
-  return { ...transportWithOverdub(available, widths, stubs, overdub), keepPlayed: false };
-}
-
-/**
- * The transport with the bars of the master's sound: they come only into the room left when everything else is
- * as it would be without them, so they never push anything out. spectrum is the width they add (with the gap before them);
- * null while they are off.
- */
-export function transportWithSpectrum(
-  available: number,
-  widths: TransportWidths,
-  stubs: TransportStubs,
-  overdub: number,
-  keep: number,
-  spectrum: number | null,
-): TransportParts & { overdub: boolean; keepPlayed: boolean; spectrum: boolean } {
-  const parts = transportWithKeep(available, widths, stubs, overdub, keep);
-  if (spectrum === null) return { ...parts, spectrum: false };
-  const shown = TRANSPORT_ORDER.reduce((sum, k) => sum + (parts[k] ? widths[k] : (stubs[k] ?? 0)), widths.base);
-  const need = shown + (parts.overdub ? overdub : 0) + (parts.keepPlayed ? keep : 0) + spectrum;
-  return { ...parts, spectrum: need <= available };
 }
 
 /**

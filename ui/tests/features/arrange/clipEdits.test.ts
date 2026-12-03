@@ -8,7 +8,7 @@ import { fakeAudioClip, fakeVocalClip } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { joinable, joinTarget, overdubClipName, renameClipTarget, splitTick } from "../../../src/model/clipEdits";
 import { clipEdit, renameCommand, stopClipRename } from "../../../src/state/clipName.svelte";
-import { transportWithOverdub } from "../../../src/parts/fit";
+import { transportFit } from "../../../src/features/transport/transportFit";
 import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import ParamsPanel from "../../../src/features/params/ParamsPanel.svelte";
 import SettingsDialog from "../../../src/features/settings/SettingsDialog.svelte";
@@ -475,16 +475,19 @@ describe("「重ねる」(A of mock P10-Overdub)", () => {
     expect(mock).toContain(sentence);
   });
 
-  it("in a narrow window, it hides after the other things hide (the loop does not hide)", () => {
-    const w = { base: 800, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20 };
-    const stubs = { songName: 40, countIn: 20 };
+  it("in a narrow window, it hides after the other things hide (the loop does not hide), into the overflow part", () => {
+    const w = { base: 800, keepPlayed: 0, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20, overdub: 60 };
+    const stubs = { songName: 40 };
+    const fit = (room: number) => transportFit(room, w, stubs, 40, null);
     const all = w.base + w.keys + w.songName + w.load + w.countIn + w.positionLabels;
-    expect(transportWithOverdub(all + 60, w, stubs, 60)).toEqual({ keys: true, songName: true, load: true, countIn: true, positionLabels: true, overdub: true });
-    expect(transportWithOverdub(all + 59, w, stubs, 60).overdub).toBe(true);
-    expect(transportWithOverdub(all + 59, w, stubs, 60).keys).toBe(false);
-    const least = w.base + stubs.songName + stubs.countIn;
-    expect(transportWithOverdub(least + 60, w, stubs, 60)).toEqual({ keys: false, songName: false, load: false, countIn: false, positionLabels: false, overdub: true });
-    expect(transportWithOverdub(least + 59, w, stubs, 60).overdub).toBe(false);
+    expect(Object.values(fit(all + 60).shown).every(Boolean)).toBe(true);
+    // 「さっきのを残す」 (0 wide here) leaves first and the overflow button comes: then the keys.
+    expect(fit(all + 59).shown.overdub).toBe(true);
+    expect(fit(all + 59).shown.keys).toBe(false);
+    const least = w.base + stubs.songName + 40;
+    expect(fit(least + 60).shown).toEqual({ keepPlayed: false, keys: false, songName: false, load: false, countIn: false, positionLabels: false, overdub: true });
+    expect(fit(least + 59).shown.overdub).toBe(false);
+    expect(fit(least + 59).inOverflow.has("overdub")).toBe(true);
   });
 
   /** `overdub` is the pass going on (`RecordingView.overdub`); `toggle` is the transport switch, which may differ (it is read at a pass start). */

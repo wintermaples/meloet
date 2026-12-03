@@ -5143,6 +5143,8 @@ SCENES.spectrumOff = spectrumScene(false);
 // The same at bars 10 and 100, where the position readout is one and two characters longer.
 SCENES.spectrumBar10 = spectrumScene(true, "10.1.000");
 SCENES.spectrumBar100 = spectrumScene(true, "100.1.000");
+// Bar 10000, four characters longer: whether the transport at the smallest window takes the narrow form (spec 1).
+SCENES.spectrumBar10000 = spectrumScene(true, "10000.1.000");
 // ---- 「参考曲」 on while the band plays: the toggle lit, the reference's marks over the bars, the gain in the
 // status line. shoot_ui.py r13P3Menu opens its ▾.
 SCENES.r13P3 = {

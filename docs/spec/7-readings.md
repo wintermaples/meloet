@@ -439,7 +439,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 
 | Where | Rule | Basis |
 |---|---|---|
-| 「重ねる」 while recording | Stays accent (the ● is rec), as in P10-Overdub. No key and no row in the menu bar for now. When the transport is narrow, the other folding parts fold first and 「重ねる」 hides last (`transportWithOverdub` in `ui/src/parts/fit.ts`). | the developers' decision |
+| 「重ねる」 while recording | Stays accent (the ● is rec), as in P10-Overdub. No key and no row in the menu bar for now. When the transport is narrow, the other folding parts fold first and 「重ねる」 leaves last, into the overflow part (`TRANSPORT_ORDER` in `ui/src/features/transport/transportFit.ts`). | the developers' decision |
 | Overdub where no clip is | Recording starts a new clip, as without 「重ねる」. The take tag of the piano roll does not change. | the developers' decision |
 | The chord stamp | The shadow before pressing is a 1px accent border. The list shows the notes of each shape with C as the root. Shape names are the usual symbols (7, M7, m7, sus4, dim, aug). Changing to another tool keeps the shape. No key for now. | the developers' decision |
 | The chord table | Pressing a chord and then a row with the draw tool puts the chord with its root on the nearest row of that note name. Degrees (Ⅰ, Ⅱm …) are not shown. In a minor key the list starts from the tonic (Am, Bdim, C, Dm, Em, F, G). The table chord and the stamp shape share one choice: the last one chosen. A chord sounds while it is pressed. | the developers' decision |

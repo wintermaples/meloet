@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeBands, SCENES, encodeTelemetry, fakeScene, fakeState, unfitScales } from "../../scenes";
 import { decodeTelemetry, keyIsDown } from "../../src/bridge/telemetry";
 import type { AppState, Command } from "../../src/bridge";
-import { bandCountsShown, bandTabWidth, toolbarParts, transportParts, type TransportParts, type TransportWidths } from "../../src/parts/fit";
+import { bandCountsShown, bandTabWidth, toolbarParts } from "../../src/parts/fit";
 import { PeakHold, dbNumber, msText, peakNumberText, peakText, textParts } from "../../src/model/format";
 import { mock, tokensAt } from "../../src/design/tokens";
 import { handleKeydown, handlePointerdown } from "../../src/commands/keydown";
@@ -13,66 +13,7 @@ const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"
 const here = import.meta.url;
 const readMock = (board: string) => fs.readFileSync(new URL(`../../../docs/design/mock/${board}.dc.html`, here), "utf8");
 
-/** A transport without keys (key width 0): the set of the other items. */
-function withoutKeys(room: number, w: Omit<TransportWidths, "keys">, stubs = {}): Omit<TransportParts, "keys"> {
-  const { keys: _keys, ...rest } = transportParts(room, { ...w, keys: 0 }, stubs);
-  return rest;
-}
-
-describe("how the transport hides things (spec 1 (Rules for the scale) (1), measured widths): keep ▾", () => {
-  const w = { base: 800, songName: 144, load: 60, countIn: 227, positionLabels: 20 };
-  const stubs = { songName: 40, countIn: 20 };
-  const all = w.base + w.songName + w.load + w.countIn + w.positionLabels;
-  const at = (room: number) => withoutKeys(room, w, stubs);
-
-  it("the song name and the count-in lose less width, by the ▾ and the metronome ▾", () => {
-    expect(at(all - 1)).toEqual({ songName: false, load: true, countIn: true, positionLabels: true });
-    const afterName = all - w.songName + stubs.songName;
-    expect(at(afterName)).toEqual({ songName: false, load: true, countIn: true, positionLabels: true });
-    expect(at(afterName - 1)).toEqual({ songName: false, load: false, countIn: true, positionLabels: true });
-    const afterLoad = afterName - w.load;
-    expect(at(afterLoad - 1)).toEqual({ songName: false, load: false, countIn: false, positionLabels: true });
-    expect(at(afterLoad - w.countIn + stubs.countIn)).toEqual({ songName: false, load: false, countIn: false, positionLabels: true });
-    expect(at(afterLoad - w.countIn + stubs.countIn - 1)).toEqual({ songName: false, load: false, countIn: false, positionLabels: false });
-  });
-});
-
-describe("how the transport hides things (spec 1 (Rules for the scale) (1), measured widths)", () => {
-  const w = { base: 800, songName: 144, load: 60, countIn: 227, positionLabels: 20 };
-  const all = w.base + w.songName + w.load + w.countIn + w.positionLabels;
-  const at = (room: number) => withoutKeys(room, w);
-
-  it("show all when they fit", () => {
-    expect(at(all)).toEqual({ songName: true, load: true, countIn: true, positionLabels: true });
-  });
-
-  it("hide the song name, CPU load, count-in and position label in that order", () => {
-    expect(at(all - 1)).toEqual({ songName: false, load: true, countIn: true, positionLabels: true });
-    expect(at(all - w.songName - 1)).toEqual({ songName: false, load: false, countIn: true, positionLabels: true });
-    expect(at(all - w.songName - w.load - 1)).toEqual({ songName: false, load: false, countIn: false, positionLabels: true });
-    expect(at(w.base)).toEqual({ songName: false, load: false, countIn: false, positionLabels: false });
-    expect(at(10)).toEqual({ songName: false, load: false, countIn: false, positionLabels: false });
-  });
-});
-
 describe("keys at the right end of buttons (spec 4): hidden before anything else", () => {
-  // The widths are examples (rough sizes at 100 % and 150 %). In the real screen, that Main, F-PR720, F-PR150 hide the same as before was checked by shooting the fake scenes.
-  const cases = [
-    { name: "Main（100 %）", w: { base: 905, songName: 156, load: 64, countIn: 160, positionLabels: 60 }, keys: 146 },
-    { name: "F-PR150（150 %）", w: { base: 1180, songName: 228, load: 92, countIn: 238, positionLabels: 86 }, keys: 219 },
-  ];
-  const stubs = { songName: 40, countIn: 20 };
-
-  it.each(cases)("$name: at every width, shows the same as the form without keys. Keys show only when everything else fits", ({ w, keys }) => {
-    const all = w.base + w.songName + w.load + w.countIn + w.positionLabels;
-    for (let room = 0; room <= all + keys + 10; room += 1) {
-      const got = transportParts(room, { ...w, keys }, stubs);
-      const { keys: shownKeys, ...rest } = got;
-      expect(rest, `room ${room}`).toEqual(withoutKeys(room, w, stubs));
-      expect(shownKeys, `room ${room}`).toBe(room >= all + keys);
-    }
-  });
-
   it("piano roll toolbar: keys, then the clip text. The clip text hides only when it does not fit even without keys", () => {
     const w = { base: 700, keys: 40, info: 300 };
     expect(toolbarParts(1040, w)).toEqual({ keys: true, info: true });

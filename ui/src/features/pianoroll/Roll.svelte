@@ -21,7 +21,7 @@
   import { aiMarks } from "../../state/aiMarks.svelte";
   import { keepWidthsOf, labelsBesideMarkers } from "./rulerMarks";
   import { onDestroy, onMount, untrack } from "svelte";
-  import { clockOffsetUs, liveNotes, peekTakeNotes, replayGoing, takeNotes, type Command, type LiveNote, type LiveNotesBook, type TakeNotes } from "../../bridge";
+  import { clockOffsetUs, type Command, type LiveNote } from "../../bridge";
   import type { ColorName } from "../../design/tokens";
   import { everyGlFrame, glRegion, glSlot, type GlSlot } from "../../gl/slot";
   import { platformOf } from "../../commands/chords";
@@ -51,9 +51,10 @@
   import * as G from "./geom";
   import * as Notes from "../../model/notes";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
-  import { comingAt, comingInBox, diffOfGoing, diffOfReplay, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
+  import { comingAt, comingInBox, togglePicked } from "./noteDiff";
   import { earKey, earLineTick, earNoteAt, earWriteCommand } from "./ear";
-  import { pickedComing, setPickedComing } from "./takeCompare.svelte";
+  import { setPickedComing } from "./takeCompare.svelte";
+  import { comparedTake, ghostTakeBook, liveNotesBook, replayData } from "./rollData.svelte";
   import { addToTrail, emptyTrail, paintTrail, settledKey, trailBox, type TrailPicture } from "./guideLine";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
   import {
@@ -161,26 +162,8 @@
 
   const ghostTrack = $derived(shownTrackId(shown.clip, shown.track, song.keysTarget));
   const ghostAt = $derived(ghostWindowIndex(prView.scrollTick, ppt, areaW));
-  let ghostVersion = $state(0);
-  const ghostAsked = new Set<number>();
-  function ghostTake(id: number): TakeNotes | undefined {
-    const had = peekTakeNotes(id);
-    if (had || ghostAsked.has(id)) return had;
-    ghostAsked.add(id);
-    try {
-      takeNotes(id).then(
-        () => {
-          ghostAsked.delete(id);
-          ghostVersion += 1;
-        },
-        () => ghostAsked.delete(id),
-      );
-    } catch {
-      // Before connecting. Asked again with the next state.
-      ghostAsked.delete(id);
-    }
-    return undefined;
-  }
+  const ghostBook = ghostTakeBook();
+  const { ghostTake } = ghostBook;
   let ghostMade = new Map<number, Notes.Shown>();
   let ghostList: readonly Notes.Shown[] = [];
   /** The same list while nothing in it changed, so the note area is not drawn again. */
@@ -190,7 +173,7 @@
     return voice.view !== null && !liveMode && id !== null ? (song.tracks.find((tr) => tr.id === id) ?? null) : null;
   });
   const ghosts = $derived.by((): readonly Notes.Shown[] | null => {
-    void ghostVersion;
+    void ghostBook.ghostVersion;
     if (drums || !(areaW > 0)) return null;
     const others = ghostView.on ? ghostTracks(song.tracks, ghostTrack, ghostHidden(ghostView, song.serial)) : [];
     const tracks = guideTrack && !others.includes(guideTrack) ? [...others, guideTrack] : others;
@@ -209,54 +192,51 @@
 
   // ---- 「テイク N とくらべる」 (noteDiff.ts): the other take is fetched once, the pairing is Rust's (`pianoRoll.compare`) ----
 
-  const diff = $derived.by((): NoteDiff | null => {
-    void ghostVersion;
-    const c = pr.compare;
-    const clip = shown.clip;
-    if (!c || !n || !clip || liveMode || pr.take !== n.take.id || clip.takeId !== n.take.id) return null;
-    const other = ghostTake(c.other);
-    return other ? diffOfTakes(c, Notes.noteCount(n), other, clip) : null;
+  const compare = comparedTake({
+    get pr() {
+      return pr;
+    },
+    get n() {
+      return n;
+    },
+    get liveMode() {
+      return liveMode;
+    },
+    get ghostVersion() {
+      return ghostBook.ghostVersion;
+    },
+    ghostTake,
   });
-  const pickedIds = $derived(diff ? pickedComing(pr) : []);
-  const pickedSet = $derived(pickedIds.length > 0 ? new Set(pickedIds) : null);
 
   // ---- Notes being recorded ----
 
-  let book = $state.raw<LiveNotesBook | null>(null);
-  let stopBook: (() => void) | null = null;
-  let liveVersion = $state(0);
-  $effect(() => {
-    void current.state;
-    void (current as { connected?: boolean }).connected;
-    if (book) return;
-    try {
-      const found = liveNotes();
-      stopBook = found.listen(() => (liveVersion += 1));
-      book = found;
-    } catch {
-      // Before connecting. Try again with the next state.
-    }
-  });
-  onDestroy(() => stopBook?.());
+  const liveBook = liveNotesBook();
   let lap = $state(0);
   const live: readonly LiveNote[] | null = $derived.by(() => {
-    void liveVersion;
-    if (!liveMode || !rec || !book) return null;
-    return book.notesOf(rec.id, lap);
+    void liveBook.liveVersion;
+    if (!liveMode || !rec || !liveBook.book) return null;
+    return liveBook.book.notesOf(rec.id, lap);
   });
   const held = $derived(live ? live.filter((l) => l.length === null) : []);
 
   // ---- 「弾き直し」: the notes that go, as Rust says them: for what was just played (`pianoRoll.replay`), and while recording ----
 
-  const replayRec = $derived(liveMode && rec !== null && rec.overdub && transport.replay.on);
-  let goingVersion = $state(0);
-  onDestroy(replayGoing().listen(() => (goingVersion += 1)));
-  const replayDiff = $derived.by((): NoteDiff | null => {
-    if (!n || pr.take !== n.take.id) return null;
-    if (!liveMode) return pr.replay ? diffOfReplay(pr.replay, Notes.noteCount(n)) : null;
-    void goingVersion;
-    const going = rec ? replayGoing().of(rec.id, n.take.id) : null;
-    return going ? diffOfGoing(going, Notes.noteCount(n)) : null;
+  const replay = replayData({
+    get liveMode() {
+      return liveMode;
+    },
+    get rec() {
+      return rec;
+    },
+    get transport() {
+      return transport;
+    },
+    get n() {
+      return n;
+    },
+    get pr() {
+      return pr;
+    },
   });
 
   // ---- Mouse ----
@@ -546,12 +526,12 @@
     clearShadow();
     // A note that comes is picked by a press where no note of the shown take is: alone, or with Shift or Mod one more or one fewer.
     // A press on a note of the shown take alone lets go of them, as it does of the other selected notes.
-    if (where === "notes" && diff && !busy && prView.tool === "select") {
+    if (where === "notes" && compare.diff && !busy && prView.tool === "select") {
       const mods = modsOf(e);
       const more = mods.shift || mods.mod;
-      const id = G.hitNote(n, g, p.x, p.y, 0) ? null : comingAt(diff, g, p.x, p.y);
+      const id = G.hitNote(n, g, p.x, p.y, 0) ? null : comingAt(compare.diff, g, p.x, p.y);
       if (id !== null) {
-        setPickedComing(pr, more ? togglePicked(pickedIds, id) : [id]);
+        setPickedComing(pr, more ? togglePicked(compare.pickedIds, id) : [id]);
         if (!more && selectedRanges.length > 0) void send({ type: "clearNoteSelection" });
         return;
       }
@@ -616,9 +596,9 @@
     if (!drag.drag) return;
     const was = drag.drag;
     // The box picks the notes that come too; a press on nothing lets go of them.
-    if (diff && was.kind === "box") {
-      const inBox = was.press.moved ? comingInBox(diff, g, was.press.x, was.press.y, was.x, was.y) : [];
-      setPickedComing(pr, was.add ? [...pickedIds, ...inBox] : inBox);
+    if (compare.diff && was.kind === "box") {
+      const inBox = was.press.moved ? comingInBox(compare.diff, g, was.press.x, was.press.y, was.x, was.y) : [];
+      setPickedComing(pr, was.add ? [...compare.pickedIds, ...inBox] : inBox);
     }
     lastSent = null;
     const command = drag.up();
@@ -866,7 +846,7 @@
     void rollDragKey;
     const d = untrack(() => shownDrag);
     // While recording with 「弾き直し」 the take that is there stays in sight: its notes are what the keys replace.
-    const notes = liveMode && !replayRec ? null : n;
+    const notes = liveMode && !replay.replayRec ? null : n;
     rollPicture = {
       g,
       sizes,
@@ -884,8 +864,8 @@
       ghosts: ghosts && { notes: ghosts, playTick: untrack(() => shownTick(transport, current.telemetry, null)) },
       row: untrack(() => rowKey),
       chords: drums ? null : chordRows(timeline.chords.chords, -Infinity, Infinity),
-      diff: diff ?? replayDiff,
-      picked: pickedSet,
+      diff: compare.diff ?? replay.replayDiff,
+      picked: compare.pickedSet,
       ear: earNotes && { notes: earNotes },
       made: aiMarks.on,
     };

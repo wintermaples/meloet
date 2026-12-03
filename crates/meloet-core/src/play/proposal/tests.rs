@@ -798,7 +798,10 @@ fn a_part_counts_what_it_changes_when_it_is_taken_alone() {
     let AiAnswer::Proposals(read) = r.ask(AiAsk::Proposals) else {
         panic!("read")
     };
-    assert_eq!(read[0].parts[0].what, "track 1 \"ピアノ\": mix");
+    assert_eq!(
+        read[0].parts[0].what,
+        "track 1 \"ピアノ\": mix (nothing when taken alone)"
+    );
     assert!(read[0].parts[1].what.ends_with("mix (+0 −0 ~1)"));
 
     // What the row says is what taking it does.

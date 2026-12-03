@@ -298,7 +298,13 @@ fn takes_cuts_and_lengths_with_a_comp() {
 
     // T: the next take whole, and the comp is gone, in one step.
     let before = steps(m);
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: 1,
+            clip: None,
+        }),
+    );
     assert_eq!((steps(m), last_step(m)), (before + 1, StepName::SwitchTake));
     assert_eq!(comp(m), []);
     assert_eq!(m.view().song.tracks[1].clips[0].take_id, TAKES[0]);

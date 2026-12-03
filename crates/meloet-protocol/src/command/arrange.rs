@@ -27,8 +27,15 @@ pub enum ArrangeCommand {
     DeleteSelected,
     /// ◂ ▸, T, Shift T on the selected clip. -1 is the take before, 1 the take after. On a
     /// clip with 「いいとこ取り」 the comp goes too, in the same step, and the
-    /// take sounds whole.
-    StepTake { delta: i32 },
+    /// take sounds whole. `clip` (the right-click menu of a clip: the clip pressed) names
+    /// the clip in place of the selected one; left out by the keys and the buttons. A clip
+    /// that is gone does nothing.
+    StepTake {
+        delta: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        clip: Option<u32>,
+    },
     /// "テイクを消す" (the right-click menu of a clip, the track menu): the take `clip` shows,
     /// as one step. The clip then shows the take before it (the next one when it was the first),
     /// and the takes after it move up a number. Nothing happens to a clip with one take, while

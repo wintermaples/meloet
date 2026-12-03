@@ -117,7 +117,13 @@ fn comparing_shows_what_differs_and_is_not_a_step() {
 fn a_late_note_is_a_changed_pair() {
     let m = &mut three_takes();
     let c = clip(m);
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: 1,
+            clip: None,
+        }),
+    );
     assert_eq!(clip(m).take, 1);
     cmd(
         m,
@@ -291,10 +297,22 @@ fn the_compare_ends_when_its_take_is_shown_or_gone() {
     );
     assert!(compare(m).is_some());
     // Take 1 shown: nothing to compare with. Take 2 shown: compared with take 1 again.
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: 1,
+            clip: None,
+        }),
+    );
     assert_eq!(clip(m).take, 1);
     assert_eq!(compare(m), None);
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: 1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: 1,
+            clip: None,
+        }),
+    );
     assert_eq!(compare(m).unwrap().number, 1);
     cmd(
         m,

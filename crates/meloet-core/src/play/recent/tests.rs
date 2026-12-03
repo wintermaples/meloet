@@ -405,7 +405,10 @@ fn each_time_round_the_loop_is_a_take_and_all_of_them_one_step() {
     );
     cmd(
         &mut m,
-        Command::Arrange(ArrangeCommand::StepTake { delta: -1 }),
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: -1,
+            clip: None,
+        }),
     );
     let first = clips(&m)[0].clone();
     assert_eq!(

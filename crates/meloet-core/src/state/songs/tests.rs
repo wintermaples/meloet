@@ -175,7 +175,13 @@ fn busy_song(m: &mut Model) {
         m,
         Command::Arrange(ArrangeCommand::SelectClip { clip: Some(1) }),
     );
-    cmd(m, Command::Arrange(ArrangeCommand::StepTake { delta: -1 }));
+    cmd(
+        m,
+        Command::Arrange(ArrangeCommand::StepTake {
+            delta: -1,
+            clip: None,
+        }),
+    );
     cmd(
         m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 120.5 }),

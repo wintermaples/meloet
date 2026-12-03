@@ -312,14 +312,6 @@ impl Play {
     /// another listen-only state took its place; a jump that waited is over when the song
     /// is past it.
     pub fn sync_heard_song(&mut self, effects: &mut Vec<Effect>) {
-        // A proposal that came to be heard takes the place of a cell of the take table,
-        // before `sync_heard_proposal` tells the engine what plays of it.
-        if matches!(self.listening(), Some(Listening::Proposal(_))) && self.hears_take_line() {
-            if self.state == TransportState::Playing {
-                self.stop(effects);
-            }
-            self.leave_heard(HeardBy::Proposal, effects);
-        }
         let on = matches!(self.listening(), Some(Listening::Sections(_)));
         if self.sections.told.is_some() && (!on || self.state != TransportState::Playing) {
             self.end_hear_sections(effects);

@@ -1716,8 +1716,8 @@
       // No step, so usable while recording too.
       aiPointMenuRow(current.state!, menuAt, send),
       { kind: "separator" },
-      opMenuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),
-      opMenuRow("menu.prevTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: -1 }), shiftKey(t("key.take"))),
+      opMenuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1, clip: clip.id }), t("key.take")),
+      opMenuRow("menu.prevTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: -1, clip: clip.id }), shiftKey(t("key.take"))),
       { ...opMenuRow("menu.deleteTake", change && clip.takes > 1 && !comped, () => send({ type: "deleteTake", clip: clip.id })), hint: whileComp },
       { ...opMenuRow("menu.deleteOtherTakes", change && clip.takes > 1 && !comped, () => send({ type: "deleteOtherTakes", clip: clip.id })), hint: whileComp },
       ...compRows,

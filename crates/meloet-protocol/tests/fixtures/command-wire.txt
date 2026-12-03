@@ -377,7 +377,7 @@
 { "type": "startLatencyMeasure" }
 { "type": "stepMarker", forward: boolean, }
 { "type": "stepPlayLine", forward: boolean, }
-{ "type": "stepTake", delta: number, }
+{ "type": "stepTake", delta: number, clip?: number, }
 { "type": "stopLatencyMeasure" }
 { "type": "stopMaterial" }
 { "type": "stopPackFetch" }

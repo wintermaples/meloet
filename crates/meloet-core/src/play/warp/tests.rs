@@ -433,6 +433,49 @@ fn snapping_puts_every_onset_on_the_grid_as_one_step() {
 }
 
 #[test]
+fn the_lines_onsets_go_to_are_counted_from_the_head_of_each_meter_change() {
+    use meloet_protocol::TimelineCommand;
+    // One bar of 3/8, then 4/4: the quarters after it are at 1.5, 2.5, 3.5 … quarters.
+    let mut m = song();
+    for command in [
+        Command::Timeline(TimelineCommand::SetMeter { num: 3, den: 8 }),
+        Command::Timeline(TimelineCommand::AddMeterChange {
+            bar: 1,
+            num: 4,
+            den: 4,
+        }),
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+        Command::Audio(AudioCommand::ShowWarp { on: true }),
+    ] {
+        cmd(&mut m, command);
+    }
+    // A little after the line at 2.5 quarters, and a little before the one at 4.5.
+    let (first, second) = (Q * 5 / 2, Q * 9 / 2);
+    let found = Onsets {
+        frames: vec![frame_of(&m, first) + 300, frame_of(&m, second) - 300],
+        strengths: vec![1.0, 1.0],
+        tempo: None,
+    };
+    let frames = found.frames.clone();
+    let done = OnsetsDone::Found(found);
+    m.handle(Input::OnsetsListened { key: KEY, done });
+    let before = steps(&m);
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SnapOnsets {
+            clip: CLIP,
+            take: TAKE,
+            grid: Q,
+        }),
+    );
+    assert_eq!(steps(&m), before + 1);
+    for (src, want) in frames.into_iter().zip([first, second]) {
+        let now = tick_of(&m, src);
+        assert!((now - want as f64).abs() < 0.1, "{now} is not {want}");
+    }
+}
+
+#[test]
 fn a_coarse_grid_takes_the_stronger_of_two_onsets() {
     let mut m = shown();
     let found = onsets(&m);

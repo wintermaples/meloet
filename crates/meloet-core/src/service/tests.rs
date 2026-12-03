@@ -324,6 +324,26 @@ fn the_chosen_theme_is_kept_and_read_at_the_next_start() {
 }
 
 #[test]
+fn the_loudness_of_a_play_is_told_anew_however_near_the_last_one_told() {
+    let start = Instant::now();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    let mut told = LoudnessTold::default();
+    assert_eq!(told.tell(TELEMETRY_NO_VALUE, at(0)), None);
+    assert_eq!(told.tell(-1200, at(100)), Some(-12.0));
+    // Within a play: by steps, now and then.
+    assert_eq!(told.tell(-1203, at(1_000)), None);
+    assert_eq!(told.tell(-1190, at(200)), None, "too soon");
+    assert_eq!(told.tell(-1190, at(1_000)), Some(-11.9));
+    // The play ends and its reading stays; another play starts (of this song or of one
+    // that took its place) and is measured anew: its first reading is told, though it is
+    // within a step of the last.
+    assert_eq!(told.tell(-1190, at(5_000)), None);
+    assert_eq!(told.tell(TELEMETRY_NO_VALUE, at(6_000)), None);
+    assert_eq!(told.tell(-1192, at(9_000)), Some(-11.92));
+    assert_eq!(told.tell(-1192, at(9_100)), None);
+}
+
+#[test]
 fn telemetry_goes_once_to_a_new_sink_then_stops_until_something_changes() {
     let core = Core::start(CoreOptions::offline());
     let (_messages, telemetry) = subscribe(&core);

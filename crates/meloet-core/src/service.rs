@@ -4751,6 +4751,31 @@ fn key_to_sound_ms(record: LatencyRecord) -> Option<f32> {
     (us < LATENCY_SANE_US).then(|| us as f32 / 1000.0)
 }
 
+/// What the telemetry thread told the rules of the song's loudness last, and when.
+#[derive(Default)]
+struct LoudnessTold(Option<(i16, Instant)>);
+
+impl LoudnessTold {
+    /// The loudness to tell the rules for the reading `lufs` (`Readings::song_lufs`), if
+    /// any: one that moved by a step, now and then. A reading of no value is a play that is
+    /// measured anew, of this song or of one that took its place (which has no loudness
+    /// yet): its first value is told however near it is to the last one told.
+    fn tell(&mut self, lufs: i16, now: Instant) -> Option<f32> {
+        if lufs == TELEMETRY_NO_VALUE {
+            self.0 = None;
+            return None;
+        }
+        let far = |(told, at): (i16, Instant)| {
+            told.abs_diff(lufs) >= SONG_LUFS_STEP && now.duration_since(at) >= SONG_LUFS_EVERY
+        };
+        if !self.0.is_none_or(far) {
+            return None;
+        }
+        self.0 = Some((lufs, now));
+        Some(f32::from(lufs) / 100.0)
+    }
+}
+
 /// 60 Hz: sends the readings unless they repeat what was sent last, and tells the core thread
 /// what it sees of the stream.
 fn telemetry_loop(
@@ -4772,7 +4797,7 @@ fn telemetry_loop(
     let started = Instant::now();
     let mut too_loud = tooloud::Watch::default();
     let mut callbacks_seen = meters.callbacks();
-    let mut song_lufs_told = None;
+    let mut song_lufs_told = LoudnessTold::default();
     let mut compare_told = None;
     let mut crew_log = crewlog::CrewLog::default();
 
@@ -4906,15 +4931,8 @@ fn telemetry_loop(
             eq_spectrum: readings.eq_spectrum(),
         };
         // What a reference is made as loud as, now and then.
-        let lufs = readings.song_lufs();
-        if lufs != TELEMETRY_NO_VALUE
-            && song_lufs_told.is_none_or(|(told, at): (i16, Instant)| {
-                told.abs_diff(lufs) >= SONG_LUFS_STEP && at.elapsed() >= SONG_LUFS_EVERY
-            })
-        {
-            song_lufs_told = Some((lufs, Instant::now()));
-            let said = Input::SongLoudness(f32::from(lufs) / 100.0);
-            let _ = tx.send(Msg::Input(said, None));
+        if let Some(lufs) = song_lufs_told.tell(readings.song_lufs(), Instant::now()) {
+            let _ = tx.send(Msg::Input(Input::SongLoudness(lufs), None));
         }
         // How much louder the compared insert makes the sound, as it settles.
         if let Some((serial, louder)) = readings.compare()

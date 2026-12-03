@@ -208,6 +208,62 @@ fn a_recording_leaves_a_frozen_keys_track_out_and_keeps_the_rest_as_one_step() {
     kept_but_the_frozen_part(&mut m, voice, before, &effects);
 }
 
+/// Whether the ● of a keys track is lit, and whether it was set by hand.
+fn arm(m: &Model, track: u32) -> (bool, bool) {
+    let view = m.view();
+    let t = view.song.tracks.iter().find(|t| t.id == track).unwrap();
+    let keys = t.keys_in.as_ref().expect("a keys track");
+    (keys.armed, keys.by_hand)
+}
+
+#[test]
+fn a_frozen_track_has_no_arm_and_takes_none() {
+    let toggle = |m: &mut Model, track| {
+        cmd(m, Command::Keys(KeysCommand::ToggleKeysArm { track }));
+    };
+    let by_hand = |m: &Model| -> Vec<u32> {
+        let armed = &m.play().song().session.keys_in.armed;
+        armed.iter().map(|t| t.0).collect()
+    };
+    // The keys go to track 1, which has the ● for that alone: frozen, it shows none.
+    let (mut m, _) = with_voice();
+    assert_eq!(arm(&m, 1), (true, false));
+    freeze(&mut m, 1);
+    assert_eq!(arm(&m, 1), (false, false));
+    // Its ● does nothing, and the first ● set by hand elsewhere does not keep one for it.
+    toggle(&mut m, 1);
+    assert_eq!((arm(&m, 1), by_hand(&m)), ((false, false), vec![]));
+    assert!(!is_frozen_notice(&m), "{:?}", status(&m));
+    toggle(&mut m, 2);
+    assert_eq!((arm(&m, 1), by_hand(&m)), ((false, false), vec![2]));
+    assert_eq!(arm(&m, 2), (true, true));
+
+    // A ● set by hand goes off as the track is frozen, also by a step done again, and
+    // does not come back by itself.
+    let (mut m, _) = with_voice();
+    toggle(&mut m, 2);
+    toggle(&mut m, 3);
+    assert_eq!(by_hand(&m), [1, 2, 3]);
+    freeze(&mut m, 1);
+    assert_eq!((by_hand(&m), arm(&m, 1)), (vec![2, 3], (false, false)));
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    assert!(!m.play().song().doc.is_frozen(TrackId(1)));
+    assert_eq!((by_hand(&m), arm(&m, 1)), (vec![2, 3], (false, false)));
+    toggle(&mut m, 1);
+    assert_eq!(arm(&m, 1), (true, true));
+    cmd(&mut m, Command::Song(SongCommand::Redo));
+    assert!(m.play().song().doc.is_frozen(TrackId(1)));
+    assert_eq!((by_hand(&m), arm(&m, 1)), (vec![2, 3], (false, false)));
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen {
+            track: 1,
+            on: false,
+        }),
+    );
+    assert_eq!((by_hand(&m), arm(&m, 1)), (vec![2, 3], (false, false)));
+}
+
 #[test]
 fn a_track_frozen_while_it_records_is_left_out_and_the_rest_is_kept_as_one_step() {
     let (mut m, voice) = with_voice();
@@ -376,4 +432,70 @@ fn the_panel_a_knob_and_the_window_do_not_reach_a_frozen_tracks_plugin() {
     assert_eq!(r.host.plugins[&surge], FRESH);
     assert_eq!((r.undo_count(), r.host.states_put), (steps, 0));
     assert!(r.windows().is_empty());
+}
+
+#[test]
+fn freezing_a_track_closes_the_windows_of_its_plugins_after_the_step_of_the_visit() {
+    use meloet_model::StepKind;
+    let opened = PluginSaid::WindowOpened {
+        width: 912,
+        height: 569,
+        larger_than_screen: false,
+    };
+    let mut r = Rig::new();
+    let (surge, track, slot) = r.surge();
+    r.settle();
+    let clip = ArrangeCommand::CreateClip { track, tick: 0 };
+    r.cmd(Command::Arrange(clip));
+    let open = PluginsCommand::OpenPluginWindow { slot: Some(slot) };
+    r.cmd(Command::Plugins(open.clone()));
+    r.said(surge, opened.clone());
+    r.said(surge, PluginSaid::WindowEntered);
+    r.settle();
+    let turned = r.host.turn(surge, LEVEL, 0.9);
+    r.go(turned);
+    let steps = r.undo_count() as usize;
+
+    let mut effects = r.cmd(Command::Tracks(TracksCommand::SetFrozen {
+        track,
+        on: true,
+    }));
+    while let Some(input) = r.host.answers.pop_front() {
+        effects.extend(r.go(input));
+    }
+    let place = Play::slot_place(slot);
+    let id = TrackId(track);
+    assert_eq!(
+        r.m.play().steps()[steps..],
+        [
+            StepKind::PluginWindow { place },
+            StepKind::Freeze { track: id }
+        ],
+        "what was turned is in the frozen sound"
+    );
+    assert!(r.windows().is_empty());
+    let closes = |effects: &[Effect]| asked(effects).contains(&PluginAsk::CloseWindow);
+    assert!(closes(&effects), "{effects:?}");
+    assert!(!r.m.play().visiting());
+    assert_eq!(r.host.states_put, 0, "nothing was put back");
+    assert!(!is_frozen_notice(&r.m), "{:?}", status(&r.m));
+
+    // Taken back and done again, and thawed: no window comes back, and none stays on a
+    // track that is frozen again.
+    r.cmd(Command::Song(SongCommand::Undo));
+    r.cmd(Command::Plugins(open));
+    r.said(surge, opened);
+    assert_eq!(r.windows().len(), 1);
+    let effects = r.cmd(Command::Song(SongCommand::Redo));
+    assert!(r.m.play().song().doc.is_frozen(id));
+    assert!(r.windows().is_empty());
+    assert!(closes(&effects), "{effects:?}");
+    let effects = r.cmd(Command::Tracks(TracksCommand::SetFrozen {
+        track,
+        on: false,
+    }));
+    r.settle();
+    assert!(r.windows().is_empty());
+    let opens = |a: &PluginAsk| matches!(a, PluginAsk::OpenWindow { .. });
+    assert!(!asked(&effects).iter().any(opens));
 }

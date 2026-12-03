@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use meloet_model::song::Clip;
 use meloet_model::{
-    AudioTake, BlobSpan, ClipId, FileClock, Grid, HeadsTo, TakeId, TempoMap, TrackId, TrackKind,
+    AudioTake, BlobSpan, ClipId, FileClock, HeadsTo, Meter, TakeId, TempoMap, TrackId, TrackKind,
     WarpMap, match_heads, move_blobs, place_heads,
 };
 use meloet_protocol::{ALIGN_REACH_MS, AudioClipState, BlobPart, VoiceLeadView, VoiceState};
@@ -23,12 +23,17 @@ const GRID_MOST: u64 = 16 * meloet_model::TICKS_PER_QUARTER;
 /// earliest ones. With the shown clip's own voice they all stay kept.
 pub(super) const LEAD_CLIPS_MOST: usize = 4;
 
-/// The line of `grid` nearest to `tick`, the later one from the middle between two.
-fn nearest_line(grid: Grid, map: &TempoMap, tick: f64) -> f64 {
+/// The line nearest to `tick` among lines `width` of the meter apart, the later one from the
+/// middle between two. The lines are counted as the screen draws them and quantize counts
+/// them: from the head of each meter change, and every change starts on one.
+pub(super) fn nearest_line(width: impl Fn(Meter) -> u64, map: &TempoMap, tick: f64) -> f64 {
     let tick = tick.max(0.0);
     let whole = tick.floor() as u64;
-    let before = grid.line_before(whole.saturating_add(1), map) as f64;
-    let after = grid.line_after(whole, map) as f64;
+    let (head, meter, next) = map.meter_stretch(whole);
+    let width = width(meter).max(1);
+    let before = head + (whole - head) / width * width;
+    let after = before.saturating_add(width);
+    let (before, after) = (before as f64, next.map_or(after, |n| after.min(n)) as f64);
     if after - tick <= tick - before {
         after
     } else {
@@ -210,7 +215,9 @@ impl Play {
         let targets: Vec<(usize, u64)> = (chosen.iter())
             .filter_map(|&i| {
                 let tick = clock.tick_at(&map, warp.at_of(spans[i].0 as f64));
-                let at = clock.frame_at(&map, nearest_line(grid, &map, tick)).round();
+                let at = clock
+                    .frame_at(&map, nearest_line(|m| grid.ticks(m), &map, tick))
+                    .round();
                 (at >= 0.0).then_some((i, at as u64))
             })
             .collect();

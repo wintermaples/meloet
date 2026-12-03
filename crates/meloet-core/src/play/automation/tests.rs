@@ -1361,6 +1361,71 @@ mod plugins {
     }
 
     #[test]
+    fn a_lane_held_from_the_window_rests_with_the_visits_step_of_a_plugin_loaded_again() {
+        let mut r = Rig::new();
+        let (surge, track, _) = surge_with_lane(&mut r);
+        let place = PluginPlace::Instrument(TrackId(track));
+        r.said(surge, PluginSaid::WindowEntered);
+        r.settle();
+        r.said(surge, touch(true));
+        turn(&mut r, surge, 0.9, None);
+        r.said(surge, touch(false));
+        let steps = r.undo_count();
+
+        // The stream runs at another rate: the plugin is loaded again with what it has.
+        let mut effects = Vec::new();
+        r.m.play_mut().set_plug_rate(44_100, &mut effects);
+        r.host.take(&effects);
+        let again = crate::state::added_tests::loads(&effects)[0].0;
+        let effects = r.go(crate::state::Input::Tick);
+        assert!(holds(&effects).is_empty(), "held until the visit's step");
+        assert_eq!(r.m.view().automation.held.len(), 1);
+        let mut effects = r.go(crate::state::Input::PluginLoaded { ticket: again });
+        while let Some(input) = r.host.answers.pop_front() {
+            effects.extend(r.go(input));
+        }
+        assert_eq!(r.undo_count(), steps + 1, "the window and the rest");
+        let last = r.m.play().steps().last().copied();
+        assert_eq!(last, Some(StepKind::PluginWindow { place }));
+        assert!(level_lane(&r).resting, "else the lane takes the level back");
+        assert_eq!(holds(&effects), [false]);
+        assert!(r.m.view().automation.held.is_empty());
+        r.cmd(Command::Song(SongCommand::Undo));
+        r.settle();
+        assert!(!level_lane(&r).resting);
+        assert_eq!(r.host.plugins[&again], FRESH);
+    }
+
+    #[test]
+    fn a_lane_held_from_the_window_rests_with_the_step_of_a_visit_that_waited_for_its_process() {
+        let mut r = Rig::new();
+        let (surge, _, slot) = surge_with_lane(&mut r);
+        r.said(surge, PluginSaid::WindowEntered);
+        r.settle();
+        r.said(surge, touch(true));
+        turn(&mut r, surge, 0.9, None);
+        let steps = r.undo_count();
+        r.host.dead.insert(surge);
+        r.go(crate::state::Input::PluginStopped { ticket: surge });
+        r.settle();
+        assert_eq!(r.m.view().automation.held.len(), 1, "the visit waits");
+        r.cmd(Command::Plugins(PluginsCommand::ReloadPlugin { slot }));
+        r.go(crate::state::Input::PluginLoaded { ticket: surge });
+        r.settle();
+        assert_eq!(r.undo_count(), steps + 1);
+        assert!(level_lane(&r).resting);
+        assert!(r.m.view().automation.held.is_empty());
+        // With no visit the lane is let go of when its plugin stops.
+        r.cmd(Command::Song(SongCommand::Undo));
+        r.settle();
+        r.said(surge, touch(true));
+        assert_eq!(r.m.view().automation.held.len(), 1);
+        r.host.dead.insert(surge);
+        let effects = r.go(crate::state::Input::PluginStopped { ticket: surge });
+        assert_eq!(holds(&effects), [false]);
+    }
+
+    #[test]
     fn a_visit_with_no_hand_is_no_step_whatever_the_bytes_say() {
         let mut r = Rig::new();
         let (surge, ..) = surge_with_lane(&mut r);
@@ -1523,6 +1588,66 @@ mod plugins {
             got.iter().all(|p| [0.0, 0.5, 1.0].contains(&p.1)),
             "{got:?}"
         );
+    }
+
+    #[test]
+    fn the_points_a_rule_writes_or_moves_are_on_the_steps_of_a_shown_plugins_parameter() {
+        use meloet_model::automation as model;
+        use meloet_model::{AutoPoint, TrackId};
+
+        use crate::ai::{AiRefusal, Rule, refusal};
+
+        let mut r = Rig::new();
+        let (_, track, _) = surge_with_lane(&mut r);
+        let target = AutoTarget::Instrument { param: MODE };
+        let home = meloet_protocol::LaneHome::Track { track };
+        r.cmd(Command::Automation(AutomationCommand::AddLane {
+            home,
+            target,
+        }));
+        let mode = |r: &Rig| r.m.view().song.tracks[0].lanes[1].clone();
+        let of_model = meloet_model::AutoTarget::Instrument { param: MODE };
+        let id = TrackId(track);
+        let write = |points: Vec<(u64, f32)>| {
+            Rule::new("write automation", move |view| {
+                let points: Vec<AutoPoint> = (points
+                    .iter()
+                    .map(|&(tick, value)| AutoPoint::new(tick, value)))
+                .collect();
+                let put = model::put_points(view.doc, id, of_model, &points);
+                Ok(put.map_err(refusal)?.0)
+            })
+        };
+        let run = |r: &mut Rig, rule: &Rule| r.m.play_mut().run_rule(rule, &mut Vec::new());
+
+        // The mode has three values: 0, a half and 1.
+        let steps = r.undo_count();
+        assert_eq!(run(&mut r, &write(vec![(0, 0.1), (Q, 0.4)])), Ok(()));
+        assert_eq!(lane_points(&r, mode(&r).lane_id), [(0, 0.0), (Q, 0.5)]);
+        assert_eq!(r.undo_count(), steps + 1);
+        // On the steps the points are on already: the song is so.
+        let again = run(&mut r, &write(vec![(Q, 0.6)]));
+        assert_eq!(again, Err(AiRefusal::Unchanged));
+        assert_eq!(r.undo_count(), steps + 1);
+        // A point that is moved goes to a step; one that is not stays as it is.
+        let moved = Rule::new("move automation points", move |view| {
+            let lane = view.doc.track(id).and_then(|t| t.lane(of_model));
+            let lane = lane.ok_or(AiRefusal::NoSuchLane)?.id;
+            let moved = model::move_points(view.doc, lane, &[1], Q as i64, 0.3);
+            Ok(moved.map_err(refusal)?.0)
+        });
+        assert_eq!(run(&mut r, &moved), Ok(()));
+        assert_eq!(lane_points(&r, mode(&r).lane_id), [(0, 0.0), (2 * Q, 1.0)]);
+
+        // With another plugin's panel, or none, core does not know the steps: as written.
+        r.cmd(Command::Effects(EffectsCommand::SelectInsert {
+            insert: None,
+        }));
+        r.settle();
+        assert!(r.selected_or_none().is_none());
+        assert_eq!(run(&mut r, &write(vec![(3 * Q, 0.4)])), Ok(()));
+        let got = lane_points(&r, mode(&r).lane_id);
+        assert_eq!(got, [(0, 0.0), (2 * Q, 1.0), (3 * Q, 0.4)]);
     }
 
     #[test]

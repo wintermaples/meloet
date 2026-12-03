@@ -608,6 +608,67 @@ impl Play {
         }
     }
 
+    /// `edit`, made by a rule that knows the song alone, with the points it wrote or moved
+    /// in a lane of steps of a plugin's parameter on those steps, as far as they are known
+    /// here ([`Play::plugin_step_count`]); points the edit left as they were stay so.
+    /// `Unchanged` when that leaves the song as it is.
+    pub(super) fn rule_on_plugin_steps(&self, mut edit: Edit) -> Result<Edit, EditError> {
+        let before = self.doc();
+        let mut lanes = Vec::new();
+        for (was, now) in before.tracks.iter().zip(&edit.doc.tracks) {
+            if Arc::ptr_eq(was, now) || was.id != now.id {
+                continue;
+            }
+            for lane in now.automation.iter().filter(|l| l.step) {
+                let key = (Home::Track(now.id), lane.target);
+                let Some(steps) = self.plugin_step_count(key) else {
+                    continue;
+                };
+                let old = self.lane_at(key).map(|l| l.points.to_vec());
+                let old = old.unwrap_or_default();
+                let kept = |p: &AutoPoint| {
+                    (old.binary_search_by_key(&p.tick, |o| o.tick)).is_ok_and(|at| old[at] == *p)
+                };
+                let places: Vec<usize> = (lane.points.to_vec().iter().enumerate())
+                    .filter(|(_, p)| !kept(p))
+                    .map(|(i, _)| i)
+                    .collect();
+                if !places.is_empty() {
+                    lanes.push((key, lane.id, places, steps));
+                }
+            }
+        }
+        for (key, id, places, steps) in lanes {
+            match auto::put_on_steps(before, edit.clone(), id, &places, steps) {
+                Ok((on_steps, _)) => edit = on_steps,
+                // On its steps the lane is what it was: the edit is the rest of itself.
+                Err(EditError::Unchanged) => {
+                    let (Some(was), Home::Track(track)) = (before.lane_of(key.0, key.1), key.0)
+                    else {
+                        continue;
+                    };
+                    let tracks = &mut edit.doc.tracks;
+                    if let Some(t) = tracks.iter_mut().find(|t| t.id == track)
+                        && let Some(l) =
+                            (Arc::make_mut(t).automation.iter_mut()).find(|l| l.target == key.1)
+                    {
+                        *l = was.clone();
+                    }
+                    // But for the id the lane would have taken.
+                    let rest = meloet_model::Doc {
+                        next_id: before.next_id,
+                        ..edit.doc.clone()
+                    };
+                    if rest == *before {
+                        return Err(EditError::Unchanged);
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(edit)
+    }
+
     /// `DeleteLane`. A lane that moved its target leaves it at the value of the line at the
     /// play line, so that the sound does not jump. A plugin keeps what
     /// the lane last gave it.
@@ -1232,12 +1293,31 @@ impl Play {
         }
     }
 
-    /// The plugins whose window holds lanes went away: those lanes move again.
+    /// The plugin of `old` is loaded again under `new` and its visit went with it
+    /// (`visit_moved`): so do the lanes held from its window, which rest with that visit's
+    /// step. The window is gone, so no hand is on a parameter; one that writes ends with
+    /// the old plugin.
+    pub(super) fn touches_moved(&mut self, old: u64, new: u64) {
+        let rests = |t: &&mut Touch| t.ticket == old && matches!(t.hand, Hand::Rest);
+        for touch in self.auto.touches.iter_mut().filter(rests) {
+            (touch.ticket, touch.down) = (new, false);
+        }
+    }
+
+    /// The plugins whose window holds lanes went away: those lanes move again. A lane that
+    /// rests with the step of a visit stays held while the visit waits for its plugin (it
+    /// is loaded again, or its process is started again).
     pub(super) fn drop_gone_touches(&mut self, effects: &mut Vec<Effect>) {
         let plugs = &self.plugs;
+        let waits: Vec<u64> = (self.auto.touches.iter())
+            .filter(|t| matches!(t.hand, Hand::Rest) && plugs.of(t.ticket).is_some())
+            .map(|t| t.ticket)
+            .filter(|t| self.visit_waits(*t))
+            .collect();
         let mut gone = Vec::new();
         self.auto.touches.retain(|t| {
-            let keep = plugs.of(t.ticket).is_some_and(|p| p.sounds());
+            let keep = plugs.of(t.ticket).is_some_and(|p| p.sounds())
+                || (matches!(t.hand, Hand::Rest) && waits.contains(&t.ticket));
             if !keep {
                 gone.push(t.lane);
             }

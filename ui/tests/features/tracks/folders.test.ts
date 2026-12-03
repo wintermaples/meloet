@@ -16,6 +16,7 @@ import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { stripName } from "../../../src/model/mix";
 import { trackContextMenu } from "../../../src/features/tracks/trackMenu";
 import { trackEdit } from "../../../src/state/trackEdit.svelte";
+import { cancelDrag } from "../../../src/state/drag.svelte";
 import * as app from "../../support/fake-app.svelte";
 
 vi.mock("../../../src/state/app.svelte", () => import("../../support/fake-app.svelte"));
@@ -125,6 +126,50 @@ describe("where a dragged head lands", () => {
     expect(placeOf(at(220), 2, all[2]!, [f])).toEqual({ to: 2, folder: null });
     // 2 onto itself.
     expect(placeOf(at(90), 1, all[1]!, [f])).toBeNull();
+  });
+
+  describe("while the rows change under a lifted head", () => {
+    const of = (ids: number[], folders: FolderView[] = []): AppState => {
+      const s = structuredClone(scene("r13P1"));
+      const base = s.song.tracks[0]!;
+      s.song.tracks = ids.map((id, i): TrackView => ({ ...base, id, number: i + 1, name: `t${id}`, lanes: [], clips: [] }));
+      s.song.folders = folders;
+      s.song.playTarget = 3;
+      return s;
+    };
+    const head = (id: number) => qa("track-head").find((h) => h.textContent?.includes(`t${id}`));
+    const pointer = (type: string, id: number, y: number) => {
+      head(id)?.dispatchEvent(new PointerEvent(type, { button: 0, pointerId: 1, clientY: y, bubbles: true }));
+      flushSync();
+    };
+
+    it("a head let go where it was lifted sends nothing, even when a track above went away meanwhile", () => {
+      show(TrackHeads, of([1, 2, 3, 4]));
+      const y = 2 * 64 + 32;
+      pointer("pointerdown", 3, y);
+      pointer("pointermove", 3, y + 10);
+      app.setState(of([2, 3, 4]));
+      flushSync();
+      pointer("pointermove", 3, y + 10);
+      expect(target.querySelector('[data-test="track-insert"]')).toBeNull();
+      pointer("pointerup", 3, y + 10);
+      expect(app.sent.filter((c) => c.type === "placeTrack")).toEqual([]);
+    });
+
+    it("a head whose track leaves the rows (folded away) ends the drag as Esc does", () => {
+      show(TrackHeads, of([1, 2, 3, 4]));
+      const y = 2 * 64 + 32;
+      pointer("pointerdown", 3, y);
+      pointer("pointermove", 3, y + 80);
+      expect(target.querySelector('[data-test="track-insert"]')).not.toBeNull();
+      app.setState(of([1, 2, 3, 4], [fakeFolder(90, "f", [3], { folded: true })]));
+      flushSync();
+      expect(target.querySelector('[data-test="track-insert"]')).toBeNull();
+      expect(cancelDrag()).toBe(false);
+      window.dispatchEvent(new PointerEvent("pointerup", { button: 0, pointerId: 1, clientY: y + 80, bubbles: true }));
+      flushSync();
+      expect(app.sent.filter((c) => c.type === "placeTrack")).toEqual([]);
+    });
   });
 });
 

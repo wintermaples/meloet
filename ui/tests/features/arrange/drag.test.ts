@@ -4,7 +4,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { NO_SENDS_PRE, sendsOf } from "../../../src/bridge/sends";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, Command } from "../../../src/bridge";
-import { arrangeOf, fakeState, reduceClips, type FakeState, type FakeTrack as TrackView } from "../../../scenes";
+import { arrangeOf, fakeFolder, fakeState, reduceClips, type FakeState, type FakeTrack as TrackView } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import * as CD from "../../../src/features/arrange/arrangeDrag";
 import * as G from "../../../src/features/arrange/arrangeGeom";
@@ -36,7 +36,7 @@ function track(number: number, clips: ClipView[]): TrackView {
 const view: Lanes.View = { pxPerTick: 64 / BAR, scrollX: 0, width: WIDTH };
 const dims: Lanes.LaneDims = { trackH: 64, inset: 3, hair: 1, mark: 2, nameH: 16, pad: 4, noteH: 2 };
 const twoTracks = () => [track(1, [clip(1, "イントロ", 1, 5), clip(3, "Aメロ", 5, 9)]), track(2, [clip(5, "ベース A", 3, 5)])];
-const input = (tracks: TrackView[], shift = false): CD.DragInput => ({ view, dims, tracks, step: shift ? null : BAR, stillPx: 4 });
+const input = (tracks: TrackView[], shift = false): CD.DragInput => ({ view, dims, tracks, all: tracks, step: shift ? null : BAR, stillPx: 4 });
 const none = { shift: false, alt: false };
 
 function drag(tracks: TrackView[], from: [number, number], to: [number, number], mods = none): CD.ClipDrag {
@@ -72,10 +72,10 @@ describe("moving (arrangeDrag)", () => {
   it("snaps to the grid (1 bar) and sends one MoveClip on release. The reading is 「6.1.0000（+1 小節）」", () => {
     const tracks = twoTracks();
     const d = drag(tracks, [300, 30], [370, 30]);
-    expect(d).toMatchObject({ kind: "move", ticks: BAR, toRow: 0, ok: true });
+    expect(d).toMatchObject({ kind: "move", ticks: BAR, rows: 0, ok: true });
     expect(CD.clipDragReading(d, METER)).toBe("6.1.0000（+1 小節）");
     expect(CD.clipDragCursor(d)).toBe("move");
-    expect(CD.clipDragCommand(d, tracks)).toEqual({ type: "moveClips", clips: [3], ticks: BAR, tracks: 0, copy: false });
+    expect(CD.clipDragCommand(d, tracks, tracks)).toEqual({ type: "moveClips", clips: [3], ticks: BAR, tracks: 0, copy: false });
   });
 
   it("Shift does not snap (the reading is in parts of a bar)", () => {
@@ -90,7 +90,7 @@ describe("moving (arrangeDrag)", () => {
     const d = drag(tracks, [300, 30], [302, 31]);
     expect(d.press.moved).toBe(false);
     expect(CD.clipDragReading(d, METER)).toBeNull();
-    expect(CD.clipDragCommand(d, tracks)).toBeNull();
+    expect(CD.clipDragCommand(d, tracks, tracks)).toBeNull();
   });
 
   it("where it overlaps another clip, the 「できない」 cursor, and release sends nothing. Only touching edges can be placed", () => {
@@ -98,7 +98,7 @@ describe("moving (arrangeDrag)", () => {
     const over = drag(tracks, [100, 30], [164, 30]);
     expect(over).toMatchObject({ ok: false });
     expect(CD.clipDragCursor(over)).toBe("not-allowed");
-    expect(CD.clipDragCommand(over, tracks)).toBeNull();
+    expect(CD.clipDragCommand(over, tracks, tracks)).toBeNull();
     expect(CD.placeable(tracks, 1, 0, 2 * BAR, null)).toBe(true);
   });
 
@@ -106,7 +106,7 @@ describe("moving (arrangeDrag)", () => {
     const tracks = twoTracks();
     const d = drag(tracks, [100, 30], [10, 30]);
     expect(d).toMatchObject({ ticks: 0, ok: true });
-    expect(CD.clipDragCommand(d, tracks)).toBeNull();
+    expect(CD.clipDragCommand(d, tracks, tracks)).toBeNull();
     const b = drag(tracks, [140, 94], [0, 94]);
     expect(b).toMatchObject({ ticks: -2 * BAR, ok: true });
   });
@@ -114,11 +114,11 @@ describe("moving (arrangeDrag)", () => {
   it("to another track. Snaps to rows and sends the track number. Outside the rows, the top or bottom row", () => {
     const tracks = twoTracks();
     const d = drag(tracks, [300, 30], [300 + 128, 94]);
-    expect(d).toMatchObject({ toRow: 1, ok: true });
-    expect(CD.clipDragCommand(d, tracks)).toEqual({ type: "moveClips", clips: [3], ticks: 2 * BAR, tracks: 1, copy: false });
-    expect(drag(tracks, [300, 30], [300, 400])).toMatchObject({ toRow: 1 });
+    expect(d).toMatchObject({ rows: 1, ok: true });
+    expect(CD.clipDragCommand(d, tracks, tracks)).toEqual({ type: "moveClips", clips: [3], ticks: 2 * BAR, tracks: 1, copy: false });
+    expect(drag(tracks, [300, 30], [300, 400])).toMatchObject({ rows: 1 });
     // cannot be placed where Bass A is (bars 3–4)
-    expect(drag(tracks, [300, 30], [300 - 128, 94])).toMatchObject({ toRow: 1, ok: false });
+    expect(drag(tracks, [300, 30], [300 - 128, 94])).toMatchObject({ rows: 1, ok: false });
   });
 
   it("duplicate with Alt: the original stays and the copy moves. Reading 「複製 ・ 9.1.0000」, cursor copy. Cannot be placed at the original place", () => {
@@ -127,10 +127,10 @@ describe("moving (arrangeDrag)", () => {
     const d = drag(tracks, [300, 30], [300 + 256, 30], alt);
     expect(CD.clipDragReading(d, METER)).toBe("複製 ・ 9.1.0000");
     expect(CD.clipDragCursor(d)).toBe("copy");
-    expect(CD.clipDragCommand(d, tracks)).toEqual({ type: "moveClips", clips: [3], ticks: 4 * BAR, tracks: 0, copy: true });
+    expect(CD.clipDragCommand(d, tracks, tracks)).toEqual({ type: "moveClips", clips: [3], ticks: 4 * BAR, tracks: 0, copy: true });
     const same = drag(tracks, [300, 30], [310, 30], alt);
     expect(same).toMatchObject({ ticks: 0, ok: false });
-    expect(CD.clipDragCommand(same, tracks)).toBeNull();
+    expect(CD.clipDragCommand(same, tracks, tracks)).toBeNull();
   });
 });
 
@@ -141,21 +141,21 @@ describe("trimming and extending the edges (arrangeDrag)", () => {
     expect(d).toMatchObject({ kind: "trim", edge: "end", start: 4 * BAR, end: 7 * BAR });
     expect(CD.clipDragCursor(d)).toBe("ew-resize");
     expect(CD.clipDragReading(d, METER)).toBe("長さ 3.0.0000");
-    expect(CD.clipDragCommand(d, tracks)).toEqual({ type: "trimClip", clip: 3, edge: "end", ticks: -BAR });
+    expect(CD.clipDragCommand(d, tracks, tracks)).toEqual({ type: "trimClip", clip: 3, edge: "end", ticks: -BAR });
   });
 
   it("Shift does not snap (the form of mock R3-Arrange 「長さ 2.2.000」)", () => {
     const tracks = twoTracks();
     const d = drag(tracks, [509, 30], [509 - 96, 30], { shift: true, alt: false });
     expect(CD.clipDragReading(d, METER)).toBe("長さ 2.2.0000");
-    expect(CD.clipDragCommand(d, tracks)).toEqual({ type: "trimClip", clip: 3, edge: "end", ticks: -1.5 * BAR });
+    expect(CD.clipDragCommand(d, tracks, tracks)).toEqual({ type: "trimClip", clip: 3, edge: "end", ticks: -1.5 * BAR });
   });
 
   it("stops before the next clip. The left edge stops at the start of the song", () => {
     const tracks = twoTracks();
     const d = drag(tracks, [258, 30], [100, 30]);
     expect(d).toMatchObject({ start: 4 * BAR });
-    expect(CD.clipDragCommand(d, tracks)).toBeNull();
+    expect(CD.clipDragCommand(d, tracks, tracks)).toBeNull();
     const head = drag(tracks, [1, 30], [-100, 30], { shift: true, alt: false });
     expect(head).toMatchObject({ start: 0 });
     const right = drag(tracks, [254, 30], [600, 30]);
@@ -167,7 +167,7 @@ describe("trimming and extending the edges (arrangeDrag)", () => {
     expect(drag(tracks, [509, 30], [0, 30])).toMatchObject({ start: 4 * BAR, end: 5 * BAR });
     expect(drag(tracks, [509, 30], [0, 30], { shift: true, alt: false })).toMatchObject({ end: 4 * BAR + 1 });
     const out = drag(tracks, [509, 30], [509 + 640, 30]);
-    expect(CD.clipDragCommand(out, tracks)).toEqual({ type: "trimClip", clip: 3, edge: "end", ticks: 10 * BAR });
+    expect(CD.clipDragCommand(out, tracks, tracks)).toEqual({ type: "trimClip", clip: 3, edge: "end", ticks: 10 * BAR });
   });
 
   it("the length text is bar . beat . tick (all from 0)", () => {
@@ -416,6 +416,76 @@ describe("mouse in Arrange", () => {
     expect(laneRects().filter((r) => r.color === "color.gray.7")).toHaveLength(4);
     pointer("pointerup", 445, 30);
     expect(moves()).toEqual([{ type: "trimClip", clip: 3, edge: "end", ticks: -BAR }]);
+  });
+
+  describe("rows that are not the song's rows", () => {
+    // Rows of 64; a folder's row is 24 (scale 100 %).
+    const four = (folded: number[] = []) => (s: AppState) => {
+      s.song.tracks = [track(1, [clip(1, "a", 1, 3)]), track(2, []), track(3, [clip(30, "c", 1, 3)]), track(4, [])];
+      s.song.folders = folded.length > 0 ? [fakeFolder(90, "f", folded, { folded: true })] : [];
+      s.arrange = arrangeOf(null);
+    };
+    const picture = () => target.querySelector<HTMLElement>(".rec-host .drag-clip");
+    /** The top of the gray.7 border at the original place. */
+    const frameTop = () => Math.min(...laneRects().filter((r) => r.color === "color.gray.7").map((r) => r.y));
+
+    it("the clip of track 1 dropped on the shown row of track 4, past a folded folder of 2 and 3, goes to track 4", () => {
+      show(four([2, 3]));
+      pointer("pointerdown", 100, 30);
+      pointer("pointermove", 100, 60);
+      pointer("pointermove", 100, 120);
+      // Track 4's row is under the folder's row (64 + 24).
+      expect(picture()!.style.top).toBe(`${88 + 3}px`);
+      expect(frameTop()).toBe(3);
+      pointer("pointerup", 100, 120);
+      expect(moves()).toEqual([{ type: "moveClips", clips: [1], ticks: 0, tracks: 3, copy: false }]);
+    });
+
+    it("a group on tracks 1 and 4 moved one shown row down past the folder cannot be placed: nothing is sent", () => {
+      show((s) => {
+        s.song.tracks = [track(1, [clip(1, "a", 1, 3)]), track(2, []), track(3, []), track(4, [clip(4, "d", 1, 3)]), track(5, [])];
+        s.song.folders = [fakeFolder(90, "f", [2, 3], { folded: true })];
+        s.arrange = { ...arrangeOf(1), selectedClips: [1, 4] };
+      });
+      pointer("pointerdown", 100, 30);
+      pointer("pointermove", 100, 60);
+      pointer("pointermove", 100, 120);
+      expect(lanes().style.cursor).toBe("not-allowed");
+      pointer("pointerup", 100, 120);
+      expect(moves()).toEqual([]);
+    });
+
+    it("a track above that goes away during the drag: the clip lands on the row it is drawn on", () => {
+      show(four());
+      pointer("pointerdown", 100, 2 * 64 + 30);
+      pointer("pointermove", 110, 2 * 64 + 30);
+      app.setState(app.stateWith((s) => (four()(s), (s.song.tracks = s.song.tracks.slice(1)))));
+      flushSync();
+      // Track 3 is row 1 now: one row up from it is track 2, on row 0. The border stays on track 3.
+      pointer("pointermove", 164, 64 + 30);
+      expect(picture()!.style.top).toBe("3px");
+      expect(frameTop()).toBe(64 + 3);
+      pointer("pointerup", 164, 64 + 30);
+      expect(moves()).toEqual([{ type: "moveClips", clips: [30], ticks: BAR, tracks: -1, copy: false }]);
+    });
+
+    it("the dragged clip's track gone or folded away during the drag ends the drag as Esc does", () => {
+      for (const after of [(s: AppState) => (s.song.tracks = s.song.tracks.filter((t) => t.id !== 3)), four([3])]) {
+        show(four());
+        pointer("pointerdown", 100, 2 * 64 + 30);
+        pointer("pointermove", 164, 2 * 64 + 30);
+        expect(picture()).not.toBeNull();
+        app.setState(app.stateWith((s) => (four()(s), after(s))));
+        flushSync();
+        expect(picture()).toBeNull();
+        expect(dragReading.text).toBeNull();
+        expect(cancelDrag()).toBe(false);
+        pointer("pointerup", 164, 2 * 64 + 30);
+        expect(moves()).toEqual([]);
+        unmount(mounted!);
+        mounted = null;
+      }
+    });
   });
 
   it("while recording and during count-in, only selects, no drag", () => {

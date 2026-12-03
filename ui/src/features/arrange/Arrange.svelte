@@ -418,7 +418,7 @@
   let pendingRev = $state<number | null>(null);
   const shownDrag = $derived.by(() => {
     const d = clipDrag ?? clipPending;
-    return d && d.press.moved ? d : null;
+    return d && d.press.moved && CD.dragShown(d, rowTracks) ? d : null;
   });
   /**
    * The big face only looks at which clips, and whether the original place gets a border (unless copying). It is not redrawn for the move amount.
@@ -437,7 +437,7 @@
     const d = shownDrag;
     if (!d) return null;
     if (d.kind === "repeat") return `r${d.group.map((g) => g.clip.id).join(",")}:${d.count}`;
-    return d.kind === "trim" ? `t${d.clip.id}:${d.start}:${d.end}` : `m${dragKey}:${d.toRow - d.row}`;
+    return d.kind === "trim" ? `t${d.clip.id}:${d.start}:${d.end}` : `m${dragKey}:${d.rows}`;
   });
   const dragShift = $derived.by(() => {
     const d = shownDrag;
@@ -460,9 +460,9 @@
     const handles: GlRect[] = [];
     const labels: Label[] = [];
     void waveBook.version;
-    const notesOf = (row: number, clip: ClipView) => {
+    const notesOf = (track: number, clip: ClipView) => {
       const had = takeFor(clip);
-      return had ? G.takeShapes(had, had.take) : shapesOf(rowTracks[row]?.id ?? -1, clip);
+      return had ? G.takeShapes(had, had.take) : shapesOf(track, clip);
     };
     const labelOf = (clip: ClipView, box: Lanes.Box): Label => ({
       id: clip.id,
@@ -480,42 +480,45 @@
     if (d.kind === "move") {
       // Draw all the clips on the rows they land on, with the start of the front clip and the top one at 0 (including parts that come into view as it moves).
       // Rows differ in height and bands lie between them, so the picture is made again when the rows change; sideways it moves with transform.
-      const rows = d.toRow - d.row;
+      const rows = d.rows;
+      const from = d.group.map((g) => rowOf(g.track));
       const first = Math.min(...d.group.map((g) => g.clip.start));
       const last = Math.max(...d.group.map((g) => g.clip.end));
       const local: Lanes.View = { pxPerTick, scrollX: first * pxPerTick, width: Infinity };
-      const boxes = d.group.map((g) => Lanes.movedClipBox(local, dims, rowTracks.length, g.row, rows, g.clip.start, g.clip.end));
+      const boxes = d.group.map((g, i) => Lanes.movedClipBox(local, dims, rowTracks.length, from[i]!, rows, g.clip.start, g.clip.end));
       const top = Math.min(...boxes.map((b) => b.y0));
       const bottom = Math.max(...boxes.map((b) => b.y1));
-      d.group.forEach(({ clip, row }, i) => {
+      d.group.forEach(({ clip, track: id }, i) => {
+        const row = from[i]!;
         const inner = boxes[i]!;
         const track = rowTracks[row + rows] ?? rowTracks[row];
         const colors = G.clipColorsFor(G.CLIP_SELECTED, track?.muted ?? false);
         const moved = { ...inner, y0: inner.y0 - top, y1: inner.y1 - top };
         if (clip.audio && track) paintAudioClip(rects, waves, handles, local, moved, track, clip, G.CLIP_SELECTED, null);
-        else G.paintClip(rects, local, dims, moved, colors, notesOf(row, clip));
+        else G.paintClip(rects, local, dims, moved, colors, notesOf(id, clip));
         labels.push(labelOf(clip, Lanes.movedClipBox(view, dims, rowTracks.length, row, rows, clip.start, clip.end)));
       });
       for (const h of handles) rects.push(h);
       place = { left: Lanes.tickToX(view, first), top, width: (last - first) * pxPerTick, height: bottom - top };
     } else if (d.kind === "repeat") {
       // The frames of the copies, in a box the full width of the group's rows (only the rectangles change with the count).
-      const rowsOf = d.group.map((g) => g.row);
+      const rowsOf = d.group.map((g) => rowOf(g.track));
       const top = Lanes.clipBox(view, dims, Math.min(...rowsOf), 0, 0).y0;
       const bottom = Lanes.clipBox(view, dims, Math.max(...rowsOf), 0, 0).y1;
-      const places = d.group.map((g) => ({ row: g.row, start: g.clip.start, end: g.clip.end }));
-      G.paintRepeats(rects, view, dims, places, CD.repeatBlock(d.group).length, d.count, { row: d.row, start: d.clip.start, end: d.clip.end });
+      const places = d.group.map((g, i) => ({ row: rowsOf[i]!, start: g.clip.start, end: g.clip.end }));
+      G.paintRepeats(rects, view, dims, places, CD.repeatBlock(d.group).length, d.count, { row: rowOf(d.track), start: d.clip.start, end: d.clip.end });
       for (const q of rects) q.y -= top;
       place = { left: 0, top, width: view.width, height: bottom - top };
     } else {
       // A clip being trimmed gets a box the full width of the row. Tick 0 of the take does not move (the notes stay at the same place in the song).
       const had = takeFor(d.clip);
       const clip = { start: d.start, end: d.end, takeOffset: d.clip.start + d.clip.takeOffset - d.start };
-      const box = Lanes.clipBox(view, dims, d.row, d.start, d.end);
+      const row = rowOf(d.track);
+      const box = Lanes.clipBox(view, dims, row, d.start, d.end);
       const notes = had
         ? G.takeShapes({ ...clip, takeOffset: had.start + had.takeOffset - d.start }, had.take)
-        : notesOf(d.row, d.clip).filter((n) => n.start >= d.start && n.start < d.end);
-      const track = rowTracks[d.row];
+        : notesOf(d.track, d.clip).filter((n) => n.start >= d.start && n.start < d.end);
+      const track = rowTracks[row];
       if (d.clip.audio && track) paintAudioClip(rects, waves, handles, view, box, track, { ...d.clip, ...clip }, G.CLIP_SELECTED, null);
       else G.paintClip(rects, view, dims, box, G.clipColorsFor(G.CLIP_SELECTED, track?.muted ?? false), notes);
       for (const h of handles) rects.push(h);
@@ -1438,6 +1441,7 @@
     view,
     dims,
     tracks: rowTracks,
+    all: song.tracks,
     step: shift ? null : perBar,
     snap: (tick: number) => nearestBarTick(map, tick),
     stillPx: still(),
@@ -1536,7 +1540,7 @@
     readingAt = null;
     if (!d.press.moved && clickedOnly !== null) send({ type: "selectClip", clip: clickedOnly });
     clickedOnly = null;
-    const command = CD.clipDragCommand(d, rowTracks);
+    const command = CD.clipDragCommand(d, rowTracks, song.tracks);
     if (!command) return;
     clipPending = d;
     pendingRev = null;
@@ -1558,6 +1562,9 @@
   }
   onMount(() => onDragCancel(cancelClipDrag));
   onDestroy(cancelClipDrag);
+  $effect(() => {
+    if (clipDrag && !CD.dragShown(clipDrag, rowTracks)) untrack(cancelClipDrag);
+  });
 
   /** Where the ⟳ shows: the handle under the pointer, or the one held. */
   const repeatMark = $derived.by(() => {
@@ -1583,7 +1590,7 @@
     const { last } = CD.repeatBlock(group);
     // The clip right-clicked, else the upper one of those that end last.
     const on = group.find((g) => g.clip.id === repeatBox.at) ?? group.find((g) => g.clip.end === last)!;
-    const box = Lanes.clipBox(view, dims, on.row, on.clip.start, on.clip.end);
+    const box = Lanes.clipBox(view, dims, rowOf(on.track), on.clip.start, on.clip.end);
     const x = Math.min(Math.max(Lanes.tickToX(view, last), 0), Math.max(0, view.width - repeatW));
     return { clips: group.map((g) => g.clip.id), x, y: box.y0 + dims.mark + dims.hair };
   });

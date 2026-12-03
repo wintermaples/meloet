@@ -8,7 +8,7 @@ use tauri::WebviewWindow;
 pub use crate::os::pcwindow::{open_file, open_url, show_file};
 
 // The shell shows these windows, not the screen, so their titles cannot come from
-// ui/src/text/ja.ts. The words are spec 6 「PC のファイルの窓の題」 (ui/tests/text.test.ts reads them here).
+// ui/src/text/ja.ts. The words are spec 6 「PC のファイルの窓の題」 (ui/tests/text/text.test.ts reads them here).
 pub const OPEN_TITLE: &str = "ひらく";
 pub const FOLDER_TITLE: &str = "場所をえらぶ";
 // The owner's decision; not in spec 6 yet.

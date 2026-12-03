@@ -121,7 +121,7 @@ mod tests {
     }
 
     /// The model's dragged blobs over a spread of cases, for the screen's own arithmetic
-    /// (`ui/src/model/voiceTime.ts`, `ui/tests/r14.r4.test.ts`), and the
+    /// (`ui/src/model/voiceTime.ts`, `ui/tests/features/pianoroll/voiceTiming.test.ts`), and the
     /// number of `ui/src/bridge/generated/r14r4.ts`.
     #[test]
     fn write_the_voice_time_table_for_the_ui() {

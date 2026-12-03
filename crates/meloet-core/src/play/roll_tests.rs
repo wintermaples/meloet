@@ -1277,7 +1277,7 @@ fn the_locked_scale_keeps_the_write_tool_on_its_keys_for_every_kind() {
 }
 
 /// Writes `ui/src/features/pianoroll/scaleSteps.table.json`, the steps of every kind of scale
-/// by its protocol name; `ui/tests/pianoroll.geom.test.ts` holds `SCALE_STEPS` to it. A table
+/// by its protocol name; `ui/tests/features/pianoroll/geom.test.ts` holds `SCALE_STEPS` to it. A table
 /// that is not the committed one shows up in `git status`.
 #[test]
 fn write_the_scale_steps_for_the_screen() {

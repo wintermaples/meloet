@@ -638,7 +638,7 @@ fn kind_of(name: &StepName) -> String {
 }
 
 /// A step with no name in the history band fails here (and a name no step has, too): the
-/// screen's side of it is `ui/tests/bridge.protocol21.test.ts`.
+/// screen's side of it is `ui/tests/features/history/stepNames.test.ts`.
 #[test]
 fn every_step_has_a_name_and_every_name_a_step() {
     let doc = Doc::new_default();

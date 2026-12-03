@@ -74,7 +74,7 @@ mod tests {
     }
 
     /// The model's map and its dragged markers over a spread of cases, for the screen's own
-    /// arithmetic (`ui/src/time/warpMap.ts`, `ui/tests/r14.e3.test.ts`).
+    /// arithmetic (`ui/src/time/warpMap.ts`, `ui/tests/features/arrange/warp.test.ts`).
     #[test]
     fn write_the_warp_table_for_the_ui() {
         use meloet_model::{WarpMap, WarpMarker, WarpMove, warp_moved};

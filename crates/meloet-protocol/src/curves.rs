@@ -81,7 +81,7 @@ mod tests {
     }
 
     /// The model's curve at a spread of amounts and places, for the screen's own arithmetic
-    /// (`ui/tests/r14.e2.test.ts`): rows of `[kind, steps, x, shape]`, the kind as the points
+    /// (`ui/tests/features/automation/curves.test.ts`): rows of `[kind, steps, x, shape]`, the kind as the points
     /// binary has it.
     #[test]
     fn write_the_curve_table_for_the_ui() {

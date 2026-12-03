@@ -11,7 +11,7 @@ export const WEBKIT_CONTEXT_LIMIT = 16;
  * How many contexts meloet may make in a page's life. The rest of the limit is left for mistakes.
  * The regions below need at most 11 at once: a window tall enough to keep the arrange in track rows
  * with the piano roll and the mixer open, the drawn EQ in the params panel, and the sound settings on top
- * (tests/gl.surface.test.ts).
+ * (tests/shell/surface.test.ts).
  */
 export const CONTEXT_BUDGET = 12;
 

@@ -76,7 +76,6 @@ class Graph {
     this.missing = [];
     this.runes = [];
     this.mocks = [];
-    this.legacyUsed = new Set();
   }
 
   read() {
@@ -166,7 +165,7 @@ class Graph {
     visit(sf);
   }
 
-  // The group of a file: by "legacy" (today's paths, the longest key that matches), then by the layers.
+  // The group of a file: an outside group, a free folder, or the layer (one feature of a layer with "each").
   groupOf(file) {
     if (file.startsWith(this.tests + "/")) return "tests";
     for (const extra of Object.keys(this.rules.outside ?? {})) {
@@ -174,14 +173,6 @@ class Graph {
     }
     if (!file.startsWith(this.src + "/")) return null;
     const rel = file.slice(this.src.length + 1);
-    let best = null;
-    for (const key of Object.keys(this.rules.legacy ?? {})) {
-      if (matches(key, rel) && (best === null || key.length > best.length)) best = key;
-    }
-    if (best !== null) {
-      this.legacyUsed.add(best);
-      return this.rules.legacy[best];
-    }
     for (const name of this.rules.free ?? []) if (rel === name || rel.startsWith(name + "/")) return name;
     for (const layer of this.rules.layers) {
       for (const p of layer.paths) {
@@ -285,15 +276,6 @@ function outsideStarts(outside, tests) {
   return out;
 }
 
-function matches(key, rel) {
-  if (key.endsWith("/")) return rel.startsWith(key);
-  if (key.includes("*")) {
-    const re = new RegExp("^" + key.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*") + "$");
-    return re.test(rel);
-  }
-  return rel === key;
-}
-
 function check(graph) {
   const rules = graph.rules;
   const problems = [];
@@ -324,9 +306,6 @@ function check(graph) {
     if (!graph.fileEdges().some((imp) => graph.groupOf(imp.from) === a && graph.groupOf(imp.to) === b)) {
       problems.push(`allow "${entry.edge}" is no edge: take it out`);
     }
-  }
-  for (const key of Object.keys(rules.legacy ?? {})) {
-    if (!graph.legacyUsed.has(key)) problems.push(`legacy "${key}" matches no file: remove this line`);
   }
   for (const file of graph.files) {
     if (graph.groupOf(file) === null) problems.push(`${file} is in no layer: give its folder a layer in ${rules.__name}`);
@@ -520,15 +499,14 @@ function selfTest() {
       { name: "shell", paths: ["shell"] },
     ],
     outside: { "ui/scenes": { may: ["design"], start: "shell/main.ts" }, "ui/tests": { may: "any" } },
-    legacy: { "old/": "features/old" },
-    allow: [{ edge: "features/old -> shell", why: "the self-test's old import", imports: ["old/a.ts -> shell/App.svelte"] }],
+    allow: [{ edge: "features/x -> shell", why: "the self-test's old import", imports: ["features/x/old.ts -> shell/App.svelte"] }],
   };
   writeFileSync(join(dir, "rules.json"), JSON.stringify(rules));
   put("ui/src/design/tokens.ts", "export const gap = 4;\n");
   put("ui/src/state/app.svelte.ts", 'import { gap } from "../design/tokens";\nexport const s = $state({ gap });\n');
   put("ui/src/features/x/index.ts", 'export { s } from "../../state/app.svelte";\n');
   put("ui/src/shell/App.svelte", '<script lang="ts">\n  import { s } from "../features/x";\n</script>\n<p>{s.gap}</p>\n');
-  put("ui/src/old/a.ts", 'export const app = () => import("../shell/App.svelte");\n');
+  put("ui/src/features/x/old.ts", 'export const app = () => import("../../shell/App.svelte");\n');
   put("ui/src/shell/main.ts", 'export const page = () => import("./App.svelte");\n');
   put("ui/scenes/main.ts", 'import { gap } from "../src/design/tokens";\nexport const start = () => import("../src/shell/main");\nexport const g = gap;\n');
   put("ui/tests/a.test.ts", 'import { vi } from "vitest";\nvi.mock("../src/state/app.svelte", () => ({ s: {} }));\n');
@@ -551,7 +529,7 @@ function selfTest() {
   const cases = [
     ["the tree as made passes", () => {}, 0, "ui_graph:"],
     ["a new import up a layer fails", () => put("ui/src/design/bad.ts", 'import { s } from "../state/app.svelte";\nexport const t = s;\n'), 1, "a new import that breaks the layers: ui/src/design/bad.ts"],
-    ["an allowed import that is gone asks for its line to go", () => put("ui/src/old/a.ts", "export const app = 1;\n"), 1, 'lists "old/a.ts -> shell/App.svelte", which is no longer an import that breaks the layers: remove this line'],
+    ["an allowed import that is gone asks for its line to go", () => put("ui/src/features/x/old.ts", "export const app = 1;\n"), 1, 'lists "features/x/old.ts -> shell/App.svelte", which is no longer an import that breaks the layers: remove this line'],
     ["a rune in a plain .ts fails", () => put("ui/src/state/plain.ts", "export const n = $derived(1);\n"), 1, "ui/src/state/plain.ts:1: $derived in a file whose name has no \".svelte.\""],
     ["a vi.mock path that names no file fails", () => put("ui/tests/b.test.ts", 'import { vi } from "vitest";\nvi.mock("../src/state/gone.svelte");\n'), 1, 'vi.mock("../src/state/gone.svelte") names no file'],
     ["a feature that reaches past another's face fails", () => put("ui/src/features/y/b.ts", 'import { s } from "../x/index";\nexport const u = s;\n'), 1, "features/y -> features/x is not a listed edge between features"],

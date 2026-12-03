@@ -110,7 +110,7 @@ mod tests {
         assert!(!same.same_readings(&t));
     }
 
-    /// Writes what `ui/tests/r13p3.reference.test.ts` reads with `ui/src/bridge/telemetry.ts`: a
+    /// Writes what `ui/tests/features/transport/reference.test.ts` reads with `ui/src/bridge/telemetry.ts`: a
     /// message with a track, a mic with a pitch, a folder and the reference's bars.
     #[test]
     fn write_the_fixture_for_the_ui() {

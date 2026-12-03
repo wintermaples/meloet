@@ -3,7 +3,7 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
 import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../../../scenes";
-import { transportWithKeep, transportWithOverdub } from "../../../src/parts/fit";
+import { transportFit } from "../../../src/features/transport/transportFit";
 import { keyNames, topMenus, type ListRow } from "../../../src/shell/menu/menus";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import Transport from "../../../src/features/transport/Transport.svelte";
@@ -93,16 +93,22 @@ describe("the button in the top band", () => {
     expect(app.sent).toEqual([{ type: "keepPlayed" }]);
   });
 
-  it("in a narrow window it is the first thing to hide: nothing that was there before gives way to it", () => {
-    const w = { base: 800, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20 };
-    const stubs = { songName: 40, countIn: 20 };
-    const all = w.base + w.keys + w.songName + w.load + w.countIn + w.positionLabels;
-    const shown = { keys: true, songName: true, load: true, countIn: true, positionLabels: true };
-    expect(transportWithKeep(all + 60 + 90, w, stubs, 60, 90)).toEqual({ ...shown, overdub: true, keepPlayed: true });
-    // One px short: only the button goes, and everything else is as without it.
-    expect(transportWithKeep(all + 60 + 89, w, stubs, 60, 90)).toEqual({ ...shown, overdub: true, keepPlayed: false });
-    for (const width of [all + 60, all + 59, all, 1100, 900]) {
-      expect(transportWithKeep(width, w, stubs, 60, 90)).toEqual({ ...transportWithOverdub(width, w, stubs, 60), keepPlayed: false });
+  it("in a narrow window it is the first thing to leave, into the overflow part: nothing that was there before gives way to it", () => {
+    const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20, overdub: 60 };
+    const stubs = { songName: 40 };
+    const fit = (room: number) => transportFit(room, w, stubs, 40, null);
+    const all = Object.values(w).reduce((a, b) => a + b, 0);
+    expect(fit(all).shown.keepPlayed).toBe(true);
+    expect(fit(all).inOverflow.size).toBe(0);
+    // One px short: only the button goes, into the overflow part, and everything else is as without it.
+    const short = fit(all - 1);
+    expect(short.shown).toEqual({ keepPlayed: false, keys: true, songName: true, load: true, countIn: true, positionLabels: true, overdub: true });
+    expect([...short.inOverflow]).toEqual(["keepPlayed"]);
+    // Below that the rest folds as in a row where the overflow button stood in its place from the start.
+    const asButton = (room: number) => transportFit(room, { ...w, keepPlayed: 40 }, stubs, 40, null);
+    for (const width of [all - 1, all - 50, all - 51, all - 160, 1100, 900, 0]) {
+      expect(fit(width).shown, String(width)).toEqual({ ...asButton(width).shown, keepPlayed: false });
+      expect(fit(width).inOverflow.has("keepPlayed")).toBe(true);
     }
   });
 });

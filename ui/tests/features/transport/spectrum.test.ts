@@ -6,7 +6,7 @@ import type { AppState, Command } from "../../../src/bridge";
 import { createFakeTransport, encodeTelemetry, fakeScene, fakeState } from "../../../scenes";
 import { fakeSpectrum } from "../../../scenes";
 import { decodeTelemetry } from "../../../src/bridge/telemetry";
-import { transportWithKeep, transportWithSpectrum } from "../../../src/parts/fit";
+import { transportFit } from "../../../src/features/transport/transportFit";
 import { metrics } from "../../../src/state/metrics.svelte";
 import { topMenus, type ListRow } from "../../../src/shell/menu/menus";
 import Transport from "../../../src/features/transport/Transport.svelte";
@@ -88,17 +88,19 @@ describe("the bars as painted", () => {
 });
 
 describe("room in the top band", () => {
-  const w = { base: 800, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20 };
-  const stubs = { songName: 40, countIn: 20 };
-  const all = w.base + w.keys + w.songName + w.load + w.countIn + w.positionLabels + 60 + 90;
+  const w = { base: 800, keepPlayed: 90, keys: 100, songName: 144, load: 60, countIn: 227, positionLabels: 20, overdub: 60 };
+  const stubs = { songName: 40 };
+  const all = Object.values(w).reduce((a, b) => a + b, 0);
+  const fit = (room: number, spectrum: number | null) => transportFit(room, w, stubs, 40, spectrum);
 
-  it("the bars come only into room nothing else needs; nothing gives way to them; off, never", () => {
-    expect(transportWithSpectrum(all + 104, w, stubs, 60, 90, 104).spectrum).toBe(true);
-    expect(transportWithSpectrum(all + 103, w, stubs, 60, 90, 104).spectrum).toBe(false);
-    expect(transportWithSpectrum(all + 500, w, stubs, 60, 90, null).spectrum).toBe(false);
+  it("the bars come only into room nothing else needs, the overflow part included; nothing gives way to them; off, never", () => {
+    expect(fit(all + 104, 104).spectrum).toBe(true);
+    expect(fit(all + 103, 104).spectrum).toBe(false);
+    expect(fit(all + 500, null).spectrum).toBe(false);
     for (let width = 600; width <= all + 300; width += 7) {
-      const parts = transportWithSpectrum(width, w, stubs, 60, 90, 104);
-      expect({ ...parts, spectrum: undefined }).toEqual({ ...transportWithKeep(width, w, stubs, 60, 90), spectrum: undefined });
+      const { spectrum: _a, ...parts } = fit(width, 104);
+      const { spectrum: _b, ...without } = fit(width, null);
+      expect(parts).toEqual(without);
     }
   });
 });

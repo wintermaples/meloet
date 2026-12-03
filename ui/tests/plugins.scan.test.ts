@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import AboutDialog from "../src/components/about/AboutDialog.svelte";
-import { about, closeAbout, openAbout } from "../src/components/about/about.svelte";
+import { about, closeAbout, openAbout } from "../src/state/about.svelte";
 import PluginPlaces from "../src/components/plugins/PluginPlaces.svelte";
 import { placesReveal, scanStripText } from "../src/components/plugins/scan";
 import ScanStoppedDialog from "../src/components/plugins/ScanStoppedDialog.svelte";

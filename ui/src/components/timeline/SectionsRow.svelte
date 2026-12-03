@@ -12,8 +12,8 @@
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { openContextMenu } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { TRACK_COLORS } from "../trackMenu";
   import { boxColor, dropAt, dropPlaces, moveCommand, type DropPlace } from "./sectionLane";

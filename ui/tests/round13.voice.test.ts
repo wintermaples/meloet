@@ -9,7 +9,7 @@ import { historyRowText, type StepContext } from "../src/components/history/step
 import { contextMenu } from "../src/components/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { parseStrength, stepStrength, strengthAt, voiceLabel } from "../src/components/mixer/voice";
-import { cancelDrag } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
 import { t } from "../src/text";
 import { stepNames } from "../src/text/ja";
 import * as app from "./fake-app.svelte";

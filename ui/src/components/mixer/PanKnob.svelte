@@ -5,7 +5,7 @@
   import type { StripRef } from "../../bridge";
   import { term } from "../../lib/tip.svelte";
   import { t } from "../../text";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { mixControl } from "./control.svelte";
   import ValueField from "../params/ValueField.svelte";
   import { clampPan, panText, parsePan } from "../../model/mix";

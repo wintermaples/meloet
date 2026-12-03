@@ -12,12 +12,12 @@
   import { tickToX, type View } from "../../geom/lanes";
   import { tempoText } from "../../model/format";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
-  import { metrics } from "../metrics.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { meterFieldOf, meterText, positionText, stepMeter, stepTempo, type Meter } from "../../time/position";
   import { readMeter, readTempo, type ClampNote } from "../../model/valueClamp";
   import * as T from "../../geom/tempoGeom";
-  import { pickTimeline } from "./pick";
+  import { pickTimeline } from "../../state/pick";
   import ValueInput from "./ValueInput.svelte";
 
   interface Props {

@@ -6,7 +6,7 @@ import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
 import * as G from "../src/model/notes";
-import { prView } from "../src/components/pianoroll/view.svelte";
+import { prView } from "../src/state/view.svelte";
 import { handleKeydown, type KeyDeps } from "../src/keys/attach";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
@@ -15,7 +15,7 @@ import * as shown from "./fake-shown.svelte";
 import { take } from "./pianoroll-fixture";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 describe("← → while 「1 音ずつ」 is on", () => {
   let state: AppState;

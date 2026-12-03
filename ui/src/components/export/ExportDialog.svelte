@@ -14,7 +14,7 @@
   import { LIST_COMMA, t, type TextKey } from "../../text";
   import { mapOf } from "../../time/bars";
   import Button from "../Button.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
   import { stripName } from "../../model/mix";
   import { cutHead } from "./cutHead";

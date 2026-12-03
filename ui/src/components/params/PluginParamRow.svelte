@@ -10,8 +10,8 @@
   import { openLearnMenu, pluginKnob } from "../knobs/learnMenu";
   import { t } from "../../text";
   import { MixPreview } from "../mixer/mixDrag";
-  import { onDragCancel } from "../pianoroll/view.svelte";
-  import { paramUi, stopTyping } from "./paramUi.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
+  import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import { pluginValueText, stepCount, stepOf, valueOfStep } from "./pluginRows";
   import ValueField from "./ValueField.svelte";
   import AutoMark from "./AutoMark.svelte";

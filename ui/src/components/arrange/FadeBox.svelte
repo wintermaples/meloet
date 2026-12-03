@@ -7,7 +7,7 @@
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { tickToX, type View } from "../../geom/lanes";
-  import { dragReading } from "../pianoroll/view.svelte";
+  import { dragReading } from "../../state/drag.svelte";
   import { readBars } from "../../model/valueClamp";
   import { closeFadeBox, fadeBox, songEndTick } from "./fadeBox.svelte";
 

@@ -7,8 +7,8 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
-  import { metrics } from "../metrics.svelte";
-  import { onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { onDragCancel } from "../../state/drag.svelte";
   import { punchDragRange, startPunchDrag, type PunchDrag, type Span } from "./punchGeom";
 
   interface Props {

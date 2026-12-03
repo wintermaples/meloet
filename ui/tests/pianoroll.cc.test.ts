@@ -19,7 +19,7 @@ import {
 import * as G from "../src/components/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import { paintLane, type LanePicture } from "../src/components/pianoroll/paint";
-import { prView, type Tool } from "../src/components/pianoroll/view.svelte";
+import { prView, type Tool } from "../src/state/view.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { handleKeydown, type KeyDeps } from "../src/keys/attach";

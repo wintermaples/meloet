@@ -7,9 +7,9 @@ import { fakeLyricText } from "../scenes/fakeLyrics";
 import Arrange from "../src/components/Arrange.svelte";
 import LyricsStrip from "../src/components/LyricsStrip.svelte";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { timelineKeyCommand } from "../src/components/timeline/keys";
-import { lastPick } from "../src/components/timeline/pick";
+import { lastPick } from "../src/state/pick";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
 

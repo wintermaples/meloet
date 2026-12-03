@@ -3,7 +3,7 @@
 // start) to the next piece's `from`, the take with that id sounds. The rules of a list of pieces are Rust's
 // (`meloet_model::comp_is_valid`): the first at 0, in the order of `from`, inside the clip, no two in a row of one take.
 
-import { COMP_ROWS_MAX, type AudioTakeView, type ClipView, type CompPiece } from "../../bridge";
+import { type AudioTakeView, type ClipView, type CompPiece } from "../../bridge";
 import type { ColorName } from "../../design/tokens";
 import type { GlRect } from "../../gl/slot";
 import { tickToX, type View } from "../../geom/lanes";
@@ -38,12 +38,6 @@ export function chooseTake(pieces: readonly CompPiece[], length: number, from: n
   }
   return out;
 }
-
-/** The takes the band has rows for: the newest first, `COMP_ROWS_MAX` at most. */
-export const rowTakes = (takes: readonly AudioTakeView[]): AudioTakeView[] => takes.slice(-COMP_ROWS_MAX).reverse();
-
-/** A clip the band can be opened for: a vocal clip of two takes or more. */
-export const compable = (clip: ClipView) => clip.audio !== null && clip.audio.takes.length >= 2;
 
 // ---- The band: a heading row, then a row for each take ----
 

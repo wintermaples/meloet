@@ -2,7 +2,7 @@
 // The amount moved lives only in this action, so opening it again starts from its usual place (the middle of the window, ...).
 // Esc while dragging goes back to where it was, like the other drags (cancelDrag).
 
-import { onDragCancel } from "../components/pianoroll/view.svelte";
+import { onDragCancel } from "../state/drag.svelte";
 
 /** Things in the heading row that do not move the dialog when pressed. */
 const NOT_HANDLE = "button, a, input, select, textarea, [role='button']";

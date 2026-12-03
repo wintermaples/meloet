@@ -2,7 +2,7 @@
 // (docs/architecture.md 7, "WebKit that paints on the CPU", "The Region collected during layout").
 
 import { glSlot } from "../../gl/slot";
-import { gateTrack, showTrack, watchLive, type StripPart } from "./autoState.svelte";
+import { gateTrack, showTrack, watchLive, type StripPart } from "../../state/autoState.svelte";
 
 /** For a box with no background picture, both look the same. */
 const SAME = ["0% 0%", "100% 0%"] as const;

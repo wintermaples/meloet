@@ -1,9 +1,9 @@
 // Delete for automation points (spec 3 (Y16) 「えらんで Delete で消す」). Does not know the DOM.
-// Only when keys go to the arrange and the last thing chosen by pressing was an automation point (timeline/pick.ts).
+// Only when keys go to the arrange and the last thing chosen by pressing was an automation point (state/pick.ts).
 // Not sent while typing, or while recording or during count-in.
 
 import type { AutomationView, Command } from "../../bridge";
-import { lastPick } from "../timeline/pick";
+import { lastPick } from "../../state/pick";
 import { indexSet } from "./autoGeom";
 
 /** The intent to send. Null if this is not Delete for points (go on to the other rules). "none": taken, but no point is chosen, so nothing is done. */

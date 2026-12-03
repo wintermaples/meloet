@@ -18,7 +18,7 @@
   import Button from "./Button.svelte";
   import { textParts } from "../model/format";
   import { openContextMenu, type MenuEntry } from "./menu/contextMenu.svelte";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { shownRightWidth } from "./panes.svelte";
   import { stripName } from "../model/mix";
   import ScanStrip from "./plugins/ScanStrip.svelte";

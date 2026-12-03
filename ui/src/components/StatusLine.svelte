@@ -31,7 +31,7 @@
   import { shownWork } from "../state/audioWork.svelte";
   import { exportShown } from "../state/exportShown.svelte";
   import { BRACKET_CLOSE, BRACKET_OPEN, LIST_COMMA, SENTENCE_END, SENTENCE_JOIN, STATUS_JOIN, t, textLanguage, type TextKey } from "../text";
-  import { about } from "./about/about.svelte";
+  import { about } from "../state/about.svelte";
   import { keyList } from "./keylist/keyList.svelte";
   import { runShown } from "./export/exportText";
   import { gridText, msText, noteLengthText, pitchClassName, rangeText, scaleName, signedDb, tempoText, termParts, textParts, type TextPart } from "../model/format";
@@ -40,7 +40,7 @@
   import { stripName } from "../model/mix";
   import { freqText } from "../model/eq";
   import { paramName, valueText } from "../model/params";
-  import { paramUi } from "./params/paramUi.svelte";
+  import { paramUi } from "../state/paramUi.svelte";
   import { EFFECT_PARAMS, GROOVES_MAX, MAX_RETURNS, PRESETS_PER_EFFECT } from "../bridge/types";
   import WindowMark from "./WindowMark.svelte";
   import WindowsMenu from "./WindowsMenu.svelte";
@@ -49,10 +49,10 @@
   import { sfzSaid } from "../model/sfz";
   import { askInStatus, packInStatus, packMb, percentOf } from "../model/pack";
   import { indexesOf } from "../model/notes";
-  import { shown as shownNotes } from "./pianoroll/shown.svelte";
+  import { shown as shownNotes } from "../state/shown.svelte";
   import { sameKeys, soundingKeys } from "../model/sounding";
-  import { dragReading } from "./pianoroll/view.svelte";
-  import { chordHover } from "./pianoroll/chordPick.svelte";
+  import { dragReading } from "../state/drag.svelte";
+  import { chordHover } from "../state/chordHover.svelte";
   import { shelfStatus, shelfUi } from "./tracks.svelte";
   import { statusFit, type StatusRightShown } from "./statusFit";
   import { mapOf, meterAtOf } from "../time/bars";

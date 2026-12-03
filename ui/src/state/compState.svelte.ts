@@ -1,8 +1,8 @@
 // Which clip's band 「いいとこ取り」 is open. It belongs to the screen only: one band at a time, opened
 // from the clip's right-click menu, closed with the ▾ of its heading or when the clip is gone or has one take left.
 
-import type { AppState, AudioTakeView, ClipView, TrackView } from "../../bridge";
-import { compable, rowTakes } from "./comp";
+import type { AppState, AudioTakeView, ClipView, TrackView } from "../bridge";
+import { compable, rowTakes } from "../model/comp";
 
 export const compBand = $state({ clip: null as number | null });
 

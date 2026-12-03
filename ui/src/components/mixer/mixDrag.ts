@@ -3,13 +3,13 @@
 // Cancelled with Esc (cancelDrag): CancelMixPreview. Released without moving: nothing is sent.
 
 import type { Command } from "../../bridge";
-import { forgetHand, noteHand } from "../automation/handValue";
+import { forgetHand, noteHand } from "../../state/handValue";
 
 export class MixPreview<V> {
   private pending: { value: V } | null = null;
   private frame = 0;
   private moved = false;
-  /** The last "change only the sound" intent (the hand position is kept for the line of a band being written; automation/handValue.ts). */
+  /** The last "change only the sound" intent (the hand position is kept for the line of a band being written; state/handValue.ts). */
   private last: Command | null = null;
 
   constructor(

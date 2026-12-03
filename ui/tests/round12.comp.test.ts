@@ -10,10 +10,11 @@ import { fakeCompValid, fakeCompWindow, fakeTakes } from "../scenes/fakeComp";
 import Arrange from "../src/components/Arrange.svelte";
 import { arrangeRows } from "../src/geom/lanes";
 import * as C from "../src/components/comp/comp";
-import { closeComp, compBand, openComp, openCompOf } from "../src/components/comp/compState.svelte";
+import * as CompRules from "../src/model/comp";
+import { closeComp, compBand, openComp, openCompOf } from "../src/state/compState.svelte";
 import { waveParts } from "../src/components/arrange/wave";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
-import { cancelDrag } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
 import TrackHeads from "../src/components/TrackHeads.svelte";
 import type { GlRect, GlSlot } from "../src/gl/slot";
 import { t } from "../src/text";
@@ -86,8 +87,8 @@ describe("the pieces a drag makes", () => {
 
   it("the band has a row for each of the newest eight takes, the newest first", () => {
     const takes = Array.from({ length: 10 }, (_, i) => ({ takeId: 100 + i, number: i + 1 }) as AudioClipView["takes"][number]);
-    expect(C.rowTakes(takes).map((x) => x.number)).toEqual([10, 9, 8, 7, 6, 5, 4, 3]);
-    expect(C.rowTakes(takes.slice(0, 2)).map((x) => x.number)).toEqual([2, 1]);
+    expect(CompRules.rowTakes(takes).map((x) => x.number)).toEqual([10, 9, 8, 7, 6, 5, 4, 3]);
+    expect(CompRules.rowTakes(takes.slice(0, 2)).map((x) => x.number)).toEqual([2, 1]);
     const d = { headH: 24, rowH: 48, pad: 4, hair: 1 };
     expect(C.bandHeight(d, 3)).toBe(24 + 3 * 48);
     expect([0, 23, 24, 71, 72, 167, 168].map((y) => C.rowAt(d, 3, y))).toEqual([-1, -1, 0, 0, 1, 2, -1]);

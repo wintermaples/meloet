@@ -10,11 +10,11 @@
   import { send } from "../state/app.svelte";
   import { t, type TextKey } from "../text";
   import { tempoText } from "../model/format";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { TapTempo, clickDbAt, clickDbText, clickFrac, parseClickDb } from "./metronome";
   import { KeySteps } from "./mixer/mixDrag";
   import ValueField from "./params/ValueField.svelte";
-  import { onDragCancel } from "./pianoroll/view.svelte";
+  import { onDragCancel } from "../state/drag.svelte";
 
   interface Props {
     transport: TransportView;

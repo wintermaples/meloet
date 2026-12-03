@@ -35,7 +35,7 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | トラックの見出し | track head | `TrackHeads.svelte` | |
 | 一覧 | list | `menu/MenuList.svelte`, `HistoryList.svelte` | |
 | 道具 | tool | `pianoroll/Toolbar.svelte` | 道具の列 = toolbar. |
-| 目盛 | scale marks | `meterScale`, `mixer/scale.ts`, `pianoroll/rulerMarks.ts` | For meters and faders. Not the musical scale (スケール). |
+| 目盛 | scale marks | `meterScale`, `geom/faderScale.ts`, `pianoroll/rulerMarks.ts` | For meters and faders. Not the musical scale (スケール). |
 | 窓 | window | `PluginWindowView`, `WindowsView` | A plugin window or the meloet window. |
 | 窓の印 | window mark | `WindowMark.svelte` | |
 | 音の設定 | sound settings | `SettingsDialog.svelte`, `SettingsDialogView` | |

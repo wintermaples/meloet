@@ -10,7 +10,7 @@ import { vocalRollClip } from "../scenes/fakeR13V5";
 import BandRow from "../src/components/BandRow.svelte";
 import ChordRow from "../src/components/pianoroll/ChordRow.svelte";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import { prView } from "../src/components/pianoroll/view.svelte";
+import { prView } from "../src/state/view.svelte";
 import { topMenus, type ListRow } from "../src/components/menu/menus";
 import { handleKeydown } from "../src/keys/attach";
 import { t } from "../src/text";
@@ -20,7 +20,7 @@ import * as shown from "./fake-shown.svelte";
 import { take } from "./pianoroll-fixture";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const BAR = 4 * TPQ;
 /** The clip of the scene r13V5 (bars 5–8 of 「6 歌」) and its take. */

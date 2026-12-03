@@ -44,7 +44,7 @@
   import { openContextMenu, type MenuEntry, type MenuRow } from "./menu/contextMenu.svelte";
   import { joinable, overdubClipName, pasteable, repeatCountOf, splitTick } from "../model/clipEdits";
   import { bounceable } from "./arrange/bounce";
-  import { clipEdit, renameCommand, startClipRename, stopClipRename } from "./clipName.svelte";
+  import { clipEdit, renameCommand, startClipRename, stopClipRename } from "../state/clipName.svelte";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
   import * as CD from "./arrangeDrag";
@@ -53,18 +53,10 @@
   import * as Lanes from "../geom/lanes";
   import * as TimeBars from "../time/bars";
   import { gridText, tempoText, termParts, textParts } from "../model/format";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { shownRows } from "./panes.svelte";
-  import {
-    arrangeView,
-    DEFAULT_ARRANGE_BAR,
-    dragReading,
-    onDragCancel,
-    prView,
-    scrollToTick,
-    visibleTicks,
-    zoomArrangeBy,
-  } from "./pianoroll/view.svelte";
+  import { arrangeView, DEFAULT_ARRANGE_BAR, prView, scrollToTick, visibleTicks, zoomArrangeBy } from "../state/view.svelte";
+  import { dragReading, onDragCancel } from "../state/drag.svelte";
   import { shownTick, ticksPerBar, ticksPerBeat } from "../time/position";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../time/bars";
   import type { GridLine } from "../gl/slot";
@@ -77,16 +69,17 @@
   import PunchRange from "./timeline/PunchRange.svelte";
   import TempoBand from "./timeline/TempoBand.svelte";
   import { changeCount, summaries } from "../geom/tempoGeom";
-  import { pickClips } from "./timeline/pick";
+  import { pickClips } from "../state/pick";
   import { arrangeRows, showsAddRow } from "../geom/lanes";
   import AutoLane from "./automation/AutoLane.svelte";
   import { masterOwner } from "../model/lanes";
   import FadeBox from "./arrange/FadeBox.svelte";
   import { folderClipRects, folderLayout } from "../geom/folders";
-  import { bandHeight, compable } from "./comp/comp";
+  import { bandHeight } from "./comp/comp";
+  import { compable } from "../model/comp";
   import CompBand from "./comp/CompBand.svelte";
   import ClashStrip from "./arrange/ClashStrip.svelte";
-  import { closeComp, compBand, openComp, openCompOf } from "./comp/compState.svelte";
+  import { closeComp, compBand, openComp, openCompOf } from "../state/compState.svelte";
   import AudioClipHandles from "./arrange/AudioClipHandles.svelte";
   import WarpMarks from "./arrange/WarpMarks.svelte";
   import LevelLine from "./arrange/LevelLine.svelte";
@@ -1841,7 +1834,7 @@
     follow = false;
   }
 
-  /** Where Mod + and Mod − go (see focus in pianoroll/view.svelte.ts). Pressing the arrange sends them to the arrange. */
+  /** Where Mod + and Mod − go (see focus in state/view.svelte.ts). Pressing the arrange sends them to the arrange. */
   function focusArrange(): void {
     prView.focus = "arrange";
   }

@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeScene } from "../scenes/fake";
-import { cancelDrag } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
 import { punchDragRange, startPunchDrag } from "../src/components/timeline/punchGeom";
 import PunchRange from "../src/components/timeline/PunchRange.svelte";
 import Transport from "../src/components/Transport.svelte";

@@ -5,7 +5,7 @@ import { Auditioner, type Timer } from "../src/components/pianoroll/audition";
 import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
 import * as Notes from "../src/model/notes";
-import type { Tool } from "../src/components/pianoroll/view.svelte";
+import type { Tool } from "../src/state/view.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";
 

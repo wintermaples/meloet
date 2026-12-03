@@ -11,14 +11,14 @@
   import { menuOpened } from "../../lib/menu";
   import { term } from "../../lib/tip.svelte";
   import { termParts } from "../../model/format";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import * as G from "./geom";
   import * as Notes from "../../model/notes";
   import NoteInspector from "./NoteInspector.svelte";
   import CcListPanel from "./CcListPanel.svelte";
   import NoteListPanel from "./NoteListPanel.svelte";
   import Roll from "./Roll.svelte";
-  import { followShownTake, shown } from "./shown.svelte";
+  import { followShownTake, shown } from "../../state/shown.svelte";
   import { followVoice, voice } from "./voice.svelte";
   import VoicePanel from "./VoicePanel.svelte";
   import Toolbar from "./Toolbar.svelte";
@@ -29,7 +29,9 @@
   import { shownSpots } from "./pedal";
   import { pedalFix } from "./pedalFix.svelte";
   import EarRow from "./EarRow.svelte";
-  import { ccLanes, ccList, dragReading, prPanels, prView, velocityLane, type LaneTag } from "./view.svelte";
+  import { ccLanes, ccList, prPanels, velocityLane, type LaneTag } from "./band.svelte";
+  import { dragReading } from "../../state/drag.svelte";
+  import { prView } from "../../state/view.svelte";
 
   let { height }: { height: number } = $props();
 

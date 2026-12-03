@@ -20,7 +20,7 @@
   import { mapOf } from "../../time/bars";
   import { toolbarWithPattern, type ToolbarParts } from "../fit";
   import { gridText, scaleName, termParts, textParts } from "../../model/format";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { rollShowsDrums } from "../../model/drums";
   import * as G from "../../model/notes";
   import { ghostCandidates, ghostHidden, shownTrackId, toggleGhostTrack } from "./ghosts";
@@ -29,8 +29,9 @@
   import ScaleMenu from "./ScaleMenu.svelte";
   import { chooseChord, chordPick } from "./chordPick.svelte";
   import { CHORD_SHAPES, pickName, shapeName, shapeOnC, type ChordShape } from "./chords";
-  import { shown } from "./shown.svelte";
-  import { ghostView, prView, zoomBy, type Tool } from "./view.svelte";
+  import { shown } from "../../state/shown.svelte";
+  import { ghostView } from "./band.svelte";
+  import { prView, zoomBy, type Tool } from "../../state/view.svelte";
 
   const app = $derived(current.state!);
   const pr = $derived(app.pianoRoll);

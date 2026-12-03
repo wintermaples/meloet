@@ -1,7 +1,7 @@
 // Which dialog has the keys. While one is open, the parts behind it (the output chooser, the shelf, the history band) do not take keys,
 // and plain Enter and Esc go to that dialog (keys/attach.ts).
 import type { AppState, Command, LatencyMeasure } from "../bridge";
-import { about } from "../components/about/about.svelte";
+import { about } from "../state/about.svelte";
 import { exportedOpen } from "../components/export/exported";
 import { keyList } from "../components/keylist/keyList.svelte";
 

@@ -8,7 +8,7 @@ import { fakeMaterials, reduceMaterials } from "../scenes/fakeR14X3";
 import { setDropArea, setDropResolver } from "../src/components/arrange/fileDrag.svelte";
 import { holdMaterial, materialDrag, materialDropCommand } from "../src/components/materials/materialDrag.svelte";
 import { keyText, materialCounts, materialDetail, materialModel, stepMaterial } from "../src/components/materials/materialList";
-import { cancelDrag } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
 import Shelf from "../src/components/Shelf.svelte";
 import {
   materialPlayCommand,

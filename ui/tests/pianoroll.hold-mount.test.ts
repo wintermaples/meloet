@@ -7,14 +7,15 @@ import type { AppState, TakeNotes } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import Roll from "../src/components/pianoroll/Roll.svelte";
-import { prPanels, prView, pxPerTick } from "../src/components/pianoroll/view.svelte";
+import { prPanels } from "../src/components/pianoroll/band.svelte";
+import { prView, pxPerTick } from "../src/state/view.svelte";
 import { runFrameCallbacks } from "../src/gl/slot";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 // jsdom does not measure sizes: the note area is 668 × 440.
 const proto = HTMLElement.prototype;

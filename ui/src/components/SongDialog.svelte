@@ -5,7 +5,7 @@
   import ScrollArea from "../lib/ScrollArea.svelte";
   import { current, send } from "../state/app.svelte";
   import Button from "./Button.svelte";
-  import { metrics } from "./metrics.svelte";
+  import { metrics } from "../state/metrics.svelte";
   import { songDialogLook } from "../model/songDialog";
 
   const dialog = $derived(current.state?.workspace.songDialog ?? null);

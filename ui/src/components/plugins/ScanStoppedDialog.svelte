@@ -7,7 +7,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { formatText, placesReveal, reasonText } from "./scan";
 
   const plugins = $derived(current.state?.plugins ?? null);

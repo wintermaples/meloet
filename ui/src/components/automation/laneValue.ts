@@ -2,40 +2,14 @@
 // Every lane value is "the position of the knob the person sees", 0 to 1. The line is straight in position, and sideways straight in ticks.
 // The screen works out the value on the line itself from the points and the play line position (values are not streamed).
 
-import type { AutoTarget, LaneName, LanePoints } from "../../bridge";
+import type { AutoTarget, LaneName } from "../../bridge";
 import { busIndex } from "../../bridge/sends";
 import { EFFECT_PARAMS, type EffectParam } from "../../bridge/types";
 import { t } from "../../text";
-import { dbToFrac, fracToDb } from "../mixer/scale";
+import { dbToFrac, fracToDb } from "../../geom/faderScale";
 import { faderText, panText } from "../../model/mix";
 import { panAt, panPosition, paramAt, paramPosition, type LaneOwner } from "../../model/lanes";
 import { unitText, valueText as paramValueText } from "../../model/params";
-import { curveShape } from "./curve";
-
-/**
- * The value on the line. Before the first point, the first point; after the last point, the last point. Stepped: the nearest point at or before the position. Null if there are no points.
- * Between two points the line goes as the curve of the first of them says (curve.ts), straight when it has none.
- */
-export function valueAt(p: Pick<LanePoints, "ticks" | "values" | "step" | "kinds" | "amounts">, tick: number): number | null {
-  const n = p.ticks.length;
-  if (n === 0) return null;
-  if (tick <= p.ticks[0]!) return p.values[0]!;
-  if (tick >= p.ticks[n - 1]!) return p.values[n - 1]!;
-  let lo = 0;
-  let hi = n - 1;
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1;
-    if (p.ticks[mid]! <= tick) lo = mid;
-    else hi = mid;
-  }
-  const a = p.values[lo]!;
-  if (p.step) return a;
-  const t0 = p.ticks[lo]!;
-  const t1 = p.ticks[hi]!;
-  const steps = p.amounts?.[lo] ?? 0;
-  if (steps !== 0) return a + (p.values[hi]! - a) * curveShape(p.kinds?.[lo] ?? 0, steps, (tick - t0) / (t1 - t0));
-  return a + ((p.values[hi]! - a) * (tick - t0)) / (t1 - t0);
-}
 
 /** A parameter of a built-in effect (from the lane name). */
 function builtinSpec(name: LaneName): EffectParam | null {

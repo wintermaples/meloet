@@ -9,7 +9,7 @@
 //!   on. An amount above 0 is slow at both ends, one below 0 fast at both ends.
 //!
 //! An amount of 0 is the straight line. The screen draws with the same arithmetic
-//! (`ui/src/components/automation/curve.ts`), and the engine plays it.
+//! (`ui/src/model/curve.ts`), and the engine plays it.
 
 use serde::{Deserialize, Serialize};
 

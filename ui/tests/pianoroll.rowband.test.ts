@@ -14,7 +14,9 @@ import * as G from "../src/components/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import { DRUM_NAME_HIGHLIGHT, paintRoll, paintRollKeys, ROW_HIGHLIGHT, type RollPicture } from "../src/components/pianoroll/paint";
 import Roll from "../src/components/pianoroll/Roll.svelte";
-import { cancelDrag, drumView, prPanels, prView } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag } from "../src/state/drag.svelte";
+import { drumView, prView } from "../src/state/view.svelte";
+import { prPanels } from "../src/components/pianoroll/band.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb, setColorTheme } from "../src/gl/color";
 import { DEFAULT_THEME } from "../src/design/themes";
@@ -25,7 +27,7 @@ import * as shown from "./fake-shown.svelte";
 import { GEOM, take } from "./pianoroll-fixture";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const colorOf = (r: number[]) => [r[4], r[5], r[6]].join(",");
 const is = (name: Parameters<typeof rgb>[0]) => Array.from(Float32Array.from(rgb(name))).join(",");

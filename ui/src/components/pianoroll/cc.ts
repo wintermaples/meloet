@@ -10,7 +10,8 @@ import type { Bars } from "../../time/position";
 import { indexesOf, positionText, snapTick, type Shown } from "../../model/notes";
 import { tickToX, xToTick, type RollGeom, type Snapper } from "./geom";
 import type { Mods } from "./drag";
-import type { LaneTag, Tool } from "./view.svelte";
+import type { LaneTag } from "./band.svelte";
+import type { Tool } from "../../state/view.svelte";
 
 export const LANE_ORDER: readonly LaneTag[] = ["sustain", "pitchBend", "modulation", "other"];
 export const SUSTAIN_CC = 64;

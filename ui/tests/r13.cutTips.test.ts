@@ -14,7 +14,7 @@ import * as app from "./fake-app.svelte";
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
 
 const shownTake = vi.hoisted(() => ({ take: null as TakeNotes | null }));
-vi.mock("../src/components/pianoroll/shown.svelte", () => ({
+vi.mock("../src/state/shown.svelte", () => ({
   shown: {
     get clip() {
       return null;

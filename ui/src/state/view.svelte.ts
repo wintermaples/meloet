@@ -4,9 +4,9 @@
 //
 // Positions are ticks (quarter note = TICKS_PER_QUARTER). Widths are kept in CSS px at 100 % scale, and the scale is applied where drawn.
 
-import { DRUM_ROWS } from "../../bridge";
-import { metrics } from "../metrics.svelte";
-import { TICKS_PER_QUARTER } from "../../time/position";
+import { DRUM_ROWS } from "../bridge";
+import { metrics } from "./metrics.svelte";
+import { TICKS_PER_QUARTER } from "../time/position";
 
 export type Tool = "select" | "draw" | "erase";
 
@@ -148,29 +148,6 @@ function zoomDrumRowsBy(steps: number, anchorY?: number): boolean {
   return true;
 }
 
-// ---- The reading while dragging (spec 2 "Reading in place": the same value is also shown on the status line) ----
-
-/** Only while dragging, the text of the value being moved (「+0.0960 ・ +2 半音」 and so on). When this is set, the status line shows it instead of the core's text. */
-export const dragReading = $state({ text: null as string | null });
-
-// ---- "Cancel the drag" at the very front of the Esc order (spec 4 "Cancel the drag and go back to before the move") ----
-
-let cancelers: Array<() => boolean> = [];
-
-/** A part that has a drag registers here. Remove with the returned function. canceler returns true after cancelling if dragging, otherwise false. */
-export function onDragCancel(canceler: () => boolean): () => void {
-  cancelers.push(canceler);
-  return () => {
-    cancelers = cancelers.filter((c) => c !== canceler);
-  };
-}
-
-/** On Esc, the key handler calls this first. True if any drag was cancelled (then nothing else is done). */
-export function cancelDrag(): boolean {
-  for (const c of cancelers) if (c()) return true;
-  return false;
-}
-
 // ---- Horizontal zoom of the arrange (spec 3 "Horizontal zoom in and out"). Both the key handler (Mod ＋ / Mod −) and the arrange part use it, so it is here ----
 
 /**
@@ -199,33 +176,3 @@ export function zoomArrangeBy(by: number): boolean {
   arrangeView.barPx = next;
   return true;
 }
-
-// ---- Whether the left and right panels (note list, selected notes) are open. Remembered when the band folds ----
-
-/** null means not decided yet (decided when the band is first shown: if the note area is less than 4 bars (640), it starts folded. The band table in spec 3). */
-export const prPanels = $state({ list: null as boolean | null, inspector: null as boolean | null });
-
-// ---- Open CC lanes (spec 3: remembered when the band folds) ----
-
-export type LaneTag = "sustain" | "pitchBend" | "modulation" | "other";
-
-/** open is the order opened (oldest first). other is the number chosen with 「そのほかの CC」. */
-export const ccLanes = $state({ open: [] as LaneTag[], other: null as number | null });
-
-// ---- Whether the velocity lane is open (the 「ベロシティ」 row in the band table of spec 3: when folded, 「▸ ベロシティ」 at the left end of the CC tabs). Remembered when the band folds ----
-
-export const velocityLane = $state({ open: true });
-
-// ---- Whether 「長さをそろえる」「ベロシティをまとめて変える」 in the right panel and 「CC の一覧」 in the left panel are open. Remembered when the band folds ----
-
-export const inspectorFolds = $state({ sameLength: false, velocityAll: false, shapeNotes: false });
-/** folded is the key of the folded kind headings (`ccGroupKey`). */
-export const ccList = $state({ open: false, folded: [] as string[] });
-
-// ---- 「ほかのトラックも見る」 (ghosts.ts). Kept until the app closes, not saved ----
-
-/**
- * on: the notes of other tracks are drawn. hidden: the tracks taken off in its list (every track the list offers is shown at first).
- * Track ids are per song, so hidden counts only while the song's serial is `serial` (`ghostHidden` in ghosts.ts).
- */
-export const ghostView = $state({ on: false, hidden: [] as number[], serial: 0 });

@@ -12,7 +12,8 @@ import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import Roll from "../src/components/pianoroll/Roll.svelte";
-import { DEFAULT_ROW_PX, dragReading, prView, pxPerTick } from "../src/components/pianoroll/view.svelte";
+import { DEFAULT_ROW_PX, prView, pxPerTick } from "../src/state/view.svelte";
+import { dragReading } from "../src/state/drag.svelte";
 import { gridTick, mapOf, meterAtOf } from "../src/time/bars";
 import type { TimelineShape } from "../src/time/tempoMap";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
@@ -21,7 +22,7 @@ import * as shownFake from "./fake-shown.svelte";
 import { GEOM, take } from "./pianoroll-fixture";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 const NONE: Mods = { shift: false, alt: false, mod: false };
 const PB = { kind: "pitchBend" } as const;

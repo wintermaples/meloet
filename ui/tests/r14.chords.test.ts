@@ -11,7 +11,7 @@ import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.sv
 import { chordRowRects, CHORD_ROW } from "../src/components/pianoroll/paint";
 import { progressionChords } from "../src/components/pianoroll/chords";
 import { progressionLane } from "../src/components/pianoroll/progression";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import {
   beatHead,
   CHORD_QUALITIES,

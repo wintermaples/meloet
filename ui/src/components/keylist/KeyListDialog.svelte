@@ -12,7 +12,7 @@
   import { t } from "../../text";
   import Button from "../Button.svelte";
   import { keyNames } from "../menu/menus";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { paletteOperations, type Operation } from "../palette/operations";
   import { closeKeyList, keyList, toggleKeyGroup } from "./keyList.svelte";
 

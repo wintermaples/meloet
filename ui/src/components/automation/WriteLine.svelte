@@ -9,11 +9,11 @@
   import { everyGlFrame, glSlot, type GlRect } from "../../gl/slot";
   import { current } from "../../state/app.svelte";
   import { tickToX, type View } from "../../geom/lanes";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { TICKS_PER_QUARTER } from "../../time/ticks";
   import * as A from "./autoGeom";
-  import { playTick, pointsOf } from "./autoState.svelte";
-  import { handAt } from "./handValue";
+  import { playTick, pointsOf } from "../../state/autoState.svelte";
+  import { handAt } from "../../state/handValue";
   import { isOnTrack, sameTarget, type LaneOwner } from "../../model/lanes";
 
   interface Props {

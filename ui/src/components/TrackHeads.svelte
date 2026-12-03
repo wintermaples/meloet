@@ -1,7 +1,7 @@
 <!-- The column of track heads (mock R7-Arrange6, R6-Tracks, F7-VocalTrack) and, at the bottom, 「＋ 鍵盤のトラック」 「＋ 歌のトラック」. Placed inside the arrange head box (the trackMeters slot).
      A press selects the track. Pressing the name twice, F2, or 「名前を変える」 in the context menu turns the name into an input box in place (spec 2).
      Dragging a head up or down reorders (spec 2 "Track reorder mark"): only the screen moves first, and one MoveTrack is sent on release.
-     If it moved less than space.1, it was a plain press (select). Esc cancels first in the key order (cancelDrag in pianoroll/view.svelte.ts).
+     If it moved less than space.1, it was a plain press (select). Esc cancels first in the key order (cancelDrag in state/drag.svelte.ts).
      Pressing the instrument name chooses that instrument (params panel; 19-A). Replacing is 「音源を入れかえる…」 in the context menu and the button in the panel.
      While auditioning a replacement, the auditioned instrument name is accent (mock F4-ShelfReplace).
      Vocal tracks (spec 2 "Vocal track head"): the second line is 「入口 1 ・ モノ ▾」 and 「モニター」. The ● is set on its own, even when not selected.
@@ -20,13 +20,14 @@
   import { findTerm, t } from "../text";
   import { dbNumber } from "../model/format";
   import { openContextMenu } from "./menu/contextMenu.svelte";
-  import { metrics } from "./metrics.svelte";
-  import { onDragCancel } from "./pianoroll/view.svelte";
+  import { metrics } from "../state/metrics.svelte";
+  import { onDragCancel } from "../state/drag.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
   import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "./keysIn";
   import { freezeButton } from "./freeze";
   import { soundRefName, soundViewName, standInTip } from "../model/sounds";
-  import { openShelf, trackEdit } from "./tracks.svelte";
+  import { openShelf } from "./tracks.svelte";
+  import { trackEdit } from "../state/trackEdit.svelte";
   import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "../geom/folders";
   import type { FolderView } from "../bridge";
   import { byKey, runsKept, spansHeight, type Run } from "../model/manyTracks";
@@ -35,12 +36,12 @@
   import LaneHead from "./automation/LaneHead.svelte";
   import { laneMenu } from "./automation/laneMenu";
   import { masterHome, masterOwner } from "../model/lanes";
-  import { shownMuted } from "./automation/autoState.svelte";
+  import { shownMuted } from "../state/autoState.svelte";
   import { laneNameText } from "./history/stepText";
   import { bandHeight } from "./comp/comp";
   import CompHead from "./comp/CompHead.svelte";
   import ClashHead from "./arrange/ClashHead.svelte";
-  import { openCompOf } from "./comp/compState.svelte";
+  import { openCompOf } from "../state/compState.svelte";
   import { laneAddOpenFor, openLaneAdd } from "./automation/laneAdd.svelte";
   import { windowOf } from "../model/params";
   import WindowMark from "./WindowMark.svelte";

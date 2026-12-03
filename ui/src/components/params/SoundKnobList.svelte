@@ -6,10 +6,10 @@
   import { SOUND_KNOBS } from "../../bridge/types";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { livePosition } from "../automation/autoState.svelte";
+  import { livePosition } from "../../state/autoState.svelte";
   import { laneMoves, laneOf } from "../../model/lanes";
   import ParamRow from "./ParamRow.svelte";
-  import { paramUi } from "./paramUi.svelte";
+  import { paramUi } from "../../state/paramUi.svelte";
   import { arrowToChosenRow } from "./rowKeys";
 
   let { sel, knobs }: { sel: SelectedSound; knobs: SoundKnobsView } = $props();

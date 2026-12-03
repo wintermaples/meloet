@@ -9,7 +9,7 @@ import { nearestBeatTick } from "../../time/bars";
 import type { TempoMap } from "../../time/tempoMap";
 import { tickToX, xToTick, type View } from "../../geom/lanes";
 import { tickText } from "../../time/position";
-import { curveShape, handleShare } from "./curve";
+import { curveShape, handleShare } from "../../model/curve";
 
 // ---- Inside a lane: values and height ----
 

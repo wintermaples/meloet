@@ -6,7 +6,7 @@ import type { AppState, AudioClipView, StretchChange, TrackView } from "../src/b
 import { TUNE_STRENGTH_MAX } from "../src/bridge";
 import { fakeScene, reduceAudio, type FakeState } from "../scenes/fake";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
-import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
+import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { hideTip, TIP_DELAY_MS, tipView } from "../src/lib/tip.svelte";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";

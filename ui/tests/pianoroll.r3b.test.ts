@@ -21,7 +21,7 @@ import * as Notes from "../src/model/notes";
 import { noteFieldSpec, readField, clampCommand } from "../src/model/noteFields";
 import { noteMarks } from "../src/components/pianoroll/paint";
 import { rollMenu, type RollMenuFacts } from "../src/components/pianoroll/rollMenu";
-import { DEFAULT_ROW_PX, prView, ROW_PX_STEPS, rowHeight, zoomRowsBy } from "../src/components/pianoroll/view.svelte";
+import { DEFAULT_ROW_PX, prView, ROW_PX_STEPS, rowHeight, zoomRowsBy } from "../src/state/view.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";
 

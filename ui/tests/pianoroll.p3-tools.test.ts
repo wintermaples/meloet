@@ -6,12 +6,12 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import { readTool, stepTool, toolCommand } from "../src/components/pianoroll/bulkTools";
 import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
-import { inspectorFolds } from "../src/components/pianoroll/view.svelte";
+import { inspectorFolds } from "../src/components/pianoroll/band.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
-vi.mock("../src/components/pianoroll/shown.svelte", () => import("./fake-shown.svelte"));
+vi.mock("../src/state/shown.svelte", () => import("./fake-shown.svelte"));
 
 let mounted: Record<string, unknown> | null = null;
 let target: HTMLElement;

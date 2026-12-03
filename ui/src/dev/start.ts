@@ -2,12 +2,14 @@
 // when Rust hands over MELOET_UI_SCRIPT while measuring, so it is not in the page's usual code path.
 // It only reads where things are; the input itself goes through the note area's own event handlers.
 
-import { metrics } from "../components/metrics.svelte";
+import { metrics } from "../state/metrics.svelte";
 import * as G from "../components/pianoroll/geom";
 import * as Notes from "../model/notes";
-import { shown } from "../components/pianoroll/shown.svelte";
+import { shown } from "../state/shown.svelte";
 import { shownFor } from "../model/shownNotes";
-import { dragReading, ghostView, prView, pxPerTick, rowHeight } from "../components/pianoroll/view.svelte";
+import { dragReading } from "../state/drag.svelte";
+import { ghostView } from "../components/pianoroll/band.svelte";
+import { prView, pxPerTick, rowHeight } from "../state/view.svelte";
 import { historyUi } from "../components/history/historyUi.svelte";
 import { current, send } from "../state/app.svelte";
 import { HistoryScript, type HistoryTarget } from "./historyScript";

@@ -6,7 +6,7 @@
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../Button.svelte";
-  import { metrics } from "../metrics.svelte";
+  import { metrics } from "../../state/metrics.svelte";
   import { exportedDetails, exportedLoudness, exportedName, perTrack, wavePath } from "./exported";
 
   let { run }: { run: Extract<ExportRunView, { state: "done" }> } = $props();

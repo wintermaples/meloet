@@ -14,11 +14,11 @@ import type { KeyAction, Platform } from "../../keys/keys";
 import { t, textIn, type TextKey } from "../../text";
 import { bounceable } from "../arrange/bounce";
 import { revealTrack } from "../arrange/reveal.svelte";
-import { startClipRename } from "../clipName.svelte";
+import { startClipRename } from "../../state/clipName.svelte";
 import { macroOperations } from "../history/macros.svelte";
 import { listEntries } from "../menu/contextMenu.svelte";
 import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../menu/menus";
-import { pickTimeline } from "../timeline/pick";
+import { pickTimeline } from "../../state/pick";
 import { trackContextMenu } from "../trackMenu";
 
 export interface Operation {

@@ -7,19 +7,8 @@ import { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeMacro, reduceMacros } from "../scenes/fakeF5";
 import HistoryHead from "../src/components/history/HistoryHead.svelte";
-import {
-  endMacroPick,
-  keepMacroCommand,
-  macroDeleteRows,
-  macroName,
-  macroPick,
-  macroRunRows,
-  noMacroText,
-  pickedWith,
-  startMacroPick,
-  toggleMacroRow,
-  type Picked,
-} from "../src/components/history/macros.svelte";
+import { endMacroPick, macroPick, pickedWith, startMacroPick, toggleMacroRow, type Picked } from "../src/state/macroPick.svelte";
+import { keepMacroCommand, macroDeleteRows, macroName, macroRunRows, noMacroText } from "../src/components/history/macros.svelte";
 import { stepNameText } from "../src/components/history/stepText";
 import { topMenus, type ListRow } from "../src/components/menu/menus";
 import { paletteOperations } from "../src/components/palette/operations";

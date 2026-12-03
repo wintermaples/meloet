@@ -1,4 +1,4 @@
-// State that only the screen keeps for the track heads and the shelf (the name input box; the shelf query, favorites and folded groups; whether keys go to the shelf).
+// State that only the screen keeps for the shelf (the query, favorites and folded groups; whether keys go to the shelf).
 // core keeps the song and the shelf contents. This is only how they are shown.
 
 import type { AppState, Command, LibraryView, ShelfMode, SoundRef } from "../bridge";
@@ -9,13 +9,6 @@ import { sameSound } from "../model/sounds";
 
 /** What the shelf list shows: the instruments, the effects, or the materials. */
 export type ShelfPage = ShelfList | "materials";
-
-/** The id of the track whose name is being typed (`TrackView::id`), and the tracks chosen with Shift + a press on their heads (empty: only the selected one). */
-export const trackEdit = $state({ renaming: null as number | null, chosen: [] as number[] });
-
-export function startRename(track: number): void {
-  trackEdit.renaming = track;
-}
 
 export const shelfUi = $state({
   query: "",

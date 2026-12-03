@@ -6,7 +6,7 @@
      During a drag only the screen moves first and writes the value to audioDrag.now (the WebGL waveform side reads it in the same frame; clips whose lines move together use shift). On release, one SetClipField (one drag is one step).
      With two or more audio clips chosen, moving one line moves the lines of all chosen audio clips by the same dB (each stops at −60 / +12),
      and release sends one ShiftClipGains.
-     The start position is a gray.7 frame (line). Esc cancels first in the key order (cancelDrag in pianoroll/view.svelte.ts).
+     The start position is a gray.7 frame (line). Esc cancels first in the key order (cancelDrag in state/drag.svelte.ts).
      The gain readout 「−3.0 dB」 is shown in place (top left of the cursor) and in the status line (spec 6 「クリップの音量を動かしている」).
      The fade length 「0. 1. 0480」 likewise (spec 6 「フェードを動かしている」; the length is written like a clip length). -->
 <script lang="ts">
@@ -18,8 +18,8 @@
   import { dbNumber } from "../../model/format";
   import { clipLengthLabel } from "../../model/clipFields";
   import { mapOf } from "../../time/bars";
-  import { metrics } from "../metrics.svelte";
-  import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
+  import { metrics } from "../../state/metrics.svelte";
+  import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { audioDrag, type AudioDragValue } from "./audioDrag.svelte";
   import { audioShapeOf, clampGain, fadeHandleBox, fadeTicksAt, fadeXs, gainAtY, gainLineY, waveArea, type AudioClipShape, type FadeEdge } from "./audioClipGeom";
   import { hasLevel } from "./level";

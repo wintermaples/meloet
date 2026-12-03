@@ -31,8 +31,9 @@ impl Instrument for Shows {
         right.fill(self.knobs[1]);
     }
     fn reset(&mut self) {}
-    fn set_param_at(&mut self, _frame: u32, id: u32, value: f32) {
+    fn set_param_at(&mut self, _frame: u32, id: u32, value: f32) -> bool {
         self.set_knob(id, value);
+        true
     }
     fn set_knob(&mut self, knob: u32, place: f32) {
         if let Some(k) = self.knobs.get_mut(knob as usize) {

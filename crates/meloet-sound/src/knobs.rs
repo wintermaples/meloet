@@ -213,19 +213,20 @@ impl<I: Instrument> Instrument for Knobbed<I> {
         self.inner.latency()
     }
 
-    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) {
+    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
         if id != KNOB_BRIGHTNESS {
             self.set(id, value);
-            return;
+            return true;
         }
         let Some(place) = knob_place(value) else {
-            return;
+            return true;
         };
         if self.count == POINTS {
             self.count -= 1;
         }
         self.points[self.count] = (frame, place);
         self.count += 1;
+        true
     }
 
     fn set_knob(&mut self, knob: u32, place: f32) {

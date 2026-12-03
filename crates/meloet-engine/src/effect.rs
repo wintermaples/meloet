@@ -77,10 +77,12 @@ pub trait Effect: Send {
         false
     }
     /// An automation point: `value` (0..=1 for a plugin) at `frame` of the next `process`,
-    /// a straight line from the point before. On the audio thread, as `set_param`.
-    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) {
+    /// a straight line from the point before. On the audio thread, as `set_param`. False when
+    /// it cannot be taken now, as [`crate::Instrument::set_param_at`].
+    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) -> bool {
         let _ = frame;
         self.set_param(index, value);
+        true
     }
     /// How far the effect holds the sound down at the end of the last `process`, in dB (0 or
     /// more): a limiter's or a compressor's gain reduction. Read on the audio thread.

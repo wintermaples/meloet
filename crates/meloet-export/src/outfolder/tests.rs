@@ -176,6 +176,32 @@ fn a_place_that_cannot_be_taken_stops_it_before_anything_is_moved() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn a_move_that_fails_part_way_leaves_every_name_as_it_was() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = temp_dir("folder-part-way");
+    let target = root.join("out");
+    fs::create_dir_all(target.join("z")).unwrap();
+    fs::write(target.join("a.txt"), "mine").unwrap();
+    fs::write(target.join("z/c.txt"), "mine too").unwrap();
+    let out = OutFolder::begin(&target, true).unwrap();
+    out.put(&bytes("a.txt", "new a")).unwrap();
+    out.put(&bytes("b.txt", "new b")).unwrap();
+    out.put(&bytes("new/d.txt", "new d")).unwrap();
+    out.put(&bytes("z/c.txt", "new c")).unwrap();
+    // The files go in the order of their places; the last one's folder takes nothing.
+    fs::set_permissions(target.join("z"), fs::Permissions::from_mode(0o555)).unwrap();
+    let finished = out.finish();
+    fs::set_permissions(target.join("z"), fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(finished.is_err());
+    assert_eq!(names(&target), ["a.txt", "z"]);
+    assert_eq!(read(&target.join("a.txt")), "mine");
+    assert_eq!(names(&target.join("z")), ["c.txt"]);
+    assert_eq!(read(&target.join("z/c.txt")), "mine too");
+    assert_eq!(names(&root), ["out"]);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn a_link_to_a_folder_is_written_where_it_leads() {
     let root = temp_dir("folder-link");
     let real = root.join("real");

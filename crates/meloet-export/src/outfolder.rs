@@ -130,7 +130,9 @@ impl OutFolder {
 
     /// Each file of the work folder over the one of its name in the folder. Every place is
     /// looked at first: a folder where a file goes, or a file where a folder goes, stops it
-    /// before anything is moved.
+    /// before anything is moved. A file of the name is put aside beside it until every file
+    /// is in place; when one cannot be moved, the files moved go, the ones put aside come
+    /// back and the folders made for them go.
     fn move_each(&self, files: &[PathBuf]) -> io::Result<()> {
         for file in files {
             if self.target.join(file).is_dir() {
@@ -145,20 +147,48 @@ impl OutFolder {
                 dir = d.parent();
             }
         }
-        fs::create_dir_all(&self.target)?;
+        let (mut made, mut aside, mut moved) = (Vec::new(), Vec::new(), Vec::new());
         let mut dirs = vec![self.target.clone()];
-        for file in files {
-            let to = self.target.join(file);
-            let dir = parent_of(&to).to_path_buf();
-            fs::create_dir_all(&dir)?;
-            fs::rename(self.work.join(file), &to)?;
-            if !dirs.contains(&dir) {
-                dirs.push(dir);
+        let all = (|| {
+            make_dirs(&self.target, &mut made)?;
+            for file in files {
+                let to = self.target.join(file);
+                let dir = parent_of(&to).to_path_buf();
+                make_dirs(&dir, &mut made)?;
+                if !dirs.contains(&dir) {
+                    dirs.push(dir);
+                }
+                if fs::symlink_metadata(&to).is_ok() {
+                    let mut at = to.as_os_str().to_owned();
+                    at.push(format!(".old-{}", std::process::id()));
+                    let at = PathBuf::from(at);
+                    fs::rename(&to, &at)?;
+                    aside.push((to.clone(), at));
+                }
+                fs::rename(self.work.join(file), &to)?;
+                moved.push(to);
+            }
+            io::Result::Ok(())
+        })();
+        if all.is_ok() {
+            for (_, at) in &aside {
+                let _ = fs::remove_file(at);
+            }
+        } else {
+            for to in moved.iter().rev() {
+                let _ = fs::remove_file(to);
+            }
+            for (to, at) in aside.iter().rev() {
+                let _ = fs::rename(at, to);
+            }
+            for dir in made.iter().rev() {
+                let _ = fs::remove_dir(dir);
             }
         }
         for dir in dirs.iter().rev() {
             sync_dir(dir);
         }
+        all?;
         let _ = fs::remove_dir_all(&self.work);
         Ok(())
     }
@@ -177,6 +207,17 @@ fn parent_of(path: &Path) -> &Path {
         Some(p) if !p.as_os_str().is_empty() => p,
         _ => Path::new("."),
     }
+}
+
+/// Makes `dir` with the folders above it that are missing, and adds those to `made`, the
+/// highest first.
+fn make_dirs(dir: &Path, made: &mut Vec<PathBuf>) -> io::Result<()> {
+    let missing: Vec<PathBuf> = (dir.ancestors())
+        .take_while(|d| !d.as_os_str().is_empty() && fs::symlink_metadata(d).is_err())
+        .map(Path::to_path_buf)
+        .collect();
+    made.extend(missing.into_iter().rev());
+    fs::create_dir_all(dir)
 }
 
 fn is_link(path: &Path) -> bool {

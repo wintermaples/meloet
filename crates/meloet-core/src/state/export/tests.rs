@@ -118,3 +118,43 @@ fn an_sfz_of_a_box_whose_folder_is_a_link_out_of_it_is_not_added() {
         std::fs::remove_dir_all(outside),
     );
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_sfz_of_a_box_whose_file_is_a_link_out_of_it_is_not_added() {
+    let (folder, outside) = (
+        temp_dir("box-sfz-file-link"),
+        temp_dir("box-sfz-file-outside"),
+    );
+    let sfz = folder.join(SFZ_DIR);
+    sfz_copy(&sfz.join("Inside.sfz"), "Inside.sfz");
+    sfz_copy(&sfz.join("Linked.sfz"), "Linked.sfz");
+    std::fs::write(outside.join("Secret.sfz"), "<region> sample=a.wav\n").unwrap();
+    let linked = sfz.join("Linked.sfz").join("Linked.sfz");
+    std::fs::remove_file(&linked).unwrap();
+    std::os::unix::fs::symlink(outside.join("Secret.sfz"), &linked).unwrap();
+    let mut song = Song::new_default();
+    with_sfz(&mut song, "Inside.sfz");
+    with_sfz(&mut song, "Linked.sfz");
+
+    let mut m = crate::play::tests::ready();
+    let path: PathBuf = folder.join("曲.meloet");
+    m.handle(Input::Command(Command::Song(SongCommand::OpenSong)));
+    m.handle(Input::SongFilePicked(Some(path.clone())));
+    let effects = m.handle(Input::SongRead {
+        path,
+        song: Box::new(song),
+        from_previous: false,
+    });
+    let adds: Vec<&Effect> = (effects.iter())
+        .filter(|e| matches!(e, Effect::AddSfz(_)))
+        .collect();
+    assert_eq!(
+        adds,
+        [&Effect::AddSfz(sfz.join("Inside.sfz").join("Inside.sfz"))]
+    );
+    let _ = (
+        std::fs::remove_dir_all(folder),
+        std::fs::remove_dir_all(outside),
+    );
+}

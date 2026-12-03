@@ -181,8 +181,12 @@ pub trait Instrument: Send {
     }
     /// An automation point of a parameter of a plugin: `value` 0..=1 at `frame` of the next
     /// `render`, a straight line from the point before. Comes before the `ask` of that
-    /// `render`. An instrument without parameters passes it over.
-    fn set_param_at(&mut self, _frame: u32, _id: u32, _value: f32) {}
+    /// `render`. False when it cannot be taken now (a plugin whose ring of events is full):
+    /// the engine sends the lane's value again with a later `render`. An instrument without
+    /// parameters passes it over.
+    fn set_param_at(&mut self, _frame: u32, _id: u32, _value: f32) -> bool {
+        true
+    }
     /// A knob of a sound that comes with meloet set by hand (`crate::knobs`): `knob` is its
     /// number, `place` 0..=1. It glides there over [`crate::KNOB_GLIDE_S`], or is there at
     /// once before the first `render` after `prepare` or `reset`. Called on the audio thread,

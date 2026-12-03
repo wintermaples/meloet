@@ -2199,3 +2199,4 @@ The owner chose to keep the stacked bands and fit them by rules (layout A), with
 | The order of the piano roll tool row | Parts leave from the right end, in the order of the row | the developers' reading of “the order stays” |
 | The bars of the master's sound | Still only in room left, after the overflow part: at 1280 at 100 % they show only if room is still left beside it (about 12 was left before the overflow part came) | spec 3 E7 as it is |
 | 「選んだノート」 behind the right panel | Its 24 heading stays at the right end of the piano roll; selecting notes does not bring it to the front | spec 3 “a folded panel stays as a vertical heading”; the developers' reading |
+| The line left of the mixer's pinned part | Counted in the 596 of the strips that scroll: at 1280 with the params panel open the strips show 595, the line 1, the master 124 and 「仕上げのメーター」 216 | spec 3 “Fitting …”, Mixer; the developers' reading |

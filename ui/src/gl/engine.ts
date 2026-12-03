@@ -524,10 +524,17 @@ export class Engine {
     if (p) p.measureMs = performance.now() - t;
     const shown = new Set<RegionName>();
     for (const [r] of due) if (r.tiles.length > 0 ? this.drawTiles(r, now, dpr, p) : this.draw(r, now, dpr, p)) shown.add(r.name);
-    // A region whose box scrolled is painted whole by the page anyway: its partner would only make the page paint the
-    // rectangle around both (most of the window) every frame of the scroll.
+    // A region whose box, or a box inside it, scrolled is painted whole by the page anyway: its partner would only make the
+    // page paint the rectangle around both (most of the window) every frame of the scroll.
     const scrolled = new Set<RegionName>();
-    for (const [r] of due) if (this.scrollers.has(r.host)) scrolled.add(r.name);
+    for (const [r] of due) {
+      for (const box of this.scrollers) {
+        if (box instanceof Node && r.host.contains(box)) {
+          scrolled.add(r.name);
+          break;
+        }
+      }
+    }
     this.scrollers.clear();
     for (const name of shown) {
       const partner = SHOWN_WITH[name];

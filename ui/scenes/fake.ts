@@ -5501,6 +5501,20 @@ SCENES.mixerHeadOverflow = {
   bands: ["mixer", "params"],
   meters: QUIET,
 };
+// LA-Mix1080: 16 tracks playing, with the params panel on the reverb of return A. Only the strips scroll sideways; the master
+// and 「仕上げのメーター」 stay at the right end of the mixer at every size (spec 3). Names 6–15 as the mock's; 16 is cut there.
+const PINNED_NAMES = ["ギター", "ストリングス", "オルガン", "ブラス", "リード", "コーラス", "パーカッション", "ハープ", "ベル", "フルート", "ポリシンセ"];
+SCENES.mixerPinned16 = {
+  setup(s) {
+    mixerSong(s, { strip: RETURN_A, slot: 0 }, "reverb", null);
+    const five = s.song.tracks;
+    const more = PINNED_NAMES.map((name, i) => ({ ...structuredClone(five[i % 5]!), id: BAND_TRACK_ID + 6 + i, number: 6 + i, color: ((5 + i) % 5) + 1, name, clips: [] }));
+    s.song.tracks = [...five, ...more];
+    s.transport.state = "playing";
+  },
+  bands: ["mixer", "params"],
+  meters: { ...MIXER_METERS, tracks: Array.from({ length: 16 }, (_, i): [number, number] => [dbfs(-5 - (i % 6) * 2), dbfs(-6.5 - (i % 6) * 2)]) },
+};
 
 // The sample of the proposal card: the clip 「Aメロ」 has four takes of one phrase and shows take 2 in the piano roll.
 // `r14R8`: compared with take 4. `r14R8Off`: the row of the takes with nothing compared.

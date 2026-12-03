@@ -12,11 +12,15 @@
 #   Or the history band's parts (ui/src/dev/historyScript.ts), not mixed with the pr-* ones:
 #   hist-make:5000 (makes 5000 steps by changing the tempo), hist-open:20, hist-scroll:200,
 #   hist-jump:20 (500 steps back, then forward). The piano roll is not opened for them.
+#   Or the mixer's (ui/src/dev/mixerScript.ts), not mixed with the others: mix-scroll:600 moves the strips left
+#   of the pinned master 24 px a frame, turning at the ends. The mixer band is opened instead of the piano roll
+#   and the song plays, so the meters move; give a --song with more tracks than the mixer shows
+#   (make_song.py --tracks 24).
 # --song: the song to open (MELOET_OPEN_SONG). Without it, one is made with make_song.py
 #   (--notes, default 10000, over --bars, default 100).
 #
 # Starts meloet with a fresh settings and state directory, opens the song, selects its clip
-# (id 2, as make_song.py writes it), opens the piano roll band (not for hist-*), waits until the script reports
+# (id 2, as make_song.py writes it), opens the piano roll band (the mixer band for mix-*, neither for hist-*), waits until the script reports
 # that it is done, and stops meloet with SIGTERM. Writes DIR/summary.md and the raw files in
 # DIR/raw/. Changes nothing on the PC.
 set -euo pipefail
@@ -72,6 +76,8 @@ if command -v dbus-run-session >/dev/null; then launcher=(dbus-run-session --); 
 cmd() { printf '{"afterMs":%d,"command":%s}' "$1" "$2"; }
 case "$script" in
   hist-*) commands="[$(cmd 1000 '{"type":"chooserConfirm"}')]" ;;
+  mix-*) commands="[$(cmd 1000 '{"type":"chooserConfirm"}'),$(cmd 1500 '{"type":"toggleBand","band":"mixer"}'),\
+$(cmd 2600 '{"type":"playStop"}')]" ;;
   *) commands="[$(cmd 1000 '{"type":"chooserConfirm"}'),$(cmd 1500 '{"type":"selectClip","clip":2}'),\
 $(cmd 1700 '{"type":"toggleBand","band":"pianoRoll"}')]" ;;
 esac

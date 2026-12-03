@@ -8,13 +8,13 @@ import { createFakeTransport, encodeTelemetry, fakeScene, type FakeState } from 
 import { busIndex, freeBus, returnOf, SEND_BUSES, sendsOf } from "../src/bridge/sends";
 import { decodeTelemetry } from "../src/bridge/telemetry";
 import { MAX_RETURNS } from "../src/bridge/types";
-import { laneAddEntries } from "../src/components/automation/laneAdd.svelte";
+import { laneAddEntries } from "../src/features/automation/laneAdd.svelte";
 import { Levels } from "../src/gl/levels";
-import { historyRowText } from "../src/components/history/stepText";
+import { historyRowText } from "../src/features/history/stepText";
 import { closeContextMenu, contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
 import { busLetter } from "../src/model/mix";
-import { outputRows, returnRows, sendRows } from "../src/components/mixer/sends";
+import { outputRows, returnRows, sendRows } from "../src/features/mixer/sends";
 import { stripName } from "../src/model/mix";
 import { stepNameText, t } from "../src/text";
 import * as app from "./fake-app.svelte";

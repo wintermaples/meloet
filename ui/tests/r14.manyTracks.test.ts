@@ -4,11 +4,11 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeScene } from "../scenes/fake";
-import Arrange from "../src/components/Arrange.svelte";
+import Arrange from "../src/features/arrange/Arrange.svelte";
 import { rowsMeeting } from "../src/geom/lanes";
 import { byKey, inView, MANY_TRACKS, runsKept, runsNear, spanAt, spansHeight, spansMeeting, type Run } from "../src/model/manyTracks";
 import { metrics } from "../src/state/metrics.svelte";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
 import { take } from "./pianoroll-fixture";

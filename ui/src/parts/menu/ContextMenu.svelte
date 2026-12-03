@@ -7,7 +7,7 @@
   import { menuOpened } from "./openMenu";
   import MenuList from "./MenuList.svelte";
   import { closeContextMenu, contextMenu, listEntries, openContextMenu } from "./contextMenu.svelte";
-  import { keyNames, type ListEntry, type ListRow } from "../../components/menu/menus";
+  import { keyNames, type ListEntry, type ListRow } from "../../shell/menu/menus";
   import { textFieldOf, textFieldRows } from "./textField";
 
   const open = $derived(contextMenu.open);

@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command, LayoutView } from "../src/bridge";
 import { FakeBands } from "../scenes/fake";
-import { dragRows, dragWidth, releaseSizes, resetSizes } from "../src/components/panes.svelte";
+import { dragRows, dragWidth, releaseSizes, resetSizes } from "../src/shell/panes.svelte";
 
 function laid(height: number, bottom: LayoutView["lower"][number]["band"][], width = 1280, side: "shelf" | "params" | null = null): LayoutView {
   const bands = new FakeBands(height, width);
@@ -124,7 +124,7 @@ async function open(scene: string, scale: number, width: number, height: number)
   vi.stubGlobal("innerHeight", height);
   const frame = fakePage();
   const { flushSync, mount, unmount } = await import("svelte");
-  const { default: App } = await import("../src/App.svelte");
+  const { default: App } = await import("../src/shell/App.svelte");
   const { current, send } = await import("../src/state/app.svelte");
   const { contextsMade, resetPool } = await import("../src/gl/pool");
   resetPool();

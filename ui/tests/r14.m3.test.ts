@@ -7,7 +7,7 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { fakeKeyChoices } from "../scenes/fakeP2";
 import { EFFECT_KINDS, EFFECT_PARAMS, FACTORY_PRESETS } from "../src/bridge/types";
 import { valueText } from "../src/model/params";
-import RightRail from "../src/components/RightRail.svelte";
+import RightRail from "../src/shell/RightRail.svelte";
 import { hasText, t, type TextKey } from "../src/text";
 import * as app from "./fake-app.svelte";
 

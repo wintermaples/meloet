@@ -5,7 +5,7 @@
 //! Between two markers the audio is stretched evenly; before the first and after the last
 //! it runs at its own speed. So the frame of the file at a tick of the song is
 //! `srcAt(clipFrameAt(tick))`, and an onset of frame `src` sounds at the tick whose
-//! `clipFrameAt` is `atOf(src)` (`ui/src/components/arrange/warp.ts`, the same arithmetic
+//! `clipFrameAt` is `atOf(src)` (`ui/src/features/arrange/warp.ts`, the same arithmetic
 //! as `meloet_model::WarpMap`).
 //!
 //! The markers are the song's (`AudioClipView::warp`). The onsets are found in the audio

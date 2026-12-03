@@ -7,7 +7,7 @@ import { fakeScene } from "../scenes/fake";
 import { refreshPositions } from "../src/state/autoState.svelte";
 import { faderText } from "../src/model/mix";
 import { fracToDb } from "../src/geom/faderScale";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

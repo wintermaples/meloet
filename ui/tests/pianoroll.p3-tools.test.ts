@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, TakeNotes } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import { readTool, stepTool, toolCommand } from "../src/components/pianoroll/bulkTools";
-import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
-import { inspectorFolds } from "../src/components/pianoroll/band.svelte";
+import { readTool, stepTool, toolCommand } from "../src/features/pianoroll/bulkTools";
+import NoteInspector from "../src/features/pianoroll/NoteInspector.svelte";
+import { inspectorFolds } from "../src/features/pianoroll/band.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 

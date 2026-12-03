@@ -2,10 +2,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Command, IndexRange } from "../src/bridge";
 import { fakeScene, fakeState } from "../scenes/fake";
-import { Auditioner } from "../src/components/pianoroll/audition";
-import { pianoRollCommand } from "../src/components/pianoroll/commands";
-import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
-import * as G from "../src/components/pianoroll/geom";
+import { Auditioner } from "../src/features/pianoroll/audition";
+import { pianoRollCommand } from "../src/features/pianoroll/commands";
+import { RollDrag, type Mods } from "../src/features/pianoroll/drag";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import type { Tool } from "../src/state/view.svelte";
 import { t } from "../src/text";

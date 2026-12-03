@@ -1,8 +1,8 @@
-// The screen's fade shape (src/components/arrange/fade.ts) gives the same answers as the Rust shape (crates/meloet-model/src/audio/fade.rs).
+// The screen's fade shape (src/features/arrange/fade.ts) gives the same answers as the Rust shape (crates/meloet-model/src/audio/fade.rs).
 // The answer table is written by `cargo test -p meloet-model --test fade`.
 import { describe, expect, it } from "vitest";
-import { clipFadeGain, fadeGain } from "../src/components/arrange/fade";
-import table from "../src/components/arrange/fade.table.json";
+import { clipFadeGain, fadeGain } from "../src/features/arrange/fade";
+import table from "../src/features/arrange/fade.table.json";
 
 /** JS Math.sin can differ from Rust in the last digit. */
 const near = (got: number, want: number, what: string) => expect(Math.abs(got - want), `${what}: ${got} / ${want}`).toBeLessThanOrEqual(1e-12);

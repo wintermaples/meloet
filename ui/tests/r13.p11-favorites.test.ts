@@ -8,8 +8,8 @@ import { fakeScene, type FakeState } from "../scenes/fake";
 import { lv2Key } from "../scenes/fakeLibrary";
 import { reduceP11 } from "../scenes/fakeP11";
 import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import { insertMenu } from "../src/components/mixer/insertMenu";
-import FavoriteBox from "../src/components/plugins/FavoriteBox.svelte";
+import { insertMenu } from "../src/features/mixer/insertMenu";
+import FavoriteBox from "../src/features/plugins/FavoriteBox.svelte";
 import {
   categoryHeadingMenu,
   closeFavoriteBox,
@@ -20,10 +20,10 @@ import {
   keepCommand,
   openFavoriteBox,
   renameCategoryCommand,
-} from "../src/components/plugins/favorites.svelte";
-import RightRail from "../src/components/RightRail.svelte";
-import { favoriteCount, shelfModel, type ShelfLook } from "../src/components/shelfList";
-import { pickCommand, pickedRow, shelfFavoriteCommand, shelfSampleCommand, shelfUi } from "../src/components/tracks.svelte";
+} from "../src/features/plugins/favorites.svelte";
+import RightRail from "../src/shell/RightRail.svelte";
+import { favoriteCount, shelfModel, type ShelfLook } from "../src/features/shelf/shelfList";
+import { pickCommand, pickedRow, shelfFavoriteCommand, shelfSampleCommand, shelfUi } from "../src/features/shelf/shelfUi.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
@@ -395,7 +395,7 @@ describe("the fake", () => {
 
 describe("「設定ごとお気に入りに…」 in the arrange (user)", () => {
   it("the track menu and the instrument name's menu have the row for a plugin track only", async () => {
-    const { trackContextMenu, pluginKeepRows } = await import("../src/components/trackMenu");
+    const { trackContextMenu, pluginKeepRows } = await import("../src/features/tracks/trackMenu");
     const s = scene("r13P11");
     const plugin = s.song.tracks.find((tr) => tr.sound.kind === "plugin" && !tr.standIn)!;
     const builtin = s.song.tracks.find((tr) => tr.sound.kind === "builtin")!;

@@ -5,10 +5,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, ClipView, Command, TakeNotes, TrackView } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import { fitQuarterPx } from "../src/components/pianoroll/geom";
-import Roll from "../src/components/pianoroll/Roll.svelte";
+import { fitQuarterPx } from "../src/features/pianoroll/geom";
+import Roll from "../src/features/pianoroll/Roll.svelte";
 import { DEFAULT_ROW_PX, prView, pxPerTick, rowHeight } from "../src/state/view.svelte";
-import { prPanels } from "../src/components/pianoroll/band.svelte";
+import { prPanels } from "../src/features/pianoroll/band.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ProposalPartView, ProposalView, ProposalsView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeProposals, reduceProposals } from "../scenes/fakeR14AI3";
-import { stepNameText } from "../src/components/history/stepText";
-import ProposalBox from "../src/components/proposal/ProposalBox.svelte";
+import { stepNameText } from "../src/features/history/stepText";
+import ProposalBox from "../src/features/ai/ProposalBox.svelte";
 import {
   acceptCommand,
   allParts,
@@ -19,8 +19,8 @@ import {
   proposalLevelLine,
   shownProposal,
   togglePart,
-} from "../src/components/proposal/proposal";
-import { forgetGone, pickedOf, proposalUi, setPicked } from "../src/components/proposal/proposalUi.svelte";
+} from "../src/features/ai/proposal";
+import { forgetGone, pickedOf, proposalUi, setPicked } from "../src/features/ai/proposalUi.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ClipView, TrackView } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import { toolbarParts, toolbarWithGhost } from "../src/parts/fit";
-import * as G from "../src/components/pianoroll/geom";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import {
   GHOST_MAX,
@@ -19,8 +19,8 @@ import {
   shownTrackId,
   toggleGhostTrack,
   type GhostPicture,
-} from "../src/components/pianoroll/ghosts";
-import { paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
+} from "../src/features/pianoroll/ghosts";
+import { paintRoll, type RollPicture } from "../src/features/pianoroll/paint";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

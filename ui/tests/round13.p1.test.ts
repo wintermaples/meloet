@@ -7,14 +7,14 @@ import { createFakeTransport, encodeTelemetry, fakeScene, type FakeState } from 
 import { fakeFolder } from "../scenes/fakeP1";
 import { decodeTelemetry } from "../src/bridge/telemetry";
 import { Levels } from "../src/gl/levels";
-import TrackHeads from "../src/components/TrackHeads.svelte";
+import TrackHeads from "../src/features/tracks/TrackHeads.svelte";
 import { folderClipRects, folderLayout, placeOf, trackDrop, type DropEntry } from "../src/geom/folders";
 import { arrangeRows } from "../src/geom/lanes";
-import { historyRowText } from "../src/components/history/stepText";
+import { historyRowText } from "../src/features/history/stepText";
 import { closeContextMenu, contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
 import { stripName } from "../src/model/mix";
-import { trackContextMenu } from "../src/components/trackMenu";
+import { trackContextMenu } from "../src/features/tracks/trackMenu";
 import { trackEdit } from "../src/state/trackEdit.svelte";
 import * as app from "./fake-app.svelte";
 

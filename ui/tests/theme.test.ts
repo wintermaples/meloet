@@ -6,8 +6,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { AppState, Command } from "../src/bridge";
 import { fakeState } from "../scenes/fake";
 import { readFileSync } from "node:fs";
-import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
-import { cursorCss } from "../src/components/pianoroll/cursor";
+import { topMenus, type ListEntry, type ListRow } from "../src/shell/menu/menus";
+import { cursorCss } from "../src/features/pianoroll/cursor";
 import { DEFAULT_THEME, THEME_IDS, palettes, type Palette, type ThemeId } from "../src/design/themes";
 import { colors, cssVariables, type ColorName } from "../src/design/tokens";
 import type { Batch } from "../src/gl/batch";
@@ -248,7 +248,7 @@ describe("pencil and eraser", () => {
 
 // ---- the whole screen ----
 
-vi.mock("../src/gl/Surface.svelte", () => ({ default: () => {} }));
+vi.mock("../src/shell/Surface.svelte", () => ({ default: () => {} }));
 
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
@@ -298,7 +298,7 @@ describe("the whole screen (?scene=pianoRoll&theme=pinkDark), then 「ライム 
     const here = decodeURIComponent(new URL(import.meta.url).pathname);
     style.textContent = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../src/parts/common.css`));
     history.replaceState(null, "", "/?scene=pianoRoll&scale=100&theme=pinkDark");
-    const App = (await import("../src/App.svelte")).default;
+    const App = (await import("../src/shell/App.svelte")).default;
     app = mount(App, { target: document.body });
     await settle();
   });

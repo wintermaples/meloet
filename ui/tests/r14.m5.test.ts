@@ -8,7 +8,7 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { EQ_SPECTRUM_BANDS } from "../src/bridge/generated/r14m5";
 import { decodeTelemetry } from "../src/bridge/telemetry";
 import { EFFECT_PARAMS } from "../src/bridge/types";
-import { stepNameText } from "../src/components/history/stepText";
+import { stepNameText } from "../src/features/history/stepText";
 import { cancelDrag } from "../src/state/drag.svelte";
 import {
   EQ_BAND_ROWS,
@@ -28,7 +28,7 @@ import {
   yOf,
 } from "../src/model/eq";
 import { allRows } from "../src/model/params";
-import RightRail from "../src/components/RightRail.svelte";
+import RightRail from "../src/shell/RightRail.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { EQ_COLORS, paintEq } from "../src/gl/eqPaint";

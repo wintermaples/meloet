@@ -94,7 +94,7 @@ mod tests {
 
     /// Writes `ui/src/bridge/generated/r14r5.ts`, the numbers of 「大きさをそろえる」, and
     /// `ui/tests/fixtures/level-table.json`: the model's line at many places, for the
-    /// screen's own arithmetic (`ui/src/components/arrange/level.ts`).
+    /// screen's own arithmetic (`ui/src/features/arrange/level.ts`).
     #[test]
     fn export_level_numbers_and_table() {
         use meloet_model::{ClipGain, LevelPoint, level_db_at};

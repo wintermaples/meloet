@@ -3,9 +3,9 @@
 // on meter grounds of their own; lines have color names of their own (line.*). Sakura and lime share everything but the
 // accent, rec and track colors with dark and light (user).
 import { afterEach, describe, expect, it } from "vitest";
-import * as G from "../src/components/pianoroll/geom";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
-import { paintRoll, paintRollKeys, type RollPicture } from "../src/components/pianoroll/paint";
+import { paintRoll, paintRollKeys, type RollPicture } from "../src/features/pianoroll/paint";
 import { THEME_IDS, palettes, type ThemeId } from "../src/design/themes";
 import { colors, type ColorName } from "../src/design/tokens";
 import { Batch } from "../src/gl/batch";

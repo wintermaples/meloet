@@ -13,14 +13,14 @@ import {
   onNudgeKeys,
   ticksToMs,
   type Timer,
-} from "../src/components/pianoroll/audition";
-import { pianoRollCommand } from "../src/components/pianoroll/commands";
-import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
-import * as G from "../src/components/pianoroll/geom";
+} from "../src/features/pianoroll/audition";
+import { pianoRollCommand } from "../src/features/pianoroll/commands";
+import { RollDrag, type Mods } from "../src/features/pianoroll/drag";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import { noteFieldSpec, readField, clampCommand } from "../src/model/noteFields";
-import { noteMarks } from "../src/components/pianoroll/paint";
-import { rollMenu, type RollMenuFacts } from "../src/components/pianoroll/rollMenu";
+import { noteMarks } from "../src/features/pianoroll/paint";
+import { rollMenu, type RollMenuFacts } from "../src/features/pianoroll/rollMenu";
 import { DEFAULT_ROW_PX, prView, ROW_PX_STEPS, rowHeight, zoomRowsBy } from "../src/state/view.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";

@@ -3,14 +3,14 @@
 // It only reads where things are; the input itself goes through the note area's own event handlers.
 
 import { metrics } from "../state/metrics.svelte";
-import * as G from "../components/pianoroll/geom";
+import * as G from "../features/pianoroll/geom";
 import * as Notes from "../model/notes";
 import { shown } from "../state/shown.svelte";
 import { shownFor } from "../model/shownNotes";
 import { dragReading } from "../state/drag.svelte";
-import { ghostView } from "../components/pianoroll/band.svelte";
+import { ghostView } from "../features/pianoroll/band.svelte";
 import { prView, pxPerTick, rowHeight } from "../state/view.svelte";
-import { historyUi } from "../components/history/historyUi.svelte";
+import { historyUi } from "../features/history/historyUi.svelte";
 import { current, send } from "../state/app.svelte";
 import { HistoryScript, type HistoryTarget } from "./historyScript";
 import { browserClock, isHistoryPart, parseUiScript, SCRIPT_REPORT, UiScript, type Grab, type Target } from "./script";

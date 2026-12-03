@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AudioClipView, StretchChange, TrackView } from "../src/bridge";
 import { TUNE_STRENGTH_MAX } from "../src/bridge";
 import { fakeScene, reduceAudio, type FakeState } from "../scenes/fake";
-import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
+import ParamsPanel from "../src/features/params/ParamsPanel.svelte";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { hideTip, TIP_DELAY_MS, tipView } from "../src/parts/tip.svelte";
 import { t } from "../src/text";

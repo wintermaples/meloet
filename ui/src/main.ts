@@ -11,5 +11,5 @@ useLanguage(language);
 document.documentElement.lang = language;
 // The first picture, before the state comes, is also drawn with all the value variables in place.
 writeCssVariables(100);
-const { default: App } = await import("./App.svelte");
+const { default: App } = await import("./shell/App.svelte");
 mount(App, { target: document.getElementById("app")! });

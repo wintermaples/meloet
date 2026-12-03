@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, MaterialView, MaterialsView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeMaterials, reduceMaterials } from "../scenes/fakeR14X3";
-import { setDropArea, setDropResolver } from "../src/components/arrange/fileDrag.svelte";
-import { holdMaterial, materialDrag, materialDropCommand } from "../src/components/materials/materialDrag.svelte";
-import { keyText, materialCounts, materialDetail, materialModel, stepMaterial } from "../src/components/materials/materialList";
+import { setDropArea, setDropResolver } from "../src/features/arrange/fileDrag.svelte";
+import { holdMaterial, materialDrag, materialDropCommand } from "../src/features/shelf/materialDrag.svelte";
+import { keyText, materialCounts, materialDetail, materialModel, stepMaterial } from "../src/features/shelf/materialList";
 import { cancelDrag } from "../src/state/drag.svelte";
-import Shelf from "../src/components/Shelf.svelte";
+import Shelf from "../src/features/shelf/Shelf.svelte";
 import {
   materialPlayCommand,
   shelfConfirmCommand,
@@ -19,7 +19,7 @@ import {
   shelfStatus,
   shelfStepCommand,
   shelfUi,
-} from "../src/components/tracks.svelte";
+} from "../src/features/shelf/shelfUi.svelte";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

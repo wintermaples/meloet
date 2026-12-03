@@ -4,11 +4,11 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
-import { allParts, partGroups, type LicenseList } from "../src/components/about/licenses";
+import { allParts, partGroups, type LicenseList } from "../src/features/help/licenses";
 import { centsText, clipMarks, dragSteps, NO_MARKS, parseSourceBpm, parseWhole, ratioMarkValue } from "../src/model/clipFields";
-import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
+import ParamsPanel from "../src/features/params/ParamsPanel.svelte";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
@@ -216,7 +216,7 @@ describe("「meloet について」: copied sources (Signalsmith Stretch, Linear
     expect(partGroups(parts, "signalsmith").map((g) => [g.group, g.parts.map((p) => p.name)])).toEqual([["MIT", ["Signalsmith Stretch"]]]);
   });
   it("both are in the generated list (generated/licenses.json)", async () => {
-    const { licenseList } = await import("../src/components/about/licenses");
+    const { licenseList } = await import("../src/features/help/licenses");
     const names = allParts(licenseList)
       .filter((p) => p.kind === "vendored")
       .map((p) => `${p.name} ${p.version} ${p.license}`);

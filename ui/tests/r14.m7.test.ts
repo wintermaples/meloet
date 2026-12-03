@@ -4,8 +4,8 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, FreezeView, TrackView } from "../src/bridge";
 import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
-import { freezeButton } from "../src/components/freeze";
-import TrackHeads from "../src/components/TrackHeads.svelte";
+import { freezeButton } from "../src/features/tracks/freeze";
+import TrackHeads from "../src/features/tracks/TrackHeads.svelte";
 import { stepNameText, t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

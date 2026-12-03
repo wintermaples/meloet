@@ -1,7 +1,7 @@
 // One surface per section (glRegion box). Contexts are reused and their number stays in budget. Without WebGL2 (jsdom) the screen does not break.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import Surface from "../src/gl/Surface.svelte";
+import Surface from "../src/shell/Surface.svelte";
 import { decodeTelemetry } from "../src/bridge/telemetry";
 import { encodeTelemetry } from "../scenes/fake";
 import { CONTEXT_BUDGET, REGIONS } from "../src/gl/budget";

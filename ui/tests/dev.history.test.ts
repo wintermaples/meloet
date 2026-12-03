@@ -1,7 +1,7 @@
 // The script that drives the undo history band, only when measuring (ui/src/dev/historyScript.ts), and reading keys.
 import { describe, expect, it } from "vitest";
 import type { AppState, HistoryView } from "../src/bridge";
-import { historyStep, historyUi } from "../src/components/history/historyUi.svelte";
+import { historyStep, historyUi } from "../src/features/history/historyUi.svelte";
 import { HistoryScript, type HistoryTarget } from "../src/dev/historyScript";
 import { isHistoryPart, parseUiScript, type Clock, type ScriptRecord } from "../src/dev/script";
 import { keyAction } from "../src/commands/chords";

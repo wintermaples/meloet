@@ -4,9 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene, reduceMixer } from "../scenes/fake";
 import { builtinOf } from "../src/model/params";
-import RightRail from "../src/components/RightRail.svelte";
-import { shelfModel } from "../src/components/shelfList";
-import { shelfStepCommand, shelfUi } from "../src/components/tracks.svelte";
+import RightRail from "../src/shell/RightRail.svelte";
+import { shelfModel } from "../src/features/shelf/shelfList";
+import { shelfStepCommand, shelfUi } from "../src/features/shelf/shelfUi.svelte";
 import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import * as app from "./fake-app.svelte";
 

@@ -2,9 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import * as G from "../src/components/arrangeGeom";
+import * as G from "../src/features/arrange/arrangeGeom";
 import { gridText, noteLengthText, notePositionText, pitchClassName, scaleName } from "../src/model/format";
-import { clipNoteIndexes, inRanges, selectedSummary } from "../src/components/pianoroll/notes";
+import { clipNoteIndexes, inRanges, selectedSummary } from "../src/features/pianoroll/notes";
 import { sameKeys, soundingKeys } from "../src/model/sounding";
 import { ARRANGE_BAR_STEPS, arrangeView, DEFAULT_ARRANGE_BAR, stepFrom, zoomArrangeBy } from "../src/state/view.svelte";
 import { noteName } from "../src/model/meterFormat";

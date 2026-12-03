@@ -7,12 +7,12 @@ import { MADE_AI, MADE_AI_EDITED, MADE_PERSON, MADE_PERSON_AI_EDITED } from "../
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeAiRecord, reduceAiHelp } from "../scenes/fakeR14N7";
 import { TAKE_HEADER_LEN, TAKE_NOTE_LEN, decodeTake } from "../src/bridge/take";
-import AiRecordBox from "../src/components/airecord/AiRecordBox.svelte";
-import { aiMarks } from "../src/components/airecord/aiMarks.svelte";
-import { aiRecordBack, countsLine, ownPercent, settingsLines, valuesLine } from "../src/components/airecord/aiRecord";
-import ExportDialog from "../src/components/export/ExportDialog.svelte";
-import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
-import { paintMadeMark } from "../src/components/pianoroll/paint";
+import AiRecordBox from "../src/features/ai/AiRecordBox.svelte";
+import { aiMarks } from "../src/state/aiMarks.svelte";
+import { aiRecordBack, countsLine, ownPercent, settingsLines, valuesLine } from "../src/features/ai/aiRecord";
+import ExportDialog from "../src/features/export/ExportDialog.svelte";
+import { topMenus, type ListEntry, type ListRow } from "../src/shell/menu/menus";
+import { paintMadeMark } from "../src/features/pianoroll/paint";
 import type { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import type { KeyDeps } from "../src/commands/keydown";

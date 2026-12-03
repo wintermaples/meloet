@@ -1,11 +1,11 @@
 // Builds the whole screen from a fake scene, and checks the frame's text and the commands sent on a press.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import App from "../src/App.svelte";
+import App from "../src/shell/App.svelte";
 import { current } from "../src/state/app.svelte";
 
 // jsdom has no WebGL2. The surfaces are checked in the WebGL tests.
-vi.mock("../src/gl/Surface.svelte", () => ({ default: () => {} }));
+vi.mock("../src/shell/Surface.svelte", () => ({ default: () => {} }));
 
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));

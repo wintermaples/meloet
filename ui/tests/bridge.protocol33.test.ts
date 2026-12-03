@@ -19,7 +19,7 @@ import {
   TUNE_STRENGTH_MAX,
 } from "../src/bridge";
 import { createFakeTransport, fakeState } from "../scenes/fake";
-import { laneNameText, stepPlaceText } from "../src/components/history/stepText";
+import { laneNameText, stepPlaceText } from "../src/features/history/stepText";
 import { stepNames } from "../src/text/ja";
 
 async function opened() {

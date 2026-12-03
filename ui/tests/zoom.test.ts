@@ -2,9 +2,9 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage } from "../src/bridge";
-import StatusLine from "../src/components/StatusLine.svelte";
-import { statusFit } from "../src/components/statusFit";
-import ZoomMenu from "../src/components/ZoomMenu.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import { statusFit } from "../src/features/status/statusFit";
+import ZoomMenu from "../src/features/status/ZoomMenu.svelte";
 import { handleKeydown } from "../src/commands/keydown";
 import { menuVisible } from "../src/parts/menu/openMenu";
 import * as app from "./fake-app.svelte";

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The parts meloet ships, their licenses, and the texts that came with them.
 //
-//   node tools/licenses/inventory.mjs write        NOTICE and ui/src/components/about/generated/licenses.json
+//   node tools/licenses/inventory.mjs write        NOTICE and ui/src/features/help/generated/licenses.json
 //   node tools/licenses/inventory.mjs texts DIR    DIR/texts.json: every license text, for the about dialog (npm run build)
 //   node tools/licenses/inventory.mjs check        exit 1 when NOTICE or licenses.json no longer match the parts
 //
@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(here, "..", "..");
-export const LIST_PATH = join("ui", "src", "components", "about", "generated", "licenses.json");
+export const LIST_PATH = join("ui", "src", "features", "help", "generated", "licenses.json");
 export const NOTICE_PATH = "NOTICE";
 
 /** The workspace crates that are shipped as programs. */

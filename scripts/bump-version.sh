@@ -39,7 +39,7 @@ done
 # 2. Cargo.lock: only the workspace members change.
 cargo update --workspace --offline
 
-# 3. NOTICE and ui/src/components/about/generated/licenses.json carry the app version.
+# 3. NOTICE and ui/src/features/help/generated/licenses.json carry the app version.
 node tools/licenses/inventory.mjs write
 
 # 4. The docs that name the deb or the current version.
@@ -59,7 +59,7 @@ check() {
 }
 for toml in crates/*/Cargo.toml; do check "$toml" "^version = \"$old\"$"; done
 check NOTICE "^Version $old\."
-check ui/src/components/about/generated/licenses.json "\"meloet\": {\"version\":\"$old\""
+check ui/src/features/help/generated/licenses.json "\"meloet\": {\"version\":\"$old\""
 for doc in README.md README.ja.md docs/development/ubuntu.md docs/development/install-check.md docs/user/README.ja.md docs/user/README.en.md; do
   check "$doc" "meloet_${old}_amd64"
 done

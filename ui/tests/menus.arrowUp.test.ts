@@ -3,8 +3,8 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeScene } from "../scenes/fake";
 import ChoiceMenu from "../src/parts/ChoiceMenu.svelte";
-import WindowsMenu from "../src/components/WindowsMenu.svelte";
-import ZoomMenu from "../src/components/ZoomMenu.svelte";
+import WindowsMenu from "../src/features/plugins/WindowsMenu.svelte";
+import ZoomMenu from "../src/features/status/ZoomMenu.svelte";
 
 let mounted: Record<string, unknown> | null = null;
 let target: HTMLElement | null = null;

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command, HistoryRow, MuteSetView } from "../src/bridge";
 import { MUTE_SET_NAME_MAX, MUTE_SETS_MAX, PROTOCOL_VERSION, STEP_NAME_KINDS } from "../src/bridge";
 import { createFakeTransport, fakeHistoryRows, fakeScene, fakeState, type FakeState } from "../scenes/fake";
-import { historyRowText, stepNameText, stepPlaceText } from "../src/components/history/stepText";
+import { historyRowText, stepNameText, stepPlaceText } from "../src/features/history/stepText";
 import { useLanguage } from "../src/text";
 import { stepNames } from "../src/text/ja";
 

@@ -15,10 +15,10 @@ import {
   earTop,
   earWriteCommand,
   sameSource,
-} from "../src/components/pianoroll/ear";
-import EarRow from "../src/components/pianoroll/EarRow.svelte";
+} from "../src/features/pianoroll/ear";
+import EarRow from "../src/features/pianoroll/EarRow.svelte";
 import * as G from "../src/model/notes";
-import { paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
+import { paintRoll, type RollPicture } from "../src/features/pianoroll/paint";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { enTexts } from "../src/text/en";

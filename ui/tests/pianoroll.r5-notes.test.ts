@@ -5,12 +5,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, TakeNotes } from "../src/bridge";
 import { CONTROL_CC, CONTROL_PITCH_BEND, decodeTake } from "../src/bridge/take";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
-import CcListPanel from "../src/components/pianoroll/CcListPanel.svelte";
-import { ccGroups, ccLines, ccRow, commitControl, controlFieldSpec, controlName, controlOf, neighborPoint } from "../src/components/pianoroll/ccFields";
-import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
+import CcListPanel from "../src/features/pianoroll/CcListPanel.svelte";
+import { ccGroups, ccLines, ccRow, commitControl, controlFieldSpec, controlName, controlOf, neighborPoint } from "../src/features/pianoroll/ccFields";
+import NoteInspector from "../src/features/pianoroll/NoteInspector.svelte";
 import { noteFieldSpec, readField, stepField } from "../src/model/noteFields";
-import { ccList, inspectorFolds } from "../src/components/pianoroll/band.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
+import { ccList, inspectorFolds } from "../src/features/pianoroll/band.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

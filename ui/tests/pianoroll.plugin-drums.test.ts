@@ -6,15 +6,15 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, TrackView } from "../src/bridge";
 import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
-import NoteListPanel from "../src/components/pianoroll/NoteListPanel.svelte";
-import Roll from "../src/components/pianoroll/Roll.svelte";
-import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
+import NoteInspector from "../src/features/pianoroll/NoteInspector.svelte";
+import NoteListPanel from "../src/features/pianoroll/NoteListPanel.svelte";
+import Roll from "../src/features/pianoroll/Roll.svelte";
+import Toolbar from "../src/features/pianoroll/Toolbar.svelte";
 import { drumKeyOf, drumKeysOf, drumName, isPluginKit, keyLabel, keysDrums, keysLabel, pianoRollDrums, rollShowsDrums, trackDrums } from "../src/model/drums";
-import { ghostCandidates } from "../src/components/pianoroll/ghosts";
+import { ghostCandidates } from "../src/features/pianoroll/ghosts";
 import { drumView, prView } from "../src/state/view.svelte";
-import { prPanels } from "../src/components/pianoroll/band.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
+import { prPanels } from "../src/features/pianoroll/band.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 

@@ -6,16 +6,16 @@ import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../sc
 import { FAKE_TABLES, FakeParamTables, fakeParamTable } from "../scenes/fakeParams";
 import { ParamTableBook } from "../src/bridge/paramTable";
 import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import { stepDb } from "../src/components/mixer/control.svelte";
+import { stepDb } from "../src/features/mixer/control.svelte";
 import { KEY_COMMIT_MS, KeySteps } from "../src/parts/mixDrag";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
 import { parseDb, parsePan } from "../src/model/mix";
 import { paramUi } from "../src/state/paramUi.svelte";
-import { FOLD_OVER, foldedAtFirst, matchCount, pluginEntries, pluginValueText, sameGroups, stepLabels } from "../src/components/params/pluginRows";
+import { FOLD_OVER, foldedAtFirst, matchCount, pluginEntries, pluginValueText, sameGroups, stepLabels } from "../src/features/params/pluginRows";
 import { cancelDrag } from "../src/state/drag.svelte";
-import RightRail from "../src/components/RightRail.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
-import TrackHeads from "../src/components/TrackHeads.svelte";
+import RightRail from "../src/shell/RightRail.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import TrackHeads from "../src/features/tracks/TrackHeads.svelte";
 import { regionHz } from "../src/gl/budget";
 import { handleKeydown } from "../src/commands/keydown";
 import { keyAction } from "../src/commands/chords";
@@ -782,7 +782,7 @@ describe("mixer meters are always 30 Hz, whatever the number of tracks (user)", 
 
 describe("replace shelf (ShelfMode::ReplaceEffect, mock R9-Inserts)", () => {
   it("heading, the current effect, and after choosing, the replace text and 「入れかえる Enter」「やめる Esc」", async () => {
-    const { default: Shelf } = await import("../src/components/Shelf.svelte");
+    const { default: Shelf } = await import("../src/features/shelf/Shelf.svelte");
     const s = scene("insertReplace");
     show(s, Shelf);
     expect(text(q(".mode, [data-test=shelf-title]")) ?? text(q("[data-test=shelf]"))).toContain("2 ベース のインサート 1 を入れかえる");

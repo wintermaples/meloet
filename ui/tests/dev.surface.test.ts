@@ -12,7 +12,7 @@ const dev = vi.hoisted(() => ({ startUiScript: vi.fn(() => () => {}) }));
 vi.mock("../src/bridge", async (original) => ({ ...(await original<typeof import("../src/bridge")>()), ...bridge }));
 vi.mock("../src/dev/start", () => dev);
 
-const Surface = (await import("../src/gl/Surface.svelte")).default;
+const Surface = (await import("../src/shell/Surface.svelte")).default;
 
 async function mounted(): Promise<() => void> {
   const surface = mount(Surface, { target: document.body });

@@ -107,12 +107,13 @@ ui/
   src/state/       the state two groups or more share: the app state (app.svelte.ts), the range in view (view.svelte.ts), the drag in progress and its cancel (drag.svelte.ts), the take shown (shown.svelte.ts) …
   src/parts/       parts two features or more use that know no feature: buttons, fields, scroll bars, term tips (tip.svelte.ts), menu lists and context menus (menu/: contextMenu.svelte.ts), where a floating box opens (place.ts), the mixer's drag intents (mixDrag.ts), hiding parts by width (fit.ts) …
   src/commands/    keys and operations: the default keys (chords.ts), the key handler and the Esc order (keydown.ts), the dialog that has the keys (back.ts), the keys the person sets (shortcuts.ts), the key list (keyList.ts), the command palette's table (palette.ts)
-  src/components/pianoroll/  the piano roll band (what is open in it band.svelte.ts, drag drag.ts, CC lanes cc.ts)
-  src/components/mixer/      the mixer band (strips, faders, pan, sends, inserts)
-  src/components/params/     the params panel on the right (built-in effects BuiltinList, plugins PluginList. The table is bridge/paramTable.ts)
-  src/components/menu/       the menu bar (menus.ts)
-  src/components/comp/       the comping band (「いいとこ取り」)
-  src/components/keylist/    the key list dialog (the table is src/commands/keyList.ts)
+  src/features/    one folder per feature (arrange, tracks, pianoroll, mixer, params, shelf, timeline, automation, history, transport, input, status, settings, export, song, plugins, ai, takes, pack, help, palette); its face index.ts re-exports what the shell and other features import from it
+  src/features/pianoroll/  the piano roll band (what is open in it band.svelte.ts, drag drag.ts, CC lanes cc.ts)
+  src/features/mixer/      the mixer band (strips, faders, pan, sends, inserts)
+  src/features/params/     the params panel on the right (built-in effects BuiltinList, plugins PluginList. The table is bridge/paramTable.ts)
+  src/features/takes/      the comping band (「いいとこ取り」)
+  src/features/help/       the about dialog and the key list dialog (the table is src/commands/keyList.ts)
+  src/shell/       App.svelte and what only it places: the band frames, the borders a person drags (panes.svelte.ts), the WebGL engine's start (Surface.svelte), the menu bar (menu/: menus.ts)
   src/dev/         an automatic helper inside the page that runs only when measuring (MELOET_UI_SCRIPT)
 docs/
   spec/            the design spec, the source of truth (README.md, chapters 1-6, 7-readings.md, glossary.md; checked by tools/design/spec_check.py)

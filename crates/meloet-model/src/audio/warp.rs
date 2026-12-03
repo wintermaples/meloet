@@ -163,7 +163,7 @@ pub(super) fn pinned(markers: &mut Vec<WarpMarker>, src: u64) {
 /// stretched to no more than [`WARP_SPEED_MOST`] or its inverse. `None` where the move
 /// cannot be (the three frames out of order, markers too near each other to tell apart).
 /// The screen draws a drag with the same arithmetic
-/// (`ui/src/components/arrange/warp.ts`).
+/// (`ui/src/features/arrange/warp.ts`).
 pub fn warp_moved(markers: &[WarpMarker], mv: WarpMove) -> Option<Vec<WarpMarker>> {
     if !(mv.before < mv.src && mv.src < mv.after) {
         return None;

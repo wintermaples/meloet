@@ -10,7 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../src/components/menu/menus";
+import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../src/shell/menu/menus";
 import { paletteOperations, type Operation } from "../src/commands/palette";
 import { shownOf } from "../src/model/notes";
 import { prView } from "../src/state/view.svelte";

@@ -12,14 +12,14 @@ import { ACTION_ROWS, labelOf } from "./keyList";
 import { shortcutMap, shownKey } from "./shortcuts";
 import type { KeyAction, Platform } from "./chords";
 import { t, textIn, type TextKey } from "../text";
-import { bounceable } from "../components/arrange/bounce";
-import { revealTrack } from "../components/arrange/reveal.svelte";
+import { bounceable } from "../features/arrange/bounce";
+import { revealTrack } from "../state/reveal.svelte";
 import { startClipRename } from "../state/clipName.svelte";
-import { macroOperations } from "../components/history/macros";
+import { macroOperations } from "../features/history/macros";
 import { listEntries } from "../parts/menu/contextMenu.svelte";
-import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../components/menu/menus";
+import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../shell/menu/menus";
 import { pickTimeline } from "../state/pick";
-import { trackContextMenu } from "../components/trackMenu";
+import { trackContextMenu } from "../features/tracks/trackMenu";
 
 export interface Operation {
   id: string;

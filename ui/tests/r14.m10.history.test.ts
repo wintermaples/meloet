@@ -2,11 +2,11 @@
 // and the box that opens and closes with it.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import App from "../src/App.svelte";
-import { historyUi } from "../src/components/history/historyUi.svelte";
+import App from "../src/shell/App.svelte";
+import { historyUi } from "../src/features/history/historyUi.svelte";
 import { current } from "../src/state/app.svelte";
 
-vi.mock("../src/gl/Surface.svelte", () => ({ default: () => {} }));
+vi.mock("../src/shell/Surface.svelte", () => ({ default: () => {} }));
 
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));

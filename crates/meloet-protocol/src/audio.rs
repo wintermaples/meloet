@@ -67,7 +67,7 @@ pub struct AudioClipView {
     /// How many frames the take has from there.
     pub frames: u64,
     /// The fades, in ticks from the clip's start and before its end. Together never longer
-    /// than the clip. The shape is the one of `ui/src/components/arrange/fade.ts`.
+    /// than the clip. The shape is the one of `ui/src/features/arrange/fade.ts`.
     pub fade_in: u64,
     pub fade_out: u64,
     /// `CLIP_GAIN_MIN_DB..=CLIP_GAIN_MAX_DB`, in steps of 0.01.

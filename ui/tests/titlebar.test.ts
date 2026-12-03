@@ -2,11 +2,11 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { windowFrame } from "../src/bridge";
-import App from "../src/App.svelte";
-import { windowTitle } from "../src/components/menu/windowTitle";
+import App from "../src/shell/App.svelte";
+import { windowTitle } from "../src/shell/menu/windowTitle";
 import { useLanguage } from "../src/text";
 
-vi.mock("../src/gl/Surface.svelte", () => ({ default: () => {} }));
+vi.mock("../src/shell/Surface.svelte", () => ({ default: () => {} }));
 vi.mock("../src/state/app.svelte", async () => {
   const fake = await import("./fake-app.svelte");
   return {

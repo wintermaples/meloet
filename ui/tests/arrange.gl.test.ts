@@ -56,7 +56,7 @@ describe("number of WebGL contexts per scene", () => {
     ["pianoRollRec", ["inputMeter", "masterMeter", "overview", "pianoRoll", "pianoRollKeys", "pianoRollLive"]],
   ])("%s: 区画ごとに 1 枚で、予算をこえない", async (scene, expected) => {
     const { flushSync, mount, unmount } = await import("svelte");
-    const { default: App } = await import("../src/App.svelte");
+    const { default: App } = await import("../src/shell/App.svelte");
     const { CONTEXT_BUDGET } = await import("../src/gl/budget");
     const { contextsMade, resetPool } = await import("../src/gl/pool");
     resetPool();

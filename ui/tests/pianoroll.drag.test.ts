@@ -1,9 +1,9 @@
 // Mouse rules of the piano roll (drag.ts): snapping, Shift, stopping at the range, going back with Esc, sending only one on release, readout text.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Command, IndexRange, MusicalScale } from "../src/bridge";
-import { Auditioner, type Timer } from "../src/components/pianoroll/audition";
-import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
-import * as G from "../src/components/pianoroll/geom";
+import { Auditioner, type Timer } from "../src/features/pianoroll/audition";
+import { RollDrag, type Mods } from "../src/features/pianoroll/drag";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import type { Tool } from "../src/state/view.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

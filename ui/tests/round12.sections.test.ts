@@ -5,12 +5,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, Command, HistoryRow, MarkerView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeSection, reduceSections } from "../scenes/fakeSections";
-import Arrange from "../src/components/Arrange.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
-import { historyRowText } from "../src/components/history/stepText";
+import Arrange from "../src/features/arrange/Arrange.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import { historyRowText } from "../src/features/history/stepText";
 import { contextMenu, listEntries, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { dragReading } from "../src/state/drag.svelte";
-import { closeSpaceBox, spaceBox } from "../src/components/timeline/spaceBox.svelte";
+import { closeSpaceBox, spaceBox } from "../src/features/timeline/spaceBox.svelte";
 import { readBars } from "../src/model/valueClamp";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

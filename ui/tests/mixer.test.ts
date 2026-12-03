@@ -3,13 +3,13 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import LowerBand from "../src/components/LowerBand.svelte";
+import LowerBand from "../src/shell/LowerBand.svelte";
 import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
 import { dbToFrac, fracToDb, SCALE_MARKS } from "../src/geom/faderScale";
 import { panText } from "../src/model/mix";
 import { cancelDrag } from "../src/state/drag.svelte";
-import { trackContextMenu } from "../src/components/trackMenu";
+import { trackContextMenu } from "../src/features/tracks/trackMenu";
 import { regionOf, watchSlots, type GlSlot } from "../src/gl/slot";
 import * as app from "./fake-app.svelte";
 

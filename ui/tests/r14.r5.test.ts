@@ -7,12 +7,12 @@ import { LEVEL_MOST_DB_DEFAULT, LEVEL_STRENGTH_DEFAULT } from "../src/bridge/typ
 import { fakeScene } from "../scenes/fake";
 import { fakeEvenLine, fakeLevelCommand, fakeWords } from "../scenes/fakeLevel";
 import { clipBox, tickToX, type LaneDims, type View } from "../src/geom/lanes";
-import { audioDrag } from "../src/components/arrange/audioDrag.svelte";
-import { gainLineY, waveArea } from "../src/components/arrange/audioClipGeom";
-import { hasLevel, levelDbAt, levelMarks, levelPointAt, levelRects, movedLine, onLevelLine, pointOnLine, shownLevel } from "../src/components/arrange/level";
-import LevelLine from "../src/components/arrange/LevelLine.svelte";
-import { levelAsk, levelUi } from "../src/components/arrange/levelUi.svelte";
-import ClipPanel from "../src/components/params/ClipPanel.svelte";
+import { audioDrag } from "../src/features/arrange/audioDrag.svelte";
+import { gainLineY, waveArea } from "../src/features/arrange/audioClipGeom";
+import { hasLevel, levelDbAt, levelMarks, levelPointAt, levelRects, movedLine, onLevelLine, pointOnLine, shownLevel } from "../src/features/arrange/level";
+import LevelLine from "../src/features/arrange/LevelLine.svelte";
+import { levelAsk, levelUi } from "../src/features/params/levelUi.svelte";
+import ClipPanel from "../src/features/params/ClipPanel.svelte";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import type { GlRect } from "../src/gl/slot";
 import { enStepNames, enTexts } from "../src/text/en";

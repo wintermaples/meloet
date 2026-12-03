@@ -15,10 +15,10 @@ import {
   valueToY,
   yToValue,
   type LaneBox,
-} from "../src/components/pianoroll/cc";
-import * as G from "../src/components/pianoroll/geom";
+} from "../src/features/pianoroll/cc";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
-import { paintLane, type LanePicture } from "../src/components/pianoroll/paint";
+import { paintLane, type LanePicture } from "../src/features/pianoroll/paint";
 import { prView, type Tool } from "../src/state/view.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";

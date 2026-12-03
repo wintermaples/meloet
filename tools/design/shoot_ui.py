@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Shoot the screen (fake scenes) and put each shot next to its mock board in one PNG.
 
-usage: python3 -I tools/design/shoot_ui.py OUT_DIR [--jobs=N] [--theme=ID[,ID...]|all] [--build] [SCENE ...]
+usage: python3 -I tools/design/shoot_ui.py OUT_DIR [--jobs=N] [--theme=ID[,ID...]|all] [--build] [--dom] [SCENE ...]
 
 Runs `npm run build` in ui/ (only when the build inputs changed since the last build of this tool, or
 with --build; the hash of the inputs is kept in ui/dist/.shoot-stamp), serves ui/dist with `vite preview`,
@@ -15,6 +15,8 @@ are printed in the same order as with --jobs=1.
 files of each theme end in -<id>. All themes share one build and one vite preview.
 --lang=en shoots the screen in English (the fake's ?lang=en); the files end in -en and have no mock board
 next to them (the mocks are Japanese).
+--dom also writes the page's DOM of each shot to OUT_DIR/shots/<name>.html, made comparable between builds and runs
+(normalize_dom); tools/design/shots_diff.py compares two such folders.
 """
 import concurrent.futures, hashlib, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.request
 
@@ -22,8 +24,9 @@ from PIL import Image, ImageDraw
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ui = os.path.join(root, "ui")
-args = [a for a in sys.argv[1:] if not a.startswith(("--theme=", "--jobs=", "--lang=")) and a != "--build"]
+args = [a for a in sys.argv[1:] if not a.startswith(("--theme=", "--jobs=", "--lang=")) and a not in ("--build", "--dom")]
 force_build = "--build" in sys.argv[1:]
+dom = "--dom" in sys.argv[1:]
 lang = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--lang=")), "ja")
 if lang not in ("ja", "en"):
     sys.exit(f"--lang= takes ja or en, not {lang}")
@@ -1557,7 +1560,7 @@ scenes = args[1:] or list(BOARDS)
 # Every Chrome here gets --password-store=basic: without it, Chrome waits 11 to 25 s for the desktop keyring
 # (over D-Bus) before its first request.
 CLICK_SHOT = r"""
-const [port, url, selectors, out, w, h, profile] = process.argv.slice(1);
+const [port, url, selectors, out, w, h, profile, domOut] = process.argv.slice(1);
 const { spawn } = await import("node:child_process");
 const { writeFileSync } = await import("node:fs");
 const chrome = spawn("google-chrome", ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--password-store=basic",
@@ -1619,6 +1622,7 @@ try {
   }
   const shot = await call("Page.captureScreenshot", { format: "png" });
   writeFileSync(out, Buffer.from(shot.data, "base64"));
+  if (domOut) writeFileSync(domOut, await evaluate("document.documentElement.outerHTML"));
   ws.close();
 } finally {
   chrome.kill();
@@ -1692,14 +1696,14 @@ def kill_group(p):
             pass
 
 
-def call(cmd, timeout, **kw):
+def call(cmd, timeout, out=False, **kw):
     with running_lock:
         if stopping.is_set():
             raise Stopped()
         p = subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kw)
         running.add(p)
     try:
-        _, err = p.communicate(timeout=timeout)
+        text, err = p.communicate(timeout=timeout)
     except BaseException:
         kill_group(p)
         p.communicate()
@@ -1709,7 +1713,7 @@ def call(cmd, timeout, **kw):
             running.discard(p)
     if stopping.is_set():
         raise Stopped()
-    return p.returncode, err
+    return (p.returncode, err, text) if out else (p.returncode, err)
 
 
 def shoot(port, theme, scene, w, h, scale):
@@ -1745,20 +1749,55 @@ def in_lang(selector):
     return selector
 
 
+# What changes between two runs of the same build, or between builds, without a change to the page:
+# Svelte's class names (a hash of the component's file), its comment anchors (<!---->, <!--[-->, <!--]-->),
+# the port of vite preview in the page's links, the hashes vite puts in the names of the files it writes,
+# and what moves with time in a playing scene: the play position and time as text, the WebGL canvases'
+# place and size (gl/engine.ts fits each to the slots drawn now), `transform: translate…()` (play lines,
+# scroll thumbs) and the class `lit` (what sounds now). The shots' pixels still show those.
+DOM_NOISE = [
+    (re.compile(r"<!--.*?-->", re.S), ""),
+    (re.compile(r"\bsvelte-[a-z0-9]+\b"), "svelte-_"),
+    (re.compile(r"http://127\.0\.0\.1:[0-9]+/"), "/"),
+    (re.compile(r"(/assets/[^\"'\s()]+)-[A-Za-z0-9_-]{8}\.([a-z0-9]+)\b"), r"\1-_.\2"),
+    (re.compile(r">-?[0-9]+\. [0-9]+\. [0-9]{4}<"), ">_<"),
+    (re.compile(r">-?[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}<"), ">_<"),
+    (re.compile(r'<canvas aria-hidden="true"[^>]*>'), '<canvas aria-hidden="true">'),
+    (re.compile(r"transform: translate([XY]?)\([^)]*\)"), r"transform: translate\1(_)"),
+    (re.compile(r'class="([^"]*)"'), lambda m: 'class="' + " ".join(c for c in m.group(1).split() if c != "lit") + '"'),
+]
+
+
+def normalize_dom(html):
+    """The DOM as text that two runs of the same page write the same: one tag per line."""
+    for pattern, to in DOM_NOISE:
+        html = pattern.sub(to, html)
+    return html.replace("><", ">\n<").strip() + "\n"
+
+
+def write_dom(path, html):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(normalize_dom(html))
+
+
 def shoot_one(port, theme, scene, w, h, scale):
     theme_query = (f"&theme={theme}" if theme else "") + (f"&lang={lang}" if lang != "ja" else "")
     stem = f"{scene}-{w}x{h}-{scale}{f'-{theme}' if theme else ''}{f'-{lang}' if lang != 'ja' else ''}"
     shot = os.path.join(shots, stem + ".png")
+    dom_path = os.path.join(shots, stem + ".html") if dom else ""
     profile = tempfile.mkdtemp(prefix="shoot-")
     try:
         if scene in CLICKS:
             base, selector = CLICKS[scene]
             selectors = json.dumps([in_lang(s) for s in ([selector] if isinstance(selector, str) else list(selector))])
             code, err = call(["node", "--input-type=module", "-e", CLICK_SHOT, str(free_port()),
-                              f"http://127.0.0.1:{port}/?scene={base}&scale={scale}{theme_query}", selectors, shot, str(w), str(h), profile],
-                             timeout=180, env=env)
+                              f"http://127.0.0.1:{port}/?scene={base}&scale={scale}{theme_query}", selectors, shot, str(w), str(h), profile,
+                              dom_path], timeout=180, env=env)
             if code != 0:
                 raise RuntimeError(f"{stem}: {err.strip() or code}")
+            if dom:
+                with open(dom_path, encoding="utf-8") as f:
+                    write_dom(dom_path, f.read())
         else:
             code, err = call(["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
                               "--force-device-scale-factor=1", "--virtual-time-budget=3000", "--password-store=basic",
@@ -1767,6 +1806,17 @@ def shoot_one(port, theme, scene, w, h, scale):
                              timeout=60)
             if code != 0:
                 raise RuntimeError(f"{stem}: google-chrome exited with {code}: {err.strip()[-2000:]}")
+            if dom:
+                # A second Chrome with the same flags and virtual time writes the DOM (--dump-dom takes no screenshot).
+                shutil.rmtree(profile, ignore_errors=True)
+                code, err, html = call(["google-chrome", "--headless=new", "--disable-gpu", "--hide-scrollbars",
+                                        "--force-device-scale-factor=1", "--virtual-time-budget=3000", "--password-store=basic",
+                                        f"--window-size={w},{h}", "--dump-dom", f"--user-data-dir={profile}",
+                                        f"http://127.0.0.1:{port}/?scene={scene}&scale={scale}{theme_query}"],
+                                       timeout=60, out=True)
+                if code != 0:
+                    raise RuntimeError(f"{stem}: google-chrome --dump-dom exited with {code}: {err.strip()[-2000:]}")
+                write_dom(dom_path, html)
     finally:
         shutil.rmtree(profile, ignore_errors=True)
     left = Image.open(shot).convert("RGB")

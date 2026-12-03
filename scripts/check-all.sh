@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every check in one command. Stops at the first failure with a non-zero exit code.
-#   scripts/check-all.sh            formatting, the layers of meloet-core, lints, tests, the UI checks, licenses
+#   scripts/check-all.sh            formatting, the layers of meloet-core and of the screen code, lints, tests, the UI checks, licenses
 #   scripts/check-all.sh --devices  also the tests that need real devices (#[ignore])
 #   scripts/check-all.sh --release  also scripts/check-release.sh (two release builds, minutes)
 set -euo pipefail
@@ -41,6 +41,9 @@ testkit_only_in_tests() {
   [ "$(cargo tree -q -e normal -i meloet-testkit | wc -l)" = 1 ]
 }
 step testkit_only_in_tests
+# The layers of the screen code, its runes and vi.mock paths (docs/architecture.md chapter 7, tools/arch/ui_layers.json).
+step node tools/arch/ui_graph.mjs --check
+step node tools/arch/ui_graph.mjs --self-test
 # The tests reach the development hooks (docs/architecture.md 23-11); the second clippy looks at
 # the programs as they are handed out, without them.
 step cargo clippy --all-targets --features dev-hooks -- -D warnings

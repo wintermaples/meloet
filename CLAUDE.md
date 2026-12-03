@@ -116,7 +116,7 @@ docs/
   user/            documents for users (README.ja.md)
 tools/sounds/      makes the sound packs (URLs and sha256 in sources.json, build.py, the SF2 reader sf2.py, split.py that splits by sound, the built-in catalog catalog.json)
 tools/patterns/    the drum patterns of the shelf (drums.json, built in)
-tools/arch/        the module graph of meloet-core and the check of its layers (core_graph.py, core_layers.toml)
+tools/arch/        the module graph of meloet-core and the check of its layers (core_graph.py, core_layers.toml); the import graph of the screen code and the check of its layers, runes and vi.mock paths (ui_graph.mjs, ui_layers.json; --self-test checks the tool)
 packaging/         the container that builds the deb we ship (Dockerfile. Used by scripts/build-deb.sh)
 licenses/          the license watcher (check.mjs) and copies of the material licenses
 vendor/livi/       livi 0.9.0 with one function added (instantiate_with_features, for the LV2 midnam update feature); raise it by hand
@@ -136,6 +136,9 @@ MELOET_APT_KEY_ID=<key id> scripts/make-apt-repo.sh <deb> <output dir>  # make o
 scripts/bump-version.sh X.Y.Z    # raise the app version everywhere and check nothing still says the old one (the skill .claude/skills/bump-version has the whole release steps)
 python3 -I tools/design/render_mocks.py target/mock-png   # mocks to PNG
 python3 -I tools/design/shoot_ui.py <output> [--jobs=N] [--theme=a,b|all] [--build] <scene>  # fake scenes side by side with mocks (N at a time, default 8; builds ui/ only when it changed)
+python3 -I tools/design/shoot_ui.py <output> --dom [<scene> ...]  # also write each shot's DOM (normalized) next to it, for moves that must not change the page
+python3 -I tools/design/shots_diff.py <before> <after> [--png]    # the shots whose DOM (and pixels) differ between two --dom outputs
+node tools/arch/ui_graph.mjs [--check | edges A B | users A | allowed]  # the layers of the screen code (ui_layers.json)
 python3 -I tools/design/shoot_app.py <state>                # take pictures of the real app (target/shots/app/)
 tools/measure/latency.sh --state stopped|playing|recording  # key → screen, key → sound
 tools/measure/latency.sh --pattern mixed --piano-roll      # chords and fast keys, with the piano roll open

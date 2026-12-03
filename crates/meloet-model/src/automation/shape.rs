@@ -2,8 +2,8 @@
 //! 27-4).
 
 use super::{
-    AutoPoint, Curve, CurveKind, LaneId, clamp_value, cut_line, find, lane_at, picked_places,
-    with_points, write_pass,
+    AutoPoint, Curve, CurveKind, LaneId, clamp_value, cut_line, find, fit, lane_at, picked_places,
+    step_count, with_points, write_pass,
 };
 use crate::edit::{Edit, EditError, MAX_TICK};
 use crate::history::StepKind;
@@ -126,9 +126,13 @@ pub fn insert_shape(
         // Not looked at: the line has a value everywhere.
         None => 0.0,
     };
+    let steps = step_count(doc, home, l);
     let mut points = l.points.to_vec();
-    let pass = shape_points(shape, (start, last), rate, values, l.step);
-    write_pass(&mut points, &pass, l.step, flat);
+    let mut pass = shape_points(shape, (start, last), rate, values, l.step);
+    for p in &mut pass {
+        p.value = fit(steps, p.value);
+    }
+    write_pass(&mut points, &pass, l.step, fit(steps, flat));
     let head = points.partition_point(|p| p.tick < start);
     let places = (head..head + pass.len()).collect();
     let target = l.target;
@@ -168,9 +172,10 @@ pub fn scale_points(
     let most = (picked.iter().map(|&i| room(l.points[i].value))).fold(f32::INFINITY, f32::min);
     let factor = factor.max(0.0).min(most);
     let mut points = l.points.to_vec();
+    let steps = step_count(doc, home, l);
     for &i in &picked {
         let value = pivot + (points[i].value - pivot) * factor;
-        points[i].value = value.clamp(0.0, 1.0);
+        points[i].value = fit(steps, value.clamp(0.0, 1.0));
     }
     let (target, count) = (l.target, picked.len());
     let (new, id) = with_points(doc, home, li, points)?;

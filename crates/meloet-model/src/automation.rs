@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use crate::chunked::ChunkedVec;
 use crate::edit::{Edit, EditError, Ids, MAX_TICK, track_index};
+use crate::effects::ParamShape;
 use crate::history::StepKind;
 use crate::mixer::{Bus, Gain, InsertId};
 use crate::song::{Doc, Track};
@@ -329,6 +330,79 @@ pub(super) fn clamp_value(value: f32) -> Option<f32> {
     (!value.is_nan()).then(|| value.clamp(0.0, 1.0))
 }
 
+/// How many values the points of `lane` take, as far as the song knows: the mute and a
+/// switch of meloet's own effects 2, a stepped parameter of them its steps. `None` for a
+/// lane that takes any value, and for a parameter of a plugin, whose steps only the caller
+/// may know ([`put_on_steps`]).
+pub fn step_count(doc: &Doc, home: LaneHome, lane: &Lane) -> Option<u32> {
+    if !lane.step {
+        return None;
+    }
+    match lane.target {
+        AutoTarget::Mute => Some(2),
+        AutoTarget::Insert { insert, param } => {
+            let t = doc.track(home.track()?)?;
+            let held = t
+                .channel
+                .inserts
+                .iter()
+                .flatten()
+                .find(|i| i.id == insert)?;
+            match held.kind()?.param(param)?.shape {
+                ParamShape::Continuous => None,
+                ParamShape::Steps(names) => u32::try_from(names.len()).ok(),
+                ParamShape::Switch => Some(2),
+            }
+        }
+        _ => None,
+    }
+}
+
+/// The nearest of `steps` values spread evenly over 0..=1: step n is n / (steps − 1), the
+/// later one from the middle between two (docs/architecture.md 21-5). With fewer than two
+/// steps, and for what is not a number, the value as it is.
+pub fn on_step(value: f32, steps: u32) -> f32 {
+    if steps < 2 || value.is_nan() {
+        return value;
+    }
+    let last = f64::from(steps - 1);
+    ((f64::from(value).clamp(0.0, 1.0) * last).round() / last) as f32
+}
+
+/// A value a point is given, on a step where the lane has `steps` of them.
+pub(super) fn fit(steps: Option<u32>, value: f32) -> f32 {
+    steps.map_or(value, |n| on_step(value, n))
+}
+
+/// `edit` with the points at `places` of its lane `lane` on the nearest of `steps` values:
+/// for a parameter of a plugin, whose steps the song does not know. `before`: the song the
+/// edit was made from; `Unchanged` when its lane had these points already. Returns the id
+/// the lane has now.
+pub fn put_on_steps(
+    before: &Doc,
+    edit: Edit,
+    lane: LaneId,
+    places: &[usize],
+    steps: u32,
+) -> Result<(Edit, LaneId), EditError> {
+    let (home, li) = find(&edit.doc, lane)?;
+    let l = lane_at(&edit.doc, home, li);
+    let mut points = l.points.to_vec();
+    for &i in places {
+        if let Some(p) = points.get_mut(i) {
+            p.value = on_step(p.value, steps);
+        }
+    }
+    if (before.lane_of(home, l.target)).is_some_and(|was| was.points == points) {
+        return Err(EditError::Unchanged);
+    }
+    match with_points(&edit.doc, home, li, points) {
+        Ok((doc, id)) => Ok((Edit { doc, ..edit }, id)),
+        Err(EditError::Unchanged) => Ok((edit, lane)),
+        Err(e) => Err(e),
+    }
+}
+
 /// The lanes of `home` in a copy of `doc`, ready to change. `home` is there.
 fn lanes_mut(doc: &mut Doc, home: LaneHome) -> &mut Vec<Arc<Lane>> {
     match home {
@@ -455,6 +529,7 @@ pub fn add_point(
         .or_else(|| l.value_at(tick))
         .or_else(|| clamp_value(flat))
         .ok_or(EditError::Unchanged)?;
+    let value = fit(step_count(doc, home, l), value);
     let mut points = l.points.to_vec();
     let at = match points.is_empty() {
         true => {
@@ -521,10 +596,11 @@ pub fn move_points(
     if d_tick == 0 && d_value == 0.0 {
         return Err(EditError::Unchanged);
     }
+    let steps = step_count(doc, home, l);
     let shifted: Vec<AutoPoint> = moved()
         .map(|p| AutoPoint {
             tick: p.tick.saturating_add_signed(d_tick),
-            value: (p.value + d_value).clamp(0.0, 1.0),
+            value: fit(steps, (p.value + d_value).clamp(0.0, 1.0)),
             curve: p.curve,
         })
         .collect();
@@ -691,10 +767,13 @@ pub(super) fn write_pass(points: &mut Vec<AutoPoint>, pass: &[AutoPoint], step: 
 }
 
 /// The points of one pass as written: in the order of tick, each tick once (the later value
-/// wins), inside the song and 0..=1, thinned.
-fn written(pass: &[AutoPoint], step: bool) -> Vec<AutoPoint> {
+/// wins), inside the song and 0..=1, on a step where the lane has `steps` of them, thinned.
+fn written(pass: &[AutoPoint], step: bool, steps: Option<u32>) -> Vec<AutoPoint> {
     let mut sorted: Vec<AutoPoint> = (pass.iter())
-        .filter_map(|p| Some(AutoPoint::new(p.tick.min(MAX_TICK), clamp_value(p.value)?)))
+        .filter_map(|p| {
+            let value = fit(steps, clamp_value(p.value)?);
+            Some(AutoPoint::new(p.tick.min(MAX_TICK), value))
+        })
         .collect();
     sorted.sort_by_key(|p| p.tick);
     let mut once: Vec<AutoPoint> = Vec::with_capacity(sorted.len());
@@ -728,9 +807,11 @@ pub fn write(
         // Not looked at: the line has a value everywhere.
         None => 0.0,
     };
+    let steps = step_count(doc, home, l);
+    let flat = fit(steps, flat);
     let mut points = l.points.to_vec();
     for pass in passes {
-        write_pass(&mut points, &written(pass, l.step), l.step, flat);
+        write_pass(&mut points, &written(pass, l.step, steps), l.step, flat);
     }
     let (new, id) = with_points(doc, home, li, points)?;
     Ok((
@@ -754,10 +835,8 @@ pub fn write_press(
     let home = home.into();
     let li = find_target(doc, home, target)?;
     let l = lane_at(doc, home, li);
-    let point = AutoPoint::new(
-        tick.min(MAX_TICK),
-        clamp_value(value).ok_or(EditError::Unchanged)?,
-    );
+    let value = clamp_value(value).ok_or(EditError::Unchanged)?;
+    let point = AutoPoint::new(tick.min(MAX_TICK), fit(step_count(doc, home, l), value));
     let mut points = l.points.to_vec();
     match points.binary_search_by_key(&point.tick, |p| p.tick) {
         Ok(at) => points[at].value = point.value,
@@ -786,6 +865,7 @@ pub fn put_points(
     let home = home.into();
     let li = find_target(doc, home, target)?;
     let l = lane_at(doc, home, li);
+    let steps = step_count(doc, home, l);
     let mut points = l.points.to_vec();
     for p in put {
         if l.step && !p.curve.is_line() {
@@ -793,7 +873,7 @@ pub fn put_points(
         }
         let point = AutoPoint {
             tick: p.tick.min(MAX_TICK),
-            value: clamp_value(p.value).ok_or(EditError::Unchanged)?,
+            value: fit(steps, clamp_value(p.value).ok_or(EditError::Unchanged)?),
             curve: p.curve,
         };
         match points.binary_search_by_key(&point.tick, |p| p.tick) {
@@ -1009,7 +1089,7 @@ pub fn even_volume(
         .map(|&t| AutoPoint::new(t, Gain::lowered_place(base(t), -change_at(t))))
         .collect();
     let mut points: Vec<AutoPoint> = old.map_or_else(Vec::new, |l| l.points.to_vec());
-    write_pass(&mut points, &written(&pass, false), false, fader);
+    write_pass(&mut points, &written(&pass, false, None), false, fader);
     let mut new = match old {
         None => add_lane(doc, home, TARGET, false)?.0.doc,
         Some(_) => doc.clone(),

@@ -1311,3 +1311,195 @@ fn lowering_all_tracks_leaves_the_masters_lane() {
     assert!(Arc::ptr_eq(&lowered.master_lanes[0], &doc.master_lanes[0]));
     assert_eq!(lowered.master, doc.master);
 }
+
+const MUTE: AutoTarget = AutoTarget::Mute;
+
+/// A new song whose track 1 has a delay in slot 0, and lanes of the track's mute, of the
+/// delay's interval (five steps) and of its sync switch, each with `points`. Returns the
+/// two targets of the delay too.
+fn song_of_steps(points: &[AutoPoint]) -> (Doc, AutoTarget, AutoTarget) {
+    use crate::effects::delay;
+    let doc = mixer::add_effect(&Doc::new_default(), S1, 0, EffectKind::Delay);
+    let mut doc = doc.unwrap().doc;
+    let insert = insert_id(&doc, 0);
+    let param = delay::INTERVAL_STEP;
+    let interval = AutoTarget::Insert { insert, param };
+    let param = delay::SYNC;
+    let sync = AutoTarget::Insert { insert, param };
+    for target in [MUTE, interval, sync] {
+        doc = add_lane(&doc, T1, target, true).unwrap().0.doc;
+    }
+    let t = Arc::make_mut(&mut doc.tracks[0]);
+    for l in &mut t.automation {
+        Arc::make_mut(l).points = points.to_vec().into();
+    }
+    (doc, interval, sync)
+}
+
+fn values(doc: &Doc, target: AutoTarget) -> Vec<f32> {
+    lane(doc, target).points.iter().map(|p| p.value).collect()
+}
+
+#[test]
+fn the_steps_of_a_lane_are_the_places_of_its_values() {
+    for kind in EffectKind::ALL {
+        for spec in (0..).map_while(|i| kind.param(i)) {
+            let steps = match spec.shape {
+                crate::effects::ParamShape::Continuous => continue,
+                crate::effects::ParamShape::Steps(names) => names.len() as u32,
+                crate::effects::ParamShape::Switch => 2,
+            };
+            for i in 0..=200 {
+                let place = i as f32 / 200.0;
+                let heard = spec.position(spec.value_at(place));
+                assert_eq!(on_step(place, steps), heard, "{} at {place}", spec.name);
+            }
+        }
+    }
+    assert_eq!(on_step(0.49, 2), 0.0);
+    assert_eq!(on_step(0.5, 2), 1.0, "the mute is on from the middle");
+    assert_eq!(on_step(0.3, 1), 0.3);
+    assert_eq!(on_step(0.3, 0), 0.3);
+    assert!(on_step(f32::NAN, 2).is_nan());
+    let (doc, interval, sync) = song_of_steps(&[]);
+    let count = |target| step_count(&doc, T1.into(), lane(&doc, target));
+    assert_eq!(count(MUTE), Some(2));
+    assert_eq!(count(interval), Some(5));
+    assert_eq!(count(sync), Some(2));
+    let smooth = with_volume(vec![p(0, 0.3)]);
+    let l = lane(&smooth, AutoTarget::Volume);
+    assert_eq!(step_count(&smooth, T1.into(), l), None);
+}
+
+#[test]
+fn a_point_added_to_a_lane_of_steps_is_on_a_step() {
+    let (doc, interval, sync) = song_of_steps(&[]);
+    for (target, value, step) in [
+        (MUTE, 0.3, 0.0),
+        (MUTE, 0.96, 1.0),
+        (sync, 0.6, 1.0),
+        (interval, 0.6, 0.5),
+        (interval, 0.9, 1.0),
+    ] {
+        let id = lane(&doc, target).id;
+        let (e, _, _) = add_point(&doc, id, Q, Some(value), 0.0).unwrap();
+        assert_eq!(values(&e.doc, target), [step], "{target:?} {value}");
+        // With no value of its own: where the hand put the knob.
+        let (e, _, _) = add_point(&doc, id, Q, None, value).unwrap();
+        assert_eq!(values(&e.doc, target), [step], "{target:?} {value}");
+    }
+}
+
+#[test]
+fn a_small_drift_up_or_down_leaves_a_point_of_steps_at_its_value() {
+    let (doc, interval, _) = song_of_steps(&[p(0, 0.0), p(Q, 1.0)]);
+    let id = lane(&doc, MUTE).id;
+    assert_eq!(
+        move_points(&doc, id, &[1], 0, -0.04).unwrap_err(),
+        EditError::Unchanged
+    );
+    let (e, _, _) = move_points(&doc, id, &[1], 240, -0.04).unwrap();
+    assert_eq!(ticks_values(lane(&e.doc, MUTE)), [(0, 0.0), (Q + 240, 1.0)]);
+    // Far enough, it goes to the other value.
+    let (e, _, _) = move_points(&doc, id, &[1], 0, -0.6).unwrap();
+    assert_eq!(values(&e.doc, MUTE), [0.0, 0.0]);
+    // A parameter of five steps: to the nearest of them.
+    let id = lane(&doc, interval).id;
+    assert_eq!(
+        move_points(&doc, id, &[0], 0, 0.1).unwrap_err(),
+        EditError::Unchanged
+    );
+    let (e, _, _) = move_points(&doc, id, &[0], 0, 0.3).unwrap();
+    assert_eq!(values(&e.doc, interval), [0.25, 1.0]);
+}
+
+#[test]
+fn points_of_steps_moved_or_scaled_together_are_each_on_a_step() {
+    let (doc, interval, _) = song_of_steps(&[p(0, 0.25), p(Q, 0.5), p(2 * Q, 0.0)]);
+    let id = lane(&doc, interval).id;
+    let (e, _, _) = move_points(&doc, id, &[0, 1], 0, 0.2).unwrap();
+    assert_eq!(values(&e.doc, interval), [0.5, 0.75, 0.0]);
+    let (e, _) = scale_points(&doc, id, &[0, 1], 0.0, 1.3).unwrap();
+    assert_eq!(values(&e.doc, interval), [0.25, 0.75, 0.0]);
+    assert_eq!(
+        scale_points(&doc, id, &[0, 1], 0.0, 1.1).unwrap_err(),
+        EditError::Unchanged
+    );
+}
+
+#[test]
+fn points_written_into_a_lane_of_steps_are_on_steps() {
+    let (doc, interval, _) = song_of_steps(&[p(0, 0.0)]);
+    let put = [p(Q, 0.3), p(2 * Q, 0.62), p(3 * Q, 0.99)];
+    let e = put_points(&doc, T1, interval, &put).unwrap().0;
+    assert_eq!(values(&e.doc, interval), [0.0, 0.25, 0.5, 1.0]);
+    let e = put_points(&doc, T1, MUTE, &put).unwrap().0;
+    assert_eq!(values(&e.doc, MUTE), [0.0, 0.0, 1.0, 1.0]);
+    // 「● 書く」: a knob turned while the song plays, and a press.
+    let pass: Vec<AutoPoint> = (0..=100).map(|i| p(Q + i, i as f32 / 100.0)).collect();
+    let e = write(&doc, T1, interval, &[pass], 0.4).unwrap().0;
+    let got = values(&e.doc, interval);
+    assert!(got.len() >= 5, "{got:?}");
+    for v in &got {
+        assert!([0.0, 0.25, 0.5, 0.75, 1.0].contains(v), "{got:?}");
+    }
+    let e = write_press(&doc, T1, MUTE, Q, 0.7).unwrap().0;
+    assert_eq!(values(&e.doc, MUTE), [0.0, 1.0]);
+    // An empty lane starts from where the hand put the knob.
+    let (empty, interval, _) = song_of_steps(&[]);
+    let e = write(&empty, T1, interval, &[vec![p(Q, 0.7)]], 0.4)
+        .unwrap()
+        .0;
+    assert_eq!(values(&e.doc, interval), [0.5, 0.75, 0.5]);
+    // Stairs between two values.
+    let id = lane(&doc, interval).id;
+    let stairs = insert_shape(&doc, id, Shape::Stairs, Q, 4 * Q, Q, (0.1, 0.9), 0.0);
+    let (e, _, at) = stairs.unwrap();
+    let got = values(&e.doc, interval);
+    let shape: Vec<f32> = at.iter().map(|&i| got[i]).collect();
+    assert_eq!(shape, [0.0, 0.5, 1.0]);
+}
+
+#[test]
+fn a_point_between_the_steps_stays_until_it_is_given_a_value() {
+    let (doc, ..) = song_of_steps(&[p(0, 0.6), p(Q, 0.2), p(2 * Q, 1.0)]);
+    let id = lane(&doc, MUTE).id;
+    assert_eq!(lane(&doc, MUTE).value_at(10), Some(0.6));
+    assert!(doc.check_lanes().is_ok());
+    // Another point moves: the two are as they were.
+    let (e, _, _) = move_points(&doc, id, &[2], 100, 0.0).unwrap();
+    assert_eq!(values(&e.doc, MUTE), [0.6, 0.2, 1.0]);
+    // Moved along only, it goes to the value it sounded as.
+    let (e, _, _) = move_points(&doc, id, &[0], 100, 0.0).unwrap();
+    assert_eq!(values(&e.doc, MUTE), [1.0, 0.2, 1.0]);
+}
+
+#[test]
+fn the_steps_of_a_plugin_are_put_in_by_who_knows_them() {
+    let doc = song_with_inserts();
+    let target = AutoTarget::Insert {
+        insert: insert_id(&doc, 1),
+        param: 7,
+    };
+    let doc = add_lane(&doc, T1, target, true).unwrap().0.doc;
+    assert_eq!(step_count(&doc, T1.into(), lane(&doc, target)), None);
+    let id = lane(&doc, target).id;
+    let (first, id, at) = add_point(&doc, id, Q, Some(0.4), 0.0).unwrap();
+    assert_eq!(values(&first.doc, target), [0.4]);
+    let (first, id) = put_on_steps(&doc, first, id, &[at], 3).unwrap();
+    assert_eq!(values(&first.doc, target), [0.5]);
+    assert_eq!(lane(&first.doc, target).id, id);
+    let home = T1.into();
+    assert_eq!(first.step, StepKind::AddAutoPoint { home, target });
+    // A move that ends on the step the point was on is no step.
+    let (moved, new, at) = move_points(&first.doc, id, &[0], 0, 0.1).unwrap();
+    assert_eq!(
+        put_on_steps(&first.doc, moved, new, &at, 3).unwrap_err(),
+        EditError::Unchanged
+    );
+    // On a step already: the edit as it was.
+    let (moved, new, at) = move_points(&first.doc, id, &[0], 0, 0.5).unwrap();
+    let (same, kept) = put_on_steps(&first.doc, moved.clone(), new, &at, 3).unwrap();
+    assert_eq!(kept, new);
+    assert_eq!(values(&same.doc, target), values(&moved.doc, target));
+}

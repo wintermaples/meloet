@@ -696,30 +696,171 @@ fn a_loop_written_over_is_kept_pass_by_pass() {
         }),
     );
     cmd(m, Command::Transport(TransportCommand::PlayStop));
-    let lap = |m: &mut Model, t: u64, tick: f64, lap: u32| {
-        hear(m, t, tick, TransportState::Playing, lap);
-    };
-    lap(m, 1_000, 3000.0, 0);
+    // While the song only plays the engine counts no laps: every pass is heard as lap 0.
+    play_at(m, 1_000, 3000.0);
     cmd(m, gain(-6.0, false));
-    lap(m, 2_000, 3600.0, 0);
+    play_at(m, 2_000, 3300.0);
     cmd(m, gain(-6.0, false));
-    lap(m, 3_000, 240.0, 1);
+    play_at(m, 3_000, 3600.0);
+    cmd(m, gain(-6.0, false));
+    assert_eq!(m.view().automation.writing[0].from_tick, 3000);
+    play_at(m, 4_000, 240.0);
     cmd(m, gain(0.0, false));
     assert_eq!(
         m.view().automation.writing[0].from_tick,
         0,
         "from the loop's start"
     );
-    lap(m, 4_000, 3300.0, 1);
+    play_at(m, 5_000, 3150.0);
+    cmd(m, gain(0.0, false));
+    play_at(m, 6_000, 3450.0);
+    let before = steps(m).len();
     cmd(m, gain(0.0, true));
+    assert_eq!(steps(m).len(), before + 1, "one step for both passes");
     let got = points(m, VOLUME);
-    // The second pass ran over the first from 240 to 3300: the first is left at 3600 only.
+    // The second pass ran over the first from 240 to 3450: the first is left at 3600 only,
+    // and nothing of it stands between the points of the second.
     let ticks: Vec<u64> = got.iter().map(|p| p.0).collect();
     assert_eq!(
         ticks,
-        [0, 239, 240, 3300, 3301, 3600, 3601, 8 * BAR],
+        [0, 239, 240, 3450, 3451, 3600, 3601, 8 * BAR],
         "{got:?}"
     );
+    assert!((got[2].1 - 0.8).abs() < 1e-6 && (got[3].1 - 0.8).abs() < 1e-6);
+}
+
+#[test]
+fn a_recording_that_counts_its_laps_is_written_lap_by_lap() {
+    let m = &mut ready();
+    with_volume_lane(m);
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetLoop {
+            from_bar: 1,
+            to_bar: 3,
+        }),
+    );
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::SetLaneWrite {
+            home: meloet_protocol::LaneHome::Track { track: 1 },
+            target: VOLUME,
+            on: true,
+        }),
+    );
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
+    let lap = |m: &mut Model, t: u64, tick: f64, lap: u32| {
+        hear(m, t, tick, TransportState::Recording, lap);
+    };
+    lap(m, 1_000, 3000.0, 0);
+    cmd(m, gain(-6.0, false));
+    // The hand is still until the play line is past where it began, a lap on.
+    lap(m, 2_000, 3600.0, 1);
+    cmd(m, gain(0.0, false));
+    assert_eq!(m.view().automation.writing[0].from_tick, 0);
+    lap(m, 3_000, 3900.0, 1);
+    cmd(m, gain(0.0, true));
+    let ticks: Vec<u64> = points(m, VOLUME).iter().map(|p| p.0).collect();
+    assert_eq!(
+        ticks,
+        [0, 2999, 3000, 3001, 3599, 3600, 3900, 3901, 8 * BAR],
+        "the line between the two passes is as it was"
+    );
+}
+
+#[test]
+fn a_locate_back_while_writing_starts_a_pass_of_its_own() {
+    let m = &mut ready();
+    with_volume_lane(m);
+    // A loop later in the song, which the play line never reaches.
+    cmd(
+        m,
+        Command::Transport(TransportCommand::SetLoop {
+            from_bar: 5,
+            to_bar: 7,
+        }),
+    );
+    cmd(m, Command::Transport(TransportCommand::ToggleLoop));
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::SetLaneWrite {
+            home: meloet_protocol::LaneHome::Track { track: 1 },
+            target: VOLUME,
+            on: true,
+        }),
+    );
+    cmd(m, Command::Transport(TransportCommand::PlayStop));
+    play_at(m, 1_000, 3000.0);
+    cmd(m, gain(-6.0, false));
+    play_at(m, 2_000, 3300.0);
+    cmd(m, gain(-6.0, false));
+    play_at(m, 3_000, 3600.0);
+    cmd(m, gain(-6.0, false));
+    // The play line is put back to before where the hand began.
+    play_at(m, 4_000, 240.0);
+    cmd(m, gain(0.0, false));
+    assert_eq!(
+        m.view().automation.writing[0].from_tick,
+        240,
+        "from the earliest place written, not from a loop that did not turn"
+    );
+    play_at(m, 5_000, 3150.0);
+    cmd(m, gain(0.0, false));
+    play_at(m, 6_000, 3450.0);
+    cmd(m, gain(0.0, true));
+    let got = points(m, VOLUME);
+    let ticks: Vec<u64> = got.iter().map(|p| p.0).collect();
+    assert_eq!(
+        ticks,
+        [0, 239, 240, 3450, 3451, 3600, 3601, 8 * BAR],
+        "{got:?}"
+    );
+}
+
+#[test]
+fn a_point_of_the_mute_is_on_or_off_however_it_is_dragged() {
+    let m = &mut ready();
+    let mute = AutoTarget::Mute;
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddLane {
+            home: meloet_protocol::LaneHome::Track { track: 1 },
+            target: mute,
+        }),
+    );
+    for (tick, value) in [(0, 0.2), (Q, 0.96)] {
+        let lane = lane_id(m, mute);
+        cmd(
+            m,
+            Command::Automation(AutomationCommand::AddAutoPoint {
+                lane,
+                tick,
+                value: Some(value),
+            }),
+        );
+    }
+    assert_eq!(points(m, mute), [(0, 0.0), (Q, 1.0)]);
+    let before = steps(m).len();
+    let drag = |m: &mut Model, d_tick: i64, d_value: f32| {
+        let lane = lane_id(m, mute);
+        cmd(
+            m,
+            Command::Automation(AutomationCommand::MoveAutoPoints {
+                lane,
+                points: vec![1],
+                d_tick,
+                d_value,
+            }),
+        );
+    };
+    drag(m, 0, -0.04);
+    assert_eq!(steps(m).len(), before, "a drift of the hand is no step");
+    drag(m, Q as i64, -0.3);
+    assert_eq!(steps(m).len(), before + 1);
+    assert_eq!(points(m, mute), [(0, 0.0), (2 * Q, 1.0)]);
+    drag(m, 0, -0.7);
+    assert_eq!(points(m, mute), [(0, 0.0), (2 * Q, 0.0)]);
 }
 
 #[test]
@@ -761,6 +902,54 @@ fn the_mute_writes_a_point_or_rests() {
     assert!(!m.view().song.tracks[0].muted);
     assert!(resting(m, mute));
     assert!(matches!(last_step(m), StepKind::RestLane { .. }));
+}
+
+#[test]
+fn a_file_with_values_between_the_steps_opens_and_keeps_them_until_they_are_moved() {
+    let m = &mut ready();
+    let mute = AutoTarget::Mute;
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::AddLane {
+            home: meloet_protocol::LaneHome::Track { track: 1 },
+            target: mute,
+        }),
+    );
+    // As a song saved before points of steps were kept on their steps.
+    let mut song = m.play().song().clone();
+    let t = std::sync::Arc::make_mut(&mut song.doc.tracks[0]);
+    let between = [(0, 0.6), (Q, 0.2), (2 * Q, 1.0)];
+    std::sync::Arc::make_mut(&mut t.automation[0]).points = between
+        .map(|(tick, value)| meloet_model::AutoPoint::new(tick, value))
+        .to_vec()
+        .into();
+    let back = meloet_songfile::decode(&meloet_songfile::encode(&song)).unwrap();
+    back.doc.check_lanes().unwrap();
+    m.play_mut().replace_song(back, false, &mut Vec::new());
+    assert_eq!(points(m, mute), between);
+    // The last point moves along: the two others stay as the file had them.
+    let lane = lane_id(m, mute);
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::MoveAutoPoints {
+            lane,
+            points: vec![2],
+            d_tick: Q as i64,
+            d_value: 0.0,
+        }),
+    );
+    assert_eq!(points(m, mute), [(0, 0.6), (Q, 0.2), (3 * Q, 1.0)]);
+    let lane = lane_id(m, mute);
+    cmd(
+        m,
+        Command::Automation(AutomationCommand::MoveAutoPoints {
+            lane,
+            points: vec![0, 1],
+            d_tick: 240,
+            d_value: 0.0,
+        }),
+    );
+    assert_eq!(points(m, mute), [(240, 1.0), (Q + 240, 0.0), (3 * Q, 1.0)]);
 }
 
 #[test]
@@ -1241,6 +1430,99 @@ mod plugins {
         r.said(surge, PluginSaid::WindowLeft);
         r.settle();
         assert_eq!(r.undo_count(), steps + 1);
+    }
+
+    fn lane_points(r: &Rig, lane: u32) -> Vec<(u64, f32)> {
+        let bytes = r.m.play().lane(lane).expect("its points");
+        let points = meloet_protocol::LanePoints::decode(&bytes).unwrap().points;
+        points.iter().map(|p| (p.tick, p.value)).collect()
+    }
+
+    #[test]
+    fn the_points_of_a_plugins_stepped_parameter_are_on_its_steps() {
+        let mut r = Rig::new();
+        let (surge, track, _) = surge_with_lane(&mut r);
+        let target = AutoTarget::Instrument { param: MODE };
+        let home = meloet_protocol::LaneHome::Track { track };
+        r.cmd(Command::Automation(AutomationCommand::AddLane {
+            home,
+            target,
+        }));
+        let mode = |r: &Rig| r.m.view().song.tracks[0].lanes[1].clone();
+        assert!(mode(&r).step);
+        // The mode has three values: 0, a half and 1.
+        for (tick, value) in [(0, 0.1), (Q, 0.4)] {
+            let lane = mode(&r).lane_id;
+            r.cmd(Command::Automation(AutomationCommand::AddAutoPoint {
+                lane,
+                tick,
+                value: Some(value),
+            }));
+        }
+        assert_eq!(lane_points(&r, mode(&r).lane_id), [(0, 0.0), (Q, 0.5)]);
+        let selected = r.m.view().automation.selected.expect("the point added");
+        assert_eq!(selected.lane_id, mode(&r).lane_id);
+        let steps = r.undo_count();
+        let drag = |r: &mut Rig, points: Vec<u32>, d_value: f32| {
+            let lane = mode(r).lane_id;
+            r.cmd(Command::Automation(AutomationCommand::MoveAutoPoints {
+                lane,
+                points,
+                d_tick: 0,
+                d_value,
+            }));
+        };
+        drag(&mut r, vec![1], 0.1);
+        assert_eq!(r.undo_count(), steps, "back on the step it was on: no step");
+        drag(&mut r, vec![1], 0.3);
+        assert_eq!(r.undo_count(), steps + 1);
+        assert_eq!(lane_points(&r, mode(&r).lane_id), [(0, 0.0), (Q, 1.0)]);
+        let lane = mode(&r).lane_id;
+        r.cmd(Command::Automation(AutomationCommand::ScaleAutoPoints {
+            lane,
+            points: vec![1],
+            pivot: 0.0,
+            factor: 0.6,
+        }));
+        assert_eq!(lane_points(&r, mode(&r).lane_id), [(0, 0.0), (Q, 0.5)]);
+        // Written from the plugin's own window while the song plays.
+        r.cmd(Command::Automation(AutomationCommand::SetLaneWrite {
+            home,
+            target,
+            on: true,
+        }));
+        r.m.play_mut().state = TransportState::Playing;
+        r.said(surge, PluginSaid::WindowEntered);
+        r.settle();
+        let touch = |on| PluginSaid::ParamTouch {
+            param: MODE,
+            on,
+            t_us: 0,
+        };
+        r.said(surge, touch(true));
+        for (value, tick) in [(0.9, 2 * Q), (0.3, 3 * Q)] {
+            let turned = r.host.turn(surge, MODE, value);
+            r.go(turned);
+            let heard = heard(tick as f64);
+            r.said(
+                surge,
+                PluginSaid::ParamMoved {
+                    param: MODE,
+                    value,
+                    heard,
+                },
+            );
+        }
+        r.said(surge, touch(false));
+        let got = lane_points(&r, mode(&r).lane_id);
+        assert!(
+            got.contains(&(2 * Q, 1.0)) && got.contains(&(3 * Q, 0.5)),
+            "{got:?}"
+        );
+        assert!(
+            got.iter().all(|p| [0.0, 0.5, 1.0].contains(&p.1)),
+            "{got:?}"
+        );
     }
 
     #[test]

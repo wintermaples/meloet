@@ -182,11 +182,13 @@ impl PluginSlot {
         (slot, watch)
     }
 
-    fn param_at(&mut self, frame: u32, id: u32, value: f32) {
-        if value.is_finite() {
-            let value = f64::from(value.clamp(0.0, 1.0));
-            self.end.push_event(ToPlugin::Param { frame, id, value });
+    /// False when the ring to the plugin is full.
+    fn param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
+        if !value.is_finite() {
+            return true;
         }
+        let value = f64::from(value.clamp(0.0, 1.0));
+        self.end.push_event(ToPlugin::Param { frame, id, value })
     }
 
     fn midi(&mut self, data: [u8; 3]) {
@@ -386,8 +388,8 @@ impl Instrument for PluginInstrument {
         self.0.watch.latency()
     }
 
-    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) {
-        self.0.param_at(frame, id, value);
+    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
+        self.0.param_at(frame, id, value)
     }
 }
 
@@ -408,8 +410,8 @@ impl Effect for PluginEffect {
         true
     }
 
-    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) {
-        self.0.param_at(frame, index, value);
+    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) -> bool {
+        self.0.param_at(frame, index, value)
     }
 
     fn process(&mut self, left: &mut [f32], right: &mut [f32], ctx: &EffectContext) {

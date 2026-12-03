@@ -79,8 +79,8 @@ impl Instrument for HousedInstrument {
         self.inner.latency()
     }
 
-    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) {
-        self.inner.set_param_at(frame, id, value);
+    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
+        self.inner.set_param_at(frame, id, value)
     }
 }
 
@@ -111,8 +111,8 @@ impl Effect for HousedEffect {
         self.inner.takes_points()
     }
 
-    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) {
-        self.inner.set_param_at(frame, index, value);
+    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) -> bool {
+        self.inner.set_param_at(frame, index, value)
     }
 
     fn process(&mut self, left: &mut [f32], right: &mut [f32], ctx: &EffectContext) {

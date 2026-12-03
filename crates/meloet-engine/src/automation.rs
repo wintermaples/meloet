@@ -18,7 +18,8 @@
 //!   frames, and each piece starts with `set_param`.
 //! - A plugin: points with their frame in the stretch ([`Effect::set_param_at`]): the value
 //!   at the last frame, the bends of the line in between, at most [`PLUGIN_POINTS`] for one
-//!   plugin. A value the plugin was sent last is not sent again.
+//!   plugin. A value the plugin took last is not sent again; one it could not take (its
+//!   ring was full) is sent again with the next stretch.
 //! - The mute: a step, read where the track's sequence is read.
 
 use meloet_model::AutoTarget;
@@ -114,7 +115,7 @@ pub(crate) trait AutoClock {
 
 pub(crate) struct LaneRun {
     pub lane: AutoLane,
-    /// The place a plugin was sent last; NaN: nothing, send again.
+    /// The place a plugin took last; NaN: nothing, send again.
     sent: f32,
     /// Fader, pan, send: where the place has got to on its way; NaN: from the hand's value.
     now: f32,
@@ -320,7 +321,7 @@ impl AutoSet {
             }
             sent += 1;
             run.points(clock, ahead, frames, &mut spare, |frame, place| {
-                instrument.set_param_at(frame, param, place);
+                instrument.set_param_at(frame, param, place)
             });
         }
         if count > PLUGIN_POINTS {
@@ -393,7 +394,7 @@ impl AutoSet {
             };
             sent += 1;
             run.points(clock, ahead, frames, &mut spare, |frame, place| {
-                effect.set_param_at(frame, param, place);
+                effect.set_param_at(frame, param, place)
             });
         }
         if count > PLUGIN_POINTS {
@@ -424,14 +425,14 @@ impl LaneRun {
 
     /// The points of a stretch for a plugin: the bends inside it and, where the line is a
     /// curve, its value every [`EFFECT_STEP`] frames, while `spare` lasts, and the value at
-    /// its last frame. Nothing the plugin was sent last.
+    /// its last frame. Nothing the plugin took last; `push` says whether it was taken.
     fn points(
         &mut self,
         clock: &dyn AutoClock,
         ahead: u64,
         frames: usize,
         spare: &mut usize,
-        mut push: impl FnMut(u32, f32),
+        mut push: impl FnMut(u32, f32) -> bool,
     ) {
         let last = frames.saturating_sub(1) as u64;
         let first_tick = clock.tick_ahead(ahead);
@@ -468,16 +469,17 @@ impl LaneRun {
                 };
                 let place = self.lane.place_at(tick);
                 if place != sent && frame < last {
-                    push(frame as u32, place);
-                    sent = place;
+                    if push(frame as u32, place) {
+                        sent = place;
+                    }
                     *spare -= 1;
                 }
             }
         }
         let place = self.lane.place_at(last_tick);
-        if place != sent {
-            push(last as u32, place);
+        if place != sent && push(last as u32, place) {
+            sent = place;
         }
-        self.sent = place;
+        self.sent = sent;
     }
 }

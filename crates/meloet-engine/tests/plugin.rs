@@ -949,3 +949,123 @@ fn a_thawed_plugin_instrument_gets_the_lanes_value_from_where_the_song_is() {
     );
     assert_eq!(common::audio_block_counts(), (0, 0));
 }
+
+/// A host that answers every block of both slots (silence from slot 0, the input from slot 1)
+/// and keeps every parameter value each was sent, in order: `(slot, id, value)`.
+fn param_host(map: &Arc<Mapping>, quit: &Arc<AtomicBool>) -> JoinHandle<Vec<(u32, u32, f64)>> {
+    let (map, quit) = (map.clone(), quit.clone());
+    std::thread::spawn(move || {
+        let mut told = Vec::new();
+        let bell = Bell::new(map.clone());
+        let mut ends = [0, 1].map(|slot| PluginEnd::new(map.clone(), slot).unwrap());
+        let mut buf = [0.0f32; 256];
+        while !quit.load(Relaxed) {
+            let seen = bell.count();
+            let mut worked = false;
+            for (slot, end) in ends.iter_mut().enumerate() {
+                let Some(block) = end.take_request() else {
+                    continue;
+                };
+                worked = true;
+                while let Some(event) = end.pop_event() {
+                    if let ToPlugin::Param { id, value, .. } = event {
+                        told.push((slot as u32, id, value));
+                    }
+                }
+                for channel in 0..2 {
+                    end.read_input(channel, &mut buf[..block.frames]);
+                    if slot == 0 {
+                        buf.fill(0.0);
+                    }
+                    end.write_output(channel, &buf[..block.frames]);
+                }
+                end.finish();
+            }
+            if !worked {
+                bell.wait(seen, 20_000_000);
+            }
+        }
+        told
+    })
+}
+
+/// A lane's value that found the ring to the plugin full is sent again with a later stretch,
+/// so a plugin instrument and a plugin effect hold the lane's value where the lane is flat.
+#[test]
+fn a_lanes_value_that_found_the_ring_full_is_sent_again() {
+    const LANES: u32 = 8;
+    let map = Arc::new(Mapping::create(GEOMETRY).unwrap());
+    let quit = Arc::new(AtomicBool::new(false));
+    let host = param_host(&map, &quit);
+    let mut parts = Engine::new(EngineConfig {
+        sample_rate: 48_000,
+        max_frames: 256,
+        max_tracks: 2,
+        ..EngineConfig::default()
+    });
+    parts.engine.prepare(48_000);
+    assert!(
+        parts
+            .handle
+            .set_tempo_map(common::flat_map(12_000, 4, 4))
+            .is_ok()
+    );
+    let block = parts.handle.plugin_block().clone();
+    let (instrument, _) = slot(&map, 0, &block);
+    let (effect, _) = slot(&map, 1, &block);
+    let instrument = Box::new(PluginInstrument(instrument));
+    assert!(parts.handle.swap_instrument(TRACK, instrument).is_ok());
+    let effect: Box<dyn Effect> = Box::new(PluginEffect(effect));
+    let strip = MixStrip::Track(TRACK);
+    assert!(parts.handle.set_effect(strip, 0, Some(effect)).is_ok());
+    // At 120 a tick is 12.5 frames. Each lane goes up and down at every tick of the first
+    // stretch (256 frames), more points than the ring holds for all of them, and stays at a
+    // value of its own from tick 20.
+    let flat = |param: u32| 0.5 + param as f32 * 0.05;
+    let lane = |target: AutoTarget, param: u32| AutoLane {
+        target,
+        step: false,
+        points: (0..20)
+            .map(|tick| (tick, if tick % 2 == 0 { 0.2 } else { 0.1 }))
+            .chain([(20, flat(param))])
+            .collect(),
+        curves: Vec::new(),
+        slot: 0,
+        effect: None,
+    };
+    let lanes = (0..LANES)
+        .flat_map(|param| {
+            let insert = meloet_model::InsertId(1);
+            [
+                lane(AutoTarget::Instrument { param }, param),
+                lane(AutoTarget::Insert { insert, param }, param),
+            ]
+        })
+        .collect();
+    assert!(parts.handle.set_automation(TRACK, lanes).is_ok());
+    assert!(parts.handle.send(EngineCommand::Play { from: 0 }).is_ok());
+    let mut out = vec![0.0f32; DEVICE_FRAMES * 2];
+    parts.engine.process(&mut out, BlockTiming::default());
+    quit.store(true, Relaxed);
+    Bell::new(map.clone()).ring();
+    let told = host.join().unwrap();
+
+    for slot in [0, 1] {
+        let sent = told.iter().filter(|t| t.0 == slot).count();
+        assert!(
+            sent < (LANES * 21) as usize,
+            "slot {slot}: the ring held all {sent}"
+        );
+        for param in 0..LANES {
+            let holds = (told.iter().rev())
+                .find(|t| (t.0, t.1) == (slot, param))
+                .map(|t| t.2);
+            assert_eq!(
+                holds,
+                Some(f64::from(flat(param))),
+                "slot {slot}, parameter {param}"
+            );
+        }
+    }
+    assert_eq!(common::audio_block_counts(), (0, 0));
+}

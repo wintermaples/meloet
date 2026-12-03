@@ -415,8 +415,8 @@ impl Instrument for Watched {
     fn latency(&self) -> u32 {
         self.inner.latency()
     }
-    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) {
-        self.inner.set_param_at(frame, id, value);
+    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
+        self.inner.set_param_at(frame, id, value)
     }
     fn set_knob(&mut self, knob: u32, place: f32) {
         self.inner.set_knob(knob, place);
@@ -777,7 +777,9 @@ fn alone(runs: Box<dyn Instrument>, rests: Box<dyn Instrument>, seed: u32) -> [u
                 5 | 6 => both(&mut pair, &|sound| sound.set_knob(knob, place)),
                 7 => {
                     let frame = dice.below(7) as u32;
-                    both(&mut pair, &|sound| sound.set_param_at(frame, knob, place));
+                    both(&mut pair, &|sound| {
+                        sound.set_param_at(frame, knob, place);
+                    });
                 }
                 8 => both(&mut pair, &|sound| sound.reset()),
                 9 => {

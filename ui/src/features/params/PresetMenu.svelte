@@ -12,6 +12,7 @@
   import { menuOpened } from "../../parts/menu/openMenu";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { presetName } from "./presetName";
+  import { charLimit } from "../../parts/charLimit";
 
   let { sel, onclose }: { sel: SelectedInsert; onclose: () => void } = $props();
 
@@ -96,7 +97,7 @@
   {/each}
   {#if naming}
     <div class="row">
-      <input class="name" type="text" maxlength={PRESET_NAME_MAX} bind:value={name} bind:this={box} data-test="preset-name" />
+      <input class="name" type="text" use:charLimit={PRESET_NAME_MAX} bind:value={name} bind:this={box} data-test="preset-name" />
     </div>
   {:else}
     <button class="m-plain row save m-focus-in" onclick={startNaming} data-test="preset-save">{t("preset.save")}</button>

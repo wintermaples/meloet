@@ -265,9 +265,11 @@ function gainText(db: number): string {
 
 /** 「120 Hz」「2.4 kHz」. */
 export function freqText(freq: number): string {
-  if (freq < 1000) return t("eq.hz", { value: String(Math.round(freq)) });
-  const k = freq / 1000;
-  return t("eq.khz", { value: k < 10 ? k.toFixed(1) : String(Math.round(k)) });
+  // Rounded first, so the form is the rounded value's: 999.6 is 「1.0 kHz」, 9990 「10 kHz」.
+  const hz = Math.round(freq);
+  if (hz < 1000) return t("eq.hz", { value: String(hz) });
+  const tenths = Math.round(freq / 100);
+  return t("eq.khz", { value: tenths < 100 ? (tenths / 10).toFixed(1) : String(Math.round(freq / 1000)) });
 }
 
 /** What the view says of the chosen band (「選択：帯域 3 ・ 2.4 kHz ・ −4.5 dB ・ 幅 1.2」). */

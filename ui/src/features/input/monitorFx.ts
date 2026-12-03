@@ -3,6 +3,7 @@
 
 import { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX, type MonitorEffects, type TrackView } from "../../bridge";
 import { t } from "../../text";
+import { tidy } from "../../model/valueClamp";
 
 export type MonitorFxKey = keyof MonitorEffects;
 
@@ -56,11 +57,7 @@ export function fxText(key: MonitorFxKey, value: number): string {
 
 /** A typed value (「30」「30 %」「+1.5」「−2 dB」), rounded and put into the range. undefined if it cannot be read. */
 export function parseFx(key: MonitorFxKey, text: string): number | undefined {
-  const s = text
-    .normalize("NFKC")
-    .trim()
-    .replace(/[−ー]/g, "-")
-    .replace(key === "reverb" ? /\s*%$/ : /\s*dB$/i, "");
+  const s = tidy(text).replace(key === "reverb" ? /\s*%$/ : /\s*dB$/i, "");
   if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return undefined;
   return fxClamp(key, Number(s));
 }

@@ -19,8 +19,11 @@ export interface Read<T> {
   clamp: ClampNote | null;
 }
 
-/** Normalizes typed text so that full-width digits and symbols and the U+2212 minus can be read too. */
-const tidy = (s: string) => s.normalize("NFKC").trim().replace(/−/g, "-");
+/**
+ * How every box reads a typed number: full-width digits and symbols as plain ones, no spaces around,
+ * and the U+2212 minus and 「ー」 (what a Japanese IME gives for the minus key) as "-".
+ */
+export const tidy = (s: string) => s.normalize("NFKC").trim().replace(/[−ー]/g, "-");
 
 const NUMBER = /^(-?)(\d*)(?:\.(\d*))?$/;
 

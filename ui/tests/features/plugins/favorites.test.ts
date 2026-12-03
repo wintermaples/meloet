@@ -272,6 +272,21 @@ describe("「設定ごとお気に入りに…」 of a slot", () => {
     flushSync();
     expect(app.sent).toEqual([{ type: "renamePluginFavorite", id: 2, name: "もっと太いベース" }]);
   });
+
+  it("the name boxes stop at as many characters as Rust keeps, also for characters of two UTF-16 units", () => {
+    show(FavoriteBox, scene("r13P11"));
+    openFavoriteBox({ kind: "rename", id: 2, from: "太いベース" }, { x: 0, y: 0 });
+    flushSync();
+    const field = document.querySelector<HTMLInputElement>("[data-test=favorite-rename]")!;
+    expect(field.hasAttribute("maxlength")).toBe(false);
+    field.value = "𠮷".repeat(PLUGIN_FAVORITE_NAME_MAX + 5);
+    field.dispatchEvent(new Event("input"));
+    flushSync();
+    expect(field.value).toBe("𠮷".repeat(PLUGIN_FAVORITE_NAME_MAX));
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(app.sent).toEqual([{ type: "renamePluginFavorite", id: 2, name: "𠮷".repeat(PLUGIN_FAVORITE_NAME_MAX) }]);
+  });
 });
 
 describe("「カテゴリの名前を変える」 of a category heading", () => {
@@ -332,7 +347,13 @@ describe("「カテゴリの名前を変える」 of a category heading", () => 
     flushSync();
     const field = document.querySelector<HTMLInputElement>("[data-test=favorite-category-rename]")!;
     expect(field.value).toBe("パッド");
-    expect(field.maxLength).toBe(PLUGIN_FAVORITE_CATEGORY_MAX);
+    field.value = "パッド".repeat(PLUGIN_FAVORITE_CATEGORY_MAX);
+    field.dispatchEvent(new Event("input"));
+    flushSync();
+    expect([...field.value].length).toBe(PLUGIN_FAVORITE_CATEGORY_MAX);
+    field.value = "パッド";
+    field.dispatchEvent(new Event("input"));
+    flushSync();
     const press = (el: HTMLInputElement, key: string) => el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     press(field, "Enter");
     flushSync();

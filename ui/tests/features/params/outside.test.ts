@@ -105,6 +105,12 @@ describe("the parameters panel", () => {
     expect(readWhole("x", 0, 10)).toBeNull();
   });
 
+  it("reads full-width digits and the U+2212 minus as the other number boxes do", () => {
+    expect(readWhole("１２", 1, 16)).toBe(12);
+    expect(readWhole("　３０　", 0, OUTSIDE_EARLY_MAX_MS)).toBe(30);
+    expect(readWhole("−3", -10, 10)).toBe(-3);
+  });
+
   it("shows the port, the channel from 1 and the time early, and sends one step for each", () => {
     const s = scene("r14X2");
     app.setState(s);

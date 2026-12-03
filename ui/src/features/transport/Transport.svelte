@@ -87,7 +87,7 @@
     // 「重ねる」 and 「弾き直し」 come and go together.
     const overdub = w("overdub") + w("replay") + 2 * metrics.px("space.1");
     const keep = w("keepPlayed") + metrics.px("space.1");
-    // The bars are inside the master's box, space.1 before the master's column (so they fit at 1280 × 800, 100 %).
+    // The bars are inside the master's box, space.1 before the master's column (space.2 leaves less room for them).
     const spectrum = w("spectrum") + metrics.px("space.1");
     const base =
       pad +

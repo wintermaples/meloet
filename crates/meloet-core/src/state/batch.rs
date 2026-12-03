@@ -5,6 +5,7 @@
 use std::collections::VecDeque;
 
 use super::{Effect, Input, Model, PluginSaid, StateAsk};
+use crate::exporting::ExportNews;
 use crate::play::batch::BatchMark;
 
 /// A batch with no ask for this long was left open by an asker that is gone: meloet closes
@@ -27,6 +28,9 @@ pub(super) struct Batch {
     pub(super) asked_us: u64,
 }
 
+/// The jobs of 「大きさをそろえる」 (`state/level.rs`), whose measurement ends in a step.
+const LEVEL_JOB_IDS: std::ops::Range<u64> = super::level::LEVEL_JOBS..super::bounce::BOUNCE_JOBS;
+
 /// What an input does while a batch is open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Hold {
@@ -38,6 +42,8 @@ enum Hold {
     End,
 }
 
+/// Every input is named: one added later does not build until it is said here whether its
+/// handler, or what follows every input after it, can make a step.
 fn hold_of(input: &Input) -> Hold {
     match input {
         Input::Command(_)
@@ -46,10 +52,116 @@ fn hold_of(input: &Input) -> Hold {
         | Input::KeyboardKnob { .. }
         | Input::KnobLearned { .. }
         | Input::OpenGiven(_)
-        | Input::Audio(_) => Hold::Wait,
-        Input::PluginSaid { said, .. } if !answers_only(said) => Hold::Wait,
+        | Input::Audio(_)
+        | Input::MidiRead { .. }
+        | Input::LevelListened { .. }
+        | Input::PieceLoaded(..)
+        | Input::OnsetsListened { .. } => Hold::Wait,
+        // Each setting of the file goes as the intent that changes it by hand would.
+        Input::SettingsFileRead(_) => Hold::Wait,
+        Input::PluginSaid { said, .. } => match answers_only(said) {
+            true => Hold::Pass,
+            false => Hold::Wait,
+        },
+        // What the leveling waits for. How far its job is comes many times and passes.
+        Input::Export(ExportNews::Measured { job, .. }) => match LEVEL_JOB_IDS.contains(job) {
+            true => Hold::Wait,
+            false => Hold::Pass,
+        },
         Input::CloseRequested | Input::PcEnding => Hold::End,
-        _ => Hold::Pass,
+        // A recording, and a save, an open or a question about the song, never meet an
+        // open batch: none begins over them, and what starts them waits.
+        Input::Record(_)
+        | Input::VocalsStarted { .. }
+        | Input::VocalsNotStarted
+        | Input::VocalsWritten(_)
+        | Input::VocalFaults { .. }
+        | Input::VocalsCannotGoOn { .. }
+        | Input::SongFilePicked(_)
+        | Input::FolderPicked(_)
+        | Input::SaveAsPicked(_)
+        | Input::SongSaved { .. }
+        | Input::SongNotSaved
+        | Input::SongRead { .. }
+        | Input::SongUnreadable { .. }
+        | Input::RecoveryFound(_) => Hold::Pass,
+        // Their steps wait in their handlers.
+        Input::Tick | Input::StepKey { .. } | Input::Export(_) => Hold::Pass,
+        // They ask for a file or keep one; the step is made by an input that waits.
+        Input::FilesOver(_)
+        | Input::FilesLeft
+        | Input::FilesDropped(_)
+        | Input::FilesAt { .. }
+        | Input::AudioPicked(_)
+        | Input::MidiPicked(_)
+        | Input::MaterialTrial(_) => Hold::Pass,
+        Input::KeyboardAdded(_)
+        | Input::KeyboardRemoved { .. }
+        | Input::KeyboardPlayed { .. }
+        | Input::Devices(_)
+        | Input::AudioOpened { .. }
+        | Input::AudioOpenFailed { .. }
+        | Input::AudioFrames(_)
+        | Input::LatencySample { .. }
+        | Input::SoundHeard
+        | Input::ScreenSpace { .. }
+        | Input::SongOpened
+        | Input::AudioLost
+        | Input::AudioXruns { .. }
+        | Input::AudioRetry
+        | Input::AudioSystemLost
+        | Input::MidiStopped
+        | Input::MidiBack
+        | Input::Played { .. }
+        | Input::KeyWhileLoading
+        | Input::SoundLoaded(_)
+        | Input::SoundUnreadable(_)
+        | Input::PluginsStart { .. }
+        | Input::PluginScan(_)
+        | Input::PluginPlacePicked(_)
+        | Input::PluginLoaded { .. }
+        | Input::PluginUnreadable { .. }
+        | Input::PluginStopped { .. }
+        | Input::PluginsLost
+        | Input::Sf2Loaded(_)
+        | Input::Sf2Unreadable(_)
+        | Input::Sf2Picked(_)
+        | Input::Sf2Added(_)
+        | Input::Sf2NotAdded { .. }
+        | Input::InputOpened { .. }
+        | Input::InputOpenFailed { .. }
+        | Input::InputLost
+        | Input::DiskTooSlow
+        | Input::SavingAudio { .. }
+        | Input::AudioDelays(_)
+        | Input::MicClipped
+        | Input::TooLoud { .. }
+        | Input::LatencyAnswer { .. }
+        | Input::AiPort(_)
+        | Input::Ai(_)
+        | Input::Held(_)
+        | Input::AudioMaking(_)
+        | Input::VoiceListened { .. }
+        | Input::Pack(_)
+        | Input::ScreenUp
+        | Input::NewVersion(_)
+        | Input::ReferencePicked(_)
+        | Input::Reference(_)
+        | Input::SongLoudness(_)
+        | Input::SettingsExportPicked(_)
+        | Input::SettingsExportWritten(_)
+        | Input::SettingsImportPicked(_)
+        | Input::BounceBusy { .. }
+        | Input::CompareLoudness { .. }
+        | Input::MaterialFolderPicked(_)
+        | Input::MaterialsScan(_)
+        | Input::PieceUnreadable(_)
+        | Input::SfzPicked(_)
+        | Input::SfzAdded(_)
+        | Input::SfzNotAdded { .. }
+        | Input::SfzUnplayable { .. }
+        | Input::EarCopy(_)
+        | Input::MidiOutputs(_) => Hold::Pass,
     }
 }
 
@@ -128,6 +240,13 @@ impl Model {
         self.batch.held.push_back(input);
         self.batch.held_in += 1;
         None
+    }
+
+    /// Whether the song and its history are where the open batch left them. An input that
+    /// passed the batch and still made a step leaves them elsewhere.
+    #[cfg(test)]
+    pub(super) fn batch_in_place(&self) -> bool {
+        (self.batch.open.as_ref()).is_none_or(|b| b.place == self.play.song_place())
     }
 
     /// The next input that waited for a batch, once none is open, as an [`Input::Held`] to

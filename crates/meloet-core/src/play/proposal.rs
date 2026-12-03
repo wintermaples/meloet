@@ -194,6 +194,21 @@ fn strip_of(of: PartOf) -> Option<StripId> {
     }
 }
 
+/// What a part says it changes is what taking it alone (with the parts it needs) changes:
+/// a mix of the two songs lets go of what names a thing that did not come (a send to a
+/// return of the proposal, a lane of its effect), so a part can bring less than the two
+/// songs differ in, and nothing at all.
+fn count_alone(song: &Doc, to: &Doc, part: &mut Part) {
+    if (part.added, part.removed, part.changed) == (0, 0, 0) {
+        return;
+    }
+    let alone = proposal::take(song, to, &[part.key]);
+    let brings = proposal::parts(song, &alone);
+    let brings = brings.iter().find(|p| p.key == part.key);
+    (part.added, part.removed, part.changed) =
+        brings.map_or((0, 0, 0), |p| (p.added, p.removed, p.changed));
+}
+
 /// A part in words for the AI.
 fn told(song: &Doc, to: &Doc, part: &Part) -> String {
     let of = match part.key.of {
@@ -286,12 +301,15 @@ impl Play {
             self.drop_all_proposals(ProposalEnd::SongChanged);
         }
         let song = self.doc();
-        let parts = proposal::parts(song, &to);
+        let mut parts = proposal::parts(song, &to);
         if parts.is_empty() {
             return Err(NoProposal::Nothing);
         }
         if self.proposals.list.len() >= PROPOSALS_MAX {
             return Err(NoProposal::Full);
+        }
+        for part in &mut parts {
+            count_alone(song, &to, part);
         }
         let audible = (parts.iter())
             .map(|p| proposal::audible(&parts, &[p.key]).contains(&p.key))

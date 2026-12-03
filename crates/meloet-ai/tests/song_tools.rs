@@ -374,6 +374,42 @@ fn a_name_two_folders_share_names_neither() {
 }
 
 #[test]
+fn a_name_two_folders_share_in_any_case_names_neither() {
+    let r = running("ai1-folder-cases");
+    let mut c = Client::start(&r.socket);
+    for _ in 0..2 {
+        ok(&mut c, "add_track", json!({ "sound": "sine" }));
+    }
+    for (track, name) in [(2, "Drums"), (3, "drums")] {
+        let grouped = ok(&mut c, "group_tracks", json!({ "tracks": [track] }));
+        let folder = grouped["folder"]["id"].clone();
+        ok(
+            &mut c,
+            "rename_folder",
+            json!({ "folder": folder, "name": name }),
+        );
+    }
+    let before = song(&r);
+    for (tool, args) in [
+        ("ungroup_folder", json!({ "folder": "DRUMS" })),
+        (
+            "set_volume",
+            json!({ "bus": { "folder": "DRUMS" }, "db": -6 }),
+        ),
+        ("set_track_folder", json!({ "track": 1, "folder": "DRUMS" })),
+    ] {
+        let text = refused(&mut c, tool, args);
+        assert!(
+            text.contains("several folders are called \"DRUMS\""),
+            "{tool}: {text}"
+        );
+    }
+    let after = song(&r);
+    assert_eq!(after.undo_count, before.undo_count);
+    assert_eq!(after.song.doc.folders, before.song.doc.folders);
+}
+
+#[test]
 fn returns_sends_outputs_and_keys_are_steps() {
     let r = running("ai1-routing");
     let mut c = Client::start(&r.socket);

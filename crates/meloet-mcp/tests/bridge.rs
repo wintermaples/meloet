@@ -310,6 +310,52 @@ fn a_message_longer_than_a_line_takes_is_answered_with_an_error() {
     assert_eq!(list["result"]["tools"][0]["name"], "meloet_status");
 }
 
+/// An answer from meloet longer than a line takes cannot reach the AI app: its request is
+/// answered with an error, once.
+#[test]
+fn an_answer_longer_than_a_line_takes_is_answered_with_an_error_once() {
+    let runtime = runtime("long-answer");
+    let path = runtime.join("meloet").join("ai.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    let fake = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut out = stream.try_clone().unwrap();
+        for line in BufReader::new(stream).lines() {
+            let Ok(line) = line else { break };
+            let msg: Value = serde_json::from_str(&line).unwrap();
+            let Some(id) = msg.get("id") else { continue };
+            let answer = match msg["params"]["name"].as_str() {
+                Some("hang_up") => break,
+                Some("big") => {
+                    let big = "A".repeat(17 << 20);
+                    format!(
+                        r#"{{"jsonrpc":"2.0","id":{id},"result":{{"content":[{{"type":"text","text":"{big}"}}]}}}}"#
+                    )
+                }
+                _ => json!({"jsonrpc":"2.0","id":id,"result":{"protocolVersion":"2025-11-25",
+                           "capabilities":{"tools":{}},"serverInfo":{"name":"meloet","version":"fake"}}})
+                .to_string(),
+            };
+            writeln!(out, "{answer}").unwrap();
+        }
+        std::fs::remove_file(&path).unwrap();
+    });
+    let mut b = Bridge::start(&runtime, false);
+    b.handshake();
+    let (big, _) = call(&mut b, "big");
+    assert_eq!(big["error"]["code"], -32603, "{big}");
+    let said = big["error"]["message"].as_str().unwrap();
+    assert!(said.contains("16 MiB"), "{said}");
+    // meloet goes: what it left unanswered is answered, but not that request again.
+    let (cut, before) = call(&mut b, "hang_up");
+    assert_eq!(cut["result"]["isError"], true, "{cut}");
+    fake.join().unwrap();
+    let again = |m: &Value| m["id"] == big["id"];
+    assert!(!before.iter().any(again), "answered twice: {before:?}");
+    let late = b.lines.recv_timeout(Duration::from_secs(2));
+    assert!(late.is_err(), "answered twice: {late:?}");
+}
+
 /// meloet goes away while a long request is still being written to it: the request is
 /// answered once, whether the bridge or the socket's reader sees it first.
 #[test]

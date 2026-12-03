@@ -103,7 +103,15 @@ fn pump(sock: &Stream, at: String, out: Out, shared: Arc<Shared>) -> std::io::Re
             let end = loop {
                 let line = match read_line(&mut reader, MAX_LINE) {
                     Ok(Line::Text(line)) => line,
-                    Ok(Line::TooLong(_) | Line::Skipped) => continue,
+                    Ok(Line::TooLong(head)) => {
+                        eprintln!(
+                            "meloet-mcp: an answer of meloet was longer than {MAX_LINE_MIB} MiB; \
+                             dropped"
+                        );
+                        too_long_answer(&head, &out, &shared);
+                        continue;
+                    }
+                    Ok(Line::Skipped) => continue,
                     Ok(Line::End) => break "meloet closed the connection".to_owned(),
                     Err(e) => break format!("reading failed ({:?}: {e})", e.kind()),
                 };
@@ -143,6 +151,23 @@ fn pump(sock: &Stream, at: String, out: Out, shared: Arc<Shared>) -> std::io::Re
             }
         })?;
     Ok(())
+}
+
+/// An answer too long to pass on: its request, when the head names one still waiting, is
+/// answered with an error in its place.
+fn too_long_answer(head: &[u8], out: &Out, shared: &Shared) {
+    let Some(id) = lines::id_in(head) else {
+        return;
+    };
+    if id.as_str() == Some(GREET_ID) {
+        shared.greeting.store(false, Ordering::SeqCst);
+        return;
+    }
+    if lock(&shared.pending).remove(&id.to_string()).is_none() {
+        return;
+    }
+    let why = format!("meloet's answer is longer than {MAX_LINE_MIB} MiB; ask for less at a time");
+    emit(out, &stub::error(&id, -32603, &why));
 }
 
 /// What the AI app said of the old handshake, to say it again to a meloet that comes later.

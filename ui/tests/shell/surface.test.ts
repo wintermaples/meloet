@@ -517,19 +517,20 @@ describe("WebGL surfaces", () => {
     engine.destroy();
   });
 
-  it("mixer with the master pinned at the right: the strips scroll sideways in a box inside the region box (data-gl-clip). The copies stay in the region box, a strip's meter is cut at that box's edge (none is drawn over the master), and a sideways scroll draws both halves in its frame. An up-and-down scroll moves the copies with the content", () => {
-    const { made, drawn, frame } = fakePage();
-    vi.spyOn(performance, "now").mockReturnValue(1000);
-    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
-    // The region box (x 0–1000) scrolls only up and down. In it the strips box (x 0–660) scrolls sideways: 12 meters every 64
-    // in its content. Right of it, the pinned part: the master's meter (x 760) and a paint slot (as 「仕上げのメーター」).
-    const view = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
+  /**
+   * The mixer with the master pinned at the right. The region box (x 0–1000) scrolls only up and down. In it the strips box
+   * (x 0–660, data-gl-clip) scrolls sideways: 12 meters every 64 in its content. Right of it, the pinned part: the master's
+   * meter (x 760) and a paint slot (as 「仕上げのメーター」).
+   */
+  function pinnedMixer() {
     let top = 0;
     let left = 0;
+    const view = region(box(new DOMRect(0, 300, 1000, 200)), "mixerMeters");
     Object.defineProperty(view, "scrollTop", { configurable: true, get: () => top });
     const strips = view.appendChild(document.createElement("div"));
     strips.setAttribute("data-gl-clip", "");
     strips.getBoundingClientRect = () => new DOMRect(0, 300 - top, 660, 232);
+    Object.defineProperty(strips, "scrollLeft", { configurable: true, get: () => left });
     for (let i = 0; i < 12; i++) {
       const el = strips.appendChild(document.createElement("div"));
       el.getBoundingClientRect = () => new DOMRect(64 * i + 40 - left, 320 - top, 9, 100);
@@ -542,46 +543,160 @@ describe("WebGL surfaces", () => {
     const finish = pinned.appendChild(document.createElement("div"));
     finish.getBoundingClientRect = () => new DOMRect(800, 320 - top, 190, 100);
     slot(finish, { kind: "paint", paint: () => {} });
+    return {
+      view,
+      strips,
+      scrollSideways: (to: number) => {
+        left = to;
+        strips.dispatchEvent(new Event("scroll"));
+      },
+      scrollUp: (to: number) => {
+        top = to;
+        view.dispatchEvent(new Event("scroll"));
+      },
+    };
+  }
+
+  it("mixer with the master pinned at the right: the copies of the strips sit in the strips box (data-gl-clip) and the copy of the pinned part in the region box, so a sideways scroll draws again only a copy a strip came into or left, in the same frame, and an up-and-down scroll draws nothing. No copy is made while it scrolls", () => {
+    const { made, drawn, frame } = fakePage();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
+    const { view, strips, scrollSideways, scrollUp } = pinnedMixer();
     const engine = new Engine();
     engine.setTracks(Array.from({ length: 12 }, (_, i) => i + 1));
     frame();
 
     expect(made).toHaveLength(1);
     expect(contextsMade()).toBe(1);
-    const tiles = [...view.querySelectorAll("canvas")];
-    expect(tiles).toHaveLength(2);
-    expect(tiles.every((c) => c.parentElement === view)).toBe(true);
+    // Two parts, each with a copy in the strips box and one in the region box (the left part has nothing pinned).
+    const inStrips = [...strips.querySelectorAll(":scope > canvas")] as HTMLCanvasElement[];
+    const inView = [...view.querySelectorAll(":scope > canvas")] as HTMLCanvasElement[];
+    expect([inStrips.length, inView.length]).toEqual([2, 2]);
+    expect(strips.style.position).toBe("relative");
+    const tiles = [inStrips[0]!, inStrips[1]!, inView[1]!];
     const placed = () => tiles.map((c) => [c.style.left, c.style.top, c.style.width]);
-    // Shown: the 1st to the 10th (the 11th, at 680, is right of the strips box), the master and the paint slot. Left: the
-    // 1st–8th (40 to 497); right: the 9th, the 10th and the pinned part (552 to 990).
+    // Shown: the 1st to the 10th (the 11th, at 680, is right of the strips box), the master and the paint slot. The halves meet
+    // at the middle (515): left, the 1st–8th (40 to 497); right, the 9th and the 10th (552 to 625) in the strips box and the
+    // pinned part (760 to 990) in the region box, both with the same top and bottom.
     expect(placed()).toEqual([
       ["40px", "20px", "457px"],
-      ["552px", "20px", "438px"],
+      ["552px", "20px", "73px"],
+      ["760px", "20px", "230px"],
     ]);
-    expect(drawn.map((d) => d.width)).toEqual([457, 438]);
+    expect(inView[0]!.style.width).toBe("0px");
+    expect(drawn.map((d) => d.width)).toEqual([457, 230, 73]);
+    const getContext = vi.mocked(HTMLCanvasElement.prototype.getContext);
+    const contexts = getContext.mock.calls.length;
 
-    // The strips scroll 25 sideways: both halves in that frame. The 11th (655 to 664) is cut at 660, the strips box's edge.
-    left = 25;
-    strips.dispatchEvent(new Event("scroll"));
+    // 10 px sideways: nothing comes in or goes, so nothing is drawn or placed again (the copies went with the content).
+    scrollSideways(10);
     frame();
+    expect(drawn).toHaveLength(3);
     expect(placed()).toEqual([
-      ["15px", "20px", "457px"],
-      ["527px", "20px", "463px"],
+      ["40px", "20px", "457px"],
+      ["552px", "20px", "73px"],
+      ["760px", "20px", "230px"],
     ]);
-    expect(drawn.slice(2).map((d) => d.width)).toEqual([457, 463]);
+
+    // 25 px: the 11th (655 to 664) comes in at the right of the strips box: only the strips' right copy, in the same frame.
+    // It is drawn whole; the strips box clips it at its edge (660), so none is drawn over the master.
+    scrollSideways(25);
+    frame();
+    expect(drawn.slice(3).map((d) => d.width)).toEqual([137]);
+    expect(placed()).toEqual([
+      ["40px", "20px", "457px"],
+      ["552px", "20px", "137px"],
+      ["760px", "20px", "230px"],
+    ]);
     const right = drawn[3]!.rects.map((r) => [r[0]!, r[2]!]);
-    expect(right.some(([x0]) => x0 === 655 - 527)).toBe(true);
-    expect(right.every(([x0, x1]) => x1! <= 660 - 527 || x0! >= 760 - 527)).toBe(true);
+    expect(right.some(([x0, x1]) => x0 === 133 && x1 === 137)).toBe(true);
+    expect(right.every(([, x1]) => x1! <= 137)).toBe(true);
 
-    // The region box scrolls 16 up and down: the copies went with its content; nothing comes in or goes, nothing is drawn.
-    top = 16;
-    view.dispatchEvent(new Event("scroll"));
+    // The region box scrolls 16 up and down: every copy went with the content; nothing comes in or goes, nothing is drawn.
+    scrollUp(16);
     frame();
-    expect(placed()).toEqual([
-      ["15px", "20px", "457px"],
-      ["527px", "20px", "463px"],
-    ]);
     expect(drawn).toHaveLength(4);
+    expect(placed()).toEqual([
+      ["40px", "20px", "457px"],
+      ["552px", "20px", "137px"],
+      ["760px", "20px", "230px"],
+    ]);
+    expect(getContext.mock.calls.length).toBe(contexts);
+    expect(made).toHaveLength(1);
+    engine.destroy();
+    expect(view.querySelectorAll("canvas")).toHaveLength(0);
+  });
+
+  it("mixer with the master pinned at the right: a change of the levels draws the copies of one part a frame, the right part's two in the same frame", () => {
+    const { drawn, frame } = fakePage();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    vi.stubGlobal("createImageBitmap", () => Promise.resolve({ close() {} }));
+    pinnedMixer();
+    const engine = new Engine();
+    engine.setTracks(Array.from({ length: 12 }, (_, i) => i + 1));
+    const levels = (track: number, master: number) =>
+      engine.onTelemetry({
+        seq: 0,
+        sentUs: 0,
+        keys: new Uint32Array(4),
+        lastVelocity: 0,
+        sustain: 0,
+        modulation: 0,
+        running: true,
+        masterClipped: false,
+        pitchBend: 0,
+        loadPermille: 0,
+        masterPeak: [master, master],
+        position: null,
+        returnPeaks: new Float32Array(4),
+        trackPeaks: new Float32Array(24).fill(track),
+        mics: [],
+        ...TELEMETRY_V5,
+      });
+    levels(0, 0);
+    frame();
+    expect(drawn.map((d) => d.width)).toEqual([457, 230, 73]);
+    levels(0.5, 0.5);
+    frame();
+    expect(drawn.slice(3).map((d) => d.width)).toEqual([457]);
+    frame();
+    expect(drawn.slice(3).map((d) => d.width)).toEqual([457, 230, 73]);
+    frame();
+    expect(drawn).toHaveLength(6);
+    // Only the master: only the pinned copy, though the left part's turn came first.
+    levels(0.5, 0.9);
+    frame();
+    expect(drawn.slice(6).map((d) => d.width)).toEqual([230]);
+    engine.destroy();
+  });
+
+  it("mixer with the master pinned at the right: the copies of a part are drawn side by side in the WebGL canvas and only then copied from it, so the page reads the canvas once a part", () => {
+    const { made, frame } = fakePage();
+    vi.spyOn(performance, "now").mockReturnValue(1000);
+    const copy = vi.fn((..._: unknown[]) => Promise.resolve({ close() {} }));
+    vi.stubGlobal("createImageBitmap", copy);
+    pinnedMixer();
+    const engine = new Engine();
+    engine.setTracks(Array.from({ length: 12 }, (_, i) => i + 1));
+    frame();
+
+    const draw = vi.mocked(Renderer.prototype.draw);
+    // Width and left of each picture: the left part (the 1st–8th), then the right part: the pinned part, the 9th and the 10th beside it.
+    expect(draw.mock.calls.map((c) => [c[1], c[4] ?? 0])).toEqual([
+      [457, 0],
+      [230, 0],
+      [73, 230],
+    ]);
+    expect(copy.mock.calls.map((c) => c.slice(1))).toEqual([
+      [0, 0, 457, 100],
+      [0, 0, 230, 100],
+      [230, 0, 73, 100],
+    ]);
+    const [, pinned, strips] = draw.mock.invocationCallOrder;
+    const [, first, second] = copy.mock.invocationCallOrder;
+    expect(pinned! < strips! && strips! < first! && first! < second!).toBe(true);
+    // As wide as the widest part: 457, against 230 + 73.
+    expect([made[0]!.canvas.width, made[0]!.canvas.height]).toEqual([457, 100]);
     engine.destroy();
   });
 

@@ -7,8 +7,8 @@
   import { metrics } from "./metrics.svelte";
   import PaneBorder from "./PaneBorder.svelte";
   import ParamsPanel from "./params/ParamsPanel.svelte";
-  import { allRows, rowCount } from "./params/paramRows";
-  import { pluginAt } from "./params/selected";
+  import { allRows, rowCount } from "../model/params";
+  import { pluginAt } from "../model/params";
   import Shelf from "./Shelf.svelte";
   import { shelfCounts } from "./shelfList";
   import { shelfToggle } from "./tracks.svelte";

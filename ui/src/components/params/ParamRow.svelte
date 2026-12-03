@@ -19,7 +19,7 @@
   import { findTerm, t } from "../../text";
   import { metrics } from "../metrics.svelte";
   import { onDragCancel } from "../pianoroll/view.svelte";
-  import { fractionOf, keyStep, typedText, unitText, valueAt, valueText } from "./paramRows";
+  import { fractionOf, keyStep, typedText, unitText, valueAt, valueText } from "../../model/params";
   import { paramUi, stopTyping } from "./paramUi.svelte";
   import ValueField from "./ValueField.svelte";
   import AutoMark from "./AutoMark.svelte";

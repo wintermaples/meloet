@@ -7,8 +7,8 @@
 //  - Following: the audio sticks to song ticks. A song tick is a take tick as it is,
 //    and the map of the audio's own tempo decides the file seconds. The song tempo does not appear in the formula.
 
-import type { ClipView, SourceTempoView } from "../../bridge/types";
-import { TempoMap } from "../../time/tempoMap";
+import type { ClipView, SourceTempoView } from "../bridge/types";
+import { TempoMap } from "../time/tempoMap";
 
 /** The map of the audio's own tempo: ticks from tick 0 of the take → file seconds. No time signature. */
 export function sourceMapOf(source: SourceTempoView): TempoMap {

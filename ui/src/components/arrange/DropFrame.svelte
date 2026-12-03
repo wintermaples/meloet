@@ -7,7 +7,7 @@
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
   import { nearestBeatTick } from "../../time/bars";
-  import { type LaneDims, type View } from "../arrangeGeom";
+  import { type LaneDims, type View } from "../../geom/lanes";
   import { dropFrameBox, dropTarget, type DropTarget } from "./audioClipGeom";
   import { dropFramed, dropModeFor, fileDrag, midiDropTarget, setDropArea, setDropResolver } from "./fileDrag.svelte";
   import { materialDrag } from "../materials/materialDrag.svelte";

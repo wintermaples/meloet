@@ -1,7 +1,7 @@
 // How numbers are shown. Pure functions with no DOM.
 import type { ScaleMode } from "../bridge";
 import { findTerm, RANGE_MARK, rawText, t, textLanguage, type TextKey } from "../text";
-import { barBeatTick, tickText, ticksPerBeat, type Bars, type Meter } from "./time";
+import { barBeatTick, tickText, ticksPerBeat, type Bars, type Meter } from "../time/position";
 
 /** The minus sign is 「−」 (U+2212), as in the spec. */
 const MINUS = "−";

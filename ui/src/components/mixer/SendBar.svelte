@@ -9,12 +9,14 @@
   import { mixControl } from "./control.svelte";
   import ValueField from "../params/ValueField.svelte";
   import { stepDb } from "./control.svelte";
-  import { dbToFrac, fracToDb, parseDb, sendText } from "./scale";
+  import { dbToFrac, fracToDb } from "./scale";
+  import { parseDb, sendText } from "../../model/mix";
   import { learnRow } from "../knobs/learnMenu";
   import { tip } from "../../lib/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { openContextMenu } from "../menu/contextMenu.svelte";
-  import { busLetter, sendRows } from "./sends";
+  import { busLetter } from "../../model/mix";
+  import { sendRows } from "./sends";
 
   /** auto: automation is moving it (accent bar border). pre: taken before the fader. */
   let { track, bus, db, home, pre = false, auto = false }: { track: number; bus: SendBus; db: number | null; home: number | null; pre?: boolean; auto?: boolean } = $props();

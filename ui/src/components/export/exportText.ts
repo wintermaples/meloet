@@ -2,8 +2,8 @@
 // Pure functions that do not know the DOM.
 import { EXPORT_MATCH_LUFS, EXPORT_MATCH_TRUE_PEAK_DB, EXPORT_TAIL_MAX_S, RECORD_FORMATS, type ExportCheck, type ExportDialogView, type ExportFailure, type ExportLoudnessResult, type ExportMidiProblem, type ExportMidiTrack, type ExportReplace, type ExportRunView, type ExportSolo, type RecordFormat } from "../../bridge";
 import { t, type TextKey } from "../../text";
-import { dbNumber, SILENT_DB, textParts, type TextPart } from "../format";
-import { barBeatTick, positionText, type Bars } from "../time";
+import { dbNumber, SILENT_DB, textParts, type TextPart } from "../../model/format";
+import { barBeatTick, positionText, type Bars } from "../../time/position";
 
 /** The peak number (「−0.6」, 「+1.2」 over 0 dB; spec 3 41-A). No sound (null) or too quiet gives 「−∞」 (the same text as the master meter). */
 export function peakNumber(db: number | null): string {

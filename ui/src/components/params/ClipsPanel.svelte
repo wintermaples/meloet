@@ -8,11 +8,11 @@
   import ScrollArea from "../../lib/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
   import { STATUS_JOIN, t } from "../../text";
-  import { dbNumber, textParts } from "../format";
-  import { parseDb } from "../mixer/scale";
-  import { stripName } from "../mixer/stripName";
-  import { signed } from "../pianoroll/geom";
-  import { centsText, parseWhole, pitchReading } from "./clipFields";
+  import { dbNumber, textParts } from "../../model/format";
+  import { parseDb } from "../../model/mix";
+  import { stripName } from "../../model/mix";
+  import { signed } from "../../model/notes";
+  import { centsText, parseWhole, pitchReading } from "../../model/clipFields";
   import StretchNumber from "./StretchNumber.svelte";
   import ValueField from "./ValueField.svelte";
 

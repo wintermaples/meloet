@@ -13,18 +13,19 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
-  import { tickToX, type View } from "../arrangeGeom";
+  import { tickToX, type View } from "../../geom/lanes";
   import { metrics } from "../metrics.svelte";
-  import { builtinOf } from "../params/selected";
+  import { builtinOf } from "../../model/params";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { positionText as placeText, ticksPerBar, ticksPerBeat } from "../time";
+  import { positionText as placeText, ticksPerBar, ticksPerBeat } from "../../time/position";
   import { pickLane } from "../timeline/pick";
   import * as A from "./autoGeom";
   import { amountOf, kindName } from "./curve";
   import * as C from "./curveGeom";
   import { playTick, pointsOf } from "./autoState.svelte";
   import { laneMenu } from "./laneMenu";
-  import { bareText, handPosition, hasLaneRef, isOnTrack, positionText, valueAt, type LaneOwner } from "./laneValue";
+  import { bareText, handPosition, positionText, valueAt } from "./laneValue";
+  import { hasLaneRef, isOnTrack, type LaneOwner } from "../../model/lanes";
 
   interface Props {
     track: LaneOwner;

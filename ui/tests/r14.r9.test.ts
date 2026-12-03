@@ -23,7 +23,7 @@ import {
 import type { RollGeom } from "../src/components/pianoroll/geom";
 import VoicePanel from "../src/components/pianoroll/VoicePanel.svelte";
 import RetakeBox from "../src/components/retake/RetakeBox.svelte";
-import { guideLabel, guideRows, retakeSummary, retakeTitle, rowText } from "../src/components/retake/retake";
+import { guideLabel, guideRows, retakeSummary, retakeTitle, rowText } from "../src/model/retake";
 import { enTexts } from "../src/text/en";
 import { texts } from "../src/text/ja";
 import * as app from "./fake-app.svelte";

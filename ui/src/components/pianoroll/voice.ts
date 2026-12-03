@@ -13,8 +13,8 @@
 import { FIX_CENTS_MAX, FIX_FINE_CENTS, FIX_STEP_CENTS, type ClipView, type Command, type PitchFix, type Voice } from "../../bridge";
 import type { TempoMap } from "../../time/tempoMap";
 import { atOf, type Marker } from "../../time/warpMap";
-import { cachedSourceMap, clipFrameAt } from "../arrange/follow";
-import { blobsShifted, type BlobPart, type BlobSpan } from "./voiceTime";
+import { cachedSourceMap, clipFrameAt } from "../../model/follow";
+import { blobsShifted, type BlobPart, type BlobSpan } from "../../model/voiceTime";
 import type { Mods } from "./drag";
 import type { RollGeom } from "./geom";
 

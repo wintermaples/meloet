@@ -1,11 +1,11 @@
 // The piano roll's play line (docs/architecture.md 7, "Large surfaces"): the line is the right border of a clear box that reaches
-// back from it (lineReach in arrangeGeom.ts), so WebKit repaints its old and new places as one rectangle in each band.
+// back from it (lineReach in geom/lanes.ts), so WebKit repaints its old and new places as one rectangle in each band.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, TakeNotes } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import { LINE_REACH_MAX, LINE_REACH_MIN } from "../src/components/arrangeGeom";
+import { LINE_REACH_MAX, LINE_REACH_MIN } from "../src/geom/lanes";
 import Roll from "../src/components/pianoroll/Roll.svelte";
 import { DEFAULT_QUARTER_PX, prPanels, prView } from "../src/components/pianoroll/view.svelte";
 import { runFrameCallbacks } from "../src/gl/slot";

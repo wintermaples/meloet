@@ -8,7 +8,7 @@
 // last one, and every marker that is there; no stretch goes past twice or half the speed, and everything that moves
 // together stops together.
 
-import { pinned, WARP_SPEED_MOST, type Marker } from "../../time/warpMap";
+import { pinned, WARP_SPEED_MOST, type Marker } from "../time/warpMap";
 
 /** The frames `from..to` of a blob. */
 export type BlobSpan = readonly [from: number, to: number];

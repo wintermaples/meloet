@@ -6,7 +6,7 @@
   import { current, send } from "../state/app.svelte";
   import Button from "./Button.svelte";
   import { metrics } from "./metrics.svelte";
-  import { songDialogLook } from "./songDialog";
+  import { songDialogLook } from "../model/songDialog";
 
   const dialog = $derived(current.state?.workspace.songDialog ?? null);
   const look = $derived(dialog ? songDialogLook(dialog) : null);

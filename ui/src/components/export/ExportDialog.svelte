@@ -16,7 +16,7 @@
   import Button from "../Button.svelte";
   import { metrics } from "../metrics.svelte";
   import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
-  import { stripName } from "../mixer/stripName";
+  import { stripName } from "../../model/mix";
   import { cutHead } from "./cutHead";
   import {
     bitsOf,

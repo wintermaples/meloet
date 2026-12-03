@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { allParts, partGroups, type LicenseList } from "../src/components/about/licenses";
-import { centsText, clipMarks, dragSteps, NO_MARKS, parseSourceBpm, parseWhole, ratioMarkValue } from "../src/components/params/clipFields";
+import { centsText, clipMarks, dragSteps, NO_MARKS, parseSourceBpm, parseWhole, ratioMarkValue } from "../src/model/clipFields";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";

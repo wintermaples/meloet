@@ -5,9 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { AppState, Command, TrackView } from "../src/bridge";
 import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import { trackColor } from "../src/components/arrangeGeom";
-import { noteName } from "../src/components/meterFormat";
-import * as G from "../src/components/pianoroll/geom";
+import { trackColor } from "../src/geom/lanes";
+import { noteName } from "../src/model/meterFormat";
+import * as G from "../src/model/notes";
 import {
   GLOW_AREA,
   GLOW_STEP,
@@ -22,7 +22,7 @@ import {
   type GlowWhen,
 } from "../src/components/pianoroll/glow";
 import { paintLive, paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
-import { keysOf, soundingKeys, soundingNotes } from "../src/components/pianoroll/sounding";
+import { keysOf, soundingKeys, soundingNotes } from "../src/model/sounding";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { TempoMap } from "../src/time/tempoMap";

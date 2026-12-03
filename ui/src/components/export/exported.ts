@@ -2,7 +2,7 @@
 // Core holds whether it is open: it is open while `export.run` is `done` (not MIDI), and `closeExport` closes it.
 import type { AppState, ExportRunView } from "../../bridge";
 import { t } from "../../text";
-import { dbNumber, SILENT_DB } from "../format";
+import { dbNumber, SILENT_DB } from "../../model/format";
 import { bitsOf, peakNumber } from "./exportText";
 
 export type ExportedDone = Extract<ExportRunView, { state: "done" }>;

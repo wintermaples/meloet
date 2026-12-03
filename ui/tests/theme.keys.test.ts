@@ -4,6 +4,7 @@
 // accent, rec and track colors with dark and light (user).
 import { afterEach, describe, expect, it } from "vitest";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import { paintRoll, paintRollKeys, type RollPicture } from "../src/components/pianoroll/paint";
 import { THEME_IDS, palettes, type ThemeId } from "../src/design/themes";
 import { colors, type ColorName } from "../src/design/tokens";
@@ -130,7 +131,7 @@ function picture(over: Partial<RollPicture> = {}): RollPicture {
     scale: LOCK,
     meter: { num: 4, den: 4 },
     step: TPQ / 4,
-    shown: G.shownOf(take([[0, TPQ, 61, 100]]), 0),
+    shown: Notes.shownOf(take([[0, TPQ, 61, 100]]), 0),
     origin: null,
     selected: null,
     live: null,

@@ -11,12 +11,12 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
-  import { tickToX, xToTick, type View } from "../arrangeGeom";
+  import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { lineEnd } from "../lyrics";
   import { openContextMenu } from "../menu/contextMenu.svelte";
   import { metrics } from "../metrics.svelte";
   import { dragReading, onDragCancel } from "../pianoroll/view.svelte";
-  import { positionText } from "../time";
+  import { positionText } from "../../time/position";
   import LyricsPasteBox from "./LyricsPasteBox.svelte";
   import { pickTimeline } from "./pick";
 

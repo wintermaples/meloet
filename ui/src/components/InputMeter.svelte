@@ -19,21 +19,21 @@
   import { term, tip, tipOf } from "../lib/tip.svelte";
   import { current, onEvent, post, send } from "../state/app.svelte";
   import { octaveNote, switchTypedKeys } from "../keys/typed.svelte";
-  import { keyboardName } from "./keyboardName";
+  import { keyboardName } from "../model/keyboardName";
   import { findTerm, STATUS_JOIN, t } from "../text";
-  import { dbNumber, PeakHold, textParts } from "./format";
+  import { dbNumber, PeakHold, textParts } from "../model/format";
   import { CLIP_HOLD_MS } from "../gl/dims";
-  import { noteName, pad3, signed4, SUSTAIN_ON } from "./meterFormat";
+  import { noteName, pad3, signed4, SUSTAIN_ON } from "../model/meterFormat";
   import { metrics } from "./metrics.svelte";
   import { charCount, meterFit, nameWidthPx, sentences, type MeterFit, type NameWidth } from "./meterFit";
   import NumberField from "./NumberField.svelte";
-  import { packBand } from "./pack/pack";
+  import { packBand } from "../model/pack";
   import PackBand from "./pack/PackBand.svelte";
   import MicTuner from "./MicTuner.svelte";
   import MonitorFxButton from "./monitorfx/MonitorFxButton.svelte";
-  import { keysDrums, keysLabel } from "./pianoroll/drums";
-  import { soundRefName, soundViewName, standInTip } from "./sounds";
-  import { readVelocity, type Read } from "./valueClamp";
+  import { keysDrums, keysLabel } from "../model/drums";
+  import { soundRefName, soundViewName, standInTip } from "../model/sounds";
+  import { readVelocity, type Read } from "../model/valueClamp";
 
   const FIRST_NOTE = 36;
   const LAST_NOTE = 84;

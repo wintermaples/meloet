@@ -8,7 +8,7 @@
   import { t } from "../../text";
   import { onDragCancel } from "./view.svelte";
   import ValueField from "../params/ValueField.svelte";
-  import { readScaled } from "../valueClamp";
+  import { readScaled } from "../../model/valueClamp";
 
   interface Props {
     value: number;

@@ -9,26 +9,8 @@ import { fakeHeardPieces } from "../scenes/fakeR14K1";
 import Arrange from "../src/components/Arrange.svelte";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";
-import {
-  asSong,
-  boxColor,
-  dropAt,
-  dropPlaces,
-  entriesOf,
-  entryOfFlat,
-  flatOrder,
-  flatStart,
-  heardEntry,
-  moveCommand,
-  movedEntry,
-  orderOf,
-  orderUsable,
-  pruned,
-  retimed,
-  sameOrder,
-  songTick,
-  TIMES_MAX,
-} from "../src/components/timeline/sectionLane";
+import { asSong, heardEntry, songTick } from "../src/time/heard";
+import { boxColor, dropAt, dropPlaces, entriesOf, entryOfFlat, flatOrder, flatStart, moveCommand, movedEntry, orderOf, orderUsable, pruned, retimed, sameOrder, TIMES_MAX } from "../src/components/timeline/sectionLane";
 import { closeSectionOrder, sectionOrder, sectionOrderBack } from "../src/components/timeline/sectionOrder.svelte";
 import { stepNameText, t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

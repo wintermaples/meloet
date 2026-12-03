@@ -5,11 +5,11 @@
 import type { ClipView, DropMode, TrackView } from "../../bridge";
 import { CLIP_GAIN_MAX_DB, CLIP_GAIN_MIN_DB } from "../../bridge/types";
 import type { TempoMap } from "../../time/tempoMap";
-import { clipBox, rowHeight, rowTop, tickToX, trackRowAt, xToTick, type Box, type LaneDims, type View } from "../arrangeGeom";
+import { clipBox, rowHeight, rowTop, tickToX, trackRowAt, xToTick, type Box, type LaneDims, type View } from "../../geom/lanes";
 import type { GlRect } from "../../gl/slot";
 import { dbToFrac, fracToDb } from "../mixer/scale";
 import { fadeGain } from "./fade";
-import { cachedSourceMap, clipFrameAt, followClipOf } from "./follow";
+import { cachedSourceMap, clipFrameAt, followClipOf } from "../../model/follow";
 
 /** What the geometry needs from an audio clip (from `ClipView` and `AudioClipView`). */
 export interface AudioClipShape {

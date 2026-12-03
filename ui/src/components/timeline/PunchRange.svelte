@@ -6,7 +6,7 @@
   import { onMount, untrack } from "svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { tickToX, xToTick, type View } from "../arrangeGeom";
+  import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { metrics } from "../metrics.svelte";
   import { onDragCancel } from "../pianoroll/view.svelte";
   import { punchDragRange, startPunchDrag, type PunchDrag, type Span } from "./punchGeom";

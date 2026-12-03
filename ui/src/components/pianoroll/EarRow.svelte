@@ -9,7 +9,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../ChoiceMenu.svelte";
-  import { rollShowsDrums } from "./drums";
+  import { rollShowsDrums } from "../../model/drums";
   import { EAR_FOCUSES, EAR_SPEEDS, earSourceLabel, earStateText, sameSource } from "./ear";
   import { shown } from "./shown.svelte";
 

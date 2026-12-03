@@ -9,7 +9,7 @@ import MenuBar from "../src/components/menu/MenuBar.svelte";
 import { closeMenuBar, menuBar } from "../src/components/menu/menuBar.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
 import { textFieldRows } from "../src/components/menu/textField";
-import { shownOf } from "../src/components/pianoroll/geom";
+import { shownOf } from "../src/model/notes";
 import { DEFAULT_ROW_PX, onDragCancel, prView } from "../src/components/pianoroll/view.svelte";
 import { handleKeydown, handleKeyup, type KeyDeps } from "../src/keys/attach";
 import { keyAction, type KeyInput } from "../src/keys/keys";

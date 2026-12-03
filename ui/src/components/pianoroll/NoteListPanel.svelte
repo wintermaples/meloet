@@ -14,9 +14,9 @@
   import { songBusy } from "../../keys/attach";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { noteLengthText, notePositionText } from "../format";
+  import { noteLengthText, notePositionText } from "../../model/format";
   import { metrics } from "../metrics.svelte";
-  import { drumName, keyLabel, rollShowsDrums } from "./drums";
+  import { drumName, keyLabel, rollShowsDrums } from "../../model/drums";
   import NoteFieldInput from "./NoteFieldInput.svelte";
   import {
     clampCommand,
@@ -28,7 +28,7 @@
     rejectCommand,
     type FieldName,
     type FieldRead,
-  } from "./noteFields";
+  } from "../../model/noteFields";
   import { clipNoteIndexes, inRanges } from "./notes";
   import { shown } from "./shown.svelte";
 

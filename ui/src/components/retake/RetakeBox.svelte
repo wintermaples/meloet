@@ -10,7 +10,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../ChoiceMenu.svelte";
-  import { guideLabel, guideRows, guideValue, retakeSummary, retakeTitle, rowText } from "./retake";
+  import { guideLabel, guideRows, guideValue, retakeSummary, retakeTitle, rowText } from "../../model/retake";
 
   const app = $derived(current.state);
   const view = $derived(app?.workspace.retake ?? null);

@@ -8,7 +8,7 @@
   import { keyboardLayout } from "../gl/keyboard";
   import { glRegion, glSlot } from "../gl/slot";
   import { movableDialog } from "../lib/dialogMove";
-  import { packMb } from "./pack/pack";
+  import { packMb } from "../model/pack";
   import ScrollArea from "../lib/ScrollArea.svelte";
   import { term } from "../lib/tip.svelte";
   import { current, send } from "../state/app.svelte";
@@ -18,11 +18,11 @@
   import UnusableEndpoints from "./UnusableEndpoints.svelte";
   import { endpointGroups, type EndpointLook } from "./endpoint";
   import { metrics } from "./metrics.svelte";
-  import { msText } from "./format";
+  import { msText } from "../model/format";
   import { openContextMenu, type MenuEntry } from "./menu/contextMenu.svelte";
   import PluginPlaces from "./plugins/PluginPlaces.svelte";
   import ValueField from "./params/ValueField.svelte";
-  import { keyboardName } from "./keyboardName";
+  import { keyboardName } from "../model/keyboardName";
 
   const FIRST_NOTE = 36;
   const LAST_NOTE = 84;

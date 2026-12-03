@@ -29,12 +29,14 @@
   import { term, tipAround } from "../../lib/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import { termParts, textParts } from "../format";
+  import { termParts, textParts } from "../../model/format";
   import { aiPointMenuRow } from "../aiPoint/aiPoint.svelte";
   import { closeContextMenu, openContextMenu } from "../menu/contextMenu.svelte";
-  import * as AG from "../arrangeGeom";
+  import * as AG from "../../geom/lanes";
+  import * as TimeBars from "../../time/bars";
+  import * as Ruler from "../../geom/ruler";
   import { metrics } from "../metrics.svelte";
-  import { shownTick, type Meter } from "../time";
+  import { shownTick, type Meter } from "../../time/position";
   import { eachLine, gridTick, mapOf, meterAtOf } from "../../time/bars";
   import CcLanes from "./CcLanes.svelte";
   import { cursorCss } from "./cursor";
@@ -44,8 +46,9 @@
   import { chordHover, chordPick } from "./chordPick.svelte";
   import { SINGLE, stampStatus } from "./chords";
   import { chordRows } from "../timeline/chordLane";
-  import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "./drums";
+  import { drumKeysOf, drumName, drumTerm, rollShowsDrums } from "../../model/drums";
   import * as G from "./geom";
+  import * as Notes from "../../model/notes";
   import { ghostClips, ghostHidden, ghostShown, ghostTracks, ghostWindow, ghostWindowIndex, shownTrackId } from "./ghosts";
   import { comingAt, comingInBox, diffOfGoing, diffOfReplay, diffOfTakes, togglePicked, type NoteDiff } from "./noteDiff";
   import { earKey, earLineTick, earNoteAt, earWriteCommand } from "./ear";
@@ -66,8 +69,8 @@
   } from "./paint";
   import { rollMenu, type RollMenuActions } from "./rollMenu";
   import { shown } from "./shown.svelte";
-  import { originFor, shownFor } from "./shownNotes";
-  import { keysOf, sameKeys, soundingNotes } from "./sounding";
+  import { originFor, shownFor } from "../../model/shownNotes";
+  import { keysOf, sameKeys, soundingNotes } from "../../model/sounding";
   import { dragFixCents, VoiceDrag } from "./voice";
   import { sendFix, voice } from "./voice.svelte";
   import { paintVoice, type VoicePicture } from "./voicePaint";
@@ -167,7 +170,7 @@
   const n = $derived(shownFor(shown.take, shown.clip));
   const origin = $derived(originFor(shown.origin, n));
   const selectedRanges = $derived(n && !liveMode && pr.take === n.take.id ? pr.selectedNotes : []);
-  const selFlags = $derived(n ? G.selectionFlags(G.noteCount(n), selectedRanges) : null);
+  const selFlags = $derived(n ? Notes.selectionFlags(Notes.noteCount(n), selectedRanges) : null);
 
   // ---- Notes of other tracks (「ほかのトラックも見る」; ghosts.ts). Only the clips in a window three widths wide; their takes are fetched once ----
 
@@ -193,22 +196,22 @@
     }
     return undefined;
   }
-  let ghostMade = new Map<number, G.Shown>();
-  let ghostList: readonly G.Shown[] = [];
+  let ghostMade = new Map<number, Notes.Shown>();
+  let ghostList: readonly Notes.Shown[] = [];
   /** The same list while nothing in it changed, so the note area is not drawn again. */
   /** The guide's track, for a vocal clip; its notes are drawn as the other tracks' are. */
   const guideTrack = $derived.by(() => {
     const id = current.state?.workspace.singGuide.track ?? null;
     return voice.view !== null && !liveMode && id !== null ? (song.tracks.find((tr) => tr.id === id) ?? null) : null;
   });
-  const ghosts = $derived.by((): readonly G.Shown[] | null => {
+  const ghosts = $derived.by((): readonly Notes.Shown[] | null => {
     void ghostVersion;
     if (drums || !(areaW > 0)) return null;
     const others = ghostView.on ? ghostTracks(song.tracks, ghostTrack, ghostHidden(ghostView, song.serial)) : [];
     const tracks = guideTrack && !others.includes(guideTrack) ? [...others, guideTrack] : others;
     if (tracks.length === 0) return null;
     const w = ghostWindow(ghostAt, ppt, areaW);
-    const made = new Map<number, G.Shown>();
+    const made = new Map<number, Notes.Shown>();
     for (const clip of ghostClips(tracks, w.from, w.to)) {
       const take = ghostTake(clip.takeId);
       if (take) made.set(clip.id, ghostShown(take, clip, ghostMade.get(clip.id)));
@@ -227,7 +230,7 @@
     const clip = shown.clip;
     if (!c || !n || !clip || liveMode || pr.take !== n.take.id || clip.takeId !== n.take.id) return null;
     const other = ghostTake(c.other);
-    return other ? diffOfTakes(c, G.noteCount(n), other, clip) : null;
+    return other ? diffOfTakes(c, Notes.noteCount(n), other, clip) : null;
   });
   const pickedIds = $derived(diff ? pickedComing(pr) : []);
   const pickedSet = $derived(pickedIds.length > 0 ? new Set(pickedIds) : null);
@@ -265,10 +268,10 @@
   onDestroy(replayGoing().listen(() => (goingVersion += 1)));
   const replayDiff = $derived.by((): NoteDiff | null => {
     if (!n || pr.take !== n.take.id) return null;
-    if (!liveMode) return pr.replay ? diffOfReplay(pr.replay, G.noteCount(n)) : null;
+    if (!liveMode) return pr.replay ? diffOfReplay(pr.replay, Notes.noteCount(n)) : null;
     void goingVersion;
     const going = rec ? replayGoing().of(rec.id, n.take.id) : null;
-    return going ? diffOfGoing(going, G.noteCount(n)) : null;
+    return going ? diffOfGoing(going, Notes.noteCount(n)) : null;
   });
 
   // ---- Mouse ----
@@ -395,12 +398,12 @@
     const change = moving?.change ?? null;
     const timing = voiceDrag.timing();
     dragReading.text = timing
-      ? t("voice.timeReading", { ms: G.signed(Math.round(timing.ms)) })
+      ? t("voice.timeReading", { ms: Notes.signed(Math.round(timing.ms)) })
       : !moving
         ? null
         : change?.kind === "toKey"
-          ? t("voice.moveKeys", { semitones: G.signed(change.semitones) })
-          : t("voice.moveReading", { cents: G.signed(dragFixCents(change)) });
+          ? t("voice.moveKeys", { semitones: Notes.signed(change.semitones) })
+          : t("voice.moveReading", { cents: Notes.signed(dragFixCents(change)) });
     onreading?.(dragReading.text && e ? { x: e.clientX, y: e.clientY } : null);
   }
   function voiceCancel(): boolean {
@@ -670,7 +673,7 @@
   let wheelRowZoom = 0;
   const ZOOM_NOTCH = 100;
   const scrollMaxTick = $derived.by(() => {
-    let end = Math.max(transport.position, n && G.noteCount(n) > 0 ? G.noteEnd(n, G.noteCount(n) - 1) : 0, shown.clip?.end ?? 0);
+    let end = Math.max(transport.position, n && Notes.noteCount(n) > 0 ? Notes.noteEnd(n, Notes.noteCount(n) - 1) : 0, shown.clip?.end ?? 0);
     for (const tr of song.tracks) for (const c of tr.clips) end = Math.max(end, c.end);
     return Math.max(0, end - areaW / 2 / ppt);
   });
@@ -901,7 +904,7 @@
       ear: earNotes && { notes: earNotes },
       made: aiMarks.on,
     };
-    rollMarks = noteMarks(G.noteCount(notes), d, eraseHover);
+    rollMarks = noteMarks(Notes.noteCount(notes), d, eraseHover);
     untrack(() => {
       redraw("roll");
       redraw("vel");
@@ -1058,9 +1061,9 @@
     for (const k of d.notes) {
       const top = G.keyToY(g, n.take.keys[k]!);
       if (Number.isNaN(top)) continue;
-      x0 = Math.min(x0, G.tickToX(g, G.noteStart(n, k)));
+      x0 = Math.min(x0, G.tickToX(g, Notes.noteStart(n, k)));
       // Drum squares do not show length, so up to the right edge of the square.
-      x1 = Math.max(x1, drumGeom ? G.tickToX(g, G.noteStart(n, k)) + drumGeom.hitW + 1 : G.tickToX(g, G.noteEnd(n, k)));
+      x1 = Math.max(x1, drumGeom ? G.tickToX(g, Notes.noteStart(n, k)) + drumGeom.hitW + 1 : G.tickToX(g, Notes.noteEnd(n, k)));
       y0 = Math.min(y0, top);
       y1 = Math.max(y1, top + rowH);
     }
@@ -1073,13 +1076,13 @@
     const face = (i: number): NoteLook => (selFlags && selFlags[i] ? "selected" : n!.take.velocities[i]!);
     if (d && n && !liveMode) {
       if (d.kind === "move" && d.press.moved) {
-        for (const i of d.notes) out.push({ start: G.noteStart(n, i), end: G.noteEnd(n, i), key: n.take.keys[i]!, face: face(i) });
+        for (const i of d.notes) out.push({ start: Notes.noteStart(n, i), end: Notes.noteEnd(n, i), key: n.take.keys[i]!, face: face(i) });
         return out;
       }
       if (d.kind === "resize" && d.press.moved) {
         for (const i of d.notes) {
-          const start = G.noteStart(n, i) + (d.edge === "start" ? d.ticks : 0);
-          const end = G.noteEnd(n, i) + (d.edge === "end" ? d.ticks : 0);
+          const start = Notes.noteStart(n, i) + (d.edge === "start" ? d.ticks : 0);
+          const end = Notes.noteEnd(n, i) + (d.edge === "end" ? d.ticks : 0);
           out.push({ start, end, key: n.take.keys[i]!, face: face(i) });
         }
         return out;
@@ -1114,7 +1117,7 @@
   // ---- Sounding notes light up (glow.ts). Worked out each frame from the play position; the box and picture change only with the set ----
 
   /** The notes sounding now (indexes in soundFor's take), lit or not. The keyboard column lights their keys. */
-  let soundFor: G.Shown | null = null;
+  let soundFor: Notes.Shown | null = null;
   let soundNow: number[] = [];
   const soundScratch: number[] = [];
   let glowEl = $state<HTMLElement>();
@@ -1122,7 +1125,7 @@
   let glowShown: readonly GlowSpan[] = [];
   let glowAt: GlowBox | null = null;
   let glowView: G.RollGeom | null = null;
-  let glowTake: G.Shown | null = null;
+  let glowTake: Notes.Shown | null = null;
   let glowDpr = 0;
   /** Placed again in the next frame: something the box depends on changed (with the roll's own picture), or the set changed. */
   let glowStale = false;
@@ -1149,13 +1152,13 @@
   });
 
   /** The lit notes as they are placed in the view now: in rows and columns that show, cut to the note area. */
-  function glowSpans(notes: G.Shown, indexes: readonly number[]): GlowSpan[] {
+  function glowSpans(notes: Notes.Shown, indexes: readonly number[]): GlowSpan[] {
     const out: GlowSpan[] = [];
     for (const i of indexes) {
       const top = G.keyToY(g, notes.take.keys[i]!);
       if (Number.isNaN(top) || top + rowH <= 0 || top >= areaHeight) continue;
-      const x0 = G.tickToX(g, G.noteStart(notes, i));
-      const x1 = drumGeom ? x0 + drumGeom.hitW + 1 : G.tickToX(g, G.noteEnd(notes, i));
+      const x0 = G.tickToX(g, Notes.noteStart(notes, i));
+      const x1 = drumGeom ? x0 + drumGeom.hitW + 1 : G.tickToX(g, Notes.noteEnd(notes, i));
       const a = Math.max(0, x0);
       const b = Math.min(areaW, x1);
       if (b > a) out.push({ note: i, x0: a, x1: b });
@@ -1204,7 +1207,7 @@
             top: 0,
             ty: 0,
             areaH: areaHeight,
-            notes: glowShown.map((s) => ({ start: G.noteStart(notes, s.note), end: G.noteEnd(notes, s.note), key: notes.take.keys[s.note]!, face })),
+            notes: glowShown.map((s) => ({ start: Notes.noteStart(notes, s.note), end: Notes.noteEnd(notes, s.note), key: notes.take.keys[s.note]!, face })),
           }
         : null;
     redraw("glow");
@@ -1230,7 +1233,7 @@
 
   let playLine = $state<HTMLElement | null>(null);
   /** The width of the play line's box, which reaches back from the line (AG.lineReach). Changes only with the zoom, the scale and the tempos. */
-  const lineReach = $derived(AG.lineReach(ppt, AG.fastestTempo(timeline), metrics.dpr));
+  const lineReach = $derived(AG.lineReach(ppt, TimeBars.fastestTempo(timeline), metrics.dpr));
   let offsetUs: number | null = null;
   let drawnLinePx = NaN;
   let drawnLineRec = false;
@@ -1393,7 +1396,7 @@
   const usedKeys = $derived.by(() => {
     const used = new Set<number>();
     if (!drums || !n) return used;
-    for (let i = 0; i < n.take.keys.length; i++) if (G.noteShown(n, i)) used.add(n.take.keys[i]!);
+    for (let i = 0; i < n.take.keys.length; i++) if (Notes.noteShown(n, i)) used.add(n.take.keys[i]!);
     return used;
   });
   const drumLabels = $derived.by(() => {
@@ -1430,11 +1433,11 @@
   // ---- Ruler: pressing sets the play position (snapped to the grid; not with Shift), dragging sets the loop range (in bars; the same as the arrange ruler) ----
 
   const rulerView = $derived<AG.View>({ pxPerTick: ppt, scrollX: prView.scrollTick * ppt, width: areaW });
-  const songLoop = $derived(song.loopOn ? AG.loopBars(song.loopRange, map) : null);
+  const songLoop = $derived(song.loopOn ? TimeBars.loopBars(song.loopRange, map) : null);
   /** The look while dragging. Removed when Rust's answer (the next diff) comes. */
-  let loopPreview = $state<AG.BarRange | null>(null);
-  const shownLoop = $derived(loopPreview ? AG.barLoop(loopPreview, map) : songLoop);
-  let rulerDrag: { d: AG.RulerDrag; downX: number; left: number } | null = null;
+  let loopPreview = $state<TimeBars.BarRange | null>(null);
+  const shownLoop = $derived(loopPreview ? TimeBars.barLoop(loopPreview, map) : songLoop);
+  let rulerDrag: { d: Ruler.RulerDrag; downX: number; left: number } | null = null;
   $effect(() => {
     void current.rev;
     untrack(() => {
@@ -1447,13 +1450,13 @@
     if (e.button !== 0 || busy) return;
     const left = (e.currentTarget as HTMLElement).getBoundingClientRect().left;
     const x = e.clientX - left;
-    rulerDrag = { d: AG.startRulerDrag(rulerView, x, map, songLoop, metrics.px("space.2")), downX: x, left };
+    rulerDrag = { d: Ruler.startRulerDrag(rulerView, x, map, songLoop, metrics.px("space.2")), downX: x, left };
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   }
   function rulerMove(e: PointerEvent): void {
     if (!rulerDrag) return;
     const x = e.clientX - rulerDrag.left;
-    if (Math.abs(x - rulerDrag.downX) >= metrics.px("space.1")) loopPreview = AG.dragRange(rulerDrag.d, rulerView, x, map);
+    if (Math.abs(x - rulerDrag.downX) >= metrics.px("space.1")) loopPreview = Ruler.dragRange(rulerDrag.d, rulerView, x, map);
   }
   function rulerUp(e: PointerEvent): void {
     if (!rulerDrag) return;
@@ -1466,7 +1469,7 @@
       const tick = AG.xToTick(rulerView, r.downX);
       command = { type: "locate", tick: Math.max(0, e.shiftKey ? Math.round(tick) : gridTick(map, tick, step, false, pr.grid.division === 0)) };
     } else {
-      const range = AG.dragRange(r.d, rulerView, x, map);
+      const range = Ruler.dragRange(r.d, rulerView, x, map);
       command = { type: "setLoop", fromBar: range.from, toBar: range.to };
     }
     const before = current.rev;
@@ -1495,7 +1498,7 @@
     const p = at(e);
     const hit = G.hitNote(notes, g, p.x, p.y, 0);
     // For a note that is not selected, select only it first.
-    if (hit && notes && !G.indexesOf(selectedRanges).includes(hit.note)) {
+    if (hit && notes && !Notes.indexesOf(selectedRanges).includes(hit.note)) {
       void send({ type: "selectNotes", take: notes.take.id, notes: [hit.note], mode: "replace" });
     }
     // A row is pressed after the list is shown, so the intent is made from the state at that time.
@@ -1510,7 +1513,7 @@
         const state = current.state;
         const shownNow = liveMode ? null : n;
         if (!state || !shownNow || state.pianoRoll.take !== shownNow.take.id) return;
-        const picked = G.indexesOf(state.pianoRoll.selectedNotes).filter((i) => i < shownNow.take.starts.length);
+        const picked = Notes.indexesOf(state.pianoRoll.selectedNotes).filter((i) => i < shownNow.take.starts.length);
         void send({ type: "unquantize", take: shownNow.take.id, notes: picked });
       },
       pasteAt: (tick) => void send({ type: "pasteNotes", at: tick }),
@@ -1685,7 +1688,7 @@
         >▾ <span use:term={"ベロシティ"}>{t("pr.velocity")}</span></button
       >
       {#if selectedRanges.length > 0 && n}
-        {@const values = G.indexesOf(selectedRanges).slice(0, 3).map((i) => n.take.velocities[i])}
+        {@const values = Notes.indexesOf(selectedRanges).slice(0, 3).map((i) => n.take.velocities[i])}
         <span class="m-num m-lbl">{t("pr.velocitySelected", { values: values.join(" ") })}</span>
       {:else}
         <span></span>

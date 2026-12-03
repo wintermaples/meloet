@@ -12,7 +12,7 @@ import {
   stepTempo,
   ticksPerBar,
   ticksPerBeat,
-} from "../src/components/time";
+} from "../src/time/position";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 const bbt = (tick: number, num: number, den: number) => {

@@ -6,7 +6,7 @@
 
 import { DRUM_ROWS } from "../../bridge";
 import { metrics } from "../metrics.svelte";
-import { TICKS_PER_QUARTER } from "../time";
+import { TICKS_PER_QUARTER } from "../../time/position";
 
 export type Tool = "select" | "draw" | "erase";
 

@@ -1,12 +1,12 @@
 // The text of the chosen clip panel (spec 3 (93-4), mock F7-AudioEdit). Pure functions that do not know the DOM.
 // Position 「7. 1. 0000」, length 「2. 0. 0000」 (bar . beat . tick, all from 0), fade 「0.0480」 (beat . tick).
 
-import type { StretchView } from "../../bridge";
-import { t } from "../../text";
-import { signed } from "../pianoroll/geom";
-import { parseNoteLength, parseNotePosition } from "../pianoroll/noteFields";
-import { noteLengthText } from "../format";
-import { tickText, ticksPerBar, ticksPerBeat, type Bars, type Meter } from "../time";
+import type { StretchView } from "../bridge";
+import { t } from "../text";
+import { signed } from "./notes";
+import { parseNoteLength, parseNotePosition } from "./noteFields";
+import { noteLengthText } from "./format";
+import { tickText, ticksPerBar, ticksPerBeat, type Bars, type Meter } from "../time/position";
 
 /** 「2. 0. 0000」: the clip length. */
 export function clipLengthLabel(ticks: number, meter: Meter): string {

@@ -4,10 +4,10 @@
 // Names are drum piece names (DRUM_ROWS names for built-in kits, the GM key number table for SF2, the plugin's own names for a plugin);
 // keys not in the table use note names.
 
-import { DRUM_ROWS, FIRST_SLICE_KEY, INSTRUMENT_GROUPS, type AppState, type ClipView, type InstrumentKind, type KeyCount, type PluginKeyName, type TrackView } from "../../bridge";
-import { findTerm, t, textLanguage, type TextKey } from "../../text";
-import { noteName } from "../meterFormat";
-import { gmDrumName } from "../sounds";
+import { DRUM_ROWS, FIRST_SLICE_KEY, INSTRUMENT_GROUPS, type AppState, type ClipView, type InstrumentKind, type KeyCount, type PluginKeyName, type TrackView } from "../bridge";
+import { findTerm, t, textLanguage, type TextKey } from "../text";
+import { noteName } from "./meterFormat";
+import { gmDrumName } from "./sounds";
 
 /** The keys of the built-in kit rows (from the top row). */
 export const DRUM_KEYS: readonly number[] = DRUM_ROWS.map((r) => r.key);

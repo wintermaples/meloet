@@ -5,7 +5,7 @@ import type { AppState, StatusMessage } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
-import { standInTip } from "../src/components/sounds";
+import { standInTip } from "../src/model/sounds";
 import StatusLine from "../src/components/StatusLine.svelte";
 import TrackHeads from "../src/components/TrackHeads.svelte";
 import { closeMenu } from "../src/lib/menu";

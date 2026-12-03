@@ -21,7 +21,10 @@
       "may": ["bridge", "text", "time"],
       "typesFrom": ["design"],
       "pure": true,
-      "sharedBy": 2
+      "sharedBy": 2,
+      "notShared": {
+        "model/noteFields.ts": "model/clipFields.ts reads the fields of the selected notes, so it cannot live in features/pianoroll"
+      }
     },
     { "name": "gl", "paths": ["gl"] },
     { "name": "geom", "paths": ["geom"] },
@@ -80,14 +83,13 @@
     "components/timeline/": "features/timeline",
     "components/Arrange.svelte": "features/arrange",
     "components/arrangeDrag.ts": "features/arrange",
-    "components/clipEdits.ts": "features/arrange",
+    "components/arrangeGeom.ts": "features/arrange",
     "components/FileDropNotice.svelte": "features/arrange",
     "components/TrackHeads.svelte": "features/tracks",
     "components/trackMenu.ts": "features/tracks",
     "components/freeze.ts": "features/tracks",
     "components/Shelf.svelte": "features/shelf",
     "components/shelfList.ts": "features/shelf",
-    "components/sfz.ts": "features/shelf",
     "components/unadd.ts": "features/shelf",
     "components/UnaddDialog.svelte": "features/shelf",
     "components/SettingsDialog.svelte": "features/settings",
@@ -112,7 +114,6 @@
     "components/ZoomMenu.svelte": "features/status",
     "components/WindowsMenu.svelte": "features/plugins",
     "components/SongDialog.svelte": "features/song",
-    "components/songDialog.ts": "features/song",
     "components/MidiAskDialog.svelte": "features/song",
     "components/RecoveryHint.svelte": "features/song",
     "components/LyricsStrip.svelte": "features/timeline",
@@ -128,15 +129,7 @@
     "components/WindowMark.svelte": "parts",
     "components/fit.ts": "parts",
     "components/common.css": "parts",
-    "components/format.ts": "model",
-    "components/valueClamp.ts": "model",
-    "components/meterFormat.ts": "model",
-    "components/sounds.ts": "model",
-    "components/keyboardName.ts": "model",
-    "components/keysIn.ts": "model",
-    "components/manyTracks.ts": "model",
-    "components/arrangeGeom.ts": "geom",
-    "components/time.ts": "time",
+    "components/keysIn.ts": "parts",
     "components/metrics.svelte.ts": "state",
     "components/tracks.svelte.ts": "state",
     "components/clipName.svelte.ts": "state"
@@ -149,8 +142,8 @@
     },
     {
       "edge": "commands -> features/arrange",
-      "why": "the key actions reach repeatBox.svelte.ts; they become the feature's operations (R4, R7); clipEdits.ts: the pure part → model/ (P2)",
-      "imports": ["keys/attach.ts -> components/arrange/repeatBox.svelte.ts", "keys/attach.ts -> components/clipEdits.ts"]
+      "why": "the key actions reach repeatBox.svelte.ts; they become the feature's operations (R4, R7)",
+      "imports": ["keys/attach.ts -> components/arrange/repeatBox.svelte.ts"]
     },
     {
       "edge": "commands -> features/automation",
@@ -196,25 +189,13 @@
       ]
     },
     {
-      "edge": "commands -> features/params",
-      "why": "selected.ts → model/params.ts (P2)",
-      "imports": ["keys/attach.ts -> components/params/selected.ts"]
-    },
-    {
       "edge": "commands -> features/pianoroll",
-      "why": "the key actions reach commands.ts; they become the feature's operations (R4, R7); pianoroll/geom.ts: selection and grid → model/notes.ts (P2); shown.svelte.ts → state/shown.svelte.ts (P3); shownNotes.ts → model/ (P2); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
+      "why": "the key actions reach commands.ts; they become the feature's operations (R4, R7); shown.svelte.ts → state/shown.svelte.ts (P3); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
       "imports": [
         "keys/attach.ts -> components/pianoroll/commands.ts",
-        "keys/attach.ts -> components/pianoroll/geom.ts",
         "keys/attach.ts -> components/pianoroll/shown.svelte.ts",
-        "keys/attach.ts -> components/pianoroll/shownNotes.ts",
         "keys/attach.ts -> components/pianoroll/view.svelte.ts"
       ]
-    },
-    {
-      "edge": "commands -> features/song",
-      "why": "songDialog.ts → model/ (P2)",
-      "imports": ["keys/attach.ts -> components/songDialog.ts"]
     },
     {
       "edge": "commands -> features/timeline",
@@ -232,12 +213,11 @@
     },
     {
       "edge": "features/ai -> features/mixer",
-      "why": "mixListen.ts → model/ (P2); proposal.ts (features/ai) reads compare.ts (features/mixer): no home decided yet (review when it moves); stripName.ts → model/mix.ts (P2)",
+      "why": "mixListen.ts reads compareAmount of compare.ts, which also builds menu rows (parts): no home decided yet (review when it moves); proposal.ts (features/ai) reads compare.ts (features/mixer): no home decided yet (review when it moves)",
       "imports": [
         "components/proposal/ProposalBox.svelte -> components/mixer/mixListen.ts",
         "components/proposal/proposal.ts -> components/mixer/compare.ts",
-        "components/proposal/proposal.ts -> components/mixer/mixListen.ts",
-        "components/proposal/proposal.ts -> components/mixer/stripName.ts"
+        "components/proposal/proposal.ts -> components/mixer/mixListen.ts"
       ]
     },
     {
@@ -252,42 +232,30 @@
     },
     {
       "edge": "features/arrange -> features/automation",
-      "why": "composition: Arrange.svelte nests AutoLane.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests WriteLine.svelte (until the band rebuild passes it in); autoGeom.ts: the rows part → geom/lanes.ts (P2); laneValue.ts → model/lanes.ts (P2); coverIf.ts → gl/coverIf.ts (P5)",
+      "why": "composition: Arrange.svelte nests AutoLane.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests WriteLine.svelte (until the band rebuild passes it in); coverIf.ts → gl/coverIf.ts (P5)",
       "imports": [
         "components/Arrange.svelte -> components/automation/AutoLane.svelte",
         "components/Arrange.svelte -> components/automation/WriteLine.svelte",
-        "components/Arrange.svelte -> components/automation/autoGeom.ts",
-        "components/Arrange.svelte -> components/automation/laneValue.ts",
         "components/arrange/AudioClipNotes.svelte -> components/automation/coverIf.ts"
       ]
     },
     {
       "edge": "features/arrange -> features/mixer",
-      "why": "VScrollbar.svelte → parts/ (P4); mixer/scale.ts → model/mix.ts (P2)",
+      "why": "VScrollbar.svelte → parts/ (P4); the fader scale of mixer/scale.ts (dbToFrac, fracToDb) reads the values of meterScale (design), which model/ may not: no home decided yet (review when it moves)",
       "imports": [
         "components/Arrange.svelte -> components/mixer/VScrollbar.svelte",
         "components/arrange/audioClipGeom.ts -> components/mixer/scale.ts"
       ]
     },
     {
-      "edge": "features/arrange -> features/params",
-      "why": "clipFields.ts → model/ (P2); eq.ts → model/eq.ts (P2)",
-      "imports": [
-        "components/Arrange.svelte -> components/params/clipFields.ts",
-        "components/arrange/AudioClipHandles.svelte -> components/params/clipFields.ts",
-        "components/arrange/clash.ts -> components/params/eq.ts"
-      ]
-    },
-    {
       "edge": "features/arrange -> features/pianoroll",
-      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3); pianoroll/geom.ts: selection and grid → model/notes.ts (P2)",
+      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
       "imports": [
         "components/Arrange.svelte -> components/pianoroll/view.svelte.ts",
         "components/arrange/AudioClipHandles.svelte -> components/pianoroll/view.svelte.ts",
         "components/arrange/FadeBox.svelte -> components/pianoroll/view.svelte.ts",
         "components/arrange/LevelLine.svelte -> components/pianoroll/view.svelte.ts",
-        "components/arrange/WarpMarks.svelte -> components/pianoroll/view.svelte.ts",
-        "components/arrangeDrag.ts -> components/pianoroll/geom.ts"
+        "components/arrange/WarpMarks.svelte -> components/pianoroll/view.svelte.ts"
       ]
     },
     {
@@ -302,7 +270,7 @@
     },
     {
       "edge": "features/arrange -> features/takes",
-      "why": "composition: Arrange.svelte nests CompBand.svelte (until the band rebuild passes it in); comp.ts: the pure part → model/ (P2); compState.svelte.ts → state/ (P3)",
+      "why": "composition: Arrange.svelte nests CompBand.svelte (until the band rebuild passes it in); comp.ts holds px (GlRect) beside the rules of takes: its pure part → model/ when it is cut (review when it moves); compState.svelte.ts → state/ (P3)",
       "imports": [
         "components/Arrange.svelte -> components/comp/CompBand.svelte",
         "components/Arrange.svelte -> components/comp/comp.ts",
@@ -311,7 +279,7 @@
     },
     {
       "edge": "features/arrange -> features/timeline",
-      "why": "composition: Arrange.svelte nests ChordsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests LyricsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests MarkerRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests PunchRange.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests SectionOrderBox.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests SectionsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests TempoBand.svelte (until the band rebuild passes it in); pick.ts → state/focus.svelte.ts (P3); sectionOrder.svelte.ts: its open flag → state/boxes.svelte.ts (P3); tempoGeom.ts → geom/ (P2)",
+      "why": "composition: Arrange.svelte nests ChordsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests LyricsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests MarkerRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests PunchRange.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests SectionOrderBox.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests SectionsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests TempoBand.svelte (until the band rebuild passes it in); pick.ts → state/focus.svelte.ts (P3); sectionOrder.svelte.ts: its open flag → state/boxes.svelte.ts (P3)",
       "imports": [
         "components/Arrange.svelte -> components/timeline/ChordsRow.svelte",
         "components/Arrange.svelte -> components/timeline/LyricsRow.svelte",
@@ -321,8 +289,7 @@
         "components/Arrange.svelte -> components/timeline/SectionsRow.svelte",
         "components/Arrange.svelte -> components/timeline/TempoBand.svelte",
         "components/Arrange.svelte -> components/timeline/pick.ts",
-        "components/Arrange.svelte -> components/timeline/sectionOrder.svelte.ts",
-        "components/Arrange.svelte -> components/timeline/tempoGeom.ts"
+        "components/Arrange.svelte -> components/timeline/sectionOrder.svelte.ts"
       ]
     },
     {
@@ -336,13 +303,8 @@
       "imports": ["components/Arrange.svelte -> components/panes.svelte.ts"]
     },
     {
-      "edge": "features/automation -> features/arrange",
-      "why": "folders.ts → model/ (P2)",
-      "imports": ["components/automation/autoGeom.ts -> components/arrange/folders.ts"]
-    },
-    {
       "edge": "features/automation -> features/history",
-      "why": "stepText.ts → model/steps.ts (P2)",
+      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
       "imports": [
         "components/automation/LaneHead.svelte -> components/history/stepText.ts",
         "components/automation/laneAdd.svelte.ts -> components/history/stepText.ts"
@@ -350,19 +312,10 @@
     },
     {
       "edge": "features/automation -> features/mixer",
-      "why": "mixer/scale.ts → model/mix.ts (P2)",
+      "why": "the fader scale of mixer/scale.ts (dbToFrac, fracToDb) reads the values of meterScale (design), which model/ may not: no home decided yet (review when it moves)",
       "imports": [
         "components/automation/handValue.ts -> components/mixer/scale.ts",
         "components/automation/laneValue.ts -> components/mixer/scale.ts"
-      ]
-    },
-    {
-      "edge": "features/automation -> features/params",
-      "why": "selected.ts → model/params.ts (P2); paramRows.ts: the pure part → model/params.ts (P2)",
-      "imports": [
-        "components/automation/AutoLane.svelte -> components/params/selected.ts",
-        "components/automation/LaneHead.svelte -> components/params/selected.ts",
-        "components/automation/laneValue.ts -> components/params/paramRows.ts"
       ]
     },
     {
@@ -379,11 +332,6 @@
       ]
     },
     {
-      "edge": "features/export -> features/mixer",
-      "why": "stripName.ts → model/mix.ts (P2)",
-      "imports": ["components/export/ExportDialog.svelte -> components/mixer/stripName.ts"]
-    },
-    {
       "edge": "features/help -> features/palette",
       "why": "operations.ts → commands/palette.ts (P4)",
       "imports": ["components/keylist/KeyListDialog.svelte -> components/palette/operations.ts"]
@@ -395,13 +343,8 @@
     },
     {
       "edge": "features/history -> features/mixer",
-      "why": "mixListen.ts → model/ (P2); mixer/scale.ts → model/mix.ts (P2); mixer/sends.ts → model/mix.ts (P2); stripName.ts → model/mix.ts (P2)",
-      "imports": [
-        "components/history/HistoryList.svelte -> components/mixer/mixListen.ts",
-        "components/history/stepText.ts -> components/mixer/scale.ts",
-        "components/history/stepText.ts -> components/mixer/sends.ts",
-        "components/history/stepText.ts -> components/mixer/stripName.ts"
-      ]
+      "why": "mixListen.ts reads compareAmount of compare.ts, which also builds menu rows (parts): no home decided yet (review when it moves)",
+      "imports": ["components/history/HistoryList.svelte -> components/mixer/mixListen.ts"]
     },
     {
       "edge": "features/history -> features/palette",
@@ -409,18 +352,13 @@
       "imports": ["components/history/macros.svelte.ts -> components/palette/operations.ts"]
     },
     {
-      "edge": "features/history -> features/params",
-      "why": "paramRows.ts: the pure part → model/params.ts (P2)",
-      "imports": ["components/history/stepText.ts -> components/params/paramRows.ts"]
-    },
-    {
       "edge": "features/history -> features/pianoroll",
-      "why": "ccFields.ts → model/ (P2)",
+      "why": "ccFields.ts reads cc.ts (features/pianoroll): it goes to model/ with the pure part of cc.ts",
       "imports": ["components/history/stepText.ts -> components/pianoroll/ccFields.ts"]
     },
     {
       "edge": "features/history -> features/timeline",
-      "why": "chordLane.ts: the names → model/ (P2)",
+      "why": "chordLane.ts reads keyChords of chords.ts (features/pianoroll): its names → model/ when chords.ts has a home",
       "imports": ["components/history/stepText.ts -> components/timeline/chordLane.ts"]
     },
     {
@@ -430,16 +368,13 @@
     },
     {
       "edge": "features/input -> features/history",
-      "why": "stepText.ts → model/steps.ts (P2)",
+      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
       "imports": ["components/knobs/KnobTies.svelte -> components/history/stepText.ts"]
     },
     {
       "edge": "features/input -> features/pack",
-      "why": "composition: InputMeter.svelte nests PackBand.svelte (until the band rebuild passes it in); pack.ts: the pure part → model/ (P2)",
-      "imports": [
-        "components/InputMeter.svelte -> components/pack/PackBand.svelte",
-        "components/InputMeter.svelte -> components/pack/pack.ts"
-      ]
+      "why": "composition: InputMeter.svelte nests PackBand.svelte (until the band rebuild passes it in)",
+      "imports": ["components/InputMeter.svelte -> components/pack/PackBand.svelte"]
     },
     {
       "edge": "features/input -> features/params",
@@ -448,20 +383,15 @@
     },
     {
       "edge": "features/input -> features/pianoroll",
-      "why": "drums.ts → model/drums.ts (P2); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
-      "imports": [
-        "components/InputMeter.svelte -> components/pianoroll/drums.ts",
-        "components/monitorfx/MonitorFxWindow.svelte -> components/pianoroll/view.svelte.ts"
-      ]
+      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
+      "imports": ["components/monitorfx/MonitorFxWindow.svelte -> components/pianoroll/view.svelte.ts"]
     },
     {
       "edge": "features/mixer -> features/automation",
-      "why": "autoState.svelte.ts → state/ (P3); laneValue.ts → model/lanes.ts (P2); coverIf.ts → gl/coverIf.ts (P5); handValue.ts → model/lanes.ts (P2)",
+      "why": "autoState.svelte.ts → state/ (P3); coverIf.ts → gl/coverIf.ts (P5); handValue.ts reads the app state (current): no home decided yet (review in P3)",
       "imports": [
         "components/mixer/MixerStrips.svelte -> components/automation/autoState.svelte.ts",
-        "components/mixer/MixerStrips.svelte -> components/automation/laneValue.ts",
         "components/mixer/Strip.svelte -> components/automation/coverIf.ts",
-        "components/mixer/Strip.svelte -> components/automation/laneValue.ts",
         "components/mixer/mixDrag.ts -> components/automation/handValue.ts"
       ]
     },
@@ -476,9 +406,8 @@
     },
     {
       "edge": "features/mixer -> features/params",
-      "why": "selected.ts → model/params.ts (P2); ValueField.svelte → parts/ (P4); composition: Strip.svelte nests AutoMark.svelte (until the band rebuild passes it in)",
+      "why": "ValueField.svelte → parts/ (P4); composition: Strip.svelte nests AutoMark.svelte (until the band rebuild passes it in)",
       "imports": [
-        "components/mixer/MixerStrips.svelte -> components/params/selected.ts",
         "components/mixer/PanKnob.svelte -> components/params/ValueField.svelte",
         "components/mixer/SendBar.svelte -> components/params/ValueField.svelte",
         "components/mixer/Strip.svelte -> components/params/AutoMark.svelte",
@@ -550,14 +479,12 @@
     },
     {
       "edge": "features/params -> features/automation",
-      "why": "autoState.svelte.ts → state/ (P3); laneValue.ts → model/lanes.ts (P2); coverIf.ts → gl/coverIf.ts (P5); handValue.ts → model/lanes.ts (P2)",
+      "why": "autoState.svelte.ts → state/ (P3); coverIf.ts → gl/coverIf.ts (P5); handValue.ts reads the app state (current): no home decided yet (review in P3)",
       "imports": [
         "components/params/BuiltinList.svelte -> components/automation/autoState.svelte.ts",
-        "components/params/BuiltinList.svelte -> components/automation/laneValue.ts",
         "components/params/ClipPanel.svelte -> components/automation/coverIf.ts",
         "components/params/ParamRow.svelte -> components/automation/handValue.ts",
-        "components/params/SoundKnobList.svelte -> components/automation/autoState.svelte.ts",
-        "components/params/SoundKnobList.svelte -> components/automation/laneValue.ts"
+        "components/params/SoundKnobList.svelte -> components/automation/autoState.svelte.ts"
       ]
     },
     {
@@ -570,37 +497,22 @@
     },
     {
       "edge": "features/params -> features/mixer",
-      "why": "mixer/scale.ts → model/mix.ts (P2); stripName.ts → model/mix.ts (P2); mixDrag.ts → parts/ (P4)",
+      "why": "mixDrag.ts → parts/ (P4)",
       "imports": [
-        "components/params/ClipPanel.svelte -> components/mixer/scale.ts",
-        "components/params/ClipPanel.svelte -> components/mixer/stripName.ts",
-        "components/params/ClipsPanel.svelte -> components/mixer/scale.ts",
-        "components/params/ClipsPanel.svelte -> components/mixer/stripName.ts",
         "components/params/EqGraph.svelte -> components/mixer/mixDrag.ts",
-        "components/params/ParamsPanel.svelte -> components/mixer/stripName.ts",
-        "components/params/PluginParamRow.svelte -> components/mixer/mixDrag.ts",
-        "components/params/selected.ts -> components/mixer/stripName.ts"
+        "components/params/PluginParamRow.svelte -> components/mixer/mixDrag.ts"
       ]
     },
     {
       "edge": "features/params -> features/pianoroll",
-      "why": "pianoroll/geom.ts: selection and grid → model/notes.ts (P2); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3); noteFields.ts → model/ (P2)",
+      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
       "imports": [
-        "components/params/ClipPanel.svelte -> components/pianoroll/geom.ts",
-        "components/params/ClipsPanel.svelte -> components/pianoroll/geom.ts",
         "components/params/EqGraph.svelte -> components/pianoroll/view.svelte.ts",
         "components/params/ParamRow.svelte -> components/pianoroll/view.svelte.ts",
         "components/params/PluginParamRow.svelte -> components/pianoroll/view.svelte.ts",
         "components/params/SamplerRow.svelte -> components/pianoroll/view.svelte.ts",
-        "components/params/StretchNumber.svelte -> components/pianoroll/view.svelte.ts",
-        "components/params/clipFields.ts -> components/pianoroll/geom.ts",
-        "components/params/clipFields.ts -> components/pianoroll/noteFields.ts"
+        "components/params/StretchNumber.svelte -> components/pianoroll/view.svelte.ts"
       ]
-    },
-    {
-      "edge": "features/params -> features/shelf",
-      "why": "sfz.ts → model/ (P2)",
-      "imports": ["components/params/ParamsPanel.svelte -> components/sfz.ts"]
     },
     {
       "edge": "features/params -> shell",
@@ -616,32 +528,17 @@
       ]
     },
     {
-      "edge": "features/pianoroll -> features/arrange",
-      "why": "follow.ts → model/follow.ts (P2)",
-      "imports": ["components/pianoroll/voice.ts -> components/arrange/follow.ts"]
-    },
-    {
       "edge": "features/pianoroll -> features/params",
       "why": "ValueField.svelte → parts/ (P4)",
       "imports": ["components/pianoroll/PercentSlider.svelte -> components/params/ValueField.svelte"]
     },
     {
-      "edge": "features/pianoroll -> features/takes",
-      "why": "retake.ts: the pure part → model/ (P2)",
-      "imports": ["components/pianoroll/VoicePanel.svelte -> components/retake/retake.ts"]
-    },
-    {
       "edge": "features/pianoroll -> features/timeline",
-      "why": "chordLane.ts: the names → model/ (P2)",
+      "why": "Roll.svelte and paint.ts read the chord rows of chordLane.ts (features/timeline): no home decided yet (review when it moves)",
       "imports": [
         "components/pianoroll/Roll.svelte -> components/timeline/chordLane.ts",
         "components/pianoroll/paint.ts -> components/timeline/chordLane.ts"
       ]
-    },
-    {
-      "edge": "features/settings -> features/pack",
-      "why": "pack.ts: the pure part → model/ (P2)",
-      "imports": ["components/SettingsDialog.svelte -> components/pack/pack.ts"]
     },
     {
       "edge": "features/settings -> features/params",
@@ -657,11 +554,6 @@
       "edge": "features/shelf -> features/arrange",
       "why": "materialDrag.svelte.ts (features/shelf) reads fileDrag.svelte.ts (features/arrange): no home decided yet (review when it moves)",
       "imports": ["components/materials/materialDrag.svelte.ts -> components/arrange/fileDrag.svelte.ts"]
-    },
-    {
-      "edge": "features/shelf -> features/mixer",
-      "why": "stripName.ts → model/mix.ts (P2)",
-      "imports": ["components/Shelf.svelte -> components/mixer/stripName.ts"]
     },
     {
       "edge": "features/shelf -> features/pianoroll",
@@ -680,11 +572,6 @@
       "edge": "features/shelf -> shell",
       "why": "panes.svelte.ts → state/ (P3)",
       "imports": ["components/Shelf.svelte -> components/panes.svelte.ts"]
-    },
-    {
-      "edge": "features/status -> features/arrange",
-      "why": "clipEdits.ts: the pure part → model/ (P2)",
-      "imports": ["components/StatusLine.svelte -> components/clipEdits.ts"]
     },
     {
       "edge": "features/status -> features/automation",
@@ -706,37 +593,20 @@
     },
     {
       "edge": "features/status -> features/history",
-      "why": "stepText.ts → model/steps.ts (P2)",
+      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
       "imports": ["components/StatusLine.svelte -> components/history/stepText.ts"]
     },
     {
-      "edge": "features/status -> features/mixer",
-      "why": "stripName.ts → model/mix.ts (P2)",
-      "imports": ["components/StatusLine.svelte -> components/mixer/stripName.ts"]
-    },
-    {
-      "edge": "features/status -> features/pack",
-      "why": "pack.ts: the pure part → model/ (P2)",
-      "imports": ["components/StatusLine.svelte -> components/pack/pack.ts"]
-    },
-    {
       "edge": "features/status -> features/params",
-      "why": "eq.ts → model/eq.ts (P2); paramRows.ts: the pure part → model/params.ts (P2); paramUi.svelte.ts → state/ (P3)",
-      "imports": [
-        "components/StatusLine.svelte -> components/params/eq.ts",
-        "components/StatusLine.svelte -> components/params/paramRows.ts",
-        "components/StatusLine.svelte -> components/params/paramUi.svelte.ts"
-      ]
+      "why": "paramUi.svelte.ts → state/ (P3)",
+      "imports": ["components/StatusLine.svelte -> components/params/paramUi.svelte.ts"]
     },
     {
       "edge": "features/status -> features/pianoroll",
-      "why": "chordPick.svelte.ts → state/ (P3); drums.ts → model/drums.ts (P2); pianoroll/geom.ts: selection and grid → model/notes.ts (P2); shown.svelte.ts → state/shown.svelte.ts (P3); sounding.ts → model/ (P2); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
+      "why": "chordPick.svelte.ts → state/ (P3); shown.svelte.ts → state/shown.svelte.ts (P3); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
       "imports": [
         "components/StatusLine.svelte -> components/pianoroll/chordPick.svelte.ts",
-        "components/StatusLine.svelte -> components/pianoroll/drums.ts",
-        "components/StatusLine.svelte -> components/pianoroll/geom.ts",
         "components/StatusLine.svelte -> components/pianoroll/shown.svelte.ts",
-        "components/StatusLine.svelte -> components/pianoroll/sounding.ts",
         "components/StatusLine.svelte -> components/pianoroll/view.svelte.ts"
       ]
     },
@@ -744,11 +614,6 @@
       "edge": "features/status -> features/plugins",
       "why": "composition: StatusLine.svelte nests WindowsMenu.svelte (until the band rebuild passes it in)",
       "imports": ["components/StatusLine.svelte -> components/WindowsMenu.svelte"]
-    },
-    {
-      "edge": "features/status -> features/shelf",
-      "why": "sfz.ts → model/ (P2)",
-      "imports": ["components/StatusLine.svelte -> components/sfz.ts"]
     },
     {
       "edge": "features/takes -> features/arrange",
@@ -760,19 +625,15 @@
     },
     {
       "edge": "features/takes -> features/pianoroll",
-      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3); drums.ts → model/drums.ts (P2)",
-      "imports": [
-        "components/comp/CompBand.svelte -> components/pianoroll/view.svelte.ts",
-        "components/retake/retake.ts -> components/pianoroll/drums.ts"
-      ]
+      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
+      "imports": ["components/comp/CompBand.svelte -> components/pianoroll/view.svelte.ts"]
     },
     {
       "edge": "features/timeline -> features/pianoroll",
-      "why": "ChordPicker.svelte (features/timeline) reads audition.ts (features/pianoroll): no home decided yet (review when it moves); composition: ChordsRow.svelte nests ScaleMenu.svelte (until the band rebuild passes it in); drums.ts → model/drums.ts (P2); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3); chordLane.ts (features/timeline) reads chords.ts (features/pianoroll): no home decided yet (review when it moves)",
+      "why": "ChordPicker.svelte (features/timeline) reads audition.ts (features/pianoroll): no home decided yet (review when it moves); composition: ChordsRow.svelte nests ScaleMenu.svelte (until the band rebuild passes it in); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3); chordLane.ts (features/timeline) reads chords.ts (features/pianoroll): no home decided yet (review when it moves)",
       "imports": [
         "components/timeline/ChordPicker.svelte -> components/pianoroll/audition.ts",
         "components/timeline/ChordsRow.svelte -> components/pianoroll/ScaleMenu.svelte",
-        "components/timeline/ChordsRow.svelte -> components/pianoroll/drums.ts",
         "components/timeline/ChordsRow.svelte -> components/pianoroll/view.svelte.ts",
         "components/timeline/LyricsPasteBox.svelte -> components/pianoroll/view.svelte.ts",
         "components/timeline/LyricsRow.svelte -> components/pianoroll/view.svelte.ts",
@@ -795,55 +656,42 @@
     },
     {
       "edge": "features/tracks -> features/arrange",
-      "why": "composition: TrackHeads.svelte nests ClashHead.svelte (until the band rebuild passes it in); folders.ts → model/ (P2); trackMenu.ts (features/tracks) reads clash.ts (features/arrange): no home decided yet (review when it moves)",
+      "why": "composition: TrackHeads.svelte nests ClashHead.svelte (until the band rebuild passes it in); trackMenu.ts (features/tracks) reads clash.ts (features/arrange): no home decided yet (review when it moves)",
       "imports": [
         "components/TrackHeads.svelte -> components/arrange/ClashHead.svelte",
-        "components/TrackHeads.svelte -> components/arrange/folders.ts",
         "components/trackMenu.ts -> components/arrange/clash.ts"
       ]
     },
     {
       "edge": "features/tracks -> features/automation",
-      "why": "composition: TrackHeads.svelte nests LaneAddRow.svelte (until the band rebuild passes it in); composition: TrackHeads.svelte nests LaneHead.svelte (until the band rebuild passes it in); autoGeom.ts: the rows part → geom/lanes.ts (P2); autoState.svelte.ts → state/ (P3); laneAdd.svelte.ts → state/ (P3); TrackHeads.svelte (features/tracks) reads laneMenu.ts (features/automation): no home decided yet (review when it moves); laneValue.ts → model/lanes.ts (P2)",
+      "why": "composition: TrackHeads.svelte nests LaneAddRow.svelte (until the band rebuild passes it in); composition: TrackHeads.svelte nests LaneHead.svelte (until the band rebuild passes it in); autoState.svelte.ts → state/ (P3); laneAdd.svelte.ts → state/ (P3); TrackHeads.svelte (features/tracks) reads laneMenu.ts (features/automation): no home decided yet (review when it moves)",
       "imports": [
         "components/TrackHeads.svelte -> components/automation/LaneAddRow.svelte",
         "components/TrackHeads.svelte -> components/automation/LaneHead.svelte",
-        "components/TrackHeads.svelte -> components/automation/autoGeom.ts",
         "components/TrackHeads.svelte -> components/automation/autoState.svelte.ts",
         "components/TrackHeads.svelte -> components/automation/laneAdd.svelte.ts",
-        "components/TrackHeads.svelte -> components/automation/laneMenu.ts",
-        "components/TrackHeads.svelte -> components/automation/laneValue.ts"
+        "components/TrackHeads.svelte -> components/automation/laneMenu.ts"
       ]
     },
     {
       "edge": "features/tracks -> features/history",
-      "why": "stepText.ts → model/steps.ts (P2)",
+      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
       "imports": ["components/TrackHeads.svelte -> components/history/stepText.ts"]
     },
     {
       "edge": "features/tracks -> features/mixer",
-      "why": "TrackHeads.svelte (features/tracks) reads control.svelte.ts (features/mixer): no home decided yet (review when it moves); mixer/scale.ts → model/mix.ts (P2); stripName.ts → model/mix.ts (P2)",
-      "imports": [
-        "components/TrackHeads.svelte -> components/mixer/control.svelte.ts",
-        "components/TrackHeads.svelte -> components/mixer/scale.ts",
-        "components/templates/templates.svelte.ts -> components/mixer/stripName.ts"
-      ]
+      "why": "TrackHeads.svelte (features/tracks) reads control.svelte.ts (features/mixer): no home decided yet (review when it moves)",
+      "imports": ["components/TrackHeads.svelte -> components/mixer/control.svelte.ts"]
     },
     {
       "edge": "features/tracks -> features/params",
-      "why": "ValueField.svelte → parts/ (P4); selected.ts → model/params.ts (P2)",
-      "imports": [
-        "components/TrackHeads.svelte -> components/params/ValueField.svelte",
-        "components/TrackHeads.svelte -> components/params/selected.ts"
-      ]
+      "why": "ValueField.svelte → parts/ (P4)",
+      "imports": ["components/TrackHeads.svelte -> components/params/ValueField.svelte"]
     },
     {
       "edge": "features/tracks -> features/pianoroll",
-      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3); drums.ts → model/drums.ts (P2)",
-      "imports": [
-        "components/TrackHeads.svelte -> components/pianoroll/view.svelte.ts",
-        "components/trackMenu.ts -> components/pianoroll/drums.ts"
-      ]
+      "why": "view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
+      "imports": ["components/TrackHeads.svelte -> components/pianoroll/view.svelte.ts"]
     },
     {
       "edge": "features/tracks -> features/plugins",
@@ -855,7 +703,7 @@
     },
     {
       "edge": "features/tracks -> features/takes",
-      "why": "composition: TrackHeads.svelte nests CompHead.svelte (until the band rebuild passes it in); comp.ts: the pure part → model/ (P2); compState.svelte.ts → state/ (P3)",
+      "why": "composition: TrackHeads.svelte nests CompHead.svelte (until the band rebuild passes it in); comp.ts holds px (GlRect) beside the rules of takes: its pure part → model/ when it is cut (review when it moves); compState.svelte.ts → state/ (P3)",
       "imports": [
         "components/TrackHeads.svelte -> components/comp/CompHead.svelte",
         "components/TrackHeads.svelte -> components/comp/comp.ts",
@@ -883,16 +731,6 @@
       "imports": ["components/MetronomeWindow.svelte -> components/pianoroll/view.svelte.ts"]
     },
     {
-      "edge": "gl -> features/params",
-      "why": "eq.ts → model/eq.ts (P2)",
-      "imports": ["gl/eqPaint.ts -> components/params/eq.ts"]
-    },
-    {
-      "edge": "model -> parts",
-      "why": "keysIn.ts (model) reads contextMenu.svelte.ts (parts): no home decided yet (review when it moves)",
-      "imports": ["components/keysIn.ts -> components/menu/contextMenu.svelte.ts"]
-    },
-    {
       "edge": "parts -> commands",
       "why": "the key names a menu row shows come from the registry (R3, R6)",
       "imports": ["components/menu/ContextMenu.svelte -> keys/keys.ts"]
@@ -914,21 +752,6 @@
         "components/menu/MenuList.svelte -> components/menu/menus.ts",
         "components/menu/contextMenu.svelte.ts -> components/menu/menus.ts"
       ]
-    },
-    {
-      "edge": "scenes -> features/arrange",
-      "why": "follow.ts → model/follow.ts (P2)",
-      "imports": ["../scenes/fakeR4.ts -> components/arrange/follow.ts"]
-    },
-    {
-      "edge": "scenes -> features/params",
-      "why": "eq.ts → model/eq.ts (P2)",
-      "imports": ["../scenes/fakeR14M5.ts -> components/params/eq.ts"]
-    },
-    {
-      "edge": "scenes -> features/pianoroll",
-      "why": "voiceTime.ts → model/ (P2)",
-      "imports": ["../scenes/fakeR4.ts -> components/pianoroll/voiceTime.ts"]
     },
     {
       "edge": "shell -> features/ai",
@@ -1012,21 +835,15 @@
     },
     {
       "edge": "shell -> features/params",
-      "why": "the shell mounts ParamsPanel.svelte by its file; it comes through the face at P5; paramRows.ts: the pure part → model/params.ts (P2); selected.ts → model/params.ts (P2)",
-      "imports": [
-        "components/RightRail.svelte -> components/params/ParamsPanel.svelte",
-        "components/RightRail.svelte -> components/params/paramRows.ts",
-        "components/RightRail.svelte -> components/params/selected.ts"
-      ]
+      "why": "the shell mounts ParamsPanel.svelte by its file; it comes through the face at P5",
+      "imports": ["components/RightRail.svelte -> components/params/ParamsPanel.svelte"]
     },
     {
       "edge": "shell -> features/pianoroll",
-      "why": "the shell mounts PianoRoll.svelte by its file; it comes through the face at P5; pianoroll/geom.ts: selection and grid → model/notes.ts (P2); shown.svelte.ts → state/shown.svelte.ts (P3); shownNotes.ts → model/ (P2); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
+      "why": "the shell mounts PianoRoll.svelte by its file; it comes through the face at P5; shown.svelte.ts → state/shown.svelte.ts (P3); view.svelte.ts splits: onDragCancel, dragReading → state/drag.svelte.ts, focus and picked → state/focus.svelte.ts (P3)",
       "imports": [
         "components/LowerBand.svelte -> components/pianoroll/PianoRoll.svelte",
-        "components/menu/menus.ts -> components/pianoroll/geom.ts",
         "components/menu/menus.ts -> components/pianoroll/shown.svelte.ts",
-        "components/menu/menus.ts -> components/pianoroll/shownNotes.ts",
         "components/menu/menus.ts -> components/pianoroll/view.svelte.ts",
         "components/panes.svelte.ts -> components/pianoroll/view.svelte.ts"
       ]
@@ -1108,11 +925,6 @@
         "components/tracks.svelte.ts -> components/materials/materialList.ts",
         "components/tracks.svelte.ts -> components/shelfList.ts"
       ]
-    },
-    {
-      "edge": "state -> features/timeline",
-      "why": "sectionLane.ts → time/heard.ts (P2)",
-      "imports": ["state/app.svelte.ts -> components/timeline/sectionLane.ts"]
     }
   ]
 }

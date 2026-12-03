@@ -5,7 +5,7 @@ import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../scenes/fakeAudi
 import { fakeVoicePitch, fakeVoiceTake, reduceVoice } from "../scenes/fakeR13V5";
 import type { ClipView, Command } from "../src/bridge/types";
 import { decodeVoice, encodeVoice, KEEP_VOICES, VoiceStore, type Voice } from "../src/bridge/voice";
-import { clipFrameAt, cachedSourceMap, followClipOf } from "../src/components/arrange/follow";
+import { clipFrameAt, cachedSourceMap, followClipOf } from "../src/model/follow";
 import type { RollGeom } from "../src/components/pianoroll/geom";
 import { blobsInBox, centsToKey, clipTickAt, dragFix, dragFixCents, fixedNote, hitBlob, layoutVoice, movedCents, noteMidY, VoiceDrag, type VoiceLayout } from "../src/components/pianoroll/voice";
 import { TempoMap } from "../src/time/tempoMap";

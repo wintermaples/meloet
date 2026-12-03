@@ -6,8 +6,9 @@ import type { ClipView, TakeNotes, TrackView } from "../../bridge";
 import type { Batch } from "../../gl/batch";
 import { rgb } from "../../gl/color";
 import { HAIR, type Box } from "../../gl/paint";
-import { trackDrums } from "./drums";
-import { eachNoteIn, noteEnd, noteStart, shownOf, type RollGeom, type Shown } from "./geom";
+import { trackDrums } from "../../model/drums";
+import { eachNoteIn, noteEnd, noteStart, shownOf, type Shown } from "../../model/notes";
+import { type RollGeom } from "./geom";
 
 /** The most rectangles of other tracks in one picture. Past it, the notes farthest from the play line are left out. */
 export const GHOST_MAX = 20000;

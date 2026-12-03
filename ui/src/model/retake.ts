@@ -1,10 +1,10 @@
 // 「お手本」 and 「歌い直しリスト」: the words of the box and of the guide's list. Pure functions; Rust measures
 // everything (`WorkspaceView.retake`, `WorkspaceView.singGuide`).
 
-import type { GuideChoice, RetakeRow, RetakeView, SingGuideView, TrackView } from "../../bridge";
-import { STATUS_JOIN, t } from "../../text";
-import { noteName } from "../meterFormat";
-import { trackDrums } from "../pianoroll/drums";
+import type { GuideChoice, RetakeRow, RetakeView, SingGuideView, TrackView } from "../bridge";
+import { STATUS_JOIN, t } from "../text";
+import { noteName } from "./meterFormat";
+import { trackDrums } from "./drums";
 
 const label = (track: TrackView) => t("track.label", { number: track.number, name: track.name });
 

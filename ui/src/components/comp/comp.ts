@@ -6,7 +6,7 @@
 import { COMP_ROWS_MAX, type AudioTakeView, type ClipView, type CompPiece } from "../../bridge";
 import type { ColorName } from "../../design/tokens";
 import type { GlRect } from "../../gl/slot";
-import { tickToX, type View } from "../arrangeGeom";
+import { tickToX, type View } from "../../geom/lanes";
 
 /** What the clip plays: its comp, or the shown take all along. */
 export const piecesOf = (clip: ClipView): CompPiece[] => (clip.comp.length > 0 ? clip.comp : [{ from: 0, take: clip.takeId }]);

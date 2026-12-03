@@ -4,7 +4,7 @@
 
 import { MAX_ENVELOPE_MS, type SamplerFormView, type SamplerKeysView, type SamplerView } from "../../bridge";
 import { t } from "../../text";
-import { noteName } from "../meterFormat";
+import { noteName } from "../../model/meterFormat";
 
 /** How a bar maps to its values: straight, or (`time`) squared so the short times have room. `step` and `fine` are what ← → move. */
 export interface SamplerScale {

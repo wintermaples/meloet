@@ -18,23 +18,23 @@
   import { term, tip } from "../lib/tip.svelte";
   import { current, send } from "../state/app.svelte";
   import { findTerm, t } from "../text";
-  import { dbNumber } from "./format";
+  import { dbNumber } from "../model/format";
   import { openContextMenu } from "./menu/contextMenu.svelte";
   import { metrics } from "./metrics.svelte";
   import { onDragCancel } from "./pianoroll/view.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
   import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "./keysIn";
   import { freezeButton } from "./freeze";
-  import { soundRefName, soundViewName, standInTip } from "./sounds";
+  import { soundRefName, soundViewName, standInTip } from "../model/sounds";
   import { openShelf, trackEdit } from "./tracks.svelte";
-  import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "./arrange/folders";
+  import { folderLayout, folderOf, placeOf, trackDrop, type DropEntry } from "../geom/folders";
   import type { FolderView } from "../bridge";
-  import { byKey, runsKept, spansHeight, type Run } from "./manyTracks";
-  import { arrangeRows, showsAddRow } from "./automation/autoGeom";
+  import { byKey, runsKept, spansHeight, type Run } from "../model/manyTracks";
+  import { arrangeRows, showsAddRow } from "../geom/lanes";
   import LaneAddRow from "./automation/LaneAddRow.svelte";
   import LaneHead from "./automation/LaneHead.svelte";
   import { laneMenu } from "./automation/laneMenu";
-  import { masterHome, masterOwner } from "./automation/laneValue";
+  import { masterHome, masterOwner } from "../model/lanes";
   import { shownMuted } from "./automation/autoState.svelte";
   import { laneNameText } from "./history/stepText";
   import { bandHeight } from "./comp/comp";
@@ -42,11 +42,11 @@
   import ClashHead from "./arrange/ClashHead.svelte";
   import { openCompOf } from "./comp/compState.svelte";
   import { laneAddOpenFor, openLaneAdd } from "./automation/laneAdd.svelte";
-  import { windowOf } from "./params/selected";
+  import { windowOf } from "../model/params";
   import WindowMark from "./WindowMark.svelte";
   import ValueField from "./params/ValueField.svelte";
   import { gainCommand } from "./mixer/control.svelte";
-  import { faderText, parseDb } from "./mixer/scale";
+  import { faderText, parseDb } from "../model/mix";
 
   const song = $derived(current.state!.song);
   const shelf = $derived(current.state!.shelf);
@@ -134,7 +134,7 @@
   const trackH = $derived(metrics.px("size.track"));
   /** The master standing in as the owner of its lane; null while it has none. */
   const master = $derived(song.master.lanes.length > 0 ? masterOwner(song.master) : null);
-  /** Track rows and the automation bands under them (the same order as the time side; automation/autoGeom.ts). */
+  /** Track rows and the automation bands under them (the same order as the time side; geom/lanes.ts). */
   /** The band 「いいとこ取り」 that is open, as on the time side. */
   const comp = $derived(openCompOf(current.state!));
   const compRows = $derived(comp ? { track: comp.track.id, height: bandHeight({ headH: metrics.px("size.row"), rowH: metrics.px("size.lane") }, comp.takes.length) } : null);

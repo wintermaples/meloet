@@ -12,7 +12,7 @@
   import { metrics } from "../metrics.svelte";
   import ValueField from "../params/ValueField.svelte";
   import AutoMark from "../params/AutoMark.svelte";
-  import { MASTER_HOME } from "../automation/laneValue";
+  import { MASTER_HOME } from "../../model/lanes";
   import { onDragCancel } from "../pianoroll/view.svelte";
   import { moveSlot } from "../tracks.svelte";
   import WindowMark from "../WindowMark.svelte";
@@ -21,11 +21,12 @@
   import InsertSlot from "./InsertSlot.svelte";
   import PanKnob from "./PanKnob.svelte";
   import { faderControl } from "./control.svelte";
-  import { FADER_MIN, faderText } from "./scale";
+  import { FADER_MIN } from "./scale";
+  import { faderText } from "../../model/mix";
   import SendBar from "./SendBar.svelte";
   import VoicePreset from "./VoicePreset.svelte";
   import { askIf, askLive, coverIf, whenSeen } from "../automation/coverIf";
-  import type { StripAuto } from "../automation/laneValue";
+  import type { StripAuto } from "../../model/lanes";
 
   interface Toggle {
     on: boolean;

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AudioJob, AudioWorkView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import AudioClipNotes from "../src/components/arrange/AudioClipNotes.svelte";
-import type { LaneDims, View } from "../src/components/arrangeGeom";
+import type { LaneDims, View } from "../src/geom/lanes";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { SHOW_EVERY_MS, shownWork, WorkShown } from "../src/state/audioWork.svelte";

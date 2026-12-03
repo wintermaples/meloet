@@ -8,7 +8,8 @@ import type { Command, StripRef } from "../../bridge";
 import { current, send } from "../../state/app.svelte";
 import { onDragCancel } from "../pianoroll/view.svelte";
 import { KeySteps, MixPreview } from "./mixDrag";
-import { dbToFrac, fracToDb, parseDb } from "./scale";
+import { dbToFrac, fracToDb } from "./scale";
+import { parseDb } from "../../model/mix";
 
 export interface MixControlOptions<V> {
   /** The song value (Rust state). */

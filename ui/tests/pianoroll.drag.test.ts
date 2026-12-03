@@ -4,6 +4,7 @@ import type { Command, IndexRange, MusicalScale } from "../src/bridge";
 import { Auditioner, type Timer } from "../src/components/pianoroll/audition";
 import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import type { Tool } from "../src/components/pianoroll/view.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";
@@ -13,7 +14,7 @@ const SHIFT: Mods = { ...NONE, shift: true };
 const ALT: Mods = { ...NONE, alt: true };
 
 // 1 beat is 40 px. Note 0: C4 from 1.1 for 1 beat, note 1: D4 from 1.2 for 1 beat, note 2: E4 from 1.3 for half a beat.
-const n = G.shownOf(
+const n = Notes.shownOf(
   take([
     [0, TPQ, 60, 80],
     [TPQ, TPQ, 62, 100],
@@ -33,7 +34,7 @@ let drag: RollDrag;
 let auditionOn: boolean;
 let drawVelocity: number;
 /** The take shown now, and whether recording or counting in. */
-let shownNow: G.Shown | null;
+let shownNow: Notes.Shown | null;
 let busy: boolean;
 /** A fake timer: only remembers the stop time (ms). fire stops it. */
 let timers: { ms: number; run: () => void }[];
@@ -255,7 +256,7 @@ describe("the draw tool while the song plays", () => {
 
 describe("a drag keeps the take of the press", () => {
   // The take after an undo: the same notes without D4, so index 1 is E4 there.
-  const other = G.shownOf(
+  const other = Notes.shownOf(
     take(
       [
         [0, TPQ, 60, 80],

@@ -26,8 +26,8 @@ import {
   withBand,
   xOf,
   yOf,
-} from "../src/components/params/eq";
-import { allRows } from "../src/components/params/paramRows";
+} from "../src/model/eq";
+import { allRows } from "../src/model/params";
 import RightRail from "../src/components/RightRail.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";

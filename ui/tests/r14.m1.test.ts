@@ -13,8 +13,9 @@ import { Levels } from "../src/gl/levels";
 import { historyRowText } from "../src/components/history/stepText";
 import { closeContextMenu, contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
-import { busLetter, outputRows, returnRows, sendRows } from "../src/components/mixer/sends";
-import { stripName } from "../src/components/mixer/stripName";
+import { busLetter } from "../src/model/mix";
+import { outputRows, returnRows, sendRows } from "../src/components/mixer/sends";
+import { stripName } from "../src/model/mix";
 import { stepNameText, t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

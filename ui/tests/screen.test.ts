@@ -3,7 +3,7 @@ import { FakeBands, SCENES, encodeTelemetry, fakeScene, fakeState, unfitScales }
 import { decodeTelemetry, keyIsDown } from "../src/bridge/telemetry";
 import type { AppState, Command } from "../src/bridge";
 import { bandCountsShown, bandTabWidth, toolbarParts, transportParts, type TransportParts, type TransportWidths } from "../src/components/fit";
-import { PeakHold, dbNumber, msText, peakNumberText, peakText, textParts } from "../src/components/format";
+import { PeakHold, dbNumber, msText, peakNumberText, peakText, textParts } from "../src/model/format";
 import { mock, tokensAt } from "../src/design/tokens";
 import { handleKeydown, handlePointerdown } from "../src/keys/attach";
 import { hideTip, term, tipVisible } from "../src/lib/tip.svelte";

@@ -4,7 +4,7 @@
 
 import type { MusicalScale, ScaleMode } from "../../bridge";
 import { t, type TextKey } from "../../text";
-import { pitchClassName } from "../format";
+import { pitchClassName } from "../../model/format";
 import { KEY_MAX, KEY_MIN, noteName, SCALE_STEPS } from "./geom";
 
 export type ChordShape = "single" | "major" | "minor" | "seventh" | "majorSeventh" | "minorSeventh" | "sus4" | "dim" | "aug";

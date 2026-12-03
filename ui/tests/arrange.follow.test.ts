@@ -1,11 +1,11 @@
-// Checks that the screen's "song tick -> file frame" (src/components/arrange/follow.ts) gives the same answers as the Rust formula
+// Checks that the screen's "song tick -> file frame" (src/model/follow.ts) gives the same answers as the Rust formula
 // (FileClock in crates/meloet-model/src/audio/follow.rs).
 // The answer table is written by `cargo test -p meloet-model --test follow`.
 import { describe, expect, it } from "vitest";
 import type { ClipView } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import { fileFrameAt } from "../src/components/arrange/audioClipGeom";
-import { clipFrameAt, followClipOf, sourceMapOf, stretchRatioAt } from "../src/components/arrange/follow";
+import { clipFrameAt, followClipOf, sourceMapOf, stretchRatioAt } from "../src/model/follow";
 import table from "../src/components/arrange/follow.table.json";
 import { TempoMap } from "../src/time/tempoMap";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

@@ -8,7 +8,9 @@ import { arrangeOf, fakeState, reduceClips, type FakeState, type FakeTrack as Tr
 import Arrange from "../src/components/Arrange.svelte";
 import * as CD from "../src/components/arrangeDrag";
 import * as G from "../src/components/arrangeGeom";
+import * as Lanes from "../src/geom/lanes";
 import * as PG from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import { cancelDrag, dragReading, prView } from "../src/components/pianoroll/view.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
 import { handleKeydown, type KeyDeps } from "../src/keys/attach";
@@ -30,8 +32,8 @@ function track(number: number, clips: ClipView[]): TrackView {
 }
 
 // 1 bar is 64 px, row height 64, clips leave 3 above and below in the row (scale 100 %).
-const view: G.View = { pxPerTick: 64 / BAR, scrollX: 0, width: WIDTH };
-const dims: G.LaneDims = { trackH: 64, inset: 3, hair: 1, mark: 2, nameH: 16, pad: 4, noteH: 2 };
+const view: Lanes.View = { pxPerTick: 64 / BAR, scrollX: 0, width: WIDTH };
+const dims: Lanes.LaneDims = { trackH: 64, inset: 3, hair: 1, mark: 2, nameH: 16, pad: 4, noteH: 2 };
 const twoTracks = () => [track(1, [clip(1, "イントロ", 1, 5), clip(3, "Aメロ", 5, 9)]), track(2, [clip(5, "ベース A", 3, 5)])];
 const input = (tracks: TrackView[], shift = false): CD.DragInput => ({ view, dims, tracks, step: shift ? null : BAR, stillPx: 4 });
 const none = { shift: false, alt: false };
@@ -187,14 +189,14 @@ describe("picture of a trimmed clip", () => {
     const end = { start: 0, end: (25 * TPQ) / 8, takeOffset: 0 };
     expect(G.takeShapes(end, take).map((n) => n.key)).toEqual([60, 62]);
     const out: GlRect[] = [];
-    G.paintClip(out, view, dims, G.clipBox(view, dims, 0, end.start, end.end), G.CLIP_PLAIN("color.track.1"), G.takeShapes(end, take));
+    G.paintClip(out, view, dims, Lanes.clipBox(view, dims, 0, end.start, end.end), G.CLIP_PLAIN("color.track.1"), G.takeShapes(end, take));
     const notes = out.slice(3);
-    expect(Math.max(...notes.map((r) => r.x + r.w))).toBeLessThanOrEqual(G.tickToX(view, end.end) - dims.hair);
+    expect(Math.max(...notes.map((r) => r.x + r.w))).toBeLessThanOrEqual(Lanes.tickToX(view, end.end) - dims.hair);
   });
 
   it("the border at the original place is one gray.7 line (inside not drawn)", () => {
     const out: GlRect[] = [];
-    G.paintFrame(out, view, dims, G.clipBox(view, dims, 1, 0, BAR), "color.gray.7");
+    G.paintFrame(out, view, dims, Lanes.clipBox(view, dims, 1, 0, BAR), "color.gray.7");
     expect(out).toEqual([
       { x: 0, y: 67, w: 64, h: 1, color: "color.gray.7" },
       { x: 0, y: 123, w: 64, h: 1, color: "color.gray.7" },
@@ -205,9 +207,9 @@ describe("picture of a trimmed clip", () => {
 
   it("piano roll: notes that start outside the range are not drawn, cannot be pressed or boxed, and are not in the key range", () => {
     const t = fixtureTake(take.starts.map((st, i) => [st, take.lengths[i]!, take.keys[i]!]), 9);
-    const n = PG.shownOf(t, -BAR, { from: 0, to: BAR });
+    const n = Notes.shownOf(t, -BAR, { from: 0, to: BAR });
     const seen: number[] = [];
-    PG.eachNoteIn(n, -10000, 10000, (i) => seen.push(i));
+    Notes.eachNoteIn(n, -10000, 10000, (i) => seen.push(i));
     expect(seen).toEqual([2]);
     const g: PG.RollGeom = { scrollTick: 0, ppt: 0.1, topKey: 70, rowH: 10, width: 400, height: 200 };
     expect(PG.hitNote(n, g, PG.tickToX(g, 0) + 2, PG.keyToY(g, 64) + 2, 6)).toEqual({ note: 2, edge: false });
@@ -409,7 +411,7 @@ describe("mouse in Arrange", () => {
     const box = target.querySelector<HTMLElement>(".drag-clip")!;
     expect([box.style.left, box.style.width, box.style.transform]).toEqual(["0px", `${WIDTH}px`, ""]);
     const rects = (slots.get(box) as Extract<GlSlot, { kind: "rects" }>).rects;
-    expect(Math.max(...rects.map((r) => r.x + r.w))).toBe(G.tickToX({ ...view }, 7 * BAR));
+    expect(Math.max(...rects.map((r) => r.x + r.w))).toBe(Lanes.tickToX({ ...view }, 7 * BAR));
     expect(laneRects().filter((r) => r.color === "color.gray.7")).toHaveLength(4);
     pointer("pointerup", 445, 30);
     expect(moves()).toEqual([{ type: "trimClip", clip: 3, edge: "end", ticks: -BAR }]);

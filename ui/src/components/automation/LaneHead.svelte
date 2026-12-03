@@ -10,11 +10,12 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { laneNameText } from "../history/stepText";
-  import { termParts, textParts, type TextPart } from "../format";
-  import { builtinOf } from "../params/selected";
+  import { termParts, textParts, type TextPart } from "../../model/format";
+  import { builtinOf } from "../../model/params";
   import { livePosition, pointsOf } from "./autoState.svelte";
   import { laneMenu } from "./laneMenu";
-  import { handPosition, hasLaneRef, isOnTrack, laneMoves, positionText, trackHome, valueAt, MASTER_HOME, type LaneOwner } from "./laneValue";
+  import { handPosition, positionText, valueAt } from "./laneValue";
+  import { hasLaneRef, isOnTrack, laneMoves, trackHome, MASTER_HOME, type LaneOwner } from "../../model/lanes";
 
   let { track, lane }: { track: LaneOwner; lane: LaneView } = $props();
 

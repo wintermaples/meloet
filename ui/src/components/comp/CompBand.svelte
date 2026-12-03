@@ -12,7 +12,7 @@
   import type { TempoMap } from "../../time/tempoMap";
   import * as W from "../arrange/wave";
   import type { WaveBook } from "../arrange/wavePeaks.svelte";
-  import { xToTick, type View } from "../arrangeGeom";
+  import { xToTick, type View } from "../../geom/lanes";
   import { metrics } from "../metrics.svelte";
   import { onDragCancel } from "../pianoroll/view.svelte";
   import * as C from "./comp";

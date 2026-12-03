@@ -1,7 +1,7 @@
-// Turns the shown take into the form read at song positions (Shown in geom.ts). Not made again for the same take and position.
+// Turns the shown take into the form read at song positions (Shown in notes.ts). Not made again for the same take and position.
 
-import type { ClipView, TakeNotes } from "../../bridge";
-import { shownOf, type Shown } from "./geom";
+import type { ClipView, TakeNotes } from "../bridge";
+import { shownOf, type Shown } from "./notes";
 
 const memo = new WeakMap<TakeNotes, Shown>();
 

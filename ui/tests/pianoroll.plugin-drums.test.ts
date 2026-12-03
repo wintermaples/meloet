@@ -10,7 +10,7 @@ import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import NoteListPanel from "../src/components/pianoroll/NoteListPanel.svelte";
 import Roll from "../src/components/pianoroll/Roll.svelte";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import { drumKeyOf, drumKeysOf, drumName, isPluginKit, keyLabel, keysDrums, keysLabel, pianoRollDrums, rollShowsDrums, trackDrums } from "../src/components/pianoroll/drums";
+import { drumKeyOf, drumKeysOf, drumName, isPluginKit, keyLabel, keysDrums, keysLabel, pianoRollDrums, rollShowsDrums, trackDrums } from "../src/model/drums";
 import { ghostCandidates } from "../src/components/pianoroll/ghosts";
 import { drumView, prPanels, prView } from "../src/components/pianoroll/view.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";

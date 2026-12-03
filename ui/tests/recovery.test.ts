@@ -5,7 +5,7 @@ import type { AppState } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import RecoveryHint from "../src/components/RecoveryHint.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
-import { dayAndTime, termParts } from "../src/components/format";
+import { dayAndTime, termParts } from "../src/model/format";
 import { TIP_DELAY_MS, tipView } from "../src/lib/tip.svelte";
 import * as app from "./fake-app.svelte";
 

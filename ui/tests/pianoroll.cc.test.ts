@@ -17,6 +17,7 @@ import {
   type LaneBox,
 } from "../src/components/pianoroll/cc";
 import * as G from "../src/components/pianoroll/geom";
+import * as Notes from "../src/model/notes";
 import { paintLane, type LanePicture } from "../src/components/pianoroll/paint";
 import { prView, type Tool } from "../src/components/pianoroll/view.svelte";
 import { Batch } from "../src/gl/batch";
@@ -40,7 +41,7 @@ const withControls = (id = 7) =>
     controlNumbers: Uint8Array.from([64, 0, 64, 1, 0]),
     controlValues: Int16Array.from([127, 0, 0, 64, 4096]),
   });
-const shown = (base = 0) => G.shownOf(withControls(), base);
+const shown = (base = 0) => Notes.shownOf(withControls(), base);
 
 describe("value and height", () => {
   it("for CC, 127 is at the top space of 9 and 0 at the bottom space of 9. Pitch bend 0 is in the middle", () => {
@@ -292,7 +293,7 @@ describe("band picture (paintLane)", () => {
 
 describe("Q, and Delete on points (spec 4)", () => {
   const k = (key: string, mods: Partial<KeyInput> = {}): KeyInput => ({ key, ctrl: false, meta: false, alt: false, shift: false, ...mods });
-  const n = G.shownOf(withControls(), 0);
+  const n = Notes.shownOf(withControls(), 0);
   let state: AppState;
   let sent: Command[];
   let deps: KeyDeps;
@@ -373,7 +374,7 @@ describe("CC drags: the take of the press, and while recording", () => {
   let sent: Command[];
   let tool: Tool;
   let busy: boolean;
-  let now: G.Shown | null;
+  let now: Notes.Shown | null;
   const make = () =>
     new LaneMouse({
       shown: () => now,
@@ -400,7 +401,7 @@ describe("CC drags: the take of the press, and while recording", () => {
     const m = make();
     m.down(20, 24, none);
     m.move(40, 24, none);
-    now = G.shownOf(withControls(8), 0);
+    now = Notes.shownOf(withControls(8), 0);
     expect(m.up()).toEqual({ type: "moveControls", take: 7, points: [1], ticks: TPQ / 2, value: 0 });
   });
 
@@ -409,7 +410,7 @@ describe("CC drags: the take of the press, and while recording", () => {
     m.down(20, 24, none);
     m.move(40, 24, none);
     expect(m.dropIfTakeChanged()).toBe(false);
-    now = G.shownOf(withControls(8), 0);
+    now = Notes.shownOf(withControls(8), 0);
     expect(m.dropIfTakeChanged()).toBe(true);
     expect(m.up()).toBeNull();
   });

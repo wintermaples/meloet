@@ -2,9 +2,9 @@
 // The bands and their rows are `meloet_model::effects::eq4::band`; the line is `meloet_model::effects::eq_curve`, checked against
 // the table Rust writes (ui/tests/fixtures/eq-curve-table.json), so what is drawn is what is heard.
 
-import { EFFECT_PARAMS, type EffectParam } from "../../bridge/types";
-import { EQ_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ } from "../../bridge/generated/r14m5";
-import { t, type TextKey } from "../../text";
+import { EFFECT_PARAMS, type EffectParam } from "../bridge/types";
+import { EQ_BANDS, EQ_SPECTRUM_HIGHEST_HZ, EQ_SPECTRUM_LOWEST_HZ } from "../bridge/generated/r14m5";
+import { t, type TextKey } from "../text";
 
 const TABLE: readonly EffectParam[] = EFFECT_PARAMS.eq4;
 const at = (id: string): number => {

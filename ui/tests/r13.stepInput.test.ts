@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import * as G from "../src/components/pianoroll/geom";
+import * as G from "../src/model/notes";
 import { prView } from "../src/components/pianoroll/view.svelte";
 import { handleKeydown, type KeyDeps } from "../src/keys/attach";
 import { t } from "../src/text";

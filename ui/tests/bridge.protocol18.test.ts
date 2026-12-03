@@ -4,7 +4,7 @@ import { createFakeTransport, fakeScene, fakeState, reduceMixer, type FakeState 
 import { FAKE_TABLES, SURGE_AUTOMATED, fakeParamTable } from "../scenes/fakeParams";
 import { ParamTableBook } from "../src/bridge/paramTable";
 import { PROTOCOL_VERSION, type Command, type InsertRef, type ParamTable, type ParamValues, type PluginSlotRef } from "../src/bridge/types";
-import { builtinOf, pluginAt, pluginOf, selectedInsert, selectedInstrument, windowOf } from "../src/components/params/selected";
+import { builtinOf, pluginAt, pluginOf, selectedInsert, selectedInstrument, windowOf } from "../src/model/params";
 import { mockScreenText as mockText } from "./design-sources";
 
 const scene = (name: string) => fakeScene(name)!.state;

@@ -2,9 +2,9 @@
 // The answer table is written by `cargo test -p meloet-model --test positions` (ui/tests/fixtures/automation-positions.json).
 import { describe, expect, it } from "vitest";
 import { EFFECT_PARAMS, type EffectKind } from "../src/bridge/types";
-import { panAt, panPosition, paramAt, paramPosition } from "../src/components/automation/laneValue";
+import { panAt, panPosition, paramAt, paramPosition } from "../src/model/lanes";
 import { dbToFrac, fracToDb } from "../src/components/mixer/scale";
-import { decimals, roundTo } from "../src/components/params/paramRows";
+import { decimals, roundTo } from "../src/model/params";
 import table from "./fixtures/automation-positions.json";
 
 interface Table {

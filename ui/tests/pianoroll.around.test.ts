@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import * as G from "../src/components/arrangeGeom";
-import { gridText, noteLengthText, notePositionText, pitchClassName, scaleName } from "../src/components/format";
+import { gridText, noteLengthText, notePositionText, pitchClassName, scaleName } from "../src/model/format";
 import { clipNoteIndexes, inRanges, selectedSummary } from "../src/components/pianoroll/notes";
-import { sameKeys, soundingKeys } from "../src/components/pianoroll/sounding";
+import { sameKeys, soundingKeys } from "../src/model/sounding";
 import { ARRANGE_BAR_STEPS, arrangeView, DEFAULT_ARRANGE_BAR, stepFrom, zoomArrangeBy } from "../src/components/pianoroll/view.svelte";
-import { noteName } from "../src/components/meterFormat";
+import { noteName } from "../src/model/meterFormat";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 const FOUR = { num: 4, den: 4 };

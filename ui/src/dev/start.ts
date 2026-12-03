@@ -4,8 +4,9 @@
 
 import { metrics } from "../components/metrics.svelte";
 import * as G from "../components/pianoroll/geom";
+import * as Notes from "../model/notes";
 import { shown } from "../components/pianoroll/shown.svelte";
-import { shownFor } from "../components/pianoroll/shownNotes";
+import { shownFor } from "../model/shownNotes";
 import { dragReading, ghostView, prView, pxPerTick, rowHeight } from "../components/pianoroll/view.svelte";
 import { historyUi } from "../components/history/historyUi.svelte";
 import { current, send } from "../state/app.svelte";
@@ -42,11 +43,11 @@ function grab(area: HTMLElement): Grab | null {
   const midX = g.width / 2;
   const midY = g.height / 2;
   let best: { x: number; y: number; d: number } | null = null;
-  G.eachNoteIn(n, G.xToTick(g, dx), G.xToTick(g, g.width - dx), (i) => {
+  Notes.eachNoteIn(n, G.xToTick(g, dx), G.xToTick(g, g.width - dx), (i) => {
     const y = G.keyToY(g, n.take.keys[i]!) + g.rowH / 2;
     if (y < g.rowH || y > g.height - g.rowH) return;
-    const x0 = G.tickToX(g, G.noteStart(n, i));
-    const x1 = G.tickToX(g, G.noteEnd(n, i));
+    const x0 = G.tickToX(g, Notes.noteStart(n, i));
+    const x1 = G.tickToX(g, Notes.noteEnd(n, i));
     const x = Math.max(x0, 0) + 1;
     if (x < dx || x > g.width - 2 * dx || x >= x1 - Math.min(edge, (x1 - x0) / 2)) return;
     const hit = G.hitNote(n, g, x, y, edge);
@@ -64,7 +65,7 @@ function pianoRoll(): Target {
     area,
     ready: () => {
       const a = area();
-      return a !== null && prView.areaWidth > 0 && prView.areaHeight > 0 && G.noteCount(shownFor(shown.take, shown.clip)) > 0;
+      return a !== null && prView.areaWidth > 0 && prView.areaHeight > 0 && Notes.noteCount(shownFor(shown.take, shown.clip)) > 0;
     },
     grab: () => {
       const a = area();

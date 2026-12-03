@@ -8,7 +8,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../ChoiceMenu.svelte";
-  import { indexesOf } from "./geom";
+  import { indexesOf } from "../../model/notes";
   import { differCount, medianRows, medianTakeCommand, takeFromTakeCommand } from "./noteDiff";
   import { shown } from "./shown.svelte";
   import { pickedComing } from "./takeCompare.svelte";

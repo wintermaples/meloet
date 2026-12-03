@@ -1,14 +1,9 @@
-// Sends and buses in the mixer: the letter of a send and its return, the list of 「出し先」 of a strip, and the list of a return's heading.
+// Sends and buses in the mixer: the list of 「出し先」 of a strip, and the list of a return's heading (the letter of a send is in model/mix.ts).
 
 import type { AppState, Command, OutputRef, SendBus, SongView } from "../../bridge";
 import { MAX_RETURNS } from "../../bridge/types";
 import { t } from "../../text";
 import type { MenuEntry } from "../menu/contextMenu.svelte";
-
-/** 「A」 to 「H」: A and B as the mock writes them, the others by their letter. */
-export function busLetter(bus: SendBus): string {
-  return bus === "a" ? t("mixer.sendA") : bus === "b" ? t("mixer.sendB") : bus.toUpperCase();
-}
 
 const busy = (app: AppState) => app.transport.state === "recording" || app.transport.state === "countIn";
 

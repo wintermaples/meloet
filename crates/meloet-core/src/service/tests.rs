@@ -428,9 +428,9 @@ fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
     let rec_note = RecNote::new(None, 48_000, RecordFormat::Bits24, files, marks);
     write_note(&dir, &rec_note).unwrap();
     let note = dir.join(crate::vocalrec::REC_NOTE);
-    // Where the recovery file's temporary file goes, a folder: the write fails.
-    let blocker = dir.join(format!(".{}.new", recovery::FILE_NAME));
-    std::fs::create_dir(&blocker).unwrap();
+    // The recovery file is a link into a folder that is not there: the write fails.
+    let blocker = dir.join(recovery::FILE_NAME);
+    std::os::unix::fs::symlink("not-there/recovery.json", &blocker).unwrap();
 
     let core = Core::start(CoreOptions {
         state_dir: Some(dir.clone()),
@@ -441,7 +441,7 @@ fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
     assert!(!dir.join(recovery::FILE_NAME).exists());
     assert!(note.exists(), "the recovery file was not written");
 
-    std::fs::remove_dir(&blocker).unwrap();
+    std::fs::remove_file(&blocker).unwrap();
     core.send(Command::Timeline(TimelineCommand::AddMarker {
         name: "m".into(),
         tick: Some(0),

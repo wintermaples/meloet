@@ -31,6 +31,9 @@ fn socket_in(runtime: &Path) -> PathBuf {
     runtime.join("meloet").join("ai.sock")
 }
 
+/// Why [`places`] has none.
+pub const NO_PLACE: &str = "XDG_RUNTIME_DIR is not set and the user id could not be read";
+
 pub fn places() -> Vec<Place> {
     places_from(var("XDG_RUNTIME_DIR").map(PathBuf::from), uid())
 }

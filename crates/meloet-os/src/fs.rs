@@ -202,25 +202,6 @@ fn new_file_parts(file: &str) -> Option<(u32, &str)> {
     numbered.then_some((pid.parse().ok()?, name))
 }
 
-/// Writes `bytes` as the whole of `path`: into `temp` (a name in the same folder), synced,
-/// renamed over `path`, and the folder synced. Whenever this stops, `path` is the file as it
-/// was or the new one whole. On an error `temp` is removed.
-pub fn write_whole_via(path: &Path, temp: &Path, bytes: &[u8]) -> io::Result<()> {
-    let written = write_synced(temp, bytes).and_then(|()| std::fs::rename(temp, path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(temp);
-    }
-    written?;
-    sync_dir(folder_of(path))
-}
-
-/// Writes `bytes` into `path` (made, or emptied first) and syncs it. Nothing is renamed.
-pub fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut file = std::fs::File::create(path)?;
-    file.write_all(bytes)?;
-    file.sync_all()
-}
-
 /// The renames and new names in `dir` reach the disk.
 pub fn sync_dir(dir: &Path) -> io::Result<()> {
     crate::imp::fs::sync_dir(dir)
@@ -439,10 +420,9 @@ mod tests {
         let blocked = dir.join("b");
         std::fs::create_dir(&blocked).unwrap();
         std::fs::write(blocked.join("x"), b"x").unwrap();
-        let temp = dir.join(".b.new");
-        assert!(write_whole_via(&blocked, &temp, b"two").is_err());
-        assert!(!temp.exists());
+        assert!(write_whole(&blocked, b"two").is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"one");
+        assert_eq!(names_in(&dir), ["a.json", "b"]);
         assert!(write_whole(Path::new("/"), b"x").is_err());
         let _ = std::fs::remove_dir_all(dir);
     }

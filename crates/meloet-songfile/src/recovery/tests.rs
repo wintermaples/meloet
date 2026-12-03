@@ -209,9 +209,10 @@ fn the_writer_does_the_jobs_in_order_and_tells_when_done() {
 #[test]
 fn the_writer_says_written_only_when_the_file_is_written() {
     let dir = temp_dir("recovery-not-written");
-    // Where the temporary file goes, a folder: the write fails.
-    let blocker = dir.join(format!(".{FILE_NAME}.new"));
+    // Where the file goes, a folder: the write fails.
+    let blocker = dir.join(FILE_NAME);
     fs::create_dir(&blocker).unwrap();
+    fs::write(blocker.join("x"), b"x").unwrap();
     let writer = Writer::start(dir.clone());
     let write = |name: &str| {
         let (done, done_rx) = mpsc::channel();
@@ -228,8 +229,9 @@ fn the_writer_says_written_only_when_the_file_is_written() {
         written_rx.recv_timeout(Duration::from_secs(5))
     };
     assert_eq!(write("1"), Err(mpsc::RecvTimeoutError::Disconnected));
-    assert!(!dir.join(FILE_NAME).exists());
-    fs::remove_dir(&blocker).unwrap();
+    assert!(dir.join(FILE_NAME).is_dir());
+    assert_eq!(names(&dir), [FILE_NAME], "no temporary file left");
+    fs::remove_dir_all(&blocker).unwrap();
     assert_eq!(write("2"), Ok(()));
     assert_eq!(
         decode(&fs::read(dir.join(FILE_NAME)).unwrap())
@@ -339,8 +341,25 @@ fn a_write_killed_at_any_moment_leaves_a_whole_file() {
         );
         assert_eq!(back.written_ms, u64::from(n), "round {round}");
         landed.insert(n);
-        if dir.join(format!(".{FILE_NAME}.new")).exists() {
+        let left: Vec<String> = (names(&dir).into_iter())
+            .filter(|name| name != FILE_NAME)
+            .collect();
+        for name in &left {
+            assert_eq!(
+                meloet_os::fs::is_left_new_file(name),
+                Some(true),
+                "round {round}: {name}"
+            );
+        }
+        if !left.is_empty() {
             mid_write += 1;
+            // The next write takes away what the killed one left.
+            write(
+                &dir,
+                &encode(&song_with_notes("next", 3), None, Cause::Sudden, 0),
+            )
+            .unwrap();
+            assert_eq!(names(&dir), [FILE_NAME], "round {round}");
         }
     }
     eprintln!("{ROUNDS} kills, {mid_write} with a temporary file left, songs {landed:?}");

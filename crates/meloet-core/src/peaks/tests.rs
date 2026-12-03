@@ -162,3 +162,41 @@ fn ten_minutes_of_stereo_is_about_a_megabyte() {
         .sum();
     assert!(all < 1_210_000, "{all}");
 }
+
+#[test]
+fn two_writers_of_one_peaks_file_never_mix_and_leave_no_temporary_file() {
+    let dir = std::env::temp_dir().join(format!("meloet-peaks-two-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = peaks_path(&dir, &[0xcd; 16]);
+    let builder = |channels: u8, frames: usize| {
+        let mut b = PeakBuilder::new(channels);
+        b.push(&ramp(frames * usize::from(channels)));
+        b
+    };
+    let (one, two) = (builder(1, 400_000), builder(2, 90_000));
+    one.write(&path).unwrap();
+    let writer = |b: PeakBuilder| {
+        let path = path.clone();
+        std::thread::spawn(move || {
+            for _ in 0..100 {
+                b.write(&path).unwrap();
+            }
+        })
+    };
+    let writers = [writer(one), writer(two)];
+    while !writers.iter().all(|w| w.is_finished()) {
+        let head = read_peaks_head(&path).unwrap();
+        assert!(
+            [(1, 400_000), (2, 90_000)].contains(&(head.channels, head.frames)),
+            "{head:?}"
+        );
+    }
+    for w in writers {
+        w.join().unwrap();
+    }
+    let names: Vec<_> = (std::fs::read_dir(&dir).unwrap())
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(names, [path.file_name().unwrap()]);
+    let _ = std::fs::remove_dir_all(dir);
+}

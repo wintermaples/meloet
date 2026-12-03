@@ -9,14 +9,10 @@
   import { onDestroy, onMount, tick as nextTick, untrack, type Snippet } from "svelte";
   import {
     clockOffsetUs,
-    liveNotes,
-    peekTakeNotes,
     REPEAT_COUNT_DEFAULT,
     REPEAT_COUNT_MAX,
-    takeNotes,
     type ClipView,
     type LiveNote,
-    type LiveNotesBook,
     type RecordingView,
     type SamplerLayout,
     type TakeNotes,
@@ -32,7 +28,7 @@
   import { clipMarks, NO_MARKS } from "../../model/clipFields";
   import { audioDrag, type AudioDragValue } from "./audioDrag.svelte";
   import * as W from "./wave";
-  import { WaveBook } from "./wavePeaks.svelte";
+  import { liveNotesBook, songWaveBook, takeNotesBook } from "./clipData.svelte";
   import { WriteLine, AutoLane } from "../automation";
   import { platformOf } from "../../commands/chords";
   import HScrollbar from "../../parts/HScrollbar.svelte";
@@ -200,35 +196,15 @@
 
   // ---- Take notes (once fetched, they can be kept by id) ----
 
-  let takeVersion = $state(0);
-  const asked = new Set<number>();
-  function takeOf(id: number): TakeNotes | undefined {
-    const had = peekTakeNotes(id);
-    if (had || asked.has(id)) return had;
-    asked.add(id);
-    try {
-      // Remove from asked when it arrives (so it can be fetched again if it is cleaned up later and needed).
-      takeNotes(id).then(
-        () => {
-          asked.delete(id);
-          takeVersion += 1;
-        },
-        () => asked.delete(id),
-      );
-    } catch {
-      asked.delete(id);
-    }
-    return undefined;
-  }
+  const takeBook = takeNotesBook();
+  const { takeOf } = takeBook;
 
   // ---- Audio clip waveforms (arrange/wave.ts; the bridge keeps the peaks and the WebGL side makes them textures) ----
 
-  const waveBook = new WaveBook();
-  onDestroy(() => waveBook.stop());
-  // Every time the song changes, also drop from the book the peaks the bridge let go of.
-  $effect(() => {
-    void song;
-    waveBook.trim(song.serial);
+  const waveBook = songWaveBook({
+    get song() {
+      return song;
+    },
   });
   const waveSizes = $derived({
     pitch: metrics.px("mock.wave.pitch"),
@@ -305,25 +281,8 @@
 
   // ---- Notes being recorded ----
 
-  let book = $state.raw<LiveNotesBook | null>(null);
-  let stopBook: (() => void) | null = null;
-  let liveVersion = $state(0);
-  function ensureBook(): LiveNotesBook | null {
-    if (book) return book;
-    try {
-      const found = liveNotes();
-      stopBook = found.listen(() => (liveVersion += 1));
-      book = found;
-    } catch {
-      // Not connected yet. Try again with the next state.
-    }
-    return book;
-  }
-  $effect(() => {
-    void current.state;
-    ensureBook();
-  });
-  onDestroy(() => stopBook?.());
+  const liveBook = liveNotesBook();
+  const { ensureBook } = liveBook;
 
   const rec = $derived(transport.state === "recording" ? transport.recording : null);
   /** The pass going on overdubs a clip: that clip's name (mock P10-Overdub). */
@@ -473,7 +432,7 @@
   /** The moving picture: the small slot box (lane CSS px), the rectangles in it, the names. */
   const dragPicture = $derived.by(() => {
     void dragShape;
-    void takeVersion;
+    void takeBook.takeVersion;
     const d = untrack(() => shownDrag);
     if (!d) return null;
     const rects: GlRect[] = [];
@@ -574,8 +533,8 @@
   const laneWindow = $derived(Math.floor((scrollTick * pxPerTick) / Math.max(1, viewWidth)));
 
   const lanePicture = $derived.by(() => {
-    void takeVersion;
-    void liveVersion;
+    void takeBook.takeVersion;
+    void liveBook.liveVersion;
     const from = (laneWindow - 1) * viewWidth;
     const v: Lanes.View = { pxPerTick, scrollX: from, width: 3 * viewWidth };
     const out: GlRect[] = [];
@@ -605,7 +564,7 @@
     const shown = recShown;
     if (rec && shown && shown.commit > shown.lapFrom) {
       const row = rowOf(rec.track);
-      const all = G.liveShapes(book?.notesOf(rec.id, shown.lap) ?? [], shown.commit);
+      const all = G.liveShapes(liveBook.book?.notesOf(rec.id, shown.lap) ?? [], shown.commit);
       const box = Lanes.clipBox(v, dims, row, shown.lapFrom, shown.commit);
       if (row >= 0) {
         G.paintClip(
@@ -1015,7 +974,7 @@
     if (
       d.nowPx === nowPx &&
       d.scrollX === scrollX &&
-      d.live === liveVersion &&
+      d.live === liveBook.liveVersion &&
       d.lapFrom === lapFrom &&
       d.commit === commit &&
       d.row === row &&
@@ -1028,7 +987,7 @@
     const placeChanged = d.scrollX !== scrollX || d.commit !== commit || d.lapFrom !== lapFrom || d.row !== row || d.pxPerTick !== pxPerTick || d.trackH !== dims.trackH || d.top !== Lanes.rowTop(dims, row);
     d.nowPx = nowPx;
     d.scrollX = scrollX;
-    d.live = liveVersion;
+    d.live = liveBook.liveVersion;
     d.lapFrom = lapFrom;
     d.commit = commit;
     d.row = row;
@@ -1145,9 +1104,9 @@
   let lapCache: { recording: number; lap: number; version: number; notes: readonly LiveNote[]; range: { low: number; high: number } | null } | null = null;
   function liveOfLap(recording: number, lap: number): { notes: readonly LiveNote[]; range: { low: number; high: number } | null } {
     const c = lapCache;
-    if (c && c.recording === recording && c.lap === lap && c.version === liveVersion) return c;
-    const notes = book?.notesOf(recording, lap) ?? [];
-    lapCache = { recording, lap, version: liveVersion, notes, range: G.keyRange(G.liveShapes(notes, 0)) };
+    if (c && c.recording === recording && c.lap === lap && c.version === liveBook.liveVersion) return c;
+    const notes = liveBook.book?.notesOf(recording, lap) ?? [];
+    lapCache = { recording, lap, version: liveBook.liveVersion, notes, range: G.keyRange(G.liveShapes(notes, 0)) };
     return lapCache;
   }
 

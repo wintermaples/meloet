@@ -314,6 +314,55 @@ fn a_plugin_says_what_window_it_has_and_lists_its_parameters_with_values_and_tex
     ));
 }
 
+/// The fake `hold`'s parameter: while it is 1, every block of a `hold` waits.
+const HOLD: u32 = 4;
+
+#[test]
+fn a_plugin_the_audio_thread_lets_go_of_late_is_taken_out_then_and_its_slot_is_used_again() {
+    let mut host = Host::start();
+    let (mut held, _) = host.load(0, "hold");
+    host.load(1, "hold");
+    let hold = |on: bool| Request::SetParam {
+        slot: 1,
+        id: HOLD,
+        value: f64::from(u8::from(on)),
+    };
+    assert!(matches!(host.ask(hold(true)), Reply::Param { .. }));
+    // A block that lasts until it is let go; the audio thread is inside it long before the
+    // unload has waited its 2 s for it.
+    assert!(held.begin(64));
+    held.write_input(0, &[0.25; 64]);
+    held.write_input(1, &[0.25; 64]);
+    held.submit();
+    std::thread::sleep(Duration::from_millis(300));
+    let unload = host.ask(Request::Unload { slot: 0 });
+    assert!(matches!(unload, Reply::Error { .. }), "{unload:?}");
+
+    // meloet lets the place go whatever the answer, and makes the end of the next plugin
+    // there while the old block is still under way.
+    drop(held);
+    let mut engine = EngineEnd::new(host.map.clone(), 0).unwrap();
+    assert!(matches!(host.ask(hold(false)), Reply::Param { .. }));
+    let load = host.ask(Request::Load {
+        slot: 0,
+        key: PluginKey::lv2("urn:meloet:fake:pass").unwrap(),
+        bundle: "/x".into(),
+        sample_rate: 48_000,
+        max_frames: 256,
+        outputs: OutputSettings::default(),
+        role: PluginRole::Effect,
+    });
+    assert!(matches!(load, Reply::Loaded { .. }), "{load:?}");
+    // The new plugin answers the new end's blocks, from the first on.
+    for n in 0..3 {
+        assert_eq!(
+            block(&mut engine, &[0.5; 64], &[]).0,
+            [0.5; 64],
+            "block {n}"
+        );
+    }
+}
+
 #[test]
 fn requests_that_cannot_be_done_are_answered_with_an_error() {
     let mut host = Host::start();

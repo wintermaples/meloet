@@ -35,6 +35,10 @@ pub(crate) fn set_read_timeout(channel: &Channel, _: Option<Duration>) -> io::Re
     match channel.0 {}
 }
 
+pub(crate) fn set_write_timeout(channel: &Channel, _: Option<Duration>) -> io::Result<()> {
+    match channel.0 {}
+}
+
 pub(crate) fn read(channel: &mut Channel, _: &mut [u8]) -> io::Result<usize> {
     match channel.0 {}
 }
@@ -51,6 +55,10 @@ pub(crate) fn read_now(channel: &Channel, _: &mut [u8]) -> io::Result<usize> {
     match channel.0 {}
 }
 
+pub(crate) fn write_now(channel: &Channel, _: &[u8]) -> io::Result<usize> {
+    match channel.0 {}
+}
+
 pub(crate) fn channel_from(handle: Handle) -> Channel {
     handle.never()
 }
@@ -62,6 +70,10 @@ pub(crate) fn file_from(handle: Handle) -> File {
 pub(crate) fn low_priority() {}
 
 pub(crate) fn wait_readable(channel: &Channel, _: Duration) -> bool {
+    match channel.0 {}
+}
+
+pub(crate) fn wait_writable(channel: &Channel, _: Duration) -> bool {
     match channel.0 {}
 }
 

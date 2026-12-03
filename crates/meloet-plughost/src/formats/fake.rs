@@ -32,6 +32,13 @@
 //! - `urn:meloet:fake:outs`: an instrument with five audio outputs in four output sets
 //!   ([`OUTS`]), and no parameters. While any key is held each output gives its own constant
 //!   in every sample, else 0. By default the pair is left 0.34375, right 0.15625.
+//! - `urn:meloet:fake:hold`: as `pass`, with the parameter [`HOLD`] (not listed): while it is
+//!   1 in any `hold` of the process, every block of a `hold` waits until it is 0 again
+//!   ([`HOLD_MOST`] at most), as a plugin that takes seconds for a block.
+//! - `urn:meloet:fake:stall`: as `sine`, with the parameter [`STALL`] (not listed): once it
+//!   is set to 1, the plugin's main-thread half never comes back from its next look, as a
+//!   plugin whose window code is stuck. The process has to be killed.
+//! - `urn:meloet:fake:slowload`: as `sine`; loading it takes [`SLOW_LOAD`].
 //!
 //! To scan (by the bundle's file name without its ending):
 //! - `found`: two plugins. `empty`: none. `broken`: a bundle that cannot be read.
@@ -71,6 +78,15 @@ const MODES: [&str; 3] = ["Soft", "Hard", "Odd"];
 /// The parameter only `choices` has, and its names: each a quarter of the range.
 const TYPE: u32 = 3;
 const TYPES: [&str; 4] = ["Saw", "Square", "Sine", "Noise"];
+/// The parameter of `hold`, and how long one of its blocks waits at most.
+pub const HOLD: u32 = 4;
+pub const HOLD_MOST: std::time::Duration = std::time::Duration::from_secs(30);
+/// Of every `hold` of the process.
+static HELD: AtomicBool = AtomicBool::new(false);
+/// The parameter of `stall`.
+pub const STALL: u32 = 5;
+/// How long `slowload` takes to load.
+pub const SLOW_LOAD: std::time::Duration = std::time::Duration::from_millis(2500);
 const WINDOW_SIZE: (u32, u32) = (320, 200);
 /// The moves of the person in the window of `knob`, two with every idle call.
 const KNOB_MOVES: u32 = 40;
@@ -125,6 +141,9 @@ pub fn make(name: &str, activation: Activation) -> Result<Loaded, String> {
     let level = Arc::new(AtomicU64::new(DEFAULT_LEVEL.to_bits()));
     let late = (name == "late").then(|| Arc::new(Late::default()));
     let mut outputs = Vec::new();
+    if name == "slowload" {
+        std::thread::sleep(SLOW_LOAD);
+    }
     let processor: Box<dyn Processor> = match name {
         "outs" => {
             let outs = Outs::new(activation);
@@ -132,7 +151,7 @@ pub fn make(name: &str, activation: Activation) -> Result<Loaded, String> {
             Box::new(outs)
         }
         "sine" | "window" | "knob" | "slowwindow" | "drums" | "kit" | "slowkit" | "choices"
-        | "late" => Box::new(Sine {
+        | "late" | "stall" | "slowload" => Box::new(Sine {
             sample_rate: activation.sample_rate,
             level: level.clone(),
             key: None,
@@ -153,12 +172,18 @@ pub fn make(name: &str, activation: Activation) -> Result<Loaded, String> {
         "hang" => Box::new(Pass {
             fault: Some(Fault::Hang),
         }),
+        "hold" => Box::new(Pass {
+            fault: Some(Fault::Hold),
+        }),
         _ => return Err(format!("no fake plugin {name}")),
     };
     let window = matches!(name, "window" | "knob" | "slowwindow");
     let choices = name == "choices";
-    let instrument =
-        matches!(name, "sine" | "drums" | "kit" | "slowkit" | "late" | "outs") || window || choices;
+    let instrument = matches!(
+        name,
+        "sine" | "drums" | "kit" | "slowkit" | "late" | "outs" | "stall" | "slowload"
+    ) || window
+        || choices;
     let editor = match name {
         _ if window => EditorKind::X11,
         "notyet" => EditorKind::Unsupported,
@@ -192,6 +217,8 @@ pub fn make(name: &str, activation: Activation) -> Result<Loaded, String> {
                 _ => Names::None,
             },
             late,
+            hold: name == "hold",
+            stall: (name == "stall").then_some(false),
         }),
         processor,
     })
@@ -208,7 +235,7 @@ fn fail(fault: Fault) -> ! {
             unsafe { std::ptr::null_mut::<u32>().write_volatile(1) };
             std::process::abort()
         }
-        Fault::Hang | Fault::Slow => loop {
+        Fault::Hang | Fault::Slow | Fault::Hold => loop {
             std::thread::sleep(std::time::Duration::from_secs(1));
         },
     }
@@ -219,6 +246,7 @@ enum Fault {
     Crash,
     Hang,
     Slow,
+    Hold,
 }
 
 /// How long `slow` takes for a block.
@@ -247,6 +275,12 @@ impl Processor for Pass {
             |e: &ToPlugin| matches!(e, ToPlugin::Midi { data, .. } if data[0] & 0xf0 == 0x90);
         match self.fault {
             Some(Fault::Slow) => std::thread::sleep(SLOW),
+            Some(Fault::Hold) => {
+                let since = std::time::Instant::now();
+                while HELD.load(Acquire) && since.elapsed() < HOLD_MOST {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+            }
             Some(fault) if block.events.iter().any(note) => fail(fault),
             _ => {}
         }
@@ -463,6 +497,10 @@ struct FakeController {
     said: Vec<Said>,
     names: Names,
     late: Option<Arc<Late>>,
+    /// It has [`HOLD`].
+    hold: bool,
+    /// Of `stall`: [`STALL`] was set.
+    stall: Option<bool>,
 }
 
 /// The keys a fake names.
@@ -485,6 +523,8 @@ impl FakeController {
             MODE if self.window || self.choices => Some(self.mode),
             LOUD if self.window || self.choices => Some(self.loud),
             TYPE if self.choices => Some(self.kind),
+            HOLD if self.hold => Some(f64::from(u8::from(HELD.load(Acquire)))),
+            STALL => self.stall.map(|stalled| f64::from(u8::from(stalled))),
             _ => None,
         }
     }
@@ -598,6 +638,8 @@ impl Controller for FakeController {
             LEVEL => self.level.store(value.to_bits(), Relaxed),
             MODE => self.mode = Self::step(value) as f64 / (MODES.len() - 1) as f64,
             TYPE => self.kind = value,
+            HOLD => HELD.store(value >= 0.5, Release),
+            STALL => self.stall = Some(value >= 0.5),
             _ => self.loud = value.round(),
         }
     }
@@ -758,6 +800,9 @@ impl Controller for FakeController {
     }
 
     fn poll(&mut self, said: &mut Vec<Said>) {
+        if self.stall == Some(true) {
+            fail(Fault::Hang);
+        }
         said.append(&mut self.said);
         if let Names::Later(at) = self.names
             && std::time::Instant::now() >= at

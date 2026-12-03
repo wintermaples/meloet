@@ -438,6 +438,24 @@ impl PluginEnd {
         })
     }
 
+    /// As `new`, for a slot whose engine end was just made ([`EngineEnd::new`]) and has asked
+    /// nothing yet: the plugin's own words are put back as that left them, whatever a plugin
+    /// taken out of the slot late wrote there after it (its last block ended after the new
+    /// engine end was made).
+    pub fn fresh(map: Arc<Mapping>, slot: u32) -> Result<PluginEnd, super::IpcError> {
+        let words = map.slot_words(map.slot_base(slot)?);
+        for word in [
+            &words.done,
+            &words.to_plugin_tail,
+            &words.from_plugin_head,
+            &words.taken,
+            &words.taken_ms,
+        ] {
+            word.store(0, SeqCst);
+        }
+        PluginEnd::new(map, slot)
+    }
+
     pub fn slot(&self) -> u32 {
         self.slot
     }
@@ -1036,6 +1054,41 @@ mod tests {
             EngineEnd::new(Arc::new(Mapping::create(geometry()).unwrap()), 3),
             Err(super::super::IpcError::NoSuchSlot(3))
         ));
+    }
+
+    /// A plugin whose block was under way when the next plugin's engine end was made writes
+    /// its answer and an event into the slot after that; the next plugin's end, made fresh,
+    /// answers the new end's blocks itself and nothing of the late one reaches the engine.
+    #[test]
+    fn a_fresh_plugin_end_starts_where_a_new_engine_end_does() {
+        let map = Arc::new(Mapping::create(geometry()).unwrap());
+        let mut first = EngineEnd::new(map.clone(), 0).unwrap();
+        let mut late = PluginEnd::new(map.clone(), 0).unwrap();
+        assert!(first.begin(4));
+        first.submit();
+        late.take_request().unwrap();
+        drop(first);
+        let mut second = EngineEnd::new(map.clone(), 0).unwrap();
+        late.push_event(FromPlugin::Latency { frames: 99 });
+        late.finish();
+        drop(late);
+
+        let mut plugin = PluginEnd::fresh(map, 0).unwrap();
+        assert_eq!(plugin.take_request(), None);
+        assert!(second.begin(4));
+        second.write_input(0, &[0.5; 4]);
+        second.submit();
+        let block = plugin.take_request().expect("the new end's first block");
+        assert_eq!(block.frames, 4);
+        let mut input = [0.0f32; 4];
+        plugin.read_input(0, &mut input);
+        plugin.write_output(0, &input);
+        plugin.finish();
+        assert!(second.wait(deadline()));
+        let mut out = [0.0f32; 4];
+        second.read_output(0, &mut out);
+        assert_eq!(out, [0.5; 4]);
+        assert_eq!(second.pop_event(), None);
     }
 
     #[test]

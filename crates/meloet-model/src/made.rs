@@ -335,11 +335,61 @@ impl<'a> Side<'a> {
 }
 
 /// A keys clip of the new `Doc` whose notes may need their marks set: its track and place
-/// there, and the clip it was before the step.
+/// there, the clip it was before the step, and the track its track was.
 struct NotesOf<'a> {
     track: usize,
     clip: usize,
     was: Option<&'a Arc<Clip>>,
+    track_was: Option<&'a Track>,
+}
+
+/// What the clips of a step hold that other clips of the song held before it: a recording
+/// and a join put the takes and the notes of several clips into one.
+struct Gathered<'a> {
+    before: &'a Doc,
+    /// Every take of the keys clips of `before`, once asked for.
+    takes: Option<HashSet<*const Take>>,
+    /// By track of the new `Doc`, once asked for: where the notes with the watched mark
+    /// were in the song, in the clips of that track the step changed or took away.
+    places: HashMap<usize, HashSet<Place>>,
+}
+
+impl Gathered<'_> {
+    /// `take` was in a clip before the step: it is as it was made, and stays so.
+    fn had(&mut self, take: &Arc<Take>) -> bool {
+        let before = self.before;
+        let takes = self.takes.get_or_insert_with(|| {
+            (before.tracks.iter())
+                .flat_map(|t| t.clips.iter())
+                .flat_map(|c| c.keys())
+                .map(|ct| Arc::as_ptr(&ct.take))
+                .collect()
+        });
+        takes.contains(&Arc::as_ptr(take))
+    }
+
+    /// A note with the mark `made` was at `place` of the song in a clip of `was` that is
+    /// not in `now`, the track at `track`, as it was.
+    fn was_at(
+        &mut self,
+        track: usize,
+        (was, now): (Option<&Track>, &Track),
+        made: Made,
+        place: &Place,
+    ) -> bool {
+        let Some(was) = was else {
+            return false;
+        };
+        let places = self.places.entry(track).or_insert_with(|| {
+            let stays: HashSet<*const Clip> = now.clips.iter().map(Arc::as_ptr).collect();
+            (was.clips.iter())
+                .filter(|c| !stays.contains(&Arc::as_ptr(c)))
+                .flat_map(|c| places_of(c, made))
+                .filter(|place| place.0)
+                .collect()
+        });
+        places.contains(place)
+    }
 }
 
 /// Sets the marks of `after`, the `Doc` a step by `author` makes of `before`. The marks
@@ -349,7 +399,9 @@ struct NotesOf<'a> {
 /// - A note that is [`Made::New`] is the author's.
 /// - A note in a new take of a clip `before` has too, with the other side's mark, that is in
 ///   no take of that clip as it is (same key, length and velocity at the same place of the
-///   song or of the clip) was changed by the author.
+///   song or of the clip), nor at the same place of the song in a clip of its track that the
+///   step changed or took away, was changed by the author.
+/// - A take that is in a clip of `before` is not touched, whichever clip has it now.
 /// - A [`Thing`] `before` does not have is the author's, unless it is a value as a new track
 ///   or effect starts with. One that changed: a single value is the AI's when the AI set it,
 ///   and both's when the person changed what the AI set; a thing with parts is both's once
@@ -464,6 +516,7 @@ pub fn settle(before: &Doc, after: &mut Doc, author: Author) {
                         track: ti,
                         clip: ci,
                         was,
+                        track_was: b.map(|b| &**b),
                     });
                 }
             }
@@ -478,10 +531,14 @@ pub fn settle(before: &Doc, after: &mut Doc, author: Author) {
         let book = settle_book(&before.made, &was, &now, author);
         let notes: Vec<(usize, usize, Vec<ClipTake>)> = {
             let mut done: HashMap<TakeId, Arc<Take>> = HashMap::new();
+            let mut gathered = Gathered {
+                before,
+                takes: None,
+                places: HashMap::new(),
+            };
             (notes.iter())
                 .filter_map(|n| {
-                    let clip = &after.tracks[n.track].clips[n.clip];
-                    let takes = settle_clip(n.was.map(|c| &**c), clip, author, &mut done)?;
+                    let takes = settle_clip(n, after, author, &mut done, &mut gathered)?;
                     Some((n.track, n.clip, takes))
                 })
                 .collect()
@@ -560,15 +617,19 @@ fn settle_book(
 /// velocity.
 type Place = (bool, i128, u64, u8, u8);
 
-/// The takes of `clip` with the marks of their notes set; `None` when they stay as they are.
-/// `done`: the takes of this step that were given new marks already, so that a take two
-/// clips share stays one take.
+/// The takes of the clip `of` names in `after`, with the marks of their notes set; `None`
+/// when they stay as they are. `done`: the takes of this step that were given new marks
+/// already, so that a take two clips share stays one take.
 fn settle_clip(
-    was: Option<&Clip>,
-    clip: &Clip,
+    of: &NotesOf<'_>,
+    after: &Doc,
     author: Author,
     done: &mut HashMap<TakeId, Arc<Take>>,
+    gathered: &mut Gathered<'_>,
 ) -> Option<Vec<ClipTake>> {
+    let track: &Track = &after.tracks[of.track];
+    let clip: &Clip = &track.clips[of.clip];
+    let was: Option<&Clip> = of.was.map(|c| &**c);
     // The mark the author's change turns into another one.
     let watched = match author {
         Author::Person => Made::Ai,
@@ -597,6 +658,9 @@ fn settle_clip(
             if !any(Made::New) && watch.is_none() && !origin_new {
                 return ct.clone();
             }
+            if gathered.had(take) {
+                return ct.clone();
+            }
             let zero = i128::from(ct.offset);
             let head = i128::from(clip.start);
             let notes: Vec<Note> = (take.notes.iter())
@@ -604,12 +668,19 @@ fn settle_clip(
                     let made = match (n.made, watch) {
                         (Made::New, _) => Made::started_by(author),
                         (made, Some(w)) if made == watched => {
-                            let kept = kept.get_or_insert_with(|| places(w, watched));
+                            let kept = kept.get_or_insert_with(|| places_of(w, watched).collect());
                             let at = zero + i128::from(n.start);
-                            let here = |song: bool, at: i128| {
-                                kept.contains(&(song, at, n.length, n.key, n.velocity))
-                            };
-                            match here(true, head + at) || here(false, at) {
+                            let place =
+                                |song: bool, at: i128| (song, at, n.length, n.key, n.velocity);
+                            let here = kept.contains(&place(true, head + at))
+                                || kept.contains(&place(false, at))
+                                || gathered.was_at(
+                                    of.track,
+                                    (of.track_was, track),
+                                    watched,
+                                    &place(true, head + at),
+                                );
+                            match here {
                                 true => made,
                                 false => made.changed_by(author),
                             }
@@ -659,22 +730,20 @@ fn settle_clip(
 }
 
 /// Where the notes of `clip` with the mark `made` are, in every take of it.
-fn places(clip: &Clip, made: Made) -> HashSet<Place> {
+fn places_of(clip: &Clip, made: Made) -> impl Iterator<Item = Place> + '_ {
     let head = i128::from(clip.start);
-    (clip.keys().iter())
-        .flat_map(|ct| {
-            let zero = i128::from(ct.offset);
-            (ct.take.notes.iter())
-                .filter(move |n| n.made == made)
-                .flat_map(move |n| {
-                    let at = zero + i128::from(n.start);
-                    [
-                        (true, head + at, n.length, n.key, n.velocity),
-                        (false, at, n.length, n.key, n.velocity),
-                    ]
-                })
-        })
-        .collect()
+    (clip.keys().iter()).flat_map(move |ct| {
+        let zero = i128::from(ct.offset);
+        (ct.take.notes.iter())
+            .filter(move |n| n.made == made)
+            .flat_map(move |n| {
+                let at = zero + i128::from(n.start);
+                [
+                    (true, head + at, n.length, n.key, n.velocity),
+                    (false, at, n.length, n.key, n.velocity),
+                ]
+            })
+    })
 }
 
 /// How many of something each made.

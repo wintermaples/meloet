@@ -1,9 +1,12 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::edit::{NewTake, add_punch_recording, add_recording};
 use crate::effects::EffectKind;
+use crate::id_book::{IdBook, held};
 use crate::lyrics;
 use crate::notes::{self, WriteAt};
+use crate::record::overdub_recording;
 use crate::song::Note;
 use crate::{Edit, History, TICKS_PER_QUARTER, arrange, automation, edit, timeline};
 
@@ -21,23 +24,71 @@ fn n(start: u64, key: u8) -> Note {
     }
 }
 
+/// A song whose every step is checked: a take id never comes with a second content.
 struct Song {
     doc: Doc,
     h: History,
+    ids: IdBook,
 }
 
 impl Song {
     fn new() -> Song {
+        let doc = Doc::new_default();
         Song {
-            doc: Doc::new_default(),
+            ids: IdBook::new(&doc),
+            doc,
             h: History::new(),
         }
     }
 
     fn by(&mut self, author: Author, edit: Edit) {
+        let before = self.doc.clone();
         self.h.set_author(author);
         self.h.apply(&mut self.doc, edit);
         self.h.set_author(Author::Person);
+        self.ids.saw(&self.doc, Some(&before)).unwrap();
+    }
+
+    /// Undoes the last step and does it again: each brings the song of that moment back,
+    /// marks and takes too.
+    fn undo_and_redo(&mut self, before: &Doc) {
+        let after = self.doc.clone();
+        self.h.undo(&mut self.doc).unwrap();
+        self.ids.saw(&self.doc, None).unwrap();
+        assert!(held(&self.doc) == held(before), "undo");
+        self.h.redo(&mut self.doc).unwrap();
+        self.ids.saw(&self.doc, None).unwrap();
+        assert!(held(&self.doc) == held(&after), "redo");
+    }
+
+    /// Every note of every take of track 1's clips, shown or not, trimmed off or not, by
+    /// (start in the song, key, length, mark), in that order.
+    fn every_note(&self) -> Vec<(i64, u8, u64, Made)> {
+        let mut out: Vec<_> = (self.doc.tracks[0].clips.iter())
+            .flat_map(|c| c.keys().iter().map(move |ct| (c.zero(ct), ct)))
+            .flat_map(|(zero, ct)| {
+                (ct.take.notes.iter())
+                    .map(move |n| (zero + n.start as i64, n.key, n.length, n.made))
+            })
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// The takes of track 1's clips.
+    fn takes(&self) -> Vec<Arc<Take>> {
+        (self.doc.tracks[0].clips.iter())
+            .flat_map(|c| c.keys().iter().map(|ct| ct.take.clone()))
+            .collect()
+    }
+
+    /// The notes of what the clip shows that start inside it, by (start in the song, key,
+    /// mark).
+    fn heard(&self, clip: ClipId) -> Vec<(u64, u8, Made)> {
+        let (_, c) = self.doc.clip(clip).unwrap();
+        (self.marks(clip).into_iter())
+            .filter(|m| (c.start..c.end).contains(&m.0))
+            .collect()
     }
 
     fn person(&mut self, edit: Edit) {
@@ -212,16 +263,246 @@ fn moving_trimming_splitting_and_copying_a_clip_keeps_the_notes_marks() {
     assert_eq!(copies, [Person, Person]);
 }
 
+fn author_of(made: Made) -> Author {
+    match made {
+        Ai => Author::Ai,
+        _ => Author::Person,
+    }
+}
+
+/// A played take as the recorder hands it in, or one the AI link writes.
+fn new_take(by: Made, origin: u64, length: u64, starts_keys: &[(u64, u8)]) -> NewTake {
+    let made = match by {
+        Ai => Made::New,
+        made => made,
+    };
+    NewTake {
+        origin,
+        length,
+        notes: (starts_keys.iter())
+            .map(|&(start, key)| Note {
+                made,
+                ..n(start, key)
+            })
+            .collect(),
+        controls: Vec::new(),
+    }
+}
+
+/// The two orders of an AI clip and a person's clip on a track, and who gathers them.
+fn orders_and_authors() -> impl Iterator<Item = (Made, Made, Made)> {
+    [(Ai, Person), (Person, Ai)]
+        .into_iter()
+        .flat_map(|(first, second)| [Person, Ai].map(|by| (first, second, by)))
+}
+
 #[test]
 fn joined_clips_keep_each_notes_mark() {
-    let mut s = Song::new();
-    let a = s.write(Author::Ai, &[n(0, 60)]);
-    let b = s.write(Author::Person, &[n(64 * Q, 62)]);
-    assert_ne!(a, b);
-    let (e, joined) = arrange::join_clips(&s.doc, &[a, b]).unwrap();
-    s.person(e);
-    let marks: Vec<Made> = s.marks(joined).iter().map(|m| m.2).collect();
-    assert_eq!(marks, [Ai, Person]);
+    for (first, second, by) in orders_and_authors() {
+        let mut s = Song::new();
+        let a = s.write(author_of(first), &[n(0, 60), n(Q, 61)]);
+        let b = s.write(author_of(second), &[n(64 * Q, 62), n(65 * Q, 63)]);
+        assert_ne!(a, b);
+        let before = s.doc.clone();
+        let (e, joined) = arrange::join_clips(&s.doc, &[a, b]).unwrap();
+        s.by(author_of(by), e);
+        let marks = [
+            (0, 60, first),
+            (Q, 61, first),
+            (64 * Q, 62, second),
+            (65 * Q, 63, second),
+        ];
+        assert_eq!(s.marks(joined), marks, "{first:?} {second:?} by {by:?}");
+        s.undo_and_redo(&before);
+
+        // A note of the other side that is then really changed still turns.
+        let (other, turned) = match by {
+            Ai => (Person, PersonAiEdited),
+            _ => (Ai, AiEdited),
+        };
+        let at = marks.iter().position(|m| m.2 == other).unwrap();
+        let m = notes::move_notes(&s.doc, joined, &[at], 0, 12, false).unwrap();
+        s.by(author_of(by), m.edit);
+        let now = s.marks(joined);
+        assert_eq!(now.iter().filter(|m| m.2 == turned).count(), 1);
+        assert_eq!(now.iter().filter(|m| m.2 == other).count(), 1);
+    }
+}
+
+#[test]
+fn clips_joined_after_a_trim_keep_the_marks_of_the_notes_left() {
+    for (first, second, by) in orders_and_authors() {
+        let mut s = Song::new();
+        let a = s.write(author_of(first), &[n(0, 60), n(Q, 61), n(3 * Q, 62)]);
+        let b = s.write(
+            author_of(second),
+            &[n(64 * Q, 63), n(65 * Q, 64), n(67 * Q, 65)],
+        );
+        // The first clip ends before its last note, the second starts after its first.
+        s.person(arrange::set_clip_length(&s.doc, a, 3 * Q).unwrap());
+        s.person(arrange::trim_clip(&s.doc, b, arrange::ClipEdge::Start, Q as i64).unwrap());
+        let before = s.doc.clone();
+        let heard: Vec<_> = [s.heard(a), s.heard(b)].concat();
+        assert_eq!(
+            heard,
+            [
+                (0, 60, first),
+                (Q, 61, first),
+                (65 * Q, 64, second),
+                (67 * Q, 65, second)
+            ]
+        );
+        let (e, joined) = arrange::join_clips(&s.doc, &[a, b]).unwrap();
+        s.by(author_of(by), e);
+        assert_eq!(s.marks(joined), heard, "{first:?} {second:?} by {by:?}");
+        s.undo_and_redo(&before);
+    }
+}
+
+#[test]
+fn a_recording_over_two_clips_leaves_their_takes_and_marks_as_they_were() {
+    for (first, second, by) in orders_and_authors() {
+        let mut s = Song::new();
+        s.write(author_of(first), &[n(0, 60), n(Q, 61)]);
+        s.write(author_of(second), &[n(64 * Q, 62), n(65 * Q, 63)]);
+        let before = s.doc.clone();
+        let (old_notes, old_takes) = (s.every_note(), s.takes());
+        let played = new_take(by, 0, 128 * Q, &[(2 * Q, 70)]);
+        let (e, added) = add_recording(&s.doc, T1, vec![played], 0).unwrap();
+        s.by(author_of(by), e);
+
+        let now = s.takes();
+        assert_eq!(now.len(), 3);
+        for old in &old_takes {
+            assert!(
+                now.iter().any(|t| Arc::ptr_eq(t, old)),
+                "the take {:?} is the one it was ({first:?} {second:?} by {by:?})",
+                old.id
+            );
+        }
+        let mut want = old_notes.clone();
+        want.push((2 * Q as i64, 70, 240, by));
+        want.sort();
+        assert_eq!(s.every_note(), want, "{first:?} {second:?} by {by:?}");
+        assert_eq!(s.marks(added.clip), [(2 * Q, 70, by)]);
+        s.undo_and_redo(&before);
+    }
+}
+
+#[test]
+fn a_recording_over_a_part_of_a_clip_leaves_its_take_and_marks_as_they_were() {
+    for (made, by) in [(Ai, Person), (Person, Ai)] {
+        let mut s = Song::new();
+        let clip = s.write(author_of(made), &[n(0, 60), n(Q, 61), n(3 * Q, 62)]);
+        let before = s.doc.clone();
+        let (old_notes, old_takes) = (s.every_note(), s.takes());
+        let played = new_take(by, Q, Q, &[(0, 70)]);
+        let (e, added) = add_recording(&s.doc, T1, vec![played], 0).unwrap();
+        s.by(author_of(by), e);
+        assert_eq!(added.clip, clip);
+        assert!(s.takes().iter().any(|t| Arc::ptr_eq(t, &old_takes[0])));
+        let mut want = old_notes.clone();
+        want.push((Q as i64, 70, 240, by));
+        want.sort();
+        assert_eq!(s.every_note(), want, "{made:?} by {by:?}");
+        s.undo_and_redo(&before);
+    }
+}
+
+#[test]
+fn a_punch_recording_that_cuts_a_clip_keeps_the_marks_of_its_notes() {
+    for (first, second, by) in orders_and_authors() {
+        let mut s = Song::new();
+        s.write(author_of(first), &[n(0, 60), n(Q, 61)]);
+        // The second clip has a note that sounds over the place where it is cut.
+        let long = Note {
+            length: Q,
+            ..n(65 * Q + Q / 2, 63)
+        };
+        s.write(author_of(second), &[n(64 * Q, 62), long, n(67 * Q, 64)]);
+        let before = s.doc.clone();
+        let old_notes = s.every_note();
+        // From the head of the song to the middle of the second clip.
+        let played = new_take(by, 0, 66 * Q, &[(2 * Q, 70)]);
+        let (e, _) = add_punch_recording(&s.doc, T1, vec![played], 0).unwrap();
+        s.by(author_of(by), e);
+
+        // Every note that was there is there with its mark, in one half of the cut clip
+        // or in both; only the note the cut ended may have turned.
+        let whole = |n: &&(i64, u8, u64, Made)| n.1 != 63;
+        let mut now: Vec<_> = s.every_note().into_iter().filter(|n| n.1 != 70).collect();
+        now.dedup();
+        assert_eq!(
+            now.iter().filter(whole).collect::<Vec<_>>(),
+            old_notes.iter().filter(whole).collect::<Vec<_>>(),
+            "{first:?} {second:?} by {by:?}"
+        );
+        s.undo_and_redo(&before);
+    }
+}
+
+#[test]
+fn an_overdub_keeps_the_marks_of_the_notes_it_is_played_onto() {
+    // Onto one clip.
+    for (made, by) in [(Ai, Person), (Person, Ai)] {
+        let mut s = Song::new();
+        let clip = s.write(author_of(made), &[n(0, 60), n(Q, 61), n(3 * Q, 62)]);
+        let before = s.doc.clone();
+        let played = new_take(by, 0, 4 * Q, &[(2 * Q, 70)]);
+        let (e, added) = overdub_recording(&s.doc, T1, played).unwrap();
+        s.by(author_of(by), e);
+        assert_eq!(added.clip, clip);
+        assert_eq!(
+            s.marks(clip),
+            [
+                (0, 60, made),
+                (Q, 61, made),
+                (2 * Q, 70, by),
+                (3 * Q, 62, made)
+            ],
+            "{made:?} by {by:?}"
+        );
+        s.undo_and_redo(&before);
+    }
+
+    // Onto two clips, each with a take that is not shown.
+    for (first, second, by) in orders_and_authors() {
+        let mut s = Song::new();
+        let a = s.write(author_of(first), &[n(0, 60), n(Q, 61)]);
+        let b = s.write(author_of(second), &[n(64 * Q, 62), n(65 * Q, 63)]);
+        for (clip, made) in [(a, first), (b, second)] {
+            let (_, c) = s.doc.clip(clip).unwrap();
+            let again = new_take(made, c.start, c.end - c.start, &[(2 * Q, 50)]);
+            let (e, _) = add_recording(&s.doc, T1, vec![again], 0).unwrap();
+            s.by(author_of(made), e);
+        }
+        let before = s.doc.clone();
+        let shown: Vec<_> = [s.marks(a), s.marks(b)].concat();
+        assert_eq!(shown, [(2 * Q, 50, first), (66 * Q, 50, second)]);
+        let hidden: Vec<Arc<Take>> = (s.doc.tracks[0].clips.iter())
+            .map(|c| c.keys()[0].take.clone())
+            .collect();
+        let played = new_take(by, 0, 128 * Q, &[(3 * Q, 70), (67 * Q, 71)]);
+        let (e, added) = overdub_recording(&s.doc, T1, played).unwrap();
+        s.by(author_of(by), e);
+        assert_eq!(added.clip, a);
+        assert_eq!(s.doc.tracks[0].clips.len(), 1);
+
+        let mut want = shown.clone();
+        want.extend([(3 * Q, 70, by), (67 * Q, 71, by)]);
+        want.sort();
+        assert_eq!(s.marks(a), want, "{first:?} {second:?} by {by:?}");
+        let now = s.takes();
+        assert_eq!(now.len(), 3);
+        for old in &hidden {
+            assert!(
+                now.iter().any(|t| Arc::ptr_eq(t, old)),
+                "the take {:?} is the one it was ({first:?} {second:?} by {by:?})",
+                old.id
+            );
+        }
+        s.undo_and_redo(&before);
+    }
 }
 
 #[test]

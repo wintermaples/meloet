@@ -264,6 +264,7 @@ fn midi_read(m: &mut Model) -> Input {
             ],
         })),
         too_many: false,
+        serial: m.play().serial(),
     }
 }
 

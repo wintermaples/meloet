@@ -653,7 +653,12 @@ fn render(
     let mut rendered = Vec::new();
     let result: Result<(), Ended> = (|| {
         for (i, pass) in passes.into_iter().enumerate() {
-            if let Some((track, _)) = &pass {
+            // A bounce's song may hold the tracks its effects hear: they play unheard, as in
+            // a file of 「トラックごと」.
+            let bounced = (crate::state::is_alone_job(job.id))
+                .then(|| crate::play::bounce::in_the_file(doc))
+                .flatten();
+            if let Some(track) = &pass.as_ref().map(|(track, _)| *track).or(bounced) {
                 let unmuted;
                 let doc = match &job.measure {
                     Some(m) if m.ignore_mute => {

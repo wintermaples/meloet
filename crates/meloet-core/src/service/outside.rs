@@ -152,7 +152,8 @@ impl Audio {
         }
         if on || self.outside.clock_on {
             self.outside.clock_on = on;
-            self.command(EngineCommand::SetMidiClock { on });
+            // Kept without a stream: the one that opens next sends the clock.
+            self.push(EngineCommand::SetMidiClock { on });
         }
     }
 }
@@ -301,6 +302,68 @@ mod tests {
             // Never early; late by the scheduler's wake-up only, with room for a loaded PC.
             assert!((-100.0..20_000.0).contains(&late), "late by {late} µs");
         }
+    }
+
+    /// On the real sequencer: the clock's port is chosen while no stream runs; the stream that
+    /// opens afterwards sends the clock.
+    #[test]
+    fn a_clock_port_chosen_without_a_stream_gets_the_clock_when_one_runs() {
+        use crate::play::Play;
+        use meloet_engine::{BlockTiming, Engine, EngineConfig};
+        use meloet_midi::vkeys::VirtualSynth;
+        use meloet_midi::{MidiOptions, list_out_ports, monotonic_us};
+        use meloet_soundfiles::sf2store::Sf2Store;
+        use std::time::Duration;
+
+        if list_out_ports(MidiOptions::default()).is_err() {
+            eprintln!("skipped: the ALSA sequencer cannot be opened here");
+            return;
+        }
+        let name = format!("meloet-vkeys-clk-{}", std::process::id());
+        let synth = VirtualSynth::open(&name).unwrap();
+        let options = MidiOptions {
+            accept_virtual: true,
+            virtual_names: vec![name.clone()],
+            ..MidiOptions::default()
+        };
+        let ports = list_out_ports(options).unwrap();
+        let port = ports.into_iter().find(|p| p.name == name).unwrap();
+        let midi = MidiOutput::start().unwrap();
+        midi.set_ports(vec![port.clone()]);
+
+        let parts = Engine::new(EngineConfig::default());
+        let mut audio = Audio::new(
+            parts.engine,
+            parts.handle,
+            false,
+            super::super::Library::open(Vec::new(), Box::new(|_, _| {})),
+            Sf2Store::open(None, Box::new(|_| {})),
+            Play::new(false, 1).engine_seats(),
+            (256, 48_000),
+        )
+        .with_midi_out(Some(midi));
+        audio.midi_clock(Some(port.id.clone()));
+        audio.open_by_hand(48_000);
+        audio.push(EngineCommand::Play { from: 0 });
+        let base = monotonic_us() + 50_000;
+        let mut buf = vec![0.0f32; 512];
+        for k in 0..400u64 {
+            let callback_us = base + k * 256 * 1_000_000 / 48_000;
+            let timing = BlockTiming {
+                callback_us,
+                playback_us: callback_us + 10_000,
+            };
+            let engine = audio.engine.as_mut().expect("the test is the stream");
+            engine.process(&mut buf, timing);
+        }
+        let mut clocks = 0;
+        while let Some((event, _)) = synth.read(Duration::from_millis(500)) {
+            clocks += usize::from(event == OutEvent::Clock);
+            if clocks >= 4 {
+                break;
+            }
+        }
+        assert!(clocks >= 4, "the synth got {clocks} clock ticks");
     }
 
     #[test]

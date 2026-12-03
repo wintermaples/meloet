@@ -1366,8 +1366,20 @@ impl Links {
             } => {
                 let source = numbers.of(&shared.held.sources, &keyboard);
                 if let MidiEvent::Control { controller, value } = event
-                    && let Some(tell) = shared.knobs.saw(channel, controller, value)
+                    && let release = hands.lets_go(&keyboard, controller, value)
+                    && let Some(tell) = shared.knobs.saw(channel, controller, value, release)
                 {
+                    // The instrument hears no more of this controller: what the keyboard
+                    // holds of it is let go first.
+                    if hands.holds(&keyboard, controller) {
+                        let rest = MidiEvent::Control {
+                            controller,
+                            value: 0,
+                        };
+                        hands.saw(&keyboard, rest);
+                        shared.held.sources.saw(source, rest);
+                        play_key(rest, t_us, source, &shared, &mut midi_in, &hub, &tx);
+                    }
                     if tell {
                         let _ = tx.send(Msg::Knobs);
                     }
@@ -4090,13 +4102,18 @@ impl Worker {
                             inputs.push_back(Input::MidiPicked(None));
                         }
                     }
-                    Effect::ReadMidi { path, origin } => {
+                    Effect::ReadMidi {
+                        path,
+                        origin,
+                        serial,
+                    } => {
                         let (file, too_many) = read_midi(&path);
                         inputs.push_back(Input::MidiRead {
                             name: meloet_smf::import::file_name(&path),
                             origin,
                             file,
                             too_many,
+                            serial,
                         });
                     }
                     Effect::PickMaterialFolder => {

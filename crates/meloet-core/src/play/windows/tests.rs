@@ -722,3 +722,96 @@ fn the_panel_moved_under_an_open_visit_makes_the_windows_step_first_then_its_own
     );
     assert_eq!(r.undo_count(), steps + 2);
 }
+
+/// The stream runs at another rate: every plugin is loaded again with the state it has.
+fn another_rate(r: &mut Rig, rate: u32) -> u64 {
+    let mut effects = Vec::new();
+    r.m.play_mut().set_plug_rate(rate, &mut effects);
+    r.host.take(&effects);
+    let loads = loads(&effects);
+    assert_eq!(loads.len(), 1, "{effects:?}");
+    assert!(matches!(loads[0].2, PlugState::Of(_)), "{effects:?}");
+    loads[0].0
+}
+
+#[test]
+fn a_visit_ends_with_its_step_when_the_plugin_is_loaded_again_with_what_it_has() {
+    let mut r = Rig::new();
+    let (surge, track, slot) = r.surge();
+    let place = PluginPlace::Instrument(TrackId(track));
+    r.cmd(Command::Plugins(PluginsCommand::OpenPluginWindow {
+        slot: Some(slot),
+    }));
+    r.said(surge, opened(912, 569, false));
+    r.said(surge, PluginSaid::WindowEntered);
+    r.settle();
+    let turned = r.host.turn(surge, LEVEL, 0.2);
+    r.go(turned);
+    let steps = r.undo_count();
+
+    let again = another_rate(&mut r, 44_100);
+    r.go(Input::Tick);
+    assert_eq!(r.undo_count(), steps, "not before the plugin is there");
+    assert!(r.windows().is_empty(), "the window went with the old one");
+    r.go(Input::PluginLoaded { ticket: again });
+    r.settle();
+    assert_eq!(r.undo_count(), steps + 1);
+    assert_eq!(last_step(&r), StepKind::PluginWindow { place });
+    let in_song = |r: &Rig| r.m.play().song().doc.plugin(place).unwrap().state.clone();
+    assert_eq!(in_song(&r), state_of([0.2, 0.0, 0.0]));
+    assert_eq!(r.host.states_put, 0, "the plugin has it already");
+    r.cmd(Command::Song(SongCommand::Undo));
+    assert_eq!(r.host.plugins[&again], FRESH);
+
+    // A visit that had ended and waits for the plugin's state: the old one's answer is not
+    // waited for, the new one is asked.
+    r.cmd(Command::Song(SongCommand::Redo));
+    r.cmd(Command::Plugins(PluginsCommand::OpenPluginWindow {
+        slot: Some(slot),
+    }));
+    r.said(again, opened(912, 569, false));
+    r.said(again, PluginSaid::WindowEntered);
+    r.settle();
+    let turned = r.host.turn(again, MODE, 1.0);
+    r.go(turned);
+    r.said(again, PluginSaid::WindowLeft);
+    let steps = r.undo_count();
+    let third = another_rate(&mut r, 48_000);
+    r.settle();
+    assert_eq!(r.undo_count(), steps, "the old one's answer makes no step");
+    r.go(Input::PluginLoaded { ticket: third });
+    r.settle();
+    assert_eq!(r.undo_count(), steps + 1);
+    assert_eq!(in_song(&r), state_of([0.2, 1.0, 0.0]));
+}
+
+#[test]
+fn a_visit_is_no_step_when_the_engine_is_made_anew_under_it() {
+    let mut r = Rig::new();
+    let (surge, track, slot) = r.surge();
+    let place = PluginPlace::Instrument(TrackId(track));
+    r.cmd(Command::Plugins(PluginsCommand::OpenPluginWindow {
+        slot: Some(slot),
+    }));
+    r.said(surge, opened(912, 569, false));
+    r.said(surge, PluginSaid::WindowEntered);
+    r.settle();
+    let turned = r.host.turn(surge, LEVEL, 0.2);
+    r.go(turned);
+    let steps = r.undo_count();
+    let effects = r.go(Input::PluginsLost);
+    let again = r.loaded(&effects);
+    r.settle();
+    assert_eq!(r.undo_count(), steps);
+    assert_eq!(r.host.plugins[&again], FRESH, "as the song has it");
+    assert!(
+        r.m.play()
+            .song()
+            .doc
+            .plugin(place)
+            .unwrap()
+            .state
+            .is_empty()
+    );
+    assert!(!r.m.play().visiting());
+}

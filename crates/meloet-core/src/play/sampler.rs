@@ -200,7 +200,12 @@ impl Play {
         };
         let (mut notice, mut made) = (None, None);
         for m in now {
-            if m.serial != self.serial() || self.busy() {
+            if m.serial != self.serial() {
+                continue;
+            }
+            if self.busy() {
+                // Made when the recording is over (`Play::sampler_follow`).
+                self.sampler.making.push(m);
                 continue;
             }
             if self.doc().tracks.len() >= MAX_TRACKS {
@@ -238,6 +243,27 @@ impl Play {
             self.sync_target(effects);
             notice = said.or(notice);
             made = Some(track);
+        }
+        (notice, made)
+    }
+
+    /// After every input the song may change at: the sounds whose piece was read while a
+    /// recording ran are made.
+    pub fn sampler_follow(&mut self, effects: &mut Vec<Effect>) -> Made {
+        if self.sampler.making.is_empty() || self.busy() {
+            return (None, None);
+        }
+        let mut keys: Vec<PieceKey> = Vec::new();
+        for m in &self.sampler.making {
+            if !keys.contains(&m.key) && self.sounds.piece_facts(&m.key).is_some() {
+                keys.push(m.key.clone());
+            }
+        }
+        let (mut notice, mut made) = (None, None);
+        for key in keys {
+            let (said, track) = self.made_when_read(&key, effects);
+            notice = said.or(notice);
+            made = track.or(made);
         }
         (notice, made)
     }

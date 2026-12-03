@@ -65,6 +65,9 @@ pub(super) struct ReferenceSide {
     serial: Option<u32>,
     /// The song's loudness as last measured while it played, with `Play::serial`.
     song_lufs: Option<(u32, f32)>,
+    /// The song took another's place and has not played yet: a loudness that comes now was
+    /// measured of the song before.
+    unplayed: bool,
     /// The rate of the open stream as last seen; `None`: none is open.
     rate: Option<u32>,
     /// What the engine was told: the reference's audio, and the toggle with the gain
@@ -85,6 +88,7 @@ impl Default for ReferenceSide {
             last_ticket: 0,
             serial: None,
             song_lufs: None,
+            unplayed: false,
             rate: None,
             audio_told: None,
             heard_told: None,
@@ -155,7 +159,7 @@ impl Model {
     }
 
     pub(super) fn song_loudness(&mut self, lufs: f32) {
-        if lufs.is_finite() {
+        if lufs.is_finite() && !self.reference.unplayed {
             self.reference.song_lufs = Some((self.play.serial(), lufs));
         }
     }
@@ -202,8 +206,12 @@ impl Model {
     pub(super) fn reference_follow(&mut self, effects: &mut Vec<Effect>) {
         let serial = self.play.serial();
         if self.reference.serial != Some(serial) {
+            self.reference.unplayed = self.reference.serial.is_some();
             self.reference.serial = Some(serial);
             self.reference.on = false;
+        }
+        if self.play.is_moving() {
+            self.reference.unplayed = false;
         }
         let rate = self.open.as_ref().map(|o| o.sample_rate);
         let rate_changed = std::mem::replace(&mut self.reference.rate, rate) != rate;

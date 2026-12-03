@@ -8,6 +8,7 @@
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { closeTemplateBox, keepTemplateCommand, templateBox } from "./templates.svelte";
+  import { charLimit } from "../../parts/charLimit";
 
   const open = $derived(templateBox.open);
   let name = $state("");
@@ -58,7 +59,7 @@
       <input
         class="field"
         type="text"
-        maxlength={TEMPLATE_NAME_MAX}
+        use:charLimit={TEMPLATE_NAME_MAX}
         spellcheck="false"
         autocomplete="off"
         aria-label={t("template.nameLabel")}

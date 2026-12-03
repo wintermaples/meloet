@@ -9,6 +9,7 @@ import {
   type SoundKnob,
 } from "../../bridge/types";
 import { t } from "../../text";
+import { tidy } from "../../model/valueClamp";
 
 /** Which knob of which track's sound a row moves; `instrument` is the sound the row was shown for. */
 export interface KnobRef {
@@ -39,7 +40,7 @@ export function knobText(value: number): string {
 
 /** A typed value (「35」「35 %」「35%」), or null when it is not a number. Rust puts it into 0 to 100. */
 export function typedKnob(text: string): number | null {
-  const s = text.normalize("NFKC").replace(/[%％\s]/g, "").replaceAll("−", "-");
+  const s = tidy(text).replace(/[%\s]/g, "");
   const v = s === "" ? NaN : Number(s);
   return Number.isFinite(v) ? v : null;
 }

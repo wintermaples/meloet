@@ -11,6 +11,7 @@
   import { t } from "../../text";
   import { dragReading } from "../../state/drag.svelte";
   import { muteSetBoxUse, type NameBoxUse } from "./muteSets.svelte";
+  import { charLimit } from "../../parts/charLimit";
 
   let { use = muteSetBoxUse }: { use?: NameBoxUse } = $props();
   const closeMuteSetBox = () => use.close();
@@ -96,7 +97,7 @@
         class="name-field"
         class:broken
         type="text"
-        maxlength={use.max}
+        use:charLimit={use.max}
         spellcheck="false"
         autocomplete="off"
         aria-label={t(use.label)}

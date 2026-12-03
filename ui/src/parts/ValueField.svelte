@@ -19,8 +19,10 @@
   /** What had the focus when the box opened (the fader, the parameter list …). */
   let opener: Element | null = null;
 
+  // Put in once: a `value` attribute would follow `initial` and rewrite what is being typed (onMount reads untracked).
   onMount(() => {
     opener = document.activeElement;
+    if (input) input.value = initial;
     input?.focus();
     input?.select();
   });
@@ -66,7 +68,6 @@
     bind:this={input}
     class="m-num"
     type="text"
-    value={initial}
     aria-label={label}
     data-test="param-input"
     {onkeydown}

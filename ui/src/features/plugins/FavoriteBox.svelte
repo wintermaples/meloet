@@ -13,6 +13,7 @@
   import Button from "../../parts/Button.svelte";
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { closeFavoriteBox, defaultFavoriteName, favoriteBox, favoriteText, keepCommand, renameCategoryCommand } from "./favorites.svelte";
+  import { charLimit } from "../../parts/charLimit";
 
   const open = $derived(favoriteBox.open);
   const app = $derived(current.state);
@@ -176,7 +177,7 @@
           <input
             class="field"
             type="text"
-            maxlength={PLUGIN_FAVORITE_NAME_MAX}
+            use:charLimit={PLUGIN_FAVORITE_NAME_MAX}
             spellcheck="false"
             autocomplete="off"
             data-test="favorite-name"
@@ -190,7 +191,7 @@
             <input
               class="field"
               type="text"
-              maxlength={PLUGIN_FAVORITE_CATEGORY_MAX}
+              use:charLimit={PLUGIN_FAVORITE_CATEGORY_MAX}
               spellcheck="false"
               autocomplete="off"
               aria-label={t("favorite.categoryLabel")}
@@ -218,7 +219,7 @@
         <input
           class="field one"
           type="text"
-          maxlength={open.kind === "rename" ? PLUGIN_FAVORITE_NAME_MAX : PLUGIN_FAVORITE_CATEGORY_MAX}
+          use:charLimit={open.kind === "rename" ? PLUGIN_FAVORITE_NAME_MAX : PLUGIN_FAVORITE_CATEGORY_MAX}
           spellcheck="false"
           autocomplete="off"
           aria-label={t(open.kind === "rename" ? "favorite.nameLabel" : "favorite.categoryLabel")}

@@ -27,7 +27,8 @@
   import { livePosition } from "../../state/autoState.svelte";
   import { laneMoves, laneOf, paramAt } from "../../model/lanes";
 
-  let { sel }: { sel: SelectedInsert } = $props();
+  /** `locked`: the insert is in a frozen track's baked sound; every row is disabled. */
+  let { sel, locked = false }: { sel: SelectedInsert; locked?: boolean } = $props();
 
   let folded = $state<string[]>([]);
   let presetsOpen = $state(false);
@@ -65,7 +66,7 @@
     const tr = track;
     return {
       on: tr !== null && target !== null && laneOf(tr, target) !== undefined,
-      usable: tr !== null && target !== null && !busy,
+      usable: tr !== null && target !== null && !busy && !locked,
       add: () => tr && target && send({ type: "addLane", home: { kind: "track", track: tr.id }, target }),
     };
   }
@@ -89,7 +90,7 @@
 
   function enter(): void {
     const row = visibleRows.find((r) => sel.row !== null && r.covers.includes(sel.row));
-    if (!row) return;
+    if (!row || row.idle === true || locked) return;
     const spec = EFFECT_PARAMS[sel.effect][row.param]!;
     const value = sel.values[row.param] ?? spec.default;
     if (spec.shape === "continuous") paramUi.typing = row.param;
@@ -168,7 +169,7 @@
             name={r.name}
             value={sel.values[r.param] ?? 0}
             selected={sel.row !== null && r.covers.includes(sel.row)}
-            disabled={r.idle === true}
+            disabled={r.idle === true || locked}
             onselect={() => pick(r.param)}
             mark={markOf(r.param)}
             auto={autoValue(r.param)}

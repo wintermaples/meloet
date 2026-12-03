@@ -190,6 +190,35 @@ describe("the line while writing (F6-AutoRec. The core makes 1 step on release; 
     expect([...pointYs()].some((y) => !before.has(y))).toBe(true);
   });
 
+  it("when core moves the start of writing earlier (the loop turned: its start), the line starts there with the rec border", async () => {
+    POINTS.set(501, points(501, [[0, 0.8], [12 * BAR, 0.6]]));
+    const state = scene("autoRec");
+    const piano = state.song.tracks[0]!;
+    const from = state.automation.writing[0]!.fromTick;
+    show(Arrange, state);
+    await settle();
+    const frame = (at: number) => {
+      tick = at;
+      runFrameCallbacks();
+      flushSync();
+    };
+    const left = (sel: string) => parseFloat(q(sel)!.style.left);
+    noteHand({ type: "setGain", strip: { kind: "track", id: piano.id }, db: -8.4, commit: false });
+    for (let i = 1; i <= 8; i++) frame(from + i * TPQ);
+    const before = left("[data-test=auto-write-line]");
+    expect(before).toBe(left("[data-test=auto-writing]"));
+    const earlier = from - BAR;
+    app.setState({ ...state, automation: { ...state.automation, writing: [{ ...state.automation.writing[0]!, fromTick: earlier }] } });
+    flushSync();
+    frame(earlier + TPQ);
+    const after = left("[data-test=auto-write-line]");
+    expect(after).toBeLessThan(before);
+    expect(after).toBe(left("[data-test=auto-writing]"));
+    const rects = rectsOf(q("[data-test=auto-write-line]"));
+    expect(rects[0]!.color).toBe("color.gray.2");
+    expect(rects[0]!.w).toBeLessThan((before - after) / 2);
+  });
+
   it("cancelled (finished writing with the same laneId): dropped at once", async () => {
     POINTS.set(501, points(501, [[0, 0.8], [12 * BAR, 0.6]]));
     const state = scene("autoRec");

@@ -190,7 +190,7 @@
   });
 
   function change(v: number): void {
-    if (v === shown) return;
+    if (disabled || v === shown) return;
     commitStep(target(), v);
   }
 
@@ -204,7 +204,7 @@
     change(keyStep(spec, shown, ev.key === "ArrowRight" ? 1 : -1, ev.shiftKey));
   }
 
-  const typing = $derived(paramUi.typing === param && spec.shape === "continuous");
+  const typing = $derived(paramUi.typing === param && spec.shape === "continuous" && !disabled);
   function startTyping(): void {
     if (spec.shape === "continuous" && !disabled) paramUi.typing = param;
   }

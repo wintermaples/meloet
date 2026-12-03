@@ -10,6 +10,7 @@ import Roll from "../../../src/features/pianoroll/Roll.svelte";
 import { prPanels } from "../../../src/features/pianoroll/band.svelte";
 import { prView, pxPerTick } from "../../../src/state/view.svelte";
 import { runFrameCallbacks } from "../../../src/gl/slot";
+import { watchPointer } from "../../../src/state/drag.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
 import * as app from "../../support/fake-app.svelte";
 import * as shown from "../../support/fake-shown.svelte";
@@ -64,7 +65,7 @@ async function open(edit?: (s: AppState) => void): Promise<{ s: AppState; take: 
 
 const q = (sel: string) => target.querySelector<HTMLElement>(sel)!;
 const pointer = (el: Element, type: string, init: PointerEventInit) =>
-  el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, ...init }));
+  el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, isPrimary: true, ...init }));
 const playingAt = (tick: number) =>
   app.setTelemetry(app.telemetryWith({ position: { tick, ticksPerUs: 0, state: "playing", countInBeatsLeft: 0, lap: 0 } }));
 
@@ -80,6 +81,24 @@ describe("while playing, a held pointer is not paged away from", () => {
     pointer(q(".area"), "pointerup", { clientX: 300, clientY: 5 });
     runFrameCallbacks();
     expect(prView.scrollTick).toBeGreaterThan(before);
+  });
+
+  it("a release that was never seen (the window lost the focus) does not stop the paging", async () => {
+    target.className = "app";
+    const stop = watchPointer(document);
+    try {
+      await open((s) => (s.transport = { ...s.transport, state: "playing" }));
+      const before = prView.scrollTick;
+      playingAt(before + (3 * 668) / pxPerTick(100));
+      pointer(q('[data-test="pr-ruler"]'), "pointerdown", { clientX: 300 });
+      runFrameCallbacks();
+      expect(prView.scrollTick).toBe(before);
+      window.dispatchEvent(new Event("blur"));
+      runFrameCallbacks();
+      expect(prView.scrollTick).toBeGreaterThan(before);
+    } finally {
+      stop();
+    }
   });
 });
 

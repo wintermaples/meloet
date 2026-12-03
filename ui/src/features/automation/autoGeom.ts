@@ -10,6 +10,7 @@ import type { TempoMap } from "../../time/tempoMap";
 import { tickToX, xToTick, type View } from "../../geom/lanes";
 import { tickText } from "../../time/position";
 import { curveShape, handleShare } from "../../model/curve";
+import { onStep } from "../../model/lanes";
 
 // ---- Inside a lane: values and height ----
 
@@ -157,21 +158,46 @@ export function dragPoints(
   return { ...drag, moved, dTick, dValue, scale: undefined };
 }
 
-/** The points while dragging. If a moved point lands on the same tick as another point, it takes that point's place. moved marks the points being moved. */
-export function draggedPoints(pts: readonly Pt[], drag: PointDrag | null): { pts: Pt[]; moving: boolean[] } {
+/**
+ * The value a point at `value` is given by a move of `dValue`, as core gives it: on the lane's step when it has `steps`
+ * (`laneSteps`), in the f32 sums of `move_points`.
+ */
+export function movedValue(value: number, dValue: number, steps: number | null): number {
+  if (steps === null) return Math.min(1, Math.max(0, value + dValue));
+  return onStep(Math.fround(value + Math.fround(dValue)), steps);
+}
+
+/** The value a point at `value` is given by a scaling, as core gives it (`scale_points`). */
+function scaledValue(value: number, s: { pivot: number; factor: number }, steps: number | null): number {
+  const v = Math.min(1, Math.max(0, s.pivot + (value - s.pivot) * s.factor));
+  return steps === null ? v : onStep(Math.fround(v), steps);
+}
+
+/**
+ * The points while dragging. If a moved point lands on the same tick as another point, it takes that point's place. moved marks the
+ * points being moved. On a lane of `steps`, each value on its own nearest step, after the group stopped together at 0 and 1.
+ */
+export function draggedPoints(pts: readonly Pt[], drag: PointDrag | null, steps: number | null = null): { pts: Pt[]; moving: boolean[] } {
   if (drag?.moved && drag.points.some((i) => !pts[i])) return { pts: [...pts], moving: pts.map(() => false) };
   if (!drag?.moved) return { pts: [...pts], moving: pts.map((_, i) => drag?.points.includes(i) ?? false) };
   const chosen = new Set(drag.points);
   const s = drag.scale;
   if (s) {
-    const scaled = pts.map((p, i) => (chosen.has(i) ? { ...p, value: Math.min(1, Math.max(0, s.pivot + (p.value - s.pivot) * s.factor)) } : p));
+    const scaled = pts.map((p, i) => (chosen.has(i) ? { ...p, value: scaledValue(p.value, s, steps) } : p));
     return { pts: scaled, moving: pts.map((_, i) => chosen.has(i)) };
   }
-  const moved = drag.points.map((i) => ({ ...pts[i]!, tick: pts[i]!.tick + drag.dTick, value: Math.min(1, Math.max(0, pts[i]!.value + drag.dValue)) }));
+  const moved = drag.points.map((i) => ({ ...pts[i]!, tick: pts[i]!.tick + drag.dTick, value: movedValue(pts[i]!.value, drag.dValue, steps) }));
   const taken = new Set(moved.map((p) => p.tick));
   const kept = pts.filter((p, i) => !chosen.has(i) && !taken.has(p.tick));
   const all = [...kept.map((p) => ({ p, moving: false })), ...moved.map((p) => ({ p, moving: true }))].sort((a, b) => a.p.tick - b.p.tick);
   return { pts: all.map((a) => a.p), moving: all.map((a) => a.moving) };
+}
+
+/** Whether a drag on a lane of `steps` leaves every point where it was: nothing moved sideways, each on the step it was on. Core makes no step then. */
+export function leavesAsIs(pts: readonly Pt[], drag: PointDrag, steps: number): boolean {
+  if (!drag.scale && drag.dTick !== 0) return false;
+  const after = draggedPoints(pts, drag, steps).pts;
+  return after.length === pts.length && after.every((p, i) => p.tick === pts[i]!.tick && p.value === pts[i]!.value);
 }
 
 // ---- Drawing (on one canvas of arrangeLanes, as rectangles like the other slots) ----

@@ -23,7 +23,7 @@
   import { metrics } from "../../state/metrics.svelte";
   import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";
-  import { armCommand, armOn as armLit, armsByHand, keysFromRows, keysFromText, showsKeysFrom } from "../../parts/keysIn";
+  import { armCommand, armOn as armLit, armsByHand, armUsable, keysFromRows, keysFromText, showsKeysFrom } from "../../parts/keysIn";
   import { freezeButton } from "./freeze";
   import { soundRefName, soundViewName, standInTip } from "../../model/sounds";
   import { openShelf } from "../shelf";
@@ -477,13 +477,16 @@
             onclick={() => send({ type: "toggleSolo", track: track.id })}>{t("arrange.soloShort")}</button
           >
           <button
-            class="tog live arm"
+            class="tog arm"
+            class:live={armUsable(track)}
             class:on={armOn(track)}
-            aria-pressed={armOn(track)}
+            aria-pressed={armUsable(track) ? armOn(track) : undefined}
+            aria-disabled={!armUsable(track) || undefined}
+            tabindex={armUsable(track) ? undefined : -1}
             aria-label={t("arrange.arm")}
             data-test="track-arm"
             use:term={"録音待機"}
-            onclick={(e) => arm(track, e.shiftKey)}>{t("arrange.armShort")}</button
+            onclick={(e) => armUsable(track) && arm(track, e.shiftKey)}>{t("arrange.armShort")}</button
           >
         </div>
         <div class="line gap2">

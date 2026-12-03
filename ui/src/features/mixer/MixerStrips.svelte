@@ -27,7 +27,7 @@
   import { selectedInsert, windowOf } from "../../model/params";
   import { openShelf } from "../shelf";
   import { vocalInputRows } from "../tracks";
-  import { armCommand, armOn } from "../../parts/keysIn";
+  import { armCommand, armOn, armUsable } from "../../parts/keysIn";
   import Strip from "./Strip.svelte";
   import FinishMeters from "./FinishMeters.svelte";
   import { mixerLivePosition, shownMuted, shownPosition } from "../../state/autoState.svelte";
@@ -272,6 +272,11 @@
   let held = $state<string | null>(null);
   let focused = $state<string | null>(null);
   const stripOf = (target: EventTarget | null) => (target instanceof Element ? (target.closest("[data-strip]")?.getAttribute("data-strip") ?? null) : null);
+  let row = $state<HTMLDivElement>();
+  /** A release over the strips lets go of the held strip there, once the drags held in that strip have ended. */
+  function letGoOutside(e: Event): void {
+    if (!(e.target instanceof Node && row?.contains(e.target))) held = null;
+  }
   const entries = new WeakMap<Lined, Run<Lined>>();
   const built = $derived.by(() => {
     // A view with no width is not laid out (tests): the page cannot tell which strips show, so every one is built up to MANY_TRACKS.
@@ -281,11 +286,14 @@
   });
 </script>
 
+<svelte:window onpointerupcapture={letGoOutside} onpointercancelcapture={letGoOutside} onblur={letGoOutside} />
+
 <div class="mixer">
   <div class="view" bind:this={view} onscroll={onScroll} use:glRegion={"mixerMeters"} data-test="mixer-view">
     <div
       class="row"
       role="presentation"
+      bind:this={row}
       onpointerdowncapture={(e) => (held = stripOf(e.target))}
       onpointerup={() => (held = null)}
       onpointercancel={() => (held = null)}
@@ -321,7 +329,7 @@
                 {auto}
                 live={liveValues(track, auto)}
                 solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
-                arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
+                arm={{ on: armOn(song, track), usable: armUsable(track), run: () => send(armCommand(song, track, false)) }}
                 arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
                 voice={track.voice}
                 {voiceRows}

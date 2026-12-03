@@ -119,7 +119,7 @@ describe("Esc while dragging a scroll bar (spec 4)", () => {
     show(HScrollbar, null, { total: 2000, visible: 500, offset: 100, onscroll: (x: number) => moves.push(x) });
     const thumb = q('[data-testid="hscrollbar-thumb"]')!;
     thumb.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 50, button: 0 }));
-    thumb.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 150 }));
+    thumb.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, buttons: 1, clientX: 150 }));
     expect(moves.at(-1)).not.toBe(100);
     expect(cancelDrag()).toBe(true);
     expect(moves.at(-1)).toBe(100);

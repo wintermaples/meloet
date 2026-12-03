@@ -90,7 +90,7 @@ describe("the rows of a sound on every key", () => {
 });
 
 describe("the panel", () => {
-  it("shows a sound on every key and sends one step for a value and for a layout", () => {
+  it("shows a sound on every key and sends one step for a value and for a layout", async () => {
     const s = scene("r14E4Keys");
     app.setState(s);
     const { track, view } = samplerOf(s);
@@ -103,6 +103,9 @@ describe("the panel", () => {
     loop.click();
     flushSync();
     expect(app.sent.at(-1)).toEqual({ type: "setSamplerKeys", track, keys: { ...keysOf(view.form)!, looped: null } });
+    // The answer: the state of its rev is here, and the fake's state kept nothing of the step.
+    await Promise.resolve();
+    flushSync();
     // ← on 「もとの高さ」: one key down, one step.
     const root = target.querySelector('[data-test="sampler-row-root"] [data-test="sampler-slider"]') as HTMLElement;
     root.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
@@ -110,6 +113,32 @@ describe("the panel", () => {
     expect(app.sent.at(-1)).toEqual({ type: "setSamplerKeys", track, keys: { ...keysOf(view.form)!, root: 56 } });
     (target.querySelector('[data-test="sampler-layout-onsets"]') as HTMLButtonElement).click();
     expect(app.sent.at(-1)).toEqual({ type: "setSamplerLayout", track, layout: "onsets" });
+  });
+
+  it("builds a change on the one sent before until the state of its answer is here", async () => {
+    const s = scene("r14E4Keys");
+    app.setState(s);
+    app.setRev(4);
+    app.replyWith(5);
+    const { track, view } = samplerOf(s);
+    const keys = keysOf(view.form)!;
+    mounted = mount(SamplerPanel, { target, props: { track, view } });
+    flushSync();
+    const row = (field: string, part: string) => target.querySelector(`[data-test="sampler-row-${field}"] [data-test="${part}"]`) as HTMLElement;
+    (row("loop", "sampler-switch") as HTMLButtonElement).click();
+    flushSync();
+    await Promise.resolve();
+    // The answer names rev 5, whose state has not come: 「もとの高さ」 is changed over the loop just turned off.
+    row("root", "sampler-slider").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    flushSync();
+    expect(app.sent.at(-1)).toEqual({ type: "setSamplerKeys", track, keys: { ...keys, looped: null, root: 56 } });
+    // The state of the answers is here and kept nothing of them (core took neither): a change is built on it again.
+    await Promise.resolve();
+    app.setRev(6);
+    flushSync();
+    row("root", "sampler-slider").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    flushSync();
+    expect(app.sent.at(-1)).toEqual({ type: "setSamplerKeys", track, keys: { ...keys, root: 56 } });
   });
 
   it("shows slices as a count, and no rows", () => {

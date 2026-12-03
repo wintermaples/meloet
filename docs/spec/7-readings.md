@@ -1517,6 +1517,7 @@ The card: 「内蔵エフェクトを 2 つ足す。マルチバンドコンプ�
 | What stays live | Fader, pan, sends, output, mute, solo and their lanes (the card: 「フェーダー・パン・センドはフリーズ中も動かせる」). The mute lane is played over the baked sound: a mute cuts it in 10 ms where a live instrument would ring out. | the card; the developers' decision for the lanes |
 | Lanes of the inserts and of the sound | Baked in, and locked with the rest of the sound while frozen. | the developers' decision |
 | Editing a frozen track | Refused with a message, not thawed by itself: thawing loads plugins, which takes seconds and CPU the person froze the track to save. | the developers' decision (to ask) |
+| The ● of a frozen track | Shown disabled and never lit, in the track head and the mixer strip, also when the view names the track armed; a press sends nothing, and so do 「録音待機」 and 「ほかのトラックといっしょに録る」 in the menus and a key set for them. | user |
 | The tempo changed | The baked sound is stale; the track is heard live until a new one is made by itself. What is heard is always the song as it is. | the developers' decision (to ask) |
 | The export | Always live, through the plugins, never the baked sound. | the developers' decision |
 | A compared slot (M11) | 「聞きくらべる…」 does nothing for a slot of a frozen track, and freezing a track closes the box of one of its slots: the slots do not run. | the developers' decision |

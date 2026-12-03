@@ -79,7 +79,7 @@
   import { sendFix, voice } from "./voice.svelte";
   import { paintVoice, type VoicePicture } from "./voicePaint";
   import { clampTopRow, DRUM_ROW_MAX, DRUM_ROW_MIN, drumRowPx, drumView, prView, pxPerTick, ROW_PX_STEPS, rowHeight, scrollToTick, zoomBy, zoomRowsBy } from "../../state/view.svelte";
-  import { dragReading, holdPointer, onDragCancel, pointerHeld as anyPointerHeld } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel, pointerHeld } from "../../state/drag.svelte";
   import { ghostView, prPanels, velocityLane } from "./band.svelte";
 
   let { onreading }: { onreading?: (at: { x: number; y: number } | null) => void } = $props();
@@ -322,7 +322,7 @@
     shown: () => (liveMode ? null : n),
     geom: () => g,
     step: stepAt,
-    grid: () => (tick: number, floor: boolean) => gridTick(map, tick, step, floor, pr.grid.division === 0),
+    grid: () => (tick: number, floor: boolean) => gridTick(map, tick, step, floor, G.barGrid(pr.grid)),
     scale: () => rollScale,
     meter: () => map,
     tool: () => prView.tool,
@@ -364,7 +364,7 @@
     busy: () => busy,
     slopPx: () => metrics.px("space.1"),
     edgePx: () => metrics.px("part.note.resize"),
-    snap: (tick) => gridTick(map, tick, stepAt(tick), false, pr.grid.division === 0),
+    snap: (tick) => gridTick(map, tick, stepAt(tick), false, G.barGrid(pr.grid)),
     send: sendFix,
   });
   function voiceChanged(e: MouseEvent | null): void {
@@ -668,7 +668,7 @@
 
   function wheel(e: WheelEvent): void {
     // Drags count px from the press, so a scroll or zoom while a button is held would slip what is held from the pointer.
-    if (anyPointerHeld()) {
+    if (pointerHeld()) {
       e.preventDefault();
       return;
     }
@@ -882,7 +882,7 @@
       meter,
       step,
       map,
-      barStep: pr.grid.division === 0,
+      barStep: G.barGrid(pr.grid),
       shown: notes,
       origin: liveMode ? null : origin,
       selected: selFlags,
@@ -1279,15 +1279,12 @@
     return everyGlFrame(() => placeEarLine(earLineTick(view, map, performance.now() - since)));
   });
 
-  /** A pointer is held down in the piano roll: no page turn then (what is held would slip from under the pointer). */
-  let pointerHeld = false;
-  const letGo = () => (pointerHeld = false);
-
   function frame(): void {
     const tel = current.telemetry;
     const tick = shownTick(transport, tel, offsetUs === null ? null : performance.now() * 1000 + offsetUs);
     const scrolled = prView.scrollTick;
-    if (prView.follow && areaW > 0 && !pointerHeld) {
+    // No page turn while a button is held: what is held would slip from under the pointer.
+    if (prView.follow && areaW > 0 && !pointerHeld()) {
       const x = AG.followScroll(tick * ppt, prView.scrollTick * ppt, areaW);
       if (x !== prView.scrollTick * ppt) prView.scrollTick = x / ppt;
     }
@@ -1461,7 +1458,7 @@
     if (Math.abs(x - r.downX) < metrics.px("space.1")) {
       loopPreview = null;
       const tick = AG.xToTick(rulerView, r.downX);
-      command = { type: "locate", tick: Math.max(0, e.shiftKey ? Math.round(tick) : gridTick(map, tick, step, false, pr.grid.division === 0)) };
+      command = { type: "locate", tick: Math.max(0, e.shiftKey ? Math.round(tick) : gridTick(map, tick, step, false, G.barGrid(pr.grid))) };
     } else {
       const range = Ruler.dragRange(r.d, rulerView, x, map);
       command = { type: "setLoop", fromBar: range.from, toBar: range.to };
@@ -1493,6 +1490,8 @@
     const notes = liveMode ? null : n;
     const p = at(e);
     const hit = G.hitNote(notes, g, p.x, p.y, 0);
+    // The drawn take is not Rust's yet: the rows would act on a selection that is not the one drawn.
+    if (hit && !picks) return;
     // For a note that is not selected, select only it first.
     if (hit && notes && !Notes.indexesOf(sentRanges).includes(hit.note)) {
       void send({ type: "selectNotes", take: notes.take.id, notes: [hit.note], mode: "replace" });
@@ -1520,7 +1519,7 @@
         busy: transport.state === "recording" || transport.state === "countIn",
         clipboard: pr.clipboardNotes > 0,
         origin: (notes?.take.origin ?? 0) !== 0,
-        pasteAt: gridTick(map, G.xToTick(g, p.x), step, false, pr.grid.division === 0),
+        pasteAt: gridTick(map, G.xToTick(g, p.x), step, false, G.barGrid(pr.grid)),
         mac: platform === "mac",
       },
       actions,
@@ -1545,14 +1544,13 @@
   const scrollTotal = $derived(Math.max((scrollMaxTick + areaW / 2 / ppt) * ppt + areaW / 2, prView.scrollTick * ppt + areaW));
 </script>
 
-<svelte:window onpointerup={letGo} onpointercancel={letGo} onblur={rollLeave} />
+<svelte:window onblur={rollLeave} />
 
 <div
   class="roll"
   class:drums
   use:glRegion={"pianoRoll"}
   role="presentation"
-  onpointerdowncapture={() => (pointerHeld = true)}
   onpointermove={rollMove}
   onpointerenter={() => (areaBox = null)}
   onpointerleave={rollLeave}

@@ -54,6 +54,8 @@
   function onThumbMove(e: PointerEvent): void {
     const b = box();
     if (!drag || !b || !viewport) return;
+    // No button down: the release was not seen, as in HScrollbar.
+    if (e.buttons === 0) return onThumbUp();
     viewport.scrollTop = dragTo(b, drag.top, e.clientY - drag.y, minLength());
   }
 

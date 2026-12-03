@@ -141,6 +141,9 @@ export function gridTicks(grid: Grid, meter: Meter): number {
   return Math.max(1, Math.round(grid.triplet ? (plain * 2) / 3 : plain));
 }
 
+/** The lines are the bar lines (the 1-bar grid). With triplets one step is 2/3 of a bar, counted as the other steps are. */
+export const barGrid = (grid: Grid): boolean => grid.division === 0 && !grid.triplet;
+
 /**
  * Snaps to the grid (in songs with time signature changes, counted from the start of the time signature span; gridTick in time/bars.ts).
  * With floor, the start of the grid step at the pressed place. If not given, an even grid from 0 in steps of step.

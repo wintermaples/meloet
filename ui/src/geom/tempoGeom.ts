@@ -248,14 +248,18 @@ export interface PointDrag {
   moved: boolean;
 }
 
-/** Sideways it snaps to the start of beats, as core does (architecture 21-15); up and down is tempo. The point at the start of the song does not move sideways. */
+/**
+ * Sideways it snaps to the start of beats, as core does (architecture 21-15); up and down is tempo. The point at the start of
+ * the song does not move sideways, nor does a point moved sideways less than `still`: core keeps a point that stays where it
+ * is, also one a time signature change left between two beats.
+ */
 export function dragPoint(d: PointDrag, v: View, s: TempoScale, map: TempoMap, x: number, y: number, still: number): PointDrag {
   const moved = d.moved || Math.hypot(x - d.downX, y - d.downY) >= still;
   if (!moved) return d;
   const at = d.tick + (x - d.downX) / v.pxPerTick;
   const near = nearestBeatTick(map, at);
   // The head is not a place for a point: the first beat after it.
-  const toTick = d.tick === 0 ? 0 : near <= 0 ? Math.max(1, map.nextBeat(1).tick) : near;
+  const toTick = d.tick === 0 || Math.abs(x - d.downX) < still ? d.tick : near <= 0 ? Math.max(1, map.nextBeat(1).tick) : near;
   const bpm = tidyBpm(d.fromBpm - (y - d.downY) / s.pxPerBpm);
   return { ...d, moved, toTick, bpm };
 }

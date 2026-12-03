@@ -94,3 +94,36 @@ it("the strips' handle that goes away while held leaves no drag behind", () => {
   expect(cancelDrag()).toBe(false);
   expect(s.offset).toBe(0);
 });
+
+it("a move with no button held (the release was lost) ends the handle's drag: it scrolls nothing, and Esc is not taken", () => {
+  const target = document.createElement("div");
+  document.body.append(target);
+  const s = $state({ offset: 0 });
+  const scrolls: number[] = [];
+  mounted = mount(HScrollbar, {
+    target,
+    props: {
+      total: 4000,
+      visible: 800,
+      get offset() {
+        return s.offset;
+      },
+      onscroll: (o: number) => {
+        scrolls.push(o);
+        s.offset = o;
+      },
+    },
+  });
+  flushSync();
+  const thumb = () => target.querySelector<HTMLElement>('[data-testid="hscrollbar-thumb"]')!;
+  pointer(thumb(), "pointerdown", { button: 0, clientX: 10 });
+  pointer(thumb(), "pointermove", { buttons: 1, clientX: 30 });
+  flushSync();
+  expect(scrolls).toHaveLength(1);
+  const at = s.offset;
+  pointer(thumb(), "pointermove", { buttons: 0, clientX: 200 });
+  flushSync();
+  expect(scrolls).toHaveLength(1);
+  expect(cancelDrag()).toBe(false);
+  expect(s.offset).toBe(at);
+});

@@ -201,6 +201,20 @@ describe("the mixer of many tracks", () => {
     expect(numbers()).not.toContain(102);
   });
 
+  it("lets go of the strip a press began in when the button is let go outside the strips", () => {
+    const view = show("manyTracks1024");
+    const p = pitch();
+    scrollTo(view, 100 * p);
+    const strip = trackStrips().find((s) => s.querySelector("[data-test=mixer-head]")!.textContent!.trim().startsWith("102"))!;
+    strip.querySelector("[data-test=mixer-head]")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    flushSync();
+    scrollTo(view, 0);
+    expect(numbers()).toContain(102);
+    document.body.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    flushSync();
+    expect(numbers()).not.toContain(102);
+  });
+
   it("keeps the strip holding the focus while the view scrolls away", () => {
     const view = show("manyTracks1024");
     const p = pitch();
@@ -322,6 +336,19 @@ describe("the arrange of many tracks", () => {
     flushSync();
     expect(heads()).not.toContain(3);
     expect(heads()).toHaveLength(shown);
+    expect(laneRows()).toBe(shown);
+  });
+
+  it("lets go of the row a press began in when the button is let go outside the rows", () => {
+    askedRows("manyTracks1024");
+    const h = metrics.px("size.track");
+    const shown = Math.ceil((22 * 600) / h) - Math.floor((19 * 600) / h);
+    target.querySelector(".lanes")!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 1, clientY: 5 * h + 10 }));
+    flushSync();
+    wheel(20 * 600);
+    expect(laneRows()).toBe(shown + 1);
+    document.body.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, button: 1 }));
+    flushSync();
     expect(laneRows()).toBe(shown);
   });
 });

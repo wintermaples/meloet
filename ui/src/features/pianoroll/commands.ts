@@ -5,7 +5,7 @@ import type { AppState, Command } from "../../bridge";
 import { gridTick, mapOf, meterAtOf } from "../../time/bars";
 import { nudgedKeys } from "./audition";
 import { drumKeysOf, pianoRollDrums, pianoRollTrack } from "../../model/drums";
-import { drumMoveKeys, duplicateTicks, gridTicks } from "./geom";
+import { barGrid, drumMoveKeys, duplicateTicks, gridTicks } from "./geom";
 import { indexesOf, noteStart, type Shown } from "../../model/notes";
 
 export type PianoRollKey =
@@ -39,7 +39,7 @@ export function pianoRollCommand(key: PianoRollKey, c: PianoRollKeyContext): Com
     if (pr.clipboardNotes === 0 || !range) return null;
     // Outside the clip, at its head: the clip grows only as far as the notes need.
     const inside = c.playTick >= range.from && c.playTick < range.to;
-    return { type: "pasteNotes", at: inside ? gridTick(map, c.playTick, stepAt(c.playTick), false, pr.grid.division === 0) : range.from };
+    return { type: "pasteNotes", at: inside ? gridTick(map, c.playTick, stepAt(c.playTick), false, barGrid(pr.grid)) : range.from };
   }
   if (key.kind === "selectAll") return { type: "selectAllNotes" };
   const n = c.shown;

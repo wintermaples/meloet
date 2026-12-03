@@ -12,7 +12,8 @@
   import { paramUi } from "../../state/paramUi.svelte";
   import { arrowToChosenRow } from "./rowKeys";
 
-  let { sel, knobs }: { sel: SelectedSound; knobs: SoundKnobsView } = $props();
+  /** `locked`: the track is frozen; every knob is disabled. */
+  let { sel, knobs, locked = false }: { sel: SelectedSound; knobs: SoundKnobsView; locked?: boolean } = $props();
 
   const instrument = $derived(sel.sound.kind === "builtin" ? sel.sound.instrument : null);
   const track = $derived(current.state!.song.tracks.find((tr) => tr.id === sel.track) ?? null);
@@ -24,7 +25,7 @@
     const target = targetOf(param);
     return {
       on: tr !== null && laneOf(tr, target) !== undefined,
-      usable: tr !== null && !busy && knobs.usable[param] === true,
+      usable: tr !== null && !busy && !locked && knobs.usable[param] === true,
       add: () => tr && send({ type: "addLane", home: { kind: "track", track: tr.id }, target }),
     };
   }
@@ -71,7 +72,7 @@
     {#each instrument === null ? [] : SOUND_KNOBS as k, i (k)}
       <ParamRow
         knob={{ track: sel.track, instrument: instrument!, knob: k }}
-        disabled={!knobs.usable[i]}
+        disabled={!knobs.usable[i] || locked}
         param={i}
         name={t(`knob.${k}`)}
         value={knobs.values[i] ?? 0}

@@ -57,7 +57,7 @@ function rollDrag(tl: TimelineShape, grid: Grid, shown: Notes.Shown | null, scro
     shown: () => shown,
     geom: () => ({ ...GEOM, scrollTick }),
     step: (tick) => G.gridTicks(grid, meterAtOf(map, tick)),
-    grid: () => (tick, floor) => gridTick(map, tick, step, floor, grid.division === 0),
+    grid: () => (tick, floor) => gridTick(map, tick, step, floor, G.barGrid(grid)),
     scale: () => ({ root: 0, mode: "major", lock: false, highlight: true }),
     meter: () => map,
     tool: () => tool,
@@ -84,7 +84,7 @@ function laneMouse(tl: TimelineShape, grid: Grid, shown: Notes.Shown | null, sen
     geom: () => GEOM,
     box: () => LANE,
     step: () => step,
-    grid: () => (tick, floor) => gridTick(map, tick, step, floor, grid.division === 0),
+    grid: () => (tick, floor) => gridTick(map, tick, step, floor, G.barGrid(grid)),
     meter: () => map,
     tool: () => tool,
     selected: () => [],
@@ -175,6 +175,40 @@ describe("the 「1 小節」 grid in bars of another time signature", () => {
     expect(pianoRollCommand({ kind: "nudge", steps: -1, keys: 0 }, { state, shown: at5, playTick: 0 })).toMatchObject({ ticks: -7680 });
     const at6 = Notes.shownOf(take([[36480, TPQ, 60]]), 0);
     expect(pianoRollCommand({ kind: "duplicate" }, { state, shown: at6, playTick: 0 })).toMatchObject({ type: "moveNotes", ticks: 5760, copy: true });
+  });
+});
+
+describe("the 「1 小節」 grid with triplets is 2/3 of a bar, as Q and core count it", () => {
+  const BAR_TRIPLET: Grid = { division: 0, triplet: true };
+
+  it("only the plain 1-bar grid snaps to bar lines", () => {
+    expect(G.barGrid(BAR_GRID)).toBe(true);
+    expect(G.barGrid(BAR_TRIPLET)).toBe(false);
+    expect(G.barGrid({ division: 16, triplet: true })).toBe(false);
+    expect(G.barGrid(HALF)).toBe(false);
+  });
+
+  it("Mod V at the play line (tick 4000, 4/4) pastes on the 2/3-bar line 5120, not on the bar", () => {
+    const state = fakeState();
+    state.timeline = { ...state.timeline, ...timeline(4, 4, []) };
+    state.pianoRoll = { ...state.pianoRoll, clipboardNotes: 2, grid: BAR_TRIPLET };
+    const n = Notes.shownOf(take([[0, TPQ, 60]]), 0, { from: 0, to: 20000 });
+    expect(pianoRollCommand({ kind: "paste" }, { state, shown: n, playTick: 4000 })).toEqual({ type: "pasteNotes", at: 5120 });
+  });
+
+  it("the lines are counted from the head of each time signature, as Grid::line_after in crates/meloet-model/src/roll.rs", () => {
+    // 3/4, then 4/4 from bar 2 (5760): a 2/3 bar is 3840, then 5120. Rust: head + ((t - head) / g + 1) * g, not past the next head.
+    const map = mapOf(THREE_THEN_FOUR);
+    const stepAt = (tick: number) => G.gridTicks(BAR_TRIPLET, meterAtOf(map, tick));
+    const lines = (from: number, to: number) => {
+      const out: number[] = [];
+      for (let t = from; t <= to; t += 160) {
+        const line = gridTick(map, t, stepAt(t), true, G.barGrid(BAR_TRIPLET));
+        if (out.at(-1) !== line) out.push(line);
+      }
+      return out;
+    };
+    expect(lines(0, 5760 + 3 * 5120)).toEqual([0, 3840, 5760, 10880, 16000, 21120]);
   });
 });
 

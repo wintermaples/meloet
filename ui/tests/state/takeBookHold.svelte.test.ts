@@ -179,10 +179,27 @@ describe("what is held ends", () => {
     flushSync();
     expect(seen).toEqual(["clip 9: empty"]);
     expect(notes.held()).toBe(0);
-    // The drawing that followed asked once more; its refusal draws nothing again.
+    // Every drawing while the song is the same asks nothing: Rust's answer is made from the song.
+    expect(notes.takeOf(4)).toBeUndefined();
+    expect(notes.takeOf(4)).toBeUndefined();
+    expect(book.takes.waits(4)).toBe(false);
+    expect(book.takes.asked).toEqual([3, 4]);
+    // The song changed (an undo can bring the take back): asked again, and drawn once here.
+    book.takes.put(4, [[0, TPQ, 60]]);
+    patch(song([clip(9, 4)]));
+    expect(book.takes.asked).toEqual([3, 4, 4]);
+    await book.takes.arrive(4);
+    flushSync();
+    expect(seen.at(-1)).toBe("clip 9: take 4 at 0");
+  });
+
+  it("a refusal of a take asked for the song before does not keep it from the song now", async () => {
+    await drawnThree();
+    patch(song([clip(9, 4)]));
+    patch(song([clip(9, 4)]));
     await book.takes.refuse(4);
     flushSync();
-    expect(book.takes.waits(4)).toBe(false);
+    expect(notes.takeOf(4)).toBeUndefined();
     expect(book.takes.asked).toEqual([3, 4, 4]);
   });
 

@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeBands, SCENES, encodeTelemetry, fakeScene, fakeState, unfitScales } from "../../scenes";
 import { decodeTelemetry, keyIsDown } from "../../src/bridge/telemetry";
 import type { AppState, Command } from "../../src/bridge";
-import { bandCountsShown, bandTabWidth, toolbarParts } from "../../src/parts/fit";
+import { bandCountsShown, bandTabWidth, fold } from "../../src/parts/fit";
+import { TOOLBAR_ORDER } from "../../src/features/pianoroll/toolbarFit";
 import { PeakHold, dbNumber, msText, peakNumberText, peakText, textParts } from "../../src/model/format";
 import { mock, tokensAt } from "../../src/design/tokens";
 import { handleKeydown, handlePointerdown } from "../../src/commands/keydown";
@@ -15,12 +16,16 @@ const readMock = (board: string) => fs.readFileSync(new URL(`../../../docs/desig
 
 describe("keys at the right end of buttons (spec 4): hidden before anything else", () => {
   it("piano roll toolbar: keys, then the clip text. The clip text hides only when it does not fit even without keys", () => {
-    const w = { base: 700, keys: 40, info: 300 };
-    expect(toolbarParts(1040, w)).toEqual({ keys: true, info: true });
-    expect(toolbarParts(1039, w)).toEqual({ keys: false, info: true });
-    expect(toolbarParts(1000, w)).toEqual({ keys: false, info: true });
-    expect(toolbarParts(999, w)).toEqual({ keys: false, info: false });
-    expect(toolbarParts(10, w)).toEqual({ keys: false, info: false });
+    const w = { base: 700, keys: 40, info: 300, pattern: 0, ghost: 0, scale: 0, ear: 0, triplet: 0, grid: 0, zoom: 0, step: 0 };
+    const toolbarParts = (available: number) => {
+      const { keys, info } = fold(TOOLBAR_ORDER, available, w, {}, 28).shown;
+      return { keys, info };
+    };
+    expect(toolbarParts(1040)).toEqual({ keys: true, info: true });
+    expect(toolbarParts(1039)).toEqual({ keys: false, info: true });
+    expect(toolbarParts(1000)).toEqual({ keys: false, info: true });
+    expect(toolbarParts(999)).toEqual({ keys: false, info: false });
+    expect(toolbarParts(10)).toEqual({ keys: false, info: false });
   });
 });
 

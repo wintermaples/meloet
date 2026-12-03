@@ -1415,6 +1415,17 @@ export const SCENES: Record<string, SceneDef> = {
   // LA-Compose1080). With both folded, `pianoRoll` is LA-NotesFront720.
   pianoRollShelf: { setup: pianoRollSong, bands: ["pianoRoll", "shelf"], meters: QUIET },
   pianoRollParams: { setup: pianoRollParams, bands: ["pianoRoll", "params"], meters: QUIET },
+  // The params panel in front and the take switch in the tool row (LA-Worst720): the right end of the tool row goes into its
+  // overflow part.
+  pianoRollTakes: {
+    setup(s) {
+      pianoRollParams(s);
+      const clip = s.song.tracks[0]!.clips[0]!;
+      s.song.tracks[0]!.clips[0] = { ...clip, take: 2, takes: 3 };
+    },
+    bands: ["pianoRoll", "params"],
+    meters: QUIET,
+  },
   // A-PianoRoll with the pitch bend point at 2.2.000 selected, for the CC lanes (R3-Lanes). The lanes are opened by clicking their tags.
   pianoRollCc: {
     setup(s) {

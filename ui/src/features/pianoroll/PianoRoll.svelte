@@ -2,12 +2,14 @@
      From the top: the toolbar; on the left 「ノートの一覧」 (a vertical heading when folded); in the middle the ruler, the keyboard column, the note area, the velocity lane and the CC tab row;
      on the right 「選んだノート」 (a vertical heading when folded, or while the right panel is in front of it). While dragging, the 「その場の読み値」 at the top left of the cursor. -->
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { line, space } from "../../design/tokens";
+  import { onMount, untrack } from "svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
-  import { textWidth } from "../../parts/fit";
+  import { fold } from "../../parts/fit";
+  import Overflow from "../../parts/Overflow.svelte";
+  import type { ListEntry } from "../../parts/menu/list";
+  import { CC_ORDER, allShown, sameFit, type CcRowPart, type RowFit } from "./toolbarFit";
   import { menuOpened } from "../../parts/menu/openMenu";
   import { term } from "../../parts/tip.svelte";
   import { termParts } from "../../model/format";
@@ -65,22 +67,6 @@
     const open = rest >= 640 * s;
     prPanels.list ??= open;
     prPanels.inspector ??= open;
-  });
-
-  // CC tabs: if there is not enough width, only names and counts, and 「そのほかの CC」 is not shown (F-PR150).
-  // When the velocity lane is folded, 「▸ ベロシティ」 at the left end (the band table in spec 3).
-  let ccW = $state(0);
-  const ccFull = $derived.by(() => {
-    const pad = space["space.3"][0] * 2 + line["line.hair"];
-    const gap = space["space.2"][0];
-    const tag = (name: string, detail: string) => pad + textWidth("▸") + gap + textWidth(name) + gap + textWidth(detail);
-    const need =
-      (velocityLane.open ? 0 : pad + textWidth("▸") + gap + textWidth(t("pr.velocity"))) +
-      tag(t("pr.sustain"), t("pr.sustainDetail", { count: cc.sustain })) +
-      tag(t("pr.pitchBend"), t("pr.points", { count: cc.pitchBend })) +
-      tag(t("pr.modulation"), t("pr.modulationDetail", { count: cc.modulation })) +
-      tag(t("pr.otherCc"), "");
-    return (need * metrics.scale) / 100 <= ccW;
   });
 
   // Pressing a CC tab opens or folds that lane (the opening order is remembered, so the oldest are folded first).
@@ -145,6 +131,88 @@
       window.removeEventListener("resize", placeOther);
       document.removeEventListener("pointerdown", onDown, true);
     };
+  });
+
+  // The CC tab row when it does not fit (spec 3 "Fitting in the smallest window", CC tab row; the order is toolbarFit.ts): the
+  // counts and current values hide, then the tabs leave from the right into the overflow part. 「▸ ベロシティ」 never leaves.
+  // The tabs are measured with hidden copies without their counts, the counts on their own.
+  let ccRow = $state<HTMLElement>();
+  let ccRuler = $state<HTMLElement>();
+  let ccFit = $state<RowFit<CcRowPart>>(allShown(CC_ORDER));
+  const ccShown = $derived(ccFit.shown);
+  const pedalShown = $derived(pedalSpots !== null && pedalSpots.spots.length > 0);
+  const CC_OVERFLOW_TEST = "pr-cc-overflow";
+  function measureCc(): void {
+    if (!ccRow || !ccRuler) return;
+    const copy = (name: string) => ccRuler?.querySelector<HTMLElement>(`[data-r="${name}"]`)?.offsetWidth ?? 0;
+    const fixed = [...ccRow.children].filter(
+      (el) => !el.classList.contains("ruler") && (el as HTMLElement).dataset.part === undefined && (el as HTMLElement).dataset.test !== CC_OVERFLOW_TEST,
+    ) as HTMLElement[];
+    const gap = metrics.px("space.2");
+    const counts = ["sustainCount", "pitchBendCount", "modulationCount", "otherCount"].reduce((sum, name) => {
+      const w = copy(name);
+      return w > 0 ? sum + gap + w : sum;
+    }, 0);
+    const next = fold(
+      CC_ORDER,
+      ccRow.clientWidth,
+      {
+        base: fixed.reduce((sum, el) => sum + el.offsetWidth, 0),
+        counts,
+        sustain: copy("sustain"),
+        pedal: pedalShown ? copy("pedal") : 0,
+        pitchBend: copy("pitchBend"),
+        modulation: copy("modulation"),
+        other: copy("other"),
+      },
+      {},
+      metrics.px("part.songmenu.width") + metrics.px("space.3"),
+    );
+    if (!sameFit(CC_ORDER, next, ccFit)) ccFit = { shown: next.shown, inOverflow: next.inOverflow };
+  }
+  onMount(() => {
+    const observer = new ResizeObserver(() => measureCc());
+    if (ccRow) observer.observe(ccRow);
+    if (ccRuler) observer.observe(ccRuler);
+    return () => observer.disconnect();
+  });
+  $effect(() => {
+    void [cc, velocityLane.open, pedalShown, pedalCount, ccLanes.other, ccLanes.open, metrics.scale];
+    untrack(measureCc);
+  });
+  $effect(() => {
+    if (!ccShown.other && untrack(() => otherMenu)) otherMenu = false;
+  });
+  // The tabs that left the row, in row order: a check row each (on while its lane is open), 「にごり n」 on while its box is
+  // open, and 「そのほかの CC」 with ▸ to its list of CC numbers.
+  const ccOverflowRows = $derived.by((): ListEntry[] => {
+    const inside = ccFit.inOverflow;
+    if (inside.size === 0) return [];
+    const lane = (tag: LaneTag, label: string): ListEntry => ({ kind: "row", label, usable: true, checked: isOpen(tag), run: () => toggleLane(tag) });
+    const rows: ListEntry[] = [];
+    if (inside.has("sustain")) rows.push(lane("sustain", t("pr.sustain")));
+    if (inside.has("pedal") && pedalShown) rows.push({ kind: "row", label: t("pedal.open", { count: pedalCount }), usable: true, checked: pedalFix.open, run: togglePedal });
+    if (inside.has("pitchBend")) rows.push(lane("pitchBend", t("pr.pitchBend")));
+    if (inside.has("modulation")) rows.push(lane("modulation", t("pr.modulation")));
+    if (inside.has("other"))
+      rows.push(
+        otherUsable
+          ? {
+              kind: "row",
+              label: t("pr.otherCc"),
+              usable: true,
+              checked: isOpen("other"),
+              sub: cc.others.map((number) => ({
+                kind: "row",
+                label: t("pr.ccNumber", { number: String(number) }),
+                usable: true,
+                checked: isOpen("other") && ccLanes.other === number,
+                run: () => pickOther(number),
+              })),
+            }
+          : { kind: "row", label: t("pr.otherCc"), usable: isOpen("other"), checked: isOpen("other"), run: () => toggleLane("other") },
+      );
+    return rows;
   });
 
   // The reading in place (spec 2): shown 6 away to the top left of the cursor. At the band's edges it is moved inward.
@@ -220,30 +288,36 @@
     {/if}
     <div class="center">
       <Roll {onreading} />
-      <div class="cc-row" bind:clientWidth={ccW}>
+      <div class="cc-row" bind:this={ccRow}>
         {#if !velocityLane.open}
           <button class="m-plain cc m-focus-in" aria-expanded="false" onclick={() => (velocityLane.open = true)} data-test="pr-velocity-open">
             <span class="m-lbl">▸</span><span class="m-hi" use:term={"ベロシティ"}>{t("pr.velocity")}</span>
           </button>
         {/if}
-        <button class="m-plain cc m-focus-in" aria-expanded={isOpen("sustain")} onclick={() => toggleLane("sustain")} data-test="pr-cc-sustain">
-          <span class="m-lbl">{mark("sustain")}</span><span class="m-hi" use:term={"サステイン"}>{t("pr.sustain")}</span>
-          <span class="m-lbl">{#if ccFull}{t("pr.sustainDetail", { count: cc.sustain })}{:else}<span class="m-num">{cc.sustain}</span>{/if}</span>
-        </button>
-        {#if pedalSpots && pedalSpots.spots.length > 0}
-          <button class="m-plain cc m-focus-in" aria-haspopup="dialog" aria-expanded={pedalFix.open} onclick={togglePedal} data-test="pr-pedal-open">
+        {#if ccShown.sustain}
+          <button class="m-plain cc m-focus-in" aria-expanded={isOpen("sustain")} onclick={() => toggleLane("sustain")} data-part="sustain" data-test="pr-cc-sustain">
+            <span class="m-lbl">{mark("sustain")}</span><span class="m-hi" use:term={"サステイン"}>{t("pr.sustain")}</span>
+            {#if ccShown.counts}<span class="m-lbl">{t("pr.sustainDetail", { count: cc.sustain })}</span>{/if}
+          </button>
+        {/if}
+        {#if pedalShown && ccShown.pedal}
+          <button class="m-plain cc m-focus-in" aria-haspopup="dialog" aria-expanded={pedalFix.open} onclick={togglePedal} data-part="pedal" data-test="pr-pedal-open">
             <span class={pedalCount > 0 ? "accent" : "m-lbl"}>{t("pedal.open", { count: pedalCount })}</span>
           </button>
         {/if}
-        <button class="m-plain cc m-focus-in" aria-expanded={isOpen("pitchBend")} onclick={() => toggleLane("pitchBend")} data-test="pr-cc-pitchBend">
-          <span class="m-lbl">{mark("pitchBend")}</span><span class="m-hi" use:term={"ピッチベンド"}>{t("pr.pitchBend")}</span>
-          <span class="m-lbl">{#if ccFull}{t("pr.points", { count: cc.pitchBend })}{:else}<span class="m-num">{cc.pitchBend}</span>{/if}</span>
-        </button>
-        <button class="m-plain cc m-focus-in" aria-expanded={isOpen("modulation")} onclick={() => toggleLane("modulation")} data-test="pr-cc-modulation">
-          <span class="m-lbl">{mark("modulation")}</span><span class="m-hi" use:term={"モジュレーション"}>{t("pr.modulation")}</span>
-          <span class="m-lbl">{#if ccFull}{t("pr.modulationDetail", { count: cc.modulation })}{:else}<span class="m-num">{cc.modulation}</span>{/if}</span>
-        </button>
-        {#if ccFull}
+        {#if ccShown.pitchBend}
+          <button class="m-plain cc m-focus-in" aria-expanded={isOpen("pitchBend")} onclick={() => toggleLane("pitchBend")} data-part="pitchBend" data-test="pr-cc-pitchBend">
+            <span class="m-lbl">{mark("pitchBend")}</span><span class="m-hi" use:term={"ピッチベンド"}>{t("pr.pitchBend")}</span>
+            {#if ccShown.counts}<span class="m-lbl">{t("pr.points", { count: cc.pitchBend })}</span>{/if}
+          </button>
+        {/if}
+        {#if ccShown.modulation}
+          <button class="m-plain cc m-focus-in" aria-expanded={isOpen("modulation")} onclick={() => toggleLane("modulation")} data-part="modulation" data-test="pr-cc-modulation">
+            <span class="m-lbl">{mark("modulation")}</span><span class="m-hi" use:term={"モジュレーション"}>{t("pr.modulation")}</span>
+            {#if ccShown.counts}<span class="m-lbl">{t("pr.modulationDetail", { count: cc.modulation })}</span>{/if}
+          </button>
+        {/if}
+        {#if ccShown.other}
           <button
             class="m-plain cc m-focus-in"
             class:unusable={!otherUsable && !isOpen("other")}
@@ -252,15 +326,28 @@
             aria-expanded={isOpen("other") || otherMenu}
             bind:this={otherButton}
             onclick={pressOther}
+            data-part="other"
             data-test="pr-cc-other"
           >
             <span class="m-lbl">{mark("other")}</span><span class="m-hi"
               >{#each termParts(t("pr.otherCc"), "CC") as piece, j (j)}{#if piece.term}<span use:term={"CC"}>{piece.text}</span
                   >{:else}{piece.text}{/if}{/each}</span
             >
-            {#if isOpen("other") && ccLanes.other !== null}<span class="m-lbl">{t("pr.ccNumber", { number: String(ccLanes.other) })}</span>{/if}
+            {#if ccShown.counts && isOpen("other") && ccLanes.other !== null}<span class="m-lbl">{t("pr.ccNumber", { number: String(ccLanes.other) })}</span>{/if}
           </button>
         {/if}
+        <Overflow rows={ccOverflowRows} test={CC_OVERFLOW_TEST} />
+        <div class="ruler" aria-hidden="true" bind:this={ccRuler}>
+          <span class="cc" data-r="sustain"><span class="m-lbl">▸</span><span class="m-hi">{t("pr.sustain")}</span></span>
+          <span class="m-lbl" data-r="sustainCount">{t("pr.sustainDetail", { count: cc.sustain })}</span>
+          {#if pedalShown}<span class="cc" data-r="pedal"><span>{t("pedal.open", { count: pedalCount })}</span></span>{/if}
+          <span class="cc" data-r="pitchBend"><span class="m-lbl">▸</span><span class="m-hi">{t("pr.pitchBend")}</span></span>
+          <span class="m-lbl" data-r="pitchBendCount">{t("pr.points", { count: cc.pitchBend })}</span>
+          <span class="cc" data-r="modulation"><span class="m-lbl">▸</span><span class="m-hi">{t("pr.modulation")}</span></span>
+          <span class="m-lbl" data-r="modulationCount">{t("pr.modulationDetail", { count: cc.modulation })}</span>
+          <span class="cc" data-r="other"><span class="m-lbl">▸</span><span class="m-hi">{t("pr.otherCc")}</span></span>
+          {#if isOpen("other") && ccLanes.other !== null}<span class="m-lbl" data-r="otherCount">{t("pr.ccNumber", { number: String(ccLanes.other) })}</span>{/if}
+        </div>
       </div>
     </div>
     {#if !panelInFront && prPanels.inspector !== false}
@@ -398,6 +485,7 @@
     flex-direction: column;
   }
   .cc-row {
+    position: relative;
     height: var(--size-row);
     flex-shrink: 0;
     display: flex;
@@ -420,6 +508,19 @@
   .cc.unusable span {
     color: var(--color-gray-7);
     cursor: default;
+  }
+  /* The overflow part is the last thing at the right end of the row, space.3 in from the edge (mock LA-Rows1280). */
+  .cc-row > :global([data-test="pr-cc-overflow"]) {
+    margin: 0 var(--space-3) 0 auto;
+  }
+  .ruler {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    display: flex;
+    visibility: hidden;
+    pointer-events: none;
   }
   .popup {
     position: fixed;

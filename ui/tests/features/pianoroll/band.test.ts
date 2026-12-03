@@ -203,13 +203,14 @@ describe("left and right panels and CC tags", () => {
     expect(app.sent).toEqual([]);
   });
 
-  it("CC tags show real counts and can be pressed (jsdom has width 0, so「そのほかの CC」is not shown)", async () => {
+  it("CC tags show real counts and can be pressed (jsdom has no layout, so every tab fits with its count)", async () => {
     show(scene());
     await settle();
     const tags = [...target.querySelectorAll<HTMLElement>(".cc-row button")];
-    expect(tags.map((b) => b.getAttribute("aria-disabled"))).toEqual([null, null, null]);
-    expect(tags.map((b) => text(b))[0]).toMatch(/^▸ ?サステイン ?(CC 64 ・ 踏む )?1$/);
-    expect(tags.map((b) => text(b))[1]).toMatch(/^▸ ?ピッチベンド ?(点 )?1$/);
+    // 「そのほかの CC」 has nothing to offer in this take.
+    expect(tags.map((b) => b.getAttribute("aria-disabled"))).toEqual([null, null, null, "true"]);
+    expect(tags.map((b) => text(b))[0]).toMatch(/^▸ ?サステイン ?CC 64 ・ 踏む 1$/);
+    expect(tags.map((b) => text(b))[1]).toMatch(/^▸ ?ピッチベンド ?点 1$/);
   });
 
   it("pressing a tag opens the band with ▾, pressing again folds it. Open bands are remembered (in opening order)", async () => {

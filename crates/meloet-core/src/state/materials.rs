@@ -294,7 +294,8 @@ impl Model {
         effects: &mut Vec<Effect>,
     ) {
         self.materials.picking = false;
-        let Some(path) = path.filter(|p| p.is_absolute()) else {
+        // A path that is not UTF-8 could not be kept in the settings.
+        let Some(path) = path.filter(|p| p.is_absolute() && p.to_str().is_some()) else {
             return;
         };
         if self.materials.add_folder(path) {
@@ -393,6 +394,7 @@ impl Model {
             Some(at) => {
                 stars.remove(at);
             }
+            None if path.to_str().is_none() => return,
             None => stars.push(path),
         }
         self.materials.view_stale = true;

@@ -166,6 +166,35 @@ fn what_the_song_uses_and_the_library_does_not_have() {
 }
 
 #[test]
+fn a_plugin_on_a_folder_strip_is_used_and_looked_for() {
+    let doc = Doc::new_default();
+    let track = doc.tracks[0].id;
+    let (e, folder) =
+        meloet_model::folders::group_tracks(&doc, &[track], meloet_model::Language::Ja).unwrap();
+    let doc = mixer::add_plugin_effect(
+        &e.doc,
+        StripId::Folder(folder),
+        1,
+        plugin(MVERB, "MVerb", ""),
+    )
+    .unwrap()
+    .doc;
+    assert_eq!(plugin_keys(&doc), [MVERB]);
+    assert_eq!(
+        missing(&doc, &LibraryView::default(), None),
+        [MissingView::Plugin {
+            key: MVERB.into(),
+            name: "MVerb".into(),
+            vendor: "A Vendor".into(),
+            format: Some(PluginFormat::Lv2),
+            role: PluginRole::Effect,
+            shown_path: None,
+        }]
+    );
+    assert_eq!(missing(&doc, &library(&[], &[MVERB]), None), []);
+}
+
+#[test]
 fn why_a_track_sounds_as_the_sine_wave() {
     let doc = song();
     let sounds = [BuiltinInstrument::GrandPiano, BuiltinInstrument::Sine];

@@ -247,7 +247,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 43;
+pub const PROTOCOL_VERSION: u32 = 44;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1647,6 +1647,8 @@ pub enum SongDialogKind {
     CannotSave,
     /// "1 つ前を開く / やめる", or "やめる" alone.
     Broken,
+    /// "やめる" alone: the file is a song of a newer meloet.
+    TooNew,
     /// "残す / 消す", right after "戻さない": whether the recovery file goes too.
     DeleteRecovery,
 }

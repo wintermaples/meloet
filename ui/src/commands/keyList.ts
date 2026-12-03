@@ -36,7 +36,7 @@ const opRow = (group: KeyGroup, id: OpId, label?: TextKey): KeyRow => ({
   get label() {
     return label ?? op(id).label;
   },
-  keys: (k) => op(id).key!(k),
+  keys: (k) => op(id).key!(k) ?? "",
   id,
 });
 /** Cut, copy, paste and the like go to whichever of the arrange and the piano roll was pressed last: listed in both. */

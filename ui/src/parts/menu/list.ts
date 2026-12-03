@@ -7,6 +7,11 @@ export interface ListRow {
   label: string;
   /** The text key of the label, when the row has one: the command palette's id of the row. */
   id?: TextKey;
+  /**
+   * A row that is in its ▸ list whatever the song or the PC holds (「今のミックスを残す…」): the command palette names it by
+   * "<list id>/<place>" with this word, not with its index.
+   */
+  place?: string;
   /** The intent of the row's key, when it goes the same way as a key (the command palette shows and keeps it). */
   action?: { readonly kind: string };
   /** The key written on the right of the row (as written). */

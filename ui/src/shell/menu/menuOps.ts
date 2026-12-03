@@ -96,9 +96,10 @@ const fileOps: Op[] = [
   // 「雛形から新しい曲 ▸」 goes as 「新しい曲」 (core asks first about what is unsaved); keeping and deleting are no steps.
   file("menu.newSongFromTemplate", always, undefined, {
     items: (c) => newSongRows(c.state, keyActionUsable({ kind: "newSong" }, c.look), c.deps.send),
+    changing: true,
   }),
   file("menu.keepTemplate", always, (c) => openTemplateBox({ kind: "song" }, c.state.song.name, belowMenuBar())),
-  file("menu.deleteTemplate", always, undefined, { items: (c) => deleteRows(c.state, c.deps.send) }),
+  file("menu.deleteTemplate", always, undefined, { items: (c) => deleteRows(c.state, c.deps.send), changing: true }),
   // At the play line of the selected vocal track, or a new vocal track if none (spec 3 29-A; Rust decides).
   file("menu.importAudio", (c) => !busy(c), (c) => c.deps.send({ type: "importAudio", track: vocalTarget(c.state) })),
   // New keys tracks from bar 1 (Rust decides, and asks about the file's tempo).
@@ -293,7 +294,7 @@ const trackOps: Op[] = [
   // The list of 「ミュートのセット ▾」 at the head of the mixer band, which has no room in small windows.
   track("menu.muteSets", always, undefined, { items: (c) => listEntries(muteSetEntries(c.state, c.deps.send, null)), changing: true }),
   // The list of 「残したミックス ▾」, likewise.
-  track("menu.mixSnapshots", always, undefined, { items: (c) => listEntries(mixSnapshotEntries(c.state, c.deps.send, null)) }),
+  track("menu.mixSnapshots", always, undefined, { items: (c) => listEntries(mixSnapshotEntries(c.state, c.deps.send, null)), changing: true }),
   track("menu.deleteTake", takeUsable, (c) => {
     const clip = chosenClip(c);
     if (clip) c.deps.send({ type: "deleteTake", clip: clip.id });
@@ -304,7 +305,7 @@ const trackOps: Op[] = [
   }),
   track("menu.addKeysTrack", (c) => !busy(c), (c) => c.deps.send(openShelf({ kind: "newTrack" }))),
   track("menu.addVocalTrack", (c) => !busy(c), (c) => c.deps.send({ type: "addVocalTrack" })),
-  track("menu.addTrackFromTemplate", (c) => !busy(c), undefined, { items: (c) => addTrackRows(c.state, busy(c), c.deps.send) }),
+  track("menu.addTrackFromTemplate", (c) => !busy(c), undefined, { items: (c) => addTrackRows(c.state, busy(c), c.deps.send), changing: true }),
   trackRow("menu.renameTrack", (r) => r.rename, { key: () => t("key.renameTrack") }),
   trackRow("menu.trackColor", (r) => r.color, { items: (c) => listEntries(theTrack(c).color.sub ?? []) }),
   trackRow("menu.moveTrackUp", (r) => r.up),

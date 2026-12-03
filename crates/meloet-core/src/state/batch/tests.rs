@@ -11,6 +11,8 @@ use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model, PluginSaid, StateAsk};
 
+mod held;
+
 fn ask(m: &mut Model, ask: AiAsk) -> AiAnswer {
     m.handle(Input::Ai(ask));
     m.take_ai_answer().expect("an answer")

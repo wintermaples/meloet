@@ -1378,11 +1378,15 @@ impl Model {
     pub fn handle(&mut self, input: Input) -> Vec<Effect> {
         let mut effects = Vec::new();
         let mut tone_on = None;
+        #[cfg(test)]
+        let went_round = matches!(input, Input::Held(_));
         // What waits for a batch of the AI link is handled later; only time passes now.
         let input = match input {
             Input::Held(held) => *held,
             input => (self.hold_for_batch(input, &mut effects)).unwrap_or(Input::Tick),
         };
+        #[cfg(test)]
+        let passed_batch = !went_round && !matches!(input, Input::Ai(_));
         match input {
             Input::Command(command) => tone_on = self.command(command, &mut effects),
             Input::KeyboardAdded(keyboard) => {
@@ -1955,7 +1959,10 @@ impl Model {
         self.play.follow_retake(&mut effects);
         self.play.follow_take_table(&mut effects);
         self.play.want_onsets(&mut effects);
-        self.play.groove_follow(&mut effects);
+        // A groove that waited for its onsets is a step: it waits for the batch too.
+        if !self.batch_open() {
+            self.play.groove_follow(&mut effects);
+        }
         if let Some(n) = self.play.take_groove_notice() {
             self.notice = Some(n);
         }
@@ -1966,6 +1973,11 @@ impl Model {
         if !self.batch_open() {
             self.recovery_tick(&mut effects);
         }
+        #[cfg(test)]
+        assert!(
+            !passed_batch || self.batch_in_place(),
+            "an input that did not wait for the open batch made a step"
+        );
         if effects.iter().any(|e| matches!(e, Effect::AllNotesOff)) {
             self.play.step_keys_lost();
         }

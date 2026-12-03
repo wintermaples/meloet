@@ -285,7 +285,7 @@ meloet marks every step these tools make as made by AI (`docs/architecture.md` 2
 ### `propose_changes` (not destructive, not idempotent)
 
 - The arguments of `batch`. The operations run, what they made is kept as a proposal, and all of it is taken back: the song and its undo steps are as before.
-- Answer: "Proposed as proposal N: the song is NOT changed. …" and `{changed: false, proposed: true, proposal, parts: [{what}], undo_steps, operations, results}`. `what` reads like `track 2 "Bass": notes (+24 −0 ~0)`. The `clip`, `take` and `track` values in `results` name things that are not in the song.
+- Answer: "Proposed as proposal N: the song is NOT changed. …" and `{changed: false, proposed: true, proposal, parts: [{what}], undo_steps, operations, results}`. `what` reads like `track 2 "Bass": notes (+24 −0 ~0)`; the numbers are what the person would get by taking that part alone (a send to a return the proposal adds is not counted in the track's mix: without the part that brings the return it is no send). The `clip`, `take` and `track` values in `results` name things that are not in the song.
 - `{changed: false, proposed: false}` when the operations leave the song as it is, and (`isError`) when 3 proposals wait already. A failed operation answers as in `batch`.
 - Not inside `batch`. Proposals made from one song state can be compared by the person; a proposal made after the song changed drops the older ones.
 

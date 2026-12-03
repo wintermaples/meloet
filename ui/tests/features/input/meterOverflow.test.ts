@@ -128,6 +128,21 @@ describe("the input meter's overflow part", () => {
     expect(listRows().at(-1)).toBe("モジュレーション 064");
   });
 
+  it("closed, its button is not touched when a reading in it changes", () => {
+    widths(1240);
+    show(full("arpOn"));
+    const b = q('[data-test="meter-overflow"]')!;
+    const changes = new MutationObserver(() => {});
+    changes.observe(b, { attributes: true, childList: true, characterData: true, subtree: true });
+    app.setTelemetry(app.telemetryWith({ modulation: 64 }));
+    flushSync();
+    app.setTelemetry(app.telemetryWith({ modulation: 90, pitchBend: 300, sustain: 127 }));
+    flushSync();
+    expect(q('[data-test="meter-overflow"]')).toBe(b);
+    expect(changes.takeRecords()).toEqual([]);
+    changes.disconnect();
+  });
+
   it("「アルペジオの設定」 opens the arpeggio's window under the overflow button, right edges lined up; Esc closes it, focus back on the button", async () => {
     widths(1240);
     show(full("arpSettings"));

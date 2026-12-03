@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../../../src/bridge";
 import { fakeScene, fakeState } from "../../../scenes";
 import Transport from "../../../src/features/transport/Transport.svelte";
+import { watchSlots, type GlSlot } from "../../../src/gl/slot";
 import { closeMenu, menuVisible } from "../../../src/parts/menu/openMenu";
 import { metrics } from "../../../src/state/metrics.svelte";
 import * as app from "../../support/fake-app.svelte";
@@ -222,6 +223,20 @@ describe("「処理の負荷」 as a reading row", () => {
     expect(document.activeElement).toBe(focused);
     expect(list()).not.toBeNull();
   });
+
+  it("closed, the overflow button is not touched when the load changes", () => {
+    show(nothingToKeep(), 400);
+    const b = button()!;
+    const changes = new MutationObserver(() => {});
+    changes.observe(b, { attributes: true, childList: true, characterData: true, subtree: true });
+    for (const loadPermille of [140, 230, 310]) {
+      app.setTelemetry(app.telemetryWith({ loadPermille }));
+      flushSync();
+    }
+    expect(button()).toBe(b);
+    expect(changes.takeRecords()).toEqual([]);
+    changes.disconnect();
+  });
 });
 
 describe("the master surface (masterMeter) and its slots", () => {
@@ -240,6 +255,41 @@ describe("the master surface (masterMeter) and its slots", () => {
     open();
     expect(list()!.closest("[data-gl-region]")).toBeNull();
     expect(list()!.querySelector("[data-gl-slot]")).toBeNull();
+  });
+
+  it("the position and the time are stamped with the position: with no bars beside the overflow part, the canvas is still shown in each frame they change", () => {
+    const slots = new Map<HTMLElement, GlSlot>();
+    const stop = watchSlots({
+      attach: (node, slot) => slots.set(node, slot),
+      update: (node, slot) => slots.set(node, slot),
+      detach: (node) => slots.delete(node),
+    });
+    try {
+      const s = nothingToKeep();
+      show(s, 400);
+      expect(q('[data-test="transport-spectrum"]')).toBeNull();
+      const cols = [...q(".position")!.querySelectorAll<HTMLElement>(":scope > .col")];
+      expect(cols).toHaveLength(2);
+      const stamps = () =>
+        cols.map((el) => {
+          const slot = slots.get(el);
+          return slot?.kind === "cover" ? slot.stamp : undefined;
+        });
+      const first = stamps();
+      expect(first.every((x) => typeof x === "number")).toBe(true);
+      // The load alone stamps nothing new.
+      app.setTelemetry(app.telemetryWith({ loadPermille: 230 }));
+      flushSync();
+      expect(stamps()).toEqual(first);
+      const moved = structuredClone(s);
+      moved.transport.position += 480;
+      app.setState(moved);
+      flushSync();
+      const next = stamps();
+      expect([next[0] === first[0], next[1] === first[1]]).toEqual([false, false]);
+    } finally {
+      stop();
+    }
   });
 
   it("when the row has room again, 「処理の負荷」 is back in it with its cover slot", () => {

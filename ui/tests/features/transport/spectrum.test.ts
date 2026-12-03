@@ -93,7 +93,15 @@ describe("room in the top band", () => {
   const all = Object.values(w).reduce((a, b) => a + b, 0);
   const fit = (room: number, spectrum: number | null) => transportFit(room, w, stubs, 40, spectrum);
 
-  it("the bars come only into room nothing else needs, the overflow part included; nothing gives way to them; off, never", () => {
+  it("no bars while the overflow part holds anything, even with room left beside its button (user)", () => {
+    // One px short: 「さっきのを残す」 goes into it, and 49 are left beside the button (all − 90 + 40).
+    const narrow = fit(all - 1, 30);
+    expect([...narrow.inOverflow]).toEqual(["keepPlayed"]);
+    expect(narrow.spectrum).toBe(false);
+    expect(fit(all + 30, 30)).toMatchObject({ inOverflow: new Set(), spectrum: true });
+  });
+
+  it("the bars come only into room nothing else needs; nothing gives way to them; off, never", () => {
     expect(fit(all + 104, 104).spectrum).toBe(true);
     expect(fit(all + 103, 104).spectrum).toBe(false);
     expect(fit(all + 500, null).spectrum).toBe(false);

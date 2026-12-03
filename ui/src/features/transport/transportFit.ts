@@ -51,7 +51,8 @@ export const ALL_SHOWN: TransportFit = {
 /**
  * The parts to show in `available` CSS px. overflow is the overflow button with the gap before it. spectrum is the width the
  * bars of the master's sound add (with the gap before them), null while they are off: they come only into the room left when
- * everything else is as it would be without them, the overflow part included, so they never push anything out.
+ * everything else is as it would be without them, so they never push anything out, and never while the overflow part holds
+ * anything (user).
  */
 export function transportFit(
   available: number,
@@ -61,7 +62,8 @@ export function transportFit(
   spectrum: number | null,
 ): TransportFit {
   const folded = fold(TRANSPORT_ORDER, available, widths, stubs, overflow);
-  return { shown: folded.shown, inOverflow: folded.inOverflow, spectrum: spectrum !== null && folded.need + spectrum <= available };
+  const bars = spectrum !== null && folded.inOverflow.size === 0 && folded.need + spectrum <= available;
+  return { shown: folded.shown, inOverflow: folded.inOverflow, spectrum: bars };
 }
 
 export function sameFit(a: TransportFit, b: TransportFit): boolean {

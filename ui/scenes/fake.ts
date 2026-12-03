@@ -9,6 +9,29 @@ import { LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION } from "../src
 import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NOTE_LEN, TAKE_VERSION } from "../src/bridge/take";
 import { SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "../src/bridge/telemetry";
 import { EQ_SPECTRUM_BANDS } from "../src/bridge/generated/r14m5";
+import {
+  ARRANGE_ROWS,
+  BAND_TOOLS,
+  HISTORY,
+  MAX_BOTTOM_OPEN,
+  MIN_WINDOW,
+  MIXER_MAX,
+  MIXER_MIN,
+  PIANO_ROLL_MAX,
+  PIANO_ROLL_MIN,
+  SIZE_BANDROW as BAND_ROW,
+  SIZE_LANE as LANE,
+  SIZE_MENUBAR as MENU,
+  SIZE_METER_FULL as METER_FULL,
+  SIZE_METER_SLIM as METER_SLIM,
+  SIZE_OVERVIEW as OVERVIEW,
+  SIZE_ROW as ROW,
+  SIZE_SHELF as SHELF,
+  SIZE_STATUS as STATUS,
+  SIZE_TAB_V as TAB_V,
+  SIZE_TRANSPORT as TRANSPORT,
+  WORK_MIN_WIDTH,
+} from "../src/bridge/generated/layout";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { FLUID, emptyLibrary, fullLibrary, lv2Key, row as pluginRow, vst3Key } from "./fakeLibrary";
 import { FAKE_TABLES, FakeParamTables, SURGE_AUTOMATED, fakeParamCount } from "./fakeParams";
@@ -180,29 +203,10 @@ type SongView = FakeSong;
 type ShelfView = FakeShelf;
 type TrackView = FakeTrack;
 
-// ---- the band rules (a copy of the numbers in meloet-core/src/layout.rs) ----
+// ---- the band rules (a copy of crates/meloet-core/src/layout.rs; its numbers come from there) ----
 
-const MENU = 24;
-const TRANSPORT = 48;
-const BAND_ROW = 24;
-const STATUS = 24;
-const METER_FULL = 52;
-const METER_SLIM = 24;
-const OVERVIEW = 40;
-const ARRANGE_ROWS = 136;
-/** The tempo and time signature lane. */
-const LANE = 48;
-/** size.row: the 「歌詞」 lane. */
-const ROW = 24;
-const SMALLEST: Partial<Record<Band, number>> = { pianoRoll: 292, mixer: 516, history: 248 };
-const LARGEST: Partial<Record<Band, number>> = { pianoRoll: 760, mixer: 660, history: 248 };
-const BAND_TOOLS = 32;
-const MAX_BOTTOM_OPEN = 2;
-const MIN_WINDOW = { width: 1280, height: 720 };
-/** size.shelf, size.tab.v, and the width a dragged right panel leaves the arrange (spec 7 A-34). */
-const SHELF = 320;
-const TAB_V = 24;
-const WORK_MIN_WIDTH = 680;
+const SMALLEST: Partial<Record<Band, number>> = { pianoRoll: PIANO_ROLL_MIN, mixer: MIXER_MIN, history: HISTORY };
+const LARGEST: Partial<Record<Band, number>> = { pianoRoll: PIANO_ROLL_MAX, mixer: MIXER_MAX, history: HISTORY };
 const SCALES = [100, 125];
 const BOTTOM_ORDER: Band[] = ["pianoRoll", "mixer", "history"];
 const isBottom = (b: Band) => BOTTOM_ORDER.includes(b);
@@ -2900,7 +2904,7 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   state.workspace.viewportHeight = viewport.height;
   state.workspace.unfitScales = unfit;
   state.timeline.sections = withSectionBoxes(state);
-  state.workspace.layout = bands.layout({ ...fakeLyricsExtras(state), ...fakeChordsExtras(state), ...fakeSectionsExtras(state) });
+  state.workspace.layout = bands.layout({ ...fakeLyricsExtras(state), ...fakeChordsExtras(state), ...fakeSectionsExtras(state), timelineOpen: state.timeline.open });
   def.after?.(state);
   if (theme) state.workspace.theme = theme;
   state.song = withMuteSets(settleSong(state.song));
@@ -7794,7 +7798,7 @@ export function createFakeTransport(initial?: AppState): Transport {
         if (at >= 0) changes.splice(at, 1);
         changes.push({ section: "timeline", value: after.timeline });
       }
-      const laid = bands.layout({ ...fakeLyricsExtras(after), ...fakeChordsExtras(after as FakeState), ...fakeSectionsExtras(after) });
+      const laid = bands.layout({ ...fakeLyricsExtras(after), ...fakeChordsExtras(after as FakeState), ...fakeSectionsExtras(after), timelineOpen: after.timeline.open });
       if (JSON.stringify(laid) !== JSON.stringify(after.workspace.layout)) {
         const at = changes.findIndex((c) => c.section === "workspace");
         if (at >= 0) changes.splice(at, 1);

@@ -7,6 +7,7 @@
   import type { SamplerKeysView, SamplerLayout, SamplerView } from "../../bridge";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
+  import { SAMPLER_LAYOUTS } from "../../model/sampler";
   import Button from "../../parts/Button.svelte";
   import SamplerRow from "./SamplerRow.svelte";
   import { keysOf, keysRows, pieceText, withField, type KeysField } from "./samplerRows";
@@ -17,11 +18,6 @@
   const layout = $derived<SamplerLayout>(view.form.kind === "keys" ? "keys" : view.form.by);
   const keys = $derived<SamplerKeysView | null>(keysOf(view.form));
   const rows = $derived(keys ? keysRows(view, keys) : []);
-  const LAYOUTS: readonly [SamplerLayout, "sampler.layoutKeys" | "sampler.layoutOnsets" | "sampler.layoutBeats"][] = [
-    ["keys", "sampler.layoutKeys"],
-    ["onsets", "sampler.layoutOnsets"],
-    ["beats", "sampler.layoutBeats"],
-  ];
 
   function set(field: KeysField, v: number): void {
     if (!keys || busy) return;
@@ -34,7 +30,7 @@
   <div class="layout">
     <span class="m-lbl">{t("sampler.layout")}</span>
     <span class="choices">
-      {#each LAYOUTS as [l, label] (l)}
+      {#each SAMPLER_LAYOUTS as [l, label] (l)}
         <Button on={layout === l} disabled={busy} onclick={() => layout !== l && send({ type: "setSamplerLayout", track, layout: l })} test={`sampler-layout-${l}`}
           >{t(label)}</Button
         >

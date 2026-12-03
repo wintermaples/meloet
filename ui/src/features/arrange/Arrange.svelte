@@ -14,7 +14,6 @@
     type ClipView,
     type LiveNote,
     type RecordingView,
-    type SamplerLayout,
     type TakeNotes,
     type TrackView,
     type VocalRecordingView,
@@ -26,9 +25,11 @@
   import { closeRepeatBox, openRepeatBox, repeatBox } from "../../state/repeatBox.svelte";
   import { reveal } from "../../state/reveal.svelte";
   import { clipMarks, NO_MARKS } from "../../model/clipFields";
+  import { SAMPLER_LAYOUTS } from "../../model/sampler";
   import { audioDrag, type AudioDragValue } from "./audioDrag.svelte";
   import * as W from "./wave";
-  import { liveNotesBook, songWaveBook, takeNotesBook } from "./clipData.svelte";
+  import { liveNotesBook, songWaveBook } from "./clipData.svelte";
+  import { takeNotesBook } from "../../state/takeBook.svelte";
   import { WriteLine, AutoLane } from "../automation";
   import { platformOf } from "../../commands/chords";
   import HScrollbar from "../../parts/HScrollbar.svelte";
@@ -1625,11 +1626,6 @@
   const opMenuRow = (label: MenuRow["label"], usable: boolean, run: () => void, key?: string, op: string = label): MenuRow => ({ ...menuRow(label, usable, run, key), op });
   /** The selection when a row is pressed (any change from the right-click has arrived by then). */
   const chosen = () => current.state!.arrange.selectedClips;
-  const SAMPLER_LAYOUTS: readonly (readonly [SamplerLayout, MenuRow["label"]])[] = [
-    ["keys", "sampler.layoutKeys"],
-    ["onsets", "sampler.layoutOnsets"],
-    ["beats", "sampler.layoutBeats"],
-  ];
 
   /** While recording and during count-in, rows that change the song cannot be used. `pasteOn`: the selected track once the right-click has arrived (what 「貼りつけ」 pastes onto). */
   function clipMenu(clip: ClipView, at: number, ids: readonly number[], pasteOn: TrackView | undefined, menuAt: BoxAt): MenuEntry[] {

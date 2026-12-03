@@ -1,6 +1,8 @@
 // How the right side of the status line fits (spec 3 "When the width is not enough, the right side of the status line..."). Pure functions with no DOM.
 // All widths are CSS px at the current scale.
 
+import { fold, type FoldStep } from "../../parts/fit";
+
 export const STATUS_RIGHT_ORDER = ["inputs", "output", "buffer"] as const;
 export type StatusRightPart = (typeof STATUS_RIGHT_ORDER)[number];
 export type StatusRightShown = Record<StatusRightPart, boolean>;
@@ -23,15 +25,15 @@ export interface StatusFitInput {
  * If it still does not fit, the screen cuts the end of the left text with 「…」.
  */
 export function statusFit({ available, gap, left, right, scale }: StatusFitInput): StatusRightShown {
-  const shown: StatusRightShown = { inputs: true, output: true, buffer: true };
   // Left, gap, growing space, gap, each right part and gap ..., scale.
-  let need = left + 2 * gap + scale;
-  for (const k of STATUS_RIGHT_ORDER) if (right[k] !== undefined) need += right[k] + gap;
-  for (const k of STATUS_RIGHT_ORDER) {
-    if (need <= available) break;
-    if (right[k] === undefined) continue;
-    shown[k] = false;
-    need -= right[k] + gap;
+  const widths = { base: left + 2 * gap + scale, inputs: 0, output: 0, buffer: 0 };
+  const order: FoldStep<StatusRightPart>[] = [];
+  for (const part of STATUS_RIGHT_ORDER) {
+    if (right[part] === undefined) continue;
+    order.push({ part, leaves: "hide" });
+    widths[part] = right[part] + gap;
   }
-  return shown;
+  const { shown } = fold(order, available, widths, {}, 0);
+  // A part that is not in the row is not in the order, and never hidden.
+  return { inputs: shown.inputs !== false, output: shown.output !== false, buffer: shown.buffer !== false };
 }

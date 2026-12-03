@@ -54,7 +54,8 @@
   import { comingAt, comingInBox, togglePicked } from "./noteDiff";
   import { earKey, earLineTick, earNoteAt, earWriteCommand } from "./ear";
   import { setPickedComing } from "./takeCompare.svelte";
-  import { comparedTake, ghostTakeBook, liveNotesBook, replayData } from "./rollData.svelte";
+  import { comparedTake, liveNotesBook, replayData } from "./rollData.svelte";
+  import { takeNotesBook } from "../../state/takeBook.svelte";
   import { addToTrail, emptyTrail, paintTrail, settledKey, trailBox, type TrailPicture } from "./guideLine";
   import { glowFit, glowMaxWidth, glowNext, glowShows, type GlowBox, type GlowSpan } from "./glow";
   import {
@@ -162,8 +163,8 @@
 
   const ghostTrack = $derived(shownTrackId(shown.clip, shown.track, song.keysTarget));
   const ghostAt = $derived(ghostWindowIndex(prView.scrollTick, ppt, areaW));
-  const ghostBook = ghostTakeBook();
-  const { ghostTake } = ghostBook;
+  const ghostBook = takeNotesBook();
+  const { takeOf: ghostTake } = ghostBook;
   let ghostMade = new Map<number, Notes.Shown>();
   let ghostList: readonly Notes.Shown[] = [];
   /** The same list while nothing in it changed, so the note area is not drawn again. */
@@ -173,7 +174,7 @@
     return voice.view !== null && !liveMode && id !== null ? (song.tracks.find((tr) => tr.id === id) ?? null) : null;
   });
   const ghosts = $derived.by((): readonly Notes.Shown[] | null => {
-    void ghostBook.ghostVersion;
+    void ghostBook.takeVersion;
     if (drums || !(areaW > 0)) return null;
     const others = ghostView.on ? ghostTracks(song.tracks, ghostTrack, ghostHidden(ghostView, song.serial)) : [];
     const tracks = guideTrack && !others.includes(guideTrack) ? [...others, guideTrack] : others;
@@ -203,7 +204,7 @@
       return liveMode;
     },
     get ghostVersion() {
-      return ghostBook.ghostVersion;
+      return ghostBook.takeVersion;
     },
     ghostTake,
   });

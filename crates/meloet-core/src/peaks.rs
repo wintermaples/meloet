@@ -20,7 +20,7 @@
 //! ```
 
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -208,8 +208,8 @@ impl PeakBuilder {
         }
     }
 
-    /// Writes the peaks file whole: a temporary file beside it, then renamed into place, so
-    /// a reader never finds half of one. Not synced: the file can be made again.
+    /// Writes the peaks file whole ([`meloet_os::fs::write_whole`]), so a reader never finds
+    /// half of one.
     pub fn write(&self, path: &Path) -> io::Result<()> {
         self.write_as(path, self.frames)
     }
@@ -231,11 +231,7 @@ impl PeakBuilder {
                 bytes.extend_from_slice(&v.to_le_bytes());
             }
         }
-        let mut temp = path.as_os_str().to_owned();
-        temp.push(".tmp");
-        let temp = PathBuf::from(temp);
-        File::create(&temp)?.write_all(&bytes)?;
-        std::fs::rename(&temp, path)
+        meloet_os::fs::write_whole(path, &bytes)
     }
 }
 

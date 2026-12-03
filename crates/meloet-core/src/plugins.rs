@@ -51,7 +51,6 @@ impl PluginOptions {
     /// The host binary beside meloet's own, the usual places of Linux and the cache folder.
     /// `None` when the binary is not there: meloet then runs without plugins.
     pub fn from_env() -> Option<PluginOptions> {
-        let var = |name: &str| std::env::var_os(name);
         let host_exe = std::env::current_exe().ok()?.with_file_name(HOST_EXE);
         if !host_exe.is_file() {
             eprintln!("meloet: {} is not there; no plugins", host_exe.display());
@@ -60,7 +59,7 @@ impl PluginOptions {
         Some(PluginOptions {
             host_exe,
             cache_dir: scan::cache_dir(),
-            usual_places: scan::default_places(var),
+            usual_places: scan::default_places(crate::plugvars::var),
             scan_timeout: Duration::from_secs(scan::SCAN_TIMEOUT_S),
             child_env: Vec::new(),
             wait_for_screen: true,

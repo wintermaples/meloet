@@ -14,14 +14,14 @@
 //! changes were dropped with "戻さない" (docs/architecture.md 15).
 
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::JoinHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use meloet_model::Song;
-use meloet_os::fs::sync_dir;
+use meloet_os::fs::{NewFile, real_path, sync_dir, utc_stamp};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const FORMAT: &str = "meloet-recovery";
@@ -205,28 +205,6 @@ fn keep_unreadable(dir: &Path, file: &Path, ms: u64) -> io::Result<PathBuf> {
     unreachable!("u32 names run out")
 }
 
-/// `YYYYMMDD-HHMMSS` in UTC.
-fn utc_stamp(secs: u64) -> String {
-    let days = (secs / 86_400) as i64;
-    let rest = secs % 86_400;
-    // Howard Hinnant's days-from-civil, backwards.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    format!(
-        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
-        rest / 3600,
-        rest % 3600 / 60,
-        rest % 60
-    )
-}
-
 pub fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -235,10 +213,12 @@ pub fn now_ms() -> u64 {
 
 /// Writes `bytes` as the recovery file in `dir`. Like a song's save: a whole temporary file,
 /// synced, renamed into place, and the folder synced, so that the file there is always whole.
+/// A folder that cannot be synced fails the write, though the file is in place.
 pub fn write(dir: &Path, bytes: &[u8]) -> io::Result<()> {
     fs::create_dir_all(dir)?;
-    let fresh = dir.join(format!(".{FILE_NAME}.new"));
-    meloet_os::fs::write_whole_via(&dir.join(FILE_NAME), &fresh, bytes)
+    let mut new = NewFile::create(&real_path(&dir.join(FILE_NAME))?)?;
+    new.write_all(bytes)?;
+    new.put_synced()
 }
 
 /// Removes the recovery file and the kept one. The kept one goes first: stopped in between,

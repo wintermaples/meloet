@@ -11,7 +11,7 @@ name = "leaf"
 alone = true
 modules = [
     "ai_point", "bakekey", "convert", "hub", "language", "layout", "macros", "patterns",
-    "pcm", "peaks", "plugins", "recent", "render_threads", "shortcuts", "tooloud", "updates",
+    "pcm", "peaks", "plugvars", "recent", "render_threads", "shortcuts", "tooloud", "updates",
 ]
 
 # Data, files and the threads that read and write them: each module holds its types and its
@@ -20,7 +20,7 @@ modules = [
 name = "library"
 modules = [
     "added", "ai", "aihelp", "audiofiles", "catalog", "earcopy", "exporting", "feed", "instruments",
-    "level", "made", "maker", "materials", "measure", "onsets", "plugin_favorites", "presets",
+    "level", "made", "maker", "materials", "measure", "onsets", "plugin_favorites", "plugins", "presets",
     "readahead", "reference", "samplerstore", "settings", "settings_file", "templates", "vocalrec",
     "voice",
 ]

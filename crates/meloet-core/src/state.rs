@@ -1245,7 +1245,7 @@ impl Model {
             fader: buttons::Fader::default(),
             knobs: ties::Knobs::default(),
             favorites: settings.favorites,
-            plugins: Plugins::new(|name| std::env::var_os(name), settings.plugin_places),
+            plugins: Plugins::new(crate::plugvars::var, settings.plugin_places),
             catalog: Catalog::new(settings.shelf),
             rows_seen: 0,
             file_drop: None,

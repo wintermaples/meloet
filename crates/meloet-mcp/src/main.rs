@@ -147,8 +147,10 @@ struct Greeting {
 /// Connects to the first place that answers; the error is the report of what was tried.
 fn connect(places: &[Place], out: &Out, greeting: &Greeting) -> Result<Link, String> {
     if places.is_empty() {
-        let none = "XDG_RUNTIME_DIR is not set and the user id could not be read".to_owned();
-        return Err(place::report("finding the socket", &[none]));
+        return Err(place::report(
+            "finding the socket",
+            &[os::NO_PLACE.to_owned()],
+        ));
     }
     let mut tried = Vec::new();
     for place in places {

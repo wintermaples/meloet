@@ -312,11 +312,6 @@
       ]
     },
     {
-      "edge": "commands -> features/tracks",
-      "why": "the palette reads the selected track's rows from trackContextMenu of trackMenu.ts: its rows become operations",
-      "imports": ["commands/palette.ts -> features/tracks/trackMenu.ts"]
-    },
-    {
       "edge": "features/arrange -> shell",
       "why": "the sizes a held border shows (shownRows, shownRightWidth of panes.svelte.ts, the shell's border drag): the shell passes them in when it composes the bands (band rebuild)",
       "imports": ["features/arrange/Arrange.svelte -> shell/panes.svelte.ts"]

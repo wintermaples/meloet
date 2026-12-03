@@ -9,6 +9,11 @@ import type { ListEntry } from "./list";
 export interface MenuRow {
   kind: "row";
   label: TextKey;
+  /**
+   * The id of the operation the row is (commands/registry.ts): the operation does to what is chosen what the row does to the
+   * thing pressed. The rows of its ▸ list are named by their places, as the command palette names them.
+   */
+  op?: string;
   /** The name with the holes filled (「色 1」). Otherwise the label text. */
   text?: string;
   /** The key written on the right of the row (as written). Not shown if missing. */

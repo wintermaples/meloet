@@ -39,8 +39,9 @@ export function trackRows(state: AppState, track: TrackView | null, send: (c: Co
   });
   const id = track?.id ?? -1;
   return {
-    rename: row("menu.renameTrack", can, () => startRename(id), { key: t("key.renameTrack") }),
+    rename: row("menu.renameTrack", can, () => startRename(id), { key: t("key.renameTrack"), op: "menu.renameTrack" }),
     color: row("menu.trackColor", can, () => {}, {
+      op: "menu.trackColor",
       sub: TRACK_COLORS.map((color) =>
         row("menu.colorNumber", can, () => send({ type: "setTrackColor", track: id, color }), {
           text: t("menu.colorNumber", { number: color }),
@@ -49,9 +50,9 @@ export function trackRows(state: AppState, track: TrackView | null, send: (c: Co
         }),
       ),
     }),
-    up: row("menu.moveTrackUp", can && at > 0, () => send({ type: "moveTrack", track: id, to: at - 1 })),
-    down: row("menu.moveTrackDown", can && at >= 0 && at < last, () => send({ type: "moveTrack", track: id, to: at + 1 })),
-    remove: row("menu.deleteTrack", can, () => send({ type: "deleteTrack", track: id })),
+    up: row("menu.moveTrackUp", can && at > 0, () => send({ type: "moveTrack", track: id, to: at - 1 }), { op: "menu.moveTrackUp" }),
+    down: row("menu.moveTrackDown", can && at >= 0 && at < last, () => send({ type: "moveTrack", track: id, to: at + 1 }), { op: "menu.moveTrackDown" }),
+    remove: row("menu.deleteTrack", can, () => send({ type: "deleteTrack", track: id }), { op: "menu.deleteTrack" }),
   };
 }
 
@@ -81,46 +82,47 @@ export function trackContextMenu(
   return [
     ...(track.kind.kind === "keys"
       ? ([
-          { kind: "row", label: "menu.openInPianoRoll", usable: true, run: open, key: t("key.pianoRoll") },
+          { kind: "row", label: "menu.openInPianoRoll", op: "menu.openInPianoRoll", usable: true, run: open, key: t("key.pianoRoll") },
           { kind: "separator" },
         ] satisfies MenuEntry[])
       : []),
-    { kind: "row", label: "menu.mute", usable: true, run: () => send({ type: "toggleMute", track: track.id }), key: shiftKey(t("key.mute")), checked: track.muted },
-    { kind: "row", label: "menu.solo", usable: true, run: () => send({ type: "toggleSolo", track: track.id }), key: shiftKey(t("key.solo")), checked: track.soloed },
+    { kind: "row", label: "menu.mute", op: "menu.mute", usable: true, run: () => send({ type: "toggleMute", track: track.id }), key: shiftKey(t("key.mute")), checked: track.muted },
+    { kind: "row", label: "menu.solo", op: "menu.solo", usable: true, run: () => send({ type: "toggleSolo", track: track.id }), key: shiftKey(t("key.solo")), checked: track.soloed },
     track.kind.kind === "vocal"
       ? // The ● of a vocal track is set and cleared on its own, even when not selected (spec 3 (24-C)). Selecting sets it.
-        { kind: "row", label: "menu.arm", usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }), checked: track.kind.armed || selected }
-      : { kind: "row", label: "menu.arm", usable: true, run: () => send(armCommand(state.song, track, false)), checked: selected },
+        { kind: "row", label: "menu.arm", op: "menu.arm", usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }), checked: track.kind.armed || selected }
+      : { kind: "row", label: "menu.arm", op: "menu.arm", usable: true, run: () => send(armCommand(state.song, track, false)), checked: selected },
     // Keys tracks only.
     ...keysInRows(track, state.keyboards.list, songBusy(state), send),
     { kind: "separator" },
     // Vocal tracks only: put a sound file at the playhead on that track (spec 3 (29-A)).
     ...(track.kind.kind === "vocal"
       ? ([
-          { kind: "row", label: "menu.importAudio", usable: !songBusy(state), run: () => send({ type: "importAudio", track: track.id }) },
+          { kind: "row", label: "menu.importAudio", op: "menu.importAudio", usable: !songBusy(state), run: () => send({ type: "importAudio", track: track.id }) },
           { kind: "separator" },
         ] satisfies MenuEntry[])
       : ([
           // In the same place, keys tracks only. A track with no clip, another job running or 1024 tracks: core says so
           // on the status line.
-          { kind: "row", label: "menu.bounceTrack", usable: !songBusy(state), run: () => send({ type: "bounceTrack", track: track.id }) },
+          { kind: "row", label: "menu.bounceTrack", op: "menu.bounceTrack", usable: !songBusy(state), run: () => send({ type: "bounceTrack", track: track.id }) },
           { kind: "separator" },
           // A plugin instrument kept with its settings, as from the mixer's instrument slot.
           ...pluginKeepRows(track, at),
         ] satisfies MenuEntry[])),
     rows.rename,
     // Only here, with no key. At 1024 tracks core says so on the status line.
-    { kind: "row", label: "menu.duplicateTrack", usable: !songBusy(state), run: () => send({ type: "duplicateTrack", track: track.id }) },
+    { kind: "row", label: "menu.duplicateTrack", op: "menu.duplicateTrack", usable: !songBusy(state), run: () => send({ type: "duplicateTrack", track: track.id }) },
     rows.color,
     rows.up,
     rows.down,
-    { kind: "row", label: "menu.groupTracks", usable: groupable, run: () => send({ type: "groupTracks", tracks: [...chosen] }) },
+    { kind: "row", label: "menu.groupTracks", op: "menu.groupTracks", usable: groupable, run: () => send({ type: "groupTracks", tracks: [...chosen] }) },
     // One step; keys tracks that are not drums.
     ...(track.kind.kind === "keys" && !trackDrums(track)
       ? ([
           {
             kind: "row",
             label: "menu.followChords",
+            op: "menu.followChords",
             usable: !songBusy(state),
             checked: following,
             run: () => send({ type: "setFollowChords", track: track.id, on: !following }),
@@ -138,6 +140,7 @@ export function trackContextMenu(
     {
       kind: "row",
       label: "menu.grooveParent",
+      op: "menu.grooveParent",
       usable: !songBusy(state),
       checked: grooveParent,
       run: () => send({ type: "setGrooveParent", track: grooveParent ? null : track.id }),

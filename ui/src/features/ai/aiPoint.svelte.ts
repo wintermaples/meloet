@@ -39,6 +39,7 @@ export function aiPointMenuRow(state: AppState, at: BoxAt, send: (c: Command) =>
   return {
     kind: "row",
     label: "menu.pointForAi",
+    op: "menu.pointForAi",
     usable,
     hint: usable ? undefined : t("aiPoint.needsLink"),
     run: () => {

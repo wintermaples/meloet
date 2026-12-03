@@ -163,7 +163,7 @@ function rowOf(x: Op, c: Ctx, k: KeyNames): ListRow {
     label: t(x.label),
     id: x.label,
     action: x.action,
-    key: x.key?.(k),
+    key: x.key?.(k, c),
     usable: x.usable(c),
     checked: x.checked?.(c),
     run: x.run && (() => x.run!(c)),

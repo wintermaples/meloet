@@ -187,7 +187,9 @@ impl Play {
     ) -> Option<StatusMessage> {
         match edited {
             Ok(e) => {
-                self.apply(e, effects);
+                if !self.apply(e, effects) {
+                    return None;
+                }
                 self.select_in_step(at, true);
             }
             Err(EditError::Unchanged) => self.select_in_step(at, false),
@@ -211,7 +213,9 @@ impl Play {
             .find(|p| p.tick <= line)
             .map_or(0, |p| p.tick);
         let e = edits::set_tempo_at(self.doc(), tick, tempo).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         let at = self.map().bar_beat_tick(tick);
         said.then_some(StatusMessage::TempoPointSet {
             bar: shown(at.bar),
@@ -240,7 +244,9 @@ impl Play {
             .find(|c| map.tick_of_bar(u64::from(c.bar)) <= line)
             .map_or(0, |c| c.bar);
         let e = edits::set_meter_at(self.doc(), bar, meter).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         said.then_some(StatusMessage::MeterChangeSet {
             bar: bar.saturating_add(1),
             meter_num: num,
@@ -299,7 +305,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edits::set_tempo_ramp(self.doc(), tick, on) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -375,7 +381,7 @@ impl Play {
             }
         };
         if let Ok(e) = edited {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -391,7 +397,9 @@ impl Play {
         }
         let tick = self.snapped(tick.unwrap_or_else(|| self.play_line()));
         let (e, id) = edits::add_marker(self.doc(), tick, name).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         self.select_in_step(TimelineRef::Marker { id: id.0 }, true);
         self.tl.renaming = Some(id);
         self.tl.fresh = Some(id);
@@ -428,14 +436,10 @@ impl Play {
         let Ok(e) = edits::rename_marker(self.doc(), id, name) else {
             return;
         };
-        if fresh {
-            let before = self.doc().clone();
-            if self.history.amend(&mut self.song.doc, e.doc.clone()) {
-                self.after_change(&before, effects);
-                return;
-            }
+        if fresh && self.amend(e.clone(), false, effects) {
+            return;
         }
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
     }
 
     pub fn move_marker(&mut self, id: u32, tick: u64, effects: &mut Vec<Effect>) {
@@ -545,7 +549,9 @@ impl Play {
     ) -> Option<StatusMessage> {
         match edited {
             Ok(e) => {
-                self.apply(e, effects);
+                if !self.apply(e, effects) {
+                    return None;
+                }
                 self.clips_sel.clear();
                 self.selected = None;
                 self.set_selection([], []);

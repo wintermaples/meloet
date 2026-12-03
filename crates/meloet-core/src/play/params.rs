@@ -179,6 +179,11 @@ impl Play {
         commit: bool,
         effects: &mut Vec<Effect>,
     ) {
+        if self.table_row(slot, table, param).is_some()
+            && self.frozen_plugin(Self::slot_place(slot))
+        {
+            return;
+        }
         let Some((ticket, row)) = self.table_row(slot, table, param) else {
             return;
         };
@@ -433,8 +438,7 @@ impl Play {
         let Some(edit) = edit else {
             return Ok(false);
         };
-        self.apply(edit, effects);
-        Ok(true)
+        Ok(self.apply(edit, effects))
     }
 
     /// `values` set one after the other on the insert, on one copy of the song: the song after
@@ -523,10 +527,16 @@ impl Play {
 
     /// A step that puts into the song what the plugin has already. The drags of the panel
     /// go on over it.
-    pub(super) fn apply_own(&mut self, edit: meloet_model::Edit, effects: &mut Vec<Effect>) {
+    #[must_use = "a step a frozen track refuses is not made"]
+    pub(super) fn apply_own(
+        &mut self,
+        edit: meloet_model::Edit,
+        effects: &mut Vec<Effect>,
+    ) -> bool {
         self.panel.own_step = true;
-        self.apply(edit, effects);
+        let made = self.apply(edit, effects);
         self.panel.own_step = false;
+        made
     }
 
     /// The song changed: as for every preview, a drag is over and the plugin has its own
@@ -546,7 +556,9 @@ impl Play {
         text: &str,
         effects: &mut Vec<Effect>,
     ) {
-        if let Some((ticket, _)) = self.table_row(slot, table, param) {
+        if let Some((ticket, _)) = self.table_row(slot, table, param)
+            && !self.frozen_plugin(Self::slot_place(slot))
+        {
             let text = text.to_owned();
             let ask = PluginAsk::ReadText { param, text };
             effects.push(Effect::AskPlugin { ticket, ask });
@@ -948,6 +960,9 @@ impl Play {
                         _ if now > steps => {
                             AiSetEnd::Step(self.history_rows(now, now).pop().map(Box::new))
                         }
+                        // A frozen track refused the step: the plugin has the song's
+                        // state again.
+                        _ if self.frozen_refusal().is_some() => AiSetEnd::Overtaken,
                         _ => AiSetEnd::Same,
                     };
                     self.ai_set_ended(ai, end);

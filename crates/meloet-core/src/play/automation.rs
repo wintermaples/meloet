@@ -514,7 +514,7 @@ impl Play {
         }
         let step = self.steps_of(home, target);
         if let Ok((e, _)) = auto::add_lane(self.doc(), home, target, step) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -573,7 +573,7 @@ impl Play {
         {
             settle(&mut e, key, value);
         }
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
     }
 
     /// `FoldLane`. Not a step.
@@ -708,7 +708,9 @@ impl Play {
         selected: Vec<u32>,
         effects: &mut Vec<Effect>,
     ) {
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return;
+        }
         self.auto.selected = (!selected.is_empty()).then_some(PointSel {
             lane,
             points: selected,
@@ -760,7 +762,9 @@ impl Play {
     ) -> Option<StatusMessage> {
         let key = (model_home(home), model_target(target));
         let e = auto::restore_lane(self.doc(), key.0, key.1).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         let Home::Track(track) = key.0 else {
             return Some(StatusMessage::MasterAutomationRestored);
         };
@@ -850,7 +854,7 @@ impl Play {
             if let Some((_, tick)) = heard
                 && let Ok((e, _)) = auto::write_press(self.doc(), key.0, key.1, tick, place)
             {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
             }
             return (LetGo::Written, false);
         }
@@ -884,19 +888,21 @@ impl Play {
         let passes: Vec<Vec<AutoPoint>> = w.passes.iter().map(|(_, p)| p.clone()).collect();
         let flat = self.hand_place(key);
         if let Ok((e, _)) = auto::write(self.doc(), key.0, key.1, &passes, flat) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
     /// Puts `edit` into the song with the lanes of `rests` at rest, as one step; with no
     /// edit (the value was the song's already), the rest alone. The status line says so.
+    /// Returns whether a step was made.
+    #[must_use = "a step a frozen track refuses is not made"]
     pub(super) fn apply_resting(
         &mut self,
         edit: Option<Edit>,
         rests: &[LaneKey],
         own: bool,
         effects: &mut Vec<Effect>,
-    ) {
+    ) -> bool {
         let edit = match edit {
             Some(mut e) => {
                 for &(track, target) in rests {
@@ -916,16 +922,17 @@ impl Play {
             }
         };
         let Some(e) = edit else {
-            return;
+            return false;
         };
-        if own {
-            self.apply_own(e, effects);
+        let made = if own {
+            self.apply_own(e, effects)
         } else {
-            self.apply(e, effects);
-        }
-        if let Some(&key) = rests.first() {
+            self.apply(e, effects)
+        };
+        if made && let Some(&key) = rests.first() {
             self.rested_notice(key);
         }
+        made
     }
 
     /// A mixer value was let go with its lane to rest: the value and the rest are one step.
@@ -935,7 +942,7 @@ impl Play {
         edit: Result<Edit, EditError>,
         effects: &mut Vec<Effect>,
     ) {
-        self.apply_resting(edit.ok(), &[key], false, effects);
+        let _made = self.apply_resting(edit.ok(), &[key], false, effects);
     }
 
     /// The parameters panel set a plugin's parameter whose lane is to rest: the rest comes
@@ -996,7 +1003,7 @@ impl Play {
         let muted = lane.value_at(tick).unwrap_or(self.hand_place(key)) >= 0.5;
         let value = if muted { 0.0 } else { 1.0 };
         if let Ok((e, _)) = auto::write_press(self.doc(), track, ModelTarget::Mute, tick, value) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
         true
     }
@@ -1316,7 +1323,7 @@ impl Play {
         }
         match auto::add_fade_out(self.doc(), bars) {
             Ok(e) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::NoTakes) => Some(StatusMessage::FadeOutNoClips),

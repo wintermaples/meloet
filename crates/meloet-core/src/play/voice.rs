@@ -247,7 +247,7 @@ impl Play {
             })
             .collect();
         if let Ok((e, _)) = fix_pitch(self.doc(), ClipId(clip), TakeId(take), fixes) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -261,7 +261,7 @@ impl Play {
             PitchMethod::Stretch => meloet_model::PitchMethod::Stretch,
         };
         if let Ok(e) = set_clip_pitch_method(self.doc(), ClipId(clip), method) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

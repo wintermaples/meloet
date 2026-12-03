@@ -57,7 +57,8 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) -> Result<(), AiRefusal> {
         let edit = rule.run(&RuleView::of(self.doc()))?;
-        self.apply(edit, effects);
+        // A refusal is told by `Play::frozen_refusal`.
+        let _made = self.apply(edit, effects);
         Ok(())
     }
 
@@ -505,7 +506,7 @@ impl Play {
             return Err(AiRefusal::NotKeys);
         }
         let e = edit::set_instrument(self.doc(), track, instrument).map_err(refusal)?;
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         Ok(AiWrote::default())
     }
 
@@ -538,7 +539,7 @@ impl Play {
             (AiPut::Builtin(kind), true) => mixer::replace_effect(doc, strip, slot, kind),
             (AiPut::Plugin(plugin), true) => mixer::replace_plugin_effect(doc, strip, slot, plugin),
         };
-        self.apply(e.map_err(refusal)?, effects);
+        let _made = self.apply(e.map_err(refusal)?, effects);
         Ok(AiWrote::default())
     }
 
@@ -566,7 +567,7 @@ impl Play {
             });
         }
         let e = edit::set_plugin_output(self.doc(), track, id, change).map_err(refusal)?;
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         Ok(AiWrote::default())
     }
 
@@ -581,7 +582,7 @@ impl Play {
         let below = self.doc().tracks.last().map(|t| t.id);
         let (e, id) =
             edit::add_track(self.doc(), below, instrument, self.names).map_err(refusal)?;
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         Ok(AiWrote { track: Some(id) })
     }
 }

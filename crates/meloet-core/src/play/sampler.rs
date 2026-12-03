@@ -230,7 +230,9 @@ impl Play {
             let Ok((e, track)) = make_sampler(&doc, below, sound, self.names) else {
                 continue;
             };
-            self.apply(e, effects);
+            if !self.apply(e, effects) {
+                continue;
+            }
             let before = self.song.session.play_target.replace(track);
             self.selected_track_changed(before);
             self.sync_target(effects);
@@ -275,7 +277,9 @@ impl Play {
         let frames = sound.frames.min(facts.frames);
         let (form, notice) = form_of(layout, &facts, frames, bpm);
         let e = set_sampler(self.doc(), TrackId(track), form).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         notice
     }
 
@@ -297,7 +301,7 @@ impl Play {
         }
         let form = SamplerForm::Keys(keys_of(keys).tidied(sound.frames));
         if let Ok(e) = set_sampler(self.doc(), TrackId(track), form) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

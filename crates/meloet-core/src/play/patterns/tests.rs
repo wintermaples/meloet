@@ -609,3 +609,24 @@ fn the_pattern_is_heard_once_at_the_song_tempo_with_the_kit_of_the_track() {
         [EngineOp::StopSample]
     );
 }
+
+#[test]
+fn a_pattern_a_frozen_track_refuses_leaves_the_play_line() {
+    let (mut m, kit) = kit_song();
+    let m = &mut m;
+    let p = patterns::find("tomFill").unwrap();
+    put(m, None, &p.id, 0);
+    cmd(
+        m,
+        Command::Tracks(TracksCommand::SetFrozen {
+            track: kit,
+            on: true,
+        }),
+    );
+    cmd(m, Command::Transport(TransportCommand::Locate { tick: 0 }));
+    let before = (steps(m), notes_of(m, &clips_of(m, kit)[0]));
+    put(m, shown(m), &p.id, 2 * BAR);
+    assert_eq!((steps(m), notes_of(m, &clips_of(m, kit)[0])), before);
+    assert_eq!(m.view().transport.position, 0);
+    assert!(matches!(status(m), Some(StatusMessage::FrozenTrack { .. })));
+}

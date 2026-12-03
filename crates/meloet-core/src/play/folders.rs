@@ -18,7 +18,7 @@ impl Play {
         }
         let tracks: Vec<TrackId> = tracks.iter().map(|&t| TrackId(t)).collect();
         if let Ok((e, _)) = folders::group_tracks(self.doc(), &tracks, self.names) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -27,9 +27,10 @@ impl Play {
         if self.busy() {
             return;
         }
-        if let Ok(e) = folders::ungroup(self.doc(), FolderId(folder)) {
+        if let Ok(e) = folders::ungroup(self.doc(), FolderId(folder))
+            && self.apply(e, effects)
+        {
             self.song.session.folded_folders.remove(&FolderId(folder));
-            self.apply(e, effects);
         }
     }
 
@@ -46,7 +47,7 @@ impl Play {
         }
         let folder = folder.map(FolderId);
         if let Ok(e) = folders::place_track(self.doc(), TrackId(track), to as usize, folder) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -55,7 +56,7 @@ impl Play {
             return;
         }
         if let Ok(e) = folders::rename_folder(self.doc(), FolderId(folder), name) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -77,7 +78,7 @@ impl Play {
     /// return.
     pub fn toggle_folder_mute(&mut self, folder: u32, effects: &mut Vec<Effect>) {
         if let Ok(e) = folders::toggle_folder_mute(self.doc(), FolderId(folder)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

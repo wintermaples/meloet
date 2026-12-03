@@ -33,7 +33,7 @@ impl Play {
         }
         match mixer::add_return(self.doc()) {
             Ok((e, _)) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::TooManyReturns) => Some(StatusMessage::TooManyReturns),
@@ -47,14 +47,14 @@ impl Play {
             return;
         }
         if let Ok(e) = mixer::remove_return(self.doc(), bus_of(bus)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
     /// 「フェーダーの前から送る」「フェーダーの後から送る」.
     pub fn set_send_pre(&mut self, track: u32, bus: SendBus, pre: bool, effects: &mut Vec<Effect>) {
         if let Ok(e) = mixer::set_send_pre(self.doc(), TrackId(track), bus_of(bus), pre) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -64,7 +64,7 @@ impl Play {
             return;
         }
         if let Ok(e) = mixer::set_track_output(self.doc(), TrackId(track), out_to(to)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -81,7 +81,7 @@ impl Play {
         }
         match mixer::set_folder_output(self.doc(), FolderId(folder), out_to(to)) {
             Ok(e) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::OutputLoop) => Some(StatusMessage::OutputLoop),

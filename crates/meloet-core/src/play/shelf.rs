@@ -301,11 +301,14 @@ impl Play {
                 let below = self.song.session.play_target;
                 let (e, id) =
                     edit::add_track(self.doc(), below, instrument.clone(), self.names).ok()?;
+                if self.refuses(&e) {
+                    return None;
+                }
                 let seat = self.seats.take(id, instrument)?;
                 self.shelf.trial = None;
                 self.song.session.play_target = Some(id);
                 self.move_plug(Spot::Seat(AUDITION_SEAT), Spot::Seat(seat), effects);
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 self.ask_confirm_state(id, effects);
                 self.selected_track_changed(below);
                 // The instrument that was auditioned becomes the track's, as it sounds. After
@@ -325,6 +328,11 @@ impl Play {
                     self.end_audition(effects);
                     return None;
                 };
+                // Before the seat and the engine take what was tried for the track's own.
+                if self.refuses(&e) {
+                    self.end_audition(effects);
+                    return None;
+                }
                 self.shelf.trial = None;
                 if let Some(seat) = self.seats.of(track) {
                     self.seats.set_instrument(seat, instrument.clone());
@@ -334,7 +342,7 @@ impl Play {
                     self.move_plug(Spot::Trial(seat), Spot::Seat(seat), effects);
                 }
                 let lanes = self.lane_count();
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 self.ask_confirm_state(track, effects);
                 let lanes_removed = lanes.saturating_sub(self.lane_count());
                 let track = self.track_ref(track)?;

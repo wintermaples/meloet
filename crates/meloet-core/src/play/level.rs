@@ -58,7 +58,7 @@ impl Play {
             return;
         }
         if let Ok((e, _)) = add_level_point(self.doc(), ClipId(clip), tick, gain) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -81,7 +81,7 @@ impl Play {
             return;
         }
         if let Ok(e) = move_level_point(self.doc(), ClipId(clip), index, tick, gain) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -94,7 +94,7 @@ impl Play {
             return;
         }
         if let Ok(e) = delete_level_point(self.doc(), ClipId(clip), index) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -104,7 +104,7 @@ impl Play {
             return;
         }
         if let Ok(e) = clear_level(self.doc(), ClipId(clip)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -120,10 +120,7 @@ impl Play {
             return false;
         }
         match even_level(self.doc(), asked.id, (asked.start, asked.end), points) {
-            Ok(e) => {
-                self.apply(e, effects);
-                true
-            }
+            Ok(e) => self.apply(e, effects),
             Err(_) => false,
         }
     }
@@ -142,10 +139,7 @@ impl Play {
             return false;
         }
         match meloet_model::automation::even_volume(self.doc(), track, range, changes) {
-            Ok(e) => {
-                self.apply(e, effects);
-                true
-            }
+            Ok(e) => self.apply(e, effects),
             Err(_) => false,
         }
     }

@@ -119,8 +119,9 @@ impl Play {
         let Ok((e, id)) = edits::add_chord(self.doc(), head, chord) else {
             return;
         };
-        self.apply(e, effects);
-        self.select_in_step(TimelineRef::Chord { id: id.0 }, true);
+        if self.apply(e, effects) {
+            self.select_in_step(TimelineRef::Chord { id: id.0 }, true);
+        }
     }
 
     pub fn set_chord(&mut self, id: u32, chord: p::ChordName, effects: &mut Vec<Effect>) {
@@ -161,8 +162,9 @@ impl Play {
         let Ok((e, id)) = edits::add_key_change(self.doc(), head, key) else {
             return;
         };
-        self.apply(e, effects);
-        self.select_in_step(TimelineRef::KeyChange { id: id.0 }, true);
+        if self.apply(e, effects) {
+            self.select_in_step(TimelineRef::KeyChange { id: id.0 }, true);
+        }
     }
 
     pub fn set_key_change(&mut self, id: u32, key: p::KeyName, effects: &mut Vec<Effect>) {
@@ -191,7 +193,7 @@ impl Play {
         }
         match edits::read_chords(self.doc(), TrackId(track), scale_key(self)) {
             Ok((e, _)) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::Unchanged) => Some(StatusMessage::NoChordsRead),
@@ -237,7 +239,7 @@ impl Play {
             },
         };
         let pick = matches!(at, WriteAt::Track(_)).then(|| ClipPick::one(written.clip));
-        self.apply_selecting(edit, Some((written.selected, false)), pick, effects);
+        let _made = self.apply_selecting(edit, Some((written.selected, false)), pick, effects);
         None
     }
 
@@ -247,7 +249,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edits::set_follow(self.doc(), TrackId(track), on) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

@@ -275,7 +275,9 @@ impl Play {
             clips: picked,
             shown: None,
         };
-        self.apply_selecting(edit, None, Some(pick), effects);
+        if !self.apply_selecting(edit, None, Some(pick), effects) {
+            return None;
+        }
         Some(StatusMessage::ClipSplit {
             name,
             tick: at,
@@ -311,7 +313,7 @@ impl Play {
         };
         match edited {
             Ok(e) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::Overlap) => Some(StatusMessage::ClipsNotMoved),
@@ -370,7 +372,7 @@ impl Play {
             }
         };
         if let Ok(e) = edited {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -517,7 +519,7 @@ impl Play {
     ) {
         let ids: Vec<ClipId> = clips.iter().map(|&c| ClipId(c)).collect();
         if let Ok(e) = meloet_model::set_clips_shape(self.doc(), &ids, change, step) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -541,7 +543,11 @@ impl Play {
         };
         let mut same = false;
         match meloet_model::set_source_tempo(doc, id, guess.tempo) {
-            Ok((e, _)) => self.apply(e, effects),
+            Ok((e, _)) => {
+                if !self.apply(e, effects) {
+                    return None;
+                }
+            }
             Err(EditError::Unchanged) => same = true,
             Err(_) => return None,
         }
@@ -615,7 +621,9 @@ impl Play {
             clicked,
             shown: None,
         };
-        self.apply_selecting(edit, None, Some(pick), effects);
+        if !self.apply_selecting(edit, None, Some(pick), effects) {
+            return None;
+        }
         let first = made[0];
         Some(StatusMessage::AudioImported {
             file: self.doc().audio(first.audio)?.file.clone(),
@@ -632,10 +640,7 @@ impl Play {
             return false;
         }
         match meloet_model::remove_audio(self.doc(), AudioId(audio)) {
-            Ok(e) => {
-                self.apply(e, effects);
-                true
-            }
+            Ok(e) => self.apply(e, effects),
             Err(_) => false,
         }
     }

@@ -312,3 +312,29 @@ fn an_engine_made_anew_is_told_the_watched_slot_where_it_is_now() {
     });
     assert!(book.ops().is_empty());
 }
+
+#[test]
+fn a_band_a_frozen_track_refuses_chooses_no_row() {
+    let (m, e) = &mut rig();
+    add(m, e, T1, 0, EffectKind::Eq4);
+    let clip = meloet_protocol::ArrangeCommand::CreateClip { track: 1, tick: 0 };
+    go(m, e, Command::Arrange(clip));
+    let freeze = meloet_protocol::TracksCommand::SetFrozen { track: 1, on: true };
+    go(m, e, Command::Tracks(freeze));
+    let insert = at(T1, 0);
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::SelectInsert {
+            insert: Some(insert),
+        }),
+    );
+    let before = (m.view().song.undo_count, m.view().params.selected);
+    assert!(before.1.is_some());
+    go(
+        m,
+        e,
+        Command::Effects(EffectsCommand::AddEqBand { insert, at: None }),
+    );
+    assert_eq!((m.view().song.undo_count, m.view().params.selected), before);
+}

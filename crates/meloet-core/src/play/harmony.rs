@@ -50,7 +50,7 @@ impl Play {
         };
         let (clip, take) = (ClipId(clip), TakeId(take));
         let made = make_harmony(self.doc(), clip, take, &blobs, kind, scale, self.names).ok()?;
-        self.apply(made.edit, effects);
+        let _made = self.apply(made.edit, effects);
         None
     }
 }

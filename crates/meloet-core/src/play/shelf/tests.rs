@@ -459,3 +459,62 @@ fn a_new_track_from_the_shelf_takes_the_keys_as_a_selected_track_does() {
     assert_eq!(m.view().song.play_target, vocal);
     assert_eq!(m.view().song.keys_target, None);
 }
+
+/// The track with a clip, frozen. Returns its id.
+fn frozen_track(m: &mut Model, e: &mut FakeEngine) -> u32 {
+    let track = rows(m)[0].0;
+    let create = meloet_protocol::ArrangeCommand::CreateClip { track, tick: 0 };
+    go(m, e, Command::Arrange(create));
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::SetFrozen { track, on: true }),
+    );
+    track
+}
+
+#[test]
+fn a_replace_a_frozen_track_refuses_leaves_the_engine_with_the_songs_instrument() {
+    let (m, e) = &mut rig();
+    let track = frozen_track(m, e);
+    let steps = m.view().song.undo_count;
+    go(m, e, open(ShelfMode::Replace { track }));
+    go(m, e, select(ElectricPiano));
+    assert_eq!(e.sounding(0), Some(ElectricPiano), "tried");
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
+    assert_eq!(m.view().song.undo_count, steps);
+    assert_eq!(rows(m)[0].3, GrandPiano);
+    assert_eq!(e.sounding(0), Some(GrandPiano), "the trial is over");
+    assert_eq!(m.view().shelf.selected(), None);
+    assert!(matches!(status(m), Some(StatusMessage::FrozenTrack { .. })));
+    // Thawed, the track sounds what the song has.
+    go(
+        m,
+        e,
+        Command::Tracks(TracksCommand::SetFrozen { track, on: false }),
+    );
+    assert_eq!(e.sounding(0), Some(GrandPiano));
+}
+
+#[test]
+fn an_effect_a_frozen_track_refuses_leaves_the_shelf_and_the_selection() {
+    let (m, e) = &mut rig();
+    let track = frozen_track(m, e);
+    let steps = m.view().song.undo_count;
+    let mode = ShelfMode::InsertEffect {
+        strip: meloet_protocol::StripRef::Track { id: track },
+        slot: 0,
+    };
+    go(m, e, open(mode));
+    let effect = Some(meloet_protocol::EffectKind::Eq4);
+    go(
+        m,
+        e,
+        Command::Shelf(ShelfCommand::ShelfSelectEffect { effect }),
+    );
+    let selected = m.view().params.selected;
+    go(m, e, Command::Shelf(ShelfCommand::ShelfConfirm));
+    assert_eq!(m.view().song.undo_count, steps);
+    assert_eq!(m.view().shelf.mode, mode, "the effect did not go in");
+    assert_eq!(m.view().params.selected, selected);
+}

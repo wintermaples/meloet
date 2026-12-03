@@ -19,7 +19,7 @@ impl Play {
         let mut arp = arp_of(&arp);
         arp.octaves = arp.octaves.clamp(1, ARP_OCTAVES_MAX);
         if let Ok(e) = edit::set_arp(self.doc(), TrackId(track), arp) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

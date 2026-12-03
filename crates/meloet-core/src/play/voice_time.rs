@@ -165,7 +165,7 @@ impl Play {
             d,
         );
         if let Ok((e, _)) = moved {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -201,7 +201,7 @@ impl Play {
             .collect();
         let (clip, take) = (ClipId(clip), TakeId(take));
         if let Ok((e, _)) = place_heads(self.doc(), clip, take, &spans, &targets, HeadsTo::Beat) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -266,7 +266,7 @@ impl Play {
             .collect();
         let (clip, take) = (ClipId(clip), TakeId(take));
         if let Ok((e, _)) = place_heads(self.doc(), clip, take, &spans, &targets, HeadsTo::Lead) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

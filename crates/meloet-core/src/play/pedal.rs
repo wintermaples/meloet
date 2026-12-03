@@ -87,7 +87,7 @@ impl Play {
             return;
         };
         let edited = pedal::fix_pedal(self.doc(), clip, &indexes(spots));
-        self.apply_notes(edited, effects);
+        let _made = self.apply_notes(edited, effects);
     }
 }
 

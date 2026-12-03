@@ -90,6 +90,11 @@ impl Play {
             return;
         };
         let (ticket, title) = (plug.ticket, plug.plugin.name.to_string());
+        if let Some(slot) = slot
+            && self.frozen_plugin(Self::slot_place(slot))
+        {
+            return;
+        }
         let wins = &mut self.wins;
         let known = wins.open.iter().any(|w| w.ticket == ticket)
             || wins.opening.iter().any(|(t, _)| *t == ticket);
@@ -340,7 +345,7 @@ impl Play {
                     self.plugin_changed(ticket, after, PluginChange::Window, effects);
                 } else {
                     let rests = self.take_window_rests(ticket, effects);
-                    self.apply_resting(None, &rests, true, effects);
+                    let _made = self.apply_resting(None, &rests, true, effects);
                 }
             }
             StateAsk::Base

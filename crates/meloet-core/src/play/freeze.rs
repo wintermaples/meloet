@@ -195,7 +195,7 @@ impl Play {
         let before = self.undo_count();
         for &track in tracks {
             if let Ok(edit) = unfreeze_track(self.doc(), track) {
-                self.apply(edit, effects);
+                let _made = self.apply(edit, effects);
             }
         }
         self.undo_count() - before
@@ -433,7 +433,7 @@ impl Play {
 
     /// An edit that would change what a frozen track sounds like is not taken: the track it
     /// would have changed. Freezing, thawing and whole songs put in are not asked.
-    pub(super) fn frozen_refuses(&self, edit: &Edit) -> Option<TrackId> {
+    fn frozen_refuses(&self, edit: &Edit) -> Option<TrackId> {
         if matches!(
             edit.step,
             StepKind::Freeze { .. }
@@ -449,8 +449,46 @@ impl Play {
             .find(|t| !same_sound(before, &edit.doc, *t))
     }
 
-    pub(super) fn note_refused(&mut self, track: TrackId) {
+    /// Whether a frozen track refuses `edit`; then the notice is noted. Asked before
+    /// anything of the edit is told to the engine, a plugin or a book.
+    #[must_use]
+    pub(super) fn refuses(&mut self, edit: &Edit) -> bool {
+        let refused = self.frozen_refuses(edit);
+        if let Some(track) = refused {
+            self.freeze.refused = Some(track);
+        }
+        refused.is_some()
+    }
+
+    /// 「フリーズ中なので変えられません」 is to be said of `track`.
+    pub(super) fn note_frozen(&mut self, track: TrackId) {
         self.freeze.refused = Some(track);
+    }
+
+    /// Whether the plugin at `place` is of a frozen track: nothing of it may be changed, and
+    /// the notice is noted. Asked before anything is sent to the plugin.
+    #[must_use]
+    pub(super) fn frozen_plugin(&mut self, place: PluginPlace) -> bool {
+        let frozen = self.frozen_place(place);
+        if frozen.is_some() {
+            self.freeze.refused = frozen;
+        }
+        frozen.is_some()
+    }
+
+    /// The frozen track the plugin at `place` is of. Nothing is noted.
+    pub(crate) fn frozen_place(&self, place: PluginPlace) -> Option<TrackId> {
+        let track = match place {
+            PluginPlace::Instrument(track) | PluginPlace::Insert(StripId::Track(track), _) => track,
+            PluginPlace::Insert(..) => return None,
+        };
+        self.doc().is_frozen(track).then_some(track)
+    }
+
+    /// The frozen track that refused a step of this input, if one did. The notice stays to
+    /// be taken.
+    pub(crate) fn frozen_refusal(&self) -> Option<TrackId> {
+        self.freeze.refused
     }
 
     /// 「フリーズ中なので変えられません」, once for an intent that was not taken.
@@ -474,7 +512,7 @@ impl Play {
         let id = TrackId(track);
         if !on {
             let edit = unfreeze_track(self.doc(), id).ok()?;
-            self.apply(edit, effects);
+            let _made = self.apply(edit, effects);
             return None;
         }
         let blocked = |why| Some(StatusMessage::FreezeBlocked { why });
@@ -534,7 +572,7 @@ impl Play {
             if self.compares_on(StripId::Track(track)) {
                 self.end_listening();
             }
-            self.apply(edit, effects);
+            let _made = self.apply(edit, effects);
         }
     }
 
@@ -677,3 +715,6 @@ impl Play {
         self.plug_rate()
     }
 }
+
+#[cfg(test)]
+mod tests;

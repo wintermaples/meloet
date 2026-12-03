@@ -15,7 +15,7 @@ impl Play {
             return;
         }
         if let Ok(e) = arrange::rename_clip(self.doc(), ClipId(clip), name) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -38,7 +38,7 @@ impl Play {
             return;
         }
         if let Ok((e, joined)) = arrange::join_clips(self.doc(), &Self::clip_ids(clips)) {
-            self.apply_selecting(e, None, Some(ClipPick::one(joined)), effects);
+            let _made = self.apply_selecting(e, None, Some(ClipPick::one(joined)), effects);
         }
     }
 
@@ -52,7 +52,9 @@ impl Play {
         let Ok((e, clip)) = notes::create_clip(self.doc(), TrackId(track), tick) else {
             return false;
         };
-        self.apply_selecting(e, None, Some(ClipPick::one(clip)), effects);
+        if !self.apply_selecting(e, None, Some(ClipPick::one(clip)), effects) {
+            return false;
+        }
         let before = self.song.session.play_target.replace(TrackId(track));
         if before != Some(TrackId(track)) {
             self.selected_track_changed(before);

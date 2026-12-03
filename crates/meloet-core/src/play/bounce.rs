@@ -93,12 +93,15 @@ impl Play {
             return Some(StatusMessage::TooManyTracks);
         }
         let made = bounce_track(self.doc(), from, audio, start, self.names).ok()?;
+        if self.refuses(&made.edit) {
+            return None;
+        }
         // The solo goes with the sound: the keys track is muted now.
         let moved = self.song.session.soloed.remove(&from);
         if moved {
             self.song.session.soloed.insert(made.track);
         }
-        self.apply(made.edit, effects);
+        let _made = self.apply(made.edit, effects);
         if moved {
             self.note_solo_step(from, made.track);
         }

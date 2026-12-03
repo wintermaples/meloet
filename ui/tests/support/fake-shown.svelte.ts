@@ -28,6 +28,9 @@ export const shown = {
     const pr = current.state?.pianoRoll;
     return take && pr && pr.take === take.id ? pr : null;
   },
+  get live(): boolean {
+    return take !== null && current.state?.pianoRoll.take === take.id;
+  },
 };
 
 export function followShownTake(): void {}

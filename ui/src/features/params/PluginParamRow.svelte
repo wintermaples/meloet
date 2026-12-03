@@ -39,12 +39,15 @@
 
   let bar = $state<HTMLElement>();
   let drag = $state<{ from: number | null; now: number; pointer: number; on: Taken<Target>; preview: MixPreview<number> } | null>(null);
-  /** A value sent and waiting for the answer. Cleared when the value comes. */
+  /**
+   * A value sent and waiting for the plugin's values (they come on their own message, not with a state). Cleared when they
+   * come, and when the plugin stops (a stopped plugin sends none).
+   */
   let held = $state<number | null>(null);
   $effect(() => {
-    void now;
+    void [now, usable];
     untrack(() => {
-      if (!drag) held = null;
+      if (!drag || !usable) held = null;
     });
   });
   const value = $derived(drag ? drag.now : (held ?? now.value));
@@ -92,7 +95,7 @@
     }
     const v = at(ev);
     drag.preview.commit(v);
-    held = v;
+    if (usable) held = v;
     end();
   }
   function cancel(): boolean {

@@ -18,6 +18,7 @@
   import { metrics } from "../../state/metrics.svelte";
   import { trackDrums } from "../../model/drums";
   import { ScaleMenu } from "../pianoroll";
+  import { keptLook } from "../../parts/keptLook.svelte";
   import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";
   import { beatHead, chordText, keyAt, laneCells } from "./chordLane";
@@ -55,17 +56,16 @@
     width: number;
   }
   let drag = $state<Drag | null>(null);
-  /** The look kept after release until core's answer: only while the item is still at its old place. */
-  let pending = $state.raw<{ drag: Drag; rev: number | null } | null>(null);
+  /** The look kept after release until the state of core's answer: only while the item is still at its old place. */
+  const pending = keptLook<Drag>();
   const tickOf = (item: Item) =>
     item.kind === "chord" ? lane.chords.find((c) => c.id === item.id)?.tick : lane.keys.find((k) => k.id === item.id)?.tick;
   const kept = $derived.by(() => {
-    const d = pending?.drag;
+    const d = pending.now;
     return d && tickOf(d.item) === d.tick ? d : null;
   });
   $effect(() => {
-    const p = pending;
-    if (p && !kept) pending = null;
+    if (pending.now && !kept) pending.drop();
   });
   const shown = $derived(drag ?? kept);
   let reading = $state<{ x: number; y: number } | null>(null);
@@ -106,7 +106,7 @@
     pickTimeline();
     if (!isSelected(item)) send({ type: "selectTimeline", target: item });
     const el = e.currentTarget as HTMLElement;
-    pending = null;
+    pending.drop();
     drag = { item, tick, toTick: tick, downX: xOf(e), moved: false, width: el.offsetWidth };
     letGo?.();
     letGo = holdPointer(row!, e, { move, end: (how) => (how === "up" ? up() : cancel()) });
@@ -135,15 +135,11 @@
     drag = null;
     unread();
     if (!d?.moved || d.toTick === d.tick) return;
-    const made = { drag: d, rev: null as number | null };
-    pending = made;
     const command =
       d.item.kind === "chord"
         ? ({ type: "moveChord", id: d.item.id, tick: d.toTick } as const)
         : ({ type: "moveKeyChange", id: d.item.id, tick: d.toTick } as const);
-    void send(command).then((rev) => {
-      if (pending === made) pending = { ...made, rev: rev ?? -Infinity };
-    });
+    pending.keep(d, send(command));
   }
   function cancel(): boolean {
     letGo?.();

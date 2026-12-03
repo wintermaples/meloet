@@ -266,8 +266,13 @@ pub fn set_routing(
     muted: Option<bool>,
     scene: Option<i64>,
 ) -> Result<String, String> {
-    if !depth.is_finite() {
-        return Err("the depth must be a number".into());
+    // Surge XT keeps a depth as a 32-bit float; past its range the patch would say "inf".
+    if !(depth as f32).is_finite() {
+        return Err(
+            "the depth must be a number Surge XT can keep (a 32-bit float: at most about \
+             3.4e38 either way)"
+                .into(),
+        );
     }
     can_route(source, target)?;
     let patch = Patch::parse(text)?;
@@ -562,6 +567,9 @@ mod tests {
         let missing = set_routing(PATCH, "a_ptch", 17, 1.0, None, None).unwrap_err();
         assert!(missing.contains("near: a_pitch"), "{missing}");
         assert!(set_routing(PATCH, "a_pitch", 17, f64::NAN, None, None).is_err());
+        for past_f32 in [1e39, -1e39] {
+            assert!(set_routing(PATCH, "a_pitch", 17, past_f32, None, None).is_err());
+        }
         for (target, source, says) in [
             ("volume", 17, "whole scene"),
             ("a_lfo0_rate", 17, "its own"),

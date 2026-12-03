@@ -65,7 +65,8 @@ impl schemars::JsonSchema for FolderRef {
 }
 
 /// The folder `folder` names in what was read: by id, else by its name (as written, then
-/// in any case when only one folder has it so). A name several folders have names none.
+/// in any case when only one folder has it so). A name several folders have, as written or
+/// in any case, names none.
 pub(super) fn folder_of<'a>(
     read: &'a AiSong,
     folder: &FolderRef,
@@ -85,7 +86,15 @@ pub(super) fn folder_of<'a>(
                 (None, _) => {
                     let lower = name.to_lowercase();
                     let mut same = folders.iter().filter(|f| f.name.to_lowercase() == lower);
-                    same.next().filter(|_| same.next().is_none())
+                    match (same.next(), same.next()) {
+                        (Some(_), Some(_)) => {
+                            return Err(failed(format!(
+                                "several folders are called \"{name}\" in some case; give the \
+                                 id of one (get_mixer)"
+                            )));
+                        }
+                        (one, _) => one,
+                    }
                 }
             }
         }

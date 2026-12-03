@@ -267,7 +267,20 @@ mod linux_tests {
         assert!(first.path().exists());
         // A second name keeps the old file's inode in use, so the new file cannot get the same one.
         fs::hard_link(first.path(), runtime.join("kept")).unwrap();
-        let (_listener, again) = open(Some(&runtime), my_uid()).unwrap();
+        // A child another test forks holds the first socket open until it runs its program.
+        let mut opened = None;
+        meloet_testkit::wait_until(
+            "the left socket to stop answering",
+            std::time::Duration::from_secs(5),
+            || match open(Some(&runtime), my_uid()) {
+                Err(OpenError::InUse) => false,
+                made => {
+                    opened = Some(made.unwrap());
+                    true
+                }
+            },
+        );
+        let (_listener, again) = opened.unwrap();
         assert_eq!(mode(again.path()), 0o600);
         // The first one's `remove` does not take the new file.
         first.remove();

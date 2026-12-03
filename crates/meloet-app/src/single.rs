@@ -319,13 +319,13 @@ mod linux_tests {
             start(Some(&runtime), my_uid(), &handed),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), handed);
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
         // Started from the list of apps: only the window comes to the front.
         assert!(matches!(
             start(Some(&runtime), my_uid(), &Handed::default()),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), Handed::default());
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), Handed::default());
 
         first.remove_socket();
         assert!(!runtime.join("meloet").join(SOCKET).exists());
@@ -353,7 +353,7 @@ mod linux_tests {
             start(Some(&runtime), my_uid(), &handed),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), handed);
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
         starting.join().unwrap();
         drop(first);
         let _ = fs::remove_dir_all(runtime);

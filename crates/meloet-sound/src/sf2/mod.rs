@@ -19,6 +19,9 @@ use file::{ROM_SAMPLE, Tables};
 use zones::generator::*;
 use zones::{GENERATORS, NAMES, Zone};
 
+#[doc(hidden)]
+pub use zones::LOOKED_AT;
+
 /// FluidSynth takes 0.4 of initialAttenuation, and SoundFonts are tuned by ear with it
 /// (FluidR3 on Linux above all). 1.0 is what the specification says.
 const ATTENUATION_SCALE: f32 = 0.4;

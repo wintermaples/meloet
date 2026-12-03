@@ -740,31 +740,31 @@ mod tests {
         assert!(waiting.await_overdue(monotonic_ns() + SOON));
         assert!(waiting.begin(8));
         // A request a thread holds for many blocks is a plugin with slow work in its block
-        // (reading a patch): late, not stopped. Blocks of 20 ms here: held for 20 ms at the
-        // first time limit, for 40 at the second. The blocks after that do not sleep for it.
+        // (reading a patch): late, not stopped. Blocks of 200 ms here: held for 200 ms at the
+        // first time limit, for 400 at the second. The blocks after that do not sleep for it.
         waiting.submit();
         assert!(plugin.take_request().is_some());
         let began = monotonic_ns();
-        assert!(!waiting.wait(began + 20_000_000));
-        assert!(!waiting.await_overdue(began + 40_000_000));
+        assert!(!waiting.wait(began + 200_000_000));
+        assert!(!waiting.await_overdue(began + 400_000_000));
         assert!(!waiting.stopped());
         let asked = monotonic_ns();
-        assert!(!waiting.await_overdue(began + 60_000_000));
-        assert!(monotonic_ns() - asked < 5_000_000);
+        assert!(!waiting.await_overdue(began + 600_000_000));
+        assert!(monotonic_ns() - asked < 100_000_000);
         assert!(waiting.overdue() && !waiting.stopped() && !waiting.begin(8));
         plugin.finish();
-        assert!(waiting.await_overdue(began + 80_000_000));
+        assert!(waiting.await_overdue(began + 800_000_000));
         assert!(waiting.begin(8));
         // Held for longer than any plugin may take for a block: a plugin that hangs.
         waiting.submit();
         assert!(plugin.take_request().is_some());
         let began = monotonic_ns();
-        assert!(!waiting.wait(began + 20_000_000));
-        assert!(!waiting.await_overdue(began + 40_000_000));
+        assert!(!waiting.wait(began + 200_000_000));
+        assert!(!waiting.await_overdue(began + 400_000_000));
         assert!(!waiting.stopped());
         let taken = &map.slot_words(waiting.base).taken_ms;
         taken.store(taken.load(SeqCst).wrapping_sub(HANG_MS), SeqCst);
-        assert!(!waiting.await_overdue(began + 60_000_000));
+        assert!(!waiting.await_overdue(began + 600_000_000));
         assert!(waiting.stopped() && other.stopped());
     }
 

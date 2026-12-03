@@ -457,8 +457,7 @@ describe("dragging markers, tempo points and time signature flags", () => {
     pointer(markers, "pointermove", 256 + 66);
     pointer(markers, "pointerup", 256 + 66);
     expect(tagLeft("Aメロ")).toBe("320px");
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     flushSync();
     expect(tagLeft("Aメロ")).toBe("256px");
   });

@@ -117,7 +117,9 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
   const track = state.song.tracks.find((x) => x.id === state.song.playTarget) ?? null;
   const whereTrack = t("palette.whereTrack");
   if (track) {
-    fromList(listEntries(trackContextMenu(state, track, true, deps.send, k.shift, [track.id])), whereTrack, null);
+    // 「受ける鍵盤 ▸」 is made from the keyboards plugged in, so the places of its rows change.
+    const rows = listEntries(trackContextMenu(state, track, true, deps.send, k.shift, [track.id]));
+    fromList(rows.filter((e) => e.kind !== "row" || e.id !== "menu.keysFrom"), whereTrack, null);
   } else {
     for (const id of ["menu.openInPianoRoll", "menu.bounceTrack", "menu.duplicateTrack", "menu.groupTracks"] as const)
       add({ id, label: t(id), names: namesOf(id), where: whereTrack, usable: false, run: () => {} });

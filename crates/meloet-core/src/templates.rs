@@ -9,7 +9,7 @@
 //! A track template is a song with that one track; a chain template a song whose one track
 //! has the chain in its slots, from slot 1 on; a song template the song as
 //! `meloet_model::templates::song_template` keeps it. A template that does not read (broken,
-//! or of a newer song file) is left out.
+//! or of a newer song file) is left out, and written back as it was.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -55,6 +55,9 @@ pub struct Templates {
     /// In the order they were kept.
     list: Vec<Template>,
     last_id: u32,
+    /// The templates of the file this meloet does not read (of a newer song file …), as they
+    /// were.
+    other: Vec<serde_json::Value>,
 }
 
 /// A name as it is kept: without spaces at its ends, at most `TEMPLATE_NAME_MAX` characters.
@@ -172,19 +175,18 @@ struct TemplateFile {
     song: serde_json::Value,
 }
 
-/// A missing, unreadable or broken file, or one of another version, has no templates.
+/// A missing, unreadable or broken file, or one of another version, has no templates. A file
+/// there that does not read is copied beside it first ([`meloet_os::fs::read_or_keep`]).
 pub fn load(dir: &Path) -> Templates {
-    let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
-        return Templates::default();
-    };
-    (serde_json::from_str(&text).ok())
-        .and_then(from_value)
-        .unwrap_or_default()
+    meloet_os::fs::read_or_keep(&dir.join(FILE_NAME), |text| {
+        serde_json::from_str(text).ok().and_then(from_value)
+    })
+    .unwrap_or_default()
 }
 
 /// The file's content, `version` among it, as [`load`] reads it. `None` when it is not an
 /// object of this version. A template with no name, or whose song does not read or has no
-/// track where its kind needs one, is left out.
+/// track where its kind needs one, is left out of the list, and written back as it was.
 pub(crate) fn from_value(value: serde_json::Value) -> Option<Templates> {
     let disk = match serde_json::from_value::<OnDisk>(value) {
         Ok(disk) if disk.version == VERSION => disk,
@@ -192,24 +194,24 @@ pub(crate) fn from_value(value: serde_json::Value) -> Option<Templates> {
     };
     let mut templates = Templates::default();
     for one in disk.templates {
-        let Ok(file) = serde_json::from_value::<TemplateFile>(one) else {
-            continue;
-        };
-        let Some(name) = name_of(&file.name) else {
-            continue;
-        };
-        let Ok(bytes) = serde_json::to_vec(&file.song) else {
-            continue;
-        };
-        let Ok(song) = meloet_songfile::decode(&bytes) else {
-            continue;
-        };
-        if file.kind != TemplateKind::Song && song.doc.tracks.len() != 1 {
-            continue;
+        match template_of(&one) {
+            Some((name, kind, song)) => {
+                templates.keep(name, kind, song);
+            }
+            None => templates.other.push(one),
         }
-        templates.keep(name, file.kind, song);
     }
     Some(templates)
+}
+
+/// The name, the kind and the song of a template of the file, when this meloet reads them.
+fn template_of(one: &serde_json::Value) -> Option<(String, TemplateKind, Song)> {
+    let file = TemplateFile::deserialize(one).ok()?;
+    let name = name_of(&file.name)?;
+    let bytes = serde_json::to_vec(&file.song).ok()?;
+    let song = meloet_songfile::decode(&bytes).ok()?;
+    let fits = file.kind == TemplateKind::Song || song.doc.tracks.len() == 1;
+    fits.then_some((name, file.kind, song))
 }
 
 /// The file's content, `version` among it.
@@ -228,7 +230,7 @@ pub(crate) fn to_value(templates: &Templates) -> std::io::Result<serde_json::Val
         .map_err(std::io::Error::other)?;
     let disk = OnDisk {
         version: VERSION,
-        templates: list,
+        templates: [list, templates.other.clone()].concat(),
     };
     serde_json::to_value(disk).map_err(std::io::Error::other)
 }

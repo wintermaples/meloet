@@ -52,7 +52,10 @@ pub fn remove_return(doc: &Doc, bus: Bus) -> Result<Edit, EditError> {
     })
 }
 
-fn forget_send(slot: &mut Arc<Track>, bus: Bus) {
+/// The send of the track to `bus` is −∞ and taken after the fader, and its lane goes: for
+/// every step that leaves the song without that return. A track with none of these is not
+/// touched.
+pub(crate) fn forget_send(slot: &mut Arc<Track>, bus: Bus) {
     let at = bus.index();
     let target = AutoTarget::Send(bus);
     let laned = slot.automation.iter().any(|l| l.target == target);

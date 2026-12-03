@@ -24,12 +24,31 @@ function named(): { file: string; label: string; id: string }[] {
       const labels = [...before.matchAll(/(?:label: |row\()"([^"]+)"/g)];
       found.push({ file, label: labels.at(-1)?.[1] ?? "", id: m[1]! });
     }
-    for (const line of text.split("\n")) {
-      const m = /\bopMenuRow\("([^"]+)"/.exec(line);
-      if (m) found.push({ file, label: m[1]!, id: /, "([^"]+)"\),?\s*$/.exec(line)?.[1] ?? m[1]! });
+    for (const m of text.matchAll(/\bopMenuRow\(/g)) {
+      const args = argsOf(text, m.index + m[0].length);
+      const label = /^"([^"]+)"$/.exec(args[0] ?? "")?.[1];
+      if (label) found.push({ file, label, id: /^"([^"]+)"$/.exec(args[4] ?? "")?.[1] ?? label });
     }
   }
   return found;
+}
+
+/** The arguments of the call whose `(` is just before `from`, as written (strings are not looked into). */
+function argsOf(text: string, from: number): string[] {
+  const args: string[] = [];
+  let depth = 1;
+  let start = from;
+  for (let i = from; i < text.length && depth > 0; i++) {
+    const ch = text[i]!;
+    if (ch === '"') i = text.indexOf('"', i + 1);
+    else if ("([{".includes(ch)) depth++;
+    else if (")]}".includes(ch)) depth--;
+    if ((ch === "," && depth === 1) || depth === 0) {
+      args.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return args;
 }
 
 describe("right-click rows that are operations", () => {

@@ -133,6 +133,7 @@ export function trackContextMenu(
     {
       kind: "row",
       label: "menu.keepTemplate",
+      op: "tracks.keepTemplate",
       usable: true,
       run: () => openTemplateBox({ kind: "track", track: track.id }, track.name, at ?? { x: 0, y: 0 }),
     },

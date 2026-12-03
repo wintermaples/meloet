@@ -1647,13 +1647,13 @@
     const compRows: MenuEntry[] = clip.audio
       ? [
           {
-            ...menuRow("menu.comp", compable(clip), () => (compBand.clip === clip.id ? closeComp() : openComp(clip.id))),
+            ...opMenuRow("menu.comp", compable(clip), () => (compBand.clip === clip.id ? closeComp() : openComp(clip.id))),
             checked: compBand.clip === clip.id,
             hint: compable(clip) ? undefined : t("comp.needsTakes"),
           },
           // The take table of the clip; pressing it for the clip whose table is open closes it.
           {
-            ...menuRow("takeTable.open", compable(clip), () => send(tableOpen ? { type: "closeTakeTable" } : { type: "openTakeTable", clip: clip.id })),
+            ...opMenuRow("takeTable.open", compable(clip), () => send(tableOpen ? { type: "closeTakeTable" } : { type: "openTakeTable", clip: clip.id })),
             checked: tableOpen,
             hint: compable(clip) ? undefined : t("comp.needsTakes"),
           },
@@ -1672,7 +1672,7 @@
       ? [
           { kind: "separator" },
           {
-            ...menuRow("menu.makeSampler", change && !comped, () => {}),
+            ...opMenuRow("menu.makeSampler", change && !comped, () => {}),
             hint: whileComp,
             sub: SAMPLER_LAYOUTS.map(([layout, label]) => menuRow(label, change && !comped, () => send({ type: "makeSampler", clip: clip.id, layout }))),
           },
@@ -1683,9 +1683,9 @@
       ? [{ kind: "separator" }, opMenuRow("menu.bounceClips", change && bounceable(song.tracks, ids), () => send({ type: "bounceToAudio", clips: chosen() }))]
       : [];
     // Of the pressed clip, keys or audio; one step once the audio is heard.
-    const grooveRows: MenuEntry[] = [{ kind: "separator" }, menuRow("menu.extractGroove", change, () => send({ type: "extractGroove", clip: clip.id }))];
+    const grooveRows: MenuEntry[] = [{ kind: "separator" }, opMenuRow("menu.extractGroove", change, () => send({ type: "extractGroove", clip: clip.id }))];
     return [
-      ...(keys ? ([menuRow("menu.openInPianoRoll", true, open, t("key.pianoRoll")), { kind: "separator" }] satisfies MenuEntry[]) : []),
+      ...(keys ? ([opMenuRow("menu.openInPianoRoll", true, open, t("key.pianoRoll"), "arrange.openInPianoRoll"), { kind: "separator" }] satisfies MenuEntry[]) : []),
       opMenuRow("menu.cut", change, () => send({ type: "cutClips", clips: chosen() }), modKey(t("key.cut"))),
       opMenuRow("menu.copy", true, () => send({ type: "copyClips", clips: chosen() }), modKey(t("key.copy"))),
       opMenuRow("menu.paste", change && pasteable(current.state!, pasteOn), () => send({ type: "pasteClips", to: null }), modKey(t("key.paste"))),

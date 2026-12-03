@@ -57,7 +57,7 @@ The `MELOET_*` variables below exist **only in development builds** (`cargo buil
 
 | Variable (development builds only) | What it does |
 |---|---|
-| `MELOET_WINDOW=1280x800` | The inner size of the window |
+| `MELOET_WINDOW=1280x720` | The inner size of the window |
 | `MELOET_SNAPSHOT=out.png`, `MELOET_SNAPSHOT_AFTER_MS=1500` | Writes the screen to a PNG and ends |
 | `MELOET_COMMANDS='[{"afterMs":800,"command":{"type":"chooserConfirm"}}]'` | Sends intents at set times |
 | `MELOET_EVAL='[{"afterMs":900,"js":"…"}]'` | Runs JavaScript in the page at set times |

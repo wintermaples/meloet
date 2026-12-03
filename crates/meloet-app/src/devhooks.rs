@@ -1,6 +1,6 @@
 //! Development hooks. Each one does nothing unless its environment variable is set.
 //!
-//! - `MELOET_WINDOW=1280x800`: inner size of the window, in logical px.
+//! - `MELOET_WINDOW=1280x720`: inner size of the window, in logical px.
 //! - `MELOET_SNAPSHOT=/path/out.png` (+ `MELOET_SNAPSHOT_AFTER_MS=1500`): that long after the
 //!   page finished loading, write what the WebView shows to the PNG and exit.
 //! - `MELOET_COMMANDS='[{"afterMs":800,"command":{"type":"chooserConfirm"}}]'`: that long after

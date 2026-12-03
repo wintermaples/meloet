@@ -5560,7 +5560,7 @@ function mixSnapshotSong(s: AppState): void {
 }
 SCENES.r14M10 = { setup: mixSnapshotSong, bands: ["mixer"], meters: QUIET };
 // LA-Mix720: the mixer with the params panel on the reverb of return A, so the head is 936 wide at 1280: 「残したミックス ▾」
-// and 「ミュートのセット ▾」 are in the head's overflow part.
+// is in the head's overflow part.
 SCENES.mixerHeadOverflow = {
   setup(s) {
     mixSnapshotSong(s);

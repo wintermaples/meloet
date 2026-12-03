@@ -57,7 +57,7 @@ pub fn save(dir: &Path, songs: &[PathBuf]) -> std::io::Result<()> {
     let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
+    meloet_os::fs::write_back(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 #[cfg(test)]
@@ -86,7 +86,7 @@ mod tests {
         assert_eq!(noted(&list, Path::new("relative.meloet")), list);
 
         save(&dir, &list).unwrap();
-        assert!(!dir.join("recent-songs.json.tmp").exists());
+        assert_eq!(crate::settings::new_files_in(&dir), Vec::<String>::new());
         assert_eq!(load(&dir), list);
         std::fs::remove_file(dir.join("24.meloet")).unwrap();
         let back = load(&dir);

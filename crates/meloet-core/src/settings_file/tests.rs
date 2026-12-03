@@ -289,3 +289,50 @@ fn recent_songs_that_do_not_read_are_kept_before_they_are_written_over() {
         crate::recent::save(dir, songs)
     });
 }
+
+/// A file this user may not read: `load` gives what no file gives, and `save` leaves the file
+/// as it is (its content is not known, so nothing is kept of it).
+#[cfg(target_os = "linux")]
+fn a_file_that_cannot_be_read_is_left_alone<T>(
+    name: &str,
+    load: impl Fn(&Path) -> T,
+    save: impl Fn(&Path, &T) -> std::io::Result<()>,
+) {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir(&format!("not-read-{name}"));
+    let path = dir.join(name);
+    std::fs::write(&path, b"not this user's to read").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&path).is_ok() {
+        // Running as root: permissions do not stop anything.
+        return;
+    }
+    let read = load(&dir);
+    save(&dir, &read).unwrap();
+    save(&dir, &read).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        b"not this user's to read",
+        "{name}"
+    );
+    assert!(copies_of(&dir, name).is_empty(), "{name}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn settings_files_that_cannot_be_read_are_not_written_over() {
+    use crate::{macros, plugin_favorites, presets, recent, settings, templates};
+    a_file_that_cannot_be_read_is_left_alone("settings.json", settings::load, settings::save);
+    a_file_that_cannot_be_read_is_left_alone(
+        "plugin-favorites.json",
+        plugin_favorites::load,
+        plugin_favorites::save,
+    );
+    a_file_that_cannot_be_read_is_left_alone("presets.json", presets::load, presets::save);
+    a_file_that_cannot_be_read_is_left_alone("templates.json", templates::load, templates::save);
+    a_file_that_cannot_be_read_is_left_alone("macros.json", macros::load, macros::save);
+    a_file_that_cannot_be_read_is_left_alone("recent-songs.json", recent::load, |dir, songs| {
+        recent::save(dir, songs)
+    });
+}

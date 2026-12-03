@@ -1197,7 +1197,7 @@ pub fn write_note(state_dir: &Path, note: &RecNote) -> io::Result<()> {
     let dir = path.parent().expect("under work/");
     fs::create_dir_all(dir)?;
     let bytes = serde_json::to_vec(note).map_err(io::Error::other)?;
-    meloet_os::fs::write_whole_via(&path, &dir.join(".rec.json.new"), &bytes)
+    meloet_os::fs::write_whole(&path, &bytes)
 }
 
 pub fn remove_note(state_dir: &Path) {

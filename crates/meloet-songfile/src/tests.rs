@@ -788,6 +788,101 @@ fn a_folder_that_cannot_be_written_fails_and_leaves_nothing() {
     let _ = fs::remove_dir_all(base);
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_song_saved_through_a_link_stays_a_link() {
+    let dir = temp_dir("songfile-link");
+    let (shown, real) = (dir.join("曲"), dir.join("同期"));
+    fs::create_dir_all(&shown).unwrap();
+    fs::create_dir_all(&real).unwrap();
+    let path = shown.join("曲.meloet");
+    std::os::unix::fs::symlink("../同期/曲.meloet", &path).unwrap();
+    save(&path, &rich_song("1", 3)).unwrap();
+    save(&path, &rich_song("2", 3)).unwrap();
+    assert!(fs::symlink_metadata(&path).unwrap().is_symlink());
+    assert_eq!(read(&real.join("曲.meloet")).unwrap().doc.name, "2");
+    // The copy before is beside the file the link points at, and is found through the link.
+    assert_eq!(names_in(&shown), ["曲.meloet"]);
+    assert_eq!(names_in(&real), ["曲.meloet", "曲.meloet.prev"]);
+    assert_eq!(read(&previous_path(&path)).unwrap().doc.name, "1");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_saved_song_keeps_its_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    for kept in [0o600, 0o640] {
+        let dir = temp_dir("songfile-mode");
+        let path = dir.join("曲.meloet");
+        save(&path, &rich_song("1", 3)).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(kept)).unwrap();
+        save(&path, &rich_song("2", 3)).unwrap();
+        assert_eq!(mode(&path), kept, "{kept:o}");
+        // What was in it is not open to more people in the copy before either.
+        assert_eq!(mode(&previous_path(&path)), kept, "{kept:o}");
+        let other = of_version(&rich_song("other", 3), 8);
+        fs::write(&path, &other).unwrap();
+        save(&path, &rich_song("3", 3)).unwrap();
+        assert_eq!(mode(&dir.join("曲.meloet.v8")), kept, "{kept:o}");
+        assert_eq!(mode(&path), kept, "{kept:o}");
+        let _ = fs::remove_dir_all(dir);
+    }
+}
+
+#[test]
+fn files_of_the_person_beside_the_song_are_left_alone() {
+    let dir = temp_dir("songfile-persons");
+    let path = dir.join("曲.meloet");
+    let theirs = [".曲.meloet.new", ".曲.meloet.prev.new"];
+    for name in theirs {
+        fs::write(dir.join(name), b"mine").unwrap();
+    }
+    save(&path, &rich_song("1", 3)).unwrap();
+    save(&path, &rich_song("2", 3)).unwrap();
+    fs::write(&path, of_version(&rich_song("other", 3), 8)).unwrap();
+    save(&path, &rich_song("3", 3)).unwrap();
+    for name in theirs {
+        assert_eq!(fs::read(dir.join(name)).unwrap(), b"mine", "{name}");
+    }
+    assert_eq!(
+        names_in(&dir),
+        [
+            ".曲.meloet.new",
+            ".曲.meloet.prev.new",
+            "曲.meloet",
+            "曲.meloet.prev",
+            "曲.meloet.v8"
+        ]
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+/// A song is not said to be saved while the folder that holds it is not synced: a power cut
+/// could still take it back.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_song_whose_folder_cannot_be_synced_is_not_said_to_be_saved() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = temp_dir("songfile-no-sync");
+    let closed = dir.join("closed");
+    fs::create_dir(&closed).unwrap();
+    let path = closed.join("曲.meloet");
+    save(&path, &rich_song("1", 3)).unwrap();
+    // Names can be made and renamed in it, but it cannot be opened to be synced.
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o300)).unwrap();
+    let saved = save(&path, &rich_song("2", 3));
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).unwrap();
+    if saved.is_ok() {
+        // Running as root: permissions do not stop anything.
+        return;
+    }
+    assert_eq!(read(&path).unwrap().doc.name, "2");
+    assert_eq!(names_in(&closed), ["曲.meloet", "曲.meloet.prev"]);
+    let _ = fs::remove_dir_all(dir);
+}
+
 const CRASH_CHILD: &str = "MELOET_SAVE_CRASH_CHILD";
 const CRASH_NOTES: u64 = 4_000;
 const CRASH_READY: &str = "MELOET-CRASH-CHILD-READY";
@@ -867,10 +962,9 @@ fn a_save_killed_at_any_moment_leaves_a_whole_song() {
         );
         landed.insert(n);
         let folder = path.parent().unwrap();
-        if fs::read_dir(folder)
-            .unwrap()
-            .any(|e| e.unwrap().file_name().to_string_lossy().ends_with(".new"))
-        {
+        if fs::read_dir(folder).unwrap().any(|e| {
+            meloet_os::fs::is_left_new_file(&e.unwrap().file_name().to_string_lossy()).is_some()
+        }) {
             mid_save += 1;
         }
         let _ = fs::remove_dir_all(folder);

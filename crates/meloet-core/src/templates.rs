@@ -248,7 +248,7 @@ pub fn save(dir: &Path, templates: &Templates) -> std::io::Result<()> {
         serde_json::to_string_pretty(&to_value(templates)?).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
+    meloet_os::fs::write_back(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 #[cfg(test)]

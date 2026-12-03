@@ -90,11 +90,15 @@ interface Region {
   /** Something moved or changed size, not only the levels: drawn now even below 60 Hz. */
   urgent: boolean;
   /**
-   * The parts of a region shown below 60 Hz, left to right; empty when the WebGL canvas itself is in the page.
-   * Each frame shows one part, in turn, so the page repaints a part's rectangle and not the whole region's.
+   * The copies of a region shown below 60 Hz, a part at a time; empty when the WebGL canvas itself is in the page.
+   * Each frame shows one part, in turn, so the page repaints a part's rectangles and not the whole region's.
    */
   tiles: Tile[];
-  /** The tile whose turn is next. */
+  /** How many parts the tiles are split into, left to right (1 without tiles). */
+  parts: number;
+  /** The boxes the tiles sit in: the region box first, then each `data-gl-clip` box that holds slots. */
+  homes: Home[];
+  /** The part whose turn is next. */
   turn: number;
   /** This frame draws every tile (see `urgent`, `mustDraw`). */
   whole: boolean;
@@ -103,11 +107,23 @@ interface Region {
   /** Where the host's content starts in the window (CSS px, with its scroll), read while measuring: placing writes only. */
   originX: number;
   originY: number;
-  /** Tiles: where the runs start and how wide they are all together, in the host's content (device pixels); width 0 for none yet. */
-  runsAt: number;
+  /** Tiles: how wide the runs are all together (device pixels); 0 for none yet. Where they start is kept by each home. */
   runsWidth: number;
-  /** When its host last scrolled (performance.now()). */
+  /** When one of its homes last scrolled (performance.now()). */
   scrolledMs: number;
+}
+
+/**
+ * A box that tiles sit in: the region box, or a box inside it that scrolls its content (`data-gl-clip`). A tile shows only
+ * slots of its home and moves with the home's content, so a scroll of that box moves the picture without drawing it again.
+ */
+interface Home {
+  box: HTMLElement;
+  /** Where the box's content starts in the window (CSS px, with its scroll), read while measuring. */
+  ox: number;
+  oy: number;
+  /** Where the runs start in the box's content (device pixels). */
+  runsAt: number;
 }
 
 /**
@@ -117,6 +133,9 @@ interface Region {
 interface Tile {
   canvas: HTMLCanvasElement;
   out: ImageBitmapRenderingContext;
+  home: Home;
+  /** The part it is shown with. */
+  part: number;
   slots: Slot[];
   /** In device pixels of the window. */
   x0: number;
@@ -127,11 +146,13 @@ interface Tile {
   mustDraw: boolean;
   /** Goes up with each copy asked for; a copy that comes after a newer one was asked for is dropped. */
   asked: number;
-  /** Where it is in the host's content (device pixels): the canvas moves with the content when the host scrolls. */
+  /** Where it is in its home's content (device pixels): the canvas moves with the content when the home scrolls. */
   cx: number;
   cy: number;
   /** Its box in the content changed this frame: the canvas was moved, so its picture is drawn in the same frame. */
   moved: boolean;
+  /** Where its picture was last drawn in the WebGL canvas, right of the other tiles of its part drawn in that frame (device pixels). */
+  left: number;
 }
 
 /**
@@ -174,6 +195,8 @@ export class Engine {
   private theme: ThemeId = colorTheme();
   private trackNumbers: readonly number[] = [];
   private next = new Batch();
+  /** The tiles `drawPart` drew and has yet to copy. */
+  private readonly drawnTiles: Tile[] = [];
   private frameId = 0;
   private clipTimer = 0;
   private readonly again = () => {
@@ -185,7 +208,7 @@ export class Engine {
   private readonly scrollers = new Set<EventTarget>();
   /**
    * A scroll moves only what is inside the box that scrolled: the regions in it, or around it (their slots in it). The tiles
-   * of a region whose own box scrolled move with its content, so they are drawn again only where they change (`place`).
+   * of a region whose tiles sit in the box that scrolled move with its content, so they are drawn again only where they change (`place`).
    */
   private readonly scrolledBy = (e: globalThis.Event) => {
     const box = e.target instanceof Node && e.target !== document ? e.target : null;
@@ -193,7 +216,7 @@ export class Engine {
     for (const r of this.regions.values()) {
       if (box && !box.contains(r.host) && !r.host.contains(box)) continue;
       r.dirty = true;
-      if (r.tiles.length === 0 || r.host !== box) r.urgent = true;
+      if (r.tiles.length === 0 || !r.homes.some((h) => h.box === box)) r.urgent = true;
     }
     this.invalidate();
   };
@@ -320,6 +343,7 @@ export class Engine {
       this.spareAtStart = false;
       if (![...this.regions.values()].some((r) => r.name === "mixerMeters")) makeSpare(false);
     }
+    const homeless = new Set<Region>();
     for (const s of this.pending) {
       this.pending.delete(s);
       const found = regionOf(s.node);
@@ -334,13 +358,15 @@ export class Engine {
       const clip = s.node.closest<HTMLElement>("[data-gl-clip]");
       s.clip = clip && found.host.contains(clip) && clip !== found.host ? clip : null;
       r.dirty = r.urgent = true;
+      if (r.tiles.length > 0 && !r.homes.some((h) => h.box === (s.clip ?? r.host))) homeless.add(r);
     }
+    for (const r of homeless) this.split(r, r.parts);
   }
 
   private open(host: HTMLElement, name: RegionName): Region | null {
     const gl = takeCanvas(REGIONS[name].opaque, name);
     if (!gl) return null;
-    const r: Region = { host, name, gl, slots: [], x0: 0, y0: 0, width: 0, height: 0, dirty: true, mustDraw: true, drawn: new Batch(), made: null, lastMs: -Infinity, urgent: true, tiles: [], turn: 0, whole: true, aligned: false, originX: 0, originY: 0, runsAt: 0, runsWidth: 0, scrolledMs: -Infinity };
+    const r: Region = { host, name, gl, slots: [], x0: 0, y0: 0, width: 0, height: 0, dirty: true, mustDraw: true, drawn: new Batch(), made: null, lastMs: -Infinity, urgent: true, tiles: [], parts: 1, homes: [], turn: 0, whole: true, aligned: false, originX: 0, originY: 0, runsWidth: 0, scrolledMs: -Infinity };
     if (gl.fresh && this.profile) {
       const m = gl.renderer.madeMs;
       r.made = { region: name, contextMs: m.context, programMs: m.program, firstDrawMs: null };
@@ -489,13 +515,23 @@ export class Engine {
           measure(s, dpr, this.clips);
         }
       }
+      for (const h of r.homes) {
+        if (h.box === r.host) {
+          h.ox = r.originX;
+          h.oy = r.originY;
+          continue;
+        }
+        const b = this.clips.get(h.box) ?? h.box.getBoundingClientRect();
+        h.ox = b.left + h.box.clientLeft - h.box.scrollLeft;
+        h.oy = b.top + h.box.clientTop - h.box.scrollTop;
+      }
     };
     let held = false;
     for (const r of this.regions.values()) {
       if (!r.dirty) continue;
       const hz = regionHz(r.name);
       const parts = hz < 60 && this.canCopy() ? Math.round(60 / hz) : 1;
-      if (parts !== Math.max(1, r.tiles.length)) this.split(r, parts);
+      if (parts !== r.parts) this.split(r, parts);
       // Without tiles, a region drawn below 60 Hz waits for its turn; a frame between two of 60 Hz comes a few ms early or late.
       if (r.tiles.length === 0 && hz < 60 && !r.mustDraw && !r.urgent && now - r.lastMs < 1000 / hz - SLACK_MS) {
         held = true;
@@ -616,7 +652,7 @@ export class Engine {
     const { x0, y0, width, height } = r;
     const canvas = r.gl.canvas;
     if (r.tiles.length === 0) {
-      put(canvas, r, x0, y0, width, height, dpr);
+      put(canvas, r.originX, r.originY, x0, y0, width, height, dpr);
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -625,46 +661,68 @@ export class Engine {
       return;
     }
 
-    // The slots that show, left to right, in as many runs as there are tiles, each run as wide as the others (a slot
-    // goes where its middle lies): the widest tile decides how much of the page a frame repaints. A tile covers the whole
-    // slots of its run; the host clips what is out of view. The tiles sit in the host's content and move with it: while
-    // the host scrolls (the page paints all of it then), the runs stay where they are in the content, so a tile is drawn
-    // again only when a slot comes in or goes, and the runs are made again when the view's middle has gone half a run from
-    // theirs, and in the first frame that draws after the scroll has stopped (100 ms, so the steps of a wheel are one scroll).
+    // The slots that show, left to right, in as many runs as there are parts, each run as wide as the others (a slot
+    // goes where its middle lies): the widest part decides how much of the page a frame repaints. A part has a tile in
+    // each home: the tile covers the whole slots of its run in that home, and the home clips what is out of view. The tiles
+    // sit in their homes' content and move with it: while a home scrolls (the page paints all of it then), the runs stay
+    // where they are in its content, so a tile is drawn again only when a slot comes in or goes, and the runs are made
+    // again when the view's middle has gone half a run from theirs in a home, and in the first frame that draws after the
+    // scroll has stopped (100 ms, so the steps of a wheel are one scroll).
     const right = x0 + width;
     const bottom = y0 + height;
-    const n = r.tiles.length;
-    const ox = r.originX * dpr;
-    const oy = r.originY * dpr;
-    const drift = Math.abs(r.runsAt + r.runsWidth / 2 - (x0 - ox + width / 2));
-    if (this.scrollers.has(r.host)) r.scrolledMs = nowMs;
+    const n = r.parts;
+    let drift = 0;
+    for (const h of r.homes) drift = Math.max(drift, Math.abs(h.runsAt + r.runsWidth / 2 - (x0 - h.ox * dpr + width / 2)));
+    if (r.homes.some((h) => this.scrollers.has(h.box))) r.scrolledMs = nowMs;
     const scrolling = nowMs - r.scrolledMs < SCROLL_END_MS;
     if (!(r.runsWidth > 0) || (scrolling ? drift > width / (2 * n) : drift > 0.5 || Math.abs(r.runsWidth - width) > 0.5)) {
-      r.runsAt = x0 - ox;
+      for (const h of r.homes) h.runsAt = x0 - h.ox * dpr;
       r.runsWidth = width;
     }
-    const runOf = (s: Slot) => Math.min(n - 1, Math.max(0, Math.floor((((s.vx0 + s.vx1) / 2 - ox - r.runsAt) * n) / r.runsWidth)));
-    let widest = 0;
+    const runOf = (s: Slot, h: Home) => Math.min(n - 1, Math.max(0, Math.floor((((s.x0 + s.x1) / 2 - h.ox * dpr - h.runsAt) * n) / r.runsWidth)));
+    // Page order, as in the canvas of a region without tiles. A slot left out this frame (vx1 = vx0) has an old box.
+    const boxes = r.tiles.map((tile) => {
+      const h = tile.home;
+      tile.slots =
+        width > 0
+          ? r.slots.filter((s) => (s.clip ?? r.host) === h.box && s.vx1 > s.vx0 && s.vy1 > s.vy0 && s.vx1 > x0 && s.vx0 < right && s.vy1 > y0 && s.vy0 < bottom && runOf(s, h) === tile.part)
+          : [];
+      const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      for (const s of tile.slots) {
+        b.x0 = Math.min(b.x0, s.x0);
+        b.y0 = Math.min(b.y0, s.y0);
+        b.x1 = Math.max(b.x1, s.x1);
+        b.y1 = Math.max(b.y1, s.y1);
+      }
+      return b.x1 > b.x0 && b.y1 > b.y0 ? b : null;
+    });
+    // The tiles of a part share its top and bottom: where WebKit paints on the CPU, edges that differ cut the part's rectangles into more.
+    for (let part = 0; part < n; part++) {
+      let top = Infinity;
+      let end = -Infinity;
+      r.tiles.forEach((tile, i) => {
+        const b = boxes[i];
+        if (tile.part !== part || !b) return;
+        top = Math.min(top, b.y0);
+        end = Math.max(end, b.y1);
+      });
+      r.tiles.forEach((tile, i) => {
+        const b = boxes[i];
+        if (tile.part !== part || !b) return;
+        b.y0 = top;
+        b.y1 = end;
+      });
+    }
     let highest = 0;
     r.tiles.forEach((tile, i) => {
-      // Page order, as in the canvas of a region without tiles.
-      tile.slots = width > 0 ? r.slots.filter((s) => s.vx1 > s.vx0 && s.vy1 > s.vy0 && s.vx1 > x0 && s.vx0 < right && s.vy1 > y0 && s.vy0 < bottom && runOf(s) === i) : [];
-      let tx0 = Infinity;
-      let ty0 = Infinity;
-      let tx1 = -Infinity;
-      let ty1 = -Infinity;
-      for (const s of tile.slots) {
-        tx0 = Math.min(tx0, s.vx0);
-        ty0 = Math.min(ty0, s.vy0);
-        tx1 = Math.max(tx1, s.vx1);
-        ty1 = Math.max(ty1, s.vy1);
-      }
-      let w = tx1 - tx0;
-      let t = ty1 - ty0;
-      if (!(w > 0 && t > 0)) tx0 = ty0 = w = t = 0;
-      const cx = w > 0 ? Math.round(tx0 - ox) : 0;
-      const cy = w > 0 ? Math.round(ty0 - oy) : 0;
-      // With a scale that is not whole, the place in the content can round a pixel either way as the host scrolls.
+      const b = boxes[i];
+      const tx0 = b ? b.x0 : 0;
+      const ty0 = b ? b.y0 : 0;
+      const w = b ? b.x1 - b.x0 : 0;
+      const t = b ? b.y1 - b.y0 : 0;
+      const cx = w > 0 ? Math.round(tx0 - tile.home.ox * dpr) : 0;
+      const cy = w > 0 ? Math.round(ty0 - tile.home.oy * dpr) : 0;
+      // With a scale that is not whole, the place in the content can round a pixel either way as the home scrolls.
       const slack = scrolling && !r.whole ? 1 : 0;
       tile.moved = Number.isNaN(tile.cx) || Math.abs(tile.cx - cx) > slack || Math.abs(tile.cy - cy) > slack || tile.width !== w || tile.height !== t;
       tile.x0 = tx0;
@@ -675,12 +733,17 @@ export class Engine {
         tile.width = w;
         tile.height = t;
         tile.mustDraw = true;
-        put(tile.canvas, r, tx0, ty0, w, t, dpr);
+        put(tile.canvas, tile.home.ox, tile.home.oy, tx0, ty0, w, t, dpr);
       }
-      widest = Math.max(widest, w);
       highest = Math.max(highest, t);
     });
-    // The WebGL canvas, out of the page, is as big as the biggest tile: each tile is drawn at its top left.
+    // The WebGL canvas, out of the page, holds the tiles of a part side by side, each at the top (`drawPart`).
+    let widest = 0;
+    for (let part = 0; part < n; part++) {
+      let across = 0;
+      for (const tile of r.tiles) if (tile.part === part) across += tile.width;
+      widest = Math.max(widest, across);
+    }
     if (canvas.width !== widest) canvas.width = widest;
     if (canvas.height !== highest) canvas.height = highest;
   }
@@ -690,47 +753,60 @@ export class Engine {
     return !this.noTiles && typeof createImageBitmap === "function";
   }
 
-  /** Shows the region as `parts` tiles, or (1) as its WebGL canvas itself. */
+  /**
+   * Shows the region as `parts` parts, with a tile in each of its homes (the region box and each `data-gl-clip` box its
+   * slots are in), or (1) as its WebGL canvas itself. The tiles are made here, not while a box scrolls.
+   */
   private split(r: Region, parts: number): void {
     for (const tile of r.tiles) {
       tile.asked += 1;
       tile.canvas.remove();
     }
     r.tiles = [];
+    r.homes = [];
+    r.parts = 1;
     r.turn = 0;
     r.runsWidth = 0;
     if (parts > 1) {
-      for (let i = 0; i < parts; i++) {
-        const canvas = document.createElement("canvas");
-        canvas.setAttribute("aria-hidden", "true");
-        canvas.style.cssText = "position:absolute;pointer-events:none";
-        const out = canvas.getContext("bitmaprenderer");
-        if (!out) {
-          this.noTiles = true;
-          return this.split(r, 1);
+      const boxes = [r.host];
+      for (const s of r.slots) if (s.clip && !boxes.includes(s.clip)) boxes.push(s.clip);
+      const homes = boxes.map((box): Home => ({ box, ox: 0, oy: 0, runsAt: 0 }));
+      for (let part = 0; part < parts; part++) {
+        for (const home of homes) {
+          const canvas = document.createElement("canvas");
+          canvas.setAttribute("aria-hidden", "true");
+          canvas.style.cssText = "position:absolute;pointer-events:none";
+          const out = canvas.getContext("bitmaprenderer");
+          if (!out) {
+            this.noTiles = true;
+            return this.split(r, 1);
+          }
+          r.tiles.push({ canvas, out, home, part, slots: [], x0: 0, y0: 0, width: 0, height: 0, drawn: new Batch(), mustDraw: true, asked: 0, cx: NaN, cy: NaN, moved: true, left: 0 });
         }
-        r.tiles.push({ canvas, out, slots: [], x0: 0, y0: 0, width: 0, height: 0, drawn: new Batch(), mustDraw: true, asked: 0, cx: NaN, cy: NaN, moved: true });
       }
+      r.homes = homes;
+      r.parts = parts;
       r.gl.canvas.remove();
-      for (const tile of r.tiles) r.host.appendChild(tile.canvas);
+      // A tile is placed against its home, which must hold it as the region box holds its canvas (`open`).
+      for (const h of homes) if (h.box !== r.host && getComputedStyle(h.box).position === "static") h.box.style.position = "relative";
+      for (const tile of r.tiles) tile.home.box.appendChild(tile.canvas);
     } else if (r.gl.canvas.parentElement !== r.host && this.regions.get(r.host) === r) r.host.appendChild(r.gl.canvas);
     r.mustDraw = true;
     r.dirty = r.urgent = true;
   }
 
   /**
-   * Draws the tile whose turn it is, or the next one whose picture changed, and leaves the others for
+   * Draws the tiles of the part whose turn it is, or of the next one whose picture changed, and leaves the others for
    * the coming frames; every tile when the region changed, and a tile whose canvas was moved in the same frame.
    * True when a tile was shown.
    */
   private drawTiles(r: Region, nowMs: number, dpr: number, p: FrameRecord | null): boolean {
-    const n = r.tiles.length;
+    const n = r.parts;
     let shown = false;
-    for (const tile of r.tiles) if ((r.whole || tile.moved) && this.drawTile(r, tile, nowMs, dpr, p)) shown = true;
+    for (let i = 0; i < n; i++) if (this.drawPart(r, i, true, nowMs, dpr, p)) shown = true;
     for (let k = 0; k < n && !r.whole; k++) {
       const i = (r.turn + k) % n;
-      const tile = r.tiles[i]!;
-      if (tile.moved || !this.drawTile(r, tile, nowMs, dpr, p)) continue;
+      if (!this.drawPart(r, i, false, nowMs, dpr, p)) continue;
       shown = true;
       r.turn = (i + 1) % n;
       if (k < n - 1) {
@@ -743,43 +819,68 @@ export class Engine {
     return shown;
   }
 
-  private drawTile(r: Region, tile: Tile, nowMs: number, dpr: number, p: FrameRecord | null): boolean {
-    if (r.gl.lost || tile.width <= 0 || tile.height <= 0) return false;
-    const t0 = p ? performance.now() : 0;
-    const out = this.build(tile.slots, tile.x0, tile.y0, tile.width, tile.height, nowMs, dpr);
-    const same = !tile.mustDraw && !r.mustDraw && out.sameAs(tile.drawn);
-    const t1 = p ? performance.now() : 0;
-    if (p) p.paintMs += t1 - t0;
-    if (same) return false;
+  /**
+   * Draws the tiles of a part whose picture changed: with `moved`, those drawn now because the region changed or their
+   * canvas was moved; else the others. They are drawn side by side in the WebGL canvas and only then copied: the page
+   * reads the canvas once for all of them (WebKitGTK 2.52: about 0.7 ms a read, a copy of a canvas not drawn since under 0.1).
+   */
+  private drawPart(r: Region, part: number, moved: boolean, nowMs: number, dpr: number, p: FrameRecord | null): boolean {
+    if (r.gl.lost) return false;
     const canvas = r.gl.canvas;
-    r.gl.renderer.draw(out, tile.width, tile.height, canvas.height - tile.height);
-    [this.next, tile.drawn] = [tile.drawn, out];
-    tile.mustDraw = false;
-    const asked = ++tile.asked;
-    createImageBitmap(canvas, 0, 0, tile.width, tile.height).then(
-      (copy) => {
-        if (tile.asked === asked) tile.out.transferFromImageBitmap(copy);
-        else copy.close();
-      },
-      () => {
-        tile.mustDraw = true;
-      },
-    );
-    this.stats.draws += 1;
-    if (p) {
-      const t2 = performance.now();
-      p.glMs += t2 - t1;
+    const drawn = this.drawnTiles;
+    let left = 0;
+    let glMs = 0;
+    for (const tile of r.tiles) {
+      if (tile.part !== part || (r.whole || tile.moved) !== moved || tile.width <= 0 || tile.height <= 0) continue;
+      const t0 = p ? performance.now() : 0;
+      const out = this.build(tile.slots, tile.x0, tile.y0, tile.width, tile.height, nowMs, dpr, true);
+      const same = !tile.mustDraw && !r.mustDraw && out.sameAs(tile.drawn);
+      const t1 = p ? performance.now() : 0;
+      if (p) p.paintMs += t1 - t0;
+      if (same) continue;
+      r.gl.renderer.draw(out, tile.width, tile.height, canvas.height - tile.height, left);
+      [this.next, tile.drawn] = [tile.drawn, out];
+      tile.mustDraw = false;
+      tile.left = left;
+      left += tile.width;
+      drawn.push(tile);
+      this.stats.draws += 1;
+      if (p) {
+        glMs += performance.now() - t1;
+        this.profile!.drew(r.name, tile.drawn.rectCount);
+      }
+    }
+    const t1 = p ? performance.now() : 0;
+    for (const tile of drawn) {
+      const asked = ++tile.asked;
+      createImageBitmap(canvas, tile.left, 0, tile.width, tile.height).then(
+        (copy) => {
+          if (tile.asked === asked) tile.out.transferFromImageBitmap(copy);
+          else copy.close();
+        },
+        () => {
+          tile.mustDraw = true;
+        },
+      );
+    }
+    const any = drawn.length > 0;
+    drawn.length = 0;
+    if (p && any) {
+      glMs += performance.now() - t1;
+      p.glMs += glMs;
       if (r.made) {
-        r.made.firstDrawMs = t2 - t1;
+        r.made.firstDrawMs = glMs;
         r.made = null;
       }
-      this.profile!.drew(r.name, tile.drawn.rectCount);
     }
-    return true;
+    return any;
   }
 
-  /** The rectangles of `slots`, in device pixels from (x0, y0), cut to a picture of width × height. */
-  private build(slots: readonly Slot[], x0: number, y0: number, width: number, height: number, nowMs: number, dpr: number): Batch {
+  /**
+   * The rectangles of `slots`, in device pixels from (x0, y0), cut to a picture of width × height. `whole`: each slot is
+   * drawn whole (a tile, which its home clips), else only where its `data-gl-clip` box shows it.
+   */
+  private build(slots: readonly Slot[], x0: number, y0: number, width: number, height: number, nowMs: number, dpr: number, whole: boolean): Batch {
     const out = this.next;
     out.reset();
     const box = this.box;
@@ -788,10 +889,10 @@ export class Engine {
       box.y0 = s.y0 - y0;
       box.x1 = s.x1 - x0;
       box.y1 = s.y1 - y0;
-      const cx0 = Math.max(s.vx0 - x0, 0);
-      const cy0 = Math.max(s.vy0 - y0, 0);
-      const cx1 = Math.min(s.vx1 - x0, width);
-      const cy1 = Math.min(s.vy1 - y0, height);
+      const cx0 = Math.max((whole ? s.x0 : s.vx0) - x0, 0);
+      const cy0 = Math.max((whole ? s.y0 : s.vy0) - y0, 0);
+      const cx1 = Math.min((whole ? s.x1 : s.vx1) - x0, width);
+      const cy1 = Math.min((whole ? s.y1 : s.vy1) - y0, height);
       if (cx1 <= cx0 || cy1 <= cy0) continue;
       out.clip(cx0, cy0, cx1, cy1);
       this.paint(out, s.slot, box, nowMs, dpr);
@@ -803,7 +904,7 @@ export class Engine {
   private draw(r: Region, nowMs: number, dpr: number, p: FrameRecord | null): boolean {
     if (r.gl.lost || r.width <= 0 || r.height <= 0) return false;
     const t0 = p ? performance.now() : 0;
-    const out = this.build(r.slots, r.x0, r.y0, r.width, r.height, nowMs, dpr);
+    const out = this.build(r.slots, r.x0, r.y0, r.width, r.height, nowMs, dpr, false);
     const same = !r.mustDraw && out.sameAs(r.drawn);
     const t1 = p ? performance.now() : 0;
     if (p) p.paintMs += t1 - t0;
@@ -933,11 +1034,11 @@ function alignY(group: AlignGroup, hosts: Map<Region, DOMRect>, dpr: number): vo
   }
 }
 
-/** Places a canvas of a region at a rectangle given in device pixels of the window. */
-function put(canvas: HTMLCanvasElement, r: Region, x0: number, y0: number, width: number, height: number, dpr: number): void {
+/** Places a canvas at a rectangle given in device pixels of the window, in a box whose content starts at (ox, oy) CSS px. */
+function put(canvas: HTMLCanvasElement, ox: number, oy: number, x0: number, y0: number, width: number, height: number, dpr: number): void {
   const style = canvas.style;
-  style.left = `${x0 / dpr - r.originX}px`;
-  style.top = `${y0 / dpr - r.originY}px`;
+  style.left = `${x0 / dpr - ox}px`;
+  style.top = `${y0 / dpr - oy}px`;
   style.width = `${width / dpr}px`;
   style.height = `${height / dpr}px`;
 }

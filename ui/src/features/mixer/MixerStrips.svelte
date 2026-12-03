@@ -2,8 +2,8 @@
      scroll sideways (.strips); the master and 「仕上げのメーター」 stay at the right end (.pinned; spec 3 "Mixer: the master and the finishing meters stay at the right"). When the band is low, the whole
      mixer scrolls up and down (.view; spec 2: at first the faders and meters at the bottom are shown, and scrolling up shows the inserts), its bar
      at the right edge of .strips so the pinned part is not covered. Keeps the position from the bottom when the height changes.
-     Meters are one surface in the WebGL region mixerMeters of .view (docs/architecture.md 19-5); .strips is its data-gl-clip box, so no strip's meter is drawn over the pinned part.
-     The left and right halves are drawn one frame each, at 30 Hz (gl/engine.ts, architecture 7).
+     Meters are one surface in the WebGL region mixerMeters of .view (docs/architecture.md 19-5); .strips is its data-gl-clip box: the copies of the strips' meters sit in it and
+     scroll with it, and none is drawn over the pinned part. The left and right halves are drawn one frame each, at 30 Hz (gl/engine.ts, architecture 7).
      Pressing a plugin instrument slot does 「えらぶ ＋ 窓」 like an insert (SelectInstrument). Replacing is 「音源を入れかえる…」 in the context menu (user).
      A master with no output shows 「出口なし ▸」 (gray.8; pressing it opens the sound settings; spec 3 (86-8)).
      Each folder is a bus strip left of the returns (fader, pan, M, S, inserts; no sends, no ●, no lanes, as a return).
@@ -440,6 +440,7 @@
     scrollbar-width: none;
   }
   .strips {
+    position: relative;
     flex: 1 1 0;
     min-width: 0;
     display: flex;

@@ -224,13 +224,19 @@ export class Renderer {
     gl.clearColor(0, 0, 0, 0);
   }
 
-  /** `below`: rows of the canvas under the picture, when the canvas is higher than the picture (the picture is at its top left). */
-  draw(batch: Batch, width: number, height: number, below = 0): void {
+  /**
+   * `below`: rows of the canvas under the picture, when the canvas is higher than the picture (the picture is at its top).
+   * `left`: columns left of it, where other pictures drawn in the same frame are kept (only the picture's box is cleared).
+   */
+  draw(batch: Batch, width: number, height: number, below = 0, left = 0): void {
     const gl = this.gl;
-    gl.viewport(0, below, width, height);
+    gl.viewport(left, below, width, height);
     this.useRects();
     gl.uniform2f(this.size, width, height);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(left, below, width, height);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.disable(gl.SCISSOR_TEST);
     if (batch.length > 0) {
       if (batch.data.length > this.capacity) {
         gl.bufferData(gl.ARRAY_BUFFER, batch.data.byteLength, gl.DYNAMIC_DRAW);

@@ -26,6 +26,8 @@ let takeSerial = 0;
 /** The clip's next take has not come for HOLD_MS: the view of the take before is no longer held. */
 let late = $state(false);
 let waiting: ReturnType<typeof setTimeout> | null = null;
+/** A part follows the shown take (`followShownTake`): only then does a wait end, so only then is anything held. */
+let following = $state(false);
 
 function waitStarts(): void {
   waiting ??= setTimeout(() => (late = true), HOLD_MS);
@@ -39,7 +41,7 @@ function waitOver(): void {
 const found = $derived(findClip(current.state?.arrange.pianoRollClip ?? null));
 
 /** What was drawn the last time `take` was the take Rust showed; let go of as soon as it cannot be held. */
-let last: { take: TakeNotes; serial: number; clip: ClipView; marks: TakeMarks } | null = null;
+let last: { take: TakeNotes; serial: number; clip: ClipView; marks: TakeMarks; recorded: boolean } | null = null;
 
 // Read while drawing, so it is a $derived and not something the $effect below writes: the effect runs after the parts
 // have drawn the new state once, and that first drawing would be the empty one.
@@ -50,11 +52,14 @@ const view = $derived.by((): { clip: ClipView | null; marks: TakeMarks | null } 
   if (s && now && at && takeSerial === s.song.serial) {
     const pr = s.pianoRoll;
     if (pr.take === now.id) {
-      last = { take: now, serial: takeSerial, clip: at, marks: pr };
+      // The take a recording into this clip was made over is not held for the recorded take: that is not an edit of
+      // what is drawn (the state that says "stopped" still names the take before, so this is remembered with the take).
+      const recorded = s.transport.recording?.clip === at.id || (last !== null && last.take === now && last.recorded);
+      last = { take: now, serial: takeSerial, clip: at, marks: pr, recorded };
       return { clip: at, marks: pr };
     }
     // Held only for the same clip of the same song, while the take the state names is on its way.
-    if (last && last.take === now && last.serial === takeSerial && last.clip.id === at.id && at.takeId === pr.take && current.connected && !late) {
+    if (following && last && !last.recorded && last.take === now && last.serial === takeSerial && last.clip.id === at.id && at.takeId === pr.take && current.connected && !late) {
       return { clip: last.clip, marks: last.marks };
     }
   }
@@ -150,5 +155,12 @@ export function followShownTake(): void {
       origin = null;
     });
   });
-  $effect(() => waitOver);
+  $effect(() => {
+    following = true;
+    return () => {
+      following = false;
+      last = null;
+      waitOver();
+    };
+  });
 }

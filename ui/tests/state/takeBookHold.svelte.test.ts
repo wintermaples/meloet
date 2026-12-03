@@ -214,13 +214,4 @@ describe("what is held ends", () => {
     await vi.advanceTimersByTimeAsync(HOLD_MS);
     expect(notes.held()).toBe(0);
   });
-
-  it("forget: what was just recorded is drawn instead (the arrange, when a recording ends)", async () => {
-    await drawnThree();
-    patch(song([clip(9, 4)]));
-    notes.forget();
-    flushSync();
-    expect(seen).toEqual(["clip 9: empty"]);
-    expect(notes.held()).toBe(0);
-  });
 });

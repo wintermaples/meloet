@@ -6,14 +6,17 @@
   import type { PedalSpotView } from "../../bridge";
   import { songBusy } from "../../commands/keydown";
   import { current, send } from "../../state/app.svelte";
+  import { shown } from "../../state/shown.svelte";
   import { t } from "../../text";
   import { mapOf } from "../../time/bars";
   import { fixCommand, listenTick, pedalFixable, PEDAL_STRENGTHS, shownSpots, spotPlace, spotText, strengthLabel } from "./pedal";
   import { pedalFix, pedalFixFor, togglePedalSpot } from "./pedalFix.svelte";
 
   const app = $derived(current.state);
-  const view = $derived(app?.pianoRoll.pedal ?? null);
+  // Drawn from what Rust found in the take that is drawn; 「直す」 is sent only while that take is Rust's.
+  const view = $derived(shown.marks?.pedal ?? null);
   const take = $derived(app?.pianoRoll.take ?? null);
+  const live = $derived(shown.marks !== null && shown.marks.take === take);
   const busy = $derived(app ? songBusy(app) : true);
   const map = $derived(app ? mapOf(app.timeline) : null);
   const excluded = $derived(new Set(pedalFix.excluded));
@@ -33,7 +36,7 @@
   }
 
   function fix(): void {
-    if (busy || !command) return;
+    if (busy || !command || !live) return;
     send(command);
   }
 </script>

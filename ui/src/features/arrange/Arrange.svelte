@@ -29,7 +29,7 @@
   import { audioDrag, type AudioDragValue } from "./audioDrag.svelte";
   import * as W from "./wave";
   import { liveNotesBook, songWaveBook } from "./clipData.svelte";
-  import { takeNotesBook } from "../../state/takeBook.svelte";
+  import { takeNotesBook, type ClipTake } from "../../state/takeBook.svelte";
   import { WriteLine, AutoLane } from "../automation";
   import { platformOf } from "../../commands/chords";
   import HScrollbar from "../../parts/HScrollbar.svelte";
@@ -302,7 +302,7 @@
   let lastLap = 0;
   let lastNow = 0;
   /** The last notes being recorded, shown until the take arrives after recording ends. */
-  let fallback = $state.raw<{ track: number; notes: G.NoteShape[] } | null>(null);
+  let fallback = $state.raw<{ track: number; notes: G.NoteShape[]; before: Set<number>; take: number | null } | null>(null);
   let prevRecording: RecordingView | null = null;
 
   $effect(() => {
@@ -321,18 +321,36 @@
         for (let lap = lastLap; lap >= 0 && notes.length === 0; lap--) {
           notes = G.liveShapes(b?.notesOf(prevRecording.id, lap) ?? [], lastNow);
         }
-        fallback = notes.length > 0 ? { track: prevRecording.track, notes } : null;
-        if (fallback) takeBook.forget();
+        const on = prevRecording.track;
+        const before = new Set(song.tracks.find((x) => x.id === on)?.clips.map((c) => c.takeId));
+        fallback = notes.length > 0 ? { track: on, notes, before, take: null } : null;
         recShown = null;
       }
       prevRecording = r;
     });
   });
 
+  /**
+   * Whether `clip` names the take the recording that just ended made: the first take id on the recorded track that was
+   * not there when it stopped. Until its notes are here the clip draws what was just played, not the take before.
+   */
+  function justRecorded(trackId: number, clip: ClipView): boolean {
+    const f = fallback;
+    if (f?.track !== trackId || f.before.has(clip.takeId)) return false;
+    f.take ??= clip.takeId;
+    return f.take === clip.takeId;
+  }
+
+  /** The take a clip of notes is drawn from (`takeFor`), or undefined: nothing, or what was just recorded. */
+  function drawnTake(trackId: number, clip: ClipView): ClipTake | undefined {
+    const had = takeFor(clip);
+    return had && had.take.id !== clip.takeId && justRecorded(trackId, clip) ? undefined : had;
+  }
+
   function shapesOf(trackId: number, clip: ClipView): G.NoteShape[] {
     // The take of an audio clip is sound. It is not in take_notes.
     if (clip.audio !== null) return [];
-    const had = takeFor(clip);
+    const had = drawnTake(trackId, clip);
     if (had) return G.takeShapes(had, had.take);
     if (fallback?.track !== trackId) return [];
     return fallback.notes.filter((n) => n.start < clip.end && n.start + n.length > clip.start);
@@ -347,7 +365,7 @@
   /** Takes never change, so shapes are kept per take and clip place (not remade on every zoom). */
   const laneShapeBook = new WeakMap<TakeNotes, Map<string, LaneShapes>>();
   function laneShapesOf(trackId: number, clip: ClipView): LaneShapes {
-    const had = clip.audio === null ? takeFor(clip) : undefined;
+    const had = clip.audio === null ? drawnTake(trackId, clip) : undefined;
     if (!had) {
       const notes = shapesOf(trackId, clip);
       return { notes, range: G.keyRange(notes), longest: -1 };

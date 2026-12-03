@@ -40,7 +40,7 @@
   followShownTake();
   followVoice();
 
-  const noteTotal = $derived(shown.clip?.noteCount ?? 0);
+  const noteTotal = $derived(shown.takeClip?.noteCount ?? 0);
   /** For a vocal clip the right panel is about the chosen blobs of its voice. */
   const selectedCount = $derived(voice.view ? voice.chosen.length : Notes.indexesOf(shown.marks?.selectedNotes ?? []).length);
   const cc = $derived(G.ccCounts(shown.take));

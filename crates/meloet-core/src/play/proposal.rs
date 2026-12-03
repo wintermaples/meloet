@@ -42,6 +42,9 @@ struct Proposal {
     parts: Vec<Part>,
     /// For each part, whether it can be heard.
     audible: Vec<bool>,
+    /// For each part, whether it leaves the song as it is when it is taken alone
+    /// (`ProposalPartView::empty`).
+    empty: Vec<bool>,
     /// The parts as the AI is told of them, written when the proposal was made (the tracks
     /// have their numbers of then).
     told: Vec<String>,
@@ -197,16 +200,15 @@ fn strip_of(of: PartOf) -> Option<StripId> {
 /// What a part says it changes is what taking it alone (with the parts it needs) changes:
 /// a mix of the two songs lets go of what names a thing that did not come (a send to a
 /// return of the proposal, a lane of its effect), so a part can bring less than the two
-/// songs differ in, and nothing at all.
-fn count_alone(song: &Doc, to: &Doc, part: &mut Part) {
-    if (part.added, part.removed, part.changed) == (0, 0, 0) {
-        return;
-    }
+/// songs differ in, and nothing at all. Returns whether it brings nothing: the song is the
+/// same with it taken (`proposal::brings_nothing`).
+fn count_alone(song: &Doc, to: &Doc, part: &mut Part) -> bool {
     let alone = proposal::take(song, to, &[part.key]);
     let brings = proposal::parts(song, &alone);
-    let brings = brings.iter().find(|p| p.key == part.key);
+    let own = brings.iter().find(|p| p.key == part.key);
     (part.added, part.removed, part.changed) =
-        brings.map_or((0, 0, 0), |p| (p.added, p.removed, p.changed));
+        own.map_or((0, 0, 0), |p| (p.added, p.removed, p.changed));
+    brings.is_empty()
 }
 
 /// A part in words for the AI.
@@ -308,9 +310,9 @@ impl Play {
         if self.proposals.list.len() >= PROPOSALS_MAX {
             return Err(NoProposal::Full);
         }
-        for part in &mut parts {
-            count_alone(song, &to, part);
-        }
+        let empty = (parts.iter_mut())
+            .map(|part| count_alone(song, &to, part))
+            .collect();
         let audible = (parts.iter())
             .map(|p| proposal::audible(&parts, &[p.key]).contains(&p.key))
             .collect();
@@ -323,6 +325,7 @@ impl Play {
             to: Arc::new(to),
             parts,
             audible,
+            empty,
             told,
         });
         Ok(id)
@@ -438,7 +441,9 @@ impl Play {
     }
 
     /// `AiCommand::AcceptProposal`: one step. Returns what was taken; `None` when nothing
-    /// changed.
+    /// changed: refused (while busy, stale, a frozen track), no such proposal, no part, or
+    /// parts that together leave the song as it is (each of them `empty`). The proposals
+    /// wait then as they did.
     pub(crate) fn accept_proposal(
         &mut self,
         id: u32,
@@ -506,8 +511,8 @@ impl Play {
         let list = (self.proposals.list.iter())
             .map(|proposal| ProposalView {
                 id: proposal.id,
-                parts: (proposal.parts.iter().zip(&proposal.audible))
-                    .map(|(part, &heard)| ProposalPartView {
+                parts: (proposal.parts.iter().enumerate())
+                    .map(|(at, part)| ProposalPartView {
                         strip: strip_of(part.key.of).map(strip_ref),
                         kind: kind_view(part.key.kind),
                         name: part.name.clone(),
@@ -517,7 +522,8 @@ impl Play {
                         needs: (part.needs.iter())
                             .filter_map(|&n| proposal.index(n))
                             .collect(),
-                        heard,
+                        heard: proposal.audible[at],
+                        empty: proposal.empty[at],
                     })
                     .collect(),
             })

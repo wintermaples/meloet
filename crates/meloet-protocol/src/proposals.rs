@@ -69,6 +69,11 @@ pub struct ProposalPartView {
     /// `AiCommand::HearProposal` lets it be heard. `false`: it is only seen after it is taken
     /// (a new track, another instrument, a name …).
     pub heard: bool,
+    /// Taken alone (with the parts it needs) it leaves the song as it is: all it holds names
+    /// a thing of the proposal that another part brings (a send to a return of the proposal).
+    /// Parts chosen together change the song unless every one of them is `empty`, and
+    /// `AiCommand::AcceptProposal` with only such parts does nothing.
+    pub empty: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -182,6 +187,7 @@ mod tests {
                             changed: 0,
                             needs: vec![],
                             heard: true,
+                            empty: false,
                         },
                         ProposalPartView {
                             strip: None,
@@ -192,6 +198,7 @@ mod tests {
                             changed: 0,
                             needs: vec![0],
                             heard: true,
+                            empty: true,
                         },
                     ],
                 }],
@@ -213,9 +220,11 @@ mod tests {
             json!({
                 "list": [{"id": 1, "parts": [
                     {"strip": {"kind": "track", "id": 3}, "kind": "notes", "name": "ベース",
-                     "added": 24, "removed": 0, "changed": 0, "needs": [], "heard": true},
+                     "added": 24, "removed": 0, "changed": 0, "needs": [], "heard": true,
+                     "empty": false},
                     {"strip": null, "kind": "tempo", "name": "",
-                     "added": 0, "removed": 0, "changed": 0, "needs": [0], "heard": true},
+                     "added": 0, "removed": 0, "changed": 0, "needs": [0], "heard": true,
+                     "empty": true},
                 ]}],
                 "stale": false,
                 "heard": {"id": 1, "parts": [0], "then": true, "lost": 1,

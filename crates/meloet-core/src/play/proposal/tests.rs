@@ -902,3 +902,82 @@ fn a_song_made_of_some_parts_comes_back_the_same_from_its_file() {
     r.cmd(Command::Song(SongCommand::Undo));
     assert_eq!(r.doc().track(TrackId(1)).unwrap().automation.len(), 1);
 }
+
+/// A proposal that adds a return, sends track 1 to it, gives track 2 a lane of its send to
+/// it, sends track 3 to it with another fader, and sets another tempo. The mix of track 1
+/// and the lanes of track 2 are nothing without the return.
+fn proposal_with_parts_that_bring_nothing(r: &mut Rig) -> u32 {
+    let bus = next_return(r);
+    let lane = AutomationCommand::AddLane {
+        home: LaneHome::Track { track: 2 },
+        target: AutoTarget::Send { bus },
+    };
+    let id = r.propose(vec![
+        AiAsk::Screen(Command::Mixer(MixerCommand::AddReturn)),
+        send(1, bus, -12.0),
+        AiAsk::Screen(Command::Automation(lane)),
+        send(3, bus, -9.0),
+        fader(StripRef::Track { id: 3 }, -6.0),
+        set_tempo(120.0),
+    ]);
+    let view = r.proposals().unwrap();
+    assert_eq!(
+        kinds(&view, 0),
+        [
+            (Some(T1), ProposalPartKind::Mix),
+            (
+                Some(StripRef::Track { id: 2 }),
+                ProposalPartKind::Automation
+            ),
+            (Some(StripRef::Track { id: 3 }), ProposalPartKind::Mix),
+            (None, ProposalPartKind::Tempo),
+            (None, ProposalPartKind::Other),
+        ]
+    );
+    id
+}
+
+#[test]
+fn a_part_that_brings_nothing_alone_says_so() {
+    let mut r = rig();
+    proposal_with_parts_that_bring_nothing(&mut r);
+    let parts = r.proposals().unwrap().list.remove(0).parts;
+    let empty: Vec<bool> = parts.iter().map(|p| p.empty).collect();
+    assert_eq!(empty, [true, true, false, false, false]);
+    // No tie says what they wait for: the return is of the rest of the song, which can be
+    // taken without them.
+    assert!(parts.iter().all(|p| p.needs.is_empty()));
+}
+
+#[test]
+fn parts_are_taken_unless_each_of_them_brings_nothing_alone() {
+    for bits in 0u32..32 {
+        let mut r = rig();
+        let (song, steps) = (r.doc(), r.steps());
+        let id = proposal_with_parts_that_bring_nothing(&mut r);
+        let view = r.proposals().unwrap();
+        let parts: Vec<u32> = (0..5).filter(|i| bits & (1 << i) != 0).collect();
+        let nothing = (parts.iter()).all(|&i| view.list[0].parts[i as usize].empty);
+        let effects = r.cmd(Command::Ai(AiCommand::AcceptProposal {
+            proposal: id,
+            parts: parts.clone(),
+        }));
+        if nothing {
+            // No step, nothing told to the engine, and the proposal waits as it did.
+            assert_eq!((r.doc(), r.steps()), (song, steps), "{parts:?}");
+            assert_eq!(r.proposals(), Some(view), "{parts:?}");
+            let told = effects.iter().any(|e| matches!(e, Effect::Engine(_)));
+            assert!(!told, "{parts:?}");
+            let AiAnswer::Proposals(read) = r.ask(AiAsk::Proposals) else {
+                panic!("read")
+            };
+            assert_eq!((read.len(), read[0].end), (1, None), "{parts:?}");
+        } else {
+            assert_eq!(r.steps(), steps + 1, "{parts:?}");
+            assert_ne!(r.doc(), song, "{parts:?}");
+            assert_eq!(r.proposals(), None, "{parts:?}");
+            r.cmd(Command::Song(SongCommand::Undo));
+            assert_eq!(r.doc(), song, "{parts:?}");
+        }
+    }
+}

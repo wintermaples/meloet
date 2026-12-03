@@ -12,14 +12,17 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::thread::JoinHandle;
 
 use meloet_engine::{
-    BlockTiming, Effect, EffectContext, Engine, EngineCommand, EngineConfig, EngineParts,
-    Instrument, InstrumentEvent, MixStrip, PluginBlock, PluginEffect, PluginInstrument, PluginSlot,
-    Sequence, SequenceEvent,
+    BlockTiming, ClipRegion, ClipTable, Effect, EffectContext, Engine, EngineCommand, EngineConfig,
+    EngineParts, Instrument, InstrumentEvent, MixStrip, PluginBlock, PluginEffect,
+    PluginInstrument, PluginSlot, Sequence, SequenceEvent, StreamChunk, StreamLayout, StreamWant,
+    StreamWriter, stream_ring,
 };
+use meloet_model::TempoMap;
 use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{
     Bell, EngineEnd, FromPlugin, Geometry, Mapping, PluginEnd, ToPlugin, Transport, block_flags,
 };
+use rtrb::Consumer;
 
 const GEOMETRY: Geometry = Geometry {
     max_frames: 256,
@@ -662,4 +665,194 @@ fn the_engine_tells_a_track_its_stretch_and_the_master_the_piece() {
     assert_eq!(common::audio_block_counts(), (0, 0));
     drop(engine);
     while handle.take_retired().is_some() || handle.take_retired_effect().is_some() {}
+}
+
+/// A block asked for in one block of the engine and rendered only in a later one is not that
+/// later block's answer: the slot asks again with what it is told then.
+#[test]
+fn an_ask_left_from_an_earlier_block_of_the_engine_is_not_taken_as_the_answer() {
+    let map = Arc::new(Mapping::create(GEOMETRY).unwrap());
+    let block = Arc::new(PluginBlock::default());
+    let (instrument, watch) = slot(&map, 0, &block);
+    let mut instrument = PluginInstrument(instrument);
+    let quit = Arc::new(AtomicBool::new(false));
+    let host = telling_host(&map, &quit);
+
+    let then = Transport {
+        flags: Transport::PLAYING,
+        position_quarters: 4.0,
+        position_frames: 96_000,
+        ..Transport::default()
+    };
+    let now = Transport {
+        position_quarters: 12.0,
+        position_frames: 288_000,
+        ..then
+    };
+    let (mut left, mut right) = (vec![0.0f32; 256], vec![0.0f32; 256]);
+    {
+        let _audio = meloet_engine::rt::enter();
+        block.set_deadline(monotonic_ns() + 5_000_000_000);
+        instrument.told(&then);
+        instrument.ask(256);
+        // A later block of the engine, of the same length.
+        block.set_deadline(monotonic_ns() + 10_000_000_000);
+        instrument.told(&now);
+        instrument.render(&mut left, &mut right);
+    }
+    quit.store(true, Relaxed);
+    Bell::new(map.clone()).ring();
+    let told = host.join().unwrap();
+    assert_eq!(told, [(0, 256, then), (0, 256, now)]);
+    assert_eq!(watch.unanswered(), 0);
+    assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
+/// The baked sound of the frozen track: one value, so that a block of it alone is told apart
+/// from a block the plugin did not answer.
+const BAKED: f32 = 0.001;
+
+/// Plays the read-ahead thread for a frozen track's baked sound, as far as asked.
+struct Feeder {
+    writer: StreamWriter,
+    wants: Consumer<StreamWant>,
+    map: Arc<TempoMap>,
+    now: Option<(u32, StreamLayout, u64)>,
+}
+
+impl Feeder {
+    fn run(&mut self) {
+        let mut fresh = false;
+        while let Ok(want) = self.wants.pop() {
+            match &mut self.now {
+                Some((generation, _, next)) if *generation == want.generation => {
+                    *next = (*next).max(want.frame);
+                }
+                _ => {
+                    let layout = StreamLayout::new(&want, &self.map, 48_000.0);
+                    self.now = Some((want.generation, layout, want.frame));
+                    fresh = true;
+                }
+            }
+        }
+        let Some((generation, layout, next)) = &mut self.now else {
+            return;
+        };
+        while fresh || self.writer.waiting_frames() < 48_000 {
+            let (_, run) = layout.at(*next);
+            let frames = run.min(1_024).min(self.writer.room_frames() as u64) as u32;
+            if frames == 0 {
+                break;
+            }
+            let data = vec![BAKED; frames as usize * 2];
+            let chunk = StreamChunk {
+                generation: *generation,
+                first_frame: *next,
+                frames,
+            };
+            assert!(self.writer.push(chunk, &data));
+            *next += u64::from(frames);
+        }
+    }
+}
+
+/// A plugin instrument on a frozen track sounds, after the thaw, from where the song is: the
+/// block it was asked for when only the baked sound came to be heard is not taken.
+#[test]
+fn a_thawed_plugin_instrument_sounds_from_where_the_song_is() {
+    const TRACK: usize = 0;
+    let map = Arc::new(Mapping::create(GEOMETRY).unwrap());
+    let quit = Arc::new(AtomicBool::new(false));
+    // Answers every block with where the song was when it was asked for: 0.01 a quarter.
+    let host = {
+        let (map, quit) = (map.clone(), quit.clone());
+        std::thread::spawn(move || {
+            let bell = Bell::new(map.clone());
+            let mut end = PluginEnd::new(map, 0).unwrap();
+            let mut buf = [0.0f32; 256];
+            while !quit.load(Relaxed) {
+                let seen = bell.count();
+                if let Some(block) = end.take_request() {
+                    while end.pop_event().is_some() {}
+                    let at = end.transport().position_quarters as f32 * 0.01;
+                    buf[..block.frames].fill(at);
+                    end.write_output(0, &buf[..block.frames]);
+                    end.write_output(1, &buf[..block.frames]);
+                    end.finish();
+                } else {
+                    bell.wait(seen, 20_000_000);
+                }
+            }
+        })
+    };
+
+    let mut parts = Engine::new(EngineConfig {
+        sample_rate: 48_000,
+        max_frames: 256,
+        max_tracks: 4,
+        ..EngineConfig::default()
+    });
+    parts.engine.prepare(48_000);
+    let tempo_map = common::flat_map(12_000, 4, 4);
+    assert!(parts.handle.set_tempo_map(tempo_map.clone()).is_ok());
+    let block = parts.handle.plugin_block().clone();
+    let (instrument, _watch) = slot(&map, 0, &block);
+    let instrument = Box::new(PluginInstrument(instrument));
+    assert!(parts.handle.swap_instrument(TRACK, instrument).is_ok());
+    let (writer, reader) = stream_ring(48_000);
+    assert!(parts.handle.set_stream(TRACK, Some(reader)).is_ok());
+    let mut feeder = Feeder {
+        writer,
+        wants: parts.handle.take_stream_wants().unwrap(),
+        map: tempo_map,
+        now: None,
+    };
+    let region = ClipRegion {
+        start: 0,
+        end: 60 * 48_000,
+        fade_in: 0,
+        fade_out: 0,
+        gain: 1.0,
+    };
+    let table = ClipTable::new(vec![region]).unwrap();
+    assert!(parts.handle.set_clips(TRACK, Some(table), true).is_ok());
+    let frozen = |on| EngineCommand::SetFrozen { track: TRACK, on };
+    assert!(parts.handle.send(frozen(false)).is_ok());
+
+    // At 120 a quarter is 24 000 frames; each block is 0.4 of one.
+    let mut out = vec![0.0f32; DEVICE_FRAMES * 2];
+    let mut blocks = |parts: &mut EngineParts, feeder: &mut Feeder, count: usize| {
+        let mut left = Vec::with_capacity(count * DEVICE_FRAMES);
+        for _ in 0..count {
+            feeder.run();
+            parts.engine.process(&mut out, BlockTiming::default());
+            parts.handle.drop_retired();
+            left.extend(out.as_chunks::<2>().0.iter().map(|f| f[0]));
+        }
+        left
+    };
+    assert!(parts.handle.send(EngineCommand::Play { from: 0 }).is_ok());
+    // Live for 4 quarters, then frozen for 8 more.
+    blocks(&mut parts, &mut feeder, 10);
+    assert!(parts.handle.send(frozen(true)).is_ok());
+    let heard = blocks(&mut parts, &mut feeder, 20);
+    // Thawed at quarter 12: the plugin's share comes up over 10 ms (480 frames), so at the
+    // end of the first 256 frames it is over half of 0.12.
+    assert!(parts.handle.send(frozen(false)).is_ok());
+    let thawed = blocks(&mut parts, &mut feeder, 1);
+    quit.store(true, Relaxed);
+    Bell::new(map.clone()).ring();
+    host.join().unwrap();
+
+    let alone = heard
+        .iter()
+        .rposition(|x| *x != BAKED)
+        .map_or(0, |at| at + 1);
+    assert!(alone < heard.len(), "the baked sound is heard alone");
+    assert!(
+        thawed[255] > 0.05,
+        "the first block after the thaw is the plugin's answer from the freeze: {}",
+        thawed[255]
+    );
+    assert_eq!(common::audio_block_counts(), (0, 0));
 }

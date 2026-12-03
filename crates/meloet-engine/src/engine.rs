@@ -2603,7 +2603,7 @@ impl Engine {
         self.sample_rate = sample_rate.max(1) as f32;
         self.meters.sample_rate.store(sample_rate.max(1), Relaxed);
         self.analysis.set_sample_rate(sample_rate.max(1));
-        self.listen.delay.forget();
+        self.listen.delay.forget(fade_frames(self.sample_rate));
         for track in self.tracks.iter_mut() {
             for instrument in track.instrument.iter_mut().chain(track.aside.iter_mut()) {
                 instrument.prepare(self.sample_rate, self.max_frames);
@@ -3013,7 +3013,9 @@ impl Engine {
                     {
                         let (fade, ramp) = if smooth { (fade, ramp) } else { (0, 0) };
                         if strip.set_listen(Some(slot), listen, fade, ramp) {
-                            self.listen.delay.forget();
+                            // The whole fade even for a strip that is silent now: the blend
+                            // comes later, when it may sound.
+                            self.listen.delay.forget(fade_frames(self.sample_rate));
                         }
                         self.listen_strip = Some(named);
                     }

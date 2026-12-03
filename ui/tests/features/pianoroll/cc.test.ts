@@ -227,6 +227,52 @@ describe("mouse (LaneMouse)", () => {
   });
 });
 
+describe("the mouse keeps points inside the clip, as core does", () => {
+  // The clip is [0, 4 * TPQ): one bar of 4/4. 1 quarter is 40 px (GEOM). A modulation point at 2 * TPQ.
+  const withPoint = take([[0, TPQ, 60]], 7, {
+    controlTicks: Uint32Array.from([2 * TPQ]),
+    controlKinds: Uint8Array.from([0]),
+    controlNumbers: Uint8Array.from([1]),
+    controlValues: Int16Array.from([64]),
+  });
+  const inClip = Notes.shownOf(withPoint, 0, { from: 0, to: 4 * TPQ });
+  const none = { shift: false, alt: false, mod: false };
+  const mouse = (tool: Tool) =>
+    new LaneMouse({
+      shown: () => inClip,
+      control: () => MOD,
+      geom: () => GEOM,
+      box: () => LANE,
+      step: () => TPQ,
+      meter: () => ({ num: 4, den: 4 }),
+      tool: () => tool,
+      selected: () => [],
+      reachPx: () => 4,
+      stillPx: () => 4,
+      send: () => {},
+    });
+
+  it("a draw press in the last half step of the clip puts the point on the clip's last tick", () => {
+    const m = mouse("draw");
+    m.down(3.6 * 40, 24, none);
+    expect(m.up()).toMatchObject({ type: "addControl", tick: 4 * TPQ - 1 });
+  });
+
+  it("a draw press beside the clip does nothing", () => {
+    const m = mouse("draw");
+    m.down(6 * 40, 24, none);
+    expect(m.up()).toBeNull();
+  });
+
+  it("a moved point stops at the clip's last tick, in the reading and in the intent", () => {
+    const m = mouse("select");
+    m.down(2 * 40, 24, none);
+    m.move(2 * 40 + 5 * 40, 24, none);
+    expect(m.reading()).toContain("1.4.1919");
+    expect(m.up()).toMatchObject({ type: "moveControls", ticks: 2 * TPQ - 1 });
+  });
+});
+
 describe("band picture (paintLane)", () => {
   const BOX = { x0: 0, y0: 0, x1: 696, y1: 48 };
   const colorOf = (r: number[]) => [r[4], r[5], r[6]].join(",");

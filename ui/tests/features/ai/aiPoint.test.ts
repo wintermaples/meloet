@@ -117,13 +117,22 @@ describe("the note box", () => {
     openAiPointBox(app.current.state!, { x: 0, y: 0 });
     flushSync();
     expect(field()?.placeholder).toBe(t("aiPoint.noteLabel"));
-    expect(field()?.maxLength).toBe(AI_NOTE_MAX);
     field()!.value = "このベース";
     field()!.dispatchEvent(new Event("input", { bubbles: true }));
     press("Enter");
     flushSync();
     expect(app.sent.at(-1)).toEqual({ type: "pointForAi", note: "このベース" });
     expect(field()).toBeNull();
+  });
+
+  it("the box stops at as many characters as Rust keeps, also for characters of two UTF-16 units", () => {
+    openAiPointBox(app.current.state!, { x: 0, y: 0 });
+    flushSync();
+    expect(field()!.hasAttribute("maxlength")).toBe(false);
+    field()!.value = "𠮷".repeat(AI_NOTE_MAX + 5);
+    field()!.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(field()!.value).toBe("𠮷".repeat(AI_NOTE_MAX));
   });
 
   it("an empty note is fine; Esc sends nothing", () => {

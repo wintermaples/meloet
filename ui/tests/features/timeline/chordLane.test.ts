@@ -288,6 +288,17 @@ describe("the 「コード」 lane (spec 3 E7)", () => {
     expect(laneCommands().at(-1)).toEqual({ type: "moveKeyChange", id: 962, tick: 6 * BAR });
   });
 
+  it("the chord box stops at 16 characters, also for characters of two UTF-16 units", () => {
+    show(scene());
+    pointer(q('[data-test="chords-row"]')!, "dblclick", 5 * 64 + 40);
+    const field = q('[data-test="chord-field"]') as HTMLInputElement;
+    expect(field.hasAttribute("maxlength")).toBe(false);
+    field.value = "𠮷".repeat(20);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(field.value).toBe("𠮷".repeat(16));
+  });
+
   it("the chord box: a typed name, a press sounds the chord while held (no step), letting go writes it", () => {
     show(scene());
     const row = q('[data-test="chords-row"]')!;

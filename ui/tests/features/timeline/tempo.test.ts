@@ -165,6 +165,17 @@ describe("tempo band shape", () => {
     ]);
   });
 
+  it("drag: a point taken nearer the song start than the second beat goes to the second beat, as core puts it", () => {
+    const pts = T.tempoPoints(tl);
+    const s = T.tempoScale(pts, 48, 12, 1);
+    const v = { pxPerTick: 64 / BAR, scrollX: 0, width: 1000 };
+    const start: T.PointDrag = { tick: 4 * BAR, fromBpm: 104, toTick: 4 * BAR, bpm: 104, downX: 256, downY: 12, moved: false };
+    const d = T.dragPoint(start, v, s, map, 256 - 4 * 64 + 2, 12, 4);
+    expect(d.toTick).toBe(map.nextBeat(1).tick);
+    expect(d.toTick).toBe(TPQ);
+    expect(T.dragPoint(start, v, s, map, 256 - 6 * 64, 12, 4).toTick).toBe(TPQ);
+  });
+
   it("double press: the lower half gives that beat start and the tempo on the line; the upper half gives that bar", () => {
     const v = { pxPerTick: 64 / BAR, scrollX: 0, width: 1000 };
     expect(T.addAt(v, map, 6 * 64 + 1, "tempo")).toEqual({ tick: 6 * BAR, bpm: 112 });

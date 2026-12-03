@@ -6,6 +6,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import type { ChordName, KeyName } from "../../bridge";
   import { menuOpened } from "../../parts/menu/openMenu";
+  import { charLimit } from "../../parts/charLimit";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { scaleName } from "../../model/format";
@@ -111,7 +112,7 @@
       type="text"
       spellcheck="false"
       autocomplete="off"
-      maxlength="16"
+      use:charLimit={16}
       placeholder={t("chords.typeHint")}
       aria-label={t("chords.name")}
       data-test="chord-field"

@@ -64,6 +64,14 @@ it("the Enter that ends a composition does not decide", () => {
   expect(sent).toEqual(["７５"]);
 });
 
+it("a box decided as it opened sends nothing and stops, also when the shown value moved since", () => {
+  const { props, input } = open("2.40");
+  props.initial = "2.55";
+  flushSync();
+  key(input, { key: "Enter" });
+  expect({ sent, cancels }).toEqual({ sent: [], cancels: 1 });
+});
+
 it("Esc sends nothing and stops", () => {
   const { input } = open("40");
   input.value = "75";

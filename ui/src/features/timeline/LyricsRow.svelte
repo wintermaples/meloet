@@ -19,6 +19,7 @@
   import { positionText } from "../../time/position";
   import LyricsPasteBox from "./LyricsPasteBox.svelte";
   import { pickTimeline } from "../../state/pick";
+  import { charLimit } from "../../parts/charLimit";
 
   interface Props {
     view: View;
@@ -264,7 +265,7 @@
         type="text"
         spellcheck="false"
         autocomplete="off"
-        maxlength={LYRIC_CHARS_MAX}
+        use:charLimit={LYRIC_CHARS_MAX}
         aria-label={t("arrange.lyrics")}
         data-test="lyric-field"
         style:width="{sizerW}px"

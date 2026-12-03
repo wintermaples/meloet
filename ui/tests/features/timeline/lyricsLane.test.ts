@@ -1,7 +1,7 @@
 // The 「歌詞」 lane of the arrange, its boxes and drag, the strip under the input meter, and the fake's side.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppState, Command } from "../../../src/bridge";
+import { LYRIC_CHARS_MAX, type AppState, type Command } from "../../../src/bridge";
 import { createFakeTransport, FakeBands, fakeScene, fakeState } from "../../../scenes";
 import { fakeLyricText } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
@@ -118,7 +118,6 @@ describe("the lyrics lane (spec 3 V1)", () => {
     pointer(row, "dblclick", 5 * 64 + 40);
     let field = q('[data-test="lyric-field"]') as HTMLInputElement;
     expect(field.parentElement!.style.left).toBe("320px");
-    expect(field.maxLength).toBe(80);
     type(field, "   ", "Enter");
     expect(q('[data-test="lyric-field"]')).toBeNull();
     pointer(row, "dblclick", 5 * 64 + 40);
@@ -129,6 +128,16 @@ describe("the lyrics lane (spec 3 V1)", () => {
     pointer(row, "dblclick", 5 * 64 + 40);
     type(q('[data-test="lyric-field"]') as HTMLInputElement, "かぜのなかで", "Enter");
     expect(lyricCommands()).toEqual([{ type: "addLyric", tick: 5 * BAR, text: "かぜのなかで" }]);
+  });
+
+  it("the box stops at as many characters as Rust keeps, also for characters of two UTF-16 units", () => {
+    show(scene());
+    const row = q('[data-test="lyrics-row"]')!;
+    pointer(row, "dblclick", 5 * 64 + 40);
+    const field = q('[data-test="lyric-field"]') as HTMLInputElement;
+    expect(field.hasAttribute("maxlength")).toBe(false);
+    type(field, "𠮷".repeat(LYRIC_CHARS_MAX + 5), "Enter");
+    expect(lyricCommands()).toEqual([{ type: "addLyric", tick: 5 * BAR, text: "𠮷".repeat(LYRIC_CHARS_MAX) }]);
   });
 
   it("double-clicking a line, or an empty place of a bar whose head has one, opens its text", () => {

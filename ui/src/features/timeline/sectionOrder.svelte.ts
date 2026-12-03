@@ -14,9 +14,10 @@ export const sectionOrder = $state({
   shut: false,
 });
 
-/** Opens the box with the song's sections as they are. */
+/** Opens the box with the song's sections as they are, or with the order being heard. */
 export function openSectionOrder(boxes: readonly SectionBoxView[], at: { x: number; y: number }): void {
-  sectionOrder.entries = orderOf(boxes);
+  const heard = current.state?.timeline.sections.heard;
+  sectionOrder.entries = heard ? entriesOf(heard.order) : orderOf(boxes);
   sectionOrder.chosen = 0;
   sectionOrder.open = at;
 }

@@ -158,11 +158,14 @@
 
   /** Lets go of the pointer held from a press until its release; meanwhile the lane's own moves are not hovers. */
   let letGo: (() => void) | null = null;
+  /** Whether the last two presses hit a point: a double press deletes only when its first press did (else that press just added it). */
+  let hits = { before: false, last: false };
   function down(e: PointerEvent): void {
     if (e.button !== 0) return;
     e.stopPropagation();
     const p = at(e);
     const i = A.pointAt(view, pts, dims, p.x, p.y, dims.point);
+    hits = { before: hits.last, last: i >= 0 };
     pickLane();
     letGo?.();
     letGo = holdPointer(node!, e, {
@@ -290,7 +293,7 @@
 
   function double(e: MouseEvent): void {
     e.stopPropagation();
-    if (busy) return;
+    if (busy || !hits.before) return;
     const p = at(e);
     const i = A.pointAt(view, pts, dims, p.x, p.y, dims.point);
     if (i >= 0) send({ type: "deleteAutoPoints", lane: lane.laneId, points: [i] });

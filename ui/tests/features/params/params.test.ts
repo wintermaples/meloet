@@ -279,6 +279,48 @@ describe("params panel (the scene mixer)", () => {
     expect(reached).toEqual([]);
   });
 
+  it("with the focus on the list, → turns a chosen on/off row on and ← off; a stepped row moves one step", () => {
+    const s = scene("paramsDelay");
+    const insert = { strip: { kind: "return", bus: "b" }, slot: 0 };
+    const sel = s.params.selected!;
+    if (sel.kind !== "builtin") throw new Error("the scene shows a built-in effect");
+    const pingPong = param("delay", "pingPong");
+    sel.row = pingPong;
+    show(RightRail, s);
+    const list = q("[data-test=params-list] .list")!;
+    list.focus();
+    app.sent.length = 0;
+    list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(app.sent).toEqual([]);
+    list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(app.sent).toEqual([{ type: "setParam", insert, effect: "delay", param: pingPong, value: 1, commit: true }]);
+
+    unmount(mounted!);
+    const sync = param("delay", "sync");
+    sel.row = sync;
+    show(RightRail, s);
+    const again = q("[data-test=params-list] .list")!;
+    again.focus();
+    app.sent.length = 0;
+    again.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(app.sent).toEqual([{ type: "setParam", insert, effect: "delay", param: sync, value: 0, commit: true }]);
+
+    unmount(mounted!);
+    const interval = param("delay", "intervalStep");
+    sel.row = interval;
+    show(RightRail, s);
+    const third = q("[data-test=params-list] .list")!;
+    third.focus();
+    app.sent.length = 0;
+    third.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    flushSync();
+    const from = EFFECT_PARAMS.delay[interval]!.default;
+    expect(app.sent).toEqual([{ type: "setParam", insert, effect: "delay", param: interval, value: from + 1, commit: true }]);
+  });
+
   it("↑ ↓ bring the chosen row into view", () => {
     const into = vi.fn();
     const was = HTMLElement.prototype.scrollIntoView;
@@ -313,6 +355,20 @@ describe("params panel (the scene mixer)", () => {
       expect(q("[data-test=param-input]")).toBeNull();
       expect(document.activeElement, close).toBe(list);
     }
+  });
+
+  it("the typing box opened and decided without a change sends nothing", () => {
+    show(RightRail, scene("mixer"));
+    const list = q("[data-test=params-list] .list")!;
+    list.focus();
+    list.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    flushSync();
+    const input = q("[data-test=param-input]") as HTMLInputElement;
+    app.sent.length = 0;
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(app.sent).toEqual([]);
+    expect(q("[data-test=param-input]")).toBeNull();
   });
 
   it("search box: the count changes, and with no match the text and 「さがす枠を空にする」", () => {

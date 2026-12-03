@@ -311,6 +311,8 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Dragging to reorder inserts | The slot itself follows the pointer (the same as track heads). The drag starts after the pointer moves `space.1`. No gray.7 border at the original place (the same as reordering tracks). | the developers' reading |
 | The key B | Works only when an insert is chosen and the mixer or the params panel can be seen. | the developers' reading |
 | Enter on a fader, pan or send (spec 3, 86-7) | The value text becomes an input box. For dB it reads 「−3」, 「+2 dB」, 「−∞」; for pan, 「C」, 「L 20」, 「R20」, 「-20」. Text that cannot be read keeps the box open (no status line text, because the spec has none for it). | the developers' reading |
+| A minus typed in a number box | In every number box, 「ー」 (the long vowel mark, what a Japanese input gives for the minus key) is read as a minus. | user |
+| ← → on a chosen on/off or stepped row (spec 4 "In the parameters: move the value") | → turns an on/off row on and ← turns it off; on a stepped row → is one step up and ← one step down, stopping at the ends. | user |
 | Where the 「窓」 list opens | Its right end lines up with the right end of the 「窓」 button. | the developers' reading |
 | The order on the right side of the status line | Output, input, windows, buffer, scale. | mock F-ParamMany, spec 3 |
 | The 30 Hz of the mixer meters | The left half and the right half of the meters are drawn on alternate frames (so every meter is 30 Hz). A frame in which the scroll or the size changed draws both at once. | spec 3, architecture 7 |

@@ -11,7 +11,7 @@ import { KEY_COMMIT_MS, KeySteps } from "../../../src/parts/mixDrag";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { parseDb, parsePan } from "../../../src/model/mix";
 import { paramUi } from "../../../src/state/paramUi.svelte";
-import { FOLD_OVER, foldedAtFirst, matchCount, pluginEntries, pluginValueText, sameGroups, stepLabels } from "../../../src/features/params/pluginRows";
+import { chosenEntry, FOLD_OVER, foldedAtFirst, matchCount, pluginEntries, pluginValueText, sameGroups, stepLabels, stepPluginRow } from "../../../src/features/params/pluginRows";
 import { cancelDrag } from "../../../src/state/drag.svelte";
 import RightRail from "../../../src/shell/RightRail.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
@@ -380,6 +380,53 @@ describe("plugins in the params panel (mock F-ParamMany)", () => {
     expect(app.sent).toHaveLength(1);
     expect(app.sent[0]).toMatchObject({ type: "setPluginParam", param: 2, commit: true });
     expect(reached).toEqual([]);
+  });
+
+  it("with the focus on the list, → turns a chosen on/off plugin row on, and ← on a row that is off does nothing", async () => {
+    const s = scene("paramNoWindow");
+    const sel = s.params.selected!;
+    if (sel.kind !== "plugin") throw new Error("the scene shows a plugin");
+    sel.row = 1;
+    show(s, RightRail);
+    await settle(FAKE_TABLES.mossy);
+    const list = q("[data-test=params-list] .list")!;
+    list.focus();
+    app.sent.length = 0;
+    key(list, "ArrowLeft");
+    expect(app.sent).toEqual([]);
+    key(list, "ArrowRight");
+    expect(app.sent).toHaveLength(1);
+    expect(app.sent[0]).toMatchObject({ type: "setPluginParam", param: 1, value: 1, commit: true });
+  });
+
+  it("a row pressed before the plugin's new table has come is sent with the number of the table it was drawn from", async () => {
+    const s = scene("paramNoWindow");
+    show(s, RightRail);
+    await settle(FAKE_TABLES.mossy);
+    const next = structuredClone(s);
+    const sel = next.params.selected!;
+    if (sel.kind !== "plugin") throw new Error("the scene shows a plugin");
+    sel.table = 77;
+    app.setState(next);
+    flushSync();
+    app.sent.length = 0;
+    const freeze = qa("[data-test=param-row]").find((r) => r.dataset.param === "1")!;
+    (freeze.querySelector("[data-test=param-switch]") as HTMLButtonElement).click();
+    flushSync();
+    expect(app.sent).toHaveLength(1);
+    expect(app.sent[0]).toMatchObject({ type: "setPluginParam", table: FAKE_TABLES.mossy, param: 1, value: 1 });
+  });
+
+  it("↓ walks past a parameter that is also under 「オートメーションに書いている」, and the list does not jump back", () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, name: `p${i + 1}`, kind: { kind: "smooth" }, value: 0, text: null }));
+    const table = { table: 1, seq: 0, groups: [{ name: null, params: rows }], keyboardKnobs: [] } as unknown as Parameters<typeof pluginEntries>[0];
+    const entries = pluginEntries(table, [5], { query: "", folded: new Set(), expanded: new Set() });
+    const walked: (number | null)[] = [];
+    let at: number | null = 4;
+    for (let i = 0; i < 6; i++) walked.push((at = stepPluginRow(entries, at, 1)));
+    expect(walked).toEqual([5, 6, 7, 7, 7, 7]);
+    expect(stepPluginRow(entries, 1, -1)).toBe(1);
+    expect(entries[chosenEntry(entries, 5)]).toMatchObject({ kind: "row", id: "g:0:5" });
   });
 
   it("built-in effects also take typing after pressing the value twice (unit after the number)", () => {

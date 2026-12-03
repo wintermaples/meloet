@@ -822,7 +822,19 @@ pub fn take(base: &Doc, to: &Doc, picked: &[PartKey]) -> Doc {
     merged(base, to, &|key| picked.contains(&key))
 }
 
-/// 「えらんだ分を曲に入れる」: one step. `Unchanged` with no part of the proposal picked.
+/// Whether the song with `picked` (and the parts they need) taken is the song as it is: no
+/// part picked, or parts all of whose changes name a thing that does not come with them
+/// ([`mend`]). So it is exactly when each of the picked parts brings nothing taken alone:
+/// what a part holds is let go of only for a thing of the song itself (which tracks,
+/// returns, folders, effects and sounds there are, and the keys of the tracks before it),
+/// and a part that brings nothing leaves all of those as they are for the others.
+pub fn brings_nothing(base: &Doc, to: &Doc, picked: &[PartKey]) -> bool {
+    parts(base, &take(base, to, picked)).is_empty()
+}
+
+/// 「えらんだ分を曲に入れる」: one step. `Unchanged` with no part of the proposal picked, and
+/// with parts that bring nothing ([`brings_nothing`]; the ids the proposal gave out and the
+/// files it lists are no change of the song).
 pub fn accept(base: &Doc, to: &Doc, picked: &[PartKey]) -> Result<Edit, EditError> {
     let all = parts(base, to);
     let picked = closed(&all, picked);
@@ -830,7 +842,7 @@ pub fn accept(base: &Doc, to: &Doc, picked: &[PartKey]) -> Result<Edit, EditErro
         return Err(EditError::Unchanged);
     }
     let doc = merged(base, to, &|key| picked.contains(&key));
-    if same(&doc, base) {
+    if parts(base, &doc).is_empty() {
         return Err(EditError::Unchanged);
     }
     Ok(Edit {

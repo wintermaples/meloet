@@ -29,4 +29,11 @@ needs: Array<number>,
  * `AiCommand::HearProposal` lets it be heard. `false`: it is only seen after it is taken
  * (a new track, another instrument, a name …).
  */
-heard: boolean, };
+heard: boolean, 
+/**
+ * Taken alone (with the parts it needs) it leaves the song as it is: all it holds names
+ * a thing of the proposal that another part brings (a send to a return of the proposal).
+ * Parts chosen together change the song unless every one of them is `empty`, and
+ * `AiCommand::AcceptProposal` with only such parts does nothing.
+ */
+empty: boolean, };

@@ -1020,3 +1020,150 @@ fn every_subset_of_a_tangled_proposal_is_a_whole_song_and_one_step() {
     named.name.clone_from(&base.name);
     assert_eq!(take(&base, &to, &all), named);
 }
+
+/// A proposal that differs from the song in every kind of part, with parts that bring
+/// nothing when they are taken alone: a send and a lane of a send to a return of the
+/// proposal, a key to a track of the proposal and one that would go round with a key the
+/// song has. Returns the two and those parts.
+fn hollow() -> (Doc, Doc, Vec<PartKey>) {
+    use crate::mixer::{add_return, set_send_pre};
+    let (mut base, [a, b, c]) = song();
+    let (edit, d) = add_track(&base, Some(c), InstrumentRef::SINE, Language::Ja).unwrap();
+    base = edit.doc;
+    for (t, slot, kind) in [
+        (a, 0, EffectKind::Compressor),
+        (b, 0, EffectKind::Compressor),
+        (b, 1, EffectKind::Gate),
+    ] {
+        base = add_effect(&base, StripId::Track(t), slot, kind)
+            .unwrap()
+            .doc;
+    }
+    base = set_key(&base, a, 0, Some(b)).unwrap().doc;
+    whole(&base).unwrap();
+
+    let (edit, bus) = add_return(&base).unwrap();
+    let mut to = set_send(&edit.doc, a, bus, Gain::from_db(-6.0))
+        .unwrap()
+        .doc;
+    to = add_lane(&to, b, AutoTarget::Send(bus), false)
+        .unwrap()
+        .0
+        .doc;
+    to = set_send_pre(&to, c, bus, true).unwrap().doc;
+    to = set_gain(&to, StripId::Track(c), Gain::from_db(-3.0))
+        .unwrap()
+        .doc;
+    let (edit, n) = add_track(&to, Some(d), InstrumentRef::SINE, Language::Ja).unwrap();
+    to = set_key(&edit.doc, a, 0, None).unwrap().doc;
+    to = set_key(&to, b, 0, Some(a)).unwrap().doc;
+    to = set_key(&to, b, 1, Some(n)).unwrap().doc;
+    to = group_tracks(&to, &[n], Language::Ja).unwrap().0.doc;
+    to = write_notes(&to, WriteAt::Track(a), &[note(960, 67)])
+        .unwrap()
+        .edit
+        .doc;
+    to = set_instrument(&to, c, InstrumentRef::GRAND_PIANO)
+        .unwrap()
+        .doc;
+    to = rename_track(&to, c, "ベース").unwrap().doc;
+    to = delete_track(&to, d).unwrap().doc;
+    to = set_pan(&to, StripId::Master, Pan::new(10)).unwrap().doc;
+    to = add_effect(&to, StripId::Return(Bus::B), 1, EffectKind::Compressor)
+        .unwrap()
+        .doc;
+    to = set_tempo(&to, Tempo::from_centi(12_000).unwrap())
+        .unwrap()
+        .doc;
+    to = add_marker(&to, BAR, "サビ").unwrap().0.doc;
+    whole(&to).unwrap();
+    let nothing = vec![
+        track(a, PartKind::Mix),
+        track(b, PartKind::Effects),
+        track(b, PartKind::Automation),
+    ];
+    (base, to, nothing)
+}
+
+#[test]
+fn some_parts_bring_nothing_when_taken_alone() {
+    let (base, to, nothing) = hollow();
+    let all = keys_of(&parts(&base, &to));
+    let kinds: BTreeSet<PartKind> = all.iter().map(|k| k.kind).collect();
+    for kind in [
+        PartKind::Notes,
+        PartKind::Mix,
+        PartKind::Effects,
+        PartKind::Automation,
+        PartKind::Sound,
+        PartKind::Name,
+        PartKind::NewTrack,
+        PartKind::RemovedTrack,
+        PartKind::Tempo,
+        PartKind::Markers,
+        PartKind::Other,
+    ] {
+        assert!(kinds.contains(&kind), "{kind:?}");
+    }
+    let alone: Vec<PartKey> = (all.iter().copied())
+        .filter(|&k| brings_nothing(&base, &to, &[k]))
+        .collect();
+    assert_eq!(alone, nothing);
+    // Taking them is no step, whatever ids the proposal gave out.
+    assert!(to.next_id > base.next_id);
+    for k in &nothing {
+        assert!(accept(&base, &to, &[*k]).is_err(), "{k:?}");
+    }
+    assert!(accept(&base, &to, &nothing).is_err());
+    // With the part that brings what it names, a send comes.
+    let other = key(PartOf::Song, PartKind::Other);
+    assert!(!brings_nothing(&base, &to, &[other]));
+    let with = take(&base, &to, &[nothing[0], other]);
+    assert_eq!(with.tracks[0].sends, to.tracks[0].sends);
+    assert_ne!(with.tracks[0].sends, base.tracks[0].sends);
+}
+
+#[test]
+fn chosen_parts_bring_nothing_only_when_each_of_them_brings_nothing_alone() {
+    let (base, to, _) = hollow();
+    let all = parts(&base, &to);
+    let alone: Vec<bool> = (all.iter())
+        .map(|p| brings_nothing(&base, &to, &[p.key]))
+        .collect();
+    assert_eq!(all.len(), 15);
+    for bits in 0u32..(1 << all.len()) {
+        let picked: Vec<PartKey> = (all.iter().enumerate())
+            .filter(|(i, _)| bits & (1 << i) != 0)
+            .map(|(_, p)| p.key)
+            .collect();
+        let chosen = closed(&all, &picked);
+        let each = (all.iter().zip(&alone)).all(|(p, alone)| *alone || !chosen.contains(&p.key));
+        assert_eq!(brings_nothing(&base, &to, &picked), each, "{picked:?}");
+        assert_eq!(accept(&base, &to, &picked).is_err(), each, "{picked:?}");
+    }
+}
+
+#[test]
+fn a_folder_of_a_track_that_did_not_come_brings_nothing_with_what_goes_to_it() {
+    use crate::mixer::{OutTo, set_track_output};
+    let (base, [a, _, _]) = song();
+    let (edit, n) = add_track(&base, None, InstrumentRef::SINE, Language::Ja).unwrap();
+    let (edit, folder) = group_tracks(&edit.doc, &[n], Language::Ja).unwrap();
+    let to = set_track_output(&edit.doc, a, OutTo::Folder(folder))
+        .unwrap()
+        .doc;
+    let all = parts(&base, &to);
+    let (mix, new) = (track(a, PartKind::Mix), track(n, PartKind::NewTrack));
+    let other = key(PartOf::Song, PartKind::Other);
+    assert_eq!(keys_of(&all), [mix, new, other]);
+    for bits in 0u32..8 {
+        let picked: Vec<PartKey> = (all.iter().enumerate())
+            .filter(|(i, _)| bits & (1 << i) != 0)
+            .map(|(_, p)| p.key)
+            .collect();
+        // The folder is there only with its track.
+        let nothing = !picked.contains(&new);
+        assert_eq!(brings_nothing(&base, &to, &picked), nothing, "{picked:?}");
+        assert_eq!(accept(&base, &to, &picked).is_err(), nothing, "{picked:?}");
+    }
+}

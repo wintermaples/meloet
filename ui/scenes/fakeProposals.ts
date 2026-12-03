@@ -33,6 +33,7 @@ export function fakeProposals(): ProposalsView {
     changed: 0,
     needs: [] as number[],
     heard: true,
+    empty: false,
   });
   return {
     list: [
@@ -101,7 +102,7 @@ export function reduceProposals(state: FakeState, command: Command): { changes: 
       const proposal = view?.list.find((p) => p.id === command.proposal);
       if (!view || !proposal || view.stale || busy(state)) return nothing;
       const parts = closed(proposal, command.parts);
-      if (parts.length === 0) return nothing;
+      if (parts.every((i) => proposal.parts[i]!.empty)) return nothing;
       const song = { ...state.song, undoCount: state.song.undoCount + 1, redoCount: 0, file: "changed" as const };
       const row: HistoryRow = {
         index: song.undoCount,

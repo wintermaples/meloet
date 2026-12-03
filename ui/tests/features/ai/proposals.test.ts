@@ -61,6 +61,7 @@ const part = (change: Partial<ProposalPartView> = {}): ProposalPartView => ({
   changed: 0,
   needs: [],
   heard: true,
+  empty: false,
   ...change,
 });
 
@@ -68,6 +69,17 @@ const part = (change: Partial<ProposalPartView> = {}): ProposalPartView => ({
 const linked: ProposalView = {
   id: 7,
   parts: [part({ needs: [1] }), part({ strip: { kind: "track", id: 3 }, needs: [0] }), part({ kind: "effects" }), part({ kind: "automation", needs: [2] }), part({ strip: null, kind: "tempo", name: "" })],
+};
+
+// Parts 0 and 1 (a send and a lane of a send to a return the proposal adds) bring nothing without part 3, which has the return.
+const hollow: ProposalView = {
+  id: 9,
+  parts: [
+    part({ kind: "mix", empty: true }),
+    part({ strip: { kind: "track", id: 3 }, kind: "automation", name: "歌", empty: true }),
+    part({ strip: { kind: "track", id: 3 }, kind: "mix", name: "歌", changed: 1 }),
+    part({ strip: null, kind: "other", name: "" }),
+  ],
 };
 
 describe("the chosen parts", () => {
@@ -145,6 +157,15 @@ describe("the intents", () => {
     expect(acceptCommand(view, linked, [1, 4])).toEqual({ type: "acceptProposal", proposal: 7, parts: [0, 1, 4] });
     expect(acceptCommand(view, linked, [])).toBeNull();
     expect(acceptCommand({ ...view, stale: true }, linked, [4])).toBeNull();
+  });
+
+  it("taking needs a part that brings something: parts that are all empty alone change nothing together", () => {
+    expect(acceptCommand(view, hollow, [0])).toBeNull();
+    expect(acceptCommand(view, hollow, [0, 1])).toBeNull();
+    expect(acceptCommand(view, hollow, [0, 3])).toEqual({ type: "acceptProposal", proposal: 9, parts: [0, 3] });
+    expect(acceptCommand(view, hollow, [2])).toEqual({ type: "acceptProposal", proposal: 9, parts: [2] });
+    // They are heard as any other part.
+    expect(hearCommand(hollow, [0])).toEqual({ type: "hearProposal", proposal: 9, parts: [0] });
   });
 
   it("the box lists the proposal heard, else the one looked at, else the first", () => {
@@ -237,6 +258,63 @@ describe("the box", () => {
       { type: "dropProposals", proposal: 1 },
       { type: "dropProposals", proposal: null },
     ]);
+  });
+});
+
+describe("the box, with parts that bring nothing alone", () => {
+  const withHollow = (): FakeState => {
+    const s = scene("r14AI3");
+    s.workspace.proposals = { list: [hollow], stale: false, heard: null };
+    return s;
+  };
+  const row = (index: number) => {
+    const button = all("proposal-part-take")[index]!;
+    return { text: text(all("proposal-part")[index]!), classes: button.className, pressed: button.getAttribute("aria-pressed"), disabled: button.disabled };
+  };
+
+  it("「曲に入れる」 is disabled while only such parts are chosen, and usable once the part they wait for is chosen too", () => {
+    show(ProposalBox, withHollow());
+    expect(q("proposal-accept")!.disabled).toBe(false);
+    // Leave out the two parts that bring something.
+    all("proposal-part-take")[2]!.click();
+    all("proposal-part-take")[3]!.click();
+    flushSync();
+    expect(all("proposal-part").map(text)).toEqual(["もらう ベース ・ ミックス", "もらう 歌 ・ オートメーション", "いらない 歌 ・ ミックス 1 か所変わる", "いらない 曲 ・ そのほか（並び順など）"]);
+    expect(q("proposal-accept")!.disabled).toBe(true);
+    expect(text(q("proposal-accept"))).toBe("えらんだ 2 つを曲に入れる");
+    q("proposal-accept")!.click();
+    expect(app.sent).toEqual([]);
+    // The part with the return.
+    all("proposal-part-take")[3]!.click();
+    flushSync();
+    expect(q("proposal-accept")!.disabled).toBe(false);
+    q("proposal-accept")!.click();
+    expect(app.sent).toEqual([{ type: "acceptProposal", proposal: 9, parts: [0, 1, 3] }]);
+  });
+
+  it("looks the same as with nothing chosen", () => {
+    show(ProposalBox, withHollow());
+    for (const index of [2, 3]) all("proposal-part-take")[index]!.click();
+    flushSync();
+    const only = { classes: q("proposal-accept")!.className, disabled: q("proposal-accept")!.disabled };
+    for (const index of [0, 1]) all("proposal-part-take")[index]!.click();
+    flushSync();
+    expect(text(q("proposal-accept"))).toBe("えらんだ 0 つを曲に入れる");
+    expect({ classes: q("proposal-accept")!.className, disabled: q("proposal-accept")!.disabled }).toEqual(only);
+    expect(only.disabled).toBe(true);
+  });
+
+  it("such a row is a row like any other: chosen and left out the same way, with no words of its own", () => {
+    show(ProposalBox, withHollow());
+    // Row 0 brings nothing alone, row 3 does; neither counts anything.
+    const chosen = [row(0), row(3)];
+    expect(chosen[0]).toEqual({ text: "もらう ベース ・ ミックス", classes: chosen[1]!.classes, pressed: "true", disabled: false });
+    expect(chosen[1]!.text).toBe("もらう 曲 ・ そのほか（並び順など）");
+    for (const index of [0, 3]) all("proposal-part-take")[index]!.click();
+    flushSync();
+    const left = [row(0), row(3)];
+    expect(left[0]).toEqual({ text: "いらない ベース ・ ミックス", classes: left[1]!.classes, pressed: "false", disabled: false });
+    expect(all("proposal-part")[0]!.querySelectorAll("[data-test]").length).toBe(all("proposal-part")[3]!.querySelectorAll("[data-test]").length);
   });
 });
 

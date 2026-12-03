@@ -1,7 +1,7 @@
 // UI-BRIDGE #1 (later): the engine hears the scale only when the scale changes, not after every patch.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, it, vi } from "vitest";
-import { fakeState } from "../src/bridge/fake";
+import { fakeState } from "../scenes/fake";
 import Surface from "../src/gl/Surface.svelte";
 import { Engine } from "../src/gl/engine";
 import * as app from "./fake-app.svelte";

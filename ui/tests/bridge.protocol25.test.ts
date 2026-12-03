@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, AudioClipView, Command, StatusMessage, StepName, StretchChange, TrackView } from "../src/bridge";
 import { CLIP_CENTS_MAX, CLIP_SEMITONES_MAX, PROTOCOL_VERSION, SOURCE_BPM_MAX, SOURCE_BPM_MIN } from "../src/bridge";
-import { SCENES, fakeScene, fakeState, reduceAudio } from "../src/bridge/fake";
+import { SCENES, fakeScene, fakeState, reduceAudio } from "../scenes/fake";
 import { STEP_NAME_KINDS } from "../src/bridge/generated/stepNames";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
@@ -119,7 +119,7 @@ describe("fake scenes (mock F7-Stretch, spec 3 (28-A, Y22))", () => {
 
   it("each scene name once", () => {
     const here = decodeURIComponent(new URL(import.meta.url).pathname);
-    const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../src/bridge/fake.ts`));
+    const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../scenes/fake.ts`));
     const names = [...source.matchAll(/^SCENES\.(\w+) = /gm)].map((m) => m[1]!);
     for (const name of ["stretch", "stretchRendering", "stretchPitch", "stretchNoTempo", "stretchRamp"]) {
       expect(names.filter((n) => n === name).length, name).toBe(1);

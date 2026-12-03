@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, KnobTieName } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { knobTieText } from "../src/components/history/stepText";
 import KnobTies from "../src/components/knobs/KnobTies.svelte";
 import { insertKnob, knobEsc, learnRow, openLearnMenu, pluginKnob } from "../src/components/knobs/learnMenu";

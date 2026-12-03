@@ -2,7 +2,7 @@
 import { flushSync, mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { TAP_KEEP, TapTempo, clickDbAt, clickDbText, clickFrac, parseClickDb } from "../src/components/metronome";
 import Transport from "../src/components/Transport.svelte";
 import { cancelDrag } from "../src/components/pianoroll/view.svelte";

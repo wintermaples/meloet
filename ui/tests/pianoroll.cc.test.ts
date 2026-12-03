@@ -2,7 +2,7 @@
 // on/off snapping, readouts, the picture (6×6 points, lines, the 0 line of pitch bend). Q, and Delete on points. The fake scene's CC counts, and the frame of the position before aligning.
 import { beforeEach, describe, expect, it } from "vitest";
 import { type AppState, type Command, type ControlKind, type IndexRange } from "../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import {
   deltaText,

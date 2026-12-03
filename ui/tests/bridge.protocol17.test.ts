@@ -1,7 +1,7 @@
 // Protocol 17: 「あとから入れたもの」 on the shelf (SF2 and plugins), plugin instruments and effects, missing things.
 import { describe, expect, it } from "vitest";
-import { SCENES, createFakeTransport, fakeScene, fakeState, keyCounts, type FakeState } from "../src/bridge/fake";
-import { FLUID, fakePluginRows, fluidFile, lv2Key } from "../src/bridge/fakeLibrary";
+import { SCENES, createFakeTransport, fakeScene, fakeState, keyCounts, type FakeState } from "../scenes/fake";
+import { FLUID, fakePluginRows, fluidFile, lv2Key } from "../scenes/fakeLibrary";
 import {
   GM_FAMILIES,
   PLUGIN_EFFECT_CATEGORIES,

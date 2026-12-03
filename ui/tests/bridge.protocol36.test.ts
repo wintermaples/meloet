@@ -3,8 +3,8 @@
 import { describe, expect, it } from "vitest";
 import type { Command, ExportChange, ExportDialogView, ExportMidiProblem, ExportRunView } from "../src/bridge";
 import { EXPORT_FORMATS, PROTOCOL_VERSION } from "../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../src/bridge/fake";
-import { fakeMidiTaken, readTrackNumbers } from "../src/bridge/fakeMidi";
+import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
+import { fakeMidiTaken, readTrackNumbers } from "../scenes/fakeMidi";
 
 const scene = (name: string) => fakeScene(name)!.state as FakeState;
 const set = (change: ExportChange): Command => ({ type: "setExport", change });

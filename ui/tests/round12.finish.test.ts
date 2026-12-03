@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage } from "../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import { FINISH_TEXT_MS, calmly, finishNumber, finishTarget, finishTexts } from "../src/components/mixer/finish";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { Batch } from "../src/gl/batch";

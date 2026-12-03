@@ -1,7 +1,7 @@
 // Stands in for src/state/app.svelte in component tests. Sets the state from outside and records the commands sent.
 // Use: vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));
 import type { AppState, Command, Event, Telemetry } from "../src/bridge";
-import { fakeState } from "../src/bridge/fake";
+import { fakeState } from "../scenes/fake";
 
 let state = $state.raw<AppState | null>(null);
 let telemetry = $state.raw<Telemetry | null>(null);

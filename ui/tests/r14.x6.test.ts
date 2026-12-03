@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, SfzView, StatusMessage } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import FileDropNotice from "../src/components/FileDropNotice.svelte";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
 import { drumKeysOf, keysDrums, trackDrums } from "../src/components/pianoroll/drums";

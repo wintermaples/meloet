@@ -35,8 +35,9 @@ const regions = () =>
   [...document.querySelectorAll("canvas")].map((c) => (c.parentElement as HTMLElement).dataset.glRegion).sort();
 
 describe("number of WebGL contexts per scene", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    (await import("../scenes/install")).installFakeTransport();
   });
   afterEach(() => {
     vi.restoreAllMocks();

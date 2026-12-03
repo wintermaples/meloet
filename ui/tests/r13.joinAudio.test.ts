@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, TrackView } from "../src/bridge";
-import { fakeAudioClip, fakeVocalClip } from "../src/bridge/fakeAudio";
+import { fakeAudioClip, fakeVocalClip } from "../scenes/fakeAudio";
 import Arrange from "../src/components/Arrange.svelte";
 import { joinable, joinTarget } from "../src/components/clipEdits";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";

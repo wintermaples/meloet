@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ProposalPartView, ProposalView, ProposalsView } from "../src/bridge";
-import { fakeScene, type FakeState } from "../src/bridge/fake";
-import { fakeProposals, reduceProposals } from "../src/bridge/fakeR14AI3";
+import { fakeScene, type FakeState } from "../scenes/fake";
+import { fakeProposals, reduceProposals } from "../scenes/fakeR14AI3";
 import { stepNameText } from "../src/components/history/stepText";
 import ProposalBox from "../src/components/proposal/ProposalBox.svelte";
 import {

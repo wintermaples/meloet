@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_NOTE_MAX, type AppState, type Command } from "../src/bridge";
-import { fakeScene, fakeState, type FakeState } from "../src/bridge/fake";
-import { reduceAiPoint } from "../src/bridge/fakeR14AI4";
+import { fakeScene, fakeState, type FakeState } from "../scenes/fake";
+import { reduceAiPoint } from "../scenes/fakeR14AI4";
 import AiPointBox from "../src/components/aiPoint/AiPointBox.svelte";
 import { aiPointBox, aiPointMenuRow, closeAiPointBox, openAiPointBox, pointCommand } from "../src/components/aiPoint/aiPoint.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";

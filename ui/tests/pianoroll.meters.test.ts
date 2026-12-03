@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command, Grid } from "../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import { Auditioner } from "../src/components/pianoroll/audition";
 import { LaneMouse, valueText, type LaneBox } from "../src/components/pianoroll/cc";

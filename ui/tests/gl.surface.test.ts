@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Surface from "../src/gl/Surface.svelte";
 import { decodeTelemetry } from "../src/bridge/telemetry";
-import { encodeTelemetry } from "../src/bridge/fake";
+import { encodeTelemetry } from "../scenes/fake";
 import { CONTEXT_BUDGET, REGIONS } from "../src/gl/budget";
 import type { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";

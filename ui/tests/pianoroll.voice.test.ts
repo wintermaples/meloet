@@ -1,8 +1,8 @@
 // 「音程を直す」: the voice binary, where the voice is laid in the song, and the mouse over its blobs.
 
 import { describe, expect, it } from "vitest";
-import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../src/bridge/fakeAudio";
-import { fakeVoicePitch, fakeVoiceTake, reduceVoice } from "../src/bridge/fakeR13V5";
+import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../scenes/fakeAudio";
+import { fakeVoicePitch, fakeVoiceTake, reduceVoice } from "../scenes/fakeR13V5";
 import type { ClipView, Command } from "../src/bridge/types";
 import { decodeVoice, encodeVoice, KEEP_VOICES, VoiceStore, type Voice } from "../src/bridge/voice";
 import { clipFrameAt, cachedSourceMap, followClipOf } from "../src/components/arrange/follow";
@@ -319,7 +319,7 @@ describe("the mouse over the blobs", () => {
 
 describe("the fake's fixPitch", () => {
   it("answers a voice and gives a fixed take a new id, one step each", async () => {
-    const { createFakeTransport, fakeScene } = await import("../src/bridge/fake");
+    const { createFakeTransport, fakeScene } = await import("../scenes/fake");
     const transport = createFakeTransport(fakeScene("r13V5")!.state);
     let state = (await transport.snapshot()).state;
     await transport.subscribe(

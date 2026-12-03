@@ -1,7 +1,7 @@
 // Protocol 29: 「ピアノロールでひらく」 in the track head and the 「AI とつなぐ」 toggle. The shapes, fake intents and scenes.
 import { describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
 
 async function opened(scene = "tempoFolded") {
   const t = createFakeTransport(fakeScene(scene)!.state);

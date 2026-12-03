@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage } from "../src/bridge";
-import { fakeScene, type FakeState } from "../src/bridge/fake";
+import { fakeScene, type FakeState } from "../scenes/fake";
 import { allParts, partGroups, type LicenseList } from "../src/components/about/licenses";
 import { centsText, clipMarks, dragSteps, NO_MARKS, parseSourceBpm, parseWhole, ratioMarkValue } from "../src/components/params/clipFields";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";

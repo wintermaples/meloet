@@ -4,8 +4,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView } from "../src/bridge";
-import { FAKE_AUDIO, fakeScene, type FakeState } from "../src/bridge/fake";
-import { fakeAudioClip, fakePeaks, fakeStretch, fakeVocalClip, steadyTempo, type FakeAudio } from "../src/bridge/fakeAudio";
+import { FAKE_AUDIO, fakeScene, type FakeState } from "../scenes/fake";
+import { fakeAudioClip, fakePeaks, fakeStretch, fakeVocalClip, steadyTempo, type FakeAudio } from "../scenes/fakeAudio";
 import { PEAK_LEVELS } from "../src/bridge/generated/audio";
 import { PeakStore, type LevelPeaks } from "../src/bridge/peaks";
 import Arrange from "../src/components/Arrange.svelte";

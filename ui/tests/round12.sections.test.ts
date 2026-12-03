@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, HistoryRow, MarkerView } from "../src/bridge";
-import { fakeScene, type FakeState } from "../src/bridge/fake";
-import { fakeSection, reduceSections } from "../src/bridge/fakeSections";
+import { fakeScene, type FakeState } from "../scenes/fake";
+import { fakeSection, reduceSections } from "../scenes/fakeSections";
 import Arrange from "../src/components/Arrange.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { historyRowText } from "../src/components/history/stepText";

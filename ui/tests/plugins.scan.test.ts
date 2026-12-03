@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import AboutDialog from "../src/components/about/AboutDialog.svelte";
 import { about, closeAbout, openAbout } from "../src/components/about/about.svelte";
 import PluginPlaces from "../src/components/plugins/PluginPlaces.svelte";
@@ -390,7 +390,7 @@ describe("Esc order (spec 3): box being typed in -> term tip or menu -> dialog -
   });
 
   it("fake: back closes the stopped-plugins dialog -> 「くわしい設定」 to the first page -> sound settings, in that order", async () => {
-    const { createFakeTransport } = await import("../src/bridge/fake");
+    const { createFakeTransport } = await import("../scenes/fake");
     const start = scene("scanStopped");
     start.workspace.settings = { draftOutput: null, advancedOpen: true };
     const transport = createFakeTransport(structuredClone(start));

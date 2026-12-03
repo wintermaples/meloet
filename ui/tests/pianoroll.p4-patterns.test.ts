@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, Command, TrackView } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
-import { FAKE_PATTERNS } from "../src/bridge/fakeP4";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
+import { FAKE_PATTERNS } from "../scenes/fakeP4";
 import { decodeTake } from "../src/bridge/take";
 import { patternModel, patternName, patternStart, patternUi, placeCommand, stepPattern } from "../src/components/pianoroll/patterns";
 import Toolbar from "../src/components/pianoroll/Toolbar.svelte";

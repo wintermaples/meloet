@@ -2,7 +2,7 @@
 // vertical zoom row counts and steps, the left edge of notes, playing or not, rounding out-of-range values, the context menu items.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { AppState, Command, IndexRange } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import {
   Auditioner,
   chordOf,

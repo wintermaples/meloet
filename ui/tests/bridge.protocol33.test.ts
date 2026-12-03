@@ -18,7 +18,7 @@ import {
   STEP_NAME_KINDS,
   TUNE_STRENGTH_MAX,
 } from "../src/bridge";
-import { createFakeTransport, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeState } from "../scenes/fake";
 import { laneNameText, stepPlaceText } from "../src/components/history/stepText";
 import { stepNames } from "../src/text/ja";
 

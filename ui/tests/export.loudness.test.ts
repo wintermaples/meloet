@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, ExportCheck, ExportDialogView } from "../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../src/bridge/fake";
-import { fakeLoudnessOf, fakeMatch } from "../src/bridge/fakeLoudness";
+import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
+import { fakeLoudnessOf, fakeMatch } from "../scenes/fakeLoudness";
 import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { checkLines, loudnessTarget, type CheckLine } from "../src/components/export/exportText";
 import { closeContextMenu } from "../src/components/menu/contextMenu.svelte";

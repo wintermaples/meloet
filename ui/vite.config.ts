@@ -1,11 +1,17 @@
 import { defineConfig } from "vitest/config";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
-export default defineConfig({
+// `vite build` is the product page (index.html → dist); `vite build --mode scenes` the page of the fake scenes
+// (scenes.html → dist-scenes), which the product never holds. The development server serves both pages.
+export default defineConfig(({ mode }) => ({
   plugins: [svelte()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    outDir: mode === "scenes" ? "dist-scenes" : "dist",
+    rolldownOptions: { input: mode === "scenes" ? { scenes: "scenes.html" } : { index: "index.html" } },
+  },
   // The development and measuring hooks (ui/src/dev, gl/measure.ts, gl/profile.ts) are in the
   // page only when built with MELOET_DEV_HOOKS=1; the tests always have them.
   define: { __DEV_HOOKS__: JSON.stringify(process.env.MELOET_DEV_HOOKS === "1" || !!process.env.VITEST) },
@@ -16,4 +22,4 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
     setupFiles: ["tests/setup.ts"],
   },
-});
+}));

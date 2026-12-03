@@ -9,7 +9,7 @@ use alsa::seq::{
 };
 
 use super::alsa_error;
-use super::rules::out_port_wanted;
+use super::rules::{client_name, out_port_wanted, port_name};
 use crate::rules::keyboard_id;
 use crate::{MidiError, MidiEvent, MidiOptions, OUT_PORT_NAME, OWN_CLIENT_NAME, OutEvent, OutPort};
 
@@ -87,13 +87,10 @@ pub(crate) fn out_ports_of(seq: &Seq, options: &MidiOptions) -> Vec<OutPort> {
         let Ok(info) = seq.get_any_client_info(client) else {
             continue;
         };
-        let Ok(name) = info.get_name() else {
-            continue;
-        };
-        let name = name.trim_end().to_string();
+        let name = client_name(info.get_name().ok(), client);
         let mut ports: Vec<(i32, String)> = PortIter::new(seq, client)
             .filter(|p| out_port_wanted(client, &name, p.get_capability(), options))
-            .filter_map(|p| Some((p.get_port(), p.get_name().ok()?.trim_end().to_string())))
+            .map(|p| (p.get_port(), port_name(p.get_name().ok(), p.get_port())))
             .collect();
         ports.sort_by_key(|(port, _)| *port);
         for (port, port_name) in ports {

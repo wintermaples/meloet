@@ -73,3 +73,43 @@ pub fn peer_uid(stream: &Stream) -> io::Result<u32> {
 pub fn path_of(bytes: Vec<u8>) -> Option<PathBuf> {
     Some(PathBuf::from(OsString::from_vec(bytes)))
 }
+
+/// The token the desktop gave for bringing a window to the front: Wayland's xdg-activation
+/// (`XDG_ACTIVATION_TOKEN`), else X11's startup notification (`DESKTOP_STARTUP_ID`).
+pub fn activation_token() -> Option<String> {
+    token_in(|name| std::env::var_os(name))
+}
+
+/// An empty value, or one that is not text, is none.
+fn token_in(var: impl Fn(&str) -> Option<OsString>) -> Option<String> {
+    ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]
+        .into_iter()
+        .find_map(|name| var(name)?.into_string().ok().filter(|t| !t.is_empty()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn token_of(wayland: Option<&[u8]>, x11: Option<&[u8]>) -> Option<String> {
+        token_in(|name| {
+            let value = match name {
+                "XDG_ACTIVATION_TOKEN" => wayland,
+                "DESKTOP_STARTUP_ID" => x11,
+                _ => None,
+            };
+            value.map(|v| OsString::from_vec(v.to_vec()))
+        })
+    }
+
+    #[test]
+    fn the_activation_token_is_the_first_one_set() {
+        let some = |t: &str| Some(t.to_owned());
+        assert_eq!(token_of(Some(b"w"), Some(b"x")), some("w"));
+        assert_eq!(token_of(None, Some(b"x")), some("x"), "X11");
+        assert_eq!(token_of(Some(b""), Some(b"x")), some("x"), "empty");
+        assert_eq!(token_of(Some(b"\xff"), Some(b"x")), some("x"), "not text");
+        assert_eq!(token_of(Some(b""), Some(b"")), None);
+        assert_eq!(token_of(None, None), None, "unset");
+    }
+}

@@ -50,3 +50,8 @@ pub fn is_socket(_: &FileType) -> bool {
 pub fn places() -> Vec<Place> {
     Vec::new()
 }
+
+/// The variables the report names: those always shown, and those shown only when set.
+pub fn report_vars() -> (&'static [&'static str], &'static [&'static str]) {
+    (&["PATH"], &[])
+}

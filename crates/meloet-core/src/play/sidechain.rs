@@ -20,7 +20,7 @@ impl Play {
         };
         let slot = usize::from(insert.slot);
         if let Ok(e) = mixer::set_key(self.doc(), track, slot, source.map(TrackId)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

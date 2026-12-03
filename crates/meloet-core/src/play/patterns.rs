@@ -206,7 +206,9 @@ impl Play {
             step: StepKind::PlacePattern { track, clip },
         };
         let pick = matches!(at, WriteAt::Track(_)).then(|| ClipPick::one(clip));
-        self.apply_selecting(e, Some((written.selected, false)), pick, effects);
+        if !self.apply_selecting(e, Some((written.selected, false)), pick, effects) {
+            return None;
+        }
         self.locate(end, effects);
         missing
     }

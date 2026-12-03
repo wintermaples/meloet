@@ -159,7 +159,7 @@ impl Play {
         }
         let edited = meloet_model::timeline::set_marker_color(self.doc(), MarkerId(marker), color);
         if let Ok(e) = edited {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -233,8 +233,7 @@ impl Play {
                 sections: order.len() as u32,
             },
         };
-        if let Some(track) = self.frozen_refuses(&as_step) {
-            self.note_refused(track);
+        if self.refuses(&as_step) {
             return None;
         }
         let placed = to.placed();

@@ -30,8 +30,9 @@ impl Play {
         let Ok((e, id)) = edits::add_lyric(self.doc(), at, text) else {
             return;
         };
-        self.apply(e, effects);
-        self.select_in_step(TimelineRef::Lyric { id: id.0 }, true);
+        if self.apply(e, effects) {
+            self.select_in_step(TimelineRef::Lyric { id: id.0 }, true);
+        }
     }
 
     pub fn set_lyric(&mut self, id: u32, text: &str, effects: &mut Vec<Effect>) {
@@ -63,7 +64,7 @@ impl Play {
         }
         match edits::paste_lyrics(self.doc(), tick, text) {
             Ok((e, _)) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::OffTheSong) => Some(StatusMessage::SongTooLong),

@@ -382,3 +382,35 @@ fn a_song_that_would_get_too_long_says_so_and_stays() {
     assert_eq!(steps(&m), now.1 + 1);
     assert_ne!(status(&m), Some(StatusMessage::SongTooLong));
 }
+
+#[test]
+fn a_section_step_a_frozen_track_refuses_leaves_the_selection_and_the_step_before() {
+    let (mut m, a, _) = song();
+    cmd(
+        &mut m,
+        Command::Tracks(meloet_protocol::TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::AddMarker {
+            name: "B".into(),
+            tick: Some(3 * BAR),
+        }),
+    );
+    let selected = m.view().timeline.selected;
+    assert!(matches!(selected, Some(TimelineRef::Marker { .. })));
+    let before = (steps(&m), spans(&m));
+    cmd(
+        &mut m,
+        Command::Timeline(TimelineCommand::DuplicateSection { marker: a }),
+    );
+    assert_eq!((steps(&m), spans(&m)), before, "refused");
+    assert!(matches!(
+        status(&m),
+        Some(StatusMessage::FrozenTrack { .. })
+    ));
+    assert_eq!(m.view().timeline.selected, selected);
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    cmd(&mut m, Command::Song(SongCommand::Redo));
+    assert_eq!(m.view().timeline.selected, selected);
+}

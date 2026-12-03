@@ -769,3 +769,42 @@ fn keys_played_while_the_shelf_auditions_are_not_kept() {
     let clip = &clips(&m)[0];
     assert_eq!(notes(&m, clip), [(60, 0, (Q / 2) as u32)]);
 }
+
+#[test]
+fn a_phrase_a_frozen_track_refuses_waits_to_be_kept() {
+    let mut m = at_120();
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip {
+            track: 1,
+            tick: 8 * BAR,
+        }),
+    );
+    played(
+        &mut m,
+        &[still(1, S, on(60)), still(1, S + 200_000, off(60))],
+    );
+    assert!(can_keep(&m));
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    let steps = m.view().song.undo_count;
+    keep(&mut m, 3 * S);
+    assert_eq!(m.view().song.undo_count, steps, "refused");
+    assert!(matches!(
+        status(&m),
+        Some(StatusMessage::FrozenTrack { .. })
+    ));
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen {
+            track: 1,
+            on: false,
+        }),
+    );
+    assert!(can_keep(&m));
+    keep(&mut m, 4 * S);
+    assert_eq!(m.view().song.undo_count, steps + 2, "thawed, then kept");
+    assert!(!can_keep(&m));
+}

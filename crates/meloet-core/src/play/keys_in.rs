@@ -79,14 +79,15 @@ impl Rec {
 
     /// The recording stopped at `tick` in pass `lap`: what each of the other keys tracks
     /// holds, on top of `edit` (or of `doc`), one after the other. Returns the clip of the
-    /// first that has notes.
+    /// first that has notes. A frozen track's notes are left out: `left_out` gets the first
+    /// such track.
     pub(super) fn also_finish(
         &mut self,
         doc: &Doc,
-        tick: i64,
-        lap: u32,
+        (tick, lap): (i64, u32),
         kits: &[TrackId],
         edit: &mut Option<Edit>,
+        left_out: &mut Option<TrackId>,
     ) -> Option<ClipId> {
         let window = self.window();
         let mut first = None;
@@ -99,6 +100,10 @@ impl Rec {
             let Some(recorded) = recorded else {
                 continue;
             };
+            if doc.is_frozen(a.track) {
+                left_out.get_or_insert(a.track);
+                continue;
+            }
             let base = edit.as_ref().map_or(doc, |e| &e.doc);
             let punch = self.punch.is_some();
             let replay = self.also_replay.then(|| kits.contains(&a.track));
@@ -201,7 +206,9 @@ impl Play {
         overdub: bool,
     ) -> Vec<AlsoKeys> {
         let doc = self.doc();
+        // The slots are the engine's, counted with the frozen tracks that are left out.
         (self.also_keys().into_iter().enumerate())
+            .filter(|(_, (track, _))| !doc.is_frozen(*track))
             .map(|(slot, (track, seat))| {
                 let span = joined.or_else(|| TickRange::new(from, from + 1));
                 let clip = (doc.track(track).zip(span))

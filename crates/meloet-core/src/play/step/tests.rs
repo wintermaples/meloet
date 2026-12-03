@@ -496,3 +496,29 @@ fn a_key_while_the_ai_link_writes_is_not_written() {
     chord(m, &[60]);
     assert_eq!(steps(m), n + 1, "written once the batch is closed");
 }
+
+#[test]
+fn a_chord_on_a_frozen_clip_writes_nothing_and_leaves_the_step_before() {
+    let (mut m, _) = with_clip();
+    let m = &mut m;
+    cmd(
+        m,
+        Command::Tracks(meloet_protocol::TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    assert!(on(m));
+    let n = steps(m);
+    let name = m.history_rows(n, n).pop().unwrap().name;
+    key(m, 60, true);
+    key(m, 64, true);
+    key(m, 60, false);
+    key(m, 64, false);
+    assert_eq!(steps(m), n);
+    assert_eq!(m.history_rows(n, n).pop().unwrap().name, name);
+    let clip = clips(m, 0)[0].clone();
+    assert!(notes_of(m, &clip).is_empty());
+    assert_eq!(
+        line(m),
+        0,
+        "the play line does not step on for a chord not written"
+    );
+}

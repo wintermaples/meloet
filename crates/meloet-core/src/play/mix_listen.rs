@@ -221,12 +221,10 @@ impl Play {
             return;
         };
         let only: Option<StripId> = strip.map(strip_id);
-        if let Ok(edit) = apply_mix(self.doc(), &mix, only, snapshot) {
-            let before = self.history.version();
-            self.apply(edit, effects);
-            if self.history.version() != before {
-                self.end_listen_mix();
-            }
+        if let Ok(edit) = apply_mix(self.doc(), &mix, only, snapshot)
+            && self.apply(edit, effects)
+        {
+            self.end_listen_mix();
         }
     }
 
@@ -269,9 +267,7 @@ impl Play {
         // The step looks the heard snapshot up (`mix_follows`): it has its new name first.
         let (old, new) = (name.trim(), to.trim());
         let heard = self.heard_snapshot_named(old, new);
-        let before = self.history.version();
-        self.apply(edit, effects);
-        if heard && self.history.version() == before {
+        if !self.apply(edit, effects) && heard {
             self.heard_snapshot_named(new, old);
         }
     }
@@ -294,7 +290,7 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) {
         if let Ok(edit) = edit {
-            self.apply(edit, effects);
+            let _made = self.apply(edit, effects);
         }
     }
 }

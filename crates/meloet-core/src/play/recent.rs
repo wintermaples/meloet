@@ -474,9 +474,10 @@ impl Play {
         let track = self.song.keys_target()?;
         self.recent_follow_target();
         let nothing = Some(StatusMessage::NothingToKeep);
-        let recorded = self.recent_recorded();
-        self.recent.phrase = None;
-        let Some(recorded) = recorded else {
+        // The phrase is forgotten once it is kept or cannot be; one a frozen track refuses
+        // waits on.
+        let Some(recorded) = self.recent_recorded() else {
+            self.recent.phrase = None;
             return nothing;
         };
         let replay = (replay || self.replay).then(|| self.is_kit(track));
@@ -485,11 +486,16 @@ impl Play {
         } else {
             edit::add_recording(self.doc(), track, recorded.takes, recorded.active)
         };
-        let (mut e, added) = added.ok()?;
+        let Ok((mut e, added)) = added else {
+            self.recent.phrase = None;
+            return None;
+        };
         if let StepKind::Record { track, clip, takes } = e.step {
             e.step = StepKind::KeepPlayed { track, clip, takes };
         }
-        self.apply_selecting(e, None, Some(ClipPick::one(added.clip)), effects);
+        if self.apply_selecting(e, None, Some(ClipPick::one(added.clip)), effects) {
+            self.recent.phrase = None;
+        }
         None
     }
 

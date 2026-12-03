@@ -19,7 +19,7 @@ impl Play {
             return;
         }
         if let Ok(e) = set_outside(self.doc(), TrackId(track), channel, early_ms) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -38,7 +38,9 @@ impl Play {
             return Some(StatusMessage::TooManyTracks);
         }
         let (e, id) = add_outside_return(self.doc(), TrackId(track), self.names).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         self.song.session.armed_vocals.insert(id);
         Some(StatusMessage::OutsideRecordingReady {
             track: self.track_ref(id)?,

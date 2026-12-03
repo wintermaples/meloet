@@ -392,3 +392,40 @@ fn the_lane_setting_shows_the_lane_and_is_kept() {
             .any(|e| matches!(e, Effect::SaveSettings(s) if s.chords_lane))
     );
 }
+
+#[test]
+fn a_chord_a_frozen_follower_refuses_leaves_the_selection_and_the_step_before() {
+    let m = &mut with_notes();
+    add(m, 0, name(0, Q::Major));
+    add(m, BAR, name(0, Q::Major));
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetFollowChords { track: 1, on: true }),
+    );
+    cmd(
+        m,
+        Command::Tracks(meloet_protocol::TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::AddMarker {
+            name: "A".into(),
+            tick: Some(2 * BAR),
+        }),
+    );
+    let selected = m.view().timeline.selected;
+    assert!(matches!(selected, Some(TimelineRef::Marker { .. })));
+    let (n, take) = (steps(m), clips(m)[0].take_id);
+    let second = id_at(m, BAR);
+    let set = TimelineCommand::SetChord {
+        id: second,
+        chord: name(5, Q::Major),
+    };
+    cmd(m, Command::Timeline(set));
+    assert_eq!((steps(m), clips(m)[0].take_id), (n, take), "refused");
+    assert!(matches!(status(m), Some(StatusMessage::FrozenTrack { .. })));
+    assert_eq!(m.view().timeline.selected, selected);
+    cmd(m, Command::Song(SongCommand::Undo));
+    cmd(m, Command::Song(SongCommand::Redo));
+    assert_eq!(m.view().timeline.selected, selected);
+}

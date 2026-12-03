@@ -67,8 +67,11 @@ impl Play {
             return Some(StatusMessage::TooManyTracks);
         }
         let (e, made) = add_track_from_template(self.doc(), &track).ok()?;
+        if self.refuses(&e) {
+            return None;
+        }
         let before = self.song.session.play_target.replace(made);
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         self.selected_track_changed(before);
         None
     }
@@ -91,7 +94,7 @@ impl Play {
             return Some(StatusMessage::ChainDoesNotFit { effects });
         }
         let e = put_chain(self.doc(), strip, &chain).ok()?;
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         None
     }
 

@@ -8,7 +8,7 @@ use meloet_protocol::{
     WorkspaceCommand,
 };
 
-use super::tests::{cmd, ready, record_once, started, status};
+use super::tests::{cmd, open_song, ready, record_once, song_of, started, status};
 use super::*;
 use crate::state::Model;
 
@@ -688,4 +688,43 @@ fn a_vocal_track_selected_when_undo_takes_the_selected_one_away_gets_its_arm() {
     assert_eq!(song.session.play_target, Some(TrackId(3)));
     assert!(song.session.armed_vocals.contains(&TrackId(3)));
     assert_eq!(song.keys_target(), Some(TrackId(1)), "the keys stay");
+}
+
+#[test]
+fn a_clip_a_frozen_track_refuses_opens_no_band_and_selects_no_track() {
+    let mut m = ready();
+    open_song(&mut m, song_of(2));
+    create(&mut m, 1, 0);
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 1, on: true }),
+    );
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SelectTrack {
+            track: 2,
+            from_arm: false,
+        }),
+    );
+    if open_bands(&m).contains(&Band::PianoRoll) {
+        cmd(
+            &mut m,
+            Command::Workspace(WorkspaceCommand::ToggleBand {
+                band: Band::PianoRoll,
+            }),
+        );
+    }
+    let before = (steps(&m), m.view().workspace.layout, m.view().piano_roll);
+    let selected = m.view().song.play_target;
+    create(&mut m, 1, 8 * BAR);
+    assert!(matches!(
+        status(&m),
+        Some(StatusMessage::FrozenTrack { .. })
+    ));
+    assert_eq!(
+        (steps(&m), m.view().workspace.layout, m.view().piano_roll),
+        before
+    );
+    assert_eq!(m.view().song.play_target, selected);
+    assert_eq!(clips_of(&m, 0).len(), 1);
 }

@@ -97,7 +97,7 @@ impl Play {
             return;
         }
         if let Ok(e) = groove::set_groove_parent(self.doc(), track.map(TrackId)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -107,7 +107,7 @@ impl Play {
             return;
         }
         if let Ok(e) = groove::delete_groove(self.doc(), GrooveId(id)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -161,9 +161,9 @@ impl Play {
         let refused = |why| Some(StatusMessage::GrooveNotTaken { why });
         match groove::extract_groove(self.doc(), clip, grid, &name, onsets) {
             Ok((e, id)) => {
-                self.apply(e, effects);
-                // A frozen track does not refuse this, but whatever does: say nothing then.
-                if let Some(kept) = self.doc().grooves.get(id) {
+                if self.apply(e, effects)
+                    && let Some(kept) = self.doc().grooves.get(id)
+                {
                     let name = kept.name.clone();
                     let q = &mut self.song.session.roll.quantize;
                     *q = q.with_groove(Choice::Stored(id), q.groove_velocity);
@@ -230,7 +230,9 @@ impl Play {
         let (edited, count) =
             quantize::quantize_hearing(self.doc(), clip, &indexes(picked), settings, parent_audio)
                 .ok()?;
-        self.apply_notes(Ok(edited), effects);
+        if !self.apply_notes(Ok(edited), effects) {
+            return None;
+        }
         Some(StatusMessage::Quantized {
             division: settings.grid.division(),
             triplet: settings.grid.triplet,

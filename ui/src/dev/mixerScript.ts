@@ -1,7 +1,8 @@
 // Development only (MELOET_UI_SCRIPT with mix-* parts): scrolls the mixer's strips sideways the way a smooth scroll does,
 // so that the frame profile (gl/profile.ts) can be read while the strips move under the pinned master.
 //   mix-scroll:N  N steps of STEP_PX, one each animation frame (turns at the ends). The box's own scroll events go
-//                 through the page as a person's would (the meters are drawn again, both halves in each frame).
+//                 through the page as a person's would (the meters' copies move with the strips; a copy is drawn
+//                 again when a strip comes into view or leaves it).
 // A synthetic wheel does not scroll a box, so the step sets scrollLeft, as hist-scroll sets scrollTop.
 // The record has the shape of script.ts, so ui_script_summary.py reads it.
 

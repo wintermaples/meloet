@@ -8,6 +8,10 @@ use crate::BundleStamp;
 #[test]
 fn what_cannot_be_read_inside_a_bundle_is_left_out_of_its_stamp() {
     use std::os::unix::fs::PermissionsExt;
+    if meloet_os::user::id() == 0 {
+        eprintln!("skipped: root reads a folder nobody may read");
+        return;
+    }
     let dir = temp_dir("stamp-unreadable");
     let bundle = dir.join("Thing.lv2");
     std::fs::create_dir_all(bundle.join("closed")).unwrap();

@@ -249,18 +249,26 @@ fn a_key_struck_again_under_a_long_old_note_cuts_it() {
     assert_eq!(r.cut, [(0, BAR)]);
 }
 
+thread_local! {
+    /// The new notes looked at around an old one, counted by `replaced`.
+    pub(super) static STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 #[test]
 fn many_notes_stay_fast() {
-    let old: Vec<Heard> = (0..20_000)
-        .map(|i| h(i * 60, 50, 40 + (i % 40) as u8))
-        .collect();
-    let new: Vec<Heard> = (0..4_000)
-        .map(|i| h(i * 200, Q, 50 + (i % 20) as u8))
-        .collect();
-    let t = std::time::Instant::now();
-    let r = replaced(&old, &new, false);
-    assert!(!r.goes.is_empty());
-    assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+    // Twice the notes at the same density take about twice the steps, not four times.
+    let steps = |n: i64| {
+        let old: Vec<Heard> = (0..5 * n)
+            .map(|i| h(i * 60, 50, 40 + (i % 40) as u8))
+            .collect();
+        let new: Vec<Heard> = (0..n).map(|i| h(i * 200, Q, 50 + (i % 20) as u8)).collect();
+        STEPS.with(|steps| steps.set(0));
+        let r = replaced(&old, &new, false);
+        assert!(!r.goes.is_empty());
+        STEPS.with(std::cell::Cell::get)
+    };
+    let (half, whole) = (steps(2_000), steps(4_000));
+    assert!(half > 0 && whole < 3 * half, "{half} then {whole}");
 }
 
 // ---- the edit ----

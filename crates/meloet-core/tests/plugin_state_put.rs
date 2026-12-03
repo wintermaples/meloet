@@ -111,19 +111,24 @@ fn a_state_put_while_the_engine_runs_is_the_state_said_next() {
         }
         parts
     });
-    std::thread::sleep(Duration::from_millis(50));
+    // The plugin has run a block: from here on it takes a state only with its next block.
+    let sounding = || peaks.lock().unwrap().last().is_some_and(|&peak| peak > 0.0);
+    assert!(wait_for(Duration::from_secs(30), || sounding().then_some(())).is_some());
     for round in 0..10 {
         let level = 0.1 + 0.05 * f64::from(round);
         wait(|done| hosts.set_state(id, level_state(level), done)).unwrap();
         let said = wait(|done| hosts.state(id, done)).unwrap();
         assert_eq!(said, level_state(level), "round {round}");
     }
-    std::thread::sleep(Duration::from_millis(30));
+    // The plugin sounds at the last level put in, once its block has taken the state in and
+    // a block after it has come back in time.
+    let last = || *peaks.lock().unwrap().last().unwrap();
+    let at_last_level = wait_for(Duration::from_secs(30), || {
+        ((last() - 0.55).abs() < 0.02).then_some(())
+    });
+    assert!(at_last_level.is_some(), "{}", last());
     stop.store(true, SeqCst);
     let parts = blocks.join().unwrap();
-    // The plugin sounded at the last level put in.
-    let last = *peaks.lock().unwrap().last().unwrap();
-    assert!((last - 0.55).abs() < 0.02, "{last}");
     assert!(news.try_recv().is_err(), "nothing stopped");
     drop((hosts, parts));
 }

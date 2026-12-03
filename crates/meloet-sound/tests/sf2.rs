@@ -299,13 +299,10 @@ fn a_preset_that_names_many_zones_again_and_again_is_read_at_once() {
     let font = Font::new(vec![flat_sample()], vec![inst], vec![preset]);
     let file = TempFile::new("again", &font.bytes());
     let sf = file.open();
-    let began = std::time::Instant::now();
     assert!(sf.keys(0, 0).unwrap().is_empty());
-    assert!(
-        began.elapsed() < std::time::Duration::from_secs(2),
-        "{:?}",
-        began.elapsed()
-    );
+    // The reader's cap and one instrument more, not the 16 384 x 16 384 the tables name.
+    let looked_at = meloet_sound::sf2::LOOKED_AT.get();
+    assert!(looked_at <= (1 << 20) + 16_384, "{looked_at}");
 }
 
 /// Opens the bytes as a file and, when that works, lists, loads and plays what is there.

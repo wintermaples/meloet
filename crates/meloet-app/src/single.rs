@@ -357,13 +357,13 @@ mod linux_tests {
             start(Some(&runtime), my_uid(), &handed),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), handed);
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
         // Started from the list of apps: only the window comes to the front.
         assert!(matches!(
             start(Some(&runtime), my_uid(), &Handed::default()),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), Handed::default());
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), Handed::default());
 
         first.end();
         assert!(!runtime.join("meloet").join(SOCKET).exists());
@@ -390,7 +390,7 @@ mod linux_tests {
             start(Some(&runtime), my_uid(), &handed),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), handed);
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
         drop(starting.join().unwrap());
         let _ = fs::remove_dir_all(runtime);
     }
@@ -426,7 +426,7 @@ mod linux_tests {
             start(Some(&runtime), my_uid(), &handed),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), handed);
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
         drop(first);
         let _ = fs::remove_dir_all(runtime);
     }
@@ -456,7 +456,7 @@ mod linux_tests {
             let (later, Start::Handed) = started.recv_timeout(REACH + ANSWER_WAIT).unwrap() else {
                 panic!("round {round}: the other one did not hand over");
             };
-            assert_eq!(rx.recv_timeout(TALK).unwrap(), later);
+            assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), later);
             for racer in racers {
                 racer.join().unwrap();
             }

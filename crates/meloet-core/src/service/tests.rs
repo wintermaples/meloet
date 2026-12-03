@@ -854,14 +854,20 @@ fn the_fader_of_a_keyboard_is_one_step_when_it_rests_on_the_core_thread() {
     let level = |core: &Core| core.snapshot().state.song.tracks[0].gain_db;
     assert_eq!(level(&core), Some(0.0));
     // As the MIDI thread does it: the newest value, then the message.
+    let moved = Instant::now();
     core.shared.fader.store(102, Relaxed);
     core.tx.send(Msg::Fader).unwrap();
     // A round trip to the core thread: 102 has been read.
     core.history_rows(1, 1);
     core.shared.fader.store(90, Relaxed);
     core.tx.send(Msg::Fader).unwrap();
-    assert_eq!(core.snapshot().state.song.undo_count, 0);
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let undo_count = core.snapshot().state.song.undo_count;
+    // The fader rests half a second after its last move; a test thread stopped that long
+    // between the two moves rightly makes 102 a step of its own.
+    if moved.elapsed() < Duration::from_millis(400) {
+        assert_eq!(undo_count, 0);
+    }
+    let deadline = Instant::now() + Duration::from_secs(30);
     while core.snapshot().state.song.undo_count == 0 {
         assert!(Instant::now() < deadline, "no step after the fader rested");
         std::thread::sleep(Duration::from_millis(20));

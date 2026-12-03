@@ -151,6 +151,8 @@ pub fn replaced(old: &[Heard], new: &[Heard], drums: bool) -> Replaced {
             let notes = &new[p.notes.clone()];
             let upto = notes.partition_point(|n| n.start <= o.start + REPLAY_JOIN);
             for (i, n) in notes[..upto].iter().enumerate().rev() {
+                #[cfg(test)]
+                tests::STEPS.with(|steps| steps.set(steps.get() + 1));
                 if ends[p.notes.start + i] < o.start - REPLAY_JOIN {
                     break;
                 }

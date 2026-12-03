@@ -151,7 +151,9 @@ pub trait Instrument: Send {
     /// has sent every event that comes before it. An instrument that renders somewhere else
     /// (a plugin in another process) starts now, so that all of them work at the same time
     /// while the engine goes through its tracks. No `event` comes between this and the
-    /// `render` it announces; a `render` may also come unannounced.
+    /// `render` it announces; a `render` may also come unannounced. It announces a `render` in
+    /// the same block of the engine only: one may be left without it (a track whose baked
+    /// sound is heard alone is not rendered).
     fn ask(&mut self, _frames: usize) {}
     /// Whether the instrument renders somewhere else and is to be asked before the engine
     /// goes through its tracks ([`Instrument::ask`]): a plugin in another process, a synth

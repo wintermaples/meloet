@@ -24,6 +24,7 @@
   import { ccLanes, type LaneTag } from "./band.svelte";
   import { dragReading, onDragCancel } from "../../state/drag.svelte";
   import { prView } from "../../state/view.svelte";
+  import { shown } from "../../state/shown.svelte";
 
   interface Props {
     g: G.RollGeom;
@@ -70,12 +71,14 @@
   }
   const fold = (tag: LaneTag) => (ccLanes.open = ccLanes.open.filter((x) => x !== tag));
 
-  const selectedRanges = $derived(take && pr.take === take.take.id ? pr.selectedControls : []);
+  /** The selection as drawn (it stays while the clip's next take is fetched), and the one intents are made from. */
+  const selectedRanges = $derived(take ? (shown.marks?.selectedControls ?? []) : []);
+  const sentRanges = $derived(take && pr.take === take.take.id ? pr.selectedControls : []);
 
   // While 「ペダルのにごり取り」 is open, a frame on the sustain lane over each spot it lists.
   let sustainW = $state(0);
   const marks = $derived(
-    pedalFix.open && take && pr.take === take.take.id ? pedalMarks(pr.pedal, pedalFix.strength, new Set(pedalFix.excluded), g, sustainW) : [],
+    pedalFix.open && take && shown.marks ? pedalMarks(shown.marks.pedal, pedalFix.strength, new Set(pedalFix.excluded), g, sustainW) : [],
   );
   const selFlags = $derived(take ? Notes.selectionFlags(take.take.controlTicks.length, selectedRanges) : null);
 
@@ -103,7 +106,7 @@
     grid: () => (tick: number, floor: boolean) => gridTick(map, tick, step, floor, pr.grid.division === 0),
     meter: () => map,
     tool: () => prView.tool,
-    selected: () => selectedRanges,
+    selected: () => sentRanges,
     reachPx: () => metrics.px("space.1"),
     stillPx: () => metrics.px("space.1"),
     send: (c: Command) => {

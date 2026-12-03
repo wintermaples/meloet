@@ -46,16 +46,22 @@
   /** Positions are counted following time signature changes (lengths in beats of the time signature at that place). */
   const meter = $derived(mapOf(app.timeline));
   const take = $derived(shown.take);
+  /** The clip the take is drawn in and what is drawn as selected in it: both stay while the clip's next take is fetched (state/shown.svelte.ts). */
+  const at = $derived(shown.takeClip);
+  const marks = $derived(take !== null && at !== null ? shown.marks : null);
   /** The shown take is the same as the take of Rust's pianoRoll (intents may be sent). */
   const live = $derived(take !== null && shown.clip !== null && pr.take === take.id);
-  /** Intents that edit may be sent: not while recording or counting in (Rust takes none then). */
-  const editable = $derived(live && !songBusy(app));
+  /** Intents that edit may be sent: not while recording or counting in (Rust takes none then). Everything that sends asks this. */
+  const sendable = $derived(live && !songBusy(app));
+  /** The look of what may be edited: as `sendable`, but it stays while the clip's next take is fetched. */
+  const editable = $derived(marks !== null && !songBusy(app));
   const drums = $derived(rollShowsDrums(app, shown.clip, shown.track));
-  const summary = $derived(live ? selectedSummary(take!, shown.clip!, pr.selectedNotes, meter, 64, (k) => keyLabel(k, drums)) : null);
+  const summary = $derived(marks ? selectedSummary(take!, at!, marks.selectedNotes, meter, 64, (k) => keyLabel(k, drums)) : null);
   const count = $derived(summary?.count ?? 0);
   /** The keys of the selected notes (the same names grouped; spec 3 (85)). */
-  const selectedKeys = $derived(live ? indexesOf(pr.selectedNotes).filter((i) => i < take!.keys.length).map((i) => take!.keys[i]!) : []);
-  const selected = $derived(live ? indexesOf(pr.selectedNotes).filter((i) => i < take!.starts.length) : []);
+  const selectedKeys = $derived(marks ? indexesOf(marks.selectedNotes).filter((i) => i < take!.keys.length).map((i) => take!.keys[i]!) : []);
+  /** The selected notes as drawn. An intent takes them only while `sendable`: then they are Rust's own. */
+  const selected = $derived(marks ? indexesOf(marks.selectedNotes).filter((i) => i < take!.starts.length) : []);
   const quantized = $derived((take?.origin ?? 0) !== 0);
   const q = $derived(pr.quantize);
 
@@ -98,11 +104,11 @@
   let editing = $state<{ name: FieldName; draft: string; token: number } | null>(null);
   let tokens = 0;
   const fieldButtons: Partial<Record<FieldName, HTMLButtonElement>> = $state({});
-  const specOf = (name: FieldName) => (editable && selected.length > 0 ? noteFieldSpec(name, take!, shown.clip!, selected, meter, drums) : null);
+  const specOf = (name: FieldName) => (editable && selected.length > 0 ? noteFieldSpec(name, take!, at!, selected, meter, drums) : null);
   const editSpec = $derived(editing ? specOf(editing.name) : null);
 
   function openField(name: FieldName): void {
-    const spec = specOf(name);
+    const spec = sendable ? specOf(name) : null;
     if (spec) editing = { name, draft: spec.initial, token: ++tokens };
   }
 
@@ -115,7 +121,7 @@
   function finishField(value: number, tab: -1 | 0 | 1, clamped: FieldRead["clamped"]): void {
     const e = editing;
     const spec = editSpec;
-    if (!e || !spec) return;
+    if (!e || !spec || !sendable) return;
     const command = commitCommand(spec, value, take!.id, selected);
     if (command) send(command);
     if (clamped) send(clampCommand(clamped));
@@ -125,7 +131,7 @@
   }
 
   function rejectField(): void {
-    if (editing && editSpec) send(rejectCommand(editSpec, fieldText[editing.name]));
+    if (editing && editSpec && sendable) send(rejectCommand(editSpec, fieldText[editing.name]));
   }
 
   // ---- Align length / change velocity together (the change-all row) ----
@@ -157,7 +163,7 @@
 
   function matchBulk(name: Bulk): void {
     const spec = bulkSpecs[name];
-    if (!spec || !editable) return;
+    if (!spec || !sendable) return;
     const r = readField(spec, bulkDrafts[name]);
     if (r === null) {
       send(rejectCommand(spec, fieldText[name]));
@@ -213,7 +219,7 @@
   const toolBroken = (f: ToolField) => toolDrafts[f].trim() !== "" && readTool(f, toolDrafts[f]) === null;
 
   function applyTool(tool: Tool): void {
-    if (!toolUsable) return;
+    if (!toolUsable || !sendable) return;
     const fields = TOOL_INPUTS[tool];
     const reads = fields.map((f) => readTool(f, toolDrafts[f]));
     const bad = fields.findIndex((_, i) => reads[i] === null);
@@ -245,8 +251,8 @@
     ev.stopPropagation();
   }
 
-  const legato = () => toolUsable && send({ type: "legato", take: take!.id, notes: selected });
-  const shapeNotes = (shape: NoteShape) => toolUsable && send({ type: "shapeNotes", take: take!.id, notes: selected, shape });
+  const legato = () => toolUsable && sendable && send({ type: "legato", take: take!.id, notes: selected });
+  const shapeNotes = (shape: NoteShape) => toolUsable && sendable && send({ type: "shapeNotes", take: take!.id, notes: selected, shape });
   const TRANSPOSE = [
     [-12, "inspector.transposeDownOctave"],
     [-1, "inspector.transposeDown"],
@@ -265,7 +271,7 @@
   const grooveUse = $derived(grooveUses(grooves));
   const shownClip = $derived(app.arrange.pianoRollClip);
   const canExtract = $derived(editable && shownClip !== null);
-  const extractGroove = () => canExtract && send({ type: "extractGroove", clip: shownClip! });
+  const extractGroove = () => canExtract && sendable && send({ type: "extractGroove", clip: shownClip! });
   const canDeleteGroove = $derived(grooveUse.remove !== null && !songBusy(app));
   const deleteGroove = () => canDeleteGroove && send({ type: "deleteGroove", id: grooveUse.remove! });
 
@@ -298,8 +304,8 @@
 
   const canQuantize = $derived(editable && take!.starts.length > 0);
   const canUnquantize = $derived(editable && quantized);
-  const quantize = () => canQuantize && send({ type: "quantize", take: take!.id, notes: selected });
-  const unquantize = () => canUnquantize && send({ type: "unquantize", take: take!.id, notes: selected });
+  const quantize = () => canQuantize && sendable && send({ type: "quantize", take: take!.id, notes: selected });
+  const unquantize = () => canUnquantize && sendable && send({ type: "unquantize", take: take!.id, notes: selected });
 
   const gridRows = GRID_DIVISIONS.map((d) => ({ value: d as number, label: gridText(d, false) }));
   const alignRows: { value: QuantizeAlign; label: string }[] = [

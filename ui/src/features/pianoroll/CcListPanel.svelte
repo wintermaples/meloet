@@ -34,9 +34,10 @@
   /** Positions are counted following time signature changes (lengths in beats of the time signature at that place). */
   const meter = $derived(mapOf(app.timeline));
   const take = $derived(shown.take);
-  const clip = $derived(shown.clip);
+  /** Where the take is drawn, and below what is drawn as selected in it: both stay while the clip's next take is fetched (state/shown.svelte.ts). */
+  const clip = $derived(shown.takeClip);
   const count = $derived(take?.controlTicks.length ?? 0);
-  const selected = $derived(take && app.pianoRoll.take === take.id ? app.pianoRoll.selectedControls : []);
+  const selected = $derived(take ? (shown.marks?.selectedControls ?? []) : []);
   const rowH = $derived(metrics.px("size.row.s"));
 
   const groups = $derived(take ? ccGroups(take) : []);

@@ -14,23 +14,32 @@ import * as app from "../support/fake-app.svelte";
 vi.mock("../../src/state/app.svelte", () => import("../support/fake-app.svelte"));
 
 const shownTake = vi.hoisted(() => ({ take: null as TakeNotes | null }));
-vi.mock("../../src/state/shown.svelte", () => ({
-  shown: {
-    get clip() {
-      return null;
+vi.mock("../../src/state/shown.svelte", async () => {
+  const fake = await import("../support/fake-app.svelte");
+  return {
+    shown: {
+      get clip() {
+        return null;
+      },
+      get track() {
+        return null;
+      },
+      get take() {
+        return shownTake.take;
+      },
+      get origin() {
+        return null;
+      },
+      get takeClip() {
+        return null;
+      },
+      get marks() {
+        return shownTake.take ? (fake.current.state?.pianoRoll ?? null) : null;
+      },
     },
-    get track() {
-      return null;
-    },
-    get take() {
-      return shownTake.take;
-    },
-    get origin() {
-      return null;
-    },
-  },
-  followShownTake: () => {},
-}));
+    followShownTake: () => {},
+  };
+});
 
 const LONG = "コンガ（高 ・ ミュート）のとても長い名前";
 

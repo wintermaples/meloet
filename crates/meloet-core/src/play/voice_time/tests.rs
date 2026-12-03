@@ -6,8 +6,8 @@ use meloet_model::{
     TrackKind, WarpMarker,
 };
 use meloet_protocol::{
-    ArrangeCommand, AudioCommand, BlobPart, Command, SongCommand, StepName, VoiceLeadView,
-    VoiceState,
+    ArrangeCommand, AudioCommand, BlobPart, Command, NotesCommand, SongCommand, StepName,
+    TimelineCommand, VoiceLeadView, VoiceState,
 };
 use meloet_stretch::PitchTrack;
 
@@ -320,6 +320,58 @@ fn the_heads_of_the_chosen_blobs_go_to_the_beat_in_one_step() {
         );
     }
     assert_eq!(steps(&m), 1);
+}
+
+#[test]
+fn the_beat_a_head_goes_to_is_a_line_of_the_grid_the_roll_draws() {
+    // One bar of 2/4, then 4/4: the bar lines are at 2, 6 and 10 quarters.
+    let mut m = song();
+    for command in [
+        Command::Timeline(TimelineCommand::SetMeter { num: 2, den: 4 }),
+        Command::Timeline(TimelineCommand::AddMeterChange {
+            bar: 1,
+            num: 4,
+            den: 4,
+        }),
+        Command::Notes(NotesCommand::SetGrid {
+            division: 0,
+            triplet: false,
+        }),
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(CLIP) }),
+    ] {
+        cmd(&mut m, command);
+    }
+    // The second blob starts 240 frames before the line of bar 3, and nearer to it than to
+    // any multiple of a 4/4 bar counted from the head of the song.
+    let head = 180_000 - 240;
+    let done = VoiceDone::Found(voice_at(20, 375));
+    m.handle(Input::VoiceListened { key: KEY, done });
+    assert_eq!(tick_of(&m, 180_000), (6 * Q) as f64);
+    let before = steps(&m);
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SnapVoiceBlobs {
+            clip: CLIP,
+            take: TAKE,
+            blobs: vec![head],
+            grid: BAR,
+        }),
+    );
+    assert_eq!(steps(&m), before + 1);
+    let now = warp(&m);
+    assert!(now.contains(&(head, 180_000)), "{now:?}");
+    // On the line: nothing more.
+    let take = take(&m);
+    cmd(
+        &mut m,
+        Command::Audio(AudioCommand::SnapVoiceBlobs {
+            clip: CLIP,
+            take,
+            blobs: vec![head],
+            grid: BAR,
+        }),
+    );
+    assert_eq!(steps(&m), before + 1);
 }
 
 #[test]

@@ -19,7 +19,7 @@ use meloet_model::edit::{Edit, EditError};
 use meloet_model::effects::{EffectKind as ModelEffect, ParamShape};
 use meloet_model::{
     Bus, Gain, InstrumentRef, LaneHome as Home, Pan, PluginPlace, SoundKnob, StepKind, StripId,
-    TrackId, knob_usable,
+    TickRange, TrackId, knob_usable,
 };
 use meloet_protocol::{
     AutoCurve, AutoSelection, AutoShape, AutoTarget, AutomationView, CurveKind, LaneCurve,
@@ -65,10 +65,13 @@ impl LaneNames {
 /// A lane as core names it: where it lives (a track, or the master) and what it moves.
 pub(super) type LaneKey = (Home, ModelTarget);
 
-/// What one hand writes: the values it sounded, in each pass of the loop.
+/// What one hand writes: the values it sounded, pass by pass.
 #[derive(Debug, Clone, Default)]
 struct Writing {
-    /// By lap, the oldest first.
+    /// The oldest first, each with the lap of the recording it was heard in. Inside a pass
+    /// the place heard never goes back: the loop turning, with or without a recording that
+    /// counts its laps, and a locate back each start the next pass. So a later pass is
+    /// written over an earlier one, and the values of two never mix.
     passes: Vec<(u32, Vec<AutoPoint>)>,
 }
 
@@ -76,18 +79,36 @@ impl Writing {
     fn add(&mut self, lap: u32, tick: u64, value: f32) {
         let point = AutoPoint::new(tick, value);
         match self.passes.last_mut() {
-            Some((l, points)) if *l == lap => points.push(point),
+            Some((l, points)) if *l == lap && points.last().is_none_or(|p| p.tick <= tick) => {
+                points.push(point);
+            }
             _ => self.passes.push((lap, vec![point])),
         }
     }
 
-    fn first_tick(&self) -> Option<u64> {
-        self.passes.first()?.1.first().map(|p| p.tick)
-    }
-
-    /// Whether it went on into a later pass of the loop.
-    fn looped(&self) -> bool {
-        self.passes.len() > 1
+    /// Where the frame of what is written starts: the earliest place a pass began at, and
+    /// the loop's head when that is earlier and the hand went on into a later turn of the
+    /// loop. A pass that began before the one before it, both inside the loop, is taken as
+    /// a turn.
+    fn frame_start(&self, loop_range: Option<TickRange>) -> Option<u64> {
+        let heads = || {
+            self.passes
+                .iter()
+                .filter_map(|(lap, p)| Some((*lap, p.first()?.tick)))
+        };
+        let first = heads().map(|(_, tick)| tick).min()?;
+        let inside = |range: TickRange, tick: u64| range.start() <= tick && tick < range.end();
+        let turned = |range: TickRange| {
+            heads()
+                .zip(heads().skip(1))
+                .any(|((lap, was), (next, now))| {
+                    lap != next || (now < was && inside(range, now) && inside(range, was))
+                })
+        };
+        match loop_range {
+            Some(range) if turned(range) => Some(first.min(range.start())),
+            _ => Some(first),
+        }
     }
 }
 
@@ -558,6 +579,35 @@ impl Play {
         row.is_some_and(|row| !matches!(row.shape, Shape::Continuous))
     }
 
+    /// How many values the parameter of a plugin takes that a lane of steps moves, while
+    /// the parameters panel shows that plugin; the song does not know it
+    /// (`auto::step_count`), and with another plugin shown nobody does.
+    fn plugin_step_count(&self, key: LaneKey) -> Option<u32> {
+        use meloet_plugin::wire::ParamShape as Shape;
+        self.lane_at(key).filter(|l| l.step)?;
+        let (place, param) = self.plugin_of_lane(key.0.track()?, key.1)?;
+        match self.shown_param(place, param)?.shape {
+            Shape::Continuous => None,
+            Shape::Stepped { steps } => Some(steps),
+            Shape::Toggle => Some(2),
+        }
+    }
+
+    /// A value a point of the lane `key` is given, on a step of a plugin's parameter.
+    fn on_plugin_step(&self, key: LaneKey, value: f32) -> f32 {
+        (self.plugin_step_count(key)).map_or(value, |steps| auto::on_step(value, steps))
+    }
+
+    /// `e`, which gave the points at `places` of its lane `id` their values, with those on
+    /// the steps of a plugin's parameter. `None` when nothing is left to change.
+    fn on_plugin_steps(&self, e: Edit, id: LaneId, places: &[usize]) -> Option<(Edit, LaneId)> {
+        let key = e.doc.lane(id).map(|(home, l)| (home, l.target));
+        match key.and_then(|key| self.plugin_step_count(key)) {
+            Some(steps) => auto::put_on_steps(self.doc(), e, id, places, steps).ok(),
+            None => Some((e, id)),
+        }
+    }
+
     /// `DeleteLane`. A lane that moved its target leaves it at the value of the line at the
     /// play line, so that the sound does not jump. A plugin keeps what
     /// the lane last gave it.
@@ -595,7 +645,9 @@ impl Play {
             return;
         };
         let flat = self.hand_place((home, l.target));
-        if let Ok((e, id, at)) = auto::add_point(self.doc(), LaneId(lane), tick, value, flat) {
+        if let Ok((e, id, at)) = auto::add_point(self.doc(), LaneId(lane), tick, value, flat)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &[at])
+        {
             self.apply_points(e, id, vec![at as u32], effects);
         }
     }
@@ -611,6 +663,7 @@ impl Play {
         let picked: Vec<usize> = points.iter().map(|&i| i as usize).collect();
         if let Ok((e, id, at)) =
             auto::move_points(self.doc(), LaneId(lane), &picked, d_tick, d_value)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &at)
         {
             let at = at.into_iter().map(|i| i as u32).collect();
             self.apply_points(e, id, at, effects);
@@ -668,6 +721,7 @@ impl Play {
         let lane = LaneId(lane);
         if let Ok((e, id, at)) =
             auto::insert_shape(self.doc(), lane, shape, start, end, rate, values, flat)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &at)
         {
             let at = at.into_iter().map(|i| i as u32).collect();
             self.apply_points(e, id, at, effects);
@@ -684,7 +738,9 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) {
         let picked: Vec<usize> = points.iter().map(|&i| i as usize).collect();
-        if let Ok((e, id)) = auto::scale_points(self.doc(), LaneId(lane), &picked, pivot, factor) {
+        if let Ok((e, id)) = auto::scale_points(self.doc(), LaneId(lane), &picked, pivot, factor)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &picked)
+        {
             let mut at = points.to_vec();
             at.sort_unstable();
             at.dedup();
@@ -851,6 +907,7 @@ impl Play {
             return (LetGo::Free, false);
         };
         if !typed && lane.step && self.armed(key) && self.can_write() {
+            let place = self.on_plugin_step(key, place);
             if let Some((_, tick)) = heard
                 && let Ok((e, _)) = auto::write_press(self.doc(), key.0, key.1, tick, place)
             {
@@ -885,8 +942,11 @@ impl Play {
 
     /// The step of what a hand wrote.
     fn write_down(&mut self, key: LaneKey, w: &Writing, effects: &mut Vec<Effect>) {
-        let passes: Vec<Vec<AutoPoint>> = w.passes.iter().map(|(_, p)| p.clone()).collect();
-        let flat = self.hand_place(key);
+        let fit = |value| self.on_plugin_step(key, value);
+        let passes: Vec<Vec<AutoPoint>> = (w.passes.iter())
+            .map(|(_, pass)| (pass.iter().map(|p| AutoPoint::new(p.tick, fit(p.value)))).collect())
+            .collect();
+        let flat = fit(self.hand_place(key));
         if let Ok((e, _)) = auto::write(self.doc(), key.0, key.1, &passes, flat) {
             let _made = self.apply(e, effects);
         }
@@ -1233,13 +1293,9 @@ impl Play {
                 let Hand::Write(w) = hand else {
                     return None;
                 };
-                let from_tick = match (w.looped(), self.doc().loop_range) {
-                    (true, Some(range)) => range.start(),
-                    _ => w.first_tick()?,
-                };
                 Some(WritingLane {
                     lane: lane_ref(key),
-                    from_tick,
+                    from_tick: w.frame_start(self.doc().loop_range)?,
                 })
             })
             .collect();

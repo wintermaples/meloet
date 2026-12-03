@@ -35,7 +35,7 @@ fn a_dragged_height_is_a_setting_and_no_step() {
         Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer }),
     );
     let before = m.view();
-    assert_eq!(before.workspace.layout.lower[0].height, 616.0);
+    assert_eq!(before.workspace.layout.lower[0].height, 520.0);
     assert_eq!(before.workspace.layout.lower_smallest, [516.0]);
 
     let effects = cmd(&mut m, sizes(&[(Band::Mixer, Some(560.0))]));

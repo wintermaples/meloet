@@ -267,7 +267,8 @@ describe("the fake's side", () => {
     bands.toggle("pianoRoll");
     const roll = bands.layout({ lyricsLane: true, lyricsStrip: true });
     expect(roll.lyricsStrip).toBe(true);
-    expect(roll.lower[0]!.height).toBe(bands.layout().lower[0]!.height - 24);
+    // The lane is a row of the arrange, which keeps its track row above the piano roll (spec 3 (3b)).
+    expect(roll.lower[0]!.height).toBe(bands.layout({ lyricsLane: true, lyricsStrip: false }).lower[0]!.height - 24);
   });
 
   it("answers the intents as Rust does: steps, the setting, the strip while playing", async () => {

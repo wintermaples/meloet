@@ -1195,13 +1195,13 @@ fn bands_and_the_scale() {
     );
     let l = layout(&m);
     assert_eq!(l.meter, MeterSize::Slim);
-    assert!(l.arrange_overview);
-    assert_eq!(l.arrange_height, 40.0);
+    assert!(!l.arrange_overview);
+    assert_eq!(l.arrange_height, 136.0);
     assert_eq!(
         l.lower,
         [LowerBandView {
             band: Band::PianoRoll,
-            height: 800.0 - 24.0 - 48.0 - 24.0 - 40.0 - 24.0 - 24.0
+            height: 800.0 - 24.0 - 48.0 - 24.0 - 136.0 - 24.0 - 24.0
         }]
     );
     assert!(l.show_back_hint);
@@ -1287,10 +1287,10 @@ fn viewport_is_css_px_and_the_rules_work_at_100_percent() {
     );
     let l = m.view().workspace.layout;
     assert_eq!(l.meter, MeterSize::Slim);
-    assert_eq!(l.arrange_height, 40.0);
+    assert_eq!(l.arrange_height, 60.0);
     assert_eq!(
         l.lower[0].height,
-        720.0 - 24.0 - 48.0 - 24.0 - 40.0 - 24.0 - 24.0
+        720.0 - 24.0 - 48.0 - 24.0 - 60.0 - 24.0 - 24.0
     );
 
     // Other scales and broken sizes are ignored.
@@ -1423,18 +1423,17 @@ fn the_note_glow_is_a_setting_and_not_a_step() {
 #[test]
 fn arrange_lower_than_one_track_row_is_drawn_as_the_overview() {
     let mut m = fresh();
-    // The piano roll grows up to 760 before the arrange view does (with the slim meter, 144 more).
+    // With one band open the arrange gets up to its track row before the band grows (spec 3
+    // (3b)): under the mixer's smallest, 136 from a window of 796.
     cmd(
         &mut m,
-        Command::Workspace(WorkspaceCommand::ToggleBand {
-            band: Band::PianoRoll,
-        }),
+        Command::Workspace(WorkspaceCommand::ToggleBand { band: Band::Mixer }),
     );
     let l = m.view().workspace.layout;
-    assert_eq!(l.arrange_height, 40.0);
-    assert!(l.arrange_overview);
+    assert_eq!(l.arrange_height, 136.0);
+    assert!(!l.arrange_overview);
 
-    for (height, arrange, overview) in [(1039.0, 135.0, true), (1040.0, 136.0, false)] {
+    for (height, arrange, overview) in [(795.0, 135.0, true), (796.0, 136.0, false)] {
         cmd(
             &mut m,
             Command::Workspace(WorkspaceCommand::SetViewport {
@@ -1624,10 +1623,10 @@ fn unfit_scales_follow_the_screen() {
     assert!(m.view().workspace.unfit_scales.is_empty());
     for ((width, height), unfit) in [
         ((1920.0, 1080.0), vec![]),
-        ((1280.0, 800.0), vec![]),
-        ((1279.0, 800.0), vec![125]),
-        ((1280.0, 799.0), vec![125]),
-        ((1200.0, 700.0), vec![125]),
+        ((1600.0, 900.0), vec![]),
+        ((1599.0, 900.0), vec![125]),
+        ((1600.0, 899.0), vec![125]),
+        ((1366.0, 768.0), vec![125]),
         // 100 is never listed.
         ((800.0, 400.0), vec![125]),
     ] {
@@ -1645,8 +1644,8 @@ fn unfit_scales_follow_the_screen() {
 #[test]
 fn a_scale_that_does_not_fit_is_not_taken() {
     let mut m = playing();
-    screen(&mut m, 1200.0, 700.0);
-    viewport(&mut m, 1100.0, 640.0);
+    screen(&mut m, 1440.0, 900.0);
+    viewport(&mut m, 1280.0, 720.0);
     assert_eq!(status(&m), idle());
 
     assert!(
@@ -1678,7 +1677,7 @@ fn a_scale_that_does_not_fit_is_not_taken() {
 #[test]
 fn a_new_scale_grows_a_window_that_is_too_small_for_it() {
     let mut m = playing();
-    viewport(&mut m, 1024.0, 900.0);
+    viewport(&mut m, 1280.0, 1000.0);
     assert_eq!(
         cmd(
             &mut m,
@@ -1688,14 +1687,14 @@ fn a_new_scale_grows_a_window_that_is_too_small_for_it() {
         1
     );
     let ws = m.view().workspace;
-    // Only the width was too small: 1280x800 is the smallest window at 125 %.
-    assert_eq!((ws.viewport_width, ws.viewport_height), (1280.0, 900.0));
+    // Only the width was too small: 1600x900 is the smallest window at 125 %.
+    assert_eq!((ws.viewport_width, ws.viewport_height), (1600.0, 1000.0));
     assert_eq!(
         status(&m),
         Some(StatusMessage::ScaleWindowGrown { scale: 125 })
     );
     // The screen then tells the size the window really got.
-    viewport(&mut m, 1280.0, 900.0);
+    viewport(&mut m, 1600.0, 1000.0);
     assert_eq!(
         status(&m),
         Some(StatusMessage::ScaleWindowGrown { scale: 125 })
@@ -1703,6 +1702,7 @@ fn a_new_scale_grows_a_window_that_is_too_small_for_it() {
 
     // Big enough already: no notice.
     let mut m = playing();
+    viewport(&mut m, 1600.0, 900.0);
     assert_eq!(
         cmd(
             &mut m,
@@ -1713,33 +1713,33 @@ fn a_new_scale_grows_a_window_that_is_too_small_for_it() {
     );
     assert_eq!(status(&m), idle());
     let ws = m.view().workspace;
-    assert_eq!((ws.viewport_width, ws.viewport_height), (1280.0, 800.0));
+    assert_eq!((ws.viewport_width, ws.viewport_height), (1600.0, 900.0));
 }
 
 #[test]
 fn a_grown_window_is_laid_out_at_its_new_size() {
-    // The smallest window at 100 % becomes the smallest window at 125 %: the same 640 px at
+    // The smallest window at 100 % becomes the smallest window at 125 %: the same 720 px at
     // 100 %, so the heights stay as they were.
     let mut m = playing();
-    viewport(&mut m, 1024.0, 640.0);
+    viewport(&mut m, 1280.0, 720.0);
     toggle(&mut m, Band::History);
     let before = m.view().workspace.layout;
     assert_eq!(
         before.arrange_height,
-        640.0 - 24.0 - 48.0 - 24.0 - 248.0 - 24.0 - 24.0
+        720.0 - 24.0 - 48.0 - 24.0 - 248.0 - 24.0 - 24.0
     );
     cmd(
         &mut m,
         Command::Workspace(WorkspaceCommand::SetScale { percent: 125 }),
     );
     let ws = m.view().workspace;
-    assert_eq!((ws.viewport_width, ws.viewport_height), (1280.0, 800.0));
+    assert_eq!((ws.viewport_width, ws.viewport_height), (1600.0, 900.0));
     assert_eq!(ws.layout, before);
 }
 
 #[test]
 fn a_higher_scale_that_folds_a_band_says_the_scale_did_it() {
-    // 800 CSS px is 640 at 125 %: the piano roll and the history need 676.
+    // The window grows to 1600x900, 720 at 125 %: the piano roll and the history need 724.
     let mut m = playing();
     toggle(&mut m, Band::PianoRoll);
     toggle(&mut m, Band::History);
@@ -1755,19 +1755,19 @@ fn a_higher_scale_that_folds_a_band_says_the_scale_did_it() {
     });
     assert_eq!(status(&m), folded);
     // Resizing afterwards leaves it, like the other notices.
-    viewport(&mut m, 1280.0, 900.0);
+    viewport(&mut m, 1600.0, 1000.0);
     assert_eq!(status(&m), folded);
 
     // The fold is told even when the window also grew.
     let mut m = playing();
-    viewport(&mut m, 1024.0, 724.0);
+    viewport(&mut m, 1280.0, 724.0);
     toggle(&mut m, Band::PianoRoll);
     toggle(&mut m, Band::History);
     cmd(
         &mut m,
         Command::Workspace(WorkspaceCommand::SetScale { percent: 125 }),
     );
-    assert_eq!(m.view().workspace.viewport_width, 1280.0);
+    assert_eq!(m.view().workspace.viewport_width, 1600.0);
     assert_eq!(
         status(&m),
         Some(StatusMessage::BandFoldedScale {

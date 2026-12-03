@@ -671,7 +671,7 @@ menu.cut	切り取り	where=編集	key=Ctrl X | Cmd X	action={"kind":"cut"}	disa
 menu.copy	コピー	where=編集	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
 menu.paste	貼りつけ	where=編集	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
 menu.duplicate	複製	where=編集	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
-menu.repeatClips	くり返す…	where=編集	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+menu.repeatClips	くり返す…	where=編集	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	usable
 menu.delete	消す	where=編集	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
 menu.selectAll	ぜんぶ選ぶ	where=編集	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
 menu.splitClip	クリップを切る	where=編集	key=S | S	action={"kind":"splitClips"}	usable
@@ -679,7 +679,7 @@ menu.joinClips	クリップをつなげる	where=編集	key=Ctrl J | Cmd J	actio
 menu.makeMacro	履歴から型にする…	where=編集	key=-	action=-	usable
 menu.pointForAi	AI に見せる…	where=編集	key=-	action=-	disabled
 menu.clearAiPoint	AI に見せるのをやめる	where=編集	key=-	action=-	disabled
-menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	disabled
+menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	usable
 menu.goArrange	アレンジへ	where=表示	key=A | A	action={"kind":"arrange"}	usable
 menu.pianoRoll	ピアノロール	where=表示	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable checked
 menu.mixer	ミキサー	where=表示	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable unchecked
@@ -836,7 +836,7 @@ keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"me
   menu.copy	コピー	key=Ctrl C | Cmd C	action={"kind":"copy"}	disabled
   menu.paste	貼りつけ	key=Ctrl V | Cmd V	action={"kind":"paste"}	disabled
   menu.duplicate	複製	key=Ctrl D | Cmd D	action={"kind":"duplicate"}	disabled
-  menu.repeatClips	くり返す…	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	disabled
+  menu.repeatClips	くり返す…	key=Ctrl R | Cmd R	action={"kind":"repeatClips"}	usable
   menu.delete	消す	key=Delete | Delete	action={"kind":"deleteSelected"}	disabled
   ---
   menu.selectAll	ぜんぶ選ぶ	key=Ctrl A | Cmd A	action={"kind":"selectAll"}	usable
@@ -852,7 +852,7 @@ keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"me
   menu.pointForAi	AI に見せる…	key=-	action=-	disabled
   menu.clearAiPoint	AI に見せるのをやめる	key=-	action=-	disabled
   ---
-  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	disabled
+  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	usable
 [menu.view] 表示
   menu.goArrange	アレンジへ	key=A | A	action={"kind":"arrange"}	usable
   menu.pianoRoll	ピアノロール	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable checked
@@ -1004,7 +1004,7 @@ menu.joinClips	クリップをつなげる	where=編集	key=Ctrl J | Cmd J	actio
 menu.makeMacro	履歴から型にする…	where=編集	key=-	action=-	usable
 menu.pointForAi	AI に見せる…	where=編集	key=-	action=-	disabled
 menu.clearAiPoint	AI に見せるのをやめる	where=編集	key=-	action=-	disabled
-menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	disabled
+menu.fadeOut	曲の終わりにフェードアウトをつける…	where=編集	key=-	action=-	usable
 menu.goArrange	アレンジへ	where=表示	key=A | A	action={"kind":"arrange"}	usable
 menu.pianoRoll	ピアノロール	where=表示	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked
 menu.mixer	ミキサー	where=表示	key=M | M	action={"kind":"toggleBand","band":"mixer"}	usable checked
@@ -1177,7 +1177,7 @@ keys.menuBar	メニューバーへ	where=表示	key=F10 | F10	action={"kind":"me
   menu.pointForAi	AI に見せる…	key=-	action=-	disabled
   menu.clearAiPoint	AI に見せるのをやめる	key=-	action=-	disabled
   ---
-  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	disabled
+  menu.fadeOut	曲の終わりにフェードアウトをつける…	key=-	action=-	usable
 [menu.view] 表示
   menu.goArrange	アレンジへ	key=A | A	action={"kind":"arrange"}	usable
   menu.pianoRoll	ピアノロール	key=E | E	action={"kind":"toggleBand","band":"pianoRoll"}	usable unchecked

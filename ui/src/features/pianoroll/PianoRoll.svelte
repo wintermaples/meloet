@@ -233,6 +233,15 @@
     const off = metrics.px("part.reading.offset");
     return { left: Math.max(0, readingAt.x - off - readingW), top: Math.max(0, readingAt.y - off - readingH) };
   });
+  /**
+   * The reading's box stays in the band, hidden as it was last shown, while no drag shows it: WebKit repaints the whole
+   * band when the box leaves it (docs/architecture.md 7).
+   */
+  let readingLast = { left: 0, top: 0, text: "" };
+  const readingShown = $derived.by(() => {
+    if (readingBox) readingLast = { ...readingBox, text: dragReading.text ?? "" };
+    return readingLast;
+  });
 
   // Delete and Mod A go to the place pressed last (piano roll or arrange).
   onMount(() => {
@@ -373,18 +382,18 @@
       <ChoiceMenu heading={null} label={t("pr.otherCc")} rows={otherRows} selected={ccLanes.other ?? undefined} onpick={pickOther} test="pr-cc-other-menu" />
     </div>
   {/if}
-  {#if readingBox}
-    <div
-      class="m-num reading"
-      style:left="{readingBox.left}px"
-      style:top="{readingBox.top}px"
-      bind:clientWidth={readingW}
-      bind:clientHeight={readingH}
-      data-test="pr-reading"
-    >
-      {dragReading.text}
-    </div>
-  {/if}
+  <div
+    class="m-num reading"
+    class:hidden={!readingBox}
+    style:left="{readingShown.left}px"
+    style:top="{readingShown.top}px"
+    bind:clientWidth={readingW}
+    bind:clientHeight={readingH}
+    aria-hidden={!readingBox}
+    data-test={readingBox ? "pr-reading" : null}
+  >
+    {readingShown.text}
+  </div>
 </section>
 
 <style>
@@ -538,5 +547,8 @@
     color: var(--color-gray-10);
     white-space: nowrap;
     pointer-events: none;
+  }
+  .reading.hidden {
+    visibility: hidden;
   }
 </style>

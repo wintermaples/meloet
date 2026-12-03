@@ -3,9 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
-import type { Drag } from "../src/components/pianoroll/drag";
+import type { Drag } from "../src/features/pianoroll/drag";
 import * as G from "../src/model/notes";
-import { noteMarks, paintRoll, paintRollKeys, paintVelocityLane, type RollPicture } from "../src/components/pianoroll/paint";
+import { noteMarks, paintRoll, paintRollKeys, paintVelocityLane, type RollPicture } from "../src/features/pianoroll/paint";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";
 

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, fakeScene, FakeBands, reduceTracks, type FakeState } from "../scenes/fake";
 import type { MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
-import { trackContextMenu } from "../src/components/trackMenu";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import { trackContextMenu } from "../src/features/tracks/trackMenu";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

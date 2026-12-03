@@ -20,10 +20,10 @@ import {
   medianTakeCommand,
   takeFromTakeCommand,
   togglePicked,
-} from "../src/components/pianoroll/noteDiff";
-import { paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
-import { pickedComing, setPickedComing } from "../src/components/pianoroll/takeCompare.svelte";
-import TakeRow from "../src/components/pianoroll/TakeRow.svelte";
+} from "../src/features/pianoroll/noteDiff";
+import { paintRoll, type RollPicture } from "../src/features/pianoroll/paint";
+import { pickedComing, setPickedComing } from "../src/features/pianoroll/takeCompare.svelte";
+import TakeRow from "../src/features/pianoroll/TakeRow.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
 import { stepNameText } from "../src/text";

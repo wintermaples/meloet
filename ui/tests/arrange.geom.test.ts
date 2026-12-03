@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_SENDS_PRE, sendsOf } from "../src/bridge/sends";
 import type { TrackView } from "../src/bridge";
-import * as G from "../src/components/arrangeGeom";
+import * as G from "../src/features/arrange/arrangeGeom";
 import * as Lanes from "../src/geom/lanes";
 import * as Ruler from "../src/geom/ruler";
 import * as TimeBars from "../src/time/bars";

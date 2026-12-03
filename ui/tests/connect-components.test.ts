@@ -2,11 +2,11 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, EndpointView } from "../src/bridge";
-import InputMeter from "../src/components/InputMeter.svelte";
-import OutputChooser from "../src/components/OutputChooser.svelte";
-import SettingsDialog from "../src/components/SettingsDialog.svelte";
-import SoundHint from "../src/components/SoundHint.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
+import InputMeter from "../src/features/input/InputMeter.svelte";
+import OutputChooser from "../src/features/settings/OutputChooser.svelte";
+import SettingsDialog from "../src/features/settings/SettingsDialog.svelte";
+import SoundHint from "../src/features/settings/SoundHint.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import { closeContextMenu, contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { hideTip, TIP_DELAY_MS, tipView } from "../src/parts/tip.svelte";
 import { t } from "../src/text";

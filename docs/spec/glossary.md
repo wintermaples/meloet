@@ -4,18 +4,18 @@ Japanese words that the spec and the screen use often, and the English word to u
 
 This table is for the words that explain, and for the English wording of the screen. Text shown on the screen is Japanese first (`ui/src/text/ja.ts`, the source); its English (`ui/src/text/en.ts`, D4) follows it and uses the words of this table. The names of the values (`color.gray.4`, `space.3`, …) are not translated.
 
-Code names: `ui/src/components/…` are files under that folder, and those that start with another folder of `ui/src` (`parts/`, `model/`, `geom/`) are under `ui/src`; type names come from `crates/meloet-protocol` (and `ui/src/bridge/generated/`) or `crates/meloet-model`.
+Code names: `ui/src/features/…` are files under that folder, and those that start with another folder of `ui/src` (`parts/`, `model/`, `geom/`, `shell/`) are under `ui/src`; type names come from `crates/meloet-protocol` (and `ui/src/bridge/generated/`) or `crates/meloet-model`.
 
 ## The screen and its parts
 
 | 日本語 | English | Code name | Note |
 |---|---|---|---|
 | 帯 | band | `Band`, `LowerBandView` | A strip of the screen that opens and folds. |
-| 下の帯 | lower band | `LowerBand.svelte`, `LowerBandView` | Piano roll, mixer, undo history. |
+| 下の帯 | lower band | `shell/LowerBand.svelte`, `LowerBandView` | Piano roll, mixer, undo history. |
 | 帯の中の帯 | inner band | | A band inside a band (velocity, CC). Folds to one heading line. |
-| 帯札 | band tab | `BandRow.svelte` | The folded heading of a lower band. |
-| 帯札の行 | band tab row | `BandRow.svelte` | The row of band tabs, just above the status line. |
-| 上のメニューの行 | menu bar | `menu/MenuBar.svelte` | `size.menubar`. |
+| 帯札 | band tab | `shell/BandRow.svelte` | The folded heading of a lower band. |
+| 帯札の行 | band tab row | `shell/BandRow.svelte` | The row of band tabs, just above the status line. |
+| 上のメニューの行 | menu bar | `shell/menu/MenuBar.svelte` | `size.menubar`. |
 | 右クリックの一覧 | context menu | `parts/menu/ContextMenu.svelte` | |
 | 再生まわり | transport | `Transport.svelte`, `TransportView` | The top band with play, record, position, tempo. |
 | 入力計 | input meter | `InputMeter.svelte`, `KeyboardsView` | Shows the keyboard, held notes, pedals. |
@@ -29,7 +29,7 @@ Code names: `ui/src/components/…` are files under that folder, and those that 
 | 棚 | shelf | `Shelf.svelte`, `ShelfView` | The right side: instruments and effects to choose. |
 | パラメータの欄 | params panel | `params/ParamsPanel.svelte`, `ParamsView` | |
 | 欄 | panel | `NoteListPanel.svelte`, `ParamsPanel.svelte` | Left and right panels; fold to a 24-wide heading. |
-| 右はし | right rail | `RightRail.svelte` | The right side of the window (shelf, params). |
+| 右はし | right rail | `shell/RightRail.svelte` | The right side of the window (shelf, params). |
 | 右はし（状態行 ・ 計 ・ 帯札の行のはし） | right end | | The right end of a line or a meter. Not the right rail. |
 | 見出し | heading | `heading`, `TrackHeads.svelte` | For a track, "track head". |
 | トラックの見出し | track head | `TrackHeads.svelte` | |
@@ -167,7 +167,7 @@ Code names: `ui/src/components/…` are files under that folder, and those that 
 | サイン波で代わり | sine stand-in | `StandIn`, `standIn` | |
 | 音の素材の包み | sound pack | `pack/PackBand.svelte`, `PackFetchView` | |
 | 音の素材 | sound pack | | |
-| 素材（棚の） | material | `MaterialsView`, `materials/MaterialList.svelte` | X3: the person's own loops and one-shots in the shelf. Not the sound pack. |
+| 素材（棚の） | material | `MaterialsView`, `shelf/MaterialList.svelte` | X3: the person's own loops and one-shots in the shelf. Not the sound pack. |
 | プラグイン | plugin | `PluginView` | |
 | スキャン | scan | `ScanView` | |
 | エフェクト | effect | `EffectKind`, `EffectRef` | |

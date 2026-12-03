@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, PitchMethod } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { fakePitchMethod } from "../scenes/fakeR13V5";
-import VoicePanel from "../src/components/pianoroll/VoicePanel.svelte";
+import VoicePanel from "../src/features/pianoroll/VoicePanel.svelte";
 import { t } from "../src/text";
 import { enStepNames, enTexts } from "../src/text/en";
 import { stepNames, texts } from "../src/text/ja";

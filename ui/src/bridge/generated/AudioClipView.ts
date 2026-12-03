@@ -65,7 +65,7 @@ firstFrame: number,
 frames: number, 
 /**
  * The fades, in ticks from the clip's start and before its end. Together never longer
- * than the clip. The shape is the one of `ui/src/components/arrange/fade.ts`.
+ * than the clip. The shape is the one of `ui/src/features/arrange/fade.ts`.
  */
 fadeIn: number, fadeOut: number, 
 /**

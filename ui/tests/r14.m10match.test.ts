@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, MixLevelView, MixListenView, SectionBoxView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { reduceMixListen } from "../scenes/fakeR14M10";
-import MixListenBox from "../src/components/mixer/MixListenBox.svelte";
-import { mixLevelLine, mixLevelNote, mixRangeRows, mixRangeText, sameOver } from "../src/components/mixer/mixListen";
+import MixListenBox from "../src/features/mixer/MixListenBox.svelte";
+import { mixLevelLine, mixLevelNote, mixRangeRows, mixRangeText, sameOver } from "../src/features/mixer/mixListen";
 import { mapOf } from "../src/time/bars";
 import * as app from "./fake-app.svelte";
 

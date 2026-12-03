@@ -8,7 +8,7 @@
 //! It starts steep and lands flat, so a fade-in is heard from its first moment.
 //!
 //! The engine, the waveform and the line the screen draws all use these functions; the
-//! screen's copy is `ui/src/components/arrange/fade.ts`, checked against the table
+//! screen's copy is `ui/src/features/arrange/fade.ts`, checked against the table
 //! `tests/fade.rs` writes.
 
 use std::f64::consts::FRAC_PI_2;

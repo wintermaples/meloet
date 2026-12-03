@@ -5,11 +5,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, Command, StatusMessage, TrackView } from "../src/bridge";
 import { createFakeTransport, fakeScene, type FakeState } from "../scenes/fake";
 import { fakeAudioClip, fakeVocalClip } from "../scenes/fakeAudio";
-import Arrange from "../src/components/Arrange.svelte";
-import { bounceable } from "../src/components/arrange/bounce";
+import Arrange from "../src/features/arrange/Arrange.svelte";
+import { bounceable } from "../src/features/arrange/bounce";
 import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
-import { trackContextMenu } from "../src/components/trackMenu";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import { trackContextMenu } from "../src/features/tracks/trackMenu";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";

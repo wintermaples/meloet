@@ -1,6 +1,6 @@
 // Takes and views used in piano roll tests.
 import { NO_FROM, type TakeNotes } from "../src/bridge";
-import type { RollGeom } from "../src/components/pianoroll/geom";
+import type { RollGeom } from "../src/features/pianoroll/geom";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 
 /** Makes a take from a list of [start, length, key, velocity]. */

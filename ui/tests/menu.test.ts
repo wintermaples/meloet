@@ -5,9 +5,9 @@ import { windowFrame, type AppState, type ClipView, type Command } from "../src/
 import { fakeScene, fakeState } from "../scenes/fake";
 import ContextMenu from "../src/parts/menu/ContextMenu.svelte";
 import { closeContextMenu, contextMenu, openContextMenu } from "../src/parts/menu/contextMenu.svelte";
-import MenuBar from "../src/components/menu/MenuBar.svelte";
-import { closeMenuBar, menuBar } from "../src/components/menu/menuBar.svelte";
-import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
+import MenuBar from "../src/shell/menu/MenuBar.svelte";
+import { closeMenuBar, menuBar } from "../src/state/menuBar.svelte";
+import { topMenus, type ListEntry, type ListRow } from "../src/shell/menu/menus";
 import { textFieldRows } from "../src/parts/menu/textField";
 import { shownOf } from "../src/model/notes";
 import { DEFAULT_ROW_PX, prView } from "../src/state/view.svelte";

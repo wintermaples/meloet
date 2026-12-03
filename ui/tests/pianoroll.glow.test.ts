@@ -20,8 +20,8 @@ import {
   trackPlays,
   type GlowSpan,
   type GlowWhen,
-} from "../src/components/pianoroll/glow";
-import { paintLive, paintRoll, type RollPicture } from "../src/components/pianoroll/paint";
+} from "../src/features/pianoroll/glow";
+import { paintLive, paintRoll, type RollPicture } from "../src/features/pianoroll/paint";
 import { keysOf, soundingKeys, soundingNotes } from "../src/model/sounding";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";

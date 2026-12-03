@@ -301,7 +301,7 @@ fn changed(blob: VoiceBlob, change: PitchFix, to_scale: &Tune, transpose: f64) -
 
 /// From the pitch of `blob` as it sounds to the nearest key, in cents, the lower key when two
 /// are as near. In f64 with the same steps as `centsToKey` of
-/// `ui/src/components/pianoroll/voice.ts`, so that a dragged blob lands where it was drawn.
+/// `ui/src/features/pianoroll/voice.ts`, so that a dragged blob lands where it was drawn.
 fn cents_to_key(blob: &VoiceBlob, transpose: f64) -> i32 {
     let heard = f64::from(blob.note) + transpose + f64::from(blob.cents) / 100.0;
     (((heard - 0.5).ceil() - heard) * 100.0).round() as i32

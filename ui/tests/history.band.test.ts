@@ -2,13 +2,13 @@
 // the row store (bridge/historyRows.ts), row form, choose / jump, keys, and the number of rows and time in a 5000-step scene.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import App from "../src/App.svelte";
+import App from "../src/shell/App.svelte";
 import { HISTORY_BLOCK, HistoryRowStore } from "../src/bridge/historyRows";
 import type { HistoryRow, HistoryView } from "../src/bridge/types";
-import { historyUi } from "../src/components/history/historyUi.svelte";
+import { historyUi } from "../src/features/history/historyUi.svelte";
 import { current } from "../src/state/app.svelte";
 
-vi.mock("../src/gl/Surface.svelte", () => ({ default: () => {} }));
+vi.mock("../src/shell/Surface.svelte", () => ({ default: () => {} }));
 
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));

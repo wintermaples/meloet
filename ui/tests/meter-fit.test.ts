@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { charCount, meterFit, nameWidthPx, sentences, type MeterFitInput } from "../src/components/meterFit";
+import { charCount, meterFit, nameWidthPx, sentences, type MeterFitInput } from "../src/features/input/meterFit";
 
 const ALL = { narrowKeys: false, instrument: true, targetLabel: true, sustain: true, sentences: 0, typed: 0, arp: false };
 import { heldText, noteName, pad3, signed4 } from "../src/model/meterFormat";

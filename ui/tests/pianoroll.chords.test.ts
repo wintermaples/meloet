@@ -7,10 +7,10 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
-import { Auditioner } from "../src/components/pianoroll/audition";
-import ChordRow from "../src/components/pianoroll/ChordRow.svelte";
+import { Auditioner } from "../src/features/pianoroll/audition";
+import ChordRow from "../src/features/pianoroll/ChordRow.svelte";
 import { chordHover } from "../src/state/chordHover.svelte";
-import { chordPick } from "../src/components/pianoroll/chordPick.svelte";
+import { chordPick } from "../src/features/pianoroll/chordPick.svelte";
 import {
   CHORD_SHAPES,
   chordsOfSteps,
@@ -25,12 +25,12 @@ import {
   stampStatus,
   triadName,
   type ChordPick,
-} from "../src/components/pianoroll/chords";
-import { RollDrag, type Mods } from "../src/components/pianoroll/drag";
-import * as G from "../src/components/pianoroll/geom";
+} from "../src/features/pianoroll/chords";
+import { RollDrag, type Mods } from "../src/features/pianoroll/drag";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
-import { paintLive } from "../src/components/pianoroll/paint";
-import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
+import { paintLive } from "../src/features/pianoroll/paint";
+import Toolbar from "../src/features/pianoroll/Toolbar.svelte";
 import { prView, type Tool } from "../src/state/view.svelte";
 import { t } from "../src/text";
 import { findTerm, TERM_SEPARATOR } from "../src/text/ja";

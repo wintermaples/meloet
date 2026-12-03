@@ -1,4 +1,4 @@
-// Geometry of the audio clip (src/components/arrange/audioClipGeom.ts): the waveform area, the volume line <-> dB,
+// Geometry of the audio clip (src/features/arrange/audioClipGeom.ts): the waveform area, the volume line <-> dB,
 // the fade handles and lines, the 160 row, and where an audio file is dropped. The WebGL side and the HTML side read the same numbers.
 import { describe, expect, it } from "vitest";
 import type { ClipView, TrackView } from "../src/bridge";
@@ -20,7 +20,7 @@ import {
   gainLineY,
   rowHeights,
   waveArea,
-} from "../src/components/arrange/audioClipGeom";
+} from "../src/features/arrange/audioClipGeom";
 import { nearestBeatTick, mapOf } from "../src/time/bars";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 

@@ -4,14 +4,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Command, ExportChange, ExportCheck, ExportRunView, ExportView, StatusMessage } from "../src/bridge";
 import { EXPORT_FORMATS, EXPORT_TAIL_MAX_S, PROTOCOL_VERSION } from "../src/bridge";
 import { fakeExportWave, fakeScene, fakeState, reduceExport, type FakeState } from "../scenes/fake";
-import App from "../src/App.svelte";
+import App from "../src/shell/App.svelte";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { mockScreenText } from "./design-sources";
 import { current } from "../src/state/app.svelte";
 
 // jsdom has no WebGL2.
-vi.mock("../src/gl/Surface.svelte", () => ({ default: () => {} }));
+vi.mock("../src/shell/Surface.svelte", () => ({ default: () => {} }));
 
 const scene = (name: string) => fakeScene(name)!.state as FakeState;
 const BAR = 4 * TPQ;

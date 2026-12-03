@@ -6,7 +6,7 @@ import type { AppState, AudioClipView, Command, Event, SelectedParams, StatusMes
 import { AUDIO_EXTENSIONS, CLIP_GAIN_MAX_DB, CLIP_GAIN_MIN_DB, PROTOCOL_VERSION } from "../src/bridge";
 import { FAKE_AUDIO, SCENES, createFakeTransport, fakeScene, fakeState, reduceAudio } from "../scenes/fake";
 import { decodePeaks } from "../src/bridge/peaks";
-import { stepNameText, stepWhatText } from "../src/components/history/stepText";
+import { stepNameText, stepWhatText } from "../src/features/history/stepText";
 import { t } from "../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 

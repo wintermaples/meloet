@@ -4,11 +4,11 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../scenes/fake";
-import AboutDialog from "../src/components/about/AboutDialog.svelte";
+import AboutDialog from "../src/features/help/AboutDialog.svelte";
 import { closeAbout, openAbout } from "../src/state/about.svelte";
-import type { LicenseList } from "../src/components/about/licenses";
-import SettingsDialog from "../src/components/SettingsDialog.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
+import type { LicenseList } from "../src/features/help/licenses";
+import SettingsDialog from "../src/features/settings/SettingsDialog.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

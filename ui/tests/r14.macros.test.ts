@@ -6,16 +6,16 @@ import type { AppState, Command, HistoryRow, StatusMessage } from "../src/bridge
 import { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeMacro, reduceMacros } from "../scenes/fakeF5";
-import HistoryHead from "../src/components/history/HistoryHead.svelte";
+import HistoryHead from "../src/features/history/HistoryHead.svelte";
 import { endMacroPick, macroPick, pickedWith, startMacroPick, toggleMacroRow, type Picked } from "../src/state/macroPick.svelte";
-import { keepMacroCommand, macroDeleteRows, macroName, macroRunRows, noMacroText } from "../src/components/history/macros";
-import { stepNameText } from "../src/components/history/stepText";
-import { topMenus, type ListRow } from "../src/components/menu/menus";
+import { keepMacroCommand, macroDeleteRows, macroName, macroRunRows, noMacroText } from "../src/features/history/macros";
+import { stepNameText } from "../src/features/history/stepText";
+import { topMenus, type ListRow } from "../src/shell/menu/menus";
 import { paletteOperations } from "../src/commands/palette";
-import StatusLine from "../src/components/StatusLine.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import type { KeyDeps } from "../src/commands/keydown";
 import { keyListGroups } from "../src/commands/keyList";
-import { keyNames } from "../src/components/menu/menus";
+import { keyNames } from "../src/shell/menu/menus";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

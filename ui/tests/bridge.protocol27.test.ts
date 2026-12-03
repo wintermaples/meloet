@@ -6,7 +6,7 @@ import type { AppState, Change, Command, SoundsView, StatusMessage } from "../sr
 import { PROTOCOL_VERSION } from "../src/bridge";
 import { fakeScene, fakeState, type FakeState } from "../scenes/fake";
 import { FETCH_ORDER, advancePack, fakeClipsPanel, reduceClips27, reducePack } from "../scenes/fakeRound8";
-import StatusLine from "../src/components/StatusLine.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

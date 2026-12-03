@@ -1,6 +1,6 @@
 // Piano roll shape math (geom.ts, model/notes.ts): grid, scales, row colors, how it shows when opened, drag amounts, reading text, CC counts.
 import { describe, expect, it } from "vitest";
-import * as G from "../src/components/pianoroll/geom";
+import * as G from "../src/features/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";

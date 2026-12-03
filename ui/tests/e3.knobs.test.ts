@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene, reduceMixer, type FakeState } from "../scenes/fake";
 import { handAt, noteHand } from "../src/state/handValue";
-import { stepWhatText } from "../src/components/history/stepText";
-import { typedKnob } from "../src/components/params/knobRows";
-import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
+import { stepWhatText } from "../src/features/history/stepText";
+import { typedKnob } from "../src/features/params/knobRows";
+import ParamsPanel from "../src/features/params/ParamsPanel.svelte";
 import { cancelDrag } from "../src/state/drag.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

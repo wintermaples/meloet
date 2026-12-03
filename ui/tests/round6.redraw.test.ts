@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, LanePoints } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import { MAX_WAIT_FRAMES, gateTrack, livePosition, refreshPositions, showTrack, shownPosition } from "../src/state/autoState.svelte";
-import { askIf, askLive, askWhole, coverIf } from "../src/components/automation/coverIf";
+import { askIf, askLive, askWhole, coverIf } from "../src/parts/coverIf";
 import { faderText } from "../src/model/mix";
 import { fracToDb } from "../src/geom/faderScale";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
 import { watchSlots, type GlSlot } from "../src/gl/slot";
 import * as app from "./fake-app.svelte";
 

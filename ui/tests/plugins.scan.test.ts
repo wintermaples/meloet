@@ -3,15 +3,15 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import AboutDialog from "../src/components/about/AboutDialog.svelte";
+import AboutDialog from "../src/features/help/AboutDialog.svelte";
 import { about, closeAbout, openAbout } from "../src/state/about.svelte";
-import PluginPlaces from "../src/components/plugins/PluginPlaces.svelte";
-import { placesReveal, scanStripText } from "../src/components/plugins/scan";
-import ScanStoppedDialog from "../src/components/plugins/ScanStoppedDialog.svelte";
-import SettingsDialog from "../src/components/SettingsDialog.svelte";
-import Shelf from "../src/components/Shelf.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
-import { shelfHasKeys, shelfUi } from "../src/components/tracks.svelte";
+import PluginPlaces from "../src/features/plugins/PluginPlaces.svelte";
+import { placesReveal, scanStripText } from "../src/features/plugins/scan";
+import ScanStoppedDialog from "../src/features/plugins/ScanStoppedDialog.svelte";
+import SettingsDialog from "../src/features/settings/SettingsDialog.svelte";
+import Shelf from "../src/features/shelf/Shelf.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import { shelfHasKeys, shelfUi } from "../src/features/shelf/shelfUi.svelte";
 import { handleKeydown } from "../src/commands/keydown";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
@@ -306,19 +306,19 @@ describe("moving dialogs (82): about meloet", () => {
 });
 
 it("every dialog's heading row has the move pointer, and bg gray.4 on hover", () => {
-  const sources = import.meta.glob<string>(["../src/components/**/*Dialog.svelte"], { query: "?raw", import: "default", eager: true });
+  const sources = import.meta.glob<string>(["../src/features/**/*Dialog.svelte"], { query: "?raw", import: "default", eager: true });
   const files = Object.keys(sources).sort();
   expect(files).toEqual([
-    "../src/components/LatencyDialog.svelte",
-    "../src/components/MidiAskDialog.svelte",
-    "../src/components/SettingsDialog.svelte",
-    "../src/components/SongDialog.svelte",
-    "../src/components/UnaddDialog.svelte",
-    "../src/components/about/AboutDialog.svelte",
-    "../src/components/export/ExportDialog.svelte",
-    "../src/components/export/ExportedDialog.svelte",
-    "../src/components/keylist/KeyListDialog.svelte",
-    "../src/components/plugins/ScanStoppedDialog.svelte",
+    "../src/features/export/ExportDialog.svelte",
+    "../src/features/export/ExportedDialog.svelte",
+    "../src/features/help/AboutDialog.svelte",
+    "../src/features/help/KeyListDialog.svelte",
+    "../src/features/plugins/ScanStoppedDialog.svelte",
+    "../src/features/settings/LatencyDialog.svelte",
+    "../src/features/settings/SettingsDialog.svelte",
+    "../src/features/shelf/UnaddDialog.svelte",
+    "../src/features/song/MidiAskDialog.svelte",
+    "../src/features/song/SongDialog.svelte",
   ]);
   for (const f of files) {
     const css = sources[f]!;

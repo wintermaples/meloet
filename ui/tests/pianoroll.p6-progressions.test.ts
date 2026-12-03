@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, Command, ScaleMode, TrackView } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import ChordRow from "../src/components/pianoroll/ChordRow.svelte";
+import ChordRow from "../src/features/pianoroll/ChordRow.svelte";
 import {
   commonToneKeys,
   listenKeys,
@@ -22,8 +22,8 @@ import {
   voiceMove,
   type Chord,
   type Progression,
-} from "../src/components/pianoroll/chords";
-import { ChordSequence, chordMs, firstBar, progressionNotes, progressionUi } from "../src/components/pianoroll/progression";
+} from "../src/features/pianoroll/chords";
+import { ChordSequence, chordMs, firstBar, progressionNotes, progressionUi } from "../src/features/pianoroll/progression";
 import { closeMenu } from "../src/parts/menu/openMenu";
 import { TempoMap } from "../src/time/tempoMap";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

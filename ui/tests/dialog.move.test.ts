@@ -2,9 +2,9 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import SettingsDialog from "../src/components/SettingsDialog.svelte";
-import SongDialog from "../src/components/SongDialog.svelte";
-import ScanStoppedDialog from "../src/components/plugins/ScanStoppedDialog.svelte";
+import SettingsDialog from "../src/features/settings/SettingsDialog.svelte";
+import SongDialog from "../src/features/song/SongDialog.svelte";
+import ScanStoppedDialog from "../src/features/plugins/ScanStoppedDialog.svelte";
 import { handleKeydown } from "../src/commands/keydown";
 import { clampOffset } from "../src/parts/dialogMove";
 import * as app from "./fake-app.svelte";
@@ -176,13 +176,13 @@ it("pressing 「とじる」 in the sound settings does not move it", () => {
 });
 
 it("the cursor on the heading row is move", () => {
-  for (const file of ["SettingsDialog.svelte", "SongDialog.svelte"]) {
+  for (const file of ["settings/SettingsDialog.svelte", "song/SongDialog.svelte"]) {
     const css = /\.head \{[^}]*\}/.exec(readSource(file))![0];
     expect(css).toContain("cursor: move;");
   }
 });
 
-const sources = import.meta.glob<string>("../src/components/*Dialog.svelte", { query: "?raw", import: "default", eager: true });
+const sources = import.meta.glob<string>("../src/features/*/*Dialog.svelte", { query: "?raw", import: "default", eager: true });
 function readSource(file: string): string {
-  return sources[`../src/components/${file}`]!;
+  return sources[`../src/features/${file}`]!;
 }

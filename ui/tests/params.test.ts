@@ -7,8 +7,8 @@ import { fakeScene } from "../scenes/fake";
 import { allRows, fractionOf, keyStep, searchRows, stepRow, valueAt, valueText } from "../src/model/params";
 import { builtinOf } from "../src/model/params";
 import { cancelDrag } from "../src/state/drag.svelte";
-import RightRail from "../src/components/RightRail.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
+import RightRail from "../src/shell/RightRail.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

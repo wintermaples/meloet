@@ -1,5 +1,5 @@
 //! The table the screen's copy of the fade shape is checked against
-//! (`ui/src/components/arrange/fade.ts`, `ui/tests/arrange.fade.test.ts`).
+//! (`ui/src/features/arrange/fade.ts`, `ui/tests/arrange.fade.test.ts`).
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -53,12 +53,12 @@ fn table_json() -> String {
     out
 }
 
-/// Writes `ui/src/components/arrange/fade.table.json`, as `tests/tempo_map.rs` writes its
+/// Writes `ui/src/features/arrange/fade.table.json`, as `tests/tempo_map.rs` writes its
 /// table: one that is not the committed one shows up in `git status`.
 #[test]
 fn write_the_table_for_the_screen() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../ui/src/components/arrange/fade.table.json");
+        .join("../../ui/src/features/arrange/fade.table.json");
     let table = table_json();
     if std::fs::read_to_string(&path).ok().as_deref() != Some(table.as_str()) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();

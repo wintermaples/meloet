@@ -7,9 +7,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, TakeNotes } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import Roll from "../src/components/pianoroll/Roll.svelte";
-import Toolbar from "../src/components/pianoroll/Toolbar.svelte";
-import { ghostView, prPanels } from "../src/components/pianoroll/band.svelte";
+import Roll from "../src/features/pianoroll/Roll.svelte";
+import Toolbar from "../src/features/pianoroll/Toolbar.svelte";
+import { ghostView, prPanels } from "../src/features/pianoroll/band.svelte";
 import { prView } from "../src/state/view.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";

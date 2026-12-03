@@ -5,12 +5,12 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ChordName, ChordQuality, Command, KeyChangeView } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
-import Arrange from "../src/components/Arrange.svelte";
-import { stepWhatText } from "../src/components/history/stepText";
+import Arrange from "../src/features/arrange/Arrange.svelte";
+import { stepWhatText } from "../src/features/history/stepText";
 import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import { chordRowRects, CHORD_ROW } from "../src/components/pianoroll/paint";
-import { progressionChords } from "../src/components/pianoroll/chords";
-import { progressionLane } from "../src/components/pianoroll/progression";
+import { chordRowRects, CHORD_ROW } from "../src/features/pianoroll/paint";
+import { progressionChords } from "../src/features/pianoroll/chords";
+import { progressionLane } from "../src/features/pianoroll/progression";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import {
   beatHead,
@@ -24,8 +24,8 @@ import {
   parseChord,
   pitchClasses,
   QUALITY_STEPS,
-} from "../src/components/timeline/chordLane";
-import { trackContextMenu } from "../src/components/trackMenu";
+} from "../src/features/timeline/chordLane";
+import { trackContextMenu } from "../src/features/tracks/trackMenu";
 import { mapOf } from "../src/time/bars";
 import { TempoMap } from "../src/time/tempoMap";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

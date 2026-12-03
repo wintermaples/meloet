@@ -1,7 +1,7 @@
-// The lines in time (components/lyrics.ts).
+// The lines in time (features/timeline/lyrics.ts).
 import { describe, expect, it } from "vitest";
 import type { LyricView } from "../src/bridge";
-import { characters, lineEnd, lyricsAt } from "../src/components/lyrics";
+import { characters, lineEnd, lyricsAt } from "../src/features/timeline/lyrics";
 import { TempoMap } from "../src/time/tempoMap";
 
 const BAR = 4 * 1920;

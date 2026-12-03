@@ -2,8 +2,8 @@
 // and plain Enter and Esc go to that dialog (keydown.ts).
 import type { AppState, Command, LatencyMeasure } from "../bridge";
 import { about } from "../state/about.svelte";
-import { exportedOpen } from "../components/export/exported";
-import { keyList } from "../components/keylist/keyList.svelte";
+import { exportedOpen } from "../features/export/exported";
+import { keyList } from "../features/help/keyList.svelte";
 
 export type FrontDialog = "about" | "keyList" | "scanStopped" | "unadd" | "midiAsk" | "song" | "export" | "exported" | "latency" | "settings";
 

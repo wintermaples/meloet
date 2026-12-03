@@ -4,7 +4,7 @@ import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, fakeState } from "../scenes/fake";
 import { languageFromUrl } from "../scenes/fakeWave3";
 import { termParts } from "../src/model/format";
-import { stepNameText as stepText } from "../src/components/history/stepText";
+import { stepNameText as stepText } from "../src/features/history/stepText";
 import { DRUM_KEYS, drumName, drumTerm } from "../src/model/drums";
 import { rangeText } from "../src/model/format";
 import { readBars } from "../src/model/valueClamp";

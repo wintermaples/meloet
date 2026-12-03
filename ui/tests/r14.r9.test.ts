@@ -19,10 +19,10 @@ import {
   TRAIL_MOST,
   type PitchTrail,
   type TrailPicture,
-} from "../src/components/pianoroll/guideLine";
-import type { RollGeom } from "../src/components/pianoroll/geom";
-import VoicePanel from "../src/components/pianoroll/VoicePanel.svelte";
-import RetakeBox from "../src/components/retake/RetakeBox.svelte";
+} from "../src/features/pianoroll/guideLine";
+import type { RollGeom } from "../src/features/pianoroll/geom";
+import VoicePanel from "../src/features/pianoroll/VoicePanel.svelte";
+import RetakeBox from "../src/features/takes/RetakeBox.svelte";
 import { guideLabel, guideRows, retakeSummary, retakeTitle, rowText } from "../src/model/retake";
 import { enTexts } from "../src/text/en";
 import { texts } from "../src/text/ja";

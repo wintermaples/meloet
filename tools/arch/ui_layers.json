@@ -2,8 +2,7 @@
   "about": [
     "The layers of the screen code (ui/src), lowest first (docs/architecture.md chapter 7).",
     "A file imports its own layer and the layers below it; `may` narrows that for the lowest layers, `typesFrom` adds layers it may read only by `import type`.",
-    "`features` holds one group per folder (`features/mixer` ...); one feature reaches another only through its face (index.ts), and only for an edge listed under `allow` without `imports`.",
-    "`legacy` says which target layer each of today's paths counts as, until the file moves to its folder (the longest key wins; `dir/` is a folder, `*` any name part).",
+    "`features` holds one group per folder (`features/mixer` ...); one feature reaches another only through its face (index.ts), and only for an edge listed under `allow` without `imports` (`why` says what crosses, `remove` what takes the edge away).",
     "`allow` entries with `imports` are imports that break the layers today: each move takes its lines out. The list only shrinks: a listed import that no longer breaks them fails the check (remove this line).",
     "`outside` groups live beside ui/src (the fake scenes, the tests); nothing in ui/src imports them. `start` is the one file of ui/src such a group's page may start, by import() only.",
     "`node tools/arch/ui_graph.mjs --check` (run by scripts/check-all.sh) also fails on a rune in a .ts file without `.svelte.` in its name, a vi.mock path that names no file, and a relative import that names no file."
@@ -48,449 +47,312 @@
     "ui/tests": { "may": "any" }
   },
   "packages": { "@tauri-apps/": { "only": ["bridge"], "why": "only bridge/ knows Tauri" } },
-  "legacy": {
-    "App.svelte": "shell",
-    "gl/Surface.svelte": "shell",
-    "components/about/": "features/help",
-    "components/aiPoint/": "features/ai",
-    "components/airecord/": "features/ai",
-    "components/arrange/": "features/arrange",
-    "components/automation/": "features/automation",
-    "components/comp/": "features/takes",
-    "components/export/": "features/export",
-    "components/history/": "features/history",
-    "components/keylist/": "features/help",
-    "components/knobs/": "features/input",
-    "components/materials/": "features/shelf",
-    "components/menu/": "shell",
-    "components/mixer/": "features/mixer",
-    "components/monitorfx/": "features/input",
-    "components/pack/": "features/pack",
-    "components/palette/": "features/palette",
-    "components/params/": "features/params",
-    "components/pianoroll/": "features/pianoroll",
-    "components/plugins/": "features/plugins",
-    "components/proposal/": "features/ai",
-    "components/retake/": "features/takes",
-    "components/templates/": "features/tracks",
-    "components/timeline/": "features/timeline",
-    "components/Arrange.svelte": "features/arrange",
-    "components/arrangeDrag.ts": "features/arrange",
-    "components/arrangeGeom.ts": "features/arrange",
-    "components/FileDropNotice.svelte": "features/arrange",
-    "components/TrackHeads.svelte": "features/tracks",
-    "components/trackMenu.ts": "features/tracks",
-    "components/freeze.ts": "features/tracks",
-    "components/Shelf.svelte": "features/shelf",
-    "components/shelfList.ts": "features/shelf",
-    "components/unadd.ts": "features/shelf",
-    "components/UnaddDialog.svelte": "features/shelf",
-    "components/SettingsDialog.svelte": "features/settings",
-    "components/LatencyDialog.svelte": "features/settings",
-    "components/EndpointRow.svelte": "features/settings",
-    "components/endpoint.ts": "features/settings",
-    "components/OutputChooser.svelte": "features/settings",
-    "components/UnusableEndpoints.svelte": "features/settings",
-    "components/SoundHint.svelte": "features/settings",
-    "components/InputMeter.svelte": "features/input",
-    "components/meterFit.ts": "features/input",
-    "components/ArpWindow.svelte": "features/input",
-    "components/arpTarget.ts": "features/input",
-    "components/MicTuner.svelte": "features/input",
-    "components/tuner.ts": "features/input",
-    "components/Transport.svelte": "features/transport",
-    "components/MetronomeWindow.svelte": "features/transport",
-    "components/metronome.ts": "features/transport",
-    "components/ReferenceButton.svelte": "features/transport",
-    "components/StatusLine.svelte": "features/status",
-    "components/statusFit.ts": "features/status",
-    "components/ZoomMenu.svelte": "features/status",
-    "components/WindowsMenu.svelte": "features/plugins",
-    "components/SongDialog.svelte": "features/song",
-    "components/MidiAskDialog.svelte": "features/song",
-    "components/RecoveryHint.svelte": "features/song",
-    "components/LyricsStrip.svelte": "features/timeline",
-    "components/lyrics.ts": "features/timeline",
-    "components/LowerBand.svelte": "shell",
-    "components/BandRow.svelte": "shell",
-    "components/RightRail.svelte": "shell",
-    "components/PaneBorder.svelte": "shell",
-    "components/panes.svelte.ts": "shell",
-    "components/tracks.svelte.ts": "state"
-  },
   "allow": [
+    {
+      "edge": "features/ai -> features/mixer",
+      "why": "ProposalBox.svelte and proposal.ts word a mix's levels as the mixer's listen box does (mixRangeRows, mixRangeText, MixLevelLine of mixListen.ts; compareAmount of compare.ts)",
+      "remove": "mixListen.ts and compareAmount are pure (bridge, text, time): they go to model/ (compare.ts also builds a menu row, so it is cut first)"
+    },
+    {
+      "edge": "features/arrange -> features/ai",
+      "why": "Arrange.svelte reads aiPointMenuRow of aiPoint.svelte.ts",
+      "remove": "its row becomes an operation (R6)"
+    },
+    {
+      "edge": "features/arrange -> features/automation",
+      "why": "Arrange.svelte nests AutoLane and WriteLine",
+      "remove": "the shell passes the lanes in (band rebuild)"
+    },
+    {
+      "edge": "features/arrange -> features/shelf",
+      "why": "DropFrame.svelte shows where a dragged material lands (materialDrag of materialDrag.svelte.ts; the file also holds the drag's window listeners and its cancel, so it is not state by rule 6-2)",
+      "remove": "the drag's facts go to state/ apart from its listeners"
+    },
+    {
+      "edge": "features/arrange -> features/takes",
+      "why": "Arrange.svelte nests CompBand and reads bandHeight of comp.ts (the height of the comping band under a track)",
+      "remove": "the shell passes the band in (band rebuild); bandHeight is reviewed then"
+    },
+    {
+      "edge": "features/arrange -> features/timeline",
+      "why": "Arrange.svelte nests TempoBand, MarkerRow, ChordsRow, LyricsRow, SectionsRow, PunchRange, SectionOrderBox, and opens the section order box (openSectionOrder, sectionOrder of sectionOrder.svelte.ts, which sends the timeline's intents)",
+      "remove": "the shell passes the lanes in (band rebuild)"
+    },
+    {
+      "edge": "features/arrange -> features/tracks",
+      "why": "Arrange.svelte nests TrackHeads",
+      "remove": "the shell passes the heads in (band rebuild)"
+    },
+    {
+      "edge": "features/automation -> features/history",
+      "why": "laneAdd.svelte.ts and LaneHead.svelte name a lane with laneNameText of stepText.ts",
+      "remove": "stepText.ts goes to model/steps.ts after ccFields.ts and the names of chordLane.ts (which it reads) are in model/"
+    },
+    {
+      "edge": "features/history -> features/mixer",
+      "why": "HistoryList.svelte marks and sends the mix heard at a row (heardHere, listenStepCommand of mixListen.ts)",
+      "remove": "mixListen.ts is pure (bridge, text, time): it goes to model/ with compareAmount"
+    },
+    {
+      "edge": "features/history -> features/pianoroll",
+      "why": "stepText.ts names a control with controlName of ccFields.ts",
+      "remove": "ccFields.ts goes to model/ with the pure part of cc.ts"
+    },
+    {
+      "edge": "features/history -> features/timeline",
+      "why": "stepText.ts names a chord with chordText of chordLane.ts",
+      "remove": "chordLane.ts's names go to model/ when keyChords of chords.ts has a home there"
+    },
+    {
+      "edge": "features/input -> features/history",
+      "why": "KnobTies.svelte reads knobTieText of stepText.ts",
+      "remove": "stepText.ts goes to model/steps.ts (see features/automation -> features/history)"
+    },
+    {
+      "edge": "features/input -> features/pack",
+      "why": "InputMeter.svelte nests PackBand",
+      "remove": "the shell passes the band in (band rebuild)"
+    },
+    {
+      "edge": "features/mixer -> features/input",
+      "why": "Fader.svelte, PanKnob.svelte and SendBar.svelte open the learn menu (openLearnMenu, learnRow of learnMenu.ts)",
+      "remove": "its rows become operations (R6)"
+    },
+    {
+      "edge": "features/mixer -> features/params",
+      "why": "Strip.svelte nests AutoMark",
+      "remove": "the shell passes it in (band rebuild)"
+    },
+    {
+      "edge": "features/mixer -> features/plugins",
+      "why": "insertMenu.ts and MixerStrips.svelte read keepFavoriteRow of favorites.svelte.ts",
+      "remove": "its row becomes an operation (R6)"
+    },
+    {
+      "edge": "features/mixer -> features/shelf",
+      "why": "insertMenu.ts, InsertSlot.svelte and MixerStrips.svelte open the shelf (openShelf of shelfUi.svelte.ts); Strip.svelte places a dragged insert with moveSlot of the same file (pure slot arithmetic)",
+      "remove": "openShelf becomes an operation (R6); moveSlot goes to geom/ when a second feature uses it, or to the mixer"
+    },
+    {
+      "edge": "features/mixer -> features/tracks",
+      "why": "insertMenu.ts reads chainRows of templates.svelte.ts; MixerStrips.svelte reads vocalInputRows of trackMenu.ts",
+      "remove": "their rows become operations (R6)"
+    },
+    {
+      "edge": "features/params -> features/input",
+      "why": "ParamRow.svelte and PluginParamRow.svelte open the learn menu (openLearnMenu, insertKnob, pluginKnob of learnMenu.ts)",
+      "remove": "its rows become operations (R6)"
+    },
+    {
+      "edge": "features/params -> features/shelf",
+      "why": "ParamsPanel.svelte opens the shelf (openShelf of shelfUi.svelte.ts)",
+      "remove": "it becomes an operation (R6)"
+    },
+    {
+      "edge": "features/pianoroll -> features/ai",
+      "why": "Roll.svelte reads aiPointMenuRow of aiPoint.svelte.ts",
+      "remove": "its row becomes an operation (R6)"
+    },
+    {
+      "edge": "features/pianoroll -> features/timeline",
+      "why": "Roll.svelte and paint.ts draw the chord rows of chordLane.ts (chordRows, ChordRows)",
+      "remove": "chordLane.ts's names go to model/ when keyChords of chords.ts has a home there"
+    },
+    {
+      "edge": "features/settings -> features/plugins",
+      "why": "SettingsDialog.svelte nests PluginPlaces",
+      "remove": "the shell passes it in (band rebuild)"
+    },
+    {
+      "edge": "features/shelf -> features/arrange",
+      "why": "materialDrag.svelte.ts asks where a drop lands on the arrange (dropPlaceAt, overDropArea of fileDrag.svelte.ts, which also listens for file drops and sends dropAudio, so it is not state by rule 6-2)",
+      "remove": "the placing goes to geom/ apart from the file drop's listener"
+    },
+    {
+      "edge": "features/shelf -> features/plugins",
+      "why": "Shelf.svelte nests ScanStrip and reads favoriteRowMenu, categoryHeadingMenu of favorites.svelte.ts",
+      "remove": "the shell passes the strip in (band rebuild); the rows become operations (R6)"
+    },
+    {
+      "edge": "features/status -> features/automation",
+      "why": "StatusLine.svelte reads laneAddOpenFor of laneAdd.svelte.ts (which head's lane list is open; the list opens at its button and sends addLane, so it is not state)",
+      "remove": "it goes with the context menus' operations (R6)"
+    },
+    {
+      "edge": "features/status -> features/export",
+      "why": "StatusLine.svelte words the export's progress with runShown of exportText.ts (pure: bridge, text, model, time)",
+      "remove": "exportText.ts goes to model/ if a second group words the export"
+    },
+    {
+      "edge": "features/status -> features/help",
+      "why": "StatusLine.svelte reads keyList of keyList.svelte.ts (whether the key list is open)",
+      "remove": "its open flag goes with the Esc list (R4)"
+    },
+    {
+      "edge": "features/status -> features/history",
+      "why": "StatusLine.svelte words a step with stepNameText, stepWhatText, laneNameText, knobTieText of stepText.ts",
+      "remove": "stepText.ts goes to model/steps.ts (see features/automation -> features/history)"
+    },
+    {
+      "edge": "features/status -> features/plugins",
+      "why": "StatusLine.svelte nests WindowsMenu",
+      "remove": "the shell passes it in (band rebuild)"
+    },
+    {
+      "edge": "features/status -> features/shelf",
+      "why": "StatusLine.svelte shows the shelf's search (shelfUi, shelfStatus of shelfUi.svelte.ts; the file also sends the shelf's intents and reads commands/back.ts, so it is not state)",
+      "remove": "shelfUi goes to state/ apart from the intents"
+    },
+    {
+      "edge": "features/takes -> features/arrange",
+      "why": "CompBand.svelte draws a take's waveform with wave.ts (import * as W) and the type WaveBook of wavePeaks.svelte.ts",
+      "remove": "the waveform drawing goes to gl/ or a shared part when the comping band is rebuilt"
+    },
+    {
+      "edge": "features/timeline -> features/pianoroll",
+      "why": "ChordPicker.svelte plays chords (Auditioner, fixedOr100 of audition.ts); ChordsRow.svelte nests ScaleMenu; chordLane.ts reads keyChords of chords.ts",
+      "remove": "keyChords goes to model/; the shell or a shared part passes the rest in"
+    },
+    {
+      "edge": "features/timeline -> features/tracks",
+      "why": "SectionsRow.svelte reads TRACK_COLORS of trackMenu.ts",
+      "remove": "TRACK_COLORS goes to model/ or design/ with its second reader outside tracks"
+    },
+    {
+      "edge": "features/tracks -> features/ai",
+      "why": "trackMenu.ts reads aiPointMenuRow of aiPoint.svelte.ts",
+      "remove": "its row becomes an operation (R6)"
+    },
+    {
+      "edge": "features/tracks -> features/arrange",
+      "why": "TrackHeads.svelte nests ClashHead; trackMenu.ts reads clashMenuRow of clash.ts",
+      "remove": "the shell passes the head in (band rebuild); the row becomes an operation (R6)"
+    },
+    {
+      "edge": "features/tracks -> features/automation",
+      "why": "TrackHeads.svelte nests LaneHead and LaneAddRow, opens the lane list (openLaneAdd, laneAddOpenFor of laneAdd.svelte.ts) and the lane menu (laneMenu of laneMenu.ts)",
+      "remove": "the shell passes the lanes' heads in (band rebuild); the lists become operations (R6)"
+    },
+    {
+      "edge": "features/tracks -> features/history",
+      "why": "TrackHeads.svelte names a lane with laneNameText of stepText.ts",
+      "remove": "stepText.ts goes to model/steps.ts (see features/automation -> features/history)"
+    },
+    {
+      "edge": "features/tracks -> features/mixer",
+      "why": "TrackHeads.svelte sends a track's gain with gainCommand of control.svelte.ts (the file holds the mixer's DOM control, so it is not state)",
+      "remove": "gainCommand goes to model/ (it only builds a Command)"
+    },
+    {
+      "edge": "features/tracks -> features/plugins",
+      "why": "trackMenu.ts reads keepFavoriteRow of favorites.svelte.ts",
+      "remove": "its row becomes an operation (R6)"
+    },
+    {
+      "edge": "features/tracks -> features/shelf",
+      "why": "TrackHeads.svelte opens the shelf (openShelf of shelfUi.svelte.ts)",
+      "remove": "it becomes an operation (R6)"
+    },
+    {
+      "edge": "features/tracks -> features/takes",
+      "why": "TrackHeads.svelte nests CompHead and reads bandHeight of comp.ts",
+      "remove": "the shell passes the head in (band rebuild); bandHeight is reviewed then"
+    },
     {
       "edge": "commands -> features/ai",
       "why": "the key actions reach aiRecord.ts; they become the feature's operations (R4, R7)",
-      "imports": ["commands/keydown.ts -> components/airecord/aiRecord.ts"]
+      "imports": ["commands/keydown.ts -> features/ai/aiRecord.ts"]
     },
     {
       "edge": "commands -> features/arrange",
-      "why": "the key actions reach repeatBox.svelte.ts; they become the feature's operations (R4, R7); the palette's clip rows read bounceable of bounce.ts and its jumps to a track call revealTrack of reveal.svelte.ts: they become the arrange's operations and a provider of the registry (R2, R6)",
-      "imports": [
-        "commands/keydown.ts -> components/arrange/repeatBox.svelte.ts",
-        "commands/palette.ts -> components/arrange/bounce.ts",
-        "commands/palette.ts -> components/arrange/reveal.svelte.ts"
-      ]
+      "why": "the palette's clip rows read bounceable of bounce.ts: they become the arrange's operations and a provider of the registry (R2, R6)",
+      "imports": ["commands/palette.ts -> features/arrange/bounce.ts"]
     },
     {
       "edge": "commands -> features/automation",
       "why": "the key actions reach laneKeys.ts; they become the feature's operations (R4, R7)",
-      "imports": ["commands/keydown.ts -> components/automation/laneKeys.ts"]
+      "imports": ["commands/keydown.ts -> features/automation/laneKeys.ts"]
     },
     {
       "edge": "commands -> features/export",
-      "why": "the key actions reach exported.ts; they become the feature's operations (R4, R7)",
-      "imports": ["commands/back.ts -> components/export/exported.ts"]
+      "why": "the Esc order reads exportedOpen of exported.ts (whether 「書き出しました」 is open): it goes with the Esc list (R4)",
+      "imports": ["commands/back.ts -> features/export/exported.ts"]
     },
     {
       "edge": "commands -> features/help",
       "why": "keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
-      "imports": [
-        "commands/back.ts -> components/keylist/keyList.svelte.ts",
-        "commands/keydown.ts -> components/keylist/keyList.svelte.ts"
-      ]
+      "imports": ["commands/back.ts -> features/help/keyList.svelte.ts", "commands/keydown.ts -> features/help/keyList.svelte.ts"]
     },
     {
       "edge": "commands -> features/history",
       "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7); the palette reads macroOperations of macros.ts: the macros become a provider of the registry (R2)",
       "imports": [
-        "commands/keydown.ts -> components/history/historyUi.svelte.ts",
-        "commands/palette.ts -> components/history/macros.ts"
+        "commands/keydown.ts -> features/history/historyUi.svelte.ts",
+        "commands/palette.ts -> features/history/macros.ts"
       ]
     },
     {
       "edge": "commands -> features/input",
-      "why": "learnMenu.ts: its rows become operations (R6); the key actions reach typed.svelte.ts; they become the feature's operations (R4, R7)",
-      "imports": ["commands/keydown.ts -> components/knobs/learnMenu.ts", "commands/keydown.ts -> features/input/typed.svelte.ts"]
+      "why": "the key actions reach learnMenu.ts and typed.svelte.ts; they become the feature's operations (R4, R6, R7)",
+      "imports": ["commands/keydown.ts -> features/input/learnMenu.ts", "commands/keydown.ts -> features/input/typed.svelte.ts"]
     },
     {
       "edge": "commands -> features/pianoroll",
       "why": "the key actions reach commands.ts; they become the feature's operations (R4, R7)",
-      "imports": ["commands/keydown.ts -> components/pianoroll/commands.ts"]
+      "imports": ["commands/keydown.ts -> features/pianoroll/commands.ts"]
+    },
+    {
+      "edge": "commands -> features/shelf",
+      "why": "the shelf's keys reach shelfUi.svelte.ts (shelfToggle, shelfHasKeys and the commands of ↑ ↓ Enter F Space; a click sets where keys go); they become the feature's operations (R4, R7). The file cannot go to state/: it reads commands/back.ts and the shelf's lists",
+      "imports": ["commands/keydown.ts -> features/shelf/shelfUi.svelte.ts"]
     },
     {
       "edge": "commands -> features/timeline",
       "why": "timeline/keys.ts: becomes operations (R4); sectionOrderBack of sectionOrder.svelte.ts (Esc) sends endHearSections: it becomes a step of the Esc list (R4)",
       "imports": [
-        "commands/keydown.ts -> components/timeline/keys.ts",
-        "commands/keydown.ts -> components/timeline/sectionOrder.svelte.ts"
+        "commands/keydown.ts -> features/timeline/keys.ts",
+        "commands/keydown.ts -> features/timeline/sectionOrder.svelte.ts"
       ]
     },
     {
       "edge": "commands -> features/tracks",
       "why": "the palette reads the selected track's rows from trackContextMenu of trackMenu.ts: its rows become operations (R6)",
-      "imports": ["commands/palette.ts -> components/trackMenu.ts"]
+      "imports": ["commands/palette.ts -> features/tracks/trackMenu.ts"]
     },
     {
       "edge": "commands -> shell",
-      "why": "the key actions reach menuBar.svelte.ts; they become the feature's operations (R4, R7); menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": [
-        "commands/keyList.ts -> components/menu/menus.ts",
-        "commands/keydown.ts -> components/menu/menuBar.svelte.ts",
-        "commands/palette.ts -> components/menu/menus.ts"
-      ]
-    },
-    {
-      "edge": "features/ai -> features/mixer",
-      "why": "mixListen.ts reads compareAmount of compare.ts, which also builds menu rows (parts): no home decided yet (review when it moves); proposal.ts (features/ai) reads compare.ts (features/mixer): no home decided yet (review when it moves)",
-      "imports": [
-        "components/proposal/ProposalBox.svelte -> components/mixer/mixListen.ts",
-        "components/proposal/proposal.ts -> components/mixer/compare.ts",
-        "components/proposal/proposal.ts -> components/mixer/mixListen.ts"
-      ]
-    },
-    {
-      "edge": "features/arrange -> features/ai",
-      "why": "aiPointMenuRow of aiPoint.svelte.ts: its row becomes an operation (R6)",
-      "imports": ["components/Arrange.svelte -> components/aiPoint/aiPoint.svelte.ts"]
-    },
-    {
-      "edge": "features/arrange -> features/automation",
-      "why": "composition: Arrange.svelte nests AutoLane.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests WriteLine.svelte (until the band rebuild passes it in); coverIf.ts → gl/coverIf.ts (P5)",
-      "imports": [
-        "components/Arrange.svelte -> components/automation/AutoLane.svelte",
-        "components/Arrange.svelte -> components/automation/WriteLine.svelte",
-        "components/arrange/AudioClipNotes.svelte -> components/automation/coverIf.ts"
-      ]
-    },
-    {
-      "edge": "features/arrange -> features/shelf",
-      "why": "DropFrame.svelte (features/arrange) reads materialDrag.svelte.ts (features/shelf): no home decided yet (review when it moves)",
-      "imports": ["components/arrange/DropFrame.svelte -> components/materials/materialDrag.svelte.ts"]
-    },
-    {
-      "edge": "features/arrange -> features/takes",
-      "why": "composition: Arrange.svelte nests CompBand.svelte (until the band rebuild passes it in); Arrange.svelte and TrackHeads.svelte read bandHeight of comp.ts (the height of the comping band under a track): review at the band rebuild",
-      "imports": [
-        "components/Arrange.svelte -> components/comp/CompBand.svelte",
-        "components/Arrange.svelte -> components/comp/comp.ts"
-      ]
-    },
-    {
-      "edge": "features/arrange -> features/timeline",
-      "why": "composition: Arrange.svelte nests ChordsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests LyricsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests MarkerRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests PunchRange.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests SectionOrderBox.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests SectionsRow.svelte (until the band rebuild passes it in); composition: Arrange.svelte nests TempoBand.svelte (until the band rebuild passes it in); Arrange.svelte opens the section order box (sectionOrder.svelte.ts, which sends the timeline's intents): until the band rebuild passes it in",
-      "imports": [
-        "components/Arrange.svelte -> components/timeline/ChordsRow.svelte",
-        "components/Arrange.svelte -> components/timeline/LyricsRow.svelte",
-        "components/Arrange.svelte -> components/timeline/MarkerRow.svelte",
-        "components/Arrange.svelte -> components/timeline/PunchRange.svelte",
-        "components/Arrange.svelte -> components/timeline/SectionOrderBox.svelte",
-        "components/Arrange.svelte -> components/timeline/SectionsRow.svelte",
-        "components/Arrange.svelte -> components/timeline/TempoBand.svelte",
-        "components/Arrange.svelte -> components/timeline/sectionOrder.svelte.ts"
-      ]
-    },
-    {
-      "edge": "features/arrange -> features/tracks",
-      "why": "composition: Arrange.svelte nests TrackHeads.svelte (until the band rebuild passes it in)",
-      "imports": ["components/Arrange.svelte -> components/TrackHeads.svelte"]
+      "why": "the key list and the palette read menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
+      "imports": ["commands/keyList.ts -> shell/menu/menus.ts", "commands/palette.ts -> shell/menu/menus.ts"]
     },
     {
       "edge": "features/arrange -> shell",
       "why": "the sizes a held border shows (shownRows, shownRightWidth of panes.svelte.ts, the shell's border drag): the shell passes them in when it composes the bands (band rebuild)",
-      "imports": ["components/Arrange.svelte -> components/panes.svelte.ts"]
-    },
-    {
-      "edge": "features/automation -> features/history",
-      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
-      "imports": [
-        "components/automation/LaneHead.svelte -> components/history/stepText.ts",
-        "components/automation/laneAdd.svelte.ts -> components/history/stepText.ts"
-      ]
+      "imports": ["features/arrange/Arrange.svelte -> shell/panes.svelte.ts"]
     },
     {
       "edge": "features/help -> shell",
-      "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["components/keylist/KeyListDialog.svelte -> components/menu/menus.ts"]
-    },
-    {
-      "edge": "features/history -> features/mixer",
-      "why": "mixListen.ts reads compareAmount of compare.ts, which also builds menu rows (parts): no home decided yet (review when it moves)",
-      "imports": ["components/history/HistoryList.svelte -> components/mixer/mixListen.ts"]
-    },
-    {
-      "edge": "features/history -> features/pianoroll",
-      "why": "ccFields.ts reads cc.ts (features/pianoroll): it goes to model/ with the pure part of cc.ts",
-      "imports": ["components/history/stepText.ts -> components/pianoroll/ccFields.ts"]
-    },
-    {
-      "edge": "features/history -> features/timeline",
-      "why": "chordLane.ts reads keyChords of chords.ts (features/pianoroll): its names → model/ when chords.ts has a home",
-      "imports": ["components/history/stepText.ts -> components/timeline/chordLane.ts"]
+      "why": "KeyListDialog.svelte reads menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
+      "imports": ["features/help/KeyListDialog.svelte -> shell/menu/menus.ts"]
     },
     {
       "edge": "features/history -> shell",
-      "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["components/history/macros.ts -> components/menu/menus.ts"]
-    },
-    {
-      "edge": "features/input -> features/history",
-      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
-      "imports": ["components/knobs/KnobTies.svelte -> components/history/stepText.ts"]
-    },
-    {
-      "edge": "features/input -> features/pack",
-      "why": "composition: InputMeter.svelte nests PackBand.svelte (until the band rebuild passes it in)",
-      "imports": ["components/InputMeter.svelte -> components/pack/PackBand.svelte"]
-    },
-    {
-      "edge": "features/mixer -> features/automation",
-      "why": "coverIf.ts reads state/autoState.svelte.ts, so it cannot go to gl/ as the plan says: review when it moves (P5)",
-      "imports": ["components/mixer/Strip.svelte -> components/automation/coverIf.ts"]
-    },
-    {
-      "edge": "features/mixer -> features/input",
-      "why": "learnMenu.ts: its rows become operations (R6)",
-      "imports": [
-        "components/mixer/Fader.svelte -> components/knobs/learnMenu.ts",
-        "components/mixer/PanKnob.svelte -> components/knobs/learnMenu.ts",
-        "components/mixer/SendBar.svelte -> components/knobs/learnMenu.ts"
-      ]
-    },
-    {
-      "edge": "features/mixer -> features/params",
-      "why": "composition: Strip.svelte nests AutoMark.svelte (until the band rebuild passes it in)",
-      "imports": ["components/mixer/Strip.svelte -> components/params/AutoMark.svelte"]
-    },
-    {
-      "edge": "features/mixer -> features/plugins",
-      "why": "keepFavoriteRow of favorites.svelte.ts: its row becomes an operation (R6)",
-      "imports": [
-        "components/mixer/MixerStrips.svelte -> components/plugins/favorites.svelte.ts",
-        "components/mixer/insertMenu.ts -> components/plugins/favorites.svelte.ts"
-      ]
-    },
-    {
-      "edge": "features/mixer -> features/tracks",
-      "why": "trackMenu.ts: its rows become operations (R6); chainRows of templates.svelte.ts: its rows become operations (R6)",
-      "imports": [
-        "components/mixer/MixerStrips.svelte -> components/trackMenu.ts",
-        "components/mixer/insertMenu.ts -> components/templates/templates.svelte.ts"
-      ]
-    },
-    {
-      "edge": "features/params -> features/arrange",
-      "why": "ClipPanel.svelte (features/params) reads levelUi.svelte.ts (features/arrange): no home decided yet (review when it moves); ClipPanel.svelte (features/params) reads warpUi.svelte.ts (features/arrange): no home decided yet (review when it moves)",
-      "imports": [
-        "components/params/ClipPanel.svelte -> components/arrange/levelUi.svelte.ts",
-        "components/params/ClipPanel.svelte -> components/arrange/warpUi.svelte.ts"
-      ]
-    },
-    {
-      "edge": "features/params -> features/automation",
-      "why": "coverIf.ts reads state/autoState.svelte.ts, so it cannot go to gl/ as the plan says: review when it moves (P5)",
-      "imports": ["components/params/ClipPanel.svelte -> components/automation/coverIf.ts"]
-    },
-    {
-      "edge": "features/params -> features/input",
-      "why": "learnMenu.ts: its rows become operations (R6)",
-      "imports": [
-        "components/params/ParamRow.svelte -> components/knobs/learnMenu.ts",
-        "components/params/PluginParamRow.svelte -> components/knobs/learnMenu.ts"
-      ]
+      "why": "macros.ts reads menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
+      "imports": ["features/history/macros.ts -> shell/menu/menus.ts"]
     },
     {
       "edge": "features/params -> shell",
       "why": "the sizes a held border shows (shownRows, shownRightWidth of panes.svelte.ts, the shell's border drag): the shell passes them in when it composes the bands (band rebuild)",
-      "imports": ["components/params/ParamsPanel.svelte -> components/panes.svelte.ts"]
-    },
-    {
-      "edge": "features/pianoroll -> features/ai",
-      "why": "aiPointMenuRow of aiPoint.svelte.ts: its row becomes an operation (R6); Roll.svelte (features/pianoroll) reads aiMarks.svelte.ts (features/ai): no home decided yet (review when it moves)",
-      "imports": [
-        "components/pianoroll/Roll.svelte -> components/aiPoint/aiPoint.svelte.ts",
-        "components/pianoroll/Roll.svelte -> components/airecord/aiMarks.svelte.ts"
-      ]
-    },
-    {
-      "edge": "features/pianoroll -> features/timeline",
-      "why": "Roll.svelte and paint.ts read the chord rows of chordLane.ts (features/timeline): no home decided yet (review when it moves)",
-      "imports": [
-        "components/pianoroll/Roll.svelte -> components/timeline/chordLane.ts",
-        "components/pianoroll/paint.ts -> components/timeline/chordLane.ts"
-      ]
-    },
-    {
-      "edge": "features/settings -> features/plugins",
-      "why": "composition: SettingsDialog.svelte nests PluginPlaces.svelte (until the band rebuild passes it in)",
-      "imports": ["components/SettingsDialog.svelte -> components/plugins/PluginPlaces.svelte"]
-    },
-    {
-      "edge": "features/shelf -> features/arrange",
-      "why": "materialDrag.svelte.ts (features/shelf) reads fileDrag.svelte.ts (features/arrange): no home decided yet (review when it moves)",
-      "imports": ["components/materials/materialDrag.svelte.ts -> components/arrange/fileDrag.svelte.ts"]
-    },
-    {
-      "edge": "features/shelf -> features/plugins",
-      "why": "composition: Shelf.svelte nests ScanStrip.svelte (until the band rebuild passes it in); favoriteRowMenu and categoryHeadingMenu of favorites.svelte.ts: their rows become operations (R6)",
-      "imports": [
-        "components/Shelf.svelte -> components/plugins/ScanStrip.svelte",
-        "components/Shelf.svelte -> components/plugins/favorites.svelte.ts"
-      ]
+      "imports": ["features/params/ParamsPanel.svelte -> shell/panes.svelte.ts"]
     },
     {
       "edge": "features/shelf -> shell",
       "why": "the sizes a held border shows (shownRows, shownRightWidth of panes.svelte.ts, the shell's border drag): the shell passes them in when it composes the bands (band rebuild)",
-      "imports": ["components/Shelf.svelte -> components/panes.svelte.ts"]
-    },
-    {
-      "edge": "features/status -> features/automation",
-      "why": "laneAddOpenFor of laneAdd.svelte.ts (which head's lane list is open): the list opens at its button (DOM) and sends addLane, so it is not state; it goes with the context menus' operations (R6)",
-      "imports": ["components/StatusLine.svelte -> components/automation/laneAdd.svelte.ts"]
-    },
-    {
-      "edge": "features/status -> features/export",
-      "why": "StatusLine.svelte (features/status) reads exportText.ts (features/export): no home decided yet (review when it moves)",
-      "imports": ["components/StatusLine.svelte -> components/export/exportText.ts"]
-    },
-    {
-      "edge": "features/status -> features/help",
-      "why": "keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
-      "imports": ["components/StatusLine.svelte -> components/keylist/keyList.svelte.ts"]
-    },
-    {
-      "edge": "features/status -> features/history",
-      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
-      "imports": ["components/StatusLine.svelte -> components/history/stepText.ts"]
-    },
-    {
-      "edge": "features/status -> features/plugins",
-      "why": "composition: StatusLine.svelte nests WindowsMenu.svelte (until the band rebuild passes it in)",
-      "imports": ["components/StatusLine.svelte -> components/WindowsMenu.svelte"]
-    },
-    {
-      "edge": "features/takes -> features/arrange",
-      "why": "CompBand.svelte (features/takes) reads wave.ts (features/arrange): no home decided yet (review when it moves); CompBand.svelte (features/takes) reads wavePeaks.svelte.ts (features/arrange): no home decided yet (review when it moves)",
-      "imports": [
-        "components/comp/CompBand.svelte -> components/arrange/wave.ts",
-        "components/comp/CompBand.svelte -> components/arrange/wavePeaks.svelte.ts"
-      ]
-    },
-    {
-      "edge": "features/timeline -> features/pianoroll",
-      "why": "ChordPicker.svelte (features/timeline) reads audition.ts (features/pianoroll): no home decided yet (review when it moves); composition: ChordsRow.svelte nests ScaleMenu.svelte (until the band rebuild passes it in); chordLane.ts (features/timeline) reads chords.ts (features/pianoroll): no home decided yet (review when it moves)",
-      "imports": [
-        "components/timeline/ChordPicker.svelte -> components/pianoroll/audition.ts",
-        "components/timeline/ChordsRow.svelte -> components/pianoroll/ScaleMenu.svelte",
-        "components/timeline/chordLane.ts -> components/pianoroll/chords.ts"
-      ]
-    },
-    {
-      "edge": "features/timeline -> features/tracks",
-      "why": "trackMenu.ts: its rows become operations (R6)",
-      "imports": ["components/timeline/SectionsRow.svelte -> components/trackMenu.ts"]
-    },
-    {
-      "edge": "features/tracks -> features/ai",
-      "why": "aiPointMenuRow of aiPoint.svelte.ts: its row becomes an operation (R6)",
-      "imports": ["components/trackMenu.ts -> components/aiPoint/aiPoint.svelte.ts"]
-    },
-    {
-      "edge": "features/tracks -> features/arrange",
-      "why": "composition: TrackHeads.svelte nests ClashHead.svelte (until the band rebuild passes it in); trackMenu.ts (features/tracks) reads clash.ts (features/arrange): no home decided yet (review when it moves)",
-      "imports": [
-        "components/TrackHeads.svelte -> components/arrange/ClashHead.svelte",
-        "components/trackMenu.ts -> components/arrange/clash.ts"
-      ]
-    },
-    {
-      "edge": "features/tracks -> features/automation",
-      "why": "composition: TrackHeads.svelte nests LaneAddRow.svelte (until the band rebuild passes it in); composition: TrackHeads.svelte nests LaneHead.svelte (until the band rebuild passes it in); laneAdd.svelte.ts opens the lane list at the head's button (DOM) and sends addLane, so it is not state: it goes with the context menus' operations (R6); TrackHeads.svelte (features/tracks) reads laneMenu.ts (features/automation): no home decided yet (review when it moves)",
-      "imports": [
-        "components/TrackHeads.svelte -> components/automation/LaneAddRow.svelte",
-        "components/TrackHeads.svelte -> components/automation/LaneHead.svelte",
-        "components/TrackHeads.svelte -> components/automation/laneAdd.svelte.ts",
-        "components/TrackHeads.svelte -> components/automation/laneMenu.ts"
-      ]
-    },
-    {
-      "edge": "features/tracks -> features/history",
-      "why": "stepText.ts reads ccFields.ts (features/pianoroll) and the names of chordLane.ts (features/timeline): it goes to model/steps.ts after them",
-      "imports": ["components/TrackHeads.svelte -> components/history/stepText.ts"]
-    },
-    {
-      "edge": "features/tracks -> features/mixer",
-      "why": "TrackHeads.svelte (features/tracks) reads control.svelte.ts (features/mixer): no home decided yet (review when it moves)",
-      "imports": ["components/TrackHeads.svelte -> components/mixer/control.svelte.ts"]
-    },
-    {
-      "edge": "features/tracks -> features/plugins",
-      "why": "keepFavoriteRow of favorites.svelte.ts: its row becomes an operation (R6)",
-      "imports": ["components/trackMenu.ts -> components/plugins/favorites.svelte.ts"]
-    },
-    {
-      "edge": "features/tracks -> features/takes",
-      "why": "composition: TrackHeads.svelte nests CompHead.svelte (until the band rebuild passes it in); Arrange.svelte and TrackHeads.svelte read bandHeight of comp.ts (the height of the comping band under a track): review at the band rebuild",
-      "imports": [
-        "components/TrackHeads.svelte -> components/comp/CompHead.svelte",
-        "components/TrackHeads.svelte -> components/comp/comp.ts"
-      ]
+      "imports": ["features/shelf/Shelf.svelte -> shell/panes.svelte.ts"]
     },
     {
       "edge": "features/tracks -> shell",
-      "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
-      "imports": ["components/templates/templates.svelte.ts -> components/menu/menus.ts"]
+      "why": "templates.svelte.ts reads menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
+      "imports": ["features/tracks/templates.svelte.ts -> shell/menu/menus.ts"]
     },
     {
       "edge": "parts -> commands",
@@ -499,177 +361,11 @@
     },
     {
       "edge": "parts -> shell",
-      "why": "menus.ts becomes the menu tree of ids, and nothing below the shell reads it (R3)",
+      "why": "the menu lists read menus.ts: it becomes the menu tree of ids, and nothing below the shell reads it (R3)",
       "imports": [
-        "parts/menu/ContextMenu.svelte -> components/menu/menus.ts",
-        "parts/menu/MenuList.svelte -> components/menu/menus.ts",
-        "parts/menu/contextMenu.svelte.ts -> components/menu/menus.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/ai",
-      "why": "the shell mounts AiPointBox.svelte by its file; it comes through the face at P5; the shell mounts AiRecordBox.svelte by its file; it comes through the face at P5; the shell mounts ProposalBox.svelte by its file; it comes through the face at P5; the menu bar reads aiPoint.svelte.ts; its rows become operations (R3)",
-      "imports": [
-        "App.svelte -> components/aiPoint/AiPointBox.svelte",
-        "App.svelte -> components/airecord/AiRecordBox.svelte",
-        "App.svelte -> components/proposal/ProposalBox.svelte",
-        "components/menu/menus.ts -> components/aiPoint/aiPoint.svelte.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/arrange",
-      "why": "the shell mounts Arrange.svelte by its file; it comes through the face at P5; the shell mounts FileDropNotice.svelte by its file; it comes through the face at P5; the menu bar reads fadeBox.svelte.ts; its rows become operations (R3)",
-      "imports": [
-        "App.svelte -> components/Arrange.svelte",
-        "App.svelte -> components/FileDropNotice.svelte",
-        "components/menu/menus.ts -> components/arrange/fadeBox.svelte.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/automation",
-      "why": "AutoClock.svelte → shell/ (P5)",
-      "imports": ["App.svelte -> components/automation/AutoClock.svelte"]
-    },
-    {
-      "edge": "shell -> features/export",
-      "why": "the shell mounts ExportDialog.svelte by its file; it comes through the face at P5; the shell mounts ExportedDialog.svelte by its file; it comes through the face at P5; the menu bar reads exported.ts; its rows become operations (R3)",
-      "imports": [
-        "App.svelte -> components/export/ExportDialog.svelte",
-        "App.svelte -> components/export/ExportedDialog.svelte",
-        "App.svelte -> components/export/exported.ts",
-        "components/menu/menus.ts -> components/export/exported.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/help",
-      "why": "the shell mounts AboutDialog.svelte by its file; it comes through the face at P5; the shell mounts KeyListDialog.svelte by its file; it comes through the face at P5; keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
-      "imports": [
-        "App.svelte -> components/about/AboutDialog.svelte",
-        "App.svelte -> components/keylist/KeyListDialog.svelte",
-        "App.svelte -> components/keylist/keyList.svelte.ts",
-        "components/menu/menus.ts -> components/keylist/keyList.svelte.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/history",
-      "why": "the shell mounts HistoryHead.svelte by its file; it comes through the face at P5; the shell mounts HistoryList.svelte by its file; it comes through the face at P5; the menu bar reads macros.ts; its rows become operations (R3)",
-      "imports": [
-        "components/LowerBand.svelte -> components/history/HistoryHead.svelte",
-        "components/LowerBand.svelte -> components/history/HistoryList.svelte",
-        "components/menu/menus.ts -> components/history/macros.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/input",
-      "why": "the shell mounts InputMeter.svelte by its file; it comes through the face at P5; the menu bar reads arpTarget.ts; its rows become operations (R3)",
-      "imports": ["App.svelte -> components/InputMeter.svelte", "components/menu/menus.ts -> components/arpTarget.ts"]
-    },
-    {
-      "edge": "shell -> features/mixer",
-      "why": "the shell mounts CompareBox.svelte by its file; it comes through the face at P5; the shell mounts MixListenBox.svelte by its file; it comes through the face at P5; the shell mounts MuteSetBox.svelte by its file; it comes through the face at P5; the shell mounts MixSnapshotsButton.svelte by its file; it comes through the face at P5; the shell mounts MixerStrips.svelte by its file; it comes through the face at P5; the shell mounts MuteSetsButton.svelte by its file; it comes through the face at P5; the shell mounts the name box of mix snapshots with mixSnapshotBoxUse of mixSnapshots.svelte.ts; it comes through the face at P5; the menu bar reads mixSnapshots.svelte.ts and muteSets.svelte.ts; their rows become operations (R3)",
-      "imports": [
-        "App.svelte -> components/mixer/CompareBox.svelte",
-        "App.svelte -> components/mixer/MixListenBox.svelte",
-        "App.svelte -> components/mixer/MuteSetBox.svelte",
-        "App.svelte -> components/mixer/mixSnapshots.svelte.ts",
-        "components/LowerBand.svelte -> components/mixer/MixSnapshotsButton.svelte",
-        "components/LowerBand.svelte -> components/mixer/MixerStrips.svelte",
-        "components/LowerBand.svelte -> components/mixer/MuteSetsButton.svelte",
-        "components/menu/menus.ts -> components/mixer/mixSnapshots.svelte.ts",
-        "components/menu/menus.ts -> components/mixer/muteSets.svelte.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/palette",
-      "why": "the shell mounts Palette.svelte by its file; it comes through the face at P5",
-      "imports": ["App.svelte -> components/palette/Palette.svelte"]
-    },
-    {
-      "edge": "shell -> features/params",
-      "why": "the shell mounts ParamsPanel.svelte by its file; it comes through the face at P5",
-      "imports": ["components/RightRail.svelte -> components/params/ParamsPanel.svelte"]
-    },
-    {
-      "edge": "shell -> features/pianoroll",
-      "why": "the shell mounts PianoRoll.svelte by its file; it comes through the face at P5",
-      "imports": ["components/LowerBand.svelte -> components/pianoroll/PianoRoll.svelte"]
-    },
-    {
-      "edge": "shell -> features/plugins",
-      "why": "the shell mounts FavoriteBox.svelte by its file; it comes through the face at P5; the shell mounts ScanStoppedDialog.svelte by its file; it comes through the face at P5",
-      "imports": [
-        "App.svelte -> components/plugins/FavoriteBox.svelte",
-        "App.svelte -> components/plugins/ScanStoppedDialog.svelte"
-      ]
-    },
-    {
-      "edge": "shell -> features/settings",
-      "why": "the shell mounts LatencyDialog.svelte by its file; it comes through the face at P5; the shell mounts OutputChooser.svelte by its file; it comes through the face at P5; the shell mounts SettingsDialog.svelte by its file; it comes through the face at P5; the shell mounts SoundHint.svelte by its file; it comes through the face at P5",
-      "imports": [
-        "App.svelte -> components/LatencyDialog.svelte",
-        "App.svelte -> components/OutputChooser.svelte",
-        "App.svelte -> components/SettingsDialog.svelte",
-        "App.svelte -> components/SoundHint.svelte"
-      ]
-    },
-    {
-      "edge": "shell -> features/shelf",
-      "why": "the shell mounts UnaddDialog.svelte by its file; it comes through the face at P5; the shell mounts Shelf.svelte by its file; it comes through the face at P5; shelfCounts of shelfList.ts → the shelf's face (P5)",
-      "imports": [
-        "App.svelte -> components/UnaddDialog.svelte",
-        "components/RightRail.svelte -> components/Shelf.svelte",
-        "components/RightRail.svelte -> components/shelfList.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/song",
-      "why": "the shell mounts MidiAskDialog.svelte by its file; it comes through the face at P5; the shell mounts RecoveryHint.svelte by its file; it comes through the face at P5; the shell mounts SongDialog.svelte by its file; it comes through the face at P5",
-      "imports": [
-        "App.svelte -> components/MidiAskDialog.svelte",
-        "App.svelte -> components/RecoveryHint.svelte",
-        "App.svelte -> components/SongDialog.svelte"
-      ]
-    },
-    {
-      "edge": "shell -> features/status",
-      "why": "the shell mounts StatusLine.svelte by its file; it comes through the face at P5",
-      "imports": ["App.svelte -> components/StatusLine.svelte"]
-    },
-    {
-      "edge": "shell -> features/takes",
-      "why": "the shell mounts TakeTableBox.svelte by its file; it comes through the face at P5; the shell mounts RetakeBox.svelte by its file; it comes through the face at P5",
-      "imports": ["App.svelte -> components/comp/TakeTableBox.svelte", "App.svelte -> components/retake/RetakeBox.svelte"]
-    },
-    {
-      "edge": "shell -> features/timeline",
-      "why": "the shell mounts LyricsStrip.svelte by its file; it comes through the face at P5",
-      "imports": ["App.svelte -> components/LyricsStrip.svelte"]
-    },
-    {
-      "edge": "shell -> features/tracks",
-      "why": "the shell mounts TemplateBox.svelte by its file; it comes through the face at P5; the menu bar reads templates.svelte.ts; its rows become operations (R3); trackMenu.ts: its rows become operations (R6)",
-      "imports": [
-        "App.svelte -> components/templates/TemplateBox.svelte",
-        "components/menu/menus.ts -> components/templates/templates.svelte.ts",
-        "components/menu/menus.ts -> components/trackMenu.ts"
-      ]
-    },
-    {
-      "edge": "shell -> features/transport",
-      "why": "the shell mounts Transport.svelte by its file; it comes through the face at P5",
-      "imports": ["App.svelte -> components/Transport.svelte"]
-    },
-    {
-      "edge": "state -> commands",
-      "why": "the Esc order moves to commands/back.ts reading state/boxes.svelte.ts (R4)",
-      "imports": ["components/tracks.svelte.ts -> commands/back.ts"]
-    },
-    {
-      "edge": "state -> features/shelf",
-      "why": "tracks.svelte.ts (state) reads materialList.ts (features/shelf): no home decided yet (review when it moves); shelfCounts of shelfList.ts → the shelf's face (P5)",
-      "imports": [
-        "components/tracks.svelte.ts -> components/materials/materialList.ts",
-        "components/tracks.svelte.ts -> components/shelfList.ts"
+        "parts/menu/ContextMenu.svelte -> shell/menu/menus.ts",
+        "parts/menu/MenuList.svelte -> shell/menu/menus.ts",
+        "parts/menu/contextMenu.svelte.ts -> shell/menu/menus.ts"
       ]
     }
   ]

@@ -4,9 +4,9 @@
 import { describe, expect, it } from "vitest";
 import type { ClipView } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import { fileFrameAt } from "../src/components/arrange/audioClipGeom";
+import { fileFrameAt } from "../src/features/arrange/audioClipGeom";
 import { clipFrameAt, followClipOf, sourceMapOf, stretchRatioAt } from "../src/model/follow";
-import table from "../src/components/arrange/follow.table.json";
+import table from "../src/features/arrange/follow.table.json";
 import { TempoMap } from "../src/time/tempoMap";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 

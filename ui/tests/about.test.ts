@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeState } from "../scenes/fake";
-import AboutDialog from "../src/components/about/AboutDialog.svelte";
+import AboutDialog from "../src/features/help/AboutDialog.svelte";
 import { about, aboutBack, closeAbout, openAbout } from "../src/state/about.svelte";
 import {
   forgetTexts,
@@ -17,8 +17,8 @@ import {
   type LicenseList,
   type Part,
   type TextsFile,
-} from "../src/components/about/licenses";
-import { topMenus, type ListRow } from "../src/components/menu/menus";
+} from "../src/features/help/licenses";
+import { topMenus, type ListRow } from "../src/shell/menu/menus";
 import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import { texts } from "../src/text/ja";
 

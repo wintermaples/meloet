@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, expect, it, vi } from "vitest";
 import { fakeState } from "../scenes/fake";
-import Surface from "../src/gl/Surface.svelte";
+import Surface from "../src/shell/Surface.svelte";
 import { Engine } from "../src/gl/engine";
 import * as app from "./fake-app.svelte";
 

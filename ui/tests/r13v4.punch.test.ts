@@ -4,9 +4,9 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeScene } from "../scenes/fake";
 import { cancelDrag } from "../src/state/drag.svelte";
-import { punchDragRange, startPunchDrag } from "../src/components/timeline/punchGeom";
-import PunchRange from "../src/components/timeline/PunchRange.svelte";
-import Transport from "../src/components/Transport.svelte";
+import { punchDragRange, startPunchDrag } from "../src/features/timeline/punchGeom";
+import PunchRange from "../src/features/timeline/PunchRange.svelte";
+import Transport from "../src/features/transport/Transport.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

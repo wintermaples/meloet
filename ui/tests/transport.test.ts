@@ -2,11 +2,11 @@
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage, TransportReading } from "../src/bridge";
-import InputMeter from "../src/components/InputMeter.svelte";
+import InputMeter from "../src/features/input/InputMeter.svelte";
 import { metrics } from "../src/state/metrics.svelte";
-import SoundHint from "../src/components/SoundHint.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
-import Transport from "../src/components/Transport.svelte";
+import SoundHint from "../src/features/settings/SoundHint.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import Transport from "../src/features/transport/Transport.svelte";
 import { closeMenu, menuVisible } from "../src/parts/menu/openMenu";
 import { tipView } from "../src/parts/tip.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";

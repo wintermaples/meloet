@@ -35,7 +35,7 @@ void main() {
 }`;
 
 // For each pixel: the bar it lies in, the peaks under that bar (smallest and largest sample), and whether the pixel
-// is between them. The fade is the one of ui/src/components/arrange/fade.ts (sin(x · π/2)); its line is drawn on top.
+// is between them. The fade is the one of ui/src/features/arrange/fade.ts (sin(x · π/2)); its line is drawn on top.
 // Pixels of neither are left as they are (the clip's ground).
 const WAVE_FRAGMENT = `#version 300 es
 precision highp float;

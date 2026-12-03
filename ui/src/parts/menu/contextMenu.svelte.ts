@@ -4,7 +4,7 @@
 // Insert and instrument slots are not selected (selecting opens the plugin window). The rows act on that slot.
 
 import { t, type TextKey } from "../../text";
-import type { ListEntry } from "../../components/menu/menus";
+import type { ListEntry } from "../../shell/menu/menus";
 
 export interface MenuRow {
   kind: "row";

@@ -124,7 +124,7 @@ pub enum NotesCommand {
     ///
     /// Not recorded, and no `Event::Note` comes back for it. The keys lit in the piano roll's
     /// keyboard column are the keys played (`Event::Note`) and the keys the screen sounds
-    /// (`sounding` in `ui/src/components/pianoroll/Roll.svelte`), so the screen lights what it
+    /// (`sounding` in `ui/src/features/pianoroll/Roll.svelte`), so the screen lights what it
     /// sends, on its own.
     Audition {
         keys: Vec<u8>,

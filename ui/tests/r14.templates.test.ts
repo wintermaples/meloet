@@ -7,9 +7,9 @@ import { TEMPLATE_NAME_MAX } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { fakeTemplate, reduceTemplates } from "../scenes/fakeF3";
 import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
-import type { ListRow } from "../src/components/menu/menus";
-import { insertMenu } from "../src/components/mixer/insertMenu";
-import TemplateBox from "../src/components/templates/TemplateBox.svelte";
+import type { ListRow } from "../src/shell/menu/menus";
+import { insertMenu } from "../src/features/mixer/insertMenu";
+import TemplateBox from "../src/features/tracks/TemplateBox.svelte";
 import {
   addTrackRows,
   chainRows,
@@ -21,7 +21,7 @@ import {
   openTemplateBox,
   templateBox,
   templateName,
-} from "../src/components/templates/templates.svelte";
+} from "../src/features/tracks/templates.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

@@ -4,11 +4,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
-import Arrange from "../src/components/Arrange.svelte";
-import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
-import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
-import SettingsDialog from "../src/components/SettingsDialog.svelte";
-import TrackHeads from "../src/components/TrackHeads.svelte";
+import Arrange from "../src/features/arrange/Arrange.svelte";
+import MixerStrips from "../src/features/mixer/MixerStrips.svelte";
+import NoteInspector from "../src/features/pianoroll/NoteInspector.svelte";
+import SettingsDialog from "../src/features/settings/SettingsDialog.svelte";
+import TrackHeads from "../src/features/tracks/TrackHeads.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";

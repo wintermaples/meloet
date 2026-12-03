@@ -4,11 +4,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, Command } from "../src/bridge";
 import { createFakeTransport, FakeBands, fakeScene, fakeState } from "../scenes/fake";
 import { fakeLyricText } from "../scenes/fakeLyrics";
-import Arrange from "../src/components/Arrange.svelte";
-import LyricsStrip from "../src/components/LyricsStrip.svelte";
+import Arrange from "../src/features/arrange/Arrange.svelte";
+import LyricsStrip from "../src/features/timeline/LyricsStrip.svelte";
 import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
-import { timelineKeyCommand } from "../src/components/timeline/keys";
+import { timelineKeyCommand } from "../src/features/timeline/keys";
 import { lastPick } from "../src/state/pick";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";

@@ -7,12 +7,12 @@ import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { decodeTake } from "../src/bridge/take";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { closeContextMenu, contextMenu } from "../src/parts/menu/contextMenu.svelte";
-import * as G from "../src/components/pianoroll/geom";
-import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
-import Roll from "../src/components/pianoroll/Roll.svelte";
+import * as G from "../src/features/pianoroll/geom";
+import NoteInspector from "../src/features/pianoroll/NoteInspector.svelte";
+import Roll from "../src/features/pianoroll/Roll.svelte";
 import { cancelDrag } from "../src/state/drag.svelte";
 import { DEFAULT_ROW_PX, prView, pxPerTick } from "../src/state/view.svelte";
-import { inspectorFolds } from "../src/components/pianoroll/band.svelte";
+import { inspectorFolds } from "../src/features/pianoroll/band.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";
 

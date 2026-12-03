@@ -2,10 +2,10 @@
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SongDialogView } from "../src/bridge";
-import BandRow from "../src/components/BandRow.svelte";
-import SongDialog from "../src/components/SongDialog.svelte";
-import StatusLine from "../src/components/StatusLine.svelte";
-import Transport from "../src/components/Transport.svelte";
+import BandRow from "../src/shell/BandRow.svelte";
+import SongDialog from "../src/features/song/SongDialog.svelte";
+import StatusLine from "../src/features/status/StatusLine.svelte";
+import Transport from "../src/features/transport/Transport.svelte";
 import { handleKeydown } from "../src/commands/keydown";
 import { keyAction, type KeyInput } from "../src/commands/chords";
 import { closeMenu, menuVisible } from "../src/parts/menu/openMenu";

@@ -40,6 +40,10 @@ pub(crate) fn set_read_timeout(channel: &Channel, timeout: Option<Duration>) -> 
     channel.set_read_timeout(timeout)
 }
 
+pub(crate) fn set_write_timeout(channel: &Channel, timeout: Option<Duration>) -> io::Result<()> {
+    channel.set_write_timeout(timeout)
+}
+
 #[inline]
 pub(crate) fn read(channel: &mut Channel, buf: &mut [u8]) -> io::Result<usize> {
     channel.read(buf)
@@ -71,6 +75,22 @@ pub(crate) fn read_now(channel: &Channel, buf: &mut [u8]) -> io::Result<usize> {
     Ok(n as usize)
 }
 
+pub(crate) fn write_now(channel: &Channel, buf: &[u8]) -> io::Result<usize> {
+    // SAFETY: `buf` is readable for its whole length.
+    let n = unsafe {
+        libc::send(
+            channel.as_raw_fd(),
+            buf.as_ptr().cast(),
+            buf.len(),
+            libc::MSG_DONTWAIT | libc::MSG_NOSIGNAL,
+        )
+    };
+    if n < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(n as usize)
+}
+
 pub(crate) fn channel_from(handle: Handle) -> Channel {
     UnixStream::from(handle)
 }
@@ -88,12 +108,22 @@ pub(crate) fn wait_readable(channel: &Channel, timeout: Duration) -> bool {
     poll_in(channel.as_fd(), timeout)
 }
 
+pub(crate) fn wait_writable(channel: &Channel, timeout: Duration) -> bool {
+    poll_for(channel.as_fd(), libc::POLLOUT, timeout)
+}
+
 /// Waits until `fd` has something to read, or its other end closed. False when `timeout`
 /// passed first.
 fn poll_in(fd: BorrowedFd<'_>, timeout: Duration) -> bool {
+    poll_for(fd, libc::POLLIN, timeout)
+}
+
+/// Waits until `fd` is ready for `events`, or its other end closed or broke. False when
+/// `timeout` passed first.
+fn poll_for(fd: BorrowedFd<'_>, events: libc::c_short, timeout: Duration) -> bool {
     let mut poll = libc::pollfd {
         fd: fd.as_raw_fd(),
-        events: libc::POLLIN,
+        events,
         revents: 0,
     };
     let ms = timeout.as_millis().min(i32::MAX as u128) as libc::c_int;

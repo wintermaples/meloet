@@ -302,13 +302,25 @@ pub fn save_in(
     }
     let bytes = patch_file(format, state, name)?;
     let other = |e: std::io::Error| PresetError::Other(format!("the patch was not saved ({e})"));
-    let folder = folders.iter().fold(roots.user.clone(), |p, f| p.join(f));
-    std::fs::create_dir_all(&folder).map_err(other)?;
+    let leads_out =
+        || PresetError::Other("that folder leads out of the folder of the person's patches".into());
+    std::fs::create_dir_all(&roots.user).map_err(other)?;
+    // One part at a time, so that nothing is made on the other side of a link.
+    let mut folder = roots.user.clone();
+    for part in &folders {
+        folder.push(part);
+        match std::fs::symlink_metadata(&folder) {
+            Ok(meta) if meta.file_type().is_symlink() => return Err(leads_out()),
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                std::fs::create_dir(&folder).map_err(other)?;
+            }
+            Err(e) => return Err(other(e)),
+        }
+    }
     let base = roots.user.canonicalize().map_err(other)?;
     if !folder.canonicalize().map_err(other)?.starts_with(&base) {
-        return Err(PresetError::Other(
-            "that folder leads out of the folder of the person's patches".into(),
-        ));
+        return Err(leads_out());
     }
     let file = folder.join(format!("{name}.fxp"));
     match std::fs::symlink_metadata(&file) {
@@ -571,6 +583,10 @@ mod tests {
         std::os::unix::fs::symlink(&dir, roots.user.join("Out")).unwrap();
         let out = save_in(&roots, &plugin, &state, "x", Some("Out"), false);
         assert!(matches!(out, Err(PresetError::Other(_))), "{out:?}");
+        // Nothing is made on the other side of the link either.
+        let out = save_in(&roots, &plugin, &state, "x", Some("Out/New"), false);
+        assert!(matches!(out, Err(PresetError::Other(_))), "{out:?}");
+        assert!(!dir.join("New").exists());
     }
 
     /// Surge XT's own patches of this PC: listed fast, and every one is read.

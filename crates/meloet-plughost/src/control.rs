@@ -18,7 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use meloet_plugin::ipc::{Mapping, PluginEnd};
-use meloet_plugin::launch::{Channel, Handle};
+use meloet_plugin::launch::{self, Channel, Handle};
 use meloet_plugin::wire::{
     EditorOpen, FromHost, MAX_BLOB_LEN, MAX_TEXT_LEN, Notice, ParamNow, Reply, Request, TextValue,
     ToHost, WIRE_VERSION, WireError, read_frame, write_frame,
@@ -61,6 +61,11 @@ const RUNNING: Duration = Duration::from_millis(50);
 /// The longest wait of one request for [`STATE_BLOCKS`], well inside the time meloet gives an
 /// answer (`ANSWER_WAIT` of `meloet_core::plugins::hosts`, 5 s).
 const STATE_WAIT: Duration = Duration::from_millis(250);
+/// A write to meloet that finds no room for this long fails, and the process ends: as long as
+/// meloet waits for an answer (`ANSWER_WAIT`).
+const WRITE_WAIT: Duration = Duration::from_secs(5);
+/// Notices kept back while meloet's socket has no room: no more than this many, the oldest go.
+const MOST_KEPT: usize = 4096;
 
 /// A plugin's window on the screen.
 struct Top {
@@ -96,6 +101,9 @@ struct Host {
     audio: rt::Handle,
     /// The controller of the plugin in each slot.
     slots: Vec<Option<Box<dyn Controller>>>,
+    /// By slot: the controller of a plugin unloaded while an audio thread was still inside
+    /// it. It is ended once the audio threads let go of its other half too.
+    orphans: Vec<Option<Box<dyn Controller>>>,
     greeted: bool,
     /// The process is for an export.
     offline: bool,
@@ -123,6 +131,9 @@ struct Host {
     watch_told: Instant,
     /// What meloet is told next.
     notices: Vec<Notice>,
+    /// How many of `notices`, from the first, were kept back because meloet's socket had no
+    /// room for them. They go before the next answer.
+    kept: usize,
     idled: Instant,
     focus_looked: Instant,
 }
@@ -173,6 +184,13 @@ impl Host {
         if *sample_rate == 0 || *max_frames == 0 || *max_frames > geometry.max_frames {
             return error("sample rate or block size out of range");
         }
+        if let Some(orphan) = self.orphans[slot as usize].take() {
+            if let Err(message) = self.audio.remove(slot) {
+                self.orphans[slot as usize] = Some(orphan);
+                return error(message);
+            }
+            drop(orphan);
+        }
         let activation = Activation {
             sample_rate: f64::from(*sample_rate),
             max_frames: *max_frames as usize,
@@ -186,7 +204,9 @@ impl Host {
         if let Some(sets) = loaded.processor.outputs() {
             sets.set(outputs, false);
         }
-        let end = match PluginEnd::new(self.map.clone(), slot) {
+        // meloet made the engine end for this plugin just before asking: a plugin taken out
+        // of the slot late may have answered into it after that.
+        let end = match PluginEnd::fresh(self.map.clone(), slot) {
             Ok(end) => end,
             Err(e) => return error(e.to_string()),
         };
@@ -525,6 +545,15 @@ impl Host {
         }
     }
 
+    /// Ends the plugins whose unload found an audio thread inside them, once no thread is.
+    fn end_orphans(&mut self) {
+        for slot in 0..self.orphans.len() {
+            if self.orphans[slot].is_some() && self.audio.try_remove(slot as u32) {
+                self.orphans[slot] = None;
+            }
+        }
+    }
+
     fn tell_param(&mut self, slot: u32, id: u32, value: f64, t_us: u64) {
         let text = (self.slots[slot as usize].as_mut()).and_then(|c| c.text(id, value));
         self.notices.push(Notice::ParamChanged {
@@ -742,10 +771,9 @@ impl Host {
                         ok()
                     }
                     Err(message) => {
-                        // The audio thread is stuck inside a plugin and still holds this
-                        // one's other half: ending it now would pull it from under that
-                        // thread.
-                        std::mem::forget(controller);
+                        // An audio thread is inside the plugin and still holds this one's
+                        // other half: ending it now would pull it from under that thread.
+                        self.orphans[slot as usize] = Some(controller);
                         error(message)
                     }
                 }
@@ -972,8 +1000,11 @@ impl Host {
         if let Some(timer) = main_loop::next_timer() {
             sooner(timer);
         }
-        if !self.asked.is_empty() || !self.notices.is_empty() {
+        if !self.asked.is_empty() || self.notices.len() > self.kept {
             sooner(Duration::ZERO);
+        }
+        if self.kept > 0 || self.orphans.iter().any(Option::is_some) {
+            sooner(TICK);
         }
         if let Some(last) = self
             .holds
@@ -1076,16 +1107,64 @@ fn answer(to: &mut impl Write, id: u64, reply: Reply, blob: &[u8]) -> Result<(),
     }
 }
 
-/// Writes what the plugins did by themselves since the last call.
+/// Writes what the plugins did by themselves since the last call, while meloet's socket has
+/// room for it; the rest is kept back for the next call ([`keep_newest`]).
 fn tell(host: &mut Host, writer: &mut Channel) -> Result<(), WireError> {
-    for notice in host.notices.drain(..) {
+    let mut notices = std::mem::take(&mut host.notices).into_iter();
+    for notice in notices.by_ref() {
+        if !launch::wait_writable(writer, Duration::ZERO) {
+            host.notices.push(notice);
+            break;
+        }
         write_frame(writer, &FromHost::Notice { notice }, &[])?;
     }
+    host.notices.extend(notices);
+    keep_newest(&mut host.notices);
+    host.kept = host.notices.len();
     Ok(())
+}
+
+/// Writes the notices kept back, before an answer that comes after them.
+fn tell_kept(host: &mut Host, writer: &mut Channel) -> Result<(), WireError> {
+    for notice in host.notices.drain(..host.kept) {
+        write_frame(writer, &FromHost::Notice { notice }, &[])?;
+    }
+    host.kept = 0;
+    Ok(())
+}
+
+/// Of notices kept back: the values of a parameter moved in a window only as last told in
+/// each hold of it (between its `ParamBegin` and `ParamEnd`), those of meloet's automation
+/// only the newest; and no more than [`MOST_KEPT`].
+fn keep_newest(notices: &mut Vec<Notice>) {
+    let mut changed = std::collections::HashSet::new();
+    let mut automated = std::collections::HashSet::new();
+    let mut keep = vec![true; notices.len()];
+    for (at, notice) in notices.iter().enumerate().rev() {
+        match *notice {
+            Notice::ParamChanged { slot, id, .. } => keep[at] = changed.insert((slot, id)),
+            Notice::ParamBegin { slot, id, .. } | Notice::ParamEnd { slot, id, .. } => {
+                changed.remove(&(slot, id));
+            }
+            Notice::ParamAutomated { slot, id, .. } => keep[at] = automated.insert((slot, id)),
+            _ => {}
+        }
+    }
+    let mut keep = keep.into_iter();
+    notices.retain(|_| keep.next().unwrap_or(true));
+    if notices.len() > MOST_KEPT {
+        let over = notices.len() - MOST_KEPT;
+        eprintln!("meloet-plughost: {over} notices meloet did not take in are dropped");
+        notices.drain(..over);
+    }
 }
 
 /// Runs until meloet says `Quit` or the socket closes. The process's exit code.
 pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
+    if let Err(e) = control.set_write_timeout(Some(WRITE_WAIT)) {
+        eprintln!("meloet-plughost: {e}");
+        return 2;
+    }
     let map = match Mapping::attach(memory) {
         Ok(map) => Arc::new(map),
         Err(e) => {
@@ -1103,6 +1182,7 @@ pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
     let slots = map.geometry().slots;
     let mut host = Host {
         slots: (0..slots).map(|_| None).collect(),
+        orphans: (0..slots).map(|_| None).collect(),
         map,
         audio,
         greeted: false,
@@ -1119,6 +1199,7 @@ pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
         watched: Vec::new(),
         watch_told: Instant::now(),
         notices: Vec::new(),
+        kept: 0,
         idled: Instant::now(),
         focus_looked: Instant::now(),
     };
@@ -1146,7 +1227,9 @@ pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
             };
             let quit = matches!(message.request, Request::Quit);
             let (reply, blob) = host.handle(message.request, blob);
-            if let Err(e) = answer(&mut writer, message.id, reply, &blob) {
+            let written = tell_kept(&mut host, &mut writer)
+                .and_then(|()| answer(&mut writer, message.id, reply, &blob));
+            if let Err(e) = written {
                 eprintln!("meloet-plughost: {e}");
                 break 'run 2;
             }
@@ -1161,6 +1244,7 @@ pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
         main_loop.turn();
         host.window_events(&mut events);
         host.idle();
+        host.end_orphans();
         host.look_after(&mut said);
         if let Err(e) = tell(&mut host, &mut writer) {
             eprintln!("meloet-plughost: {e}");
@@ -1172,11 +1256,16 @@ pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
     }
     // As when one plugin is unloaded: the audio thread lets go first. If it cannot (it is
     // stuck inside a plugin), no plugin is ended; the process is about to go anyway.
-    let Host { audio, slots, .. } = host;
+    let Host {
+        audio,
+        slots,
+        orphans,
+        ..
+    } = host;
     if audio.stop() {
-        drop(slots);
+        drop((slots, orphans));
     } else {
-        std::mem::forget(slots);
+        std::mem::forget((slots, orphans));
     }
     code
 }
@@ -1259,6 +1348,7 @@ mod tests {
             map,
             audio,
             slots: vec![Some(Box::new(controller)), None],
+            orphans: vec![None, None],
             greeted: true,
             offline: false,
             display: None,
@@ -1273,6 +1363,7 @@ mod tests {
             watched: Vec::new(),
             watch_told: Instant::now(),
             notices: Vec::new(),
+            kept: 0,
             idled: Instant::now(),
             focus_looked: Instant::now(),
         }
@@ -1280,6 +1371,88 @@ mod tests {
 
     fn end(host: Host) {
         assert!(host.audio.stop());
+    }
+
+    /// Every frame that has come on `from`.
+    fn told_on(from: &mut Channel) -> Vec<FromHost> {
+        let mut found = Vec::new();
+        while launch::wait_readable(from, Duration::ZERO) {
+            found.push(read_frame::<FromHost>(from).unwrap().0);
+        }
+        found
+    }
+
+    #[test]
+    fn notices_meloet_takes_nothing_of_are_kept_back_without_waiting_and_go_in_order() {
+        let (mut ours, mut theirs) = Channel::pair().unwrap();
+        ours.set_write_timeout(Some(WRITE_WAIT)).unwrap();
+        // meloet reads nothing for a while.
+        let filler = vec![0u8; 64 * 1024];
+        while ours.write_now(&filler).is_ok() {}
+        let mut host = host(Told::default());
+        let changed = |id, value| Notice::ParamChanged {
+            slot: 0,
+            id,
+            value,
+            text: None,
+            t_us: 0,
+        };
+        let held = |begin: bool| {
+            let (slot, id, t_us) = (0, 1, 0);
+            if begin {
+                Notice::ParamBegin { slot, id, t_us }
+            } else {
+                Notice::ParamEnd { slot, id, t_us }
+            }
+        };
+        let automated = |value| Notice::ParamAutomated {
+            slot: 1,
+            id: 2,
+            value,
+            text: None,
+        };
+        host.notices.extend([
+            held(true),
+            changed(1, 0.1),
+            changed(1, 0.2),
+            held(false),
+            automated(0.3),
+            held(true),
+            changed(1, 0.4),
+            automated(0.5),
+            changed(1, 0.6),
+        ]);
+        let began = Instant::now();
+        tell(&mut host, &mut ours).unwrap();
+        assert!(began.elapsed() < WRITE_WAIT / 2, "{:?}", began.elapsed());
+        let kept = [
+            held(true),
+            changed(1, 0.2),
+            held(false),
+            held(true),
+            automated(0.5),
+            changed(1, 0.6),
+        ];
+        assert_eq!(host.notices, kept);
+        assert_eq!(host.kept, kept.len());
+        assert_eq!(host.nap(), Some(TICK));
+
+        // A notice of later goes after them, and the kept ones go before an answer.
+        host.notices.push(Notice::ParamsChanged { slot: 0 });
+        let mut chunk = vec![0u8; 64 * 1024];
+        while theirs.read_now(&mut chunk).is_ok() {}
+        tell_kept(&mut host, &mut ours).unwrap();
+        answer(&mut ours, 9, Reply::Ok, &[]).unwrap();
+        tell(&mut host, &mut ours).unwrap();
+        end(host);
+        let notice = |notice| FromHost::Notice { notice };
+        let mut heard: Vec<FromHost> = kept.into_iter().map(notice).collect();
+        heard.push(FromHost::Reply {
+            id: 9,
+            reply: Reply::Ok,
+        });
+        heard.push(notice(Notice::ParamsChanged { slot: 0 }));
+        assert_eq!(told_on(&mut theirs), heard);
     }
 
     #[test]

@@ -247,11 +247,13 @@ impl ScanCache {
         }
     }
 
-    /// Writes the file whole ([`meloet_os::fs::write_whole`]).
+    /// Writes the file whole ([`meloet_os::fs::write_whole`]). A bundle whose path JSON cannot
+    /// hold (not UTF-8) is left out of it, and scanned again the next time.
     pub fn save(&self, dir: &Path) -> std::io::Result<()> {
+        let bundles = self.bundles.iter().filter(|b| b.path.to_str().is_some());
         let disk = OnDisk {
             version: SCAN_CACHE_VERSION,
-            bundles: self.bundles.clone(),
+            bundles: bundles.cloned().collect(),
         };
         let text = serde_json::to_string(&disk).map_err(std::io::Error::other)?;
         std::fs::create_dir_all(dir)?;
@@ -407,6 +409,22 @@ mod tests {
         assert_eq!(stopped[0].1.reason, StopReason::TimedOut);
         assert_eq!(stopped[1].0.file_name(), "lsp-plugins");
         assert_eq!(stopped[1].1.name, "LSP Gate");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_bundle_whose_name_is_not_utf8_is_left_out_of_the_file_and_the_rest_is_saved() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = temp_dir("cache-not-utf8");
+        let mut cache = sample();
+        let odd = std::ffi::OsStr::from_bytes(b"/home/me/.lv2/Odd\xff.lv2");
+        cache.put(BundleRecord {
+            path: odd.into(),
+            ..cache.bundles[0].clone()
+        });
+        cache.save(&dir).unwrap();
+        assert_eq!(ScanCache::load(&dir), sample());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

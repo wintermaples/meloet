@@ -1618,15 +1618,24 @@ impl Controller for Vst3Controller {
         };
         said.extend(told);
         let again = RestartFlags_::kLatencyChanged | RestartFlags_::kReloadComponent;
-        if restart & again != 0
-            && let Some(latency) = self.reactivate()
-        {
-            // A plugin that asks again from inside the restart has just been answered.
-            if let Ok(mut told) = self.instance.handler.told.lock() {
-                told.restart &= !again;
-            }
-            if self.instance.latency.swap(latency, Relaxed) != latency {
-                said.push(Said::Latency(latency));
+        if restart & again != 0 {
+            match self.reactivate() {
+                Some(latency) => {
+                    // A plugin that asks again from inside the restart has just been answered.
+                    if let Ok(mut told) = self.instance.handler.told.lock() {
+                        told.restart &= !again;
+                    }
+                    if self.instance.latency.swap(latency, Relaxed) != latency {
+                        said.push(Said::Latency(latency));
+                    }
+                }
+                // The audio thread did not let go of the plugin in time: the next look tries
+                // again.
+                None => {
+                    if let Ok(mut told) = self.instance.handler.told.lock() {
+                        told.restart |= restart & again;
+                    }
+                }
             }
         }
         if restart & RestartFlags_::kParamValuesChanged != 0 {
@@ -2215,5 +2224,171 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A component with no buses and a delay of [`DELAY`] that counts the times it is
+    /// switched on.
+    #[derive(Default)]
+    struct Switched(AtomicU32);
+
+    const DELAY: u32 = 64;
+
+    impl vst3::Class for Switched {
+        type Interfaces = (IComponent, IAudioProcessor);
+    }
+
+    #[allow(non_snake_case)]
+    impl IPluginBaseTrait for Switched {
+        unsafe fn initialize(&self, _context: *mut FUnknown) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn terminate(&self) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+    }
+
+    #[allow(non_snake_case)]
+    impl IComponentTrait for Switched {
+        unsafe fn getControllerClassId(&self, _id: *mut TUID) -> vst3::Steinberg::tresult {
+            kNotImplemented
+        }
+        unsafe fn setIoMode(
+            &self,
+            _mode: vst3::Steinberg::Vst::IoMode,
+        ) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn getBusCount(
+            &self,
+            _type: vst3::Steinberg::Vst::MediaType,
+            _dir: vst3::Steinberg::Vst::BusDirection,
+        ) -> int32 {
+            0
+        }
+        unsafe fn getBusInfo(
+            &self,
+            _type: vst3::Steinberg::Vst::MediaType,
+            _dir: vst3::Steinberg::Vst::BusDirection,
+            _index: int32,
+            _bus: *mut BusInfo,
+        ) -> vst3::Steinberg::tresult {
+            kNotImplemented
+        }
+        unsafe fn getRoutingInfo(
+            &self,
+            _in: *mut vst3::Steinberg::Vst::RoutingInfo,
+            _out: *mut vst3::Steinberg::Vst::RoutingInfo,
+        ) -> vst3::Steinberg::tresult {
+            kNotImplemented
+        }
+        unsafe fn activateBus(
+            &self,
+            _type: vst3::Steinberg::Vst::MediaType,
+            _dir: vst3::Steinberg::Vst::BusDirection,
+            _index: int32,
+            _state: vst3::Steinberg::TBool,
+        ) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn setActive(&self, state: vst3::Steinberg::TBool) -> vst3::Steinberg::tresult {
+            if state != 0 {
+                self.0.fetch_add(1, Relaxed);
+            }
+            kResultOk
+        }
+        unsafe fn setState(&self, _state: *mut IBStream) -> vst3::Steinberg::tresult {
+            kNotImplemented
+        }
+        unsafe fn getState(&self, _state: *mut IBStream) -> vst3::Steinberg::tresult {
+            kNotImplemented
+        }
+    }
+
+    #[allow(non_snake_case)]
+    impl IAudioProcessorTrait for Switched {
+        unsafe fn setBusArrangements(
+            &self,
+            _inputs: *mut vst3::Steinberg::Vst::SpeakerArrangement,
+            _ins: int32,
+            _outputs: *mut vst3::Steinberg::Vst::SpeakerArrangement,
+            _outs: int32,
+        ) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn getBusArrangement(
+            &self,
+            _dir: vst3::Steinberg::Vst::BusDirection,
+            _index: int32,
+            _arr: *mut vst3::Steinberg::Vst::SpeakerArrangement,
+        ) -> vst3::Steinberg::tresult {
+            kNotImplemented
+        }
+        unsafe fn canProcessSampleSize(&self, _size: int32) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn getLatencySamples(&self) -> uint32 {
+            DELAY
+        }
+        unsafe fn setupProcessing(&self, _setup: *mut ProcessSetup) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn setProcessing(&self, _state: vst3::Steinberg::TBool) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn process(&self, _data: *mut ProcessData) -> vst3::Steinberg::tresult {
+            kResultOk
+        }
+        unsafe fn getTailSamples(&self) -> uint32 {
+            0
+        }
+    }
+
+    #[test]
+    fn a_delay_change_is_taken_up_again_when_the_audio_thread_did_not_let_go_in_time() {
+        let switched = ComWrapper::new(Switched::default());
+        let instance = Arc::new(Instance {
+            connection: None,
+            controller: None,
+            processor: switched.to_com_ptr::<IAudioProcessor>().unwrap(),
+            component: switched.to_com_ptr::<IComponent>().unwrap(),
+            separate: false,
+            handler: ComWrapper::new(Handler::default()),
+            _host: ComWrapper::new(HostApp),
+            active: AtomicBool::new(true),
+            gate: Gate::default(),
+            latency: AtomicU32::new(0),
+            blocks: AtomicU32::new(0),
+            buses_on: AtomicU64::new(0),
+            silent: AtomicU64::new(0),
+        });
+        let mut controller = Vst3Controller {
+            view: None,
+            instance: instance.clone(),
+            from_audio: rtrb::RingBuffer::new(4).1,
+            just_set: None,
+            units: None,
+            settle: None,
+            sets: Vec::new(),
+            fading: 0,
+            fading_from: 0,
+            later: Vec::new(),
+        };
+        let latency_changed = RestartFlags_::kLatencyChanged;
+        instance.handler.told.lock().unwrap().restart = latency_changed;
+        // The audio thread is inside the plugin for longer than the main thread waits.
+        assert!(instance.gate.enter());
+        let mut said = Vec::new();
+        controller.poll(&mut said);
+        assert!(!said.contains(&Said::Latency(DELAY)), "{said:?}");
+        assert_eq!(switched.0.load(Relaxed), 0);
+        let restart = instance.handler.told.lock().unwrap().restart;
+        assert_eq!(restart & latency_changed, latency_changed);
+
+        instance.gate.leave();
+        controller.poll(&mut said);
+        assert!(said.contains(&Said::Latency(DELAY)), "{said:?}");
+        assert_eq!(switched.0.load(Relaxed), 1);
+        assert_eq!(instance.handler.told.lock().unwrap().restart, 0);
+        drop(controller);
     }
 }

@@ -20,7 +20,7 @@ Surge XT and ZamComp (VST3) among the plugins of this PC; some also Dragonfly Ha
 Reverb and abGate (LV2), and DISPLAY (an X screen) for the plugin windows, which come up for real.
 Out: target/shots/app/<state>-<w>x<h>-<scale>.png and target/shots/compare/ (app on
 the left, mock on the right, laid out as in shoot_ui.py). --compare-small makes compare sheets
-only for 100 % (to keep the PNGs small). --only 1280x800-100 shoots that one size and scale.
+only for 100 % (to keep the PNGs small). --only 1280x720-100 shoots that one size and scale.
 """
 import hashlib, json, math, os, random, shutil, signal, struct, subprocess, sys, tempfile, time, wave
 
@@ -33,9 +33,9 @@ app_bin = os.path.join(target, "release", "meloet")
 vkeys_bin = os.path.join(target, "release", "meloet-vkeys")
 out = os.path.join(root, "target", "shots")
 
-SIZES = [(1280, 800), (1920, 1080)]
-SCALES = [100, 125]
-BIG, SMALLEST = ((1280, 800), 100), ((1280, 800), 125)
+# The window sizes of each scale: the smallest window (spec 1, 1280x720 times the scale) and 1920x1080.
+SIZES = {100: [(1280, 720), (1920, 1080)], 125: [(1600, 900), (1920, 1080)]}
+BIG, SMALLEST = ((1280, 720), 100), ((1600, 900), 125)
 CHORD = ["60", "64", "67"]
 QUIET = "25"
 TICKS_PER_QUARTER = 1920
@@ -541,8 +541,8 @@ STATES = {
                                   (2000, {"type": "setClipStretch", "clip": VOCAL + 4, "change": {"kind": "follow", "on": True}}),
                                   (2050, {"type": "setClipStretch", "clip": VOCAL + 4,
                                           "change": {"kind": "semitones", "semitones": 2}})]),
-    # The input meter in two halves and the export dialog, at once (at 1280x800 at 125 %, the
-    # smallest window, a page of 1024x640).
+    # The input meter in two halves and the export dialog, at once (at 1600x900 at 125 %, the
+    # smallest window, a page of 1280x720).
     "r11FitApp": dict(remembered=True, snap=9000, song=SONG7, loop=(5, 9), vocal=ONE_CLIP,
                       env=SINK_MONITOR,
                       commands=[(1500, {"type": "selectTrack", "track": VOCAL, "fromArm": False}),
@@ -555,8 +555,8 @@ STATES = {
                                       (1800, {"type": "toggleBand", "band": "history"}),
                                       (2000, {"type": "setTimelineOpen", "open": True}),
                                       (2200, {"type": "selectTimeline", "target": {"kind": "tempoPoint", "tick": 0}})]),
-    # shots: the (size, scale) pairs taken instead of every SIZES x SCALES; SMALLEST is the
-    # smallest window at 125 % (1280x800, a page of 1024x640).
+    # shots: the (size, scale) pairs taken instead of every pair of SIZES; SMALLEST is the
+    # smallest window at 125 % (1600x900, a page of 1280x720).
     "firstLaneApp": dict(board="F8-FirstLane", remembered=True, snap=3000, song=SONG7, loop=(5, 9), shots=[BIG],
                          evals=[(2300, "document.querySelectorAll('[data-test=\"track-lanes\"]')[1].click()")]),
     "multiClipApp": dict(board="F8-MultiClip", remembered=True, snap=3200, song=SONG7, loop=(5, 9), env=SINK_MONITOR,
@@ -626,7 +626,7 @@ def remembered_settings(work):
     config = os.path.join(work, "seed")
     os.makedirs(config)
     with open(os.path.join(work, "seed.log"), "wb") as log:
-        start_app(config, SIZES[0], dict(
+        start_app(config, SIZES[100][0], dict(
             MELOET_COMMANDS=json.dumps([{"afterMs": 1200, "command": {"type": "chooserConfirm"}}]),
             MELOET_EXIT_AFTER_MS="2500"), log).wait(timeout=60)
     path = os.path.join(config, "settings.json")
@@ -646,7 +646,7 @@ def scanned_cache(work):
     os.makedirs(config)
     log_path = os.path.join(work, "scan-seed.log")
     with open(log_path, "wb") as log:
-        app = start_app(config, SIZES[0], dict(XDG_CACHE_HOME=cache, MELOET_EXIT_AFTER_MS="300000"), log)
+        app = start_app(config, SIZES[100][0], dict(XDG_CACHE_HOME=cache, MELOET_EXIT_AFTER_MS="300000"), log)
         # The scanner says so on stderr when a scan that had bundles to read has ended.
         for _ in range(600):
             if app.poll() is not None or b"plugin bundle(s) in" in open(log_path, "rb").read():
@@ -822,7 +822,7 @@ def main():
                 stdout=subprocess.DEVNULL)
         settings = remembered_settings(work) if any(STATES[s].get("remembered") for s in states) else None
         for state in states:
-            pairs = STATES[state].get("shots") or [(size, scale) for size in SIZES for scale in SCALES]
+            pairs = STATES[state].get("shots") or [(size, scale) for scale, sizes in SIZES.items() for size in sizes]
             for size, scale in pairs:
                 stem = f"{state}-{size[0]}x{size[1]}-{scale}"
                 if only and only != f"{size[0]}x{size[1]}-{scale}":

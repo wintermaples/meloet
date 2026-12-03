@@ -89,6 +89,7 @@ import {
   type AutoTarget,
   type SourceTempoView,
   type Band,
+  type BandSize,
   type Change,
   type ClipView,
   type Command,
@@ -920,6 +921,8 @@ interface SceneDef {
   scale?: number;
   /** What the screen can give to the inside of the window, in CSS px. */
   screen?: { width: number; height: number };
+  /** Borders a person dragged before the scene: the sizes their `setBandSizes` sent, taken the same way. */
+  dragged?: BandSize[];
   /** The status line after the bands are open (a notice about what just happened). */
   after?(s: AppState): void;
   /** The notes of the recording going on. */
@@ -1426,6 +1429,9 @@ export const SCENES: Record<string, SceneDef> = {
     bands: ["pianoRoll", "params"],
     meters: QUIET,
   },
+  // The params panel in front, dragged as wide as it goes: the CC tab row hides its counts and folds its right end into
+  // its overflow part.
+  pianoRollCcFold: { setup: pianoRollParams, bands: ["pianoRoll", "params"], dragged: [{ band: "params", size: 576 }], meters: QUIET },
   // The scene pianoRoll with the pitch bend point at 2.2.000 selected, for the CC lanes (R3-Lanes). The lanes are opened by clicking their tags.
   pianoRollCc: {
     setup(s) {
@@ -1597,8 +1603,8 @@ export const SCENES: Record<string, SceneDef> = {
   arrangeTrimmed: { setup: arrangeTrimmed, meters: QUIET },
   // The same with the piano roll open on the trimmed clip: the notes trimmed off are not shown there either.
   arrangeTrimmedRoll: { setup: arrangeTrimmed, bands: ["pianoRoll"], meters: QUIET },
-  // The mock 「拡大率をえらぶ所」: a 1200x700 screen, 125 % does not fit, 100 % is on.
-  zoom: { setup: ready, scale: 100, screen: { width: 1200, height: 700 }, meters: QUIET },
+  // The mock 「拡大率をえらぶ所」 on a 1500x850 screen: 125 % does not fit, 100 % is on.
+  zoom: { setup: ready, scale: 100, screen: { width: 1500, height: 850 }, meters: QUIET },
   // The mixer was open, then the piano roll was opened in a window too low for both.
   bandFolded: {
     setup: ready,
@@ -2887,6 +2893,7 @@ export function fakeScene(name: string, scale?: number, viewport = { width: 1280
   const s = SCALES.includes(asked) && !unfit.includes(asked) ? asked : 100;
   const bands = new FakeBands((viewport.height * 100) / s, (viewport.width * 100) / s);
   for (const b of def.bands ?? []) bands.toggle(b);
+  for (const { band, size } of def.dragged ?? []) bands.choose(band, size);
   def.setup(state);
   state.workspace.scale = s;
   state.workspace.viewportWidth = viewport.width;
@@ -5204,8 +5211,6 @@ SCENES.spectrumOff = spectrumScene(false);
 // The same at bars 10 and 100, where the position readout is one and two characters longer.
 SCENES.spectrumBar10 = spectrumScene(true, "10.1.000");
 SCENES.spectrumBar100 = spectrumScene(true, "100.1.000");
-// Bar 10000, four characters longer than the position keeps room for.
-SCENES.spectrumBar10000 = spectrumScene(true, "10000.1.000");
 // ---- 「参考曲」 on while the band plays: the toggle lit, the reference's marks over the bars, the gain in the
 // status line. shoot_ui.py r13P3Menu opens its ▾.
 SCENES.r13P3 = {

@@ -84,11 +84,13 @@ BOARDS = {
     "pianoRollShelf": {(1280, 720): "LA-ComposeShelf720"},
     "pianoRollParams": {(1920, 1080): "LA-Compose1080"},
     "pianoRollTakes": {(1280, 720): "LA-Worst720"},
+    "pianoRollCcFold": None,
     # The overflow parts opened (spec 3 "Fitting in the smallest window").
     "transportOverflowOpen": {(1280, 720): "LA-Rows1280"},
     "meterOverflowOpen": {(1280, 720): "LA-Rows1280"},
     "prToolOverflowOpen": {(1280, 720): "LA-Worst720"},
     "mixerHeadOverflowOpen": {(1280, 720): "LA-Mix720"},
+    "prCcOverflowOpen": {(1280, 720): "LA-Rows1280"},
     "mixer": None,
     "mixerHeadOverflow": {(1280, 720): "LA-Mix720"},
     "mixerPinned16": {(1920, 1080): "LA-Mix1080"},
@@ -1094,6 +1096,7 @@ CLICKS = {
     "meterOverflowOpen": ("typedKeys", '[data-test="meter-overflow"]'),
     "prToolOverflowOpen": ("pianoRollTakes", '[data-test="pr-tool-overflow"]'),
     "mixerHeadOverflowOpen": ("mixerHeadOverflow", '[data-test="mixer-overflow"]'),
+    "prCcOverflowOpen": ("pianoRollCcFold", '[data-test="pr-cc-overflow"]'),
     "menuZoom": ("muted", ('[data-menu="2"]', '[data-test="menubar-list"] [data-row="10"]')),
     "menuClip": ("muted", "js:" + CONTEXT_CLIP),
     # A5: 「ファイル ▸ 最近ひらいた曲 ▸」 with songs, and with none.
@@ -1574,6 +1577,8 @@ ONLY = {
     "meterOverflowOpen": [(1280, 720, 100), (1600, 900, 125)],
     "prToolOverflowOpen": [(1280, 720, 100), (1600, 900, 125)],
     "mixerHeadOverflowOpen": [(1280, 720, 100), (1600, 900, 125)],
+    "pianoRollCcFold": [(1280, 720, 100), (1600, 900, 125)],
+    "prCcOverflowOpen": [(1280, 720, 100), (1600, 900, 125)],
 }
 scenes = args[1:] or list(BOARDS)
 

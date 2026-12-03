@@ -192,7 +192,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 
 | Where | Decision | Basis |
 |---|---|---|
-| Brightness of the names in the drum key column | Rows with hits are gray.10; rows not in use are gray.9 (not darker) | mock R7-Drum, spec 3 (normal brightness) |
+| Brightness of the names in the drum key column | Rows with hits are gray.10; rows not in use are gray.9 (not darker) | spec 3 (normal brightness) |
 | Row names and note names | Hovering a row name shows the note name. On a term inside the name (「タム」 in 「ハイタム」), the term tip comes first | spec 3, spec 5 |
 | First row height of the drums | Until the vertical − ＋ is pressed, it follows the height of the note area. After it is pressed, it is fixed | the developers' reading |
 | Moving drum boxes up and down | Only when all the notes moved can move by the same number of rows and stay on keys of the kit. If a note on a key not in the kit is among them, they do not move vertically. ↑ ↓ move by one row; Shift ↑ ↓ do nothing | the developers' reading |
@@ -216,10 +216,10 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 |---|---|---|
 | Where sends are taken | After the fader and after the pan (the sound heard is sent as it is; the effect of an instrument panned left also leans left) | spec 3 Y9 (after the fader); the pan is the developers' decision |
 | Inserts of the master | Only the master has them after the fader (raising the fader does not go over the limiter's ceiling). Tracks and returns have them before the fader | spec 3 Y9 (the limiter stops clipping), the developers' decision |
-| Pan of the master | Shown, and it works like the other strips | only in mock F4-Mixer (as in the mock) |
+| Pan of the master | Shown, and it works like the other strips | only in mock LA-Mix720 and LA-Mix1080 (as in the mock) |
 | Bottom of the fader | −∞. −60.0 dB can be kept by typing it | spec 1 (below −60 dB is 0 %, −∞) |
 | 「間隔」 of the delay | One row. When 「テンポに合わせる」 is on, steps (1/8 and so on); when off, ms | the delay parameters of spec 3 |
-| Status line 「…をえらんでいます」 | Also shown while playing. Not during recording and count-in | mock F4-Mixer (playing) |
+| Status line 「…をえらんでいます」 | Also shown while playing. Not during recording and count-in | mock LA-Mix720 (playing) |
 | The mixer during recording | Fader, pan, send, parameters, mute (tracks and returns), adding and removing effects are taken during recording and count-in too. Undo and redo are not | the developers' decision (they do not touch the recorded position or passes; so that the monitor can be set while recording) |
 | A track whose instrument is loading, when played | The same text as for audition, 「（名前）を読みこんでいます… 少しだけ待つと、鍵盤で鳴らせます。」. It goes away when loading ends | spec 6 text as it is; the owner's decision |
 | The shelf during recording | Only the shelf for putting in an effect (from 「空き ＋」) opens during recording. The instrument shelf does not (audition does not go with recording) | the developers' decision |
@@ -262,7 +262,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Where | Rule | Basis |
 |---|---|---|
 | 「（名前）」 in the spec 6 texts 「（名前）の窓をひらいています…」 and 「（名前）の窓がひらいています（1597×995 ・ この画面より大きい窓です）。…」 | 「（居場所）・（プラグインの名前）」, with a space after it (「1 ピアノ ・ Surge XT 」). For a plugin being auditioned on the shelf, only the name. The one-window text 「Surge XT の窓がひらいています」 uses only the name (spec 6). | mock F-ParamMany |
-| The window count text while the 「窓」 list is open | While the 「窓」 list on the status line is open, the screen shows 「プラグインの窓が 2 つひらいています」 (or the one-window text) in place of the usual summary on the left, in the same form as 「ループ 5–9 ・ …」. | the owner's decision, mock F-WindowOpen |
+| The window count text while the 「窓」 list is open | While the 「窓」 list on the status line is open, the screen shows 「プラグインの窓が 2 つひらいています」 (or the one-window text) in place of the usual summary on the left, in the same form as 「ループ 5–9 ・ …」. | user |
 | A window larger than the screen opens | Only 「…（1597×995 ・ この画面より大きい窓です）…」 is said, in place of the window count text of spec 3 (90). | the owner's decision, the developers' reading |
 | The 0.2 seconds of 「（名前）の窓をひらいています…」 | Counted from when the intent to open the window is received. The text goes away when the window opens or when it cannot be opened. | the developers' reading |
 | 「（名前）の窓はまだひらけません。パラメータは右で動かせます」 | Said on the status line when a plugin whose window cannot be opened yet is chosen (`PluginWindowNotYet`). A plugin that has no window gets no status line text. | user |
@@ -294,8 +294,8 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The first folding for more than 40 parameters | All named groups start folded; 「オートメーションに書いている」 is open. Read the open 「Macros」 in F-ParamMany as opened by hand. | spec 3 |
 | Texts under the list | 「40 個をこえる子は、グループをたたんで始めます」 and 「さがす枠を空にすると、グループの一覧に戻ります Esc」 are shown as screen texts (the mock wording). Esc in the search box empties it when it has text (if not, the usual Esc order). | mock F-ParamMany, F-ParamSearch |
 | 「とばす B」 in the panel heading | Shown for every insert, built-in effects too. Not shown for an instrument plugin (it cannot be bypassed). | spec 3 (86-1) |
-| The button that brings the window to the front | It has the window mark only while the window is open. 「窓をひらく」 is text only. | mock F-ParamMany, F-ParamFew |
-| The text of a plugin whose window cannot be opened yet | The spec 6 text is split at 「。」 into the first 2 sentences (gray.10) and the rest (gray.8), with a gray.7 line.mark on the left. The rest also wraps at the panel width. The text of a plugin with no window (2 sentences) uses the same box. | mock F-ParamNoWindow |
+| The button that brings the window to the front | It has the window mark only while the window is open. 「窓をひらく」 is text only. | mock F-ParamMany, F5-PluginAudition |
+| The text of a plugin whose window cannot be opened yet | The spec 6 text is split at 「。」 into the first 2 sentences (gray.10) and the rest (gray.8), with a gray.7 line.mark on the left. The rest also wraps at the panel width. The text of a plugin with no window (2 sentences) uses the same box. | user |
 | The first text in the input box | For a plugin, the text of the current value (「35 %」). For a built-in effect, the number only (「20.0」), with the unit after the box (「: 1」 in R9-Params). | mock R9-Params |
 | Enter on a stepped value | The list of steps opens at the lower right of the row, in the same form as a context menu (with choice marks). | the developers' reading |
 | What can be typed | Only smooth values get the input box. Stepped values get the list; on/off values switch. Pressing a value twice works only for smooth values. | spec 3 (86-6) |
@@ -309,11 +309,11 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The key B | Works only when an insert is chosen and the mixer or the params panel can be seen. | the developers' reading |
 | Enter on a fader, pan or send (spec 3, 86-7) | The value text becomes an input box. For dB it reads 「−3」, 「+2 dB」, 「−∞」; for pan, 「C」, 「L 20」, 「R20」, 「-20」. Text that cannot be read keeps the box open (no status line text, because the spec has none for it). | the developers' reading |
 | Where the 「窓」 list opens | Its right end lines up with the right end of the 「窓」 button. | the developers' reading |
-| The order on the right side of the status line | Output, input, windows, buffer, scale. | mock F-WindowOpen, spec 3 |
+| The order on the right side of the status line | Output, input, windows, buffer, scale. | mock F-ParamMany, spec 3 |
 | The 30 Hz of the mixer meters | The left half and the right half of the meters are drawn on alternate frames (so every meter is 30 Hz). A frame in which the scroll or the size changed draws both at once. | spec 3, architecture 7 |
 | Right-click on an insert slot | It does not choose the slot (no `SelectInsert`, because that would open a plugin window). The menu rows act on that slot by its `InsertRef`. No choice mark. Right-click on the instrument slot does not choose it either. | the developers' decision |
 | The panel after undo | While the panel shows the same item in the same slot (the slot and `PluginView.key`), the search text, the open groups and the scroll stay, even if the row numbers change. Until the new table comes, the earlier table is shown. If a table with different groups (names and counts) comes, only the folding goes back to the start. | the developers' decision |
-| The font of names in status line texts | The name holes (`{name}`, `{strip}`, `{track}`, `{effect}`, `{plugin}`, `{param}`, `{target}`, `{order}`) use the same font as the text around them. Number, value and key holes stay in the digit font. Older texts (「1 ピアノ へ録音」) follow the same rule. | mock F5-MixerBypass, F-ParamNoWindow, F-ParamFew |
+| The font of names in status line texts | The name holes (`{name}`, `{strip}`, `{track}`, `{effect}`, `{plugin}`, `{param}`, `{target}`, `{order}`) use the same font as the text around them. Number, value and key holes stay in the digit font. Older texts (「1 ピアノ へ録音」) follow the same rule. | mock LA-Mix720, F-ParamMany |
 
 ## A-19 Automation texts, typing the tempo, returns and the master
 
@@ -366,7 +366,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | The top and bottom of a band | `space.1` is left empty above and below; the larger value is at the top. The range itself follows spec 3 (21-B). | the developers' reading |
 | Snapping of added and moved points | The start of a beat. With Shift, ticks. | mock R10-AutoEdit (「+0. 1. 0000」) |
 | The lower line of the band heading | Usually 「● 書く」 and 「いま 値 ・ 点 N」; while writing, 「書いています」; for a plugin band whose value cannot be shown, only 「点 N」. | mock |
-| The 「オートメーション」 and 「休み もどす」 rows in the mixer | When any track has a volume band, every strip gets the row, so that the heights line up. The text is only for volume bands. Pan and send only get the accent border. | mock F6-MixerAuto, F6-MixerRest, the developers' reading |
+| The 「オートメーション」 and 「休み もどす」 rows in the mixer | When any track has a volume band, every strip gets the row, so that the heights line up. The text is only for volume bands. Pan and send only get the accent border. | spec 2 (Handle moved by automation), the developers' reading |
 | The resting value of a band of a built-in effect (「休み ・ （いまの値）」) | The value is shown only while the params panel shows that slot; otherwise only 「休み」. | the developers' reading |
 | Delete | Works on the thing pressed and chosen last (clips, tempo points and flags, markers, automation points). | the developers' decision |
 | 「→」 in the reading | No unit before 「→」, the unit after it. A plus dB value has no 「+」. | mock R10-AutoEdit, the fader numbers |
@@ -738,7 +738,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Keys that come and go | The step count runs on; a change is heard from the next step. A short step before a bar line ends at the bar line. A rate change is taken at the next step of the new grid. A 17th key is left out. With hold, a key after all were let go replaces the chord. Octaves out of range are brought into 1..3. | the developers' decision |
 | The mixer strip | A row of its own under the heading on every strip (tracks, returns, master), `size.row` with the gap (32); 「アルペジオ」 fills it only while on and can only turn it off; the name keeps the heading's whole width. At the smallest mixer height (516) the strips scroll by those 32 px; they start at the bottom, and scrolling up shows the headings and 「モノで聞く」. | user (the owner accepted the scroll) |
 | The input meter | Takes left-over room before 「キーで弾く」 (it is offered the room first; when it does not fit, 「キーで弾く」, which is narrower, may still fit: at 1280 × 800 at 100 % with the thick meter the arpeggio button needs 89 + 20 px and only 「キーで弾く」 (69 + 20) fits). While counting in or recording the button is shown disabled. | the developers' decision |
-| 「再生 ▸ アルペジオ」 | The way in where the button has no room (1280 × 800 at 125 %): an on / off row after 「キーで弾く」, the same on / off of the same track with the same intent, disabled in the same cases (shared code: `ui/src/features/input/arpTarget.ts`); no key, so not in the key list. Drum tracks are keys tracks and can have the arpeggio (as the button). English "Arpeggio". | user (the lead's proposal chosen by the owner) |
+| 「再生 ▸ アルペジオ」 | The way in where the button has no room (1600 × 900 at 125 %): an on / off row after 「キーで弾く」, the same on / off of the same track with the same intent, disabled in the same cases (shared code: `ui/src/features/input/arpTarget.ts`); no key, so not in the key list. Drum tracks are keys tracks and can have the arpeggio (as the button). English "Arpeggio". | user (the lead's proposal chosen by the owner) |
 | Wording | 「アルペジオの設定」 (the screen-reader name of ▾ and of the window). | builder |
 
 ### E3 The knobs of a built-in sound
@@ -852,7 +852,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Who gives way in English (1280 × 800) | The rules of E7 and R2 as they are: the song name in the transport does not fold to 「▾」 in English, so the spectrum (E7) is not shown in most scenes, and the input meter shows the modulation, so the "PC keys" switch (R2) has no room in five scenes (also while on). In Japanese both are shown. | the developers' decision; decided by the owner as it is (user) |
 | Term tips | Looked up by the Japanese word; in English a name shown in English (drum names, …) finds its term too. An explanation leaves out "also called 「ハイカット」" where the English word is that name. | the developers' decision |
 | Shortened to fit (a page 853 wide) | 「アレンジ 全体」 "Arrange · all"; 「公開の目安は…」 "Target …"; 「センド B の戻り」 "Send B return"; 「出口 ・ …」 (mixer) "Out · …"; 「もとの位置へ戻す」 (quantize panel) "Put back"; 「新しい版をたしかめる」 "Check for updates"; 「いま … ・ 点 5」 "Now … · 5 pts"; 「録った音の位置」 "Recorded position"; 「次の音までのばす」 "Stretch to next"; 「さがす枠を空にすると…」 "Clear the search to go back to the groups"; the output chooser's help; 「鍵盤を USB でつなぐと…」 "Plug in a USB keyboard and it shows here. Or write with the mouse."; 「音源 202」 (shelf tab) "Instr. 202"; 「選択 80 83」 (velocity band) "Sel. 80 83"; 「止」 (stopped insert) "■". | the developers' decision (the request: reword, do not widen) |
-| Shortened to fit (1280×800 at 100 %) | 「音源 ・ …」 (mixer) "Instr. · …", so some of the sound's name shows on a 108 px strip (as 「音源 ・ サイ…」 does; "Instrument · …" shows none of it). | user |
+| Shortened to fit (1280×720 at 100 %) | 「音源 ・ …」 (mixer) "Instr. · …", so some of the sound's name shows on a 108 px strip (as 「音源 ・ サイ…」 does; "Instrument · …" shows none of it). | user |
 | shoot_ui.py | `--lang=en` adds `&lang=en`, names the files `-en`, puts no mock beside them, and turns the Japanese words the clicks look for into the English ones (`EN_WORDS`). | the developers' decision |
 
 ### Scales and the smallest window (user)
@@ -1526,7 +1526,7 @@ The card: 「棚に「素材」の段を足す。自分で選んだフォルダ�
 
 | What | Reading | Source |
 |---|---|---|
-| Where the list is | A third switch 「素材 N」 in the shelf's heading, after 「エフェクト N」 (the card's picture has tabs 「音色 ・ プラグイン ・ 素材」; the shelf has two switches with counts, so a third one of the same kind). It fits the heading at 1280 × 800 at 100 % and 125 %. Opening the shelf shows the instruments, the materials while one is chosen. | the developers' reading of the card |
+| Where the list is | A third switch 「素材 N」 in the shelf's heading, after 「エフェクト N」 (the card's picture has tabs 「音色 ・ プラグイン ・ 素材」; the shelf has two switches with counts, so a third one of the same kind). It fits the heading at 1280 × 720 at 100 % and 1600 × 900 at 125 %. Opening the shelf shows the instruments, the materials while one is chosen. | the developers' reading of the card |
 | 「いくつでも」 folders | At most 32, so that a list of folders never grows without end; at most 5000 files listed over all of them, at most 12 folders deep, at most 200 000 entries of folders read in one folder (a folder as large as a disk ends there). Folders whose names start with a dot and links to folders are passed over. | the developers' decision |
 | The folders and the stars | Settings of this PC (`settings.json`: `material_folders`, `material_stars`, each a full place), not of the song, not steps. They go in the settings file: they name places on this PC, as the places to look for plugins in do, which the settings file has; the rule of the settings file (spec 3) leaves out only what names a device (the output, the input) and the sound pack's fetch. A star stays with its file's place when its folder is taken off and comes back with it. | the developers' decision (to ask) |
 | When the folders are looked through | After the screen's greeting at start, when a folder is added, and with 「さがしなおす」; never while nobody added a folder. No watch of the folders: files added later show after 「さがしなおす」 or the next start. | the developers' decision |

@@ -1324,6 +1324,86 @@ fn an_unreadable_recovery_file_leaves_the_kept_one_for_the_next_start() {
     let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
 }
 
+/// The files in `dir` but the one set aside as unreadable, which must be there.
+fn files_but_unreadable(dir: &Path) -> Vec<String> {
+    let (unread, rest): (Vec<String>, Vec<String>) = files_in(dir)
+        .into_iter()
+        .partition(|n| n.starts_with("recovery-unreadable-"));
+    assert_eq!(unread.len(), 1, "{unread:?}");
+    assert_eq!(fs::read(dir.join(&unread[0])).unwrap(), b"{\"format\":");
+    rest
+}
+
+#[test]
+fn closing_the_unreadable_hint_brings_the_kept_one_back() {
+    let (dir, songs) = (
+        temp_dir("recovery-newer-broken-closed"),
+        temp_dir("recovery-newer-broken-closed-songs"),
+    );
+    let (saved, changed, _) = saved_then_changed(&dir, &songs);
+    kept_then_changed(&dir, SongAnswer::Keep);
+    fs::write(dir.join(FILE), b"{\"format\":").unwrap();
+
+    let (mut m, _) = start_from(&dir);
+    let m = &mut m;
+    assert!(matches!(
+        recovery_view(m),
+        Some(RecoveryView::Unreadable { .. })
+    ));
+    assert_eq!(files_but_unreadable(&dir), [KEPT]);
+
+    // "閉じる" brings the kept one back, as a start with only the kept file does.
+    let effects = cmd(m, Command::Workspace(WorkspaceCommand::DismissHint));
+    assert_eq!(removes(&effects), 0);
+    on_disk(&dir, &effects);
+    assert_eq!(song(m), changed);
+    assert_eq!(recovery_view(m), kept_hint());
+    assert_eq!(status(m), Some(StatusMessage::Recovered));
+    assert_eq!(file(m), SongFile::Changed);
+    assert_eq!(m.play.steps(), [StepKind::Recovered]);
+    assert_eq!(files_but_unreadable(&dir), [FILE]);
+    assert_eq!(tempo_in(&dir, FILE), 140.0);
+    assert!(
+        writes(&tick(m, 60_000_000)).is_empty(),
+        "the file holds this song already"
+    );
+
+    // Nothing else waits behind it: "戻さない" asks as ever.
+    on_disk(&dir, &discard(m));
+    assert_eq!(asked(m), Some(SongDialogKind::DeleteRecovery));
+    assert_saved(m, &saved);
+    assert_eq!(files_but_unreadable(&dir), [KEPT]);
+    let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
+}
+
+#[test]
+fn changes_made_before_the_unreadable_hint_is_closed_are_kept_beside() {
+    let (dir, songs) = (
+        temp_dir("recovery-newer-broken-changed"),
+        temp_dir("recovery-newer-broken-changed-songs"),
+    );
+    let (_, changed, _) = saved_then_changed(&dir, &songs);
+    kept_then_changed(&dir, SongAnswer::Keep);
+    fs::write(dir.join(FILE), b"{\"format\":").unwrap();
+
+    let (mut m, _) = start_from(&dir);
+    let m = &mut m;
+    // Changed less than two seconds before the hint is closed: not written yet.
+    on_disk(&dir, &set_tempo(m, 70_000_000, 100.0));
+    assert_eq!(files_but_unreadable(&dir), [KEPT]);
+    let effects = at(
+        m,
+        70_500_000,
+        Input::Command(Command::Workspace(WorkspaceCommand::DismissHint)),
+    );
+    on_disk(&dir, &effects);
+    assert_eq!(song(m), changed);
+    assert_eq!(recovery_view(m), kept_hint());
+    assert_eq!(files_but_unreadable(&dir), [KEPT, FILE]);
+    assert_eq!((tempo_in(&dir, FILE), tempo_in(&dir, KEPT)), (140.0, 100.0));
+    let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
+}
+
 #[test]
 fn a_start_after_the_two_files_stopped_changing_places_half_way_loses_neither() {
     for stopped_after in 1..=2 {
@@ -1564,6 +1644,42 @@ fn the_core_keeps_the_dropped_changes_beside_what_is_written_after() {
         answer: SongAnswer::Delete,
     }));
     wait_until("the kept file removed", limit, || files_in(&dir).is_empty());
+    core.stop();
+    let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
+}
+
+/// A recovery file that does not read beside a kept one, through the core thread: closing
+/// the hint brings the kept one back.
+#[test]
+fn the_core_brings_the_kept_one_back_when_the_unreadable_hint_is_closed() {
+    use crate::service::{Core, CoreOptions};
+    use meloet_testkit::wait_until;
+    use std::time::Duration;
+    let (dir, songs) = (
+        temp_dir("recovery-core-broken"),
+        temp_dir("recovery-core-broken-songs"),
+    );
+    saved_then_changed(&dir, &songs);
+    kept_then_changed(&dir, SongAnswer::Keep);
+    fs::write(dir.join(FILE), b"{\"format\":").unwrap();
+    let limit = Duration::from_secs(20);
+    let core = Core::start(CoreOptions {
+        state_dir: Some(dir.clone()),
+        ..CoreOptions::offline()
+    });
+    let hint = |core: &Core| core.snapshot().state.workspace.recovery;
+    wait_until("the unreadable hint", limit, || {
+        matches!(hint(&core), Some(RecoveryView::Unreadable { .. }))
+    });
+    assert_eq!(files_but_unreadable(&dir), [KEPT]);
+    core.send(Command::Workspace(WorkspaceCommand::DismissHint));
+    wait_until("the kept one brought back", limit, || {
+        hint(&core) == kept_hint()
+    });
+    wait_until("the kept one is the recovery file", limit, || {
+        files_but_unreadable(&dir) == [FILE]
+    });
+    assert_eq!(tempos(&dir), (Some(140.0), None));
     core.stop();
     let _ = (fs::remove_dir_all(dir), fs::remove_dir_all(songs));
 }

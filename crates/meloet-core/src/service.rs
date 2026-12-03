@@ -4079,14 +4079,12 @@ impl Worker {
                         }
                     }
                     Effect::ReadMidi { path, origin } => {
-                        let read = meloet_smf::import::read_path(&path);
-                        if let Err(why) = &read {
-                            eprintln!("meloet: {why}");
-                        }
+                        let (file, too_many) = read_midi(&path);
                         inputs.push_back(Input::MidiRead {
                             name: meloet_smf::import::file_name(&path),
                             origin,
-                            file: read.ok().map(Box::new),
+                            file,
+                            too_many,
                         });
                     }
                     Effect::PickMaterialFolder => {
@@ -4523,6 +4521,22 @@ pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
     }
 }
 
+/// The MIDI file at `path`, and whether it was refused for holding more notes than a read
+/// takes.
+pub(crate) fn read_midi(path: &Path) -> (Option<Box<meloet_smf::smf::Smf>>, bool) {
+    use meloet_smf::{import::MAX_READ_NOTES, smf::SmfError};
+    match meloet_smf::import::read_path(path) {
+        Ok(file) => (Some(Box::new(file)), false),
+        Err(why) => {
+            eprintln!("meloet: {why}");
+            let refused = SmfError::TooManyNotes {
+                max: MAX_READ_NOTES,
+            };
+            (None, why.ends_with(&format!(": {refused}")))
+        }
+    }
+}
+
 /// Reads the recovery file in `dir` and the kept one beside it, and the song's file each
 /// names.
 pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Option<RecoveryStart> {
@@ -4552,7 +4566,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
         }
         found = kept.take();
     }
-    let kept = match kept {
+    let kept_read = match kept {
         Some(recovery::Found::Read(r)) => Some(Box::new(RecoveryStart::Read {
             saved: r.path.as_deref().and_then(read_saved),
             song: Box::new(r.song),
@@ -4599,7 +4613,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
                 cause: crate::state::cause_view(r.cause),
                 written_ms: r.written_ms,
                 vocals,
-                kept,
+                kept: kept_read,
             }
         }
         recovery::Found::Unreadable { kept, unread } => {
@@ -4612,6 +4626,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
                 saved: unread
                     .path
                     .and_then(|p| read_saved(&p).map(|song| (p, song))),
+                behind: kept_read,
             }
         }
     })

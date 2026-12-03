@@ -2,6 +2,7 @@
 // menu bar, a row of the command palette, a key of the key list that is one operation. Does not know the DOM.
 
 import type { AppState } from "../bridge";
+import type { ListEntry } from "../parts/menu/list";
 import type { TextKey } from "../text";
 import type { KeyAction, Platform } from "./chords";
 import type { KeyDeps } from "./keydown";
@@ -39,8 +40,14 @@ export interface Op {
   usable(c: Ctx): boolean;
   /** The choice mark of an on/off row; none for an action. */
   checked?(c: Ctx): boolean;
+  /** Why it cannot be used now (shown on hover). */
+  hint?(c: Ctx): TextKey | undefined;
   /** Does it to what is chosen now. */
   run?(c: Ctx): void;
+  /** Its ▸ list. The palette names a row of it by this id, "/" and its place (headings and separators counted). */
+  items?(c: Ctx): ListEntry[];
+  /** The rows of its ▸ list are made from the song or the PC, so their places change: the palette leaves them out. */
+  readonly changing?: boolean;
 }
 
 /** A row of a menu tree: an operation by its id, a separator or a heading. */

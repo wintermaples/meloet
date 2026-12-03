@@ -17,7 +17,8 @@ import { revealTrack } from "../state/reveal.svelte";
 import { startClipRename } from "../state/clipName.svelte";
 import { macroOperations } from "../features/history/macros";
 import { listEntries } from "../parts/menu/contextMenu.svelte";
-import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../shell/menu/menus";
+import { keyNames, type ListEntry } from "../parts/menu/list";
+import { TOP_MENUS, topMenus } from "../shell/menu/menus";
 import { pickTimeline } from "../state/pick";
 import { trackContextMenu } from "../features/tracks/trackMenu";
 
@@ -108,7 +109,9 @@ export function paletteOperations(state: AppState, deps: KeyDeps, platform: Plat
         return;
       }
       if (!e.run) return;
-      add({ id, label, names, where, key: e.key, action: e.action, usable: e.usable, checked: e.checked, hint: e.hint, run: e.run });
+      // A row of the menu bar holds the KeyAction of its operation.
+      const action = e.action as KeyAction | undefined;
+      add({ id, label, names, where, key: e.key, action, usable: e.usable, checked: e.checked, hint: e.hint, run: e.run });
     });
   };
 

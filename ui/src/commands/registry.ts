@@ -71,3 +71,13 @@ export function op(id: OpId): Op {
 export function opCtx(state: AppState, deps: KeyDeps, platform: Platform): Ctx {
   return { state, deps, look: { ...deps, playTick: () => 0 }, platform };
 }
+
+const kept = new WeakMap<Ctx, Map<(c: Ctx) => unknown, unknown>>();
+
+/** f(c), made once for one look: several operations read it, and a row runs with what its menu showed. */
+export function once<T>(c: Ctx, f: (c: Ctx) => T): T {
+  let all = kept.get(c);
+  if (!all) kept.set(c, (all = new Map()));
+  if (!all.has(f)) all.set(f, f(c));
+  return all.get(f) as T;
+}

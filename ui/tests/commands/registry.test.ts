@@ -4,10 +4,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
 import { fakeScene } from "../../scenes/fake";
-import { keyNames, topMenus, type ListEntry, type ListRow } from "../../src/shell/menu/menus";
+import { keyNames, MENU_TREE, topMenus, type ListEntry, type ListRow } from "../../src/shell/menu/menus";
+import { MENU_OPS } from "../../src/shell/menu/menuOps";
 import { paletteOperations } from "../../src/commands/palette";
 import { allOps, opCtx } from "../../src/commands/registry";
-import "../../src/commands/keyOps";
+import { MENU_KEY_OPS } from "../../src/commands/keyOps";
 import type { Op } from "../../src/commands/types";
 import type { KeyDeps } from "../../src/commands/keydown";
 import type { Platform } from "../../src/commands/chords";
@@ -87,6 +88,14 @@ describe("the ids", () => {
     expect(new Set(ids).size).toBe(ids.length);
     const pinned = pinnedIds();
     expect(ids.filter((id) => !pinned.has(id))).toEqual([]);
+  });
+});
+
+describe("the menu bar", () => {
+  it("has each of its operations in one menu, once", () => {
+    const inTree = MENU_TREE.flatMap((items) => items.flatMap((e) => ("op" in e ? [e.op] : [])));
+    expect(new Set(inTree).size).toBe(inTree.length);
+    expect([...MENU_KEY_OPS, ...MENU_OPS].map((o) => o.id).sort()).toEqual([...inTree].sort());
   });
 });
 

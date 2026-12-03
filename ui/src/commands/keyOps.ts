@@ -1,5 +1,6 @@
 // The key actions of chords.ts as operations (types.ts). Each checks and runs the way its key does: keyActionUsable and
-// runKeyAction in keydown.ts. Does not know the DOM.
+// runKeyAction in keydown.ts. The menu bar puts those of its rows in its menus (shell/menu/menus.ts); the keys that are in no
+// menu are the section "keys". Does not know the DOM.
 
 import type { AppState, Band } from "../bridge";
 import { t, type TextKey } from "../text";
@@ -7,7 +8,7 @@ import { prView } from "../state/view.svelte";
 import type { KeyAction } from "./chords";
 import { arrangeDeleteUsable, keyActionUsable, pianoRollOpen, runKeyAction, songBusy } from "./keydown";
 import type { KeyNames } from "./keyList";
-import { defineOps } from "./registry";
+import { defineOps, once } from "./registry";
 import type { Ctx, Op, OpId } from "./types";
 
 interface More {
@@ -36,21 +37,29 @@ export function keyOp(label: TextKey, where: TextKey, action: KeyAction, key: (k
   };
 }
 
-const busy = (c: Ctx) => songBusy(c.state);
+/** Counting in or recording. */
+export const busy = (c: Ctx): boolean => songBusy(c.state);
 
 const bandOpen = (state: AppState, band: Band) => {
   const layout = state.workspace.layout;
   return layout.lower.some((l) => l.band === band) || layout.rightOpen.includes(band);
 };
 
-/** Next and previous take: the chosen clip has two takes or more. */
-function canStepTake(c: Ctx): boolean {
+const clipOf = (c: Ctx) => {
   const id = c.state.arrange.selectedClip;
-  const clip = id === null ? null : (c.state.song.tracks.flatMap((x) => x.clips).find((x) => x.id === id) ?? null);
+  return id === null ? null : (c.state.song.tracks.flatMap((x) => x.clips).find((x) => x.id === id) ?? null);
+};
+/** The clip chosen last. */
+export const chosenClip = (c: Ctx) => once(c, clipOf);
+
+/** Next and previous take: the chosen clip has two takes or more. */
+export function canStepTake(c: Ctx): boolean {
+  const clip = chosenClip(c);
   return clip !== null && clip.takes >= 2 && !busy(c);
 }
 
-const target = (c: Ctx) => c.state.song.tracks.find((x) => x.id === c.state.song.playTarget) ?? null;
+/** The selected track. */
+export const target = (c: Ctx) => c.state.song.tracks.find((x) => x.id === c.state.song.playTarget) ?? null;
 
 const file = (): Op[] => [
   keyOp("menu.newSong", "menu.file", { kind: "newSong" }, (k) => k.mod(t("key.newSong"))),
@@ -119,10 +128,7 @@ const keys = (): Op[] => [
   keyOp("keyList.menuBar", "keyList.group.view", { kind: "menuBar" }, () => t("key.f10"), { id: "keys.menuBar" }),
 ];
 
-defineOps("menu.file", file);
-defineOps("menu.edit", edit);
-defineOps("menu.view", view);
-defineOps("menu.play", play);
-defineOps("menu.notes", notes);
-defineOps("menu.track", track);
+/** The key actions that are rows of the menu bar. */
+export const MENU_KEY_OPS: readonly Op[] = [...file(), ...edit(), ...view(), ...play(), ...notes(), ...track()];
+
 defineOps("keys", keys);

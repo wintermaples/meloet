@@ -45,8 +45,8 @@ pub struct Activation {
 }
 
 /// Keeps the audio thread and the main thread out of a plugin at the same time, for the calls
-/// a format does not allow together with `run` (LV2 state, VST3 `setActive`). The audio thread
-/// never waits here: while the main thread is inside, its block goes without the plugin.
+/// a format does not allow together with `run` (LV2 `restore`, VST3 `setActive`). The audio
+/// thread never waits here: while the main thread is inside, its block goes without the plugin.
 #[derive(Default)]
 pub struct Gate(AtomicU8);
 
@@ -72,17 +72,22 @@ impl Gate {
     pub fn claim(&self, within: Duration) -> Option<Claim<'_>> {
         let until = Instant::now() + within;
         loop {
-            if self
-                .0
-                .compare_exchange(GATE_FREE, GATE_MAIN, SeqCst, SeqCst)
-                .is_ok()
-            {
-                return Some(Claim(self));
+            if let Some(claim) = self.try_claim() {
+                return Some(claim);
             }
             if Instant::now() > until {
                 return None;
             }
             std::thread::sleep(Duration::from_micros(100));
+        }
+    }
+
+    /// On the main thread: inside at once, or `None`.
+    pub fn try_claim(&self) -> Option<Claim<'_>> {
+        // A `Claim` lets the gate go when dropped: made only once the gate is taken.
+        match (self.0).compare_exchange(GATE_FREE, GATE_MAIN, SeqCst, SeqCst) {
+            Ok(_) => Some(Claim(self)),
+            Err(_) => None,
         }
     }
 }

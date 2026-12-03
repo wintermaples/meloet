@@ -3,24 +3,6 @@
 
 import { line, space, text } from "../design/tokens";
 
-/** Hides in the order of order until it fits in available. widths is base and the added width of each part. stubs is the width of what stays after hiding. */
-function foldParts<K extends string>(
-  order: readonly K[],
-  available: number,
-  widths: { base: number } & Record<K, number>,
-  stubs: Partial<Record<K, number>>,
-): Record<K, boolean> {
-  const shown = Object.fromEntries(order.map((k) => [k, true])) as Record<K, boolean>;
-  let need = widths.base;
-  for (const k of order) need += widths[k];
-  for (const k of order) {
-    if (need <= available) break;
-    shown[k] = false;
-    need -= widths[k] - (stubs[k] ?? 0);
-  }
-  return shown;
-}
-
 /**
  * How a part leaves its row (spec 3 "Fitting in the smallest window"): it goes away, it leaves a ▾ of its own (stubs),
  * or it goes into the overflow part at the right end of the row.
@@ -68,44 +50,6 @@ export function fold<K extends string>(
     }
   }
   return { shown, inOverflow, need };
-}
-
-/** The order of hiding in the piano roll tool row: the tool keys, then the clip text (mock F-PR150). */
-const TOOLBAR_ORDER = ["keys", "info"] as const;
-export type ToolbarPart = (typeof TOOLBAR_ORDER)[number];
-export type ToolbarParts = Record<ToolbarPart, boolean>;
-
-/** The piano roll tool row. widths has the same shape as for the transport (base is what is always shown). */
-export function toolbarParts(available: number, widths: { base: number } & Record<ToolbarPart, number>): ToolbarParts {
-  return foldParts(TOOLBAR_ORDER, available, widths, {});
-}
-
-/**
- * The tool row with the label 「ほかのトラックも見る」: it hides first, so it never pushes out what the row showed before
- * (its ▾ stays, and the switch moves into the ▾'s list); then the keys and the clip text as before. ghost is the width the label adds
- * (with the gap before it).
- */
-export function toolbarWithGhost(
-  available: number,
-  widths: { base: number } & Record<ToolbarPart, number>,
-  ghost: number,
-): ToolbarParts & { ghost: boolean } {
-  const all = TOOLBAR_ORDER.reduce((sum, k) => sum + widths[k], widths.base);
-  return { ...toolbarParts(available, widths), ghost: all + ghost <= available };
-}
-
-/**
- * The tool row with the label of 「パターン ▾」 too: it hides before everything else, leaving a ▾ of its own, so
- * it never pushes out what the row showed before. widths.base has that ▾; pattern is the width the label adds.
- */
-export function toolbarWithPattern(
-  available: number,
-  widths: { base: number } & Record<ToolbarPart, number>,
-  ghost: number,
-  pattern: number,
-): ToolbarParts & { ghost: boolean; pattern: boolean } {
-  const all = TOOLBAR_ORDER.reduce((sum, k) => sum + widths[k], widths.base) + ghost;
-  return { ...toolbarWithGhost(available, widths, ghost), pattern: all + pattern <= available };
 }
 
 /** The advance of one IBM Plex Mono character (with the font size as 1). */

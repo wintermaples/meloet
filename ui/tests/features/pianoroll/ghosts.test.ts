@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import type { ClipView, TrackView } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
-import { toolbarParts, toolbarWithGhost } from "../../../src/parts/fit";
+import { fold } from "../../../src/parts/fit";
+import { TOOLBAR_ORDER } from "../../../src/features/pianoroll/toolbarFit";
 import * as G from "../../../src/features/pianoroll/geom";
 import * as Notes from "../../../src/model/notes";
 import {
@@ -205,17 +206,23 @@ describe("they cannot be pressed", () => {
 });
 
 describe("the tool row", () => {
-  const w = { base: 800, keys: 40, info: 200 };
+  // Only the label, the keys and the clip text have a width here.
+  const none = { pattern: 0, scale: 0, ear: 0, triplet: 0, grid: 0, zoom: 0, step: 0 };
+  const row = (available: number, ghost: number) => {
+    const { keys, info, ghost: g } = fold(TOOLBAR_ORDER, available, { base: 800, keys: 40, info: 200, ghost, ...none }, {}, 28).shown;
+    return { keys, info, ghost: g };
+  };
   it("the label 「ほかのトラックも見る」 hides first; then the keys and the clip text as without it", () => {
-    expect(toolbarWithGhost(1190, w, 150)).toEqual({ keys: true, info: true, ghost: true });
-    expect(toolbarWithGhost(1189, w, 150)).toEqual({ keys: true, info: true, ghost: false });
-    expect(toolbarWithGhost(1040, w, 150)).toEqual({ keys: true, info: true, ghost: false });
-    expect(toolbarWithGhost(1039, w, 150)).toEqual({ keys: false, info: true, ghost: false });
-    expect(toolbarWithGhost(999, w, 150)).toEqual({ keys: false, info: false, ghost: false });
-    // Whatever the label's width, the keys and the clip text are what toolbarParts gives.
+    expect(row(1190, 150)).toEqual({ keys: true, info: true, ghost: true });
+    expect(row(1189, 150)).toEqual({ keys: true, info: true, ghost: false });
+    expect(row(1040, 150)).toEqual({ keys: true, info: true, ghost: false });
+    expect(row(1039, 150)).toEqual({ keys: false, info: true, ghost: false });
+    expect(row(999, 150)).toEqual({ keys: false, info: false, ghost: false });
+    // Whatever the label's width, the keys and the clip text are what they are without it.
     for (const available of [700, 999, 1000, 1039, 1040, 1189, 1190, 1400]) {
-      const { ghost: _, ...rest } = toolbarWithGhost(available, w, 150);
-      expect(rest).toEqual(toolbarParts(available, w));
+      const { ghost: _, ...rest } = row(available, 150);
+      const { ghost: __, ...without } = row(available, 0);
+      expect(rest).toEqual(without);
     }
   });
 });

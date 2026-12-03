@@ -7,10 +7,12 @@
      on a drum track). The label of 「パターン ▾」 is hidden first, leaving a ▾ of its own, then the one of 「ほかのトラックも見る」, leaving the ▾.
      On a vocal clip the note area chooses and moves the blobs of its voice: 「書く」, 「消す」, the ▾ of 「和音の形」 and
      「1 音ずつ」 (unless it is on, so that it can be turned off) are 「使えない」, and 「選ぶ」 shows as the tool.
-     When keys go to the piano roll, an accent line on the top edge. -->
+     When keys go to the piano roll, an accent line on the top edge.
+     When the row still does not fit after its own hiding, parts leave from the right end into the overflow part (…▾ at the right
+     end; the order is toolbarFit.ts): 「スケール固定」 with its ▾, 「耳コピ」, 「三連符」, 「グリッド」, − ＋, 「1 音ずつ」. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import type { Command, ScaleMode } from "../../bridge";
+  import { SCALE_MODES, type Command, type ScaleMode } from "../../bridge";
   import { songBusy } from "../../commands/keydown";
   import { menuOpened } from "../../parts/menu/openMenu";
   import { term, tip } from "../../parts/tip.svelte";
@@ -18,8 +20,13 @@
   import { t, type TextKey } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { mapOf } from "../../time/bars";
-  import { toolbarWithPattern, type ToolbarParts } from "../../parts/fit";
-  import { gridText, scaleName, termParts, textParts } from "../../model/format";
+  import { fold } from "../../parts/fit";
+  import Overflow from "../../parts/Overflow.svelte";
+  import { keyNames, type ListEntry, type ListRow } from "../../parts/menu/list";
+  import { platformOf } from "../../commands/chords";
+  import { chordText, shortcutMap } from "../../commands/shortcuts";
+  import { gridText, pitchClassName, scaleModeName, scaleName, termParts, textParts } from "../../model/format";
+  import { TOOLBAR_ORDER, allShown, sameFit, type RowFit, type ToolbarPart } from "./toolbarFit";
   import { metrics } from "../../state/metrics.svelte";
   import { rollShowsDrums } from "../../model/drums";
   import * as G from "../../model/notes";
@@ -53,35 +60,58 @@
     return app.song.tracks.find((x) => x.id === app.song.keysTarget)?.name ?? null;
   });
 
-  // If there is not enough width, the tool keys and then the track name are not shown. Its width can be measured with scrollWidth even when not shown.
-  // The key width is measured with a hidden copy (ruler).
+  // The row's own hiding, then the overflow part (toolbarFit.ts). The track name can be measured with scrollWidth even when not
+  // shown; the other parts that can leave are measured with hidden copies (rulers), so their widths are known while they are out.
   let row = $state<HTMLElement>();
   let ruler = $state<HTMLElement>();
+  let partsRuler = $state<HTMLElement>();
   let ghostRuler = $state<HTMLElement>();
   let patternRuler = $state<HTMLElement>();
   let infoNode = $state<HTMLElement>();
-  let parts = $state<ToolbarParts & { ghost: boolean; pattern: boolean }>({ keys: true, info: true, ghost: true, pattern: true });
+  const OVERFLOW_TEST = "pr-tool-overflow";
+  let fit = $state<RowFit<ToolbarPart>>(allShown(TOOLBAR_ORDER));
+  const parts = $derived(fit.shown);
   const infoFits = $derived(parts.info);
 
   function measure(): void {
-    if (!row || !ruler) return;
+    if (!row || !ruler || !partsRuler) return;
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
     const pad = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
     const children = [...row.children].filter((el) => !el.classList.contains("ruler") && !el.classList.contains("focus-mark")) as HTMLElement[];
-    const fixed = children.filter((el) => el !== infoNode);
+    const fixed = children.filter((el) => el !== infoNode && el.dataset.part === undefined && el.dataset.test !== OVERFLOW_TEST);
     const widths = fixed.reduce((sum, el) => sum + (el.classList.contains("m-spacer") ? 0 : el.offsetWidth), 0);
     const keys = [...ruler.children].reduce((sum, el) => sum + (el as HTMLElement).offsetWidth + metrics.px("space.1"), 0);
-    const ghost = ghostRuler ? ghostRuler.offsetWidth + gap : 0;
-    const pattern = patternRuler ? Math.max(0, patternRuler.offsetWidth - metrics.px("part.metronomemenu.width")) : 0;
-    const base =
-      pad + widths + gap * Math.max(0, fixed.length - 1) - (parts.keys ? keys : 0) - (parts.ghost ? ghost : 0) - (parts.pattern ? pattern : 0);
-    parts = toolbarWithPattern(row.clientWidth, { base, keys, info: infoNode ? infoNode.scrollWidth + gap : 0 }, ghost, pattern);
+    const copy = (name: string) => partsRuler?.querySelector<HTMLElement>(`[data-r="${name}"]`)?.offsetWidth ?? 0;
+    const base = pad + widths + gap * Math.max(0, fixed.length - 1) - (parts.keys ? keys : 0);
+    const next = fold(
+      TOOLBAR_ORDER,
+      row.clientWidth,
+      {
+        base,
+        pattern: (patternRuler?.offsetWidth ?? 0) + gap,
+        // The ▾ of 「ほかのトラックも見る」 sits against its label, so the label adds only its own width.
+        ghost: ghostRuler?.offsetWidth ?? 0,
+        keys,
+        info: infoNode ? infoNode.scrollWidth + gap : 0,
+        step: copy("step") + gap,
+        zoom: copy("zoom") + gap,
+        grid: copy("grid") + gap,
+        triplet: copy("triplet") + gap,
+        ear: copy("ear") + gap,
+        // The scale ▾ sits against 「スケール固定」.
+        scale: copy("scale") + copy("scaleStub") + gap,
+      },
+      { pattern: metrics.px("part.metronomemenu.width") + gap },
+      metrics.px("part.songmenu.width") + gap,
+    );
+    if (!sameFit(TOOLBAR_ORDER, next, fit)) fit = { shown: next.shown, inOverflow: next.inOverflow };
   }
   onMount(() => {
     const observer = new ResizeObserver(() => measure());
     if (row) observer.observe(row);
     if (ruler) observer.observe(ruler);
+    if (partsRuler) observer.observe(partsRuler);
     return () => observer.disconnect();
   });
   $effect(() => {
@@ -130,6 +160,55 @@
   const toggleEar = () => send({ type: "setEarCopy", on: pr.ear === null });
   const toggleLock = () => send({ type: "setMusicalScale", root: pr.scale.root, mode: pr.scale.mode, lock: !pr.scale.lock, highlight: pr.scale.highlight } satisfies Command);
   const zoom = (steps: number) => zoomBy(steps, metrics.scale);
+
+  // The parts that left the row for the overflow part, in row order. A part with its own list is a ▸ row with that list; the
+  // scale's list starts with on and off as in the menu bar's 「スケール固定 ▸」, so the lock can be turned off from here too.
+  const platform = platformOf(navigator);
+  const zoomKey = (id: "menu.zoomIn" | "menu.zoomOut", key: "key.zoomIn" | "key.zoomOut") => {
+    const set = shortcutMap(app.workspace.shortcuts).get(id);
+    return set === undefined ? keyNames(platform).mod(t(key)) : chordText(set, platform);
+  };
+  const choiceRow = (label: string, checked: boolean, run: () => void): ListRow => ({ kind: "row", label, usable: true, checked, run });
+  const scaleRows = (): ListEntry[] => {
+    const { root, mode, lock, highlight } = pr.scale;
+    const set = (r: number, m: ScaleMode, on: boolean) => () => send({ type: "setMusicalScale", root: r, mode: m, lock: on, highlight });
+    return [
+      choiceRow(t("inspector.on"), lock, set(root, mode, true)),
+      choiceRow(t("inspector.off"), !lock, set(root, mode, false)),
+      { kind: "heading", label: t("scale.kind") },
+      ...SCALE_MODES.map((m) => choiceRow(scaleModeName(m), mode === m, set(root, m, true))),
+      { kind: "heading", label: t("scale.root") },
+      ...Array.from({ length: 12 }, (_, r) => choiceRow(pitchClassName(r), root === r, set(r, mode, true))),
+    ];
+  };
+  const overflowRows = $derived.by((): ListEntry[] => {
+    const inside = fit.inOverflow;
+    if (inside.size === 0) return [];
+    const rows: ListEntry[] = [];
+    if (inside.has("step"))
+      rows.push({ kind: "row", label: t("pr.stepInput"), usable: stepUsable, checked: pr.stepInput, run: toggleStepInput });
+    if (inside.has("zoom"))
+      rows.push(
+        { kind: "row", label: t("zoom.out"), key: zoomKey("menu.zoomOut", "key.zoomOut"), usable: true, run: () => zoom(-1) },
+        { kind: "row", label: t("zoom.in"), key: zoomKey("menu.zoomIn", "key.zoomIn"), usable: true, run: () => zoom(1) },
+      );
+    if (inside.has("grid"))
+      rows.push({
+        kind: "row",
+        label: `${t("pr.grid")} ${gridName}`,
+        usable: true,
+        sub: gridRows.map((r) => choiceRow(r.label, r.value === pr.grid.division, () => send({ type: "setGrid", division: r.value, triplet: pr.grid.triplet }))),
+      });
+    if (inside.has("triplet")) rows.push({ kind: "row", label: t("grid.triplet"), usable: true, checked: pr.grid.triplet, run: toggleTriplet });
+    if (inside.has("ear")) rows.push({ kind: "row", label: t("ear.toggle"), usable: earUsable, checked: earUsable && pr.ear !== null, run: toggleEar });
+    if (inside.has("scale"))
+      rows.push(
+        drums
+          ? { kind: "row", label: `${t("pr.scaleLock")} ${scaleText}`, usable: false, checked: false }
+          : { kind: "row", label: `${t("pr.scaleLock")} ${scaleText}`, usable: true, checked: pr.scale.lock, sub: scaleRows() },
+      );
+    return rows;
+  });
 
   // The chord of the draw tool: its name on the draw button, and the list 「和音の形」 (not on drums).
   const drawChord = $derived(drums || vocal ? null : pickName(chordPick.pick));
@@ -225,6 +304,7 @@
     if ((drums && open === "scale") || ((drums || vocal) && open === "chord")) menu = null;
     if (!ghostMenuUsable && open === "ghost") menu = null;
     if (!drums && open === "pattern") menu = null;
+    if ((open === "grid" && !parts.grid) || (open === "scale" && !parts.scale)) menu = null;
   });
 
   // 「パターン ▾」: ▶ plays with the kit of the shown track; 「置く」 keeps the list open. Closing the list stops ▶.
@@ -290,9 +370,11 @@
   <span class="m-spacer"></span>
   {#if parts.ghost}
     {#if drums}
-      <button class="m-btn" aria-disabled="true" use:tip={t("pr.ghostDrums")} data-test="pr-ghost">{t("pr.ghost")}</button>
+      <button class="m-btn" aria-disabled="true" use:tip={t("pr.ghostDrums")} data-part="ghost" data-test="pr-ghost">{t("pr.ghost")}</button>
     {:else}
-      <button class="m-btn" class:on={ghostView.on} aria-pressed={ghostView.on} onclick={toggleGhosts} data-test="pr-ghost">{t("pr.ghost")}</button>
+      <button class="m-btn" class:on={ghostView.on} aria-pressed={ghostView.on} onclick={toggleGhosts} data-part="ghost" data-test="pr-ghost"
+        >{t("pr.ghost")}</button
+      >
     {/if}
   {/if}
   <button
@@ -319,6 +401,7 @@
     bind:this={patternButton}
     use:tip={!drums ? t("pr.patternDrums") : parts.pattern ? null : t("pr.patterns")}
     onclick={() => drums && toggleMenu("pattern")}
+    data-part="pattern"
     data-test="pr-pattern-open">{parts.pattern ? t("pr.patternOpen") : "▾"}</button
   >
   <div class="tools">
@@ -357,46 +440,82 @@
       {/if}
     {/each}
   </div>
-  {#if stepUsable}
-    <button class="m-btn" class:on={pr.stepInput} aria-pressed={pr.stepInput} onclick={toggleStepInput} data-test="pr-step-input"
-      >{t("pr.stepInput")}</button
+  {#if parts.step}
+    {#if stepUsable}
+      <button class="m-btn" class:on={pr.stepInput} aria-pressed={pr.stepInput} onclick={toggleStepInput} data-part="step" data-test="pr-step-input"
+        >{t("pr.stepInput")}</button
+      >
+    {:else}
+      <button
+        class="m-btn"
+        aria-disabled="true"
+        aria-pressed="false"
+        use:tip={vocal ? null : t("pr.stepInputBusy")}
+        data-part="step"
+        data-test="pr-step-input">{t("pr.stepInput")}</button
+      >
+    {/if}
+  {/if}
+  {#if parts.zoom}
+    <div class="zoom" data-part="zoom">
+      <button class="m-btn square" aria-label={t("zoom.out")} onclick={() => zoom(-1)} data-test="pr-zoom-out">{t("zoom.outMark")}</button>
+      <button class="m-btn square" aria-label={t("zoom.in")} onclick={() => zoom(1)} data-test="pr-zoom-in">{t("zoom.inMark")}</button>
+    </div>
+  {/if}
+  {#if parts.grid}
+    <button
+      class="m-btn"
+      class:open={menuOpen}
+      aria-haspopup="menu"
+      aria-expanded={menuOpen}
+      bind:this={gridButton}
+      use:term={"グリッド"}
+      onclick={() => toggleMenu("grid")}
+      data-part="grid"
+      data-test="pr-grid"
     >
-  {:else}
-    <button class="m-btn" aria-disabled="true" aria-pressed="false" use:tip={vocal ? null : t("pr.stepInputBusy")} data-test="pr-step-input"
-      >{t("pr.stepInput")}</button
+      {t("pr.grid")} <span class="m-num value">{gridName}</span>
+    </button>
+  {/if}
+  {#if parts.triplet}
+    <button
+      class="m-btn"
+      class:on={pr.grid.triplet}
+      aria-pressed={pr.grid.triplet}
+      use:term={"三連符"}
+      onclick={toggleTriplet}
+      data-part="triplet"
+      data-test="pr-triplet">{t("grid.triplet")}</button
     >
   {/if}
-  <div class="zoom">
-    <button class="m-btn square" aria-label={t("zoom.out")} onclick={() => zoom(-1)} data-test="pr-zoom-out">{t("zoom.outMark")}</button>
-    <button class="m-btn square" aria-label={t("zoom.in")} onclick={() => zoom(1)} data-test="pr-zoom-in">{t("zoom.inMark")}</button>
-  </div>
-  <button
-    class="m-btn"
-    class:open={menuOpen}
-    aria-haspopup="menu"
-    aria-expanded={menuOpen}
-    bind:this={gridButton}
-    use:term={"グリッド"}
-    onclick={() => toggleMenu("grid")}
-    data-test="pr-grid"
-  >
-    {t("pr.grid")} <span class="m-num value">{gridName}</span>
-  </button>
-  <button class="m-btn" class:on={pr.grid.triplet} aria-pressed={pr.grid.triplet} use:term={"三連符"} onclick={toggleTriplet} data-test="pr-triplet"
-    >{t("grid.triplet")}</button
-  >
-  {#if earUsable}
-    <button class="m-btn" class:on={pr.ear !== null} aria-pressed={pr.ear !== null} onclick={toggleEar} data-test="pr-ear">{t("ear.toggle")}</button>
-  {:else}
-    <button class="m-btn" aria-disabled="true" aria-pressed="false" use:tip={t("ear.toggleTip")} data-test="pr-ear">{t("ear.toggle")}</button>
+  {#if parts.ear}
+    {#if earUsable}
+      <button class="m-btn" class:on={pr.ear !== null} aria-pressed={pr.ear !== null} onclick={toggleEar} data-part="ear" data-test="pr-ear"
+        >{t("ear.toggle")}</button
+      >
+    {:else}
+      <button class="m-btn" aria-disabled="true" aria-pressed="false" use:tip={t("ear.toggleTip")} data-part="ear" data-test="pr-ear"
+        >{t("ear.toggle")}</button
+      >
+    {/if}
   {/if}
-  {#if drums}
-    <button class="m-btn" aria-disabled="true" use:tip={t("msg.drumsNoScaleLock")} data-test="pr-scale-lock">
+  {#if !parts.scale}
+    <!-- In the overflow part. -->
+  {:else if drums}
+    <button class="m-btn" aria-disabled="true" use:tip={t("msg.drumsNoScaleLock")} data-part="scale" data-test="pr-scale-lock">
       {t("pr.scaleLock")} <span class="m-num">{scaleText}</span>
     </button>
-    <button class="m-btn scale-stub" aria-disabled="true" aria-label={t("inspector.musicalScale")} data-test="pr-scale-menu">▾</button>
+    <button class="m-btn scale-stub" aria-disabled="true" aria-label={t("inspector.musicalScale")} data-part="scale" data-test="pr-scale-menu">▾</button>
   {:else}
-    <button class="m-btn" class:on={pr.scale.lock} aria-pressed={pr.scale.lock} use:term={"スケール固定"} onclick={toggleLock} data-test="pr-scale-lock">
+    <button
+      class="m-btn"
+      class:on={pr.scale.lock}
+      aria-pressed={pr.scale.lock}
+      use:term={"スケール固定"}
+      onclick={toggleLock}
+      data-part="scale"
+      data-test="pr-scale-lock"
+    >
       {t("pr.scaleLock")} <span class="m-num">{scaleText}</span>
     </button>
     <button
@@ -408,14 +527,25 @@
       aria-label={t("inspector.musicalScale")}
       bind:this={scaleButton}
       onclick={() => toggleMenu("scale")}
+      data-part="scale"
       data-test="pr-scale-menu">▾</button
     >
   {/if}
+  <Overflow rows={overflowRows} test={OVERFLOW_TEST} />
   <div class="ruler" aria-hidden="true" bind:this={ruler}>
     {#each TOOLS as tool (tool.tool)}<span class="m-num">{t(tool.hotkey)}</span>{/each}
   </div>
   <div class="ruler" aria-hidden="true"><span class="m-btn" bind:this={ghostRuler}>{t("pr.ghost")}</span></div>
   <div class="ruler" aria-hidden="true"><span class="m-btn" bind:this={patternRuler}>{t("pr.patternOpen")}</span></div>
+  <div class="ruler" aria-hidden="true" bind:this={partsRuler}>
+    <span class="m-btn" data-r="step">{t("pr.stepInput")}</span>
+    <span class="zoom" data-r="zoom"><span class="m-btn square">{t("zoom.outMark")}</span><span class="m-btn square">{t("zoom.inMark")}</span></span>
+    <span class="m-btn" data-r="grid">{t("pr.grid")} <span class="m-num value">{gridName}</span></span>
+    <span class="m-btn" data-r="triplet">{t("grid.triplet")}</span>
+    <span class="m-btn" data-r="ear">{t("ear.toggle")}</span>
+    <span class="m-btn" data-r="scale">{t("pr.scaleLock")} <span class="m-num">{scaleText}</span></span>
+    <span class="m-btn scale-stub" data-r="scaleStub">▾</span>
+  </div>
 </div>
 
 {#if menu}

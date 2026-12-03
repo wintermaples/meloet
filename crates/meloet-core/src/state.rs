@@ -36,7 +36,7 @@ mod vocal;
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
 pub use bounce::BounceAsk;
-pub(crate) use bounce::is_bake_job;
+pub(crate) use bounce::{is_alone_job, is_bake_job};
 #[cfg(test)]
 pub(crate) use level::LEVEL_JOBS;
 pub use materials::MaterialTrialNews;
@@ -417,11 +417,13 @@ pub enum Input {
     /// The answer to [`Effect::ReadMidi`]: the file's `name` (without its folder), and the
     /// file, `None` when it is no MIDI file meloet reads; `too_many` when that is because it
     /// holds more notes than a read takes (`meloet_smf::import::MAX_READ_NOTES`).
+    /// `serial`: as [`Effect::ReadMidi`] gave it.
     MidiRead {
         name: String,
         origin: u64,
         file: Option<Box<meloet_smf::smf::Smf>>,
         too_many: bool,
+        serial: u32,
     },
     /// From the telemetry thread: the insert compared under `serial` makes the sound this many
     /// dB louder (`meloet_analysis::live::Readings::compare`).
@@ -922,9 +924,11 @@ pub enum Effect {
     PickMidi,
     /// Read the MIDI file at `path` (`meloet_smf::import::read_path`), to go in at `origin`.
     /// Answer with [`Input::MidiRead`].
+    /// `serial`: `Play::serial` of the song the file is read for.
     ReadMidi {
         path: PathBuf,
         origin: u64,
+        serial: u32,
     },
     /// The PC's folder window for a folder of materials. Answer with
     /// [`Input::MaterialFolderPicked`].
@@ -1820,6 +1824,8 @@ impl Model {
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
             Input::ScreenUp => {
+                // The page that held a drag is gone: its release never comes.
+                self.play.cancel_mix_preview(&mut effects);
                 self.pack_screen_up(&mut effects);
                 self.songs_screen_up(&mut effects);
                 self.updates_screen_up(&mut effects);
@@ -1866,8 +1872,12 @@ impl Model {
                 origin,
                 file,
                 too_many,
+                serial,
             } => {
-                self.midi_read(name, origin, file, too_many, &mut effects);
+                // Read for a song that is not there any more.
+                if serial == self.play.serial() {
+                    self.midi_read(name, origin, file, too_many, &mut effects);
+                }
             }
             Input::MaterialFolderPicked(path) => self.material_folder_picked(path, &mut effects),
             Input::MaterialsScan(news) => self.materials_scan_news(news),
@@ -1957,6 +1967,12 @@ impl Model {
         self.play.sync_pieces(&mut effects);
         self.midi_follow();
         self.bounce_follow(&mut effects);
+        // A sound whose piece was read while a recording ran is a step: it waits for the
+        // batch too.
+        if !self.batch_open() {
+            let (said, made) = self.play.sampler_follow(&mut effects);
+            self.sampler_answer(said, made, &mut effects);
+        }
         // A baked sound that was just made is heard at once.
         self.play.sync_freeze(&mut effects);
         self.freeze_said();

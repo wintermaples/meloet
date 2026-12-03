@@ -372,6 +372,66 @@ fn a_second_sound_of_a_piece_in_memory_is_made_at_once() {
 }
 
 #[test]
+fn a_sound_whose_piece_is_read_during_a_recording_is_made_when_the_recording_ends() {
+    use super::super::tests::{event, off, on, report, started};
+    use crate::play::{Heard, RecordReport};
+    use meloet_protocol::{TransportCommand, TransportState};
+
+    let mut m = song();
+    let layout = SamplerLayout::Keys;
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::MakeSampler { clip: CLIP, layout }),
+    );
+    assert_eq!(loads(&effects), [key()]);
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::SetCountIn { bars: 0 }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
+    started(&mut m);
+    event(&mut m, on(60), 10, 0.0, 0);
+    m.handle(Input::PieceLoaded(key(), facts(&[], None)));
+    assert_eq!(steps(&m), 0, "no step while recording");
+    event(&mut m, off(60), 20, 900.0, 0);
+    let (tick, state) = (1_000.0, TransportState::Recording);
+    m.set_now(
+        100,
+        Some(Heard {
+            tick,
+            state,
+            lap: 0,
+        }),
+    );
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
+    let (t_us, lap) = (100, 0);
+    report(&mut m, RecordReport::Stopped { t_us, tick, lap });
+    assert_eq!(steps(&m), 2, "the recording, then the sound");
+    let names: Vec<StepName> = (m.history_rows(1, 2).into_iter().map(|r| r.name)).collect();
+    assert_eq!(names, [StepName::Record, StepName::MakeSampler]);
+    let (track, _) = made(&m);
+    assert_eq!(m.play().song().session.play_target, Some(track));
+    assert!(loads(&m.handle(Input::Tick)).is_empty());
+    assert_eq!(steps(&m), 2, "once");
+}
+
+#[test]
+fn a_sound_asked_for_in_the_song_before_is_not_made() {
+    let mut m = song();
+    let layout = SamplerLayout::Keys;
+    cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::MakeSampler { clip: CLIP, layout }),
+    );
+    let other = super::super::tests::song_of(1);
+    super::super::tests::open_song(&mut m, other);
+    m.handle(Input::PieceLoaded(key(), facts(&[], None)));
+    m.handle(Input::Tick);
+    assert_eq!(m.play().song().doc.tracks.len(), 1);
+    assert_eq!(steps(&m), 0);
+}
+
+#[test]
 fn a_file_brought_in_becomes_a_sound_and_goes_into_the_audio_table() {
     use crate::audiofiles::keeper::{AudioNews, Brought};
     use meloet_model::{ImportedAudio, NewAudio};

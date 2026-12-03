@@ -23,6 +23,103 @@ impl meloet_engine::Instrument for Tape {
     fn reset(&mut self) {}
 }
 
+fn shared() -> Arc<Shared> {
+    let shared = Arc::new(Shared {
+        held: Held::default(),
+        fixed_velocity: AtomicU8::new(0),
+        stream: StreamFacts::default(),
+        stop: AtomicBool::new(false),
+        clock: Mutex::new(Arc::new(TransportClock::default())),
+        tempo_map: Mutex::new((
+            Arc::new(TempoMap::new(&meloet_model::Timeline::new(
+                meloet_model::Tempo::from_centi(12_000).unwrap(),
+                meloet_model::Meter::FOUR_FOUR,
+            ))),
+            0,
+        )),
+        shell: Mutex::new(None),
+        fader: AtomicU16::new(NO_FADER),
+        mics: Mutex::new(None),
+        typed_played: AtomicBool::new(false),
+        step_input: AtomicBool::new(false),
+        knobs: KnobWatch::default(),
+    });
+    shared.stream.open.store(true, Relaxed);
+    shared
+}
+
+/// What the instrument hears of the control changes `first`, then, with a tie wanted, of
+/// `then`; and the knob that was learned.
+fn heard_around_a_tie(
+    first: &[(u8, u8)],
+    then: &[(u8, u8)],
+) -> (Vec<InstrumentEvent>, Option<(u8, u8)>) {
+    let hub = Arc::new(Hub::new(Model::new(Settings::default()).view()));
+    let shared = shared();
+    let (tx, _core) = mpsc::channel();
+    let links = Links {
+        hub,
+        shared: shared.clone(),
+        tx,
+    };
+    let mut parts = Engine::new(EngineConfig::default());
+    let (tape_tx, tape) = channel();
+    assert!(
+        parts
+            .handle
+            .swap_instrument(0, Box::new(Tape(tape_tx)))
+            .is_ok()
+    );
+    let mut out = vec![0.0f32; 512];
+    let mut block = |engine: &mut Engine, at_us: u64| {
+        let timing = BlockTiming {
+            callback_us: at_us,
+            playback_us: at_us,
+        };
+        engine.process(&mut out, timing);
+    };
+    block(&mut parts.engine, 1_000_000);
+    let mut sink = links.midi_sink(parts.midi_in);
+    let mut control = |(controller, value): (u8, u8)| {
+        sink(MidiMessage::Event {
+            keyboard: "a".into(),
+            channel: 0,
+            event: MidiEvent::Control { controller, value },
+            t_us: 1_002_000,
+        })
+    };
+    first.iter().copied().for_each(&mut control);
+    shared.knobs.publish(true, &tied_bits([]));
+    then.iter().copied().for_each(&mut control);
+    block(&mut parts.engine, 1_005_333);
+    (tape.try_iter().collect(), shared.knobs.take().learned)
+}
+
+fn control(controller: u8, value: u8) -> InstrumentEvent {
+    InstrumentEvent::Control { controller, value }
+}
+
+#[test]
+fn a_pedal_or_wheel_let_go_while_a_tie_is_wanted_is_let_go_in_the_instrument() {
+    // The pedal goes up: the instrument hears it, and it is not the knob.
+    let (heard, learned) = heard_around_a_tie(&[(64, 127)], &[(64, 0)]);
+    assert_eq!(heard, [control(64, 127), control(64, 0)]);
+    assert_eq!(learned, None);
+    let (heard, learned) = heard_around_a_tie(&[(1, 50)], &[(1, 0)]);
+    assert_eq!(heard, [control(1, 50), control(1, 0)]);
+    assert_eq!(learned, None);
+
+    // The wheel moves on: it is the knob, and the instrument is brought to rest first.
+    let (heard, learned) = heard_around_a_tie(&[(1, 50)], &[(1, 60), (1, 70)]);
+    assert_eq!(heard, [control(1, 50), control(1, 0)]);
+    assert_eq!(learned, Some((0, 1)));
+
+    // A pedal at rest that is pressed is learned as before, and nothing is heard of it.
+    let (heard, learned) = heard_around_a_tie(&[], &[(64, 127), (64, 0)]);
+    assert_eq!(heard, []);
+    assert_eq!(learned, Some((0, 64)));
+}
+
 #[test]
 fn a_tied_knob_and_the_knob_that_ties_reach_nothing_but_the_core() {
     let hub = Arc::new(Hub::new(Model::new(Settings::default()).view()));

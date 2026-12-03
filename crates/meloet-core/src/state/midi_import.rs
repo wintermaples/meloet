@@ -41,7 +41,12 @@ impl Model {
 
     pub(super) fn midi_picked(&mut self, path: Option<PathBuf>, effects: &mut Vec<Effect>) {
         if let Some(path) = path {
-            effects.push(Effect::ReadMidi { path, origin: 0 });
+            let serial = self.play.serial();
+            effects.push(Effect::ReadMidi {
+                path,
+                origin: 0,
+                serial,
+            });
         }
     }
 
@@ -52,7 +57,12 @@ impl Model {
         }
         let map = TempoMap::new(&self.play.song().doc.timeline);
         let origin = map.meter_at(tick).bar_tick;
-        effects.push(Effect::ReadMidi { path, origin });
+        let serial = self.play.serial();
+        effects.push(Effect::ReadMidi {
+            path,
+            origin,
+            serial,
+        });
     }
 
     /// The file was read (`None`: it is no MIDI file meloet reads; `too_many`: because it

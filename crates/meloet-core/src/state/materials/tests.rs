@@ -408,6 +408,160 @@ fn a_loop_without_a_tempo_waits_for_its_onsets_before_it_is_placed() {
     assert_eq!((item.tempo_centi, item.tempo_guessed), (Some(9_000), true));
 }
 
+fn guess(ticket: u64, sound: Option<Arc<MaterialSound>>, centi: Option<u32>) -> Input {
+    Input::MaterialTrial(MaterialTrialNews {
+        ticket,
+        result: Ok(Trial {
+            sound,
+            frames: Some(384_000),
+            file_rate: 48_000,
+            guessed: centi.map(Tempo::from_centi),
+        }),
+    })
+}
+
+fn place_at_the_line(m: &mut Model, material: u32) -> Vec<Effect> {
+    let at = None;
+    cmd(
+        m,
+        Command::Shelf(ShelfCommand::PlaceMaterial { material, at }),
+    )
+}
+
+/// Where the clip of the file brought in under `ticket` starts.
+fn placed_at(m: &mut Model, ticket: u64) -> u64 {
+    m.handle(Input::Audio(AudioNews::Brought {
+        ticket,
+        files: vec![brought("groove.wav", 8)],
+    }));
+    let doc = &m.play().song().doc;
+    doc.tracks.last().unwrap().clips[0].start
+}
+
+#[test]
+fn a_material_that_waits_for_its_tempo_goes_where_the_play_line_was_at_enter() {
+    use crate::play::tests::hear;
+    use meloet_protocol::TransportState::Playing;
+    let mut m = model();
+    let id = id_of(&m, "groove.wav");
+    cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
+    hear(&mut m, 1_000_000, 2.0 * Q as f64, Playing, 0);
+    let pressed = m.play().play_line_tick();
+    assert_eq!(pressed, 2 * Q);
+    let (ticket, _) = asked(&place_at_the_line(&mut m, id)).expect("the onsets are looked for");
+    hear(&mut m, 1_400_000, 3.5 * Q as f64, Playing, 0);
+    assert_ne!(m.play().play_line_tick(), pressed);
+    let effects = m.handle(guess(ticket, None, Some(9_000)));
+    let (bring, _) = bring_asked(&effects).expect("placed once the tempo is known");
+    assert_eq!(placed_at(&mut m, bring), pressed);
+}
+
+#[test]
+fn a_material_whose_tempo_comes_during_a_recording_is_placed_when_the_recording_ends() {
+    use crate::play::tests::{report, started};
+    use crate::play::{Heard, RecordReport};
+    use meloet_protocol::TransportState::Recording;
+    let mut m = model();
+    let id = id_of(&m, "groove.wav");
+    cmd(
+        &mut m,
+        Command::Transport(TransportCommand::Locate { tick: 8 * Q }),
+    );
+    let (ticket, _) = asked(&place_at_the_line(&mut m, id)).expect("the onsets are looked for");
+    cmd(&mut m, Command::Transport(TransportCommand::Record));
+    started(&mut m);
+    let effects = m.handle(guess(ticket, None, Some(9_000)));
+    assert!(bring_asked(&effects).is_none(), "not while recording");
+    let (t_us, tick, lap) = (2_000_000, 13.0 * Q as f64, 0);
+    let state = Recording;
+    m.set_now(t_us, Some(Heard { tick, state, lap }));
+    let mut effects = cmd(&mut m, Command::Transport(TransportCommand::Record));
+    effects.extend(report(&mut m, RecordReport::Stopped { t_us, tick, lap }));
+    let (bring, _) = bring_asked(&effects).expect("placed when the recording is over");
+    assert!(bring_asked(&m.handle(Input::Tick)).is_none(), "once");
+    assert_eq!(placed_at(&mut m, bring), 8 * Q);
+}
+
+#[test]
+fn a_material_that_waits_for_its_tempo_is_not_placed_in_another_song() {
+    let mut m = model();
+    let id = id_of(&m, "groove.wav");
+    let (ticket, _) = asked(&place_at_the_line(&mut m, id)).expect("the onsets are looked for");
+    let other = crate::play::tests::song_of(1);
+    crate::play::tests::open_song(&mut m, other);
+    let effects = m.handle(guess(ticket, None, Some(9_000)));
+    assert!(bring_asked(&effects).is_none());
+    assert!(bring_asked(&m.handle(Input::Tick)).is_none());
+}
+
+#[test]
+fn a_new_look_keeps_what_was_learned_of_a_file_that_is_still_there() {
+    let mut m = model();
+    let id = id_of(&m, "groove.wav");
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
+    let (ticket, _) = asked(&effects).unwrap();
+    m.handle(guess(ticket, Some(sound(48_000 * 8)), Some(9_000)));
+    let tempo = |m: &Model| {
+        let items = m.view().materials.items;
+        let item = items.iter().find(|i| i.id == id).unwrap();
+        (item.tempo_centi, item.tempo_guessed, item.length_ms)
+    };
+    assert_eq!(tempo(&m), (Some(9_000), true, Some(8_000)));
+
+    let effects = cmd(&mut m, Command::Shelf(ShelfCommand::RescanMaterials));
+    let ticket = effects
+        .iter()
+        .find_map(|e| match e {
+            Effect::ScanMaterials { ticket, .. } => Some(*ticket),
+            _ => None,
+        })
+        .unwrap();
+    // In two parts, and this time the look does not know the length.
+    let unread = Found {
+        frames: None,
+        ..found("groove.wav", 8.0)
+    };
+    for (files, done) in [
+        (vec![found("kick_tight_01.wav", 0.4)], false),
+        (vec![unread], true),
+    ] {
+        m.handle(Input::MaterialsScan(ScanNews::Found {
+            ticket,
+            folder: folder(),
+            files,
+            done,
+            missing: false,
+        }));
+    }
+    m.handle(Input::MaterialsScan(ScanNews::Over { ticket, cut: false }));
+    assert_eq!(tempo(&m), (Some(9_000), true, Some(8_000)));
+    // Enter places it at once: nothing is looked for again.
+    let effects = place_at_the_line(&mut m, id);
+    assert!(asked(&effects).is_none() && bring_asked(&effects).is_some());
+}
+
+#[test]
+fn enter_on_a_row_that_sounds_and_has_no_tempo_yet_ends_the_sound() {
+    use crate::feed::EngineOp;
+    let mut m = model();
+    let id = id_of(&m, "groove.wav");
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material: Some(id) }),
+    );
+    let (ticket, _) = asked(&effects).unwrap();
+    // It sounds, and its onsets were not said.
+    m.handle(guess(ticket, Some(sound(48_000 * 8)), None));
+    assert_eq!(state(&m), Some(MaterialTrial::Playing));
+    let effects = place_at_the_line(&mut m, id);
+    assert!(asked(&effects).is_some_and(|(_, ask)| ask.guess && !ask.play));
+    assert!(effects.contains(&Effect::Engine(EngineOp::StopSample)));
+    assert_eq!(state(&m), Some(MaterialTrial::Stopped));
+}
+
 #[test]
 fn nothing_while_recording() {
     let mut m = model();

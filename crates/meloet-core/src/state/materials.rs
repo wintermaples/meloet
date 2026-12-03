@@ -110,6 +110,23 @@ enum TrialState {
     Unreadable,
 }
 
+/// A material that goes into the song once its tempo is known.
+#[derive(Debug, Clone, Copy)]
+struct WaitingPlace {
+    material: u32,
+    at: Option<MaterialPlace>,
+    /// Where the play line was when it was asked for at the line.
+    line: u64,
+    /// `Play::serial` of the song it was asked for.
+    serial: u32,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Learned {
+    guessed: Option<Option<Tempo>>,
+    length: Option<(u64, u32)>,
+}
+
 #[derive(Debug)]
 pub(super) struct MaterialSide {
     folders: Vec<PathBuf>,
@@ -133,7 +150,10 @@ pub(super) struct MaterialSide {
     last_trial: u64,
     picking: bool,
     /// Enter or a drop asked for a material whose tempo is still being looked for.
-    waiting_place: Option<(u32, Option<MaterialPlace>)>,
+    waiting_place: Option<WaitingPlace>,
+    /// What was learned of the files of a folder that is being looked through again, by
+    /// path: the guessed tempo and a length read later.
+    learned: HashMap<PathBuf, Learned>,
     /// The sound made last, for the material, the song's tempo (hundredths) and the rate it
     /// was made for: chosen again, it sounds at once.
     made: Option<(u32, u32, u32, Arc<MaterialSound>)>,
@@ -161,6 +181,7 @@ impl MaterialSide {
             last_trial: 0,
             picking: false,
             waiting_place: None,
+            learned: HashMap::new(),
             made: None,
             view: MaterialsView::default(),
             view_stale: true,
@@ -350,7 +371,17 @@ impl Model {
                     return;
                 }
                 if side.fresh.insert(folder.clone()) {
-                    side.items.retain(|i| i.folder != folder);
+                    let (gone, kept) = std::mem::take(&mut side.items)
+                        .into_iter()
+                        .partition(|i| i.folder == folder);
+                    side.items = kept;
+                    for item in gone {
+                        let learned = Learned {
+                            guessed: item.guessed,
+                            length: item.frames.map(|frames| (frames, item.rate)),
+                        };
+                        side.learned.insert(item.path, learned);
+                    }
                 }
                 if done {
                     if missing {
@@ -364,7 +395,15 @@ impl Model {
                         break;
                     }
                     let id = side.id_of(&found.path);
-                    side.items.push(Item::new(id, &folder, found));
+                    let learned = side.learned.remove(&found.path);
+                    let mut item = Item::new(id, &folder, found);
+                    if let Some(learned) = learned {
+                        item.guessed = learned.guessed;
+                        if let (None, Some((frames, rate))) = (item.frames, learned.length) {
+                            item.length_known(frames, rate);
+                        }
+                    }
+                    side.items.push(item);
                 }
                 side.sort();
                 side.view_stale = true;
@@ -374,6 +413,7 @@ impl Model {
                     return;
                 }
                 side.scanning = None;
+                side.learned.clear();
                 side.cut = cut;
                 side.sort();
                 side.view_stale = true;
@@ -529,17 +569,26 @@ impl Model {
                         file: item.file_name(),
                     });
                 }
-                if self.materials.waiting_place.is_some_and(|w| w.0 == id) {
+                if (self.materials.waiting_place).is_some_and(|w| w.material == id) {
                     self.materials.waiting_place = None;
                 }
             }
         }
-        if let Some((waiting, at)) = self.materials.waiting_place
-            && waiting == id
-            && !self.materials.item(id).is_some_and(Item::needs_guess)
-        {
+        self.place_waiting(effects);
+    }
+
+    /// The material that waited for its tempo goes in where it was asked for, once the tempo
+    /// is known and the song may change. In another song it goes nowhere.
+    fn place_waiting(&mut self, effects: &mut Vec<Effect>) {
+        let Some(waiting) = self.materials.waiting_place else {
+            return;
+        };
+        let item = self.materials.item(waiting.material);
+        if waiting.serial != self.play.serial() || item.is_none() {
             self.materials.waiting_place = None;
-            self.place_material(id, at, effects);
+        } else if !item.is_some_and(Item::needs_guess) && !self.play.busy() {
+            self.materials.waiting_place = None;
+            self.place_known(waiting.material, waiting.at, waiting.line, effects);
         }
     }
 
@@ -557,18 +606,41 @@ impl Model {
         let Some(item) = self.materials.item(material).cloned() else {
             return;
         };
+        let line = self.play.play_line_tick();
         if item.needs_guess() {
-            self.materials.waiting_place = Some((material, at));
+            self.materials.waiting_place = Some(WaitingPlace {
+                material,
+                at,
+                line,
+                serial: self.play.serial(),
+            });
             let looking =
                 matches!(self.materials.trial, TrialState::Loading { id, .. } if id == material);
             if !looking {
+                // The trial's state is not taken from a sound that plays.
+                self.end_material_trial(effects);
                 self.ask_trial(material, false, effects);
             }
             return;
         }
+        self.place_known(material, at, line, effects);
+    }
+
+    /// [`Model::place_material`] of a material whose tempo is known; `line`: where the play
+    /// line was when it was asked for.
+    fn place_known(
+        &mut self,
+        material: u32,
+        at: Option<MaterialPlace>,
+        line: u64,
+        effects: &mut Vec<Effect>,
+    ) {
+        let Some(item) = self.materials.item(material).cloned() else {
+            return;
+        };
         let (track, tick, at_line) = match at {
             Some(MaterialPlace { track, tick }) => (track, tick, false),
-            None => (None, self.play.play_line_tick(), true),
+            None => (None, line, true),
         };
         let map = TempoMap::new(&self.play.song().doc.timeline);
         let song = map.tempo_at(tick as f64);
@@ -585,6 +657,7 @@ impl Model {
             self.materials.chosen = None;
             self.materials.trial = TrialState::Idle;
         }
+        self.place_waiting(effects);
         if let TrialState::Playing { until_us } = self.materials.trial
             && (self.now_us >= until_us || self.play.sample_playing() || self.open.is_none())
         {

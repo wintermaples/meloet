@@ -304,6 +304,23 @@ impl Play {
         self.start_visit(ticket, effects);
     }
 
+    /// The plugin of `old` is loaded again under `new` with the state it has: its visit goes
+    /// with it. The window is gone with the old one, so the visit ends once the new one is
+    /// there (`sync_windows`), and its step is made of what the new one says. An answer of
+    /// the old one that is still on its way finds no visit.
+    pub(super) fn visit_moved(&mut self, old: u64, new: u64) {
+        let wins = &mut self.wins;
+        // Without what the visit started from there is nothing to compare with.
+        wins.visits
+            .retain(|v| v.ticket != old || v.before.is_some());
+        for visit in wins.visits.iter_mut().filter(|v| v.ticket == old) {
+            wins.next_visit += 1;
+            visit.ticket = new;
+            visit.serial = wins.next_visit;
+            (visit.left, visit.unanswered) = (false, false);
+        }
+    }
+
     /// The plugin said its state for a visit.
     pub(super) fn visit_state(
         &mut self,

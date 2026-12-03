@@ -263,6 +263,31 @@ fn another_song_has_its_own_reference_and_the_toggle_is_off() {
 }
 
 #[test]
+fn a_loudness_measured_before_the_song_took_the_place_of_another_is_not_its_own() {
+    use meloet_protocol::TransportCommand;
+    let mut m = playing();
+    let play_stop = Command::Transport(TransportCommand::PlayStop);
+    cmd(&mut m, play_stop.clone());
+    m.handle(Input::SongLoudness(-12.0));
+    assert_eq!(m.song_lufs(), Some(-12.0));
+
+    // Another song while that one plays: what the telemetry thread sent meanwhile is of the
+    // song before.
+    (m.play_mut()).replace_song(Song::new_default(), false, &mut Vec::new());
+    m.handle(Input::Tick);
+    m.handle(Input::SongLoudness(-12.5));
+    assert_eq!(m.song_lufs(), None);
+
+    // Once it has played, what is measured is its own, also after the play stopped.
+    cmd(&mut m, play_stop.clone());
+    m.handle(Input::SongLoudness(-9.0));
+    assert_eq!(m.song_lufs(), Some(-9.0));
+    cmd(&mut m, play_stop);
+    m.handle(Input::SongLoudness(-9.5));
+    assert_eq!(m.song_lufs(), Some(-9.5));
+}
+
+#[test]
 fn the_analysis_measures_the_song_while_a_reference_is_ready() {
     let mut m = playing();
     cmd(

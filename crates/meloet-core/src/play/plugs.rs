@@ -775,6 +775,10 @@ impl Play {
             effects.push(Effect::DropPlugin { ticket: old.ticket });
         }
         plugs.stopped.retain(|t| *t != old.ticket);
+        if matches!(state, PlugState::Of(_)) {
+            self.visit_moved(old.ticket, ticket);
+        }
+        let plugs = &mut self.plugs;
         let plug = &mut plugs.list[at];
         plug.ticket = ticket;
         plug.phase = Phase::Loading;

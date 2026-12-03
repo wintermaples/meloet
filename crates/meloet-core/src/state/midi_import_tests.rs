@@ -48,11 +48,13 @@ fn file(bpm: Option<u32>) -> Box<Smf> {
 }
 
 fn read(m: &mut Model, origin: u64, file: Option<Box<Smf>>) -> Vec<Effect> {
+    let serial = m.play().serial();
     m.handle(Input::MidiRead {
         name: "song.mid".into(),
         origin,
         file,
         too_many: false,
+        serial,
     })
 }
 
@@ -67,8 +69,43 @@ fn the_menu_opens_the_window_and_the_file_chosen_is_read_for_bar_1() {
     let path = PathBuf::from("/home/me/song.mid");
     assert_eq!(
         m.handle(Input::MidiPicked(Some(path.clone()))),
-        [Effect::ReadMidi { path, origin: 0 }]
+        [Effect::ReadMidi {
+            path,
+            origin: 0,
+            serial: m.play().serial()
+        }]
     );
+}
+
+#[test]
+fn a_file_read_for_the_song_before_does_not_go_into_this_one() {
+    let mut m = Model::new(Settings::default());
+    let path = PathBuf::from("/home/me/song.mid");
+    let effects = m.handle(Input::MidiPicked(Some(path)));
+    let [Effect::ReadMidi { origin, serial, .. }] = effects[..] else {
+        panic!("{effects:?}")
+    };
+    (m.play_mut()).replace_song(meloet_model::Song::new_default(), false, &mut Vec::new());
+    m.handle(Input::MidiRead {
+        name: "song.mid".into(),
+        origin,
+        file: Some(file(Some(96))),
+        too_many: false,
+        serial,
+    });
+    assert_eq!(m.view().song.tracks.len(), 1);
+    assert_eq!(m.play().undo_count(), 0);
+    assert_eq!(m.view().workspace.midi_ask, None);
+    // One that does not read says nothing in a song it was not read for.
+    let status = m.view().status.message;
+    m.handle(Input::MidiRead {
+        name: "song.mid".into(),
+        origin,
+        file: None,
+        too_many: false,
+        serial,
+    });
+    assert_eq!(m.view().status.message, status);
 }
 
 #[test]
@@ -211,11 +248,13 @@ fn file_of(notes: usize) -> Vec<u8> {
 /// A file read as the core thread reads it, and its answer handed to `m`.
 fn read_from_disk(m: &mut Model, path: &std::path::Path) {
     let (file, too_many) = crate::service::read_midi(path);
+    let serial = m.play().serial();
     m.handle(Input::MidiRead {
         name: meloet_smf::import::file_name(path),
         origin: 0,
         file,
         too_many,
+        serial,
     });
 }
 
@@ -288,7 +327,8 @@ fn a_midi_file_dropped_goes_in_at_the_head_of_the_bar() {
         effects,
         [Effect::ReadMidi {
             path: held[1].clone(),
-            origin: 2 * BAR
+            origin: 2 * BAR,
+            serial: m.play().serial()
         }]
     );
 }

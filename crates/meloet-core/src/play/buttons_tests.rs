@@ -239,6 +239,37 @@ fn the_fader_moves_the_selected_track_only_after_it_reached_its_level() {
 }
 
 #[test]
+fn a_page_that_comes_up_ends_what_a_drag_without_its_release_left_heard() {
+    use crate::feed::EngineOp;
+    let m = &mut ready();
+    let strip = StripRef::Track { id: 1 };
+    cmd(
+        m,
+        Command::Mixer(MixerCommand::SetGain {
+            strip,
+            db: Some(-12.0),
+            commit: false,
+        }),
+    );
+    assert_eq!(m.play().mix_previews().len(), 1);
+    let effects = m.handle(Input::ScreenUp);
+    assert!(m.play().mix_previews().is_empty());
+    let strips = |e: &&Effect| matches!(e, Effect::Engine(EngineOp::Strip { .. }));
+    assert_eq!(effects.iter().filter(strips).count(), 1, "the song's level");
+    assert_eq!(undo_count(m), 0);
+
+    // What a keyboard's fader set is heard as the song's too, and is still its step.
+    fader(m, 0, 103);
+    fader(m, 10, 90);
+    m.handle(Input::ScreenUp);
+    assert!(m.play().mix_previews().is_empty());
+    tick(m, 10 + 500_000);
+    assert_eq!(undo_count(m), 1);
+    let want = Gain::from_position(90.0 / 127.0).db().map(|db| db as f32);
+    assert_eq!(gain_db(m, 0), want);
+}
+
+#[test]
 fn another_track_selected_waits_for_the_fader_again() {
     let m = &mut ready();
     three_tracks(m);

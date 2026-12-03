@@ -52,6 +52,27 @@ impl Hands {
         }
     }
 
+    /// Whether `keyboard` holds this controller away from rest: the sustain pedal down, the
+    /// modulation wheel up.
+    pub(super) fn holds(&self, keyboard: &str, controller: u8) -> bool {
+        (self.by_keyboard.iter())
+            .find(|(k, _)| k == keyboard)
+            .is_some_and(|(_, h)| match controller {
+                SUSTAIN => h.sustain,
+                MODULATION => h.modulation,
+                _ => false,
+            })
+    }
+
+    /// Whether this control change brings to rest what `keyboard` holds of the controller.
+    pub(super) fn lets_go(&self, keyboard: &str, controller: u8, value: u8) -> bool {
+        let rest = match controller {
+            SUSTAIN => value < 64,
+            _ => value == 0,
+        };
+        rest && self.holds(keyboard, controller)
+    }
+
     /// The events that let go of what `keyboard` holds, lowest key first: its keys, and with
     /// `reset` (CC 121) also the bend to the middle, the modulation to 0 and the sustain
     /// pedal up. What is at rest already gets nothing.

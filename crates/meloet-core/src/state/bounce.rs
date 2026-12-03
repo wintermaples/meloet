@@ -31,6 +31,12 @@ const AI_JOBS: u64 = 1 << 48;
 /// plugins say now, so that the baked sound is the sound of what its key is the key of.
 pub(crate) const BAKE_JOBS: u64 = BOUNCE_JOBS + (1 << 46);
 
+/// A job whose song is one track's, with the tracks its effects hear after it
+/// (`play::bounce::in_the_file`).
+pub(crate) fn is_alone_job(job: u64) -> bool {
+    (BOUNCE_JOBS..AI_JOBS).contains(&job)
+}
+
 /// A job that makes a baked sound.
 pub(crate) fn is_bake_job(job: u64) -> bool {
     (BAKE_JOBS..AI_JOBS).contains(&job)

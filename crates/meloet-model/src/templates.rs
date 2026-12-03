@@ -12,7 +12,7 @@ use crate::edit::{Edit, EditError, Ids, add_track_of};
 use crate::history::StepKind;
 use crate::mixer::{Bus, Channel, Gain, Insert, InsertId, StripId, with_channel};
 use crate::song::{Doc, Track};
-use crate::{InstrumentRef, SoundKnobs};
+use crate::{InstrumentRef, MadeBook, SoundKnobs};
 
 /// The track without what belongs to the places of its song: no clips, no lanes, and the
 /// sine wave in place of a sound made of the song's audio.
@@ -37,13 +37,14 @@ fn kept_insert(insert: &Insert) -> Insert {
 }
 
 /// A track as a track template keeps it: also not muted, with its sound going where a new
-/// track's goes, and its inserts as [`kept_insert`].
+/// track's goes, and its inserts listening to their own sound. Its voice preset keeps the
+/// effects it owns.
 pub fn track_template(track: &Track) -> Track {
     let mut t = bare(track);
     t.output = None;
     t.muted = false;
     for insert in t.channel.inserts.iter_mut().flatten() {
-        *insert = kept_insert(insert);
+        insert.key = None;
     }
     t
 }
@@ -57,9 +58,10 @@ pub fn chain_of(doc: &Doc, strip: StripId) -> Option<Vec<Insert>> {
 
 /// The song as a song template keeps it: its tracks as [`bare`], its folders, returns,
 /// master, tempo, meter and markers. Its lyrics, loop, chords, mute sets, kept mixes, knob
-/// ties, freezes, the master's lanes and the audio table are left out.
+/// ties, freezes, the master's lanes and the audio table are left out, and so is what the AI
+/// link made of them ([`without_lost_marks`]).
 pub fn song_template(doc: &Doc) -> Doc {
-    Doc {
+    without_lost_marks(Doc {
         tracks: doc.tracks.iter().map(|t| Arc::new(bare(t))).collect(),
         lyrics: Arc::default(),
         loop_range: None,
@@ -71,7 +73,15 @@ pub fn song_template(doc: &Doc) -> Doc {
         frozen: Arc::default(),
         mix_snapshots: Arc::default(),
         ..doc.clone()
+    })
+}
+
+/// `doc` with no record of what the AI link made of things it does not have.
+pub fn without_lost_marks(mut doc: Doc) -> Doc {
+    if !doc.made.is_empty() {
+        doc.made = Arc::new(MadeBook::for_doc(&doc, doc.made.iter()));
     }
+    doc
 }
 
 /// `channel` with new ids for its inserts, taken from `ids`.
@@ -85,7 +95,8 @@ fn with_new_ids(mut channel: Channel, ids: &mut Ids) -> Result<Channel, EditErro
 /// A track as `template` has it ([`track_template`]), at the end of the song. Its id and the
 /// ids of its inserts are new; its name is the template's, numbered from 2 when a track has
 /// it already (as [`crate::edit::add_track`]). A send to a return the song does not have is
-/// off.
+/// off. A voice preset that owns none of the template's effects (a template whose marks were
+/// not kept) is left out: the effects come as plain effects.
 pub fn add_track_from_template(doc: &Doc, template: &Track) -> Result<(Edit, TrackId), EditError> {
     let template = track_template(template);
     let (mut edit, id) = add_track_of(
@@ -116,7 +127,9 @@ pub fn add_track_from_template(doc: &Doc, template: &Track) -> Result<(Edit, Tra
         sends_pre,
         arp: template.arp,
         knobs: template.knobs,
-        voice: template.voice,
+        voice: template
+            .voice
+            .filter(|_| template.channel.inserts.iter().flatten().any(|i| i.voice)),
         ..made
     });
     edit.step = StepKind::AddTrackFromTemplate { track: id };

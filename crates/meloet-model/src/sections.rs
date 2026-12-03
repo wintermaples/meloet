@@ -762,8 +762,14 @@ fn splice_meter(old: &[MeterChange], bars: Bars) -> Result<Vec<MeterChange>, Edi
     Ok(out)
 }
 
+/// The last point's ramp says nothing, so it is left out of the splice: a point the splice puts
+/// after it would be ramped into. The last point after the splice says it ramps when the one
+/// before did.
 fn splice_timeline(t: &Timeline, cut: Splice, bars: Bars) -> Result<Timeline, EditError> {
-    let tempo = splice_tempo(&tempo_line(t), cut)?;
+    let mut line = tempo_line(t);
+    let open = std::mem::take(&mut line.last_mut().expect("the head").ramp);
+    let mut tempo = splice_tempo(&line, cut)?;
+    tempo.last_mut().expect("the head").ramp = open;
     let meter = splice_meter(&meter_line(t), bars)?;
     Ok(Timeline {
         tempo: tempo[0].tempo,

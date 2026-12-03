@@ -529,7 +529,8 @@ fn move_or_copy(
 }
 
 /// Every note moves its `edge` by `ticks`, the other edge staying, each note staying 1 tick or
-/// longer and inside the song. The clip grows to hold the notes made longer.
+/// longer and inside the song. The clip grows to hold the notes made longer. A start moved later
+/// stops at the clip's last tick, so a note that starts inside the clip stays in it.
 pub fn resize_notes(
     doc: &Doc,
     clip: ClipId,
@@ -559,7 +560,9 @@ pub fn resize_notes(
             let start = if ticks <= 0 {
                 start.max(l.min(n.start as i64))
             } else {
-                start.min(end - 1)
+                // A note that starts inside the clip does not leave it.
+                let high = (n.start as i64).max(c.end as i64 - 1);
+                start.min(end - 1).min(high)
             };
             Note {
                 start: start as u64,

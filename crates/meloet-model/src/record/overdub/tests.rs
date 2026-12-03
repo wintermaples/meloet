@@ -216,6 +216,57 @@ fn notes_over_two_clips_make_them_one() {
 }
 
 #[test]
+fn notes_over_two_clips_keep_what_each_played_at_its_edges() {
+    use crate::arrange::{ClipEdge, trim_clip};
+    use crate::playback::{PlayKind, track_events};
+    let cc = |tick, number, value| ControlPoint {
+        tick,
+        value: ControlValue::Cc { number, value },
+    };
+    let mut a = new_take(0, 2 * BAR, vec![note(0, Q, 36)]);
+    a.controls = vec![cc(100, CC_SUSTAIN, 127), cc(BAR + BAR / 2, CC_SUSTAIN, 0)];
+    let doc = add_recording(&Doc::new_default(), T1, vec![a], 0)
+        .unwrap()
+        .0
+        .doc;
+    let first = clip_at(&doc, 0).id;
+    let doc = trim_clip(&doc, first, ClipEdge::End, -(BAR as i64))
+        .unwrap()
+        .doc;
+    let mut b = new_take(2 * BAR, 2 * BAR, vec![note(BAR + Q, Q, 38)]);
+    b.controls = vec![
+        cc(10, CC_MODULATION, 90),
+        ControlPoint {
+            tick: 20,
+            value: ControlValue::PitchBend(700),
+        },
+    ];
+    let doc = add_recording(&doc, T1, vec![b], 0).unwrap().0.doc;
+    let second = clip_at(&doc, 1).id;
+    let doc = trim_clip(&doc, second, ClipEdge::Start, BAR as i64)
+        .unwrap()
+        .doc;
+    let before = track_events(&doc, T1);
+
+    let played = new_take(
+        0,
+        4 * BAR,
+        vec![note(Q / 2, Q, 100), note(3 * BAR + Q / 2, Q, 100)],
+    );
+    let (edit, _) = overdub_recording(&doc, T1, played).unwrap();
+    assert_eq!(edit.doc.track(T1).unwrap().clips.len(), 1);
+    let after: Vec<_> = (track_events(&edit.doc, T1).into_iter())
+        .filter(|e| {
+            !matches!(
+                e.kind,
+                PlayKind::NoteOn { key: 100, .. } | PlayKind::NoteOff { key: 100 }
+            )
+        })
+        .collect();
+    assert_eq!(after, before);
+}
+
+#[test]
 fn a_point_there_already_is_not_written_twice() {
     let doc = with_clip(&Doc::new_default(), 0, 1, 36);
     let pedal = |tick, value| ControlPoint {

@@ -394,12 +394,72 @@ fn a_recording_over_the_clip_keeps_what_it_plays() {
     let (edit, _) = add_vocal_recordings(&comped(), vec![recording(9, BAR / 2)], None).unwrap();
     let (_, c) = edit.doc.clip(CLIP).unwrap();
     assert_eq!((c.start, c.takes.len(), c.active), (BAR / 2, 4, 3));
+    // Where no clip was, the new take.
     assert_eq!(
         comp_of(&edit.doc, CLIP),
-        [(0, 0), (3 * BAR / 2, 1), (7 * BAR / 2, 2)]
+        [(0, 3), (BAR / 2, 0), (3 * BAR / 2, 1), (7 * BAR / 2, 2)]
     );
     assert!(comp_is_valid(&c.comp, c.end - c.start, c.takes.len()));
     // Without a comp there is none, as before.
     let (edit, _) = add_vocal_recordings(&song(), vec![recording(8, BAR)], None).unwrap();
     assert_eq!(comp_of(&edit.doc, CLIP), []);
+}
+
+/// The take that sounds at `tick` on the vocal track, by id; none outside its clips.
+fn sounding(doc: &Doc, tick: u64) -> Option<TakeId> {
+    let track = doc.track(TrackId(2)).unwrap();
+    let c = track
+        .clips
+        .iter()
+        .find(|c| c.start <= tick && tick < c.end)?;
+    let index = match c.comp.iter().rev().find(|p| p.from <= tick - c.start) {
+        Some(p) => p.take,
+        None => c.active,
+    };
+    Some(c.takes.vocal()[index].take.id)
+}
+
+/// After a recording from `origin` one bar and a quarter long: where a clip was, what it
+/// played; elsewhere in the clip it made, the new take.
+fn recording_keeps_what_played(doc: &Doc, origin: u64) {
+    let mut over = recording(9, origin);
+    over.takes[0].length = BAR + TICKS_PER_QUARTER;
+    let (edit, added) = add_vocal_recordings(doc, vec![over], None).unwrap();
+    let (_, c) = edit.doc.clip(added[0].clip).unwrap();
+    assert!(comp_is_valid(&c.comp, c.end - c.start, c.takes.len()));
+    let new = c.takes.vocal()[c.active].take.id;
+    for tick in (c.start..c.end).step_by((TICKS_PER_QUARTER / 2) as usize) {
+        let want = sounding(doc, tick).unwrap_or(new);
+        assert_eq!(sounding(&edit.doc, tick), Some(want), "at {tick}");
+    }
+}
+
+#[test]
+fn a_recording_over_a_trimmed_head_plays_the_new_take_where_nothing_played() {
+    let doc = trim_clip(&comped(), CLIP, ClipEdge::Start, (BAR / 2) as i64)
+        .unwrap()
+        .doc;
+    recording_keeps_what_played(&doc, BAR);
+}
+
+#[test]
+fn a_recording_past_the_clip_end_plays_the_new_take_after_it() {
+    let doc = trim_clip(&comped(), CLIP, ClipEdge::End, -((BAR / 2) as i64))
+        .unwrap()
+        .doc;
+    recording_keeps_what_played(&doc, 4 * BAR);
+}
+
+#[test]
+fn a_recording_over_two_clips_plays_the_new_take_in_the_gap() {
+    let split = split_clips(&comped(), &[CLIP], 3 * BAR).unwrap();
+    let doc = trim_clip(
+        &split.edit.doc,
+        split.left[0],
+        ClipEdge::End,
+        -((BAR / 2) as i64),
+    )
+    .unwrap()
+    .doc;
+    recording_keeps_what_played(&doc, 2 * BAR);
 }

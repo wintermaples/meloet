@@ -557,3 +557,466 @@ fn a_clip_moved_into_a_new_track_is_heard_nowhere() {
     // The clip is still where the song has it, once.
     assert_eq!(h.plays.track(a).unwrap().clips[0].id, clip);
 }
+
+fn plugin(key: &str) -> InstrumentRef {
+    InstrumentRef::Plugin(Arc::new(crate::PluginRef::new(key, "P", "V", "")))
+}
+
+fn lanes_of(doc: &Doc, id: TrackId) -> Vec<AutoTarget> {
+    let lanes = doc.track(id).unwrap().automation.iter();
+    lanes.map(|l| l.target).collect()
+}
+
+fn insert_id(doc: &Doc, id: TrackId, slot: usize) -> InsertId {
+    let inserts = &doc.track(id).unwrap().channel.inserts;
+    inserts[slot].as_ref().unwrap().id
+}
+
+fn send_of(doc: &Doc, id: TrackId, bus: Bus) -> (Gain, bool) {
+    let t = doc.track(id).unwrap();
+    (t.sends[bus.index()], t.sends_pre[bus.index()])
+}
+
+const NO_SEND: (Gain, bool) = (Gain::SILENT, false);
+
+/// Whether everything in the song that names another thing names one the song has: a lane
+/// its target, a send its return, a track the folder its sound goes to, an insert the track
+/// it listens to (and never round in a loop), a folder its tracks, a vocal clip its file,
+/// the book the things it marks; and no clip is twice in the song.
+fn whole(doc: &Doc) -> Result<(), String> {
+    use crate::mixer::{OutTo, can_listen, drop_bad_keys, mend_routing};
+    doc.check_lanes()?;
+    let mut clips = BTreeSet::new();
+    for t in &doc.tracks {
+        for bus in Bus::ALL {
+            if !doc.returns.has(bus) && send_of(doc, t.id, bus) != NO_SEND {
+                return Err(format!("{:?} sends to {bus:?}, which is not there", t.id));
+            }
+        }
+        if let Some(OutTo::Folder(folder)) = t.output
+            && doc.folder(folder).is_none()
+        {
+            return Err(format!("{:?} goes to {folder:?}, which is not there", t.id));
+        }
+        for key in t.channel.inserts.iter().flatten().filter_map(|i| i.key) {
+            if !can_listen(doc, t.id, key) {
+                return Err(format!("{:?} may not listen to {key:?}", t.id));
+            }
+        }
+        for clip in &t.clips {
+            if !clips.insert(clip.id) || clip.id.0 >= doc.next_id {
+                return Err(format!("{:?} is twice in the song", clip.id));
+            }
+            if let crate::song::ClipTakes::Vocal { takes, .. } = &clip.takes {
+                let listed = |id| doc.audio.iter().any(|a| a.id == id);
+                if !takes.iter().all(|t| listed(t.take.source.id)) {
+                    return Err(format!("{:?} plays a file the song does not list", clip.id));
+                }
+            }
+        }
+    }
+    if !crate::folders::folders_ok(doc) {
+        return Err("a folder names a track that is not there".into());
+    }
+    // What reading a song from its file puts right.
+    let mut read = doc.clone();
+    drop_bad_keys(&mut read);
+    mend_routing(&mut read);
+    if read != *doc {
+        return Err("the song would not be the same after it is saved and opened".into());
+    }
+    if crate::MadeBook::for_doc(doc, doc.made.iter()) != *doc.made {
+        return Err("the book marks a thing that is not there".into());
+    }
+    Ok(())
+}
+
+/// The song with `picked` taken, after checking that it is whole, that taking is one step of
+/// the AI link, and that undo gives the song before.
+fn taken(base: &Doc, to: &Doc, picked: &[PartKey]) -> Doc {
+    use crate::{Author, History};
+    let got = take(base, to, picked);
+    whole(&got).unwrap_or_else(|e| panic!("{picked:?}: {e}"));
+    let Ok(edit) = accept(base, to, picked) else {
+        return got;
+    };
+    let (mut doc, mut h) = (base.clone(), History::new());
+    h.set_author(Author::Ai);
+    h.apply(&mut doc, edit);
+    whole(&doc).unwrap_or_else(|e| panic!("{picked:?}, as a step: {e}"));
+    let mut ties = doc.knob_ties.iter();
+    assert!(ties.all(|t| doc.has_knob_target(t.target)));
+    assert_eq!(h.undo_count(), 1);
+    h.undo(&mut doc);
+    doc.next_id = base.next_id;
+    assert_eq!(doc, *base, "{picked:?}: undo");
+    got
+}
+
+#[test]
+fn the_sound_alone_leaves_the_lanes_of_the_old_sound_behind() {
+    let (mut base, [a, _, _]) = song();
+    base = set_instrument(&base, a, plugin("vst3:aa")).unwrap().doc;
+    let lane = AutoTarget::Instrument { param: 5 };
+    base = add_lane(&base, a, lane, false).unwrap().0.doc;
+    base = add_lane(&base, a, AutoTarget::Volume, false).unwrap().0.doc;
+    let sound = track(a, PartKind::Sound);
+    // Another plugin has another parameter 5; a sound of meloet has none.
+    for other in [plugin("vst3:bb"), InstrumentRef::SINE] {
+        let to = set_instrument(&base, a, other.clone()).unwrap().doc;
+        let got = taken(&base, &to, &[sound]);
+        assert_eq!(got.track(a).unwrap().instrument, other);
+        assert_eq!(lanes_of(&got, a), [AutoTarget::Volume]);
+        assert_eq!(got, to);
+        assert!(Arc::ptr_eq(got.track(a).unwrap(), to.track(a).unwrap()));
+    }
+    // The same plugin under another name keeps its lanes, as 「音色を変える」 does.
+    let again = InstrumentRef::Plugin(Arc::new(crate::PluginRef::new("vst3:aa", "P2", "V", "")));
+    let to = set_instrument(&base, a, again).unwrap().doc;
+    let got = taken(&base, &to, &[sound]);
+    assert_eq!(lanes_of(&got, a), [lane, AutoTarget::Volume]);
+}
+
+#[test]
+fn a_lane_of_another_sound_takes_the_sound_along() {
+    let (base, [a, _, _]) = song();
+    let mut to = set_instrument(&base, a, plugin("vst3:aa")).unwrap().doc;
+    let lane = AutoTarget::Instrument { param: 5 };
+    to = add_lane(&to, a, lane, false).unwrap().0.doc;
+    let all = parts(&base, &to);
+    let (lanes, sound) = (track(a, PartKind::Automation), track(a, PartKind::Sound));
+    assert_eq!(keys_of(&all), [lanes, sound]);
+    assert_eq!(all[0].needs, [sound]);
+    assert_eq!(all[1].needs, []);
+    assert_eq!(taken(&base, &to, &[lanes]), to);
+    assert_eq!(lanes_of(&taken(&base, &to, &[sound]), a), []);
+    // A lane of the fader needs no sound.
+    let to = add_lane(&base, a, AutoTarget::Volume, false).unwrap().0.doc;
+    let to = set_instrument(&to, a, plugin("vst3:aa")).unwrap().doc;
+    assert_eq!(parts(&base, &to)[0].needs, []);
+}
+
+#[test]
+fn the_effects_alone_take_the_lanes_of_an_effect_that_went_away() {
+    let (mut base, [a, _, _]) = song();
+    base = add_effect(&base, StripId::Track(a), 0, EffectKind::Compressor)
+        .unwrap()
+        .doc;
+    let lane = AutoTarget::Insert {
+        insert: insert_id(&base, a, 0),
+        param: 0,
+    };
+    base = add_lane(&base, a, lane, false).unwrap().0.doc;
+    base = add_lane(&base, a, AutoTarget::Pan, false).unwrap().0.doc;
+    let effects = track(a, PartKind::Effects);
+    let removed = crate::mixer::remove_effect(&base, StripId::Track(a), 0)
+        .unwrap()
+        .doc;
+    let replaced = crate::mixer::replace_effect(&base, StripId::Track(a), 0, EffectKind::Eq4)
+        .unwrap()
+        .doc;
+    for to in [removed, replaced] {
+        assert_eq!(lanes_of(&to, a), [AutoTarget::Pan]);
+        let got = taken(&base, &to, &[effects]);
+        assert_eq!(lanes_of(&got, a), [AutoTarget::Pan]);
+        assert_eq!(got.track(a).unwrap().channel, to.track(a).unwrap().channel);
+    }
+}
+
+#[test]
+fn a_send_to_a_return_that_did_not_come_is_silent() {
+    use crate::mixer::{add_return, set_send_pre};
+    let (base, [a, b, c]) = song();
+    let (edit, bus) = add_return(&base).unwrap();
+    assert_eq!(bus, Bus::C);
+    let mut to = set_send(&edit.doc, a, bus, Gain::from_db(-6.0))
+        .unwrap()
+        .doc;
+    to = set_gain(&to, StripId::Track(a), Gain::from_db(-3.0))
+        .unwrap()
+        .doc;
+    to = set_send_pre(&to, b, bus, true).unwrap().doc;
+    to = add_lane(&to, c, AutoTarget::Send(bus), false)
+        .unwrap()
+        .0
+        .doc;
+    to = add_lane(&to, c, AutoTarget::Volume, false).unwrap().0.doc;
+    let (new, n) = add_track(&to, None, InstrumentRef::SINE, Language::Ja).unwrap();
+    to = set_send(&new.doc, n, bus, Gain::from_db(-9.0)).unwrap().doc;
+    let other = key(PartOf::Song, PartKind::Other);
+    let mine = [
+        track(a, PartKind::Mix),
+        track(b, PartKind::Mix),
+        track(c, PartKind::Automation),
+        track(n, PartKind::NewTrack),
+    ];
+    let mut all = mine.to_vec();
+    all.push(other);
+    assert_eq!(keys_of(&parts(&base, &to)), all);
+
+    for picked in [&mine[..1], &mine[1..2], &mine[2..3], &mine[3..], &mine[..]] {
+        let got = taken(&base, &to, picked);
+        assert!(!got.returns.has(bus));
+        for t in &got.tracks {
+            assert_eq!(send_of(&got, t.id, bus), NO_SEND, "{picked:?}");
+        }
+        // The return the person adds later starts with nothing sent to it.
+        let (later, again) = add_return(&got).unwrap();
+        assert_eq!(again, bus);
+        whole(&later.doc).unwrap();
+    }
+    // What else the parts hold comes as it is.
+    let got = taken(&base, &to, &mine);
+    assert_eq!(got.track(a).unwrap().channel.gain, Gain::from_db(-3.0));
+    assert_eq!(lanes_of(&got, c), [AutoTarget::Volume]);
+    assert_eq!(got.tracks.len(), 4);
+    assert!(Arc::ptr_eq(got.track(b).unwrap(), base.track(b).unwrap()));
+    // With the return, the sends are as the proposal has them.
+    assert_eq!(taken(&base, &to, &all), to);
+    let with = taken(&base, &to, &[mine[0], other]);
+    assert_eq!(send_of(&with, a, bus), (Gain::from_db(-6.0), false));
+}
+
+#[test]
+fn a_return_taken_away_takes_the_sends_to_it_along() {
+    use crate::mixer::{add_return, remove_return, set_send_pre};
+    let (base, [a, b, c]) = song();
+    let (edit, bus) = add_return(&base).unwrap();
+    let mut base = set_send(&edit.doc, a, bus, Gain::from_db(-6.0))
+        .unwrap()
+        .doc;
+    base = set_send_pre(&base, a, bus, true).unwrap().doc;
+    base = add_lane(&base, b, AutoTarget::Send(bus), false)
+        .unwrap()
+        .0
+        .doc;
+    let mut to = remove_return(&base, bus).unwrap().doc;
+    to = set_pan(&to, StripId::Track(a), Pan::new(-20)).unwrap().doc;
+    to = add_lane(&to, b, AutoTarget::Pan, false).unwrap().0.doc;
+    let other = key(PartOf::Song, PartKind::Other);
+    let (mix, lanes) = (track(a, PartKind::Mix), track(b, PartKind::Automation));
+    assert_eq!(keys_of(&parts(&base, &to)), [mix, lanes, other]);
+
+    let got = taken(&base, &to, &[other]);
+    assert!(!got.returns.has(bus));
+    assert_eq!(send_of(&got, a, bus), NO_SEND);
+    assert_eq!(lanes_of(&got, b), []);
+    assert_eq!(
+        got.track(a).unwrap().channel.pan,
+        base.track(a).unwrap().channel.pan
+    );
+    assert!(Arc::ptr_eq(got.track(c).unwrap(), base.track(c).unwrap()));
+    // The other parts alone: the return stays, with what the proposal sends to it.
+    let kept = taken(&base, &to, &[mix, lanes]);
+    assert!(kept.returns.has(bus));
+    assert_eq!(send_of(&kept, a, bus), NO_SEND);
+    assert_eq!(lanes_of(&kept, b), [AutoTarget::Pan]);
+    assert_eq!(taken(&base, &to, &[mix, lanes, other]), to);
+}
+
+#[test]
+fn keys_that_would_go_round_are_let_go() {
+    let (mut base, [a, b, _]) = song();
+    for t in [a, b] {
+        base = add_effect(&base, StripId::Track(t), 0, EffectKind::Compressor)
+            .unwrap()
+            .doc;
+    }
+    base = set_key(&base, a, 0, Some(b)).unwrap().doc;
+    // The proposal turns the two around.
+    let mut to = set_key(&base, a, 0, None).unwrap().doc;
+    to = set_key(&to, b, 0, Some(a)).unwrap().doc;
+    let (of_a, of_b) = (track(a, PartKind::Effects), track(b, PartKind::Effects));
+    assert_eq!(keys_of(&parts(&base, &to)), [of_a, of_b]);
+    let listens = |doc: &Doc, t| {
+        let inserts = &doc.track(t).unwrap().channel.inserts;
+        inserts[0].as_ref().unwrap().key
+    };
+    let got = taken(&base, &to, &[of_b]);
+    assert!(listens(&got, a).is_none() || listens(&got, b).is_none());
+    let got = taken(&base, &to, &[of_a]);
+    assert_eq!((listens(&got, a), listens(&got, b)), (None, None));
+    assert_eq!(taken(&base, &to, &[of_a, of_b]), to);
+}
+
+/// One case for each kind of thing that names another: the proposal, and the parts taken
+/// that leave out what the thing names.
+#[test]
+fn what_names_a_thing_that_did_not_come_is_let_go_and_the_song_is_whole() {
+    use crate::audio::clips::{ImportPlan, ImportedAudio, import_audio};
+    use crate::edit::add_vocal_track;
+    use crate::mixer::{OutTo, set_track_output};
+    use crate::ties::{KnobTarget, KnobTie, assign_knob};
+    let (base, [a, b, c]) = song();
+    let other = key(PartOf::Song, PartKind::Other);
+    let with_track = |doc: &Doc| {
+        let (edit, id) = add_track(doc, None, InstrumentRef::SINE, Language::Ja).unwrap();
+        (edit.doc, id)
+    };
+
+    // A folder → its tracks; a track → the folder its sound goes to.
+    let (to, new) = with_track(&base);
+    let (edit, folder) = group_tracks(&to, &[c, new], Language::Ja).unwrap();
+    let (edit, outer) = group_tracks(&edit.doc, &[a], Language::Ja).unwrap();
+    let to = set_track_output(&edit.doc, b, OutTo::Folder(outer))
+        .unwrap()
+        .doc;
+    let got = taken(&base, &to, &[other]);
+    assert_eq!(got.folder(folder).unwrap().tracks, [c]);
+    let got = taken(&base, &to, &[track(b, PartKind::Mix)]);
+    assert_eq!(got.track(b).unwrap().output, None);
+    taken(&base, &to, &[track(new, PartKind::NewTrack)]);
+
+    // A mute set → its tracks: one that is not there is skipped when the set is recalled.
+    let (to, new) = with_track(&base);
+    let to = crate::mute_sets::save_mute_set(&to, &BTreeSet::new(), "A", false)
+        .unwrap()
+        .doc;
+    let got = taken(&base, &to, &[other]);
+    assert!(got.mute_sets[0].tracks.contains(&new));
+    assert!(got.track(new).is_none());
+
+    // A keyboard knob → what it moves: let go by the step that takes the parts.
+    let (to, new) = with_track(&base);
+    let tie = KnobTie {
+        channel: 0,
+        cc: 20,
+        target: KnobTarget::Gain(StripId::Track(new)),
+    };
+    let to = assign_knob(&to, tie).unwrap().doc;
+    taken(&base, &to, &[other]);
+
+    // An insert → the track it listens to.
+    let (to, new) = with_track(&base);
+    let mut to = add_effect(&to, StripId::Track(a), 0, EffectKind::Compressor)
+        .unwrap()
+        .doc;
+    to = set_key(&to, a, 0, Some(new)).unwrap().doc;
+    taken(&base, &to, &[track(a, PartKind::Effects)]);
+
+    // A vocal clip → its take and the file the take plays.
+    let (edit, vocal) = add_vocal_track(&base, None, Language::Ja).unwrap();
+    let base = edit.doc;
+    let file = ImportedAudio {
+        audio: crate::NewAudio {
+            uid: [7; 16],
+            file: "歌.wav".to_owned(),
+            frames: 96_000,
+            sample_rate: 48_000,
+            channels: 1,
+            bits: Some(24),
+        },
+        sha256: [7; 32],
+        name: "歌".to_owned(),
+    };
+    let plan = ImportPlan::InRow(Some(vocal));
+    let (edit, made) = import_audio(&base, vec![file], plan, 0, Language::Ja).unwrap();
+    let to = set_gain(&edit.doc, StripId::Track(a), Gain::from_db(-3.0))
+        .unwrap()
+        .doc;
+    let clips = track(vocal, PartKind::Clips);
+    assert_eq!(
+        keys_of(&parts(&base, &to)),
+        [track(a, PartKind::Mix), clips]
+    );
+    let got = taken(&base, &to, &[clips]);
+    assert_eq!(got.audio.len(), 1);
+    assert_eq!(got.clip(made[0].clip).unwrap().0.id, vocal);
+    let got = taken(&base, &to, &[track(a, PartKind::Mix)]);
+    assert!(got.track(vocal).unwrap().clips.is_empty());
+
+    // A clip → the track it sits on, once.
+    let clip = base.track(a).unwrap().clips[0].id;
+    let to = move_clips(&base, &[clip], 0, 1, false).unwrap().edit.doc;
+    assert_eq!(taken(&base, &to, &[track(b, PartKind::Notes)]), to);
+}
+
+/// A proposal in which things that depend on one another change on both sides.
+fn tangled() -> (Doc, Doc, [TrackId; 3]) {
+    use crate::mixer::{add_return, remove_effect, remove_return, set_send_pre};
+    let (mut base, ids) = song();
+    let [a, b, c] = ids;
+    base = set_instrument(&base, a, plugin("vst3:aa")).unwrap().doc;
+    let lane = |doc: &Doc, t: TrackId, target| add_lane(doc, t, target, false).unwrap().0.doc;
+    base = lane(&base, a, AutoTarget::Instrument { param: 5 });
+    for t in [b, c] {
+        base = add_effect(&base, StripId::Track(t), 0, EffectKind::Compressor)
+            .unwrap()
+            .doc;
+    }
+    let insert = insert_id(&base, b, 0);
+    base = lane(&base, b, AutoTarget::Insert { insert, param: 0 });
+    base = set_key(&base, b, 0, Some(c)).unwrap().doc;
+    let (edit, gone) = add_return(&base).unwrap();
+    base = set_send(&edit.doc, c, gone, Gain::from_db(-6.0))
+        .unwrap()
+        .doc;
+    base = set_send_pre(&base, c, gone, true).unwrap().doc;
+    base = lane(&base, c, AutoTarget::Send(gone));
+    whole(&base).unwrap();
+
+    let mut to = set_instrument(&base, a, plugin("vst3:bb")).unwrap().doc;
+    to = lane(&to, a, AutoTarget::Instrument { param: 7 });
+    to = remove_effect(&to, StripId::Track(b), 0).unwrap().doc;
+    to = add_effect(&to, StripId::Track(b), 1, EffectKind::Eq4)
+        .unwrap()
+        .doc;
+    let insert = insert_id(&to, b, 1);
+    to = lane(&to, b, AutoTarget::Insert { insert, param: 0 });
+    to = set_key(&to, c, 0, Some(a)).unwrap().doc;
+    let (edit, new) = add_return(&to).unwrap();
+    to = set_send(&edit.doc, a, new, Gain::from_db(-9.0))
+        .unwrap()
+        .doc;
+    to = lane(&to, a, AutoTarget::Send(new));
+    to = remove_return(&to, gone).unwrap().doc;
+    let (edit, n) = add_track(&to, Some(a), InstrumentRef::SINE, Language::Ja).unwrap();
+    to = set_send(&edit.doc, n, new, Gain::from_db(-12.0))
+        .unwrap()
+        .doc;
+    to = add_effect(&to, StripId::Track(a), 0, EffectKind::Compressor)
+        .unwrap()
+        .doc;
+    to = set_key(&to, a, 0, Some(n)).unwrap().doc;
+    to = group_tracks(&to, &[n, b], Language::Ja).unwrap().0.doc;
+    to = set_tempo(&to, Tempo::from_centi(12_000).unwrap())
+        .unwrap()
+        .doc;
+    whole(&to).unwrap();
+    (base, to, ids)
+}
+
+#[test]
+fn every_subset_of_a_tangled_proposal_is_a_whole_song_and_one_step() {
+    let (base, to, [a, b, c]) = tangled();
+    let all = parts(&base, &to);
+    let needs = |k: PartKey| all.iter().find(|p| p.key == k).unwrap().needs.clone();
+    assert_eq!(
+        needs(track(a, PartKind::Automation)),
+        [track(a, PartKind::Sound)]
+    );
+    assert_eq!(
+        needs(track(b, PartKind::Automation)),
+        [track(b, PartKind::Effects)]
+    );
+    assert_eq!(needs(track(c, PartKind::Mix)), []);
+    let all = keys_of(&all);
+    assert!(all.len() >= 11, "{all:?}");
+    let tempo = key(PartOf::Song, PartKind::Tempo);
+    for bits in 0u32..(1 << all.len()) {
+        let picked: Vec<PartKey> = (all.iter().enumerate())
+            .filter(|(i, _)| bits & (1 << i) != 0)
+            .map(|(_, k)| *k)
+            .collect();
+        let doc = taken(&base, &to, &picked);
+        // A track nothing of which was taken, and which lost nothing, is the song's.
+        if picked == [tempo] {
+            for t in &base.tracks {
+                assert!(Arc::ptr_eq(doc.track(t.id).unwrap(), t));
+            }
+        }
+    }
+    let mut named = to.clone();
+    named.name.clone_from(&base.name);
+    assert_eq!(take(&base, &to, &all), named);
+}

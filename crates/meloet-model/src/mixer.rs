@@ -1101,11 +1101,11 @@ mod keys;
 mod routing;
 pub(crate) use keys::forget_key;
 pub use keys::{can_listen, depends_on, drop_bad_keys, set_key};
-pub(crate) use routing::forget_outputs;
 pub use routing::{
     add_return, folder_can_go_to, folder_output, mend_routing, remove_return, set_folder_output,
     set_send_pre, set_track_output, track_output,
 };
+pub(crate) use routing::{forget_outputs, forget_send};
 
 #[cfg(test)]
 mod tests;

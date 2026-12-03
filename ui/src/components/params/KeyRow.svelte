@@ -6,8 +6,8 @@
   import type { KeyChoice, SelectedInsert } from "../../bridge";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
-  import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
+  import Button from "../../parts/Button.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
 
   let { sel, choices }: { sel: SelectedInsert; choices: readonly KeyChoice[] } = $props();
 

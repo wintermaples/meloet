@@ -1,11 +1,11 @@
 <!-- About meloet (spec 3; choice 10 is 10-A made into 2 pages; mock R7-About, R7-AboutLicense; spec 2 "Dialog",
      "Row to the second page of a dialog", "Scroll bar"). Only the screen holds it (about.svelte.ts). -->
 <script lang="ts">
-  import { movableDialog } from "../../lib/dialogMove";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import { movableDialog } from "../../parts/dialogMove";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { current } from "../../state/app.svelte";
   import { hasText, STATUS_JOIN, t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { about, closeAbout, showFirstStage, showLicenses, toggleGroup, togglePart, toggleSection } from "../../state/about.svelte";
   import {

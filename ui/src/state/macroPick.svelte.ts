@@ -1,5 +1,5 @@
 // The rows of the history picked while 「型にする」 is on, and the name being typed (spec 3). Only the screen keeps them; the history band,
-// the menu bar and the keys read and change them. The macros themselves are core's (history/macros.svelte.ts).
+// the menu bar and the keys read and change them. The macros themselves are core's (history/macros.ts).
 
 import { MACRO_STEPS_MAX, type HistoryRow } from "../bridge";
 

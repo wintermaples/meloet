@@ -7,21 +7,21 @@
   import { space, type Scale } from "../design/tokens";
   import { keyboardLayout } from "../gl/keyboard";
   import { glRegion, glSlot } from "../gl/slot";
-  import { movableDialog } from "../lib/dialogMove";
+  import { movableDialog } from "../parts/dialogMove";
   import { packMb } from "../model/pack";
-  import ScrollArea from "../lib/ScrollArea.svelte";
-  import { term } from "../lib/tip.svelte";
+  import ScrollArea from "../parts/ScrollArea.svelte";
+  import { term } from "../parts/tip.svelte";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import EndpointRow from "./EndpointRow.svelte";
   import UnusableEndpoints from "./UnusableEndpoints.svelte";
   import { endpointGroups, type EndpointLook } from "./endpoint";
   import { metrics } from "../state/metrics.svelte";
   import { msText } from "../model/format";
-  import { openContextMenu, type MenuEntry } from "./menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../parts/menu/contextMenu.svelte";
   import PluginPlaces from "./plugins/PluginPlaces.svelte";
-  import ValueField from "./params/ValueField.svelte";
+  import ValueField from "../parts/ValueField.svelte";
   import { keyboardName } from "../model/keyboardName";
 
   const FIRST_NOTE = 36;

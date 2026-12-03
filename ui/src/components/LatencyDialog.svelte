@@ -3,12 +3,12 @@
      「この数を使う」 makes it the setting of that PC (it belongs to the PC, not the song). The number the PC reports is AudioView.latency. -->
 <script lang="ts">
   import { LATENCY_CLICKS, type LatencyMeasure } from "../bridge";
-  import { latencyCancel } from "../keys/front";
-  import { movableDialog } from "../lib/dialogMove";
-  import ScrollArea from "../lib/ScrollArea.svelte";
+  import { latencyCancel } from "../commands/back";
+  import { movableDialog } from "../parts/dialogMove";
+  import ScrollArea from "../parts/ScrollArea.svelte";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import { msText, textParts } from "../model/format";
   import { metrics } from "../state/metrics.svelte";
 

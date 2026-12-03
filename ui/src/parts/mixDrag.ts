@@ -2,8 +2,8 @@
 // While moving, commit: false (only the sound changes) at most once a frame; on release, one commit: true (one step).
 // Cancelled with Esc (cancelDrag): CancelMixPreview. Released without moving: nothing is sent.
 
-import type { Command } from "../../bridge";
-import { forgetHand, noteHand } from "../../state/handValue";
+import type { Command } from "../bridge";
+import { forgetHand, noteHand } from "../state/handValue";
 
 export class MixPreview<V> {
   private pending: { value: V } | null = null;

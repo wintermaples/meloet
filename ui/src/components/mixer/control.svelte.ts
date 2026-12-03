@@ -7,7 +7,7 @@ import { onMount, untrack } from "svelte";
 import type { Command, StripRef } from "../../bridge";
 import { current, send } from "../../state/app.svelte";
 import { onDragCancel } from "../../state/drag.svelte";
-import { KeySteps, MixPreview } from "./mixDrag";
+import { KeySteps, MixPreview } from "../../parts/mixDrag";
 import { dbToFrac, fracToDb } from "../../geom/faderScale";
 import { parseDb } from "../../model/mix";
 

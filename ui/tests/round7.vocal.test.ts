@@ -6,7 +6,7 @@ import { createFakeTransport, fakeScene, reduceRound7, type FakeState, type Fake
 import Arrange from "../src/components/Arrange.svelte";
 import InputMeter from "../src/components/InputMeter.svelte";
 import LatencyDialog from "../src/components/LatencyDialog.svelte";
-import { closeContextMenu, contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import ParamsPanel from "../src/components/params/ParamsPanel.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";

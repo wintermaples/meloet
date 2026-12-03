@@ -10,7 +10,7 @@ import NoteListPanel from "../src/components/pianoroll/NoteListPanel.svelte";
 import { dragReading } from "../src/state/drag.svelte";
 import { inspectorFolds } from "../src/components/pianoroll/band.svelte";
 import { prView } from "../src/state/view.svelte";
-import { attachKeys } from "../src/keys/attach";
+import { attachKeys } from "../src/commands/keydown";
 import StatusLine from "../src/components/StatusLine.svelte";
 import * as app from "./fake-app.svelte";
 import * as shown from "./fake-shown.svelte";

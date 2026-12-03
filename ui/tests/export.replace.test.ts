@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import ExportDialog from "../src/components/export/ExportDialog.svelte";
-import { handleKeydown } from "../src/keys/attach";
+import { handleKeydown } from "../src/commands/keydown";
 import { exportShown } from "../src/state/exportShown.svelte";
 import * as app from "./fake-app.svelte";
 

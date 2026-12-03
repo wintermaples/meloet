@@ -5,11 +5,11 @@
      which parts are chosen is the screen's and goes with each intent. Nothing here is a step but 「曲に入れる」. Only one in App. -->
 <script lang="ts">
   import type { MixMatchOver } from "../../bridge";
-  import { menuOpened } from "../../lib/menu";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { mapOf } from "../../time/bars";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { mixRangeRows, mixRangeText } from "../mixer/mixListen";
   import { acceptCommand, heardNow, hearCommand, hearSongCommand, partCounts, partText, proposalLevelLine, shownProposal, togglePart } from "./proposal";
   import { forgetGone, pickedOf, proposalUi, setPicked } from "./proposalUi.svelte";

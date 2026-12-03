@@ -9,7 +9,7 @@ import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { packLines, rangeLabel, replaceText, runShown } from "../src/components/export/exportText";
 import { freezeButton } from "../src/components/freeze";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
-import type { KeyDeps } from "../src/keys/attach";
+import type { KeyDeps } from "../src/commands/keydown";
 import { exportShown } from "../src/state/exportShown.svelte";
 import { t } from "../src/text";
 import { textIn } from "../src/text";

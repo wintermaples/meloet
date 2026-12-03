@@ -4,7 +4,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SCALE_MODES, type MusicalScale, type ScaleMode } from "../../bridge";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { t } from "../../text";
   import { pitchClassName, scaleModeName } from "../../model/format";
 

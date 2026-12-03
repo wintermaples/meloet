@@ -1,15 +1,15 @@
 <!-- The command palette. Mod Shift P opens a box under the menu bar, at the middle; typing lists the operations
-     whose name has it (operations.ts) with their keys, and the tracks and markers to jump to. ↑ ↓ move, Enter runs the row,
+     whose name has it (commands/palette.ts) with their keys, and the tracks and markers to jump to. ↑ ↓ move, Enter runs the row,
      Esc or a press outside closes. Rows that cannot be used now are shown in the disabled form of the List and do not run.
      The rows are those of the List (spec 2), the box that of the key list's search bar. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
-  import { platformOf, type Platform } from "../../keys/keys";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
+  import { platformOf, type Platform } from "../../commands/chords";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
-  import { jumpOperations, paletteOperations, paletteRows, type Operation } from "./operations";
+  import { jumpOperations, paletteOperations, paletteRows, type Operation } from "../../commands/palette";
   import { closePalette, noteUsed, palette } from "../../state/palette.svelte";
 
   let { platform = platformOf(navigator) }: { platform?: Platform } = $props();

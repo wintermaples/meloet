@@ -2,10 +2,10 @@
      but core holds it: it is open while `export.run` is `done`, and 「閉じる」, Esc and Enter send `closeExport`. -->
 <script lang="ts">
   import type { ExportRunView } from "../../bridge";
-  import { movableDialog } from "../../lib/dialogMove";
+  import { movableDialog } from "../../parts/dialogMove";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { exportedDetails, exportedLoudness, exportedName, perTrack, wavePath } from "./exported";
 

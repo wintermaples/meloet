@@ -1,11 +1,11 @@
-// Content of the menu bar. Does not know the DOM. Rows with a key go the same way as the key (runKeyAction in keys/attach.ts).
+// Content of the menu bar. Does not know the DOM. Rows with a key go the same way as the key (runKeyAction in commands/keydown.ts).
 
 import { LANGUAGES, SCALE_MODES, type AppState, type Band, type Command } from "../../bridge";
 import { THEME_IDS } from "../../design/themes";
 import { SCALES } from "../../design/tokens";
-import { arrangeDeleteUsable, keyActionUsable, pianoRollOpen, runKeyAction, songBusy, type KeyDeps } from "../../keys/attach";
-import type { KeyAction, Platform } from "../../keys/keys";
-import { chordText, shortcutMap } from "../../keys/shortcuts";
+import { arrangeDeleteUsable, keyActionUsable, pianoRollOpen, runKeyAction, songBusy, type KeyDeps } from "../../commands/keydown";
+import type { KeyAction, Platform } from "../../commands/chords";
+import { chordText, shortcutMap } from "../../commands/shortcuts";
 import { t, type TextKey } from "../../text";
 import { gridText, pitchClassName, scaleModeName } from "../../model/format";
 import { GRID_DIVISIONS, indexesOf } from "../../model/notes";
@@ -16,15 +16,15 @@ import { about, openAbout } from "../../state/about.svelte";
 import { exportedOpen } from "../export/exported";
 import { keyList, openKeyList } from "../keylist/keyList.svelte";
 import { trackRows } from "../trackMenu";
-import { armCommand, armOn } from "../keysIn";
+import { armCommand, armOn } from "../../parts/keysIn";
 import { openShelf } from "../tracks.svelte";
 import { openFadeBox } from "../arrange/fadeBox.svelte";
 import { arpTarget, arpToggle } from "../arpTarget";
 import { muteSetEntries } from "../mixer/muteSets.svelte";
 import { mixSnapshotEntries } from "../mixer/mixSnapshots.svelte";
-import { listEntries } from "./contextMenu.svelte";
+import { listEntries } from "../../parts/menu/contextMenu.svelte";
 import { addTrackRows, belowMenuBar, deleteRows, newSongRows, openTemplateBox } from "../templates/templates.svelte";
-import { macroDeleteRows, macroRunRows } from "../history/macros.svelte";
+import { macroDeleteRows, macroRunRows } from "../history/macros";
 import { startMacroPick } from "../../state/macroPick.svelte";
 import { aiPointUsable, openAiPointBox } from "../aiPoint/aiPoint.svelte";
 
@@ -385,7 +385,7 @@ export function topMenus(state: AppState, deps: KeyDeps, platform: Platform, set
   }));
 }
 
-/** The keys set in 「キーの一覧」 written on their rows (ids as the command palette gives them, operations.ts). */
+/** The keys set in 「キーの一覧」 written on their rows (ids as the command palette gives them, commands/palette.ts). */
 function withSetKeys(entries: ListEntry[], set: Map<string, string>, platform: Platform, parent: string | null): ListEntry[] {
   return entries.map((e, i) => {
     if (e.kind !== "row") return e;

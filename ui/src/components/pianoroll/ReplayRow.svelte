@@ -2,7 +2,7 @@
      played along with the song would replace notes of the clip shown: the roll draws the notes that would go as faint notes and the played
      notes as frames (Roll, noteDiff.ts), and 「さっきのを、弾き直しとして入れる」 puts them in (one step). -->
 <script lang="ts">
-  import { songBusy } from "../../keys/attach";
+  import { songBusy } from "../../commands/keydown";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
 

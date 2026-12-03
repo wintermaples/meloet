@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
   import type { ChordName, KeyName } from "../../bridge";
-  import { menuOpened } from "../../lib/menu";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { scaleName } from "../../model/format";
@@ -84,7 +84,7 @@
       else unread = draft.trim() !== "";
     } else return;
     e.preventDefault();
-    // The box is in body, where the document's key handler (keys/attach.ts) is the next listener.
+    // The box is in body, where the document's key handler (commands/keydown.ts) is the next listener.
     e.stopImmediatePropagation();
   }
 </script>

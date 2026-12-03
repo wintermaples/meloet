@@ -4,11 +4,11 @@
      The notes found are drawn in the note area, and a press on one writes it (Roll, ear.ts). -->
 <script lang="ts">
   import type { EarSource } from "../../bridge";
-  import { menuOpened } from "../../lib/menu";
-  import { tip } from "../../lib/tip.svelte";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import { tip } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { rollShowsDrums } from "../../model/drums";
   import { EAR_FOCUSES, EAR_SPEEDS, earSourceLabel, earStateText, sameSource } from "./ear";
   import { shown } from "../../state/shown.svelte";

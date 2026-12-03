@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import LowerBand from "../src/components/LowerBand.svelte";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { dbToFrac, fracToDb, SCALE_MARKS } from "../src/geom/faderScale";
 import { panText } from "../src/model/mix";

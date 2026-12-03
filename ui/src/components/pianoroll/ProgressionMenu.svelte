@@ -4,10 +4,10 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import type { MusicalScale } from "../../bridge";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
-  import { tip } from "../../lib/tip.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
+  import { tip } from "../../parts/tip.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { PROGRESSIONS, progressionModel, progressionText, stepRow, type Progression, type ProgressionGroup, type Voicing } from "./chords";
   import { progressionUi } from "./progression";
 

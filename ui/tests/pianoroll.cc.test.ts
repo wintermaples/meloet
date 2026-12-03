@@ -22,8 +22,8 @@ import { paintLane, type LanePicture } from "../src/components/pianoroll/paint";
 import { prView, type Tool } from "../src/state/view.svelte";
 import { Batch } from "../src/gl/batch";
 import { rgb } from "../src/gl/color";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
-import { keyAction, type KeyInput } from "../src/keys/keys";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
+import { keyAction, type KeyInput } from "../src/commands/chords";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { GEOM, take } from "./pianoroll-fixture";
 

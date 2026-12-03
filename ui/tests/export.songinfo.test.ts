@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, StatusMessage } from "../src/bridge";
 import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
 import ExportDialog from "../src/components/export/ExportDialog.svelte";
-import { closeContextMenu } from "../src/components/menu/contextMenu.svelte";
+import { closeContextMenu } from "../src/parts/menu/contextMenu.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { exportShown } from "../src/state/exportShown.svelte";
 import * as app from "./fake-app.svelte";

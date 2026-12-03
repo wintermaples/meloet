@@ -4,19 +4,19 @@
 // The ids must not drift: the keys a person sets in 「キーの一覧」 are kept by Rust in settings.json as
 // "shortcuts": {"<id>": "<key>"} (crates/meloet-core/src/shortcuts.rs); the palette's recent list holds them while the page lives. An
 // id is the text key of the row's name, and a row of a ▸ list adds "/<place>" (headings and separators counted:
-// fromList in components/palette/operations.ts). Renaming a text key or moving a row changes an id, and the key the
+// fromList in commands/palette.ts). Renaming a text key or moving a row changes an id, and the key the
 // person set then stays in settings.json but does nothing. A change here must be on purpose: write the file again with
 // UPDATE_PINS=1 npm test -- ops.pin, and say in the pull request which ids changed and why.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
 import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../src/components/menu/menus";
-import { paletteOperations, type Operation } from "../src/components/palette/operations";
+import { paletteOperations, type Operation } from "../src/commands/palette";
 import { shownOf } from "../src/model/notes";
 import { prView } from "../src/state/view.svelte";
-import type { KeyDeps } from "../src/keys/attach";
-import { keyListGroups } from "../src/keys/keyList";
-import type { Platform } from "../src/keys/keys";
+import type { KeyDeps } from "../src/commands/keydown";
+import { keyListGroups } from "../src/commands/keyList";
+import type { Platform } from "../src/commands/chords";
 import * as app from "./fake-app.svelte";
 import { take } from "./pianoroll-fixture";
 

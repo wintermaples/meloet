@@ -2,11 +2,11 @@
      The toggle is usable only while the reference is ready; the ▾ always. Only intents are sent; core decides. -->
 <script lang="ts">
   import type { Command, ReferenceView } from "../bridge";
-  import { menuOpened } from "../lib/menu";
-  import { tip } from "../lib/tip.svelte";
+  import { menuOpened } from "../parts/menu/openMenu";
+  import { tip } from "../parts/tip.svelte";
   import { send } from "../state/app.svelte";
   import { t } from "../text";
-  import ChoiceMenu from "./ChoiceMenu.svelte";
+  import ChoiceMenu from "../parts/ChoiceMenu.svelte";
 
   interface Props {
     reference: ReferenceView;

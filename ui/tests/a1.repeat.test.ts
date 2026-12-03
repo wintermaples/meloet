@@ -12,13 +12,13 @@ import * as CD from "../src/components/arrangeDrag";
 import * as G from "../src/components/arrangeGeom";
 import * as Lanes from "../src/geom/lanes";
 import { repeatCountOf, repeatTarget } from "../src/model/clipEdits";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { topMenus } from "../src/components/menu/menus";
 import { cancelDrag, dragReading } from "../src/state/drag.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../src/gl/slot";
-import { handleKeydown, keyActionUsable, type KeyDeps } from "../src/keys/attach";
-import { keyAction, type KeyInput } from "../src/keys/keys";
-import { ACTION_ROWS } from "../src/keys/keyList";
+import { handleKeydown, keyActionUsable, type KeyDeps } from "../src/commands/keydown";
+import { keyAction, type KeyInput } from "../src/commands/chords";
+import { ACTION_ROWS } from "../src/commands/keyList";
 import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import * as app from "./fake-app.svelte";
 

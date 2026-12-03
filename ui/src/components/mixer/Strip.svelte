@@ -7,15 +7,15 @@
   import { busIndex, type Sends, type SendsPre } from "../../bridge/sends";
   import { INSERT_SLOTS } from "../../bridge/types";
   import { glSlot, type MeterSource } from "../../gl/slot";
-  import { term, tip } from "../../lib/tip.svelte";
+  import { term, tip } from "../../parts/tip.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
-  import ValueField from "../params/ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import AutoMark from "../params/AutoMark.svelte";
   import { MASTER_HOME } from "../../model/lanes";
   import { onDragCancel } from "../../state/drag.svelte";
   import { moveSlot } from "../tracks.svelte";
-  import WindowMark from "../WindowMark.svelte";
+  import WindowMark from "../../parts/WindowMark.svelte";
   import { send } from "../../state/app.svelte";
   import Fader from "./Fader.svelte";
   import InsertSlot from "./InsertSlot.svelte";

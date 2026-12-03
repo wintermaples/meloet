@@ -46,7 +46,7 @@
       return;
     }
     e.preventDefault();
-    // The box is in body, where Svelte hears its keys on document: the document's key handler (keys/attach.ts) is the next listener there.
+    // The box is in body, where Svelte hears its keys on document: the document's key handler (commands/keydown.ts) is the next listener there.
     e.stopImmediatePropagation();
   }
 </script>

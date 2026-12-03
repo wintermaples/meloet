@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SelectedInsert } from "../src/bridge";
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import RightRail from "../src/components/RightRail.svelte";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

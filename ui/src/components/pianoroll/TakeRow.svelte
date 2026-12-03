@@ -2,12 +2,12 @@
      「テイク N とくらべる」 draws take N over the shown take (Roll, noteDiff.ts) and its ▾ chooses N; 「こちらをもらう」 puts the picked notes of
      take N into the shown take (one step); 「真ん中をとる…」 opens the list of the takes to make the middle take from; at the right, how many notes differ. -->
 <script lang="ts">
-  import { songBusy } from "../../keys/attach";
-  import { menuOpened } from "../../lib/menu";
-  import { tip } from "../../lib/tip.svelte";
+  import { songBusy } from "../../commands/keydown";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import { tip } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { indexesOf } from "../../model/notes";
   import { differCount, medianRows, medianTakeCommand, takeFromTakeCommand } from "./noteDiff";
   import { shown } from "../../state/shown.svelte";

@@ -3,11 +3,11 @@
      The WebKit menu is never shown. Right click on a text box (input, textarea) gives cut, copy, paste, select all. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { platformOf } from "../../keys/keys";
-  import { menuOpened } from "../../lib/menu";
+  import { platformOf } from "../../commands/chords";
+  import { menuOpened } from "./openMenu";
   import MenuList from "./MenuList.svelte";
   import { closeContextMenu, contextMenu, listEntries, openContextMenu } from "./contextMenu.svelte";
-  import { keyNames, type ListEntry, type ListRow } from "./menus";
+  import { keyNames, type ListEntry, type ListRow } from "../../components/menu/menus";
   import { textFieldOf, textFieldRows } from "./textField";
 
   const open = $derived(contextMenu.open);

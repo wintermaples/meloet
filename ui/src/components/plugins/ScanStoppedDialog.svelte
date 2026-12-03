@@ -2,11 +2,11 @@
      Open, close and try again are intents to core. Esc is Rust's back (close). -->
 <script lang="ts">
   import type { StoppedPluginView } from "../../bridge";
-  import { movableDialog } from "../../lib/dialogMove";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import { movableDialog } from "../../parts/dialogMove";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { formatText, placesReveal, reasonText } from "./scan";
 

@@ -3,11 +3,11 @@
      counts them the same way). 「貼る」 or Mod Enter sends one intent; 「やめる」, Esc or a press outside closes it. The look of the arpeggio window. -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { menuOpened } from "../../lib/menu";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
-  import Button from "../Button.svelte";
+  import Button from "../../parts/Button.svelte";
   import { dragReading } from "../../state/drag.svelte";
 
   interface Props {
@@ -68,7 +68,7 @@
     else if (e.key === "Escape") onclose();
     else return;
     e.preventDefault();
-    // The box is in body, where the document's key handler (keys/attach.ts) is the next listener.
+    // The box is in body, where the document's key handler (commands/keydown.ts) is the next listener.
     e.stopImmediatePropagation();
   }
 </script>

@@ -1,10 +1,10 @@
 <!-- Removing sounds added later. Rust puts it up when the open song uses the file 「（名前）を外す」 was chosen for; it names the tracks.
-     The frame is the MIDI question's (spec 2 "Dialog"). Esc is Rust's back (nothing is removed); Enter is the bright button 「外す」 (keys/attach.ts). -->
+     The frame is the MIDI question's (spec 2 "Dialog"). Esc is Rust's back (nothing is removed); Enter is the bright button 「外す」 (commands/keydown.ts). -->
 <script lang="ts">
-  import { movableDialog } from "../lib/dialogMove";
+  import { movableDialog } from "../parts/dialogMove";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import { metrics } from "../state/metrics.svelte";
   import { addedFileName, unaddTracksLine } from "./unadd";
 

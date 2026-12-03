@@ -2,12 +2,12 @@
      「型にする」 turns the row into the picker's (how many rows are picked, the name field, 「残す」 and 「やめる」); Enter in the field keeps, Esc ends. -->
 <script lang="ts">
   import { MACRO_NAME_MAX } from "../../bridge";
-  import { platformOf } from "../../keys/keys";
+  import { platformOf } from "../../commands/chords";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { textParts, type TextPart } from "../../model/format";
   import { endMacroPick, macroPick, startMacroPick } from "../../state/macroPick.svelte";
-  import { keepMacroCommand } from "./macros.svelte";
+  import { keepMacroCommand } from "./macros";
 
   const history = $derived(current.state!.history);
   const mod = platformOf(navigator) === "mac" ? t("key.cmd") : t("key.ctrl");

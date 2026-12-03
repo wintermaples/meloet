@@ -6,8 +6,8 @@
 <script lang="ts">
   import { mapOf, meterAtOf } from "../../time/bars";
   import { tick, untrack } from "svelte";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
-  import { songBusy } from "../../keys/attach";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
+  import { songBusy } from "../../commands/keydown";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";

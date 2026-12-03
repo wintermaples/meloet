@@ -9,11 +9,11 @@
   import { current, send } from "../../state/app.svelte";
   import { openLearnMenu, pluginKnob } from "../knobs/learnMenu";
   import { t } from "../../text";
-  import { MixPreview } from "../mixer/mixDrag";
+  import { MixPreview } from "../../parts/mixDrag";
   import { onDragCancel } from "../../state/drag.svelte";
   import { paramUi, stopTyping } from "../../state/paramUi.svelte";
   import { pluginValueText, stepCount, stepOf, valueOfStep } from "./pluginRows";
-  import ValueField from "./ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import AutoMark from "./AutoMark.svelte";
 
   interface Props {

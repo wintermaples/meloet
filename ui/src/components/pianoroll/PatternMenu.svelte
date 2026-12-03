@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import type { PatternGroup, PatternSampleView, PatternView } from "../../bridge";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { t } from "../../text";
   import { patternModel, patternUi, stepPattern } from "./patterns";
 

@@ -6,13 +6,13 @@
 <script lang="ts">
   import type { AppState, MaterialView } from "../../bridge";
   import { MATERIALS_MAX } from "../../bridge";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
-  import { tip } from "../../lib/tip.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
+  import { tip } from "../../parts/tip.svelte";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { mapOf } from "../../time/bars";
-  import Button from "../Button.svelte";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import Button from "../../parts/Button.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { currentMaterials, materialPlayCommand, shelfUi } from "../tracks.svelte";
   import { holdMaterial } from "./materialDrag.svelte";

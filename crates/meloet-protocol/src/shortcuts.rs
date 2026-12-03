@@ -2,10 +2,10 @@
 //! (`WorkspaceCommand::SetShortcut`, `WorkspaceCommand::ResetShortcuts`,
 //! `WorkspaceView::shortcuts`).
 //!
-//! An operation is named by the command palette's id (`ui/src/components/palette/operations.ts`);
+//! An operation is named by the command palette's id (`ui/src/commands/palette.ts`);
 //! a key is written as the screen writes it (`"Mod+Shift+K"`). Rust keeps both as text and
 //! does not read them: which ids there are and which keys are free is the screen's (the
-//! default keys live in `ui/src/keys/keys.ts`). Rust only keeps one key to one id.
+//! default keys live in `ui/src/commands/chords.ts`). Rust only keeps one key to one id.
 
 use serde::{Deserialize, Serialize};
 

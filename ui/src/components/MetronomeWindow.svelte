@@ -12,8 +12,8 @@
   import { tempoText } from "../model/format";
   import { metrics } from "../state/metrics.svelte";
   import { TapTempo, clickDbAt, clickDbText, clickFrac, parseClickDb } from "./metronome";
-  import { KeySteps } from "./mixer/mixDrag";
-  import ValueField from "./params/ValueField.svelte";
+  import { KeySteps } from "../parts/mixDrag";
+  import ValueField from "../parts/ValueField.svelte";
   import { onDragCancel } from "../state/drag.svelte";
 
   interface Props {
@@ -127,7 +127,7 @@
     };
   });
 
-  /** The window is in body, where Svelte hears its keys on document: the document's key handler (keys/attach.ts) is the next listener there. */
+  /** The window is in body, where Svelte hears its keys on document: the document's key handler (commands/keydown.ts) is the next listener there. */
   function keepKey(ev: KeyboardEvent): void {
     ev.preventDefault();
     ev.stopImmediatePropagation();

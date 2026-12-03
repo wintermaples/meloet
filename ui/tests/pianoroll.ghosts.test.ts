@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClipView, TrackView } from "../src/bridge";
 import { fakeScene } from "../scenes/fake";
-import { toolbarParts, toolbarWithGhost } from "../src/components/fit";
+import { toolbarParts, toolbarWithGhost } from "../src/parts/fit";
 import * as G from "../src/components/pianoroll/geom";
 import * as Notes from "../src/model/notes";
 import {

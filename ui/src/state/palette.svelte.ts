@@ -1,6 +1,6 @@
 // The command palette: whether it is open, what is typed, the row the cursor is on, and the operations used lately.
 // Only the screen holds it, like the key list. What was used lately is kept while the page lives (not in the song, not in the
-// settings file); it is a list of operation ids (operations.ts), newest first.
+// settings file); it is a list of operation ids (commands/palette.ts), newest first.
 
 export const RECENT_MAX = 8;
 

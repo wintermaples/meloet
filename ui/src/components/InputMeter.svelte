@@ -9,16 +9,16 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { clockOffsetUs, keyIsDown, type TrackView } from "../bridge";
-  import { menuOpened } from "../lib/menu";
+  import { menuOpened } from "../parts/menu/openMenu";
   import ArpWindow from "./ArpWindow.svelte";
   import KnobTies from "./knobs/KnobTies.svelte";
   import { arpBusy, arpTarget, arpToggle } from "./arpTarget";
   import type { Scale } from "../design/tokens";
   import { keyboardLayout } from "../gl/keyboard";
   import { glRegion, glSlot } from "../gl/slot";
-  import { term, tip, tipOf } from "../lib/tip.svelte";
+  import { term, tip, tipOf } from "../parts/tip.svelte";
   import { current, onEvent, post, send } from "../state/app.svelte";
-  import { octaveNote, switchTypedKeys } from "../keys/typed.svelte";
+  import { octaveNote, switchTypedKeys } from "../features/input/typed.svelte";
   import { keyboardName } from "../model/keyboardName";
   import { findTerm, STATUS_JOIN, t } from "../text";
   import { dbNumber, PeakHold, textParts } from "../model/format";
@@ -26,7 +26,7 @@
   import { noteName, pad3, signed4, SUSTAIN_ON } from "../model/meterFormat";
   import { metrics } from "../state/metrics.svelte";
   import { charCount, meterFit, nameWidthPx, sentences, type MeterFit, type NameWidth } from "./meterFit";
-  import NumberField from "./NumberField.svelte";
+  import NumberField from "../parts/NumberField.svelte";
   import { packBand } from "../model/pack";
   import PackBand from "./pack/PackBand.svelte";
   import MicTuner from "./MicTuner.svelte";

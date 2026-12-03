@@ -3,7 +3,7 @@
 // F2: rename the chosen marker (only when a marker is chosen; otherwise the track name).
 // Delete: removes the chosen tempo point, time signature flag, marker or lyric line (the start of the song cannot be removed). Only when keys go to the arrange
 // and it was chosen after any clip (pick.ts). While recording and during count-in, none of them are sent (the core does not accept them either).
-// The key handler (handleKeydown in ui/src/keys/attach.ts) calls this before the other key rules, except for Esc.
+// The key handler (handleKeydown in ui/src/commands/keydown.ts) calls this before the other key rules, except for Esc.
 
 import type { Command, TimelineView } from "../../bridge";
 import { t } from "../../text";

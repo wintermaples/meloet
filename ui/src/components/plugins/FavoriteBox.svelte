@@ -10,8 +10,8 @@
   import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, type AppState, type PluginSlotRef } from "../../bridge";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
-  import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
+  import Button from "../../parts/Button.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { closeFavoriteBox, defaultFavoriteName, favoriteBox, favoriteText, keepCommand, renameCategoryCommand } from "./favorites.svelte";
 
   const open = $derived(favoriteBox.open);
@@ -162,7 +162,7 @@
       return;
     }
     e.preventDefault();
-    // The box is in body, where Svelte hears its keys on document: the document's key handler (keys/attach.ts) is the next listener there.
+    // The box is in body, where Svelte hears its keys on document: the document's key handler (commands/keydown.ts) is the next listener there.
     e.stopImmediatePropagation();
   }
 </script>

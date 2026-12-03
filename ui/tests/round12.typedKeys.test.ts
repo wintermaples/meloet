@@ -10,10 +10,10 @@ import { keyNames, topMenus, type ListRow } from "../src/components/menu/menus";
 import { meterFit, type MeterFitInput } from "../src/components/meterFit";
 import SettingsDialog from "../src/components/SettingsDialog.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
-import { attachKeys, handleKeydown, handleKeyup, type KeyDeps } from "../src/keys/attach";
-import { keyListGroups } from "../src/keys/keyList";
-import { keyAction, type KeyInput } from "../src/keys/keys";
-import { resetTypedKeys, typedHeld, typedKeys, typedNote } from "../src/keys/typed.svelte";
+import { attachKeys, handleKeydown, handleKeyup, type KeyDeps } from "../src/commands/keydown";
+import { keyListGroups } from "../src/commands/keyList";
+import { keyAction, type KeyInput } from "../src/commands/chords";
+import { resetTypedKeys, typedHeld, typedKeys, typedNote } from "../src/features/input/typed.svelte";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

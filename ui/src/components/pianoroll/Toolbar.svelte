@@ -11,14 +11,14 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import type { Command, ScaleMode } from "../../bridge";
-  import { songBusy } from "../../keys/attach";
-  import { menuOpened } from "../../lib/menu";
-  import { term, tip } from "../../lib/tip.svelte";
+  import { songBusy } from "../../commands/keydown";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import { term, tip } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t, type TextKey } from "../../text";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { mapOf } from "../../time/bars";
-  import { toolbarWithPattern, type ToolbarParts } from "../fit";
+  import { toolbarWithPattern, type ToolbarParts } from "../../parts/fit";
   import { gridText, scaleName, termParts, textParts } from "../../model/format";
   import { metrics } from "../../state/metrics.svelte";
   import { rollShowsDrums } from "../../model/drums";

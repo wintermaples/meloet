@@ -6,20 +6,20 @@
 // name; a child row adds `/` and its place), `action` is the key's intent when the row goes the same way as a key, `key` is the
 // key written now, and `run` does it.
 
-import type { AppState } from "../../bridge";
-import { keyActionUsable, runKeyAction, songBusy, type KeyDeps } from "../../keys/attach";
-import { ACTION_ROWS, labelOf } from "../../keys/keyList";
-import { shortcutMap, shownKey } from "../../keys/shortcuts";
-import type { KeyAction, Platform } from "../../keys/keys";
-import { t, textIn, type TextKey } from "../../text";
-import { bounceable } from "../arrange/bounce";
-import { revealTrack } from "../arrange/reveal.svelte";
-import { startClipRename } from "../../state/clipName.svelte";
-import { macroOperations } from "../history/macros.svelte";
-import { listEntries } from "../menu/contextMenu.svelte";
-import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../menu/menus";
-import { pickTimeline } from "../../state/pick";
-import { trackContextMenu } from "../trackMenu";
+import type { AppState } from "../bridge";
+import { keyActionUsable, runKeyAction, songBusy, type KeyDeps } from "./keydown";
+import { ACTION_ROWS, labelOf } from "./keyList";
+import { shortcutMap, shownKey } from "./shortcuts";
+import type { KeyAction, Platform } from "./chords";
+import { t, textIn, type TextKey } from "../text";
+import { bounceable } from "../components/arrange/bounce";
+import { revealTrack } from "../components/arrange/reveal.svelte";
+import { startClipRename } from "../state/clipName.svelte";
+import { macroOperations } from "../components/history/macros";
+import { listEntries } from "../parts/menu/contextMenu.svelte";
+import { keyNames, TOP_MENUS, topMenus, type ListEntry } from "../components/menu/menus";
+import { pickTimeline } from "../state/pick";
+import { trackContextMenu } from "../components/trackMenu";
 
 export interface Operation {
   id: string;

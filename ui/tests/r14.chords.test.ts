@@ -7,7 +7,7 @@ import type { AppState, ChordName, ChordQuality, Command, KeyChangeView } from "
 import { createFakeTransport, fakeScene } from "../scenes/fake";
 import Arrange from "../src/components/Arrange.svelte";
 import { stepWhatText } from "../src/components/history/stepText";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { chordRowRects, CHORD_ROW } from "../src/components/pianoroll/paint";
 import { progressionChords } from "../src/components/pianoroll/chords";
 import { progressionLane } from "../src/components/pianoroll/progression";

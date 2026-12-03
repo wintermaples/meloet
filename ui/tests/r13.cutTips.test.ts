@@ -8,7 +8,7 @@ import type { TakeNotes } from "../src/bridge";
 import EndpointRow from "../src/components/EndpointRow.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { selectedKeysFull } from "../src/model/drums";
-import { TIP_DELAY_MS, cutTextOf, findCutText, hideTip, tipAround, tipView, tipVisible, watchCutText } from "../src/lib/tip.svelte";
+import { TIP_DELAY_MS, cutTextOf, findCutText, hideTip, tipAround, tipView, tipVisible, watchCutText } from "../src/parts/tip.svelte";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

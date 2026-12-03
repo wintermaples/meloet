@@ -5,7 +5,7 @@
 import type { AppState, Command, InsertRef, KnobTarget, PluginSlotRef } from "../../bridge";
 import { returnOf } from "../../bridge/sends";
 import { current, send } from "../../state/app.svelte";
-import { openContextMenu, type MenuEntry } from "../menu/contextMenu.svelte";
+import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
 
 const busy = (app: AppState) => app.transport.state === "recording" || app.transport.state === "countIn";
 

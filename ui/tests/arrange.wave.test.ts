@@ -9,7 +9,7 @@ import { fakeAudioClip, fakePeaks, fakeStretch, fakeVocalClip, steadyTempo, type
 import { PEAK_LEVELS } from "../src/bridge/generated/audio";
 import { PeakStore, type LevelPeaks } from "../src/bridge/peaks";
 import Arrange from "../src/components/Arrange.svelte";
-import { contextMenu } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu } from "../src/parts/menu/contextMenu.svelte";
 import { fileFrameAt, gainFactor, waveArea } from "../src/components/arrange/audioClipGeom";
 import { audioDrag } from "../src/components/arrange/audioDrag.svelte";
 import { clipFadeGain } from "../src/components/arrange/fade";

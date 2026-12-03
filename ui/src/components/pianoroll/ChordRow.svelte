@@ -5,9 +5,9 @@
      into the 「コード」 lane, in the same step. -->
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { menuOpened } from "../../lib/menu";
+  import { menuOpened } from "../../parts/menu/openMenu";
   import { mapOf } from "../../time/bars";
-  import { term } from "../../lib/tip.svelte";
+  import { term } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { scaleName } from "../../model/format";

@@ -1,9 +1,9 @@
 <!-- Output chooser (flow 2; mock F-Connect2, spec 6 "No output yet"). It sits inside the time area of the arrange (position: relative). -->
 <script lang="ts">
-  import ScrollArea from "../lib/ScrollArea.svelte";
+  import ScrollArea from "../parts/ScrollArea.svelte";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import EndpointRow from "./EndpointRow.svelte";
   import UnusableEndpoints from "./UnusableEndpoints.svelte";
   import { endpointGroups } from "./endpoint";

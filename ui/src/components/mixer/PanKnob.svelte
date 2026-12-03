@@ -3,11 +3,11 @@
      Keys (spec 3 (86-7)): ← → by 1, by 10 with Shift, Home for C, Enter to type. -->
 <script lang="ts">
   import type { StripRef } from "../../bridge";
-  import { term } from "../../lib/tip.svelte";
+  import { term } from "../../parts/tip.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
   import { mixControl } from "./control.svelte";
-  import ValueField from "../params/ValueField.svelte";
+  import ValueField from "../../parts/ValueField.svelte";
   import { clampPan, panText, parsePan } from "../../model/mix";
   import { panAngle } from "./scale";
   import { openLearnMenu } from "../knobs/learnMenu";

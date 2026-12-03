@@ -8,7 +8,7 @@ import { FAKE_BUILTIN_GROOVES, fakeGrooves, reduceGrooves } from "../scenes/fake
 import { decodeTake } from "../src/bridge/take";
 import { GROOVES_MAX } from "../src/bridge/types";
 import { stepNameText } from "../src/components/history/stepText";
-import type { MenuEntry, MenuRow } from "../src/components/menu/contextMenu.svelte";
+import type { MenuEntry, MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { grooveChoice, grooveLabel, grooveRows, grooveUses, grooveValue, setGrooveCommand } from "../src/components/pianoroll/groove";
 import NoteInspector from "../src/components/pianoroll/NoteInspector.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";

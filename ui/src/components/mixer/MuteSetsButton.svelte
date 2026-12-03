@@ -4,8 +4,8 @@
 <script lang="ts">
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import Button from "../../parts/Button.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { watchFold } from "./fold";
   import { muteSetEntries } from "./muteSets.svelte";
 

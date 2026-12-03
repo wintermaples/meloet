@@ -11,20 +11,20 @@
   import type { FolderView, InsertRef, OutputRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
   import { busIndex, SEND_BUSES } from "../../bridge/sends";
   import { MAX_RETURNS } from "../../bridge/types";
-  import { tip } from "../../lib/tip.svelte";
+  import { tip } from "../../parts/tip.svelte";
   import { busLetter } from "../../model/mix";
   import { outputName as outName, outputRows, returnRows } from "./sends";
   import { glRegion } from "../../gl/slot";
-  import HScrollbar from "../../lib/HScrollbar.svelte";
+  import HScrollbar from "../../parts/HScrollbar.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { soundRefName, soundViewName, standInTip } from "../../model/sounds";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { keepFavoriteRow } from "../plugins/favorites.svelte";
   import { selectedInsert, windowOf } from "../../model/params";
   import { openShelf } from "../tracks.svelte";
   import { vocalInputRows } from "../trackMenu";
-  import { armCommand, armOn } from "../keysIn";
+  import { armCommand, armOn } from "../../parts/keysIn";
   import Strip from "./Strip.svelte";
   import FinishMeters from "./FinishMeters.svelte";
   import { mixerLivePosition, shownMuted, shownPosition } from "../../state/autoState.svelte";
@@ -32,7 +32,7 @@
   import { fracToDb } from "../../geom/faderScale";
   import type { AutoTarget } from "../../bridge";
   import { returnEffectName, stripName } from "../../model/mix";
-  import VScrollbar from "./VScrollbar.svelte";
+  import VScrollbar from "../../parts/VScrollbar.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { inView, MANY_TRACKS, runsKept, type Run } from "../../model/manyTracks";
 

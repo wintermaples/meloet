@@ -7,7 +7,7 @@ import { builtinOf } from "../src/model/params";
 import RightRail from "../src/components/RightRail.svelte";
 import { shelfModel } from "../src/components/shelfList";
 import { shelfStepCommand, shelfUi } from "../src/components/tracks.svelte";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

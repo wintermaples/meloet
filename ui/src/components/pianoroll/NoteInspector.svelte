@@ -10,13 +10,13 @@
 <script lang="ts">
   import { mapOf, meterAtOf } from "../../time/bars";
   import type { Command, NoteShape, QuantizeAlign, QuantizeSettings, ScaleMode } from "../../bridge";
-  import { songBusy } from "../../keys/attach";
-  import { menuOpened } from "../../lib/menu";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
-  import { term, tip } from "../../lib/tip.svelte";
+  import { songBusy } from "../../commands/keydown";
+  import { menuOpened } from "../../parts/menu/openMenu";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
+  import { term, tip } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import ChoiceMenu from "../ChoiceMenu.svelte";
+  import ChoiceMenu from "../../parts/ChoiceMenu.svelte";
   import { gridText, scaleName } from "../../model/format";
   import { keyLabel, rollShowsDrums, selectedKeysFull, selectedKeysText } from "../../model/drums";
   import { newSeed, readTool, stepTool, TOOL_FIELDS, TOOL_INPUTS, toolCommand, toolInitial, type Tool, type ToolField } from "./bulkTools";

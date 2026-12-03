@@ -1,10 +1,10 @@
-// Connects the key rules (keys.ts) to the screen. The Esc order and clearing the 「音が出ました」 hint are here too.
+// Connects the key rules (chords.ts) to the screen. The Esc order and clearing the 「音が出ました」 hint are here too.
 // Menu bar rows that have a key also go through runKeyAction here (so the choice between the piano roll and the arrange is made in one place).
 import { clockOffsetUs, historyRowBook, type AppState, type Command } from "../bridge";
 import { aboutBack } from "../state/about.svelte";
 import { aiRecordBack } from "../components/airecord/aiRecord";
 import { keyListBack } from "../components/keylist/keyList.svelte";
-import { closeContextMenu } from "../components/menu/contextMenu.svelte";
+import { closeContextMenu } from "../parts/menu/contextMenu.svelte";
 import { closeMenuBar, openMenuBar } from "../components/menu/menuBar.svelte";
 import {
   pianoRollCommand,
@@ -30,9 +30,9 @@ import { timelineKeyCommand } from "../components/timeline/keys";
 import { pickTimeline } from "../state/pick";
 import { sectionOrderBack } from "../components/timeline/sectionOrder.svelte";
 import { knobEsc } from "../components/knobs/learnMenu";
-import { closeMenu, menuVisible } from "../lib/menu";
+import { closeMenu, menuVisible } from "../parts/menu/openMenu";
 import { togglePalette } from "../state/palette.svelte";
-import { hideTip, tipVisible } from "../lib/tip.svelte";
+import { hideTip, tipVisible } from "../parts/tip.svelte";
 import { current } from "../state/app.svelte";
 import { copied } from "../state/copied";
 import {
@@ -41,11 +41,11 @@ import {
   keyInputOf,
   platformOf,
   type KeyAction,
-} from "./keys";
-import { dialogInFront, latencyCancel } from "./front";
-import { paletteOperations, type Operation } from "../components/palette/operations";
+} from "./chords";
+import { dialogInFront, latencyCancel } from "./back";
+import { paletteOperations, type Operation } from "./palette";
 import { movedAway, shortcutFor, shortcutMap } from "./shortcuts";
-import { forgetTyped, letGoTyped, switchTypedKeys, typedKeyDown, typedKeyUp, type TypedDeps } from "./typed.svelte";
+import { forgetTyped, letGoTyped, switchTypedKeys, typedKeyDown, typedKeyUp, type TypedDeps } from "../features/input/typed.svelte";
 
 export interface KeyDeps {
   state(): AppState | null;

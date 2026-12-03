@@ -8,8 +8,9 @@
 import type { AppState, Command, InsertRef, InsertView } from "../../bridge";
 import { INSERT_SLOTS } from "../../bridge/types";
 import { t } from "../../text";
-import type { MenuEntry } from "../menu/contextMenu.svelte";
-import { keepFavoriteRow, type BoxAt } from "../plugins/favorites.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import { keepFavoriteRow } from "../plugins/favorites.svelte";
+import type { BoxAt } from "../../parts/place";
 import { openShelf } from "../tracks.svelte";
 import { compareRow } from "./compare";
 import { chainRows } from "../templates/templates.svelte";

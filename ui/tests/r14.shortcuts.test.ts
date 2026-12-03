@@ -8,10 +8,10 @@ import { reduceShortcuts } from "../scenes/fakeR14F2";
 import KeyListDialog from "../src/components/keylist/KeyListDialog.svelte";
 import { closeKeyList, keyList, openKeyList } from "../src/components/keylist/keyList.svelte";
 import { keyNames, topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
-import { paletteOperations, type Operation } from "../src/components/palette/operations";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
-import { keyListGroups } from "../src/keys/keyList";
-import { checkChord, checkReset, chordOf, chordText, inputOf, worksWhileTyping } from "../src/keys/shortcuts";
+import { paletteOperations, type Operation } from "../src/commands/palette";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
+import { keyListGroups } from "../src/commands/keyList";
+import { checkChord, checkReset, chordOf, chordText, inputOf, worksWhileTyping } from "../src/commands/shortcuts";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

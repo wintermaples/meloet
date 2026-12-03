@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, CompareView, InsertRef, InsertView } from "../src/bridge";
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { reduceCompare } from "../scenes/fakeR14M11";
-import type { MenuRow } from "../src/components/menu/contextMenu.svelte";
+import type { MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import CompareBox from "../src/components/mixer/CompareBox.svelte";
 import { compareLine, compareNote, comparable, sameInsert, slotListenText } from "../src/components/mixer/compare";
 import InsertSlot from "../src/components/mixer/InsertSlot.svelte";
 import { insertMenu } from "../src/components/mixer/insertMenu";
-import { handleKeydown, type KeyDeps } from "../src/keys/attach";
+import { handleKeydown, type KeyDeps } from "../src/commands/keydown";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

@@ -7,7 +7,7 @@ import { fakeScene, reduceExport, type FakeState } from "../scenes/fake";
 import { fakeLoudnessOf, fakeMatch } from "../scenes/fakeLoudness";
 import ExportDialog from "../src/components/export/ExportDialog.svelte";
 import { checkLines, loudnessTarget, type CheckLine } from "../src/components/export/exportText";
-import { closeContextMenu } from "../src/components/menu/contextMenu.svelte";
+import { closeContextMenu } from "../src/parts/menu/contextMenu.svelte";
 import { exportShown } from "../src/state/exportShown.svelte";
 import * as app from "./fake-app.svelte";
 

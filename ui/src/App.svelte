@@ -22,7 +22,7 @@
   import LatencyDialog from "./components/LatencyDialog.svelte";
   import LowerBand from "./components/LowerBand.svelte";
   import LyricsStrip from "./components/LyricsStrip.svelte";
-  import ContextMenu from "./components/menu/ContextMenu.svelte";
+  import ContextMenu from "./parts/menu/ContextMenu.svelte";
   import MuteSetBox from "./components/mixer/MuteSetBox.svelte";
   import MixListenBox from "./components/mixer/MixListenBox.svelte";
   import ProposalBox from "./components/proposal/ProposalBox.svelte";
@@ -52,8 +52,8 @@
   import { palettes } from "./design/themes";
   import { writeCssVariables } from "./design/tokens";
   import Surface from "./gl/Surface.svelte";
-  import { attachKeys } from "./keys/attach";
-  import Tip from "./lib/Tip.svelte";
+  import { attachKeys } from "./commands/keydown";
+  import Tip from "./parts/Tip.svelte";
   import { current, post, send, start } from "./state/app.svelte";
   import { t } from "./text";
 

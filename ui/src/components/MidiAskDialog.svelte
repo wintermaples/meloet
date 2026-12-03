@@ -1,11 +1,11 @@
 <!-- Whether a MIDI file being brought in takes its tempo and time signature into the song. Rust asks only when they differ from the song's
-     where the file goes. The frame is the song dialog's (spec 2 "Dialog"). Esc is Rust's back (nothing goes in); Enter is the bright button 「入れる」 (keys/attach.ts). -->
+     where the file goes. The frame is the song dialog's (spec 2 "Dialog"). Esc is Rust's back (nothing goes in); Enter is the bright button 「入れる」 (commands/keydown.ts). -->
 <script lang="ts">
-  import { movableDialog } from "../lib/dialogMove";
-  import ScrollArea from "../lib/ScrollArea.svelte";
+  import { movableDialog } from "../parts/dialogMove";
+  import ScrollArea from "../parts/ScrollArea.svelte";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import { tempoText } from "../model/format";
   import { metrics } from "../state/metrics.svelte";
   import { meterText } from "../time/position";

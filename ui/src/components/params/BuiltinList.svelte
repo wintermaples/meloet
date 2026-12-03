@@ -8,11 +8,11 @@
   import { untrack } from "svelte";
   import type { SelectedInsert } from "../../bridge";
   import { EFFECT_PARAMS } from "../../bridge/types";
-  import ScrollArea from "../../lib/ScrollArea.svelte";
+  import ScrollArea from "../../parts/ScrollArea.svelte";
   import { send } from "../../state/app.svelte";
   import { t } from "../../text";
-  import Button from "../Button.svelte";
-  import { openContextMenu } from "../menu/contextMenu.svelte";
+  import Button from "../../parts/Button.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import EqButtons from "./EqButtons.svelte";
   import EqGraph from "./EqGraph.svelte";
   import KeyRow from "./KeyRow.svelte";

@@ -7,8 +7,8 @@ import OutputChooser from "../src/components/OutputChooser.svelte";
 import SettingsDialog from "../src/components/SettingsDialog.svelte";
 import SoundHint from "../src/components/SoundHint.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
-import { closeContextMenu, contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
-import { hideTip, TIP_DELAY_MS, tipView } from "../src/lib/tip.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
+import { hideTip, TIP_DELAY_MS, tipView } from "../src/parts/tip.svelte";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

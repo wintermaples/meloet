@@ -4,7 +4,8 @@
 
 import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, type Command, type PluginFavoriteView, type PluginFavoritesView, type PluginSlotRef } from "../../bridge";
 import { t } from "../../text";
-import type { MenuEntry } from "../menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import type { BoxAt } from "../../parts/place";
 
 /** As Rust's `plugin_favorites::name_of`: the spaces at the ends taken off, at most `max` characters; null when nothing is left. */
 export function favoriteText(draft: string, max: number = PLUGIN_FAVORITE_NAME_MAX): string | null {
@@ -21,12 +22,6 @@ export function defaultFavoriteName(plugin: string, favorites: readonly PluginFa
     const name = t("favorite.defaultName", { plugin: [...plugin].slice(0, room).join(""), number });
     if (!taken.has(name)) return name;
   }
-}
-
-/** Where a box opens: the top left of its frame (CSS px from the top left of the window). */
-export interface BoxAt {
-  x: number;
-  y: number;
 }
 
 export type FavoriteBoxKind =

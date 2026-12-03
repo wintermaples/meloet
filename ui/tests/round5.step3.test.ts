@@ -5,9 +5,9 @@ import type { AppState, Command, PluginSlotRef, StatusMessage } from "../src/bri
 import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../scenes/fake";
 import { FAKE_TABLES, FakeParamTables, fakeParamTable } from "../scenes/fakeParams";
 import { ParamTableBook } from "../src/bridge/paramTable";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { stepDb } from "../src/components/mixer/control.svelte";
-import { KEY_COMMIT_MS, KeySteps } from "../src/components/mixer/mixDrag";
+import { KEY_COMMIT_MS, KeySteps } from "../src/parts/mixDrag";
 import MixerStrips from "../src/components/mixer/MixerStrips.svelte";
 import { parseDb, parsePan } from "../src/model/mix";
 import { paramUi } from "../src/state/paramUi.svelte";
@@ -17,9 +17,9 @@ import RightRail from "../src/components/RightRail.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import TrackHeads from "../src/components/TrackHeads.svelte";
 import { regionHz } from "../src/gl/budget";
-import { handleKeydown } from "../src/keys/attach";
-import { keyAction } from "../src/keys/keys";
-import { closeMenu } from "../src/lib/menu";
+import { handleKeydown } from "../src/commands/keydown";
+import { keyAction } from "../src/commands/chords";
+import { closeMenu } from "../src/parts/menu/openMenu";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

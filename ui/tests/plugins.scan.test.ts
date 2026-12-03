@@ -12,7 +12,7 @@ import SettingsDialog from "../src/components/SettingsDialog.svelte";
 import Shelf from "../src/components/Shelf.svelte";
 import StatusLine from "../src/components/StatusLine.svelte";
 import { shelfHasKeys, shelfUi } from "../src/components/tracks.svelte";
-import { handleKeydown } from "../src/keys/attach";
+import { handleKeydown } from "../src/commands/keydown";
 import { t } from "../src/text";
 import * as app from "./fake-app.svelte";
 

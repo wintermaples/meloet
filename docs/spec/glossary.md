@@ -4,7 +4,7 @@ Japanese words that the spec and the screen use often, and the English word to u
 
 This table is for the words that explain, and for the English wording of the screen. Text shown on the screen is Japanese first (`ui/src/text/ja.ts`, the source); its English (`ui/src/text/en.ts`, D4) follows it and uses the words of this table. The names of the values (`color.gray.4`, `space.3`, …) are not translated.
 
-Code names: `ui/src/components/…` are files under that folder; type names come from `crates/meloet-protocol` (and `ui/src/bridge/generated/`) or `crates/meloet-model`.
+Code names: `ui/src/components/…` are files under that folder, and those that start with another folder of `ui/src` (`parts/`, `model/`, `geom/`) are under `ui/src`; type names come from `crates/meloet-protocol` (and `ui/src/bridge/generated/`) or `crates/meloet-model`.
 
 ## The screen and its parts
 
@@ -16,7 +16,7 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | 帯札 | band tab | `BandRow.svelte` | The folded heading of a lower band. |
 | 帯札の行 | band tab row | `BandRow.svelte` | The row of band tabs, just above the status line. |
 | 上のメニューの行 | menu bar | `menu/MenuBar.svelte` | `size.menubar`. |
-| 右クリックの一覧 | context menu | `menu/ContextMenu.svelte` | |
+| 右クリックの一覧 | context menu | `parts/menu/ContextMenu.svelte` | |
 | 再生まわり | transport | `Transport.svelte`, `TransportView` | The top band with play, record, position, tempo. |
 | 入力計 | input meter | `InputMeter.svelte`, `KeyboardsView` | Shows the keyboard, held notes, pedals. |
 | 細い（入力計） | slim | `MeterSize`, `size.meter.slim` | Opposite: 太い = full (`size.meter.full`). |
@@ -33,19 +33,19 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | 右はし（状態行 ・ 計 ・ 帯札の行のはし） | right end | | The right end of a line or a meter. Not the right rail. |
 | 見出し | heading | `heading`, `TrackHeads.svelte` | For a track, "track head". |
 | トラックの見出し | track head | `TrackHeads.svelte` | |
-| 一覧 | list | `menu/MenuList.svelte`, `HistoryList.svelte` | |
+| 一覧 | list | `parts/menu/MenuList.svelte`, `HistoryList.svelte` | |
 | 道具 | tool | `pianoroll/Toolbar.svelte` | 道具の列 = toolbar. |
 | 目盛 | scale marks | `meterScale`, `geom/faderScale.ts`, `pianoroll/rulerMarks.ts` | For meters and faders. Not the musical scale (スケール). |
 | 窓 | window | `PluginWindowView`, `WindowsView` | A plugin window or the meloet window. |
-| 窓の印 | window mark | `WindowMark.svelte` | |
+| 窓の印 | window mark | `parts/WindowMark.svelte` | |
 | 音の設定 | sound settings | `SettingsDialog.svelte`, `SettingsDialogView` | |
 | くわしい設定 | advanced settings | | Inside the sound settings. |
-| 用語の説明 | term tip | `lib/Tip.svelte`, `Term` (ja.ts) | Shows "用語 — 説明" on hover. |
+| 用語の説明 | term tip | `parts/Tip.svelte`, `Term` (ja.ts) | Shows "用語 — 説明" on hover. |
 | 案内 | hint | `Hint`, `SoundHint.svelte`, `RecoveryHint.svelte` | |
 | 文面 | wording | `ja.ts` | The exact text shown on the screen. |
 | 場面 | scene | `scene` (ja.ts) | The first column of the chapter 6 table. |
 | 出る場所 | where shown | | Column of the chapter 6 table. |
-| スクロールの棒 | scroll bar | `lib/HScrollbar.svelte`, `mixer/VScrollbar.svelte` | |
+| スクロールの棒 | scroll bar | `parts/HScrollbar.svelte`, `parts/VScrollbar.svelte` | |
 | 目盛の行 | ruler row | `pianoroll/rulerMarks.ts` | The row of bar numbers at the top of the piano roll and arrange. |
 | 名札・札 | tag | | A marker tag, the take tag, the switch tag. |
 | 2 段目 | second page | | The second page of a dialog (`ダイアログの 2 段目`). 1 段目 = first page. |
@@ -61,10 +61,10 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | 部品 | part | `part.*` (tokens.ts) | |
 | 状態 | state | | |
 | 見本 | sample | `samples.css` | The small drawn parts in chapter 2. |
-| ボタン | button | `Button.svelte` | |
+| ボタン | button | `parts/Button.svelte` | |
 | 切りかえ | toggle | | M, S, ● buttons. |
-| 数字の欄 | number field | `NumberField.svelte`, `ValueField` | |
-| 入力の枠 | input box | `menu/textField.ts` | Where text is typed. |
+| 数字の欄 | number field | `parts/NumberField.svelte`, `ValueField` | |
+| 入力の枠 | input box | `parts/menu/textField.ts` | Where text is typed. |
 | つまみ | knob / handle | `knob`, `PanKnob.svelte` | A round knob (pan), or the handle of a fader or scroll bar. |
 | 溝 | groove | | The line a fader handle moves on. |
 | 地 | background | `bg` | The fill under text or a part. |
@@ -76,7 +76,7 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | 大きさ | size | `size.*` | |
 | 文字 | text | `text.*` | |
 | 色 | color | `color.*` | |
-| 印 | mark | `WindowMark.svelte`, `params/AutoMark.svelte` | |
+| 印 | mark | `parts/WindowMark.svelte`, `params/AutoMark.svelte` | |
 | 選ぶ印 | choice mark | | The 12×12 square mark to choose a row (chapter 2). |
 | 形式の印 | format mark | | LV2, VST3, CLAP. |
 | 内がわ | padding / inside | | The space inside a part. |
@@ -117,7 +117,7 @@ Code names: `ui/src/components/…` are files under that folder; type names come
 | 取り消し | undo | `History` | やりなおし = redo. |
 | 意図 | intent | `Command` | What the screen asks the core to do. The screen sends only intents. |
 | 選択・選ぶ | selection / select | `NoteSelection`, `SelectedClips` | |
-| えらぶ | choose | `ChooserView`, `ChoiceMenu.svelte` | Pick one from a list (output, instrument). |
+| えらぶ | choose | `ChooserView`, `parts/ChoiceMenu.svelte` | Pick one from a list (output, instrument). |
 | 位置 | position | `position` | |
 | 小節・拍・ティック | bar / beat / tick | `BarBeatTick` | |
 | テンポ | tempo | `TempoPointView`, `TempoMap` | |

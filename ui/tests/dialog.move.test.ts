@@ -5,8 +5,8 @@ import { fakeScene } from "../scenes/fake";
 import SettingsDialog from "../src/components/SettingsDialog.svelte";
 import SongDialog from "../src/components/SongDialog.svelte";
 import ScanStoppedDialog from "../src/components/plugins/ScanStoppedDialog.svelte";
-import { handleKeydown } from "../src/keys/attach";
-import { clampOffset } from "../src/lib/dialogMove";
+import { handleKeydown } from "../src/commands/keydown";
+import { clampOffset } from "../src/parts/dialogMove";
 import * as app from "./fake-app.svelte";
 
 vi.mock("../src/state/app.svelte", () => import("./fake-app.svelte"));

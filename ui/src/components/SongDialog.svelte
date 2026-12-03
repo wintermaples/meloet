@@ -1,10 +1,10 @@
 <!-- Song dialog (spec 2 "Dialog", wording in spec 6). The heading is the song name, or the name of the file that could not be read (the owner's decision).
-     Esc is Rust's back (cancel). Enter is the bright button at the right end (keys/attach.ts). -->
+     Esc is Rust's back (cancel). Enter is the bright button at the right end (commands/keydown.ts). -->
 <script lang="ts">
-  import { movableDialog } from "../lib/dialogMove";
-  import ScrollArea from "../lib/ScrollArea.svelte";
+  import { movableDialog } from "../parts/dialogMove";
+  import ScrollArea from "../parts/ScrollArea.svelte";
   import { current, send } from "../state/app.svelte";
-  import Button from "./Button.svelte";
+  import Button from "../parts/Button.svelte";
   import { metrics } from "../state/metrics.svelte";
   import { songDialogLook } from "../model/songDialog";
 

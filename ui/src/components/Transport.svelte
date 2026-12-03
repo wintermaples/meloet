@@ -2,18 +2,18 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { clockOffsetUs, type Command } from "../bridge";
-  import { platformOf } from "../keys/keys";
+  import { platformOf } from "../commands/chords";
   import { glRegion, glSlot, type GlSlot } from "../gl/slot";
-  import { menuOpened } from "../lib/menu";
-  import { term, tip } from "../lib/tip.svelte";
+  import { menuOpened } from "../parts/menu/openMenu";
+  import { term, tip } from "../parts/tip.svelte";
   import { current, onTelemetry, send } from "../state/app.svelte";
   import { t } from "../text";
-  import ChoiceMenu from "./ChoiceMenu.svelte";
+  import ChoiceMenu from "../parts/ChoiceMenu.svelte";
   import MetronomeWindow from "./MetronomeWindow.svelte";
-  import { transportWithSpectrum, type TransportParts } from "./fit";
+  import { transportWithSpectrum, type TransportParts } from "../parts/fit";
   import { PeakHold, peakNumberText, peakText, tempoText } from "../model/format";
   import { metrics } from "../state/metrics.svelte";
-  import NumberField from "./NumberField.svelte";
+  import NumberField from "../parts/NumberField.svelte";
   import ReferenceButton from "./ReferenceButton.svelte";
   import { readMeter, readPosition, readTempo, type ClampNote } from "../model/valueClamp";
   import {

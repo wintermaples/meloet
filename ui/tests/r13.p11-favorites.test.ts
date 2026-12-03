@@ -7,7 +7,7 @@ import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "../src/b
 import { fakeScene, type FakeState } from "../scenes/fake";
 import { lv2Key } from "../scenes/fakeLibrary";
 import { reduceP11 } from "../scenes/fakeP11";
-import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../src/parts/menu/contextMenu.svelte";
 import { insertMenu } from "../src/components/mixer/insertMenu";
 import FavoriteBox from "../src/components/plugins/FavoriteBox.svelte";
 import {

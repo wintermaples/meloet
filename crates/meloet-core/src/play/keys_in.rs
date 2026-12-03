@@ -149,12 +149,16 @@ impl Play {
         }
     }
 
-    /// The ● of a keys track, set by hand. Returns the notice to show.
+    /// The ● of a keys track, set by hand; a frozen track takes none. Returns the notice to
+    /// show.
     pub fn toggle_keys_arm(&mut self, track: u32) -> Option<StatusMessage> {
-        if self.busy() {
+        if self.busy() || self.doc().is_frozen(TrackId(track)) {
             return None;
         }
-        match self.song.toggle_keys_arm(TrackId(track)) {
+        let toggled = self.song.toggle_keys_arm(TrackId(track));
+        // The first ● set by hand keeps one for the keys target, which may be frozen.
+        self.drop_gone_keys();
+        match toggled {
             Err(KeysArmError::TooMany) => Some(StatusMessage::TooManyArmedKeys {
                 max: meloet_protocol::MAX_ARMED_KEYS,
             }),
@@ -174,10 +178,11 @@ impl Play {
         }
     }
 
-    /// The ● set by hand stay only on keys tracks that are in the song.
+    /// The ● set by hand stay only on keys tracks that are in the song and not frozen.
     pub(super) fn drop_gone_keys(&mut self) {
         let doc = self.song.doc.clone();
-        let keys = |t: &TrackId| doc.track(*t).is_some_and(|t| !t.kind.is_vocal());
+        let keys =
+            |t: &TrackId| !doc.is_frozen(*t) && doc.track(*t).is_some_and(|t| !t.kind.is_vocal());
         self.song.session.keys_in.armed.retain(keys);
     }
 
@@ -190,7 +195,8 @@ impl Play {
         }
         let from = self.song.keys_from(track).map(str::to_owned);
         Some(KeysInView {
-            armed: self.song.keys_armed_on(track),
+            // The keys target has the ● with none set by hand, but not while it is frozen.
+            armed: self.song.keys_armed_on(track) && !self.doc().is_frozen(track),
             by_hand: self.song.session.keys_in.armed.contains(&track),
             from_name: from.clone(),
             from_ready: from.is_none(),

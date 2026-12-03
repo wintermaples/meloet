@@ -57,6 +57,7 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) -> Result<(), AiRefusal> {
         let edit = rule.run(&RuleView::of(self.doc()))?;
+        let edit = self.rule_on_plugin_steps(edit).map_err(refusal)?;
         self.ai_step(edit, effects)
     }
 

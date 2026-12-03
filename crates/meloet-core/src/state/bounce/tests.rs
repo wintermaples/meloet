@@ -590,3 +590,82 @@ fn a_job_that_fails_says_why_and_leaves_the_song() {
         reason: ExportFailure::CannotWrite
     }));
 }
+
+#[test]
+fn a_track_changed_while_it_is_turned_into_audio_is_rendered_again_as_it_is_now() {
+    use meloet_protocol::{MixerCommand, StripRef};
+    let (mut m, _, _) = model();
+    let before = steps(&m);
+    let first = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceTrack { track: 1 }),
+    );
+    // One more clip while the job renders: the file would not hold it.
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::CreateClip {
+            track: 1,
+            tick: 16 * BAR,
+        }),
+    );
+    let effects = made(&mut m, first.job.id, "ピアノ（音） 12.wav");
+    assert_eq!(steps(&m), before + 1, "the clip, and no step of the audio");
+    assert_eq!(dropped(&effects), ["ピアノ（音） 12.wav"]);
+    assert_eq!(status(&m), None);
+    assert_eq!(shown(&m).map(|b| b.percent), Some(0), "still at work");
+    let again = asked(&effects).expect("asked for again").clone();
+    assert_ne!(again.job.id, first.job.id);
+    assert_eq!(again.job.span.end(), tracks(&m)[0].clips[2].end);
+    assert_eq!(again.job.doc.tracks[0].clips.len(), 3);
+
+    // The fader is not in what a bounce renders: the second file is the song's.
+    let strip = StripRef::Track { id: 1 };
+    let db = Some(-6.0);
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::SetGain {
+            strip,
+            db,
+            commit: true,
+        }),
+    );
+    let effects = made(&mut m, again.job.id, "ピアノ（音） 13.wav");
+    assert!(asked(&effects).is_none());
+    assert!(dropped(&effects).is_empty());
+    assert_eq!(newest(&m), StepName::Bounce);
+    assert_eq!(tracks(&m).len(), 2);
+    assert!(shown(&m).is_none());
+    assert!(matches!(status(&m), Some(StatusMessage::Bounced { .. })));
+}
+
+#[test]
+fn clips_that_are_gone_when_their_audio_comes_leave_the_song_as_it_is() {
+    let (mut m, first, second) = model();
+    let job = bounce(
+        &mut m,
+        Command::Audio(AudioCommand::BounceToAudio {
+            clips: vec![second],
+        }),
+    )
+    .job
+    .id;
+    // The other clip moves the range of nothing; the chosen one is deleted.
+    cmd(
+        &mut m,
+        Command::Arrange(ArrangeCommand::SelectClip { clip: Some(second) }),
+    );
+    cmd(&mut m, Command::Arrange(ArrangeCommand::DeleteSelected));
+    assert_eq!(tracks(&m)[0].clips.len(), 1);
+    assert_eq!(tracks(&m)[0].clips[0].id, first);
+    let steps_now = steps(&m);
+    let effects = made(&mut m, job, "ピアノ（音） 12.wav");
+    assert!(asked(&effects).is_none());
+    assert_eq!(dropped(&effects), ["ピアノ（音） 12.wav"]);
+    assert_eq!((steps(&m), tracks(&m).len()), (steps_now, 1));
+    let said = status(&m);
+    assert!(
+        matches!(said, Some(StatusMessage::Summary { .. })),
+        "{said:?}"
+    );
+    assert!(shown(&m).is_none());
+}

@@ -57,8 +57,8 @@ enum Phase {
 /// What the audio is rendered for.
 #[derive(Debug)]
 pub(super) enum Purpose {
-    /// 「音のクリップにする」, 「このトラックを音にする」.
-    Bounce(BounceRange),
+    /// 「音のクリップにする」 (with the clips that were chosen), 「このトラックを音にする」.
+    Bounce(BounceRange, Option<Vec<u32>>),
     /// 「クリップをつなげる」 of vocal clips.
     Join(AudioJoin),
     /// The baked sound of a track (`state/freeze.rs`).
@@ -68,7 +68,7 @@ pub(super) enum Purpose {
 impl Purpose {
     fn track(&self) -> TrackId {
         match self {
-            Purpose::Bounce(range) => range.track,
+            Purpose::Bounce(range, _) => range.track,
             Purpose::Join(join) => join.track,
             Purpose::Bake(baking) => baking.track,
         }
@@ -76,7 +76,7 @@ impl Purpose {
 
     fn span(&self) -> TickRange {
         match self {
-            Purpose::Bounce(range) => range.span,
+            Purpose::Bounce(range, _) => range.span,
             Purpose::Join(join) => join.span(),
             Purpose::Bake(baking) => baking.span,
         }
@@ -89,6 +89,8 @@ struct Bouncing {
     /// `Play::serial` of the song.
     serial: u32,
     purpose: Purpose,
+    /// The song the job renders.
+    heard: Arc<Doc>,
     /// The track as it was when the job started.
     shown: TrackRef,
     /// The name the file is asked for.
@@ -115,6 +117,12 @@ pub struct BounceAsk {
     pub bits: RecordFormat,
 }
 
+/// Whether two songs a bounce renders ([`bounce_doc`]) give the same file: the tracks, what
+/// they play from, and the tempo and the meter.
+fn same_heard(a: &Doc, b: &Doc) -> bool {
+    a.tracks == b.tracks && a.timeline == b.timeline && a.audio == b.audio
+}
+
 fn name_of(path: &std::path::Path) -> Option<String> {
     Some(path.file_name()?.to_string_lossy().into_owned())
 }
@@ -130,7 +138,7 @@ impl Model {
             return;
         }
         if let Some(range) = self.play.bounce_clips_range(clips) {
-            self.start_bounce(range, effects);
+            self.start_bounce(range, Some(clips.to_vec()), effects);
         }
     }
 
@@ -142,7 +150,7 @@ impl Model {
         match self.play.bounce_track_range(track) {
             None => {}
             Some(None) => self.notice = Some(StatusMessage::NothingToBounce),
-            Some(Some(range)) => self.start_bounce(range, effects),
+            Some(Some(range)) => self.start_bounce(range, None, effects),
         }
     }
 
@@ -177,7 +185,13 @@ impl Model {
         !busy
     }
 
-    fn start_bounce(&mut self, range: BounceRange, effects: &mut Vec<Effect>) {
+    /// `clips`: the clips chosen, for 「音のクリップにする」.
+    fn start_bounce(
+        &mut self,
+        range: BounceRange,
+        clips: Option<Vec<u32>>,
+        effects: &mut Vec<Effect>,
+    ) {
         if !self.second_engine_free() {
             return;
         }
@@ -188,7 +202,7 @@ impl Model {
         }
         let doc = bounce_doc(song, range.track);
         let wanted = self.play.bounce_file_name(range.track);
-        let purpose = Purpose::Bounce(range);
+        let purpose = Purpose::Bounce(range, clips);
         self.start_render(purpose, doc, ExportTail::UntilSilent, wanted, effects);
     }
 
@@ -252,9 +266,10 @@ impl Model {
             _ => BOUNCE_JOBS + self.bounce.last,
         };
         let scene = self.export_scene();
+        let heard = Arc::new(doc);
         let ask = ExportJob {
             id: job,
-            doc: Arc::new(doc),
+            doc: heard.clone(),
             span: purpose.span(),
             per_track: false,
             tail,
@@ -268,7 +283,7 @@ impl Model {
             measure: None,
         };
         let bits = match purpose {
-            Purpose::Bounce(_) => self.sound.record_format,
+            Purpose::Bounce(..) => self.sound.record_format,
             Purpose::Join(_) => JOIN_BITS,
             // As it is, in 32-bit float.
             Purpose::Bake(_) => RecordFormat::Bits32,
@@ -281,6 +296,7 @@ impl Model {
             job,
             serial: self.play.serial(),
             purpose,
+            heard,
             shown,
             wanted,
             percent: 0,
@@ -290,7 +306,7 @@ impl Model {
 
     /// 「やめる」 of 「音にしています…」; a join is not stopped.
     pub(super) fn cancel_bounce(&mut self, effects: &mut Vec<Effect>) {
-        let bouncing = (self.bounce.now).take_if(|b| matches!(b.purpose, Purpose::Bounce(_)));
+        let bouncing = (self.bounce.now).take_if(|b| matches!(b.purpose, Purpose::Bounce(..)));
         let Some(bouncing) = bouncing else {
             return;
         };
@@ -348,7 +364,7 @@ impl Model {
             return;
         };
         self.notice = Some(match b.purpose {
-            Purpose::Bounce(_) => StatusMessage::BounceFailed { reason },
+            Purpose::Bounce(..) => StatusMessage::BounceFailed { reason },
             Purpose::Join(join) => StatusMessage::ClipWorkFailed {
                 count: join.clips.len() as u32,
             },
@@ -411,8 +427,8 @@ impl Model {
     fn bounce_in(&mut self, b: Bouncing, audio: NewAudio, effects: &mut Vec<Effect>) {
         let same_song = b.serial == self.play.serial();
         let file = audio.file.clone();
-        let range = match b.purpose {
-            Purpose::Bounce(range) => range,
+        let (range, clips) = match b.purpose {
+            Purpose::Bounce(range, clips) => (range, clips),
             // Clips that are gone or other now leave the song as it is, and nothing is said.
             Purpose::Join(join) => {
                 if !(same_song && self.play.join_made(&join, audio, effects)) {
@@ -435,6 +451,31 @@ impl Model {
             self.notice = Some(StatusMessage::BounceGone);
             return;
         }
+        if self.play.song().doc.track(range.track).is_some() {
+            // The file is the sound of the song as the job was given it. Of another song
+            // by now (the notes, the clips, the sound, the tempo, a track its effects
+            // hear), it is made again from the song as it is, and only that is the step.
+            let now = match &clips {
+                Some(clips) => self.play.bounce_clips_range(clips),
+                None => self.play.bounce_track_range(range.track.0).flatten(),
+            };
+            let song = &self.play.song().doc;
+            let doc = now.and_then(|now| bounce_doc(song, now.track));
+            if now != Some(range) || doc.as_ref().is_none_or(|doc| !same_heard(doc, &b.heard)) {
+                self.bounce.unused.push(file);
+                match now {
+                    Some(now) => {
+                        let wanted = self.play.bounce_file_name(now.track);
+                        let purpose = Purpose::Bounce(now, clips);
+                        self.start_render(purpose, doc, ExportTail::UntilSilent, wanted, effects);
+                    }
+                    None if clips.is_none() => self.notice = Some(StatusMessage::NothingToBounce),
+                    // As a join whose clips are gone: nothing is said.
+                    None => {}
+                }
+                return;
+            }
+        }
         let before = self.play.undo_count();
         let notice = (self.play).bounce_made(range.track, audio, range.span.start(), effects);
         if self.play.undo_count() == before {
@@ -448,7 +489,7 @@ impl Model {
     /// `AudioWorkView::bounce`.
     pub(super) fn bounce_view(&self) -> Option<BounceView> {
         let b = self.bounce.now.as_ref()?;
-        matches!(b.purpose, Purpose::Bounce(_)).then(|| BounceView {
+        matches!(b.purpose, Purpose::Bounce(..)).then(|| BounceView {
             track: b.shown.clone(),
             percent: b.percent.min(99),
         })

@@ -255,6 +255,7 @@ Example:
 
 - Arguments: `track`, and optional `first` (an index in the lane, from 0) and `max` (default and most 2000), as `get_notes` takes them; both apply to the points of every lane.
 - Answer: `{track, track_id, lanes: [...]}`; a lane gives what it moves, `resting`, `steps`, `total`, `first`, `next_first` (null when no points are left) and `points` with their indexes in the lane (the indexes `move_automation` and `delete_automation` take).
+- Points that `write_automation` or `move_automation` writes or moves in a lane of steps of a plugin's parameter are put on the parameter's steps only while meloet knows them, which is while its parameters panel shows that plugin; otherwise they stay as given, so give values that are on a step (n / (steps − 1), the `steps` of `get_plugin_params`).
 
 ### `export_song`
 

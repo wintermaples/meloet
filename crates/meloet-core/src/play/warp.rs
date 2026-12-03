@@ -13,6 +13,7 @@ use meloet_model::{
 use meloet_protocol::{AudioClipState, OnsetsState, WarpMarkerView, WarpView};
 
 use super::Play;
+use super::voice_time::nearest_line;
 use crate::onsets::{OnsetAsk, OnsetKey, Onsets, OnsetsDone};
 use crate::state::Effect;
 
@@ -285,7 +286,7 @@ impl Play {
             .filter(|&(&src, _)| from < src && src < to)
             .filter_map(|(&src, &strength)| {
                 let tick = clock.tick_at(&map, warp.at_of(src as f64));
-                let line = (tick / grid as f64).round() * grid as f64;
+                let line = nearest_line(|_| grid, &map, tick);
                 let at = clock.frame_at(&map, line).round();
                 (at >= 0.0).then_some(WarpTarget {
                     src,

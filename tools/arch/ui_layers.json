@@ -56,7 +56,7 @@
     {
       "edge": "features/arrange -> features/ai",
       "why": "Arrange.svelte reads aiPointMenuRow of aiPoint.svelte.ts",
-      "remove": "its row becomes an operation (R6)"
+      "remove": "its row becomes an operation"
     },
     {
       "edge": "features/arrange -> features/automation",
@@ -116,7 +116,7 @@
     {
       "edge": "features/mixer -> features/input",
       "why": "Fader.svelte, PanKnob.svelte and SendBar.svelte open the learn menu (openLearnMenu, learnRow of learnMenu.ts)",
-      "remove": "its rows become operations (R6)"
+      "remove": "its rows become operations"
     },
     {
       "edge": "features/mixer -> features/params",
@@ -126,32 +126,32 @@
     {
       "edge": "features/mixer -> features/plugins",
       "why": "insertMenu.ts and MixerStrips.svelte read keepFavoriteRow of favorites.svelte.ts",
-      "remove": "its row becomes an operation (R6)"
+      "remove": "its row becomes an operation"
     },
     {
       "edge": "features/mixer -> features/shelf",
       "why": "insertMenu.ts, InsertSlot.svelte and MixerStrips.svelte open the shelf (openShelf of shelfUi.svelte.ts); Strip.svelte places a dragged insert with moveSlot of the same file (pure slot arithmetic)",
-      "remove": "openShelf becomes an operation (R6); moveSlot goes to geom/ when a second feature uses it, or to the mixer"
+      "remove": "openShelf becomes an operation; moveSlot goes to geom/ when a second feature uses it, or to the mixer"
     },
     {
       "edge": "features/mixer -> features/tracks",
       "why": "insertMenu.ts reads chainRows of templates.svelte.ts; MixerStrips.svelte reads vocalInputRows of trackMenu.ts",
-      "remove": "their rows become operations (R6)"
+      "remove": "their rows become operations"
     },
     {
       "edge": "features/params -> features/input",
       "why": "ParamRow.svelte and PluginParamRow.svelte open the learn menu (openLearnMenu, insertKnob, pluginKnob of learnMenu.ts)",
-      "remove": "its rows become operations (R6)"
+      "remove": "its rows become operations"
     },
     {
       "edge": "features/params -> features/shelf",
       "why": "ParamsPanel.svelte opens the shelf (openShelf of shelfUi.svelte.ts)",
-      "remove": "it becomes an operation (R6)"
+      "remove": "it becomes an operation"
     },
     {
       "edge": "features/pianoroll -> features/ai",
       "why": "Roll.svelte reads aiPointMenuRow of aiPoint.svelte.ts",
-      "remove": "its row becomes an operation (R6)"
+      "remove": "its row becomes an operation"
     },
     {
       "edge": "features/pianoroll -> features/timeline",
@@ -171,12 +171,12 @@
     {
       "edge": "features/shelf -> features/plugins",
       "why": "Shelf.svelte nests ScanStrip and reads favoriteRowMenu, categoryHeadingMenu of favorites.svelte.ts",
-      "remove": "the shell passes the strip in (band rebuild); the rows become operations (R6)"
+      "remove": "the shell passes the strip in (band rebuild); the rows become operations"
     },
     {
       "edge": "features/status -> features/automation",
       "why": "StatusLine.svelte reads laneAddOpenFor of laneAdd.svelte.ts (which head's lane list is open; the list opens at its button and sends addLane, so it is not state)",
-      "remove": "it goes with the context menus' operations (R6)"
+      "remove": "it goes with the context menus' operations"
     },
     {
       "edge": "features/status -> features/export",
@@ -186,7 +186,7 @@
     {
       "edge": "features/status -> features/help",
       "why": "StatusLine.svelte reads keyList of keyList.svelte.ts (whether the key list is open)",
-      "remove": "its open flag goes with the Esc list (R4)"
+      "remove": "its open flag goes with the Esc list"
     },
     {
       "edge": "features/status -> features/history",
@@ -221,17 +221,17 @@
     {
       "edge": "features/tracks -> features/ai",
       "why": "trackMenu.ts reads aiPointMenuRow of aiPoint.svelte.ts",
-      "remove": "its row becomes an operation (R6)"
+      "remove": "its row becomes an operation"
     },
     {
       "edge": "features/tracks -> features/arrange",
       "why": "TrackHeads.svelte nests ClashHead; trackMenu.ts reads clashMenuRow of clash.ts",
-      "remove": "the shell passes the head in (band rebuild); the row becomes an operation (R6)"
+      "remove": "the shell passes the head in (band rebuild); the row becomes an operation"
     },
     {
       "edge": "features/tracks -> features/automation",
       "why": "TrackHeads.svelte nests LaneHead and LaneAddRow, opens the lane list (openLaneAdd, laneAddOpenFor of laneAdd.svelte.ts) and the lane menu (laneMenu of laneMenu.ts)",
-      "remove": "the shell passes the lanes' heads in (band rebuild); the lists become operations (R6)"
+      "remove": "the shell passes the lanes' heads in (band rebuild); the lists become operations"
     },
     {
       "edge": "features/tracks -> features/history",
@@ -246,12 +246,12 @@
     {
       "edge": "features/tracks -> features/plugins",
       "why": "trackMenu.ts reads keepFavoriteRow of favorites.svelte.ts",
-      "remove": "its row becomes an operation (R6)"
+      "remove": "its row becomes an operation"
     },
     {
       "edge": "features/tracks -> features/shelf",
       "why": "TrackHeads.svelte opens the shelf (openShelf of shelfUi.svelte.ts)",
-      "remove": "it becomes an operation (R6)"
+      "remove": "it becomes an operation"
     },
     {
       "edge": "features/tracks -> features/takes",
@@ -260,52 +260,52 @@
     },
     {
       "edge": "commands -> features/ai",
-      "why": "the key actions reach aiRecord.ts; they become the feature's operations (R4, R7)",
+      "why": "the key actions reach aiRecord.ts; they become the feature's operations",
       "imports": ["commands/keydown.ts -> features/ai/aiRecord.ts"]
     },
     {
       "edge": "commands -> features/arrange",
-      "why": "the palette's clip rows read bounceable of bounce.ts: they become the arrange's operations and a provider of the registry (R2, R6)",
+      "why": "the palette's clip rows read bounceable of bounce.ts: they become the arrange's operations and a provider of the registry",
       "imports": ["commands/palette.ts -> features/arrange/bounce.ts"]
     },
     {
       "edge": "commands -> features/automation",
-      "why": "the key actions reach laneKeys.ts; they become the feature's operations (R4, R7)",
+      "why": "the key actions reach laneKeys.ts; they become the feature's operations",
       "imports": ["commands/keydown.ts -> features/automation/laneKeys.ts"]
     },
     {
       "edge": "commands -> features/export",
-      "why": "the Esc order reads exportedOpen of exported.ts (whether 「書き出しました」 is open): it goes with the Esc list (R4)",
+      "why": "the Esc order reads exportedOpen of exported.ts (whether 「書き出しました」 is open): it goes with the Esc list",
       "imports": ["commands/back.ts -> features/export/exported.ts"]
     },
     {
       "edge": "commands -> features/help",
-      "why": "keyList.svelte.ts: its open flag goes with the Esc list (R4); the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
+      "why": "keyList.svelte.ts: its open flag goes with the Esc list; the module types its folds with commands/keyList.ts, so it cannot go to state/ whole",
       "imports": ["commands/back.ts -> features/help/keyList.svelte.ts", "commands/keydown.ts -> features/help/keyList.svelte.ts"]
     },
     {
       "edge": "commands -> features/history",
-      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations (R4, R7)",
+      "why": "the keys of the history band reach historyUi.svelte.ts (it reads the focus from the DOM); they become the feature's operations",
       "imports": ["commands/keydown.ts -> features/history/historyUi.svelte.ts"]
     },
     {
       "edge": "commands -> features/input",
-      "why": "the key actions reach learnMenu.ts and typed.svelte.ts; they become the feature's operations (R4, R6, R7)",
+      "why": "the key actions reach learnMenu.ts and typed.svelte.ts; they become the feature's operations",
       "imports": ["commands/keydown.ts -> features/input/learnMenu.ts", "commands/keydown.ts -> features/input/typed.svelte.ts"]
     },
     {
       "edge": "commands -> features/pianoroll",
-      "why": "the key actions reach commands.ts; they become the feature's operations (R4, R7)",
+      "why": "the key actions reach commands.ts; they become the feature's operations",
       "imports": ["commands/keydown.ts -> features/pianoroll/commands.ts"]
     },
     {
       "edge": "commands -> features/shelf",
-      "why": "the shelf's keys reach shelfUi.svelte.ts (shelfToggle, shelfHasKeys and the commands of ↑ ↓ Enter F Space; a click sets where keys go); they become the feature's operations (R4, R7). The file cannot go to state/: it reads commands/back.ts and the shelf's lists",
+      "why": "the shelf's keys reach shelfUi.svelte.ts (shelfToggle, shelfHasKeys and the commands of ↑ ↓ Enter F Space; a click sets where keys go); they become the feature's operations. The file cannot go to state/: it reads commands/back.ts and the shelf's lists",
       "imports": ["commands/keydown.ts -> features/shelf/shelfUi.svelte.ts"]
     },
     {
       "edge": "commands -> features/timeline",
-      "why": "timeline/keys.ts: becomes operations (R4); sectionOrderBack of sectionOrder.svelte.ts (Esc) sends endHearSections: it becomes a step of the Esc list (R4)",
+      "why": "timeline/keys.ts: becomes operations; sectionOrderBack of sectionOrder.svelte.ts (Esc) sends endHearSections: it becomes a step of the Esc list",
       "imports": [
         "commands/keydown.ts -> features/timeline/keys.ts",
         "commands/keydown.ts -> features/timeline/sectionOrder.svelte.ts"
@@ -313,7 +313,7 @@
     },
     {
       "edge": "commands -> features/tracks",
-      "why": "the palette reads the selected track's rows from trackContextMenu of trackMenu.ts: its rows become operations (R6)",
+      "why": "the palette reads the selected track's rows from trackContextMenu of trackMenu.ts: its rows become operations",
       "imports": ["commands/palette.ts -> features/tracks/trackMenu.ts"]
     },
     {
@@ -333,7 +333,7 @@
     },
     {
       "edge": "parts -> commands",
-      "why": "the key names a menu row shows come from the registry (R3, R6)",
+      "why": "the key names a menu row shows come from the registry",
       "imports": ["parts/menu/ContextMenu.svelte -> commands/chords.ts"]
     }
   ]

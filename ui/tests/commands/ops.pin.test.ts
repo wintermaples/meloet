@@ -123,7 +123,7 @@ function keyListText(state: AppState, deps: KeyDeps): string[] {
 
 function pinText(): string {
   const out = [
-    "# The operations of the screen (written by ui/tests/ops.pin.test.ts; read its head before changing this file).",
+    "# The operations of the screen (written by ui/tests/commands/ops.pin.test.ts; read its head before changing this file).",
     "# Keys: Linux and Windows | Mac. Columns are separated by tabs.",
   ];
   for (const s of SCENES) {

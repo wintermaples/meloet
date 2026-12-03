@@ -7,8 +7,8 @@ import type { KeyCount } from "./KeyCount";
 export type NoteSelection = { count: number, 
 /**
  * The keys of the first `NOTE_SELECTION_KEYS` selected notes, in the order of the take.
- * The mocks show at most 4 note names in the status line ("D4 E4 F4" in A-PianoRoll,
- * "C3 E3 G3 C4" in F-PRPlay and F-PRRec); none shows more selected notes than names.
+ * The mocks show at most 4 note names in the status line ("D4 E4 F4" in the scene pianoRoll,
+ * "C3 E3 G3 C4" in the scenes pianoRollPlay and pianoRollRec); none shows more selected notes than names.
  */
 keys: Array<number>, 
 /**

@@ -343,7 +343,7 @@ describe("Q, and Delete on points (spec 4)", () => {
 });
 
 describe("fake scene pianoRoll", () => {
-  it("the number of CC tags is the same as mock A-PianoRoll (5 pedal, 6 points, 0 points). CC 7 as well", async () => {
+  it("the number of CC tags is the same as the scene pianoRoll (5 pedal, 6 points, 0 points). CC 7 as well", async () => {
     const t = fakeScene("pianoRoll")!.state;
     const transport = createFakeTransport(t);
     const shownTake = decodeTake(await transport.takeNotes(t.pianoRoll.take!));

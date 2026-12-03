@@ -1,5 +1,5 @@
 <!-- The params panel (the right panel; spec 3 table, "Params panel": heading 24, name, format and place 48, search box 32, the list;
-     mocks F4-Mixer, F-ParamFew, F-ParamMany, F-ParamNoWindow, F5-MixerBypass, R9-Params). Core keeps the chosen item
+     mocks F-ParamMany, R9-Params). Core keeps the chosen item
      (AppState.params.selected). Only the screen keeps the search text (paramUi); it is emptied when the chosen item changes.
      For the same item in the same slot, the search text, open groups and scroll stay even when the list number (table)
      changes (undo, redo). The name row: the name, the format mark (「最初から入っている」 for built-in ones), 「とばす」 for an insert
@@ -97,7 +97,7 @@
     paramUi.query = "";
   }
 
-  /** For a plugin that cannot open its window yet, the first 2 sentences are gray.10 and the rest gray.8 (mock F-ParamNoWindow). */
+  /** For a plugin that cannot open its window yet, the first 2 sentences are gray.10 and the rest gray.8 (the scene paramNoWindow). */
   const notice = $derived.by(() => {
     if (!plugin || plugin.window === "opens") return null;
     const sentences = t(plugin.window === "notYet" ? "msg.windowNotYet" : "msg.noWindow").match(/[^。]+。/g) ?? [];
@@ -235,7 +235,7 @@
     background: var(--color-gray-2);
     box-shadow: inset 0 0 0 var(--line-hair) var(--color-gray-8);
   }
-  /* Name, format and place (height 48; mock F4-Mixer: 12 left and right, a line.thin line below). */
+  /* Name, format and place (height 48; the scene mixer: 12 left and right, a line.thin line below). */
   .who {
     height: calc(2 * var(--size-row));
     flex-shrink: 0;
@@ -269,7 +269,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* A plugin that cannot open its window yet, or has none (mock F-ParamNoWindow: a gray.7 line.mark on the left). */
+  /* A plugin that cannot open its window yet, or has none (the scene paramNoWindow: a gray.7 line.mark on the left). */
   .notice {
     flex-shrink: 0;
     display: flex;

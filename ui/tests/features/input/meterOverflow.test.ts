@@ -220,9 +220,8 @@ describe("the fit with the overflow part", () => {
     expect(meterFit({ ...input, available: 875 })).toMatchObject({ modulation: false, pitchBend: true, inOverflow: new Set(["modulation"]) });
     expect(meterFit({ ...input, available: 796 })).toMatchObject({ modulation: false, pitchBend: true });
     expect(meterFit({ ...input, available: 795 })).toMatchObject({ pitchBend: false, inOverflow: new Set(["modulation", "pitchBend"]) });
-    // Then the name: 500 + 176 + 30 = 706.
-    expect(meterFit({ ...input, available: 706 }).nameWidth).toBe("size.meter.name.slim");
-    expect(meterFit({ ...input, available: 705 }).nameWidth).toBe("part.meter.name.slim-narrow");
+    // The name keeps its 176 (cut with 「…」 when the row is still too narrow).
+    expect(meterFit({ ...input, available: 10 }).nameWidth).toBe("size.meter.name.slim");
   });
 
   it("a part that came after the rules going in makes room for the button first", () => {

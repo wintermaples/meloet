@@ -165,7 +165,7 @@ The spaces and sizes in the tables below are built only from multiples of 4. At 
 | `size.meter.full` | 52 / 65 | Input meter, full |
 | `size.meter.slim` | 24 / 30 | Input meter, slim |
 | `size.meter.name` | 108 / 135 | Name field of the input meter (148 for a long name) |
-| `size.meter.name.slim` | 176 / 220 | Upper limit of the name when slim (128 in a narrow window) |
+| `size.meter.name.slim` | 176 / 220 | Upper limit of the name when slim |
 | `size.bandrow` | 24 / 30 | Band tab row, where the folded headings line up |
 | `size.status` | 24 / 30 | Status line |
 | `size.row` | 24 / 30 | Headings, table rows, inspector rows, buttons |
@@ -198,10 +198,9 @@ The spaces and sizes in the tables below are built only from multiples of 4. At 
 ## Rules for the scale
 
 - 2 steps: 100 % and 125 % (user). The same scale is applied to text, space and sizes. Lines follow the table above.
-- When the width is not enough after scaling up, hide things in this order. (1) Transport: song name (leave a 28-wide ▾), CPU load, count-in (leave a 20-wide ▾ on the metronome), position labels. A part that leaves no ▾ of its own goes into the overflow part at the right end of its row (spec 3 “Fitting in the smallest window”; user). (2) Input meter when slim: modulation, pitch bend. (3) Band tabs: counts and current values. (4) Piano roll: start with the left and right panels folded.
+- When the width is not enough after scaling up, hide things in this order. (1) Transport: song name (leave a 28-wide ▾), CPU load, count-in (leave a 20-wide ▾ on the metronome). A part that leaves no ▾ of its own goes into the overflow part at the right end of its row (spec 3 “Fitting in the smallest window”; user). (2) Input meter when slim: modulation, pitch bend. (3) Band tabs: counts and current values. (4) Piano roll: start with the left and right panels folded.
 - Names, keys, link marks, held notes, and the numbers of position and time are never removed at any scale.
 - Example: in a 1600×900 window at 125 % (a page of 1280×720), the piano roll shows 22 rows of notes (the arrange keeps 136, spec 3). With the velocity band folded, 28 rows.
-- The narrow form of the transport after the position labels are hidden: the position box is 32 high, space.2 inside, space.3 between bar and time. The master is 100 wide (space.1 between 「マスター」 and the value).
 - The key hints written next to buttons (Space, R, L, C, 1, 2, 3, and so on) are hidden before anything else when the width is not enough. At 100 % in a 1280-wide window, the keys of the transport are not shown. The keys of the toolbar are shown.
 - When the input meter is full, the value of 「弾くと鳴る先」 shows the track and instrument names, like 「1 ピアノ ・ グランドピアノ」. If the width is not enough, hide in this order: modulation → pitch bend → the keyboard picture to thin keys (width 8) → the instrument name of the target (show only 「1 ピアノ」) → the 「弾くと鳴る先」 label → sustain. Never remove the link mark, the name, the keyboard picture, held notes, velocity, and the target track. During audition, never remove 「ためし弾き ・ （音源の名前）」.
 - While a hint text is shown at the right end of the input meter (no keyboard, no output yet), hide in this order: modulation → pitch bend → the keyboard picture to thin keys → the second sentence of the hint (「下でえらんでください」「つながなくても、マウスで音を書けます。」) → sustain → cut the end of the remaining first sentence to 「…」. The hint says what to do now, so it stays longer than the readings.

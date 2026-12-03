@@ -152,7 +152,7 @@ describe("mixer instrument slot (spec 3, vocal track head)", () => {
   });
 });
 
-describe("input meter band (split left and right; spec 2, spec 3 (31-C), mocks F7-VocalTrack / R11-Fit)", () => {
+describe("input meter band (split left and right; spec 2, spec 3 (31-C), mock F7-VocalTrack)", () => {
   it("split left and right when there is a vocal track with ● or a chosen vocal track. The right has the input name and track, scale marks, monitor", () => {
     show(InputMeter, scene("vocalTrack"));
     expect(q('[data-test="meter-keys-half"]')).not.toBeNull();

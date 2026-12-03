@@ -151,7 +151,7 @@
 </div>
 
 <style>
-  /* As ParamRow (mock F4-Mixer): 8 left and right, gap 8, a line.row line below. */
+  /* As ParamRow (the scene mixer): 8 left and right, gap 8, a line.row line below. */
   .row {
     height: var(--part-param-height);
     flex-shrink: 0;

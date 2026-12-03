@@ -1,4 +1,4 @@
-<!-- The middle of the piano roll (mock A-PianoRoll): the ruler, the keyboard column, the note area, the velocity lane.
+<!-- The middle of the piano roll (the scene pianoRoll): the ruler, the keyboard column, the note area, the velocity lane.
      The note area and the velocity lane are one WebGL canvas (pianoRoll), drawn only when the notes or the visible range change.
      With 「ほかのトラックも見る」 on, the notes of other tracks are drawn on that canvas too, under the shown clip's notes (ghosts.ts).
      The keyboard column is one small canvas (pianoRollKeys), lit by held keys and sounding notes.
@@ -1357,7 +1357,7 @@
       keepWidthsOf(markerW, ids);
     });
   });
-  /** Drum row names. Rows hit in this clip are gray.10, others gray.9 (mock R7-Drum; unused rows are not darkened either). */
+  /** Drum row names. Rows hit in this clip are gray.10, others gray.9 (the scene drumRoll; unused rows are not darkened either). */
   const usedKeys = $derived.by(() => {
     const used = new Set<number>();
     if (!drums || !n) return used;
@@ -1723,7 +1723,7 @@
     padding: 0 var(--space-1);
     border-right: var(--line-hair) solid var(--color-gray-6);
   }
-  /* Vertical − ＋ (mock A-PianoRoll): 20 wide, 18 high toggles. 「使えない」 at the smallest and largest steps. */
+  /* Vertical − ＋ (the scene pianoRoll): 20 wide, 18 high toggles. 「使えない」 at the smallest and largest steps. */
   .vzoom {
     box-sizing: border-box;
     display: inline-flex;
@@ -1828,7 +1828,7 @@
     flex: 1;
     min-width: 0;
   }
-  /* Drum row names (mock R7-Drum): the gray.5 background is WebGL (key-shapes across the column), the names are HTML over it. */
+  /* Drum row names (the scene drumRoll): the gray.5 background is WebGL (key-shapes across the column), the names are HTML over it. */
   .drums .keys {
     position: relative;
   }
@@ -1907,7 +1907,7 @@
     pointer-events: none;
     z-index: 2;
   }
-  /* The hint where there is no clip (mock F-PREmpty; the same shape as the 「音が出ました」 box). A box that cannot be pressed, so the note area below can be pressed. */
+  /* The hint where there is no clip (the scene pianoRollEmpty; the same shape as the 「音が出ました」 box). A box that cannot be pressed, so the note area below can be pressed. */
   .empty-hint {
     position: absolute;
     left: var(--space-6);

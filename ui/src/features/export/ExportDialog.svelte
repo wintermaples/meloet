@@ -1,10 +1,10 @@
-<!-- Export (spec 3 34-B, 41-A, 42-C; spec 2 "Dialog"; spec 6 "Before export"; mock F7-Export, F-Export, F8-ExportCheck, F8-ExportClip, R11-Fit).
+<!-- Export (spec 3 34-B, 41-A, 42-C; spec 2 "Dialog"; spec 6 "Before export"; mocks F7-Export, F-Export, F8-ExportCheck, F8-ExportClip).
      Range, format, 「マスター」 of 「トラックごと」, loudness, where to save, the check before export (while counting, 「書き出す」 can be pressed once a number has come; soloed tracks are told here), 「くわしく」.
      「ほかのソフトへ渡す」 is a fourth range: wav into a new folder, so 「形」 and 「音の大きさ」 are not shown and a line says what the folder gets.
      「箱に詰める」 is a fifth: the song and what it needs into a new folder, so 「マスター」 and 「くわしく」 are not shown either.
      When 「書き出す」 finds its files there already, Rust keeps the dialog and asks in the place of the check, with 「このまま書き出す」 (protocol 39).
      The content is a copy of Rust's export.dialog; the screen only sends intents.
-     When it does not fit the window, the heading and the bottom buttons stay and the inside scrolls (R11-Fit). -->
+     When it does not fit the window, the heading and the bottom buttons stay and the inside scrolls (). -->
 <script lang="ts">
   import type { ExportChange, ExportDialogView, ExportFormat, ExportLoudness, ExportMaster, ExportMidiTracks, ExportRange, ExportTail } from "../../bridge";
   import { movableDialog } from "../../parts/dialogMove";

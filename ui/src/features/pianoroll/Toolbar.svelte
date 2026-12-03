@@ -1,6 +1,6 @@
-<!-- The piano roll toolbar (the top row of the band in mock A-PianoRoll, F-PRPlay, F-PRRec).
+<!-- The piano roll toolbar (the top row of the band in the scenes pianoRoll, pianoRollPlay and pianoRollRec).
      「▾ ピアノロール」 (pressing folds it), the track name, the take switch tag, the tools (select, draw, erase, with keys at the right end), horizontal − ＋ (the same shape as R3-Arrange),
-     grid (a list), triplet, scale lock and the scale ▾. On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (F-PR150).
+     grid (a list), triplet, scale lock and the scale ▾. On a drum track, scale lock and ▾ are 「使えない」 (spec 3, spec 6). If there is not enough width, the tool keys and then the track name are hidden (the scene pianoRoll125).
      After the tools, 「1 音ずつ」 (always shown, so it is part of what the row keeps; 「使えない」 while the song moves).
      Between 「三連符」 and scale lock, 「耳コピ」 (「使えない」 on a vocal clip and on drums).
      Right of the track name, 「ほかのトラックも見る ▾」 (「使えない」 on a drum track), then 「パターン ▾」 (only

@@ -1,4 +1,4 @@
-<!-- A plugin parameter row (spec 2 "Parameter row"; mocks F-ParamFew, F-ParamMany, F-ParamNoWindow). The same form as ParamRow.
+<!-- A plugin parameter row (spec 2 "Parameter row"; mock F-ParamMany). The same form as ParamRow.
      Name and value text exactly as the plugin gives them. The value is 0..1 (ParamRow.value). A row whose value is unknown:
      bar not filled, no handle, value 「—」 (user). While dragging the bar, only the screen moves first, with
      SetPluginParam { commit: false } at most once a frame; release sends commit: true as one step. Esc sends CancelMixPreview.

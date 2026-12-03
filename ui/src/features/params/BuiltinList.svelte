@@ -1,4 +1,4 @@
-<!-- The parameter list of a built-in effect (mocks F4-Mixer, R6-Delay). Those with a heading are in groups; only rows left by the search box.
+<!-- The parameter list of a built-in effect (mock R6-Delay). Those with a heading are in groups; only rows left by the search box.
      Above it, 「プリセット ▾」: the name of the preset the values are, on in the accent, or 「プリセット ▾」; it opens PresetMenu.
      A compressor or a gate on a track has 「何の音で下げるか」 (KeyRow) at the head of the list.
      ↑ ↓ choose a row. Enter: the typing box for a smooth value, the list of steps for a stepped value, a toggle for on/off (spec 3 (86-6)).

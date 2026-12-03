@@ -51,7 +51,7 @@ export interface SelectedSummary {
 }
 
 /**
- * A summary of the selected notes (the right panel 「選んだノート」 in mock A-PianoRoll). Null if nothing is selected.
+ * A summary of the selected notes (the right panel 「選んだノート」 in the scene pianoRoll). Null if nothing is selected.
  * Positions are in the song (the take's 0 is the clip's start + takeOffset).
  */
 export function selectedSummary(

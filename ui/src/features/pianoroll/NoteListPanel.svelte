@@ -1,4 +1,4 @@
-<!-- The content of 「ノートの一覧」 on the left of the piano roll (the left panel of mock A-PianoRoll, F-WidePR). The heading (「▾ ノートの一覧 23」) and the folded vertical heading are
+<!-- The content of 「ノートの一覧」 on the left of the piano roll (the left panel of mock F-WidePR). The heading (「▾ ノートの一覧 23」) and the folded vertical heading are
      drawn by the band part (PianoRoll.svelte). This draws only the open content, filling the parent box. The shown take is `shown` (shown.svelte.ts).
      A row of field headings (position, note, length, Vel), and a row per note (spec 2 "List row", height size.row.s). So that tens of thousands of notes are not heavy,
      only the visible rows are made. Pressing a row selects that note (Shift adds). Rust selects (this only sends selectNotes).
@@ -297,7 +297,7 @@
     background: var(--color-gray-3);
     overflow: hidden;
   }
-  /* Field widths are from mock A-PianoRoll (76, 40, 52, the rest). */
+  /* Field widths are from the scene pianoRoll (76, 40, 52, the rest). */
   .cols {
     display: grid;
     grid-template-columns: var(--mock-notelist-position) var(--mock-notelist-key) var(--mock-notelist-length) 1fr;
@@ -314,7 +314,7 @@
     padding: 0 var(--mock-notelist-cell-pad);
     overflow: hidden;
   }
-  /* Drum piece names (mock R7-Drum: the body face even inside the list). 「…」 if it does not fit. */
+  /* Drum piece names (the scene drumRoll: the body face even inside the list). 「…」 if it does not fit. */
   .cols > .name {
     font-family: var(--font-sans);
     text-overflow: ellipsis;

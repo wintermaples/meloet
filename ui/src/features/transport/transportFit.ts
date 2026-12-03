@@ -7,7 +7,7 @@ import { fold, type FoldStep } from "../../parts/fit";
  * 「重ねる」 stands for itself and 「弾き直し」 beside it: the two come and go together. keys are the key hints at the right end
  * of buttons (spec 4).
  */
-export type TransportPart = "keepPlayed" | "keys" | "songName" | "load" | "countIn" | "positionLabels" | "overdub";
+export type TransportPart = "keepPlayed" | "keys" | "songName" | "load" | "countIn" | "overdub";
 
 /**
  * The order of hiding: 「さっきのを残す」 first of all (nothing that was there before gives way to it), then the key hints, then
@@ -20,7 +20,6 @@ export const TRANSPORT_ORDER: readonly FoldStep<TransportPart>[] = [
   { part: "songName", leaves: "stub" },
   { part: "load", leaves: "overflow" },
   { part: "countIn", leaves: "stub" },
-  { part: "positionLabels", leaves: "hide" },
   { part: "overdub", leaves: "overflow" },
 ];
 
@@ -43,7 +42,7 @@ export interface TransportFit {
 
 /** Everything in the row (before the first measure). */
 export const ALL_SHOWN: TransportFit = {
-  shown: { keepPlayed: true, keys: true, songName: true, load: true, countIn: true, positionLabels: true, overdub: true },
+  shown: { keepPlayed: true, keys: true, songName: true, load: true, countIn: true, overdub: true },
   inOverflow: new Set(),
   spectrum: false,
 };

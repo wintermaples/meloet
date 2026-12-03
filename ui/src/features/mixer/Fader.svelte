@@ -1,4 +1,4 @@
-<!-- Fader (spec 2 "Fader", "Scale marks of meters and faders", mock F4-Mixer). Scale mark text on the left, the groove and handle in the middle.
+<!-- Fader (spec 2 "Fader", "Scale marks of meters and faders", the scene mixer). Scale mark text on the left, the groove and handle in the middle.
      The bottom is −∞ (A-14). Holding and moving up and down moves only the screen first and sends sound-only intents (commit: false). Release is one step (faderControl).
      Focus with Tab; ↑ ↓ by 1 dB, 0.1 dB with Shift, Home for 0.0 dB, Enter to type (spec 3 (86-7); the box is in the value place of Strip). -->
 <script lang="ts">

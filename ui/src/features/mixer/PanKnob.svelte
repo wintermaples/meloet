@@ -1,4 +1,4 @@
-<!-- The pan row (mock F4-Mixer: 「パン」, the knob, the value). The knob is a circle of diameter 24, gray.8 border, gray.10 needle (spec 2 "Pan knob").
+<!-- The pan row (the scene mixer: 「パン」, the knob, the value). The knob is a circle of diameter 24, gray.8 border, gray.10 needle (spec 2 "Pan knob").
      Hold and move right or up for right, left or down for left (1 px is 1 at 100 % scale). While moving, the needle is accent and the start angle is a gray.7 needle.
      Keys (spec 3 (86-7)): ← → by 1, by 10 with Shift, Home for C, Enter to type. -->
 <script lang="ts">
@@ -100,7 +100,7 @@
   .knob:hover {
     border-color: var(--color-gray-10);
   }
-  /* The needle goes up from the center, 3/4 of the radius (9 / 12 in mock F4-Mixer). */
+  /* The needle goes up from the center, 3/4 of the radius (9 / 12 in the scene mixer). */
   .needle {
     position: absolute;
     left: 50%;

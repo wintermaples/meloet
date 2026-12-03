@@ -54,7 +54,7 @@ describe("grid and scales", () => {
 });
 
 describe("how it shows when opened", () => {
-  it("vertical: A-PianoRoll (E5 with 41 rows) and F-PR150 (D4 with 18 rows). Notes C3–C5", () => {
+  it("vertical: the scene pianoRoll (E5 with 41 rows) and the scene pianoRoll125 (D4 with 18 rows). Notes C3–C5", () => {
     expect(G.fitTopKey({ low: 48, high: 72 }, 41)).toBe(76);
     expect(G.fitTopKey({ low: 48, high: 72 }, 18)).toBe(62);
     expect(G.fitTopKey(null, 41)).toBe(80);

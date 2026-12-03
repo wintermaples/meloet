@@ -481,10 +481,9 @@ describe("rect lists", () => {
     ]);
     expect(ofColor(b, "color.line.beat")).toEqual([[30, 0, 31, 10]]);
   });
-  it("the border gap of the shrunk arrange is the A-PianoRoll mock value", () => {
-    // The mock boards keep the accent of before (spec 1).
+  it("the border of the shrunk arrange is accent, 1 inside the band (user)", () => {
     expect(OVERVIEW.frame).toBe("color.accent.ink");
-    expect(mockHtml("A-PianoRoll")).toContain(`top:${OVERVIEW.inset}px;width:256px;height:37px;border:1px solid #FFB000`);
+    expect(OVERVIEW.inset).toBe(1);
   });
   it("shrunk arrange: only a 1 px border", () => {
     const b = batch();

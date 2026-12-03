@@ -1,5 +1,5 @@
 // How the place to fetch the sound pack is shown (spec 2 "Hint band (sound pack)", spec 3 43-B, 44-A, 45-A;
-// mock F8-PackAsk, F8-PackGet, F8-PackFail, Opt8-PackShow, R12-Fit). Pure functions that do not know the DOM.
+// mocks F8-PackAsk, F8-PackGet, F8-PackFail, Opt8-PackShow). Pure functions that do not know the DOM.
 
 import type { AppState, PackFailure, PackFetchView, SoundsView } from "../bridge";
 import { STATUS_JOIN, t } from "../text";
@@ -66,12 +66,9 @@ export function askInStatus(app: AppState): boolean {
   return app.sounds.ask && app.sounds.fetch.state === "idle" && lastingHintUp(app) && !passingHintUp(app);
 }
 
-/** The 2 lines of the asking band. short: the small text when it does not fit (mock:R12-Fit). */
-export function askLines(sounds: SoundsView, short: boolean): [string, string] {
-  return [
-    t("pack.ask", { mb: packMb(sounds.packBytes) }),
-    short ? t("pack.askDetailShort") : t("pack.askDetail", { count: sounds.total }),
-  ];
+/** The 2 lines of the asking band. */
+export function askLines(sounds: SoundsView): [string, string] {
+  return [t("pack.ask", { mb: packMb(sounds.packBytes) }), t("pack.askDetail", { count: sounds.total })];
 }
 
 /** The 2 lines of the fetching band (the spec 6 text split in two; the time left is not shown until known). */

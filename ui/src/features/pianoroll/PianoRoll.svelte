@@ -1,4 +1,4 @@
-<!-- The piano roll band (mock A-PianoRoll, F-PR720, F-PR150, F-WidePR, F-PRPlay, F-PRRec).
+<!-- The piano roll band (mock F-WidePR).
      From the top: the toolbar; on the left 「ノートの一覧」 (a vertical heading when folded); in the middle the ruler, the keyboard column, the note area, the velocity lane and the CC tab row;
      on the right 「選んだノート」 (a vertical heading when folded, or while the right panel is in front of it). While dragging, the 「その場の読み値」 at the top left of the cursor. -->
 <script lang="ts">

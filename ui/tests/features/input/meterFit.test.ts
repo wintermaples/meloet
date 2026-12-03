@@ -28,15 +28,13 @@ describe("name column of the input meter (spec 1 (size.meter.name), spec 3)", ()
     expect(charCount("鍵盤 49")).toBe(5);
   });
 
-  it("slim: up to 176. Down to 128 if the width is not enough", () => {
+  it("slim: up to 176", () => {
     expect(meterFit({ ...base, meter: "slim", name: 300 }).nameWidth).toBe("size.meter.name.slim");
     expect(nameWidthPx("size.meter.name.slim", 100)).toBe(176);
-    expect(nameWidthPx("part.meter.name.slim-narrow", 100)).toBe(128);
     expect(nameWidthPx("size.meter.name.slim", 125)).toBe(220);
-    expect(nameWidthPx("part.meter.name.slim-narrow", 125)).toBe(160);
   });
 
-  it("before narrowing, hide modulation, then pitch bend", () => {
+  it("hide modulation, then pitch bend; the name keeps its width", () => {
     const slim = { ...base, meter: "slim" as const, name: 200, rest: 500 };
     // All: 500 + 176 + 90 + 110 = 876
     expect(meterFit({ ...slim, available: 876 })).toEqual({
@@ -58,7 +56,7 @@ describe("name column of the input meter (spec 1 (size.meter.name), spec 3)", ()
       ...OUT_BOTH,
     });
     expect(meterFit({ ...slim, available: 675 })).toEqual({
-      nameWidth: "part.meter.name.slim-narrow",
+      nameWidth: "size.meter.name.slim",
       pitchBend: false,
       modulation: false,
       ...OUT_BOTH,
@@ -76,7 +74,7 @@ describe("name column of the input meter (spec 1 (size.meter.name), spec 3)", ()
   });
 
   it("at 125 %, compare with the 125 % width", () => {
-    // 1250 CSS px: 1050 + 220 does not fit, 1050 + 160 does.
+    // 1250 CSS px: the readouts go; the name keeps 220 and is cut with 「…」.
     const fit = meterFit({
       meter: "slim",
       scale: 125,
@@ -87,7 +85,7 @@ describe("name column of the input meter (spec 1 (size.meter.name), spec 3)", ()
       pitchBend: 120,
       modulation: 150,
     });
-    expect(fit).toEqual({ nameWidth: "part.meter.name.slim-narrow", pitchBend: false, modulation: false, ...OUT_BOTH });
+    expect(fit).toEqual({ nameWidth: "size.meter.name.slim", pitchBend: false, modulation: false, ...OUT_BOTH });
   });
 });
 
@@ -137,14 +135,14 @@ describe("hint text at the right end of the input meter", () => {
     expect(sentences("音の出口がまだです。下でえらんでください")).toEqual(["音の出口がまだです。", "下でえらんでください"]);
   });
 
-  it("slim: after the readouts and the name column, hide sentences from the end and keep the first", () => {
+  it("slim: after the readouts, hide sentences from the end and keep the first", () => {
     // 500 + 176 + 90 + 110 = 876 (sentences 100, 80, 60 are inside rest's 500)
     const slim = { ...base, meter: "slim" as const, name: 200, rest: 500, sentences: [100, 80, 60] };
     expect(meterFit({ ...slim, available: 876 })).toMatchObject({ modulation: true, sentences: 3 });
     expect(meterFit({ ...slim, available: 676 })).toMatchObject({ pitchBend: false, nameWidth: "size.meter.name.slim", sentences: 3 });
-    expect(meterFit({ ...slim, available: 675 })).toMatchObject({ nameWidth: "part.meter.name.slim-narrow", sentences: 3 });
-    expect(meterFit({ ...slim, available: 627 })).toMatchObject({ sentences: 2 });
-    expect(meterFit({ ...slim, available: 567 })).toMatchObject({ sentences: 1 });
+    expect(meterFit({ ...slim, available: 675 })).toMatchObject({ nameWidth: "size.meter.name.slim", sentences: 2 });
+    expect(meterFit({ ...slim, available: 616 })).toMatchObject({ sentences: 2 });
+    expect(meterFit({ ...slim, available: 615 })).toMatchObject({ sentences: 1 });
     expect(meterFit({ ...slim, available: 5 })).toMatchObject({ sentences: 1 });
   });
 });

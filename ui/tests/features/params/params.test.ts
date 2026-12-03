@@ -1,4 +1,4 @@
-// The params panel (mock F4-Mixer, R6-Delay) and 「…をえらんでいます」 in the status line.
+// The params panel (mock R6-Delay) and 「…をえらんでいます」 in the status line.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, EffectKind } from "../../../src/bridge";
@@ -155,7 +155,7 @@ function sizeBar(el: HTMLElement): void {
   el.getBoundingClientRect = () => ({ left: 0, right: 100, width: 100, top: 0, bottom: 12, height: 12, x: 0, y: 0, toJSON: () => ({}) });
 }
 
-describe("params panel (mock F4-Mixer)", () => {
+describe("params panel (the scene mixer)", () => {
   it("name, built in, location, search box and count, rows and values. The mark of the chosen row", () => {
     show(RightRail, scene("mixer"));
     expect(text(q("[data-test=params-name]"))).toBe("リバーブ");
@@ -395,14 +395,14 @@ describe("delay (mock R6-Delay)", () => {
 });
 
 describe("vertical heading and status line", () => {
-  it("when the parameters are behind, the vertical heading shows the chosen plugin's name and count (mock F-WindowOpen)", () => {
+  it("when the parameters are behind, the vertical heading shows the chosen plugin's name and count (the scene windowOpen)", () => {
     const s = scene("mixer");
     s.workspace.layout.rightFront = "shelf";
     show(RightRail, s);
     expect(text(q("[data-test=params-tab-count]"))).toBe("リバーブ 7");
   });
 
-  it("status line: 「ループ 5–9 ・ A リバーブの「響きの長さ」をえらんでいます」 (mock F4-Mixer)", () => {
+  it("status line: 「ループ 5–9 ・ A リバーブの「響きの長さ」をえらんでいます」 (the scene mixer)", () => {
     show(StatusLine, scene("mixer"));
     expect(text(q(".status"))).toContain("ループ 5–9 ・ A リバーブの「響きの長さ」をえらんでいます");
   });

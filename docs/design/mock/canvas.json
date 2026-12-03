@@ -1,26 +1,12 @@
 {
   "attachments": {},
   "boards": {
-    "A-Mixer.dc.html": {
-      "h": 800,
-      "title": "ミキサー ・ 棚をひらき、止まったプラグインと見つからないプラグインがある状態",
-      "w": 1280,
-      "x": 4080,
-      "y": 2400
-    },
     "A-Notes.dc.html": {
       "h": 800,
       "title": "A 計測 ・ 案の説明",
       "w": 800,
       "x": 4960,
       "y": 6280
-    },
-    "A-PianoRoll.dc.html": {
-      "h": 800,
-      "title": "ピアノロール ・ 窓の高さ 800px（ノート 39 行）",
-      "w": 1280,
-      "x": 0,
-      "y": 2400
     },
     "F-ArrangeRec.dc.html": {
       "h": 800,
@@ -106,60 +92,11 @@
       "x": 2720,
       "y": 8680
     },
-    "F-PR150.dc.html": {
-      "h": 800,
-      "title": "ピアノロール ・ 拡大率 150 %（窓 1280×800 ・ ノート 16 行 ・ 左右の欄はたたむ）",
-      "w": 1280,
-      "x": 2720,
-      "y": 2400
-    },
-    "F-PR720.dc.html": {
-      "h": 720,
-      "title": "ピアノロール ・ 窓の高さ 720px（ノート 32 行）",
-      "w": 1280,
-      "x": 1360,
-      "y": 2400
-    },
-    "F-PREmpty.dc.html": {
-      "h": 800,
-      "title": "クリップがない所でピアノロールをひらいた（52）",
-      "w": 1280,
-      "x": 2720,
-      "y": 15280
-    },
-    "F-PRPlay.dc.html": {
-      "h": 800,
-      "title": "第 3 回 ・ 再生中のピアノロール（鳴っている音は、左の鍵盤の列が光る。テイクの札。全体図の枠＝いま見えている範囲）",
-      "w": 1280,
-      "x": 4080,
-      "y": 12880
-    },
-    "F-PRRec.dc.html": {
-      "h": 800,
-      "title": "第 3 回 ・ 録音中のピアノロール（押している音は rec の色で右へのびる。離すと、ふつうのノートになる）",
-      "w": 1280,
-      "x": 5440,
-      "y": 12880
-    },
-    "F-ParamFew.dc.html": {
-      "h": 800,
-      "title": "パラメータの画面 ・ 少ない子（Dragonfly Reverb ・ 18 個）",
-      "w": 1280,
-      "x": 0,
-      "y": 9880
-    },
     "F-ParamMany.dc.html": {
       "h": 800,
       "title": "パラメータの画面 ・ 多い子（Surge XT ・ 2855 個。グループをたたんで始める。アレンジの音源の名前に「窓がひらいている」印）",
       "w": 1280,
       "x": 1360,
-      "y": 9880
-    },
-    "F-ParamNoWindow.dc.html": {
-      "h": 800,
-      "title": "まだ窓をひらけない子をえらんだ所（Mossy Verb ・ 段階で切りかわるパラメータと、オン ・ オフのパラメータつき）",
-      "w": 1280,
-      "x": 4080,
       "y": 9880
     },
     "F-ParamSearch.dc.html": {
@@ -253,26 +190,12 @@
       "x": 2000,
       "y": 4800
     },
-    "F-WindowOpen.dc.html": {
-      "h": 800,
-      "title": "プラグインの窓がひらいているときのミキサーと、呼びもどす所（1 ピアノの音源と、A リバーブのインサートに印。状態行の「窓 2」をひらいた状態）",
-      "w": 1280,
-      "x": 5440,
-      "y": 9880
-    },
     "F-Zoom.dc.html": {
       "h": 280,
       "title": "拡大率をえらぶ所（状態行の右はし。ひらいた状態。例は、画面が 1200×700 のとき）",
       "w": 1280,
       "x": 1360,
       "y": 11080
-    },
-    "F4-Mixer.dc.html": {
-      "h": 800,
-      "title": "第 4 回のミキサー（プラグインなし。最初から入っているエフェクト。右は A リバーブのパラメータ）",
-      "w": 1280,
-      "x": 4080,
-      "y": 17680
     },
     "F4-ShelfAudition.dc.html": {
       "h": 800,
@@ -294,13 +217,6 @@
       "w": 1280,
       "x": 0,
       "y": 17680
-    },
-    "F5-MixerBypass.dc.html": {
-      "h": 800,
-      "title": "第 5 回 ・ とばしたエフェクトと、止まったプラグインがあるミキサー（13-A。4 パッドの MVerb をとばしている ・ 3 ドラムの Brick EQ は止まった）",
-      "w": 1280,
-      "x": 0,
-      "y": 25240
     },
     "F5-PluginAudition.dc.html": {
       "h": 800,
@@ -344,20 +260,6 @@
       "x": 4080,
       "y": 24040
     },
-    "F5-ShelfFx.dc.html": {
-      "h": 800,
-      "title": "第 5 回 ・ 何百個のエフェクトの棚（14-A 種類ごと。「空き ＋」からひらき、リバーブの見出しをひらいた ・ 数は例）",
-      "w": 1280,
-      "x": 1360,
-      "y": 25240
-    },
-    "F5-ShelfSearch.dc.html": {
-      "h": 800,
-      "title": "第 5 回 ・ エフェクトの棚でさがしている（作った人の名前「Dragonfly」でも合う ・ 合う物のある見出しだけひらく）",
-      "w": 1280,
-      "x": 2720,
-      "y": 25240
-    },
     "F6-AutoRec.dc.html": {
       "h": 800,
       "title": "第 6 回 ・ オートメーションを「● 書く」で録っている（16-B。1 ピアノの音量。手で動かした間だけ赤い枠の所が書きかわる）",
@@ -370,20 +272,6 @@
       "title": "第 6 回 ・ 休んでいるオートメーションの帯（17-A。線が gray.7、見出しに「休み」と「もどす」）",
       "w": 1280,
       "x": 1360,
-      "y": 28960
-    },
-    "F6-MixerAuto.dc.html": {
-      "h": 800,
-      "title": "第 6 回 ・ オートメーションがあるトラックのミキサー（1 ピアノと 4 パッドのフェーダーが自分で動いている。つまみの枠が accent、下に「オートメーション」）",
-      "w": 1280,
-      "x": 2720,
-      "y": 28960
-    },
-    "F6-MixerRest.dc.html": {
-      "h": 800,
-      "title": "第 6 回 ・ 4 パッドのフェーダーを手で −12 dB に下げたところ（17-A。4 パッドの音量のオートメーションは「休み」。「もどす」で線のとおりに戻る）",
-      "w": 1280,
-      "x": 4080,
       "y": 28960
     },
     "F6-ParamMany.dc.html": {
@@ -890,13 +778,6 @@
       "x": 6800,
       "y": 37200
     },
-    "Opt8-NarrowMeter.dc.html": {
-      "h": 720,
-      "title": "えらぶ 37 ・ いちばん小さい窓の、左右に分けた入力計（94-16）",
-      "w": 1280,
-      "x": 2720,
-      "y": 37200
-    },
     "Opt8-PackOrder.dc.html": {
       "h": 720,
       "title": "えらぶ 45 ・ 取れるまで鳴らす音と、棚の見せかた（Y26）",
@@ -959,20 +840,6 @@
       "w": 1280,
       "x": 0,
       "y": 35800
-    },
-    "R11-Fit.dc.html": {
-      "h": 1080,
-      "title": "入るかのたしかめ（いちばん小さい窓 853×448 ・ 150 % の 1280×800 は 853×533 なので、こちらに入れば入る）",
-      "w": 1840,
-      "x": 1360,
-      "y": 35800
-    },
-    "R12-Fit.dc.html": {
-      "h": 1080,
-      "title": "入るかのたしかめ（853×448 ・ 150 % の 853×533 もこれで入る）",
-      "w": 1840,
-      "x": 5440,
-      "y": 40520
     },
     "R12-Meters.dc.html": {
       "h": 720,
@@ -1058,13 +925,6 @@
       "x": 4080,
       "y": 18880
     },
-    "R7-Drum.dc.html": {
-      "h": 800,
-      "title": "ドラムのトラックのピアノロール（キットの 12 の音だけ ・ 決まった並び ・ 叩いた所に四角 ・ 行の高さ 36）",
-      "w": 1280,
-      "x": 2720,
-      "y": 18880
-    },
     "R8-AboutSearch.dc.html": {
       "h": 800,
       "title": "meloet について ・ 2 段目でさがしている（合う物のある見出しだけ、ひらいて見せる ・ 見出しの数は「合う数 / 全部」）",
@@ -1077,13 +937,6 @@
       "title": "クリップの外に書く ・ テイクを消す ・ ダイアログを動かす（82）",
       "w": 1280,
       "x": 0,
-      "y": 20200
-    },
-    "R8-DrumPlay.dc.html": {
-      "h": 800,
-      "title": "ドラムのピアノロール ・ 再生中（鳴っている行の名前が accent ・ 左に 2px の印。録音中は rec の色）",
-      "w": 1280,
-      "x": 2720,
       "y": 20200
     },
     "R8-Missing.dc.html": {
@@ -1477,10 +1330,6 @@
     "F-History.dc.html",
     "F-ShelfArrange.dc.html",
     "F-ShelfAudition.dc.html",
-    "A-PianoRoll.dc.html",
-    "F-PR720.dc.html",
-    "F-PR150.dc.html",
-    "A-Mixer.dc.html",
     "F-Settings.dc.html",
     "F-SettingsAdv.dc.html",
     "F-Export.dc.html",
@@ -1497,11 +1346,8 @@
     "F-BufferFixed.dc.html",
     "F-SettingsAdvFixed.dc.html",
     "F-MeterLongName.dc.html",
-    "F-ParamFew.dc.html",
     "F-ParamMany.dc.html",
     "F-ParamSearch.dc.html",
-    "F-ParamNoWindow.dc.html",
-    "F-WindowOpen.dc.html",
     "F-ShelfDual.dc.html",
     "F-Takes.dc.html",
     "F-Zoom.dc.html",
@@ -1511,15 +1357,12 @@
     "R3-PRMouse.dc.html",
     "R3-Lanes.dc.html",
     "R3-Arrange.dc.html",
-    "F-PRPlay.dc.html",
-    "F-PRRec.dc.html",
     "F-Recover1.dc.html",
     "F-Recover2.dc.html",
     "F-Recover3.dc.html",
     "F-Menus.dc.html",
     "R5-Menus.dc.html",
     "R5-Lists.dc.html",
-    "F-PREmpty.dc.html",
     "R5-Small.dc.html",
     "Opt4-About.dc.html",
     "Opt4-Drum.dc.html",
@@ -1527,16 +1370,13 @@
     "F4-ShelfSample.dc.html",
     "F4-ShelfAudition.dc.html",
     "F4-ShelfReplace.dc.html",
-    "F4-Mixer.dc.html",
     "R6-Delay.dc.html",
     "R6-Tracks.dc.html",
     "R7-About.dc.html",
     "R7-AboutLicense.dc.html",
-    "R7-Drum.dc.html",
     "R7-Arrange6.dc.html",
     "R8-Clip.dc.html",
     "R8-MixerFx.dc.html",
-    "R8-DrumPlay.dc.html",
     "R8-Missing.dc.html",
     "R8-AboutSearch.dc.html",
     "R8-Shelf84.dc.html",
@@ -1549,9 +1389,6 @@
     "R9-Params.dc.html",
     "R9-Scan.dc.html",
     "F5-ScanStopped.dc.html",
-    "F5-MixerBypass.dc.html",
-    "F5-ShelfFx.dc.html",
-    "F5-ShelfSearch.dc.html",
     "F5-PluginLoading.dc.html",
     "F5-PluginAudition.dc.html",
     "F5-PluginTrack.dc.html",
@@ -1564,8 +1401,6 @@
     "F6-ParamMany.dc.html",
     "F6-AutoRec.dc.html",
     "F6-AutoRest.dc.html",
-    "F6-MixerAuto.dc.html",
-    "F6-MixerRest.dc.html",
     "F6-Tempo.dc.html",
     "Opt7-VoiceParams.dc.html",
     "Opt7-AddLane.dc.html",
@@ -1597,10 +1432,8 @@
     "F7-Export.dc.html",
     "F7-Exporting.dc.html",
     "R11-Audio.dc.html",
-    "R11-Fit.dc.html",
     "Opt8-VocalSelect.dc.html",
     "Opt8-FirstLane.dc.html",
-    "Opt8-NarrowMeter.dc.html",
     "Opt8-MicScale.dc.html",
     "Opt8-ClipGain.dc.html",
     "Opt8-MultiClip.dc.html",
@@ -1618,7 +1451,6 @@
     "F8-PackGet.dc.html",
     "F8-PackFail.dc.html",
     "F8-PackSettings.dc.html",
-    "R12-Fit.dc.html",
     "LA-Compose720.dc.html",
     "LA-ComposeShelf720.dc.html",
     "LA-NotesFront720.dc.html",

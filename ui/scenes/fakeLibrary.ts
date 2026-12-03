@@ -1,4 +1,4 @@
-// 「あとから入れたもの」 of the fake scenes: one SF2 file and the plugins of the mocks F5-ShelfFx and
+// 「あとから入れたもの」 of the fake scenes: one SF2 file and the plugins of the scene shelfFx and
 // F5-PluginLoading. The rows the mocks show are the mocks'; the rest fills the headings up to the
 // mocks' counts (「数は例」) and is no real plugin.
 
@@ -93,7 +93,7 @@ const SHOWN: PluginRowView[] = [
   row("LSP Room Builder", "LSP", fx("reverb"), ["lv2"]),
   row("MVerb", "DISTRHO", fx("reverb"), ["lv2"]),
   row("ZamVerb", "Damien Zammit", fx("reverb"), ["lv2"]),
-  // The stopped insert of 「3 ドラム」 in F5-ShelfFx.
+  // The stopped insert of 「3 ドラム」 in the scene shelfFx.
   row("Brick EQ", "Example Audio", fx("eq"), ["lv2"]),
   row("Dexed", "Digital Suburban", inst("synth"), BOTH, "lv2"),
   row("Helm", "Matt Tytel", inst("synth"), ["lv2"]),
@@ -102,7 +102,7 @@ const SHOWN: PluginRowView[] = [
   row("Vital", "Vital Audio", inst("synth"), BOTH, "vst3"),
 ];
 
-/** How many rows each heading has in F5-ShelfFx (506 effects) and F5-PluginLoading (34 instruments). */
+/** How many rows each heading has in the scene shelfFx (506 effects) and mock F5-PluginLoading (34 instruments). */
 const EFFECT_COUNTS: Record<PluginEffectCategory, number> = {
   eq: 64,
   dynamics: 88,
@@ -148,7 +148,7 @@ export const emptyLibrary = (): LibraryView => ({
   macros: { list: [] },
 });
 
-/** F5-ShelfFx, F5-PluginLoading: FluidR3 and 540 plugins. */
+/** The scene shelfFx and mock F5-PluginLoading: FluidR3 and 540 plugins. */
 export const fullLibrary = (): LibraryView => ({
   sf2: [fluidFile()],
   plugins: fakePluginRows(),

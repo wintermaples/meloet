@@ -29,8 +29,8 @@ afterEach(() => {
 
 // jsdom has no layout. Every box is 10 wide but these; the group of buttons and the position box are as wide as what is in them.
 // Gaps read as 0 (the CSS variables are not computed), so the overflow button adds its 28. With them, measure() finds:
-// what never leaves 70; 「さっきのを残す」 104; the song name 200 (its ▾ 28); 「処理の負荷」 100; the count-in 100; the
-// position labels 44 (with the narrow forms); 「重ねる」 and 「弾き直し」 108. All: 726.
+// what never leaves 114 (with the position box's labels, 44); 「さっきのを残す」 104; the song name 200 (its ▾ 28); 「処理の負荷」 100;
+// the count-in 100; 「重ねる」 and 「弾き直し」 108. All: 726.
 const PART: Record<string, number> = { songName: 200, songStub: 28, load: 100, countIn: 100, countInCounting: 100, spectrum: 72 };
 const ALL = 726;
 const LABELS = 44;
@@ -38,7 +38,7 @@ function widths(row: number): void {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(row);
   vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
     const part = this.dataset.part;
-    if (this.classList.contains("key") || part?.startsWith("key-") || part?.startsWith("label-") || part?.startsWith("readout-")) return 0;
+    if (this.classList.contains("key") || part?.startsWith("key-")) return 0;
     if (part === "keepPlayed") return 100;
     if (part === "overdub" || part === "replay") return 50;
     if (part !== undefined) return PART[part] ?? 10;
@@ -47,7 +47,7 @@ function widths(row: number): void {
       const overdub = this.querySelector('[data-test="transport-overdub"]') ? 100 + 2 * metrics.px("space.1") : 0;
       return 10 + keep + overdub;
     }
-    if (this.classList.contains("position")) return this.classList.contains("narrow") ? 10 : 10 + LABELS;
+    if (this.classList.contains("position")) return 10 + LABELS;
     if (this.classList.contains("master") && this.querySelector('[data-test="transport-spectrum"]')) return 10 + 72 + metrics.px("space.1");
     return 10;
   });
@@ -98,7 +98,6 @@ describe("what goes into the overflow part, and when", () => {
     expect(q('[data-test="transport-song-stub"]')).not.toBeNull();
     expect(inRow('[data-part="load"]')).toBe(false);
     expect(q('[data-test="transport-count-in"]')).not.toBeNull();
-    expect(q(".position")!.classList.contains("narrow")).toBe(false);
     app.setTelemetry(app.telemetryWith({ loadPermille: 140 }));
     flushSync();
     open();

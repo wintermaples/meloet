@@ -1,4 +1,4 @@
-<!-- One send row (mock F4-Mixer: 「A」, a horizontal bar, 「−15.0」). The bar length uses the same scale as the fader (the left end is −∞).
+<!-- One send row (the scene mixer: 「A」, a horizontal bar, 「−15.0」). The bar length uses the same scale as the fader (the left end is −∞).
      The letter is a switch: pressed, the send is taken before the fader (accent, with a line under it); the right-click list has both ways too.
      Holding and moving left and right moves only the screen first and sends sound-only intents. Release is one step. The start amount is a gray.7 frame.
      Keys (spec 3 (86-7)): ↑ ↓ by 1 dB, 0.1 dB with Shift, Home for the amount when the track was added (TrackView.sendDefaults), Enter to type. -->

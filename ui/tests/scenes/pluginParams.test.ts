@@ -29,7 +29,7 @@ describe("shape of protocol 18", () => {
 });
 
 describe("fake scenes (the mock content)", () => {
-  it("F-WindowOpen: two windows (Surge XT as the instrument of 1 piano, Dragonfly Reverb on return A). The folded panel is「Surge XT 774」(the reading of 91-3)", () => {
+  it("the scene windowOpen: two windows (Surge XT as the instrument of 1 piano, Dragonfly Reverb on return A). The folded panel is「Surge XT 774」(the reading of 91-3)", () => {
     const s = scene("windowOpen");
     expect(s.windows.list.map((w) => w.name)).toEqual(["Surge XT", "Dragonfly Reverb"]);
     const surge: PluginSlotRef = { kind: "instrument", track: s.song.tracks[0]!.id };
@@ -50,7 +50,7 @@ describe("fake scenes (the mock content)", () => {
     expect(s.song.tracks[2]!.slots[1]?.effect).toMatchObject({ kind: "plugin", name: "Brick EQ", state: "stopped" });
   });
 
-  it("F-ParamFew: Dragonfly Reverb has 18, no groups. No window open", () => {
+  it("the scene paramFew: Dragonfly Reverb has 18, no groups. No window open", () => {
     const s = scene("paramFew");
     const sel = pluginOf(s.params)!;
     expect(selectedInsert(s.params)).toEqual({ strip: { kind: "return", bus: "a" }, slot: 0 });
@@ -84,7 +84,7 @@ describe("fake scenes (the mock content)", () => {
     expect(scene("paramSearch").status.message).toMatchObject({ id: "summary" });
   });
 
-  it("F-ParamNoWindow: Mossy Verb cannot open a window yet. It has stepped and on/off parameters", () => {
+  it("the scene paramNoWindow: Mossy Verb cannot open a window yet. It has stepped and on/off parameters", () => {
     const s = scene("paramNoWindow");
     const sel = pluginOf(s.params)!;
     expect(sel.window).toBe("notYet");
@@ -97,7 +97,7 @@ describe("fake scenes (the mock content)", () => {
     expect(Math.round(shape.value! * 11) + 1).toBe(3);
   });
 
-  it("F5-MixerBypass: MVerb on 4 pads is bypassed and chosen. Brick EQ on 3 drums is stopped", () => {
+  it("the scene mixerBypass: MVerb on 4 pads is bypassed and chosen. Brick EQ on 3 drums is stopped", () => {
     const s = scene("mixerBypass");
     const insert = selectedInsert(s.params)!;
     expect(insert).toEqual({ strip: { kind: "track", id: s.song.tracks[3]!.id }, slot: 0 });

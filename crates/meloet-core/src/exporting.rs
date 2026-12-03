@@ -1626,7 +1626,7 @@ fn typed_name(typed: &str, format: ExportFormat) -> &str {
 
 /// `<name>.<ending>`, with what a file name cannot hold taken out, and a number after it
 /// when a track before has the same name, case not counted.
-pub(crate) fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
+pub fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
     let clean = meloet_os::fs::clean_name(track);
     let clean = if clean.is_empty() { "_" } else { &clean };
     let mut name = format!("{clean}.{ending}");

@@ -328,7 +328,7 @@ impl Tools {
         }
         let reading = path.clone();
         let file = match tokio::task::spawn_blocking(move || read_file(&reading)).await {
-            Ok(file) => check!(file.map_err(failed)),
+            Ok(file) => check!(file.map_err(|why| failed(why.to_string()))),
             Err(_) => return Ok(closing()),
         };
         let mut listing = file_value(&path, &file);

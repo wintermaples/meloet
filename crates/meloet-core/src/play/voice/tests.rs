@@ -711,5 +711,12 @@ fn the_ai_link_is_told_which_blob_of_a_pitch_fix_the_voice_does_not_have() {
     );
     // Its blobs, moved by nothing: the song is so already.
     assert_eq!(ask(&[FIRST], 0), AiAnswer::Refused(AiRefusal::Unchanged));
+    // One it has and one it does not: nothing is done.
+    assert_eq!(
+        ask(&[FIRST, 12_345], 100),
+        AiAnswer::Refused(AiRefusal::Cannot(
+            "clip 31 has no blob from 12345; call get_voice".into()
+        ))
+    );
     assert_eq!(steps(&m), 0);
 }

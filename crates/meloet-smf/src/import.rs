@@ -3,8 +3,9 @@
 //! link's `import_midi` puts notes into a track it names. Both read the file with
 //! [`read_path`] and place its notes with [`placed`].
 
+use std::fmt;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use meloet_model::song::Note;
 use meloet_model::{
@@ -25,19 +26,44 @@ pub const MAX_READ_NOTES: usize = 4 * MAX_IMPORT_NOTES;
 /// What a file with no tempo event plays at (the standard's default).
 const FILE_TEMPO_US: u32 = 500_000;
 
-/// Reads the file at `path`; the error says why in English, naming the file.
-pub fn read_path(path: &Path) -> Result<Smf, String> {
-    let cannot = |e: &dyn std::fmt::Display| format!("{} cannot be read ({e})", path.display());
+/// Why [`read_path`] did not read a file. Its text says why in English, naming the file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadError {
+    /// The file holds more notes than a read takes (`max`, [`MAX_READ_NOTES`]).
+    TooManyNotes { path: PathBuf, max: usize },
+    /// Any other reason, as its text.
+    Other(String),
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadError::TooManyNotes { path, max } => {
+                let why = smf::SmfError::TooManyNotes { max: *max };
+                write!(f, "{} cannot be read: {why}", path.display())
+            }
+            ReadError::Other(text) => f.write_str(text),
+        }
+    }
+}
+
+/// Reads the file at `path`.
+pub fn read_path(path: &Path) -> Result<Smf, ReadError> {
+    let cannot =
+        |e: &dyn fmt::Display| ReadError::Other(format!("{} cannot be read ({e})", path.display()));
     let meta = std::fs::metadata(path).map_err(|e| cannot(&e))?;
     if !meta.is_file() {
-        return Err(format!("{} is not a file", path.display()));
+        return Err(ReadError::Other(format!(
+            "{} is not a file",
+            path.display()
+        )));
     }
     let too_large = || {
-        format!(
+        ReadError::Other(format!(
             "{} is larger than {} MiB; that is no MIDI file meloet reads",
             path.display(),
             MAX_FILE >> 20
-        )
+        ))
     };
     if meta.len() > MAX_FILE {
         return Err(too_large());
@@ -48,8 +74,13 @@ pub fn read_path(path: &Path) -> Result<Smf, String> {
     if bytes.len() as u64 > MAX_FILE {
         return Err(too_large());
     }
-    smf::read_at_most(&bytes, MAX_READ_NOTES)
-        .map_err(|e| format!("{} cannot be read: {e}", path.display()))
+    smf::read_at_most(&bytes, MAX_READ_NOTES).map_err(|e| match e {
+        smf::SmfError::TooManyNotes { max } => ReadError::TooManyNotes {
+            path: path.to_path_buf(),
+            max,
+        },
+        e => ReadError::Other(format!("{} cannot be read: {e}", path.display())),
+    })
 }
 
 /// The file's name without its folder.

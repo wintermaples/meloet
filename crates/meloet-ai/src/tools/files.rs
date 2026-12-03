@@ -495,13 +495,11 @@ impl Tools {
         let to = match per_track {
             true => folder,
             false => {
-                let name = match &a.name {
-                    Some(name) => check!(file_name_ok(name, 128)),
-                    None => (doc.name.chars())
-                        .map(|c| if c == '/' || c.is_control() { '_' } else { c })
-                        .collect(),
-                };
-                folder.join(format!("{name}.{}", format.extension()))
+                let ending = format.extension();
+                folder.join(match &a.name {
+                    Some(name) => format!("{}.{ending}", check!(file_name_ok(name, 128))),
+                    None => meloet_core::exporting::free_name(&doc.name, ending, &[]),
+                })
             }
         };
         let ask = AiRender {

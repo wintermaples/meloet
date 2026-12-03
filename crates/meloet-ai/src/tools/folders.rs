@@ -65,7 +65,7 @@ impl schemars::JsonSchema for FolderRef {
 }
 
 /// The folder `folder` names in what was read: by id, else by its name (as written, then
-/// in any case when only one folder has it so).
+/// in any case when only one folder has it so). A name several folders have names none.
 pub(super) fn folder_of<'a>(
     read: &'a AiSong,
     folder: &FolderRef,
@@ -73,11 +73,22 @@ pub(super) fn folder_of<'a>(
     let folders = &read.song.doc.folders;
     let found = match folder {
         FolderRef::Id(id) => read.song.doc.folder(FolderId(*id)),
-        FolderRef::Name(name) => folders.iter().find(|f| f.name == *name).or_else(|| {
-            let lower = name.to_lowercase();
-            let mut same = folders.iter().filter(|f| f.name.to_lowercase() == lower);
-            same.next().filter(|_| same.next().is_none())
-        }),
+        FolderRef::Name(name) => {
+            let mut same = folders.iter().filter(|f| f.name == *name);
+            match (same.next(), same.next()) {
+                (Some(f), None) => Some(f),
+                (Some(_), Some(_)) => {
+                    return Err(failed(format!(
+                        "several folders are called \"{name}\"; give the id of one (get_mixer)"
+                    )));
+                }
+                (None, _) => {
+                    let lower = name.to_lowercase();
+                    let mut same = folders.iter().filter(|f| f.name.to_lowercase() == lower);
+                    same.next().filter(|_| same.next().is_none())
+                }
+            }
+        }
     };
     found.ok_or_else(|| {
         let shown = match folder {

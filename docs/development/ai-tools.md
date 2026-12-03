@@ -10,6 +10,7 @@ The MCP tools of `meloet-ai` (144 in all), and the arguments and the answer of m
 - **"No change"** is a success, not an error: text "No change: the song already is like that.", `{changed: false, step: null, undo_steps}`. Tools that turn a value into a toggle (`set_mute`, `set_solo`, `bypass_effect`, `set_loop_on`, `add_lane` when the lane is there) answer the same when it is so already. For the four switches meloet looks again when the ask reaches it, so two calls at once, or the person's button between the read and the ask, still end in the state asked for.
 - **A frozen track** (「フリーズ」) takes no step that would change its sound: its notes, clips, instrument, inserts and their parameters, the lanes of those, a chord it follows, a section it has clips in. Such a write is an error, never "No change": "Could not …: track 2 ("Bass") is frozen, and this would change its sound; no step was made. Only the person can unfreeze it, in meloet". The song and the undo history are as they were; in a `batch`, and in the tools that make several changes one step, everything is taken back with that reason. The fader, pan, sends, mute, solo and the name are not in the baked sound and are set as usual. For the plugins of a frozen track nothing is sent to the plugin (`set_param`, `set_params`, `set_plugin_state` and the tools built on them); when the track is frozen while the plugin still takes a set or a state, the set ends with the same reason and the plugin gets the song's state back. Once a frozen track sounds baked its plugins are not loaded: reading them answers "the plugin is not loaded while its track N ("name") is frozen". There is no tool that freezes or unfreezes.
 - **"Still going"** (`import_audio`, `save_song`, `save_song_as`, `open_song`): when meloet has not ended the work after 30 s (it waits while the person records, for one), the answer is a success with `{pending: true, changed: null, step: null, undo_steps}` and a text that starts "Still going": meloet goes on with it, and a file brought in comes in later as a step of its own. Do not call again; `song_overview` shows when it is there.
+- **A message longer than 16 MiB** (one line of JSON-RPC) is not read: `meloet-mcp` answers it with the JSON-RPC error -32600 "the message is longer than 16 MiB; give large data as a file", with the request's `id` when the start of the line holds it, else `null`. Large data goes as files (`set_plugin_state` takes `file`).
 - `set_mute` of a track while the song plays with 「● 書く」 on and the mute lane armed does what the person's mute button does then: it writes a point into the mute lane at the play line and leaves the track's own mute as it is. The answer says so: its text says a point was written, and `structuredContent` adds `wrote_mute_lane: true` and `muted` (the track's own mute, unchanged).
 - **Tracks**: every track argument (`track`, `tracks`, `to_track`, `alone`, `compare`, 40 in all) takes the number from 1, as `song_overview` lists them, or the stable id as the string `"id:7"`. Ids do not move when tracks are added, moved or deleted. Answers give the id beside each number: `id` in a track object, `track_id` beside `track`, `<key>_ids` beside a list (`tracks` → `track_ids`). Not track arguments: `move_clips` `tracks` (rows to move), `move_track` `to`, `import_midi` `midi_track`.
 - Places: "bar.beat.tick" (bar and beat from 1, tick from 0) or ticks from the song's start (1920 a quarter note). Where an argument is a `Place` it takes either.
@@ -127,7 +128,7 @@ One step each. Solo comes with a set but is not part of the step. `deleted_track
 
 ### `set_plugin_state` (destructive, not idempotent)
 
-- Arguments: the plugin place; `base64` or `file` (absolute path), one of them; at most 64 MiB; an empty state is an error.
+- Arguments: the plugin place; `base64` or `file` (absolute path), one of them; at most 64 MiB; an empty state is an error. `base64` is at most 15 MiB of text (a state of about 11 MiB), so that the call fits in one message of the link (16 MiB); a larger state is refused with "give a larger state as `file`".
 - Answer: the write fields (`step` is null) plus `given: {bytes, sha256}` and `now: {bytes, sha256}` (asked of the plugin again). The same state as the song's: "no change". A state the plugin refuses or that stops it: error, the song keeps its state. Only the same plugin in the same format (`vst3` or `lv2`) takes a state.
 
 ### `set_plugin_state_text` (destructive, not idempotent)
@@ -160,7 +161,7 @@ All take the plugin place and refuse a plugin that is not Surge XT. Writes read 
 |---|---|---|
 | `surge_list_modulations` (read only) | `target` (part of a patch name, such as "pitch"), `source` (number, short name "vlfo_1" or name "LFO 1"), `limit` (default 100, at most 500), `offset` | `{plugin: {name, format}, patch: {name, category, revision}, routings: [{target, target_name, source: {id, short, name}, depth, muted, source_index, source_scene}], page: {total, offset, next_offset}}` |
 | `surge_get_patch_params` (read only) | `name` (part of a patch name, such as "a_lfo0_"), `limit` (default 50, at most 500), `offset` | `{patch, params: [{name, type (int / float), value, natural: {value, unit}, attributes, routings, param_id, param_name}], page}` |
-| `surge_set_modulation` (idempotent) | `target` (patch name, such as "a_pitch"), `source`, `depth` (the target's own units: semitones for `a_pitch`, ×12 with `extend_range`), `muted`, `scene` ("a" / "b", for a target of the whole patch), `params` (patch parameter changes in the same step) | the write fields plus `target`, `source`, `routings_now`, `params_now`, and `note` when Surge XT did not keep the routing |
+| `surge_set_modulation` (idempotent) | `target` (patch name, such as "a_pitch"), `source`, `depth` (the target's own units: semitones for `a_pitch`, ×12 with `extend_range`; a number Surge XT keeps as a 32-bit float, else refused), `muted`, `scene` ("a" / "b", for a target of the whole patch), `params` (patch parameter changes in the same step) | the write fields plus `target`, `source`, `routings_now`, `params_now`, and `note` when Surge XT did not keep the routing |
 | `surge_remove_modulation` (destructive, idempotent) | `target`, `source` (leave out for every routing of the target) | the write fields plus `routings_now` |
 | `surge_set_patch_params` | `params`: 1–64 of `{name, value | hz | seconds, deactivated, temposync, extend_range}` (`fxN_type` is refused: use `set_param` with `text`) | the write fields plus `params_now` |
 
@@ -258,6 +259,7 @@ Example:
 ### `export_song`
 
 - `range: "loop"` on a song with no loop range is refused: "the song has no loop range; set one with set_loop, or give range \"song\"". Nothing is written.
+- Without `name` the file is named by the song as meloet's own export names it (`free_name` in `crates/meloet-core/src/exporting.rs`): what a file name cannot hold is taken out, and a song's name that leaves nothing (such as `..` or an empty name) gives `_`.
 
 ## What the person points at
 
@@ -296,7 +298,7 @@ meloet marks every step these tools make as made by AI (`docs/architecture.md` 2
 
 ## Songs, folders and more
 
-The tools of song structure, folders, returns, lyrics, chords, pitch and more (architecture 27-37). Each write is one undo step, through the screen's own intent where there is one (`AiAsk::Screen`), and "no change" is a success as elsewhere. Every write may be inside `batch` but `set_punch`. Positions are places ("bar.beat.tick" or ticks); tracks are numbers or ids as everywhere (`listen_to` too); a folder is its id or its name, a section its marker's id or name.
+The tools of song structure, folders, returns, lyrics, chords, pitch and more (architecture 27-37). Each write is one undo step, through the screen's own intent where there is one (`AiAsk::Screen`), and "no change" is a success as elsewhere. Every write may be inside `batch` but `set_punch`. Positions are places ("bar.beat.tick" or ticks); tracks are numbers or ids as everywhere (`listen_to` too); a folder is its id or its name, a section its marker's id or name. A name that several folders (or markers) have is refused: "several folders are called "Drums"; give the id of one (get_mixer)".
 
 Tools of the other sections take these too:
 
@@ -335,7 +337,7 @@ Tools of the other sections take these too:
 | `set_voice_preset` | `track` (vocal), `preset`: "clear", "gentle", "radio", "hall", "rap" or null | the write fields |
 | `set_voice_strength` | `track`, `percent` 0–100 | the write fields; needs a preset |
 | `get_voice` (read) | `clip` (vocal), `from`, `to` | `{clip, take, track, track_id, method, psola_usable, clip_semitones, clip_cents, total, count, blobs: [{from, start, end, sung_note, sung_name, moved_cents, flatten_percent, heard_note, heard_name, heard_cents_off_key}], how_to_read}`. meloet may listen first (up to 60 s; then "call again") |
-| `fix_pitch` | `clip`, `take`, `blobs` (their `from`) or `from_place` + `to_place` or neither (all); `change`: `{kind: "move", cents}`, `{kind: "to_key", semitones}`, `{kind: "flatten", percent}`, `{kind: "to_scale"}` | the write fields plus the new `take` and the `blobs` changed. In a batch, give `blobs` read before it |
+| `fix_pitch` | `clip`, `take`, `blobs` (their `from`) or `from_place` + `to_place` or neither (all); `change`: `{kind: "move", cents}`, `{kind: "to_key", semitones}`, `{kind: "flatten", percent}`, `{kind: "to_scale"}` | the write fields plus the new `take` and the `blobs` changed. In a batch, give `blobs` read before it. A blob the clip does not have: nothing is done, and the error names it ("clip N has no blob from F; call get_voice") |
 | `set_pitch_method` | `clip`, `method`: "psola" or "stretch" | the write fields |
 | `make_harmony` | `clip`, `kind`: "third_above", "third_below", "octave_above", "octave_below" | the write fields plus `track`, `track_id`, `track_name` of the new vocal track |
 | `set_punch` (not in a batch) | `on`; `start` and `end` (needed the first time) | `{changed, step: null, undo_steps, punch}`; no undo step, but the song is changed |

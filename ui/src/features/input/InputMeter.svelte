@@ -34,6 +34,10 @@
   import { keysDrums, keysLabel } from "../../model/drums";
   import { soundRefName, soundViewName, standInTip } from "../../model/sounds";
   import { readVelocity, type Read } from "../../model/valueClamp";
+  import Overflow from "../../parts/Overflow.svelte";
+  import { keyNames, type ListEntry } from "../../parts/menu/list";
+  import { platformOf } from "../../commands/chords";
+  import { chordText, shortcutMap } from "../../commands/shortcuts";
 
   const FIRST_NOTE = 36;
   const LAST_NOTE = 84;
@@ -69,37 +73,52 @@
     if (command) send(command);
   }
   // The ▾ window: only the screen holds "open" (as the metronome window). Esc and a press outside close it.
+  // Opened from the overflow part's row, it opens under the overflow button, right edges lined up.
   let arpOpen = $state(false);
+  let arpFromOverflow = $state(false);
   let arpStub = $state<HTMLButtonElement>();
   let arpPopup = $state<HTMLElement>();
-  let arpAnchor = $state({ left: 0, top: 0 });
+  let arpAnchor = $state<{ left: number | null; right: number | null; top: number }>({ left: 0, right: null, top: 0 });
+  /** The overflow button of the row (the overflow part draws it). */
+  const overflowButton = () => row?.querySelector<HTMLElement>('[data-test="meter-overflow"]') ?? null;
   function closeArp(): void {
     const hadFocus = arpPopup?.contains(document.activeElement) ?? false;
     arpOpen = false;
-    if (hadFocus) arpStub?.focus();
+    if (hadFocus) (arpFromOverflow ? overflowButton() : arpStub)?.focus();
   }
   function toggleArpWindow(): void {
-    if (arpTrack) arpOpen = !arpOpen;
+    if (!arpTrack) return;
+    arpFromOverflow = false;
+    arpOpen = !arpOpen;
+  }
+  function openArpFromOverflow(): void {
+    if (!arpTrack) return;
+    arpFromOverflow = true;
+    arpOpen = true;
   }
   function toBody(node: HTMLElement): { destroy(): void } {
     document.body.append(node);
     return { destroy: () => node.remove() };
   }
   $effect(() => {
-    if (arpOpen && (arpTrack === null || !fit.arp || split || pack)) closeArp();
+    const placed = arpFromOverflow ? fit.inOverflow.has("arp") : fit.arp;
+    if (arpOpen && (arpTrack === null || !placed || split || pack)) closeArp();
   });
   $effect(() => {
     if (!arpOpen) return;
     const place = () => {
-      const r = arpStub?.getBoundingClientRect();
-      if (r) arpAnchor = { left: r.left, top: r.bottom };
+      const under = arpFromOverflow ? overflowButton() : arpStub;
+      const r = under?.getBoundingClientRect();
+      if (!r) return;
+      arpAnchor = arpFromOverflow ? { left: null, right: window.innerWidth - r.right, top: r.bottom } : { left: r.left, right: null, top: r.bottom };
     };
     place();
     window.addEventListener("resize", place);
     const forget = menuOpened(closeArp);
     const onDown = (ev: PointerEvent) => {
       const target = ev.target as Node | null;
-      if (target && (arpPopup?.contains(target) || arpStub?.contains(target))) return;
+      const opener = arpFromOverflow ? overflowButton() : arpStub;
+      if (target && (arpPopup?.contains(target) || opener?.contains(target))) return;
       closeArp();
     };
     document.addEventListener("pointerdown", onDown, true);
@@ -181,7 +200,9 @@
   const micDb = $derived(micPeak > 0 ? Math.round(20 * Math.log10(micPeak)) : -Infinity);
   const micText = $derived(micDb < -60 ? t("common.dbSilent") : t("common.db", { value: dbNumber(micDb).replace(/\.0$/, "") }));
 
-  let splitFit = $state({ target: true, monitor: true, keys: true, tuner: true, tunerReading: true, fx: true });
+  /** fxOut: 「効果 ▾」 is in the overflow part at the right end of the whole row. */
+  let splitFit = $state({ target: true, monitor: true, keys: true, tuner: true, tunerReading: true, fx: true, fxOut: false });
+  let fxPart = $state<MonitorFxButton>();
   const tunerOn = $derived(app?.workspace.tuner ?? false);
 
   // The held keys come from the telemetry; key on/off is applied without waiting for it.
@@ -282,6 +303,7 @@
     sentences: Infinity,
     typed: Infinity,
     arp: true,
+    inOverflow: new Set(),
   });
   let nameNatural = $state(0);
 
@@ -323,6 +345,7 @@
       sentences: message ? message.parts.map((_, i) => width(`msg-${i}`)) : undefined,
       typed: typedW,
       arp: width("arp") + gap,
+      overflow: metrics.px("part.songmenu.width") + gap,
     });
   }
 
@@ -348,24 +371,33 @@
     const fxW = width("fx") > 0 ? width("fx") + gap : 0;
     const rest = width("right") - tuner - fxW;
     const right = [rest, rest, rest - monitor, rest - monitor];
-    const [boxL, boxR] = [box("left"), box("right")];
-    let stage = 0;
-    while (stage < 3 && (left[stage]! > boxL || right[stage]! > boxR)) stage++;
-    const room = boxR - right[stage]!;
+    const boxL = box("left");
     const tunerSwitch = width("tuner-switch") + gap;
     const need = tunerOn ? tuner : tunerSwitch;
-    const giveWay = stage < 2 && room < need && room + monitor >= need;
-    const whole = room >= need || giveWay;
-    const tunerShown = whole || room >= tunerSwitch;
-    const fxRoom = room + (giveWay ? monitor : 0) - (whole ? need : tunerShown ? tunerSwitch : 0);
-    const next = {
-      target: stage < 1,
-      monitor: stage < 2 && !giveWay,
-      keys: stage < 3,
-      tuner: tunerShown,
-      tunerReading: whole,
-      fx: fxRoom >= fxW,
+    const fitIn = (boxR: number) => {
+      let stage = 0;
+      while (stage < 3 && (left[stage]! > boxL || right[stage]! > boxR)) stage++;
+      const room = boxR - right[stage]!;
+      const giveWay = stage < 2 && room < need && room + monitor >= need;
+      const whole = room >= need || giveWay;
+      const tunerShown = whole || room >= tunerSwitch;
+      const fxRoom = room + (giveWay ? monitor : 0) - (whole ? need : tunerShown ? tunerSwitch : 0);
+      return {
+        target: stage < 1,
+        monitor: stage < 2 && !giveWay,
+        keys: stage < 3,
+        tuner: tunerShown,
+        tunerReading: whole,
+        fx: fxRoom >= fxW,
+        fxOut: false,
+      };
     };
+    let next = fitIn(box("right"));
+    // 「効果 ▾」 with no room goes into the overflow part, whose button takes its room from the right half.
+    if (!next.fx && fxW > 0) {
+      next = fitIn(box("right") - metrics.px("part.songmenu.width") - gap);
+      next.fxOut = !next.fx;
+    }
     if ((Object.keys(next) as (keyof typeof next)[]).some((k) => next[k] !== splitFit[k])) splitFit = next;
   }
 
@@ -390,6 +422,50 @@
   const messageTip = (el: HTMLElement): string | null =>
     message && el.scrollWidth > el.clientWidth ? message.parts.join("") : null;
   const nameTip = $derived(others > 0 ? allNames : truncated ? name : null);
+
+  // ---- The overflow part at the right end of the row (spec 3 "Fitting in the smallest window", Input meter) ----
+
+  const platform = platformOf(navigator);
+  const typedKey = $derived.by(() => {
+    const set = shortcutMap(app?.workspace.shortcuts ?? []).get("menu.typedKeys");
+    return set !== undefined ? chordText(set, platform) : keyNames(platform).mod(t("key.playByKeys"));
+  });
+  const sustainText = $derived(`${sustain >= SUSTAIN_ON ? t("meter.on") : t("meter.off")}${slim ? "" : ` ${pad3(sustain)}`}`);
+  /** The rows in row order. The readings are made again as their values change, at the rate the row shows them. */
+  const overflowRows = $derived.by((): ListEntry[] => {
+    if (!app || pack) return [];
+    if (split) {
+      if (!splitFit.fxOut || !vocal) return [];
+      const monitor = vocal.monitor;
+      return [
+        {
+          kind: "row",
+          label: t("meter.monitorFxMenu"),
+          usable: monitor,
+          hint: monitor ? undefined : t("meter.monitorFxOff"),
+          run: () => {
+            const under = overflowButton();
+            if (under) fxPart?.openUnder(under);
+          },
+        },
+      ];
+    }
+    const out = fit.inOverflow;
+    if (out.size === 0) return [];
+    const rows: ListEntry[] = [];
+    if (out.has("typed")) rows.push({ kind: "row", label: t("input.typedKeys"), key: typedKey, usable: true, checked: typedOn, run: toggleTyped });
+    if (out.has("octave") && typedOn) rows.push({ kind: "reading", label: t("input.octave"), value: noteName(octaveNote()) });
+    if (out.has("arp")) {
+      rows.push({ kind: "row", label: t("input.arp"), usable: arpUsable, checked: arpTrack?.arp.on ?? false, run: toggleArp });
+      rows.push({ kind: "row", label: t("input.arpMenu"), usable: arpTrack !== null, run: openArpFromOverflow });
+    }
+    if (keyboard) {
+      if (out.has("sustain")) rows.push({ kind: "reading", label: t("meter.sustain"), value: sustainText });
+      if (out.has("pitchBend")) rows.push({ kind: "reading", label: t("meter.pitchBend"), value: signed4(bend) });
+      if (out.has("modulation")) rows.push({ kind: "reading", label: t("meter.modulation"), value: pad3(modulation) });
+    }
+    return rows;
+  });
 </script>
 
 {#snippet who(measuring: boolean, fixedWidth: boolean)}
@@ -623,6 +699,7 @@
     </div>
   {/if}
   <KnobTies {measuring} />
+  {#if !measuring}<Overflow rows={overflowRows} test="meter-overflow" />{/if}
 {/snippet}
 
 {#snippet splitBody(measuring: boolean)}
@@ -725,10 +802,13 @@
     {#if measuring || splitFit.monitor}
       <span class="label" data-part="monitor" data-test="mic-monitor">{vocal!.monitor ? t("meter.monitorOn") : t("meter.monitorOff")}</span>
     {/if}
-    {#if measuring || splitFit.fx}
-      <MonitorFxButton track={vocal!.track} monitor={vocal!.monitor} {measuring} />
+    {#if measuring}
+      <MonitorFxButton track={vocal!.track} monitor={vocal!.monitor} measuring />
+    {:else}
+      <MonitorFxButton track={vocal!.track} monitor={vocal!.monitor} measuring={false} button={splitFit.fx} bind:this={fxPart} />
     {/if}
     <KnobTies {measuring} />
+    {#if !measuring}<Overflow rows={overflowRows} test="meter-overflow" />{/if}
   </div>
 {/snippet}
 
@@ -762,7 +842,14 @@
     {/if}
   </div>
   {#if arpOpen && arpTrack}
-    <div class="popup" style:left="{arpAnchor.left}px" style:top="{arpAnchor.top}px" use:toBody bind:this={arpPopup}>
+    <div
+      class="popup"
+      style:left={arpAnchor.left === null ? null : `${arpAnchor.left}px`}
+      style:right={arpAnchor.right === null ? null : `${arpAnchor.right}px`}
+      style:top="{arpAnchor.top}px"
+      use:toBody
+      bind:this={arpPopup}
+    >
       <ArpWindow track={arpTrack.id} arp={arpTrack.arp} busy={app ? arpBusy(app) : false} label={t("input.arpMenu")} />
     </div>
   {/if}
@@ -974,6 +1061,10 @@
   .popup {
     position: fixed;
     z-index: 40;
+  }
+  /* The overflow part keeps its 28 at the right end; the target gives way first. */
+  .meter :global([data-test="meter-overflow"]) {
+    flex-shrink: 0;
   }
   .slim .velocity {
     align-items: center;

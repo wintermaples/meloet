@@ -219,6 +219,16 @@ describe("the box", () => {
     expect(app.sent).toEqual([]);
   });
 
+  it("a held Enter chooses once; held arrows go on moving", () => {
+    box();
+    key("Enter");
+    const sentAfterOne = app.sent.length;
+    expect(key("Enter", { repeat: true }).defaultPrevented).toBe(true);
+    expect(app.sent).toHaveLength(sentAfterOne);
+    key("ArrowRight", { repeat: true });
+    expect(app.sent).toHaveLength(sentAfterOne + 1);
+  });
+
   it("a double click chooses without going on", () => {
     box();
     all("take-cell")[3]!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));

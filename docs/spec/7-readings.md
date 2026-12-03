@@ -136,6 +136,8 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Space | When text is not being typed, both the press and the release of Space are stopped (a button with focus is not pressed) | the table of spec 4 |
 | Esc and Enter on 「くわしい設定」 (the sound settings' second page) | Esc goes back to the first page (as 「◂ 音の設定」); Enter is the bright button 「閉じる」. The first page: Esc closes it, Enter is 「これで決まり」. | decided by the owner |
 | Keys while a dialog is in front | The keys that act on the chosen parts behind the dialog do nothing: one letter (with Shift too), digits, arrows (Alt ← → too), Delete, F2, and Mod A, X, C, V, D, J, R. Still working: Esc and the dialog's Enter, Space (play / stop), Home, F10, and the other Mod keys (new, open, save, save as, export, sound settings, quit, undo, redo, zoom, the screen scale, 「キーで弾く」), which are rows of the menu bar that stays usable. Keys a part inside the dialog takes are its own. | spec 4 says nothing of dialogs; the developers' reading of the lead's rule |
+| Enter in a dialog and the focus | Plain Enter is the dialog's bright button, unless the focus is on a button, check box, switch, link or ▾ inside that dialog: then Enter presses that one. A focus left behind the dialog, or in a text box of it, does not count. In 「AI の手伝いの記録」 Enter is 「閉じる」. | user |
+| Two dialogs at once | The dialog that takes the keys (Enter and Esc) is the one painted on top. Rows that open a dialog of the screen (「キーの一覧」, 「meloet について」, 「AI の手伝いの記録…」, 「名前でさがして実行…」) do not open while another dialog is in front. | the developers' reading |
 
 ## A-10 The song line, piano roll lists and menus
 

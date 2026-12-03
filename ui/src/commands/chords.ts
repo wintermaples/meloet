@@ -102,9 +102,12 @@ export interface KeyUse {
   readonly taken?: boolean;
   /** Taken from the box being typed in too, when it does something (↑ ↓ Enter in the shelf's search box). */
   readonly fromText?: boolean;
+  /** A held key does it again on every repeat (a step: arrows, undo, zoom). Otherwise a held key does it once. */
+  readonly repeats?: boolean;
 }
 
 const MOD_OVER: KeyUse = { overDialogs: true, keepFromBrowser: true };
+const MOD_OVER_REPEATS: KeyUse = { ...MOD_OVER, repeats: true };
 const MOD_HERE: KeyUse = { keepFromBrowser: true };
 
 /**
@@ -118,8 +121,8 @@ export const KEY_USE: Readonly<Record<KeyAction["kind"], KeyUse>> = {
   back: {},
   audioSettings: { overDialogs: true },
   scale: { overDialogs: true },
-  chooserUp: { place: "outputChooser" },
-  chooserDown: { place: "outputChooser" },
+  chooserUp: { place: "outputChooser", repeats: true },
+  chooserDown: { place: "outputChooser", repeats: true },
   chooserConfirm: { place: "outputChooser" },
   playStop: { overDialogs: true, taken: true },
   record: {},
@@ -128,7 +131,7 @@ export const KEY_USE: Readonly<Record<KeyAction["kind"], KeyUse>> = {
   toStart: { overDialogs: true },
   loop: {},
   metronome: {},
-  stepTake: {},
+  stepTake: { repeats: true },
   splitClips: {},
   joinClips: MOD_HERE,
   repeatClips: MOD_HERE,
@@ -142,11 +145,11 @@ export const KEY_USE: Readonly<Record<KeyAction["kind"], KeyUse>> = {
   trackMute: {},
   trackSolo: {},
   menuBar: { overDialogs: true, taken: true },
-  undo: MOD_OVER,
-  redo: MOD_OVER,
-  zoom: MOD_OVER,
+  undo: MOD_OVER_REPEATS,
+  redo: MOD_OVER_REPEATS,
+  zoom: MOD_OVER_REPEATS,
   tool: {},
-  nudge: {},
+  nudge: { repeats: true },
   selectAll: MOD_HERE,
   quantize: {},
   duplicate: MOD_HERE,
@@ -154,12 +157,12 @@ export const KEY_USE: Readonly<Record<KeyAction["kind"], KeyUse>> = {
   copy: MOD_HERE,
   paste: MOD_HERE,
   renameTrack: {},
-  shelfStep: { place: "shelf", fromText: true },
+  shelfStep: { place: "shelf", fromText: true, repeats: true },
   shelfConfirm: { place: "shelf", fromText: true },
   shelfSample: { place: "shelf", taken: true },
   shelfFavorite: { place: "shelf" },
   bypass: {},
-  historyStep: { place: "history" },
+  historyStep: { place: "history", repeats: true },
   historyHome: { place: "history" },
   historyConfirm: { place: "history" },
   palette: MOD_HERE,

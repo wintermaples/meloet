@@ -251,11 +251,12 @@ export function shownKey(op: Operation, set: Map<string, string>, platform: Plat
 }
 
 const overDialogs = (action: KeyAction | undefined) => action !== undefined && KEY_USE[action.kind].overDialogs === true;
+const repeats = (action: KeyAction | undefined) => action !== undefined && KEY_USE[action.kind].repeats === true;
 
 /**
  * What a pressed key the person set does. here: the intent keyAction read from the key. null: no key is set for it here (the
  * default keys go on). `{ run: null }`: the key is taken (the browser does not get it) but does nothing now (the operation
- * cannot be used, or a dialog is in front).
+ * cannot be used, or a dialog is in front). `repeats`: a held key runs it again (the flag of its intent; none without one).
  */
 export function shortcutFor(
   k: KeyInput,
@@ -263,7 +264,7 @@ export function shortcutFor(
   c: { typing: boolean; platform: Platform; dialog: boolean },
   keys: KeyTable,
   look: { ctx: () => Ctx; ops: () => readonly Operation[] },
-): { run: (() => void) | null } | null {
+): { run: (() => void) | null; repeats: boolean } | null {
   if (keys.size === 0) return null;
   const chord = chordOf(k, c.platform);
   if (chord === null) return null;
@@ -277,11 +278,11 @@ export function shortcutFor(
     // settable(), as the palette's row of this operation reads it; not here while the palette does not list it.
     if (o.action === undefined && o.key?.(keyNames(c.platform), ctx)) return null;
     if (o.listed && !o.listed(ctx)) return null;
-    if (c.dialog && !overDialogs(o.action)) return { run: null };
-    return { run: o.usable(ctx) ? () => o.run!(ctx) : null };
+    if (c.dialog && !overDialogs(o.action)) return { run: null, repeats: false };
+    return { run: o.usable(ctx) ? () => o.run!(ctx) : null, repeats: repeats(o.action) };
   }
   const op = look.ops().find((x) => x.id === id && settable(x));
   if (!op) return null;
-  if (c.dialog && !overDialogs(op.action)) return { run: null };
-  return { run: op.usable ? () => op.run() : null };
+  if (c.dialog && !overDialogs(op.action)) return { run: null, repeats: false };
+  return { run: op.usable ? () => op.run() : null, repeats: repeats(op.action) };
 }

@@ -147,6 +147,18 @@ describe("what a set key does", () => {
     expect(press(state, { key: "e", code: "KeyE" }).sent).toEqual([{ type: "toggleBand", band: "pianoRoll" }]);
   });
 
+  it("a held set key goes on only when its intent steps", () => {
+    const state = withKeys([
+      { id: "menu.mixer", key: "Shift+X" },
+      { id: "menu.undo", key: "F6" },
+      { id: "menu.importMidi", key: "Mod+Shift+I" },
+    ]);
+    state.song.undoCount = 3;
+    expect(press(state, { key: "X", code: "KeyX", shiftKey: true, repeat: true })).toMatchObject({ sent: [], ev: { defaultPrevented: true } });
+    expect(press(state, { key: "F6", code: "F6", repeat: true }).sent).toEqual([{ type: "undo" }]);
+    expect(press(state, { key: "I", code: "KeyI", ctrlKey: true, shiftKey: true, repeat: true }).sent).toEqual([]);
+  });
+
   it("an operation with no default key gets one", () => {
     const state = withKeys([{ id: "menu.importMidi", key: "Mod+Shift+I" }]);
     expect(press(state, { key: "I", code: "KeyI", ctrlKey: true, shiftKey: true }).sent).toEqual([{ type: "importMidi" }]);

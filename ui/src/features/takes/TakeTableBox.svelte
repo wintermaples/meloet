@@ -81,7 +81,8 @@
     if ((ev.target as HTMLElement | null)?.closest("button")) return;
     if (ev.key === "Enter") {
       ev.preventDefault();
-      if (!choose(cursor)) return;
+      // A held Enter chooses once; the arrows go on.
+      if (ev.repeat || !choose(cursor)) return;
       const next = { row: cursor.row + 1, column: cursor.column };
       if (next.row < view.rows.length) {
         placed = next;

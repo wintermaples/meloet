@@ -160,6 +160,10 @@
   // The position keeps the width of a 3-digit bar, so the row does not move as the bar number grows.
   const positionChars = $derived(position.replace(/^\d{1,3}/, "000").length);
   const clock = $derived(clockText(map.secondsAt(Math.max(0, tick))));
+  // The position and the time change every frame while playing, but the master surface's canvas is drawn only in frames its
+  // meter or bars change. Stamped with the position, it is shown in every frame they change, so their text is repainted inside
+  // it, not as two rectangles of its own (docs/architecture.md 7).
+  const positionCover = $derived<GlSlot>({ kind: "cover", stamp: tick });
   // Tempo and time signature are the values at the playhead (spec 3 Y17; inside a gradual change, the value at that moment).
   const tempoShown = $derived(tempoText(Math.round(map.tempoAt(Math.max(0, tick)) * 100) / 100));
   const meter = $derived.by<Meter>(() => {
@@ -484,7 +488,7 @@
   </div>
 
   <div class="position" class:narrow={!parts.positionLabels}>
-    <div class="col" use:glSlot={COVER}>
+    <div class="col" use:glSlot={positionCover}>
       {#if parts.positionLabels}<span class="m-lbl" use:term={"小節 . 拍 . ティック"}>{t("transport.position")}</span>{/if}
       <NumberField
         value={position}
@@ -498,7 +502,7 @@
         disabled={recordingNow}
       />
     </div>
-    <div class="col" use:glSlot={COVER}>
+    <div class="col" use:glSlot={positionCover}>
       {#if parts.positionLabels}<span class="m-lbl">{t("transport.time")}</span>{/if}
       <span class="m-readout" data-test="transport-time">{clock}</span>
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { charCount, meterFit, nameWidthPx, sentences, type MeterFitInput } from "../../../src/features/input/meterFit";
+import { charCount, meterFit, nameWidthPx, sameMeterFit, sentences, type MeterFitInput } from "../../../src/features/input/meterFit";
 
 const KEPT = { narrowKeys: false, instrument: true, targetLabel: true, sustain: true, sentences: 0, typed: 0, arp: false };
 const ALL = { ...KEPT, inOverflow: new Set() };
@@ -164,5 +164,17 @@ describe("how the input meter writes numbers", () => {
     expect(signed4(0)).toBe("+0000");
     expect(signed4(512)).toBe("+0512");
     expect(signed4(-8192)).toBe("−8192");
+  });
+});
+
+describe("the same fit", () => {
+  it("is the same when every part is shown the same, whatever the order the overflow part was filled in", () => {
+    const fit = meterFit({ ...base, available: 600 });
+    expect(fit.inOverflow).toEqual(new Set(["modulation", "pitchBend"]));
+    expect(sameMeterFit(fit, meterFit({ ...base, available: 600 }))).toBe(true);
+    expect(sameMeterFit(fit, { ...fit, inOverflow: new Set([...fit.inOverflow].reverse()) })).toBe(true);
+    expect(sameMeterFit(fit, { ...fit, typed: fit.typed + 1 })).toBe(false);
+    expect(sameMeterFit(fit, { ...fit, inOverflow: new Set([...fit.inOverflow, "arp"]) })).toBe(false);
+    expect(sameMeterFit(fit, { ...fit, inOverflow: new Set(["modulation", "arp"]) })).toBe(false);
   });
 });

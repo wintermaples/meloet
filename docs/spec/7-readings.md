@@ -861,8 +861,8 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | Where | Rule | Basis |
 |---|---|---|
 | Scales | 100 % and 125 % only (no 150 %). Its key Mod Alt 3 is free and not given to anything else. A settings file that holds 150 (meloet 0.3.x) is read as 125; any other unknown scale as 100. | user |
-| The smallest window | 1024×640 at 100 % and 1280×800 at 125 % (1024×640 times the scale). A scale whose smallest window does not fit the screen cannot be chosen. | user |
-| What must fit | Everything fits in 1280×800 at 100 % and at 125 % (a page of 1024×640), and in the smallest window 1024×640 at 100 %. | user |
+| The smallest window | 1280×720 at 100 % and 1600×900 at 125 % (1280×720 times the scale). A scale whose smallest window does not fit the screen cannot be chosen. | user |
+| What must fit | Everything of the screen can be reached in a page of 1280×720 (1280×720 at 100 %, 1600×900 at 125 %), by the rules of spec 3 “Fitting in the smallest window” (A-34). | user |
 | Rules for narrower or lower pages | Rules, wording and scenes only for pages narrower than 1024 or lower than 640 are removed; the ones still reached at a page of 1024×640 stay (the next table). | user |
 
 ### Pages that cannot be reached (B-98-38)
@@ -2145,3 +2145,53 @@ The owner's answers (user): meloet draws its own title bar, in the menu bar's ro
 | Closing | 「閉じる」 is the desktop's close: unsaved changes are asked about. | user |
 | Cannot connect | The screen shown when the page cannot reach the core has the same row at its top: the title 「meloet」 (no song), no menu names, the three buttons. Its 「閉じる」 ends meloet at once (there is no song on the screen to ask about). | user; the developers' reading |
 | Not done | The desktop's double-press setting (always maximize); right press for the window menu. | — |
+
+## A-34 Fitting in 1280×720 (layout A)
+
+The owner chose to keep the stacked bands and fit them by rules (layout A), with the smallest window 1280×720 (user). The rules are in spec 1 “Rules for the scale” and spec 3 “Fitting in the smallest window”. The places below are the ones that did not fit at 1280×720 at 100 % before these rules, with the rule that answers each.
+
+### What did not fit, and the rule for it
+
+| # | What did not fit | Rule | Where |
+|---|---|---|---|
+| 1 | With the piano roll open the arrange was the overview of 40: no track head, ruler, marker or tempo rows | The arrange keeps its track rows (136) while one lower band is open; the piano roll is 440 | spec 3, split order (3b) |
+| 2 | With the mixer open the arrange was the overview, and dragging did not bring it back | The arrange takes what the mixer's smallest leaves (60 at 720); at 1280×720 the mixer opens alone. Folding the mixer (Esc, A, M) gives the arrange the room | spec 3, split order (3b); “Fitting …”, Heights |
+| 3 | Only one lower band can be open at 720 | Kept on purpose: at 1280×720 a lower band opens one at a time (the two smallest, 540, are more than 536) | spec 3, “Fitting …”, Heights |
+| 4 | The mixer's name row is cut at the top | As the Mixer row of spec 3 says: at the smallest height the strips start at the bottom and scrolling up shows the names | spec 3, “Fitting …”, the mixer's name row at 720 |
+| 5 | Dragging the border down left the notes only 120 high | The piano roll keeps 440 without a drag; a drag is still the person's choice (the band never goes under its smallest) | spec 3, split order (3b) and dragged borders |
+| 6 | 「いいとこ取り」 is not seen while a lower band is open | It stays a band of the arrange; the arrange now shows one track row with a lower band open, and folding the lower band gives it the room | spec 3, “Fitting …”, 「いいとこ取り」 |
+| 7 | The lyrics strip is not shown with the mixer at 720 | With the mixer open alone the strip takes its 24 from the mixer | spec 3, “Fitting …”, the lyrics strip and the mixer |
+| 8 | 125 % did not fit in 1280×720 | The smallest window at 125 % is 1600×900 (a page of 1280×720) | spec 1, Rules for the scale |
+| 9 | The piano roll tool row ran over by about 129 with the take tag; 「スケール固定」 was cut | Parts leave from the right end into the overflow part | spec 3, “Fitting …”, Piano roll tool row |
+| 10 | 「そのほかの CC」 and the CC counts went away | Counts hide; then tabs leave from the right into the overflow part, 「そのほかの CC」 first | spec 3, “Fitting …”, CC tab row |
+| 11 | 「選んだノート」 and the right panel were side by side (note area 376) | They use one place; the one opened later is in front, the other a heading 24 wide (note area 592) | spec 3 table (Shelf, Params panel); “Fitting …”, Right panel in the piano roll |
+| 12 | The finishing meters were 10 % seen with the params panel open | The master and 「仕上げのメーター」 stay at the right; only the strips scroll sideways | spec 3, “Fitting …”, Mixer |
+| 13 | With 16 tracks the master and the finishing meters were out at the right | The same | spec 3, “Fitting …”, Mixer |
+| 14 | 「残したミックス ▾」 went away from the mixer head | It goes into the overflow part | spec 3, “Fitting …”, Head of the mixer band |
+| 15 | 「▸ ノートを加工する」 at the bottom of 「選んだノート」 needed scrolling | Kept: the panel scrolls (scroll bar of spec 2); with the arrange at 136 the panel is lower still, so the scroll stays | spec 2 Scroll bar; spec 3 table (Note list, selected notes) |
+| 16 | 「処理の負荷」 went away and was nowhere else | A reading row in the transport's overflow part | spec 3, “Fitting …”, Transport |
+| 17 | The song name and 「保存済み ・ 取り消し n / m」 were not seen | The name and the unsaved mark are in the window title, the counts in the undo history's band tab, the name list in the song ▾ | spec 3, “Fitting …”, Transport; spec 7 B-106 |
+| 18 | 「カウントイン 1 小節」 and its squares went away | The setting stays in the metronome's ▾ (spec 2); during the count-in the status line says how many beats are left (spec 6) | spec 2 Metronome ▾; spec 3, “Fitting …”, Transport |
+| 19 | 「さっきのを残す」 went away | It goes into the transport's overflow part | spec 3, “Fitting …”, Transport |
+| 20 | The arpeggio ▾ was not shown in the thick input meter (its settings open only there) | It goes into the input meter's overflow part when it has no room | spec 3, “Fitting …”, Input meter |
+| 21 | 「キーで弾く」 was not shown in the slim input meter | The same | spec 3, “Fitting …”, Input meter |
+| 22 | A long 「弾くと鳴る先」 pushed out 「キーで弾く」 | The same | spec 3, “Fitting …”, Input meter |
+| 23 | Modulation was not shown in the thick input meter | A reading row in the overflow part | spec 3, “Fitting …”, Input meter |
+| 24 | On a vocal track 「効果 ▾」 (the monitor's effects; its window opens only there) went away | It goes into the overflow part | spec 3, “Fitting …”, Input meter |
+| 25 | 「オクターブ C3」 was not shown while 「キーで弾く」 is on | A reading row in the overflow part | spec 3, “Fitting …”, Input meter |
+| 26 | A long text on the status line hid 「入口: …」 | Kept: the status line's order (入口 → 出口 → バッファ); the keyboard's name is always in the input meter | spec 3 (status line width); “Fitting …”, Dialogs, lists and the status line |
+| 27 | The export dialog with 「くわしく」 open scrolls | Kept: a dialog lower than its content scrolls between its heading and its bottom row | spec 2 Dialog; spec 3 “Fitting …” |
+| 28 | The track head's right-click list just fits; one more row would not | Kept: a list taller than the window scrolls | spec 7 A-30 Long lists |
+
+### Readings of the rules
+
+| Where | Reading | Basis |
+|---|---|---|
+| The arrange's 136 | Written as a step of the split order that gives the arrange, with one band open, up to its track rows from what the band's smallest leaves; between 40 and that height it is the stretched overview. “136 when the band can have its smallest, else 40” would make the band 96 smaller when the window grows past that point, against “making the window taller never makes anything smaller”. So the mixer at 1280×720 is 516 under an overview of 60. With two bands open the arrange stays 40 until both are at their largest, as before (at 1920×1080 two bands keep today's heights) | the developers' reading of the owner's choice |
+| The track-row height with lanes | The step stops at the height at which a track row shows, so it is more than 136 while lanes above the tracks are open (tempo 48, 「歌詞」, 「コード」, section 24 each) | the developers' reading |
+| A dragged height | A band open alone with a chosen height grows to it before the arrange's step, so the border under the arrange can still be dragged up | the developers' reading |
+| The right panel's widest | Kept at “the arrange keeps 680” (the panel can still be widened at 1280) | the developers' decision |
+| The lyrics strip with the mixer | Takes its 24 from the mixer below the mixer's smallest (the strips scroll by 4 more) | the developers' reading |
+| The order of the piano roll tool row | Parts leave from the right end, in the order of the row | the developers' reading of “the order stays” |
+| The bars of the master's sound | Still only in room left, after the overflow part: at 1280 at 100 % they show only if room is still left beside it (about 12 was left before the overflow part came) | spec 3 E7 as it is |
+| 「選んだノート」 behind the right panel | Its 24 heading stays at the right end of the piano roll; selecting notes does not bring it to the front | spec 3 “a folded panel stays as a vertical heading”; the developers' reading |

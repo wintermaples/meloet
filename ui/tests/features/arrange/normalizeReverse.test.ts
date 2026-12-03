@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AudioClipView, Command, StatusMessage, TrackView } from "../../../src/bridge";
-import { createFakeTransport, FAKE_AUDIO, fakeScene } from "../../../scenes/fake";
-import { fakeAudioClip, fakePeakValues, fakeVocalClip, steadyTempo } from "../../../scenes/fakeAudio";
+import { createFakeTransport, FAKE_AUDIO, fakeScene } from "../../../scenes";
+import { fakeAudioClip, fakePeakValues, fakeVocalClip, steadyTempo } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";

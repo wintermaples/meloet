@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, StatusMessage } from "../../../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../../../scenes/fake";
+import { fakeScene, reduceExport, type FakeState } from "../../../scenes";
 import ExportDialog from "../../../src/features/export/ExportDialog.svelte";
 import { closeContextMenu } from "../../../src/parts/menu/contextMenu.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";

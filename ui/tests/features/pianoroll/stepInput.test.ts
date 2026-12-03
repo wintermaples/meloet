@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../../../scenes";
 import Toolbar from "../../../src/features/pianoroll/Toolbar.svelte";
 import * as G from "../../../src/model/notes";
 import { prView } from "../../../src/state/view.svelte";

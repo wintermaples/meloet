@@ -1,8 +1,8 @@
 // 「ことば / Language」: the screen's words in the language of the page, and the fake's setting.
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
-import { createFakeTransport, fakeState } from "../../scenes/fake";
-import { languageFromUrl } from "../../scenes/fakeWave3";
+import { createFakeTransport, fakeState } from "../../scenes";
+import { languageFromUrl } from "../../scenes";
 import { termParts } from "../../src/model/format";
 import { stepNameText as stepText } from "../../src/features/history/stepText";
 import { DRUM_KEYS, drumName, drumTerm } from "../../src/model/drums";

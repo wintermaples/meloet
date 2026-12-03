@@ -1,6 +1,6 @@
 // Cleaning the take store: takes no longer pointed to from anywhere in the song are let go, and only the newest 16 are kept.
 import { describe, expect, it } from "vitest";
-import { encodeTake } from "../../scenes/fake";
+import { encodeTake } from "../../scenes";
 import { KEEP_DROPPED_TAKES, songTakeIds, TakeStore } from "../../src/bridge/take";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";
 

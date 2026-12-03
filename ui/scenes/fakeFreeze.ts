@@ -17,7 +17,7 @@ export function fakeFreeze(song: Song, shown: Readonly<Record<number, Partial<Fr
 }
 
 /** `null`: not one of these commands. */
-export function reduceM7(state: FakeState, command: Command): Change[] | null {
+export function reduceFreeze(state: FakeState, command: Command): Change[] | null {
   if (command.type !== "setFrozen" && command.type !== "endStandIn") return null;
   const busy = state.transport.state === "recording" || state.transport.state === "countIn";
   const song = structuredClone(state.song);

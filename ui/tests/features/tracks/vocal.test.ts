@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, StatusMessage } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, reduceRound7, type FakeState, type FakeVocalMemo } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene, reduceRound7, type FakeState, type FakeVocalMemo } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import InputMeter from "../../../src/features/input/InputMeter.svelte";
 import LatencyDialog from "../../../src/features/settings/LatencyDialog.svelte";

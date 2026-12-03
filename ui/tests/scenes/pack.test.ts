@@ -4,8 +4,8 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Change, Command, SoundsView, StatusMessage } from "../../src/bridge";
 import { PROTOCOL_VERSION } from "../../src/bridge";
-import { fakeScene, fakeState, type FakeState } from "../../scenes/fake";
-import { FETCH_ORDER, advancePack, fakeClipsPanel, reduceClips27, reducePack } from "../../scenes/fakeRound8";
+import { fakeScene, fakeState, type FakeState } from "../../scenes";
+import { FETCH_ORDER, advancePack, fakeClipsPanel, reduceClips27, reducePack } from "../../scenes";
 import StatusLine from "../../src/features/status/StatusLine.svelte";
 import * as app from "../support/fake-app.svelte";
 

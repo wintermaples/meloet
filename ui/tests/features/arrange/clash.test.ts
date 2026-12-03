@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClashView, Command } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { fakeClash, reduceClash } from "../../../scenes/fakeR14M12";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { fakeClash, reduceClash } from "../../../scenes";
 import { CLASH_ABSENT, CLASH_BANDS, CLASH_NOBODY } from "../../../src/bridge/types";
 import * as C from "../../../src/features/arrange/clash";
 import ClashHead from "../../../src/features/arrange/ClashHead.svelte";

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, AudioClipView, Command, StatusMessage, StepName, StretchChange, TrackView } from "../../src/bridge";
 import { CLIP_CENTS_MAX, CLIP_SEMITONES_MAX, PROTOCOL_VERSION, SOURCE_BPM_MAX, SOURCE_BPM_MIN } from "../../src/bridge";
-import { SCENES, fakeScene, fakeState, reduceAudio } from "../../scenes/fake";
+import { SCENES, fakeScene, fakeState, reduceAudio } from "../../scenes";
 import { STEP_NAME_KINDS } from "../../src/bridge/generated/stepNames";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";
 

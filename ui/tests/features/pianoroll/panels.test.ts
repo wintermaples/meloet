@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, TakeNotes } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, keyCounts } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene, keyCounts } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import { runFrameCallbacks } from "../../../src/gl/slot";
 import NoteInspector from "../../../src/features/pianoroll/NoteInspector.svelte";

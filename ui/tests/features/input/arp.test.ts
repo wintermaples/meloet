@@ -3,8 +3,8 @@
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Arp, Command } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { FAKE_ARP_OFF } from "../../../scenes/fakeWave3";
+import { createFakeTransport, fakeScene } from "../../../scenes";
+import { FAKE_ARP_OFF } from "../../../scenes";
 import InputMeter from "../../../src/features/input/InputMeter.svelte";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { meterFit, type MeterFitInput } from "../../../src/features/input/meterFit";

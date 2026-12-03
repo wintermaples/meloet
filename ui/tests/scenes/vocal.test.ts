@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, Command, SelectedParams, StatusMessage, StepName, StepWhat, TrackView } from "../../src/bridge";
 import { PROTOCOL_VERSION } from "../../src/bridge";
-import { SCENES, encodeTelemetry, fakeScene, fakeState } from "../../scenes/fake";
+import { SCENES, encodeTelemetry, fakeScene, fakeState } from "../../scenes";
 import { LATENCY_CLICKS, RECORD_FORMATS, VOCAL_INPUTS } from "../../src/bridge/types";
 import { TELEMETRY_HEADER_LEN, TELEMETRY_MIC_LEN, TELEMETRY_VERSION, decodeTelemetry } from "../../src/bridge/telemetry";
 import { stepNameText, stepWhatText } from "../../src/features/history/stepText";

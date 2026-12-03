@@ -36,7 +36,7 @@ export function fakeReplay(take: FakeTake): ReplayView {
 }
 
 /** The two commands. `null`: not one of them. */
-export function reduceN2(state: FakeState, command: Command, takes: Map<number, FakeTake>): { changes: Change[]; row: HistoryRow | null } | null {
+export function reduceReplay(state: FakeState, command: Command, takes: Map<number, FakeTake>): { changes: Change[]; row: HistoryRow | null } | null {
   if (command.type !== "setReplay" && command.type !== "replayPlayed") return null;
   const nothing = { changes: [], row: null };
   const transport = structuredClone(state.transport);

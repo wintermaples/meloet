@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, StatusMessage, TimelineView } from "../../src/bridge";
 import { PROTOCOL_VERSION } from "../../src/bridge";
-import { fakeScene, fakeState } from "../../scenes/fake";
+import { fakeScene, fakeState } from "../../scenes";
 import StatusLine from "../../src/features/status/StatusLine.svelte";
 import { t } from "../../src/text";
 import { TempoMap } from "../../src/time/tempoMap";

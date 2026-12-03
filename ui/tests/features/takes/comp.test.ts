@@ -4,9 +4,9 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, AudioClipView, ClipView, Command, CompPiece, TrackView } from "../../../src/bridge";
-import { COMP_CLIP, createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { fakeAudioClip, fakeVocalClip } from "../../../scenes/fakeAudio";
-import { fakeCompValid, fakeCompWindow, fakeTakes } from "../../../scenes/fakeComp";
+import { COMP_CLIP, createFakeTransport, fakeScene } from "../../../scenes";
+import { fakeAudioClip, fakeVocalClip } from "../../../scenes";
+import { fakeCompValid, fakeCompWindow, fakeTakes } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { arrangeRows } from "../../../src/geom/lanes";
 import * as C from "../../../src/features/takes/comp";

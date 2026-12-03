@@ -3,7 +3,7 @@
 // The answer table is written by `cargo test -p meloet-model --test follow`.
 import { describe, expect, it } from "vitest";
 import type { ClipView } from "../../src/bridge";
-import { fakeScene } from "../../scenes/fake";
+import { fakeScene } from "../../scenes";
 import { fileFrameAt } from "../../src/features/arrange/audioClipGeom";
 import { clipFrameAt, followClipOf, sourceMapOf, stretchRatioAt } from "../../src/model/follow";
 import table from "../../src/features/arrange/follow.table.json";

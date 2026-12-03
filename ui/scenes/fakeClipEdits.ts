@@ -16,7 +16,7 @@ const ARRANGE: StepPlace = { kind: "arrange" };
 const PIANO_ROLL: StepPlace = { kind: "pianoRoll" };
 
 /** `null`: not one of these commands. `row`: the step made, at `row.index`. */
-export function reduceRound10(
+export function reduceClipEdits(
   state: AppState,
   bands: FakeBands,
   command: Command,

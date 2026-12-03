@@ -3,10 +3,10 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../../../scenes/fakeAudio";
-import { fakeLeadOffsetMs } from "../../../scenes/fakeR4";
-import { fakeSetVoiceLead, fakeVoiceBlobs } from "../../../scenes/fakeR13V5";
+import { createFakeTransport, fakeScene } from "../../../scenes";
+import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../../../scenes";
+import { fakeLeadOffsetMs } from "../../../scenes";
+import { fakeSetVoiceLead, fakeVoiceBlobs } from "../../../scenes";
 import type { ClipView } from "../../../src/bridge/types";
 import type { Voice } from "../../../src/bridge/voice";
 import { Batch } from "../../../src/gl/batch";

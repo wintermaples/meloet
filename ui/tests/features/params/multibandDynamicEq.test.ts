@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, EffectKind, SelectedInsert } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { fakeKeyChoices } from "../../../scenes/fakeP2";
+import { createFakeTransport, fakeScene } from "../../../scenes";
+import { fakeKeyChoices } from "../../../scenes";
 import { EFFECT_KINDS, EFFECT_PARAMS, FACTORY_PRESETS } from "../../../src/bridge/types";
 import { valueText } from "../../../src/model/params";
 import RightRail from "../../../src/shell/RightRail.svelte";

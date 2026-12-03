@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command, HistoryRow } from "../../src/bridge";
 import { PROTOCOL_VERSION, STEP_NAME_KINDS } from "../../src/bridge";
-import { COMP_CLIP, createFakeTransport, fakeScene } from "../../scenes/fake";
+import { COMP_CLIP, createFakeTransport, fakeScene } from "../../scenes";
 import { historyRowText, stepNameText } from "../../src/features/history/stepText";
 import { t, useLanguage } from "../../src/text";
 import { stepNames, texts } from "../../src/text/ja";

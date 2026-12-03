@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, PackFailure } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, type FakeState } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene, type FakeState } from "../../../scenes";
 import AboutDialog from "../../../src/features/help/AboutDialog.svelte";
 import { about, closeAbout, openAbout, showLicenses } from "../../../src/state/about.svelte";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";

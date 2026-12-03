@@ -1,7 +1,7 @@
 // Protocol 39: right after 「戻さない」, the song dialog asks whether the recovery file goes too.
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type AppState, type Command, type SongDialogView } from "../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../scenes";
 
 describe("shape of protocol 39", () => {
   it("version 39; the dialog kind and its two answers", () => {

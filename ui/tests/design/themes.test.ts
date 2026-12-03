@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
-import { fakeState } from "../../scenes/fake";
+import { fakeState } from "../../scenes";
 import { readFileSync } from "node:fs";
 import { topMenus, type ListEntry, type ListRow } from "../../src/shell/menu/menus";
 import { cursorCss } from "../../src/features/pianoroll/cursor";

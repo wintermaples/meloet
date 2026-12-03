@@ -2,8 +2,8 @@
 // The sample is written by `cargo test -p meloet-protocol` (tests/fixtures/peaks-v1.{bin,json}).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { createFakeTransport } from "../../scenes/fake";
-import { fakePeakCount, fakePeakValues, type FakeAudio } from "../../scenes/fakeAudio";
+import { createFakeTransport } from "../../scenes";
+import { fakePeakCount, fakePeakValues, type FakeAudio } from "../../scenes";
 import { KEEP_DROPPED_PEAK_BYTES, PeakStore, decodePeaks, encodePeaks, levelFor, songAudioIds } from "../../src/bridge/peaks";
 import { PEAK_LEVELS, PEAKS_MAX_COUNT } from "../../src/bridge/types";
 import expected from "../fixtures/peaks-v1.json";

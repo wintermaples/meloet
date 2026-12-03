@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFakeTransport, fakeScene, toRanges } from "../../scenes/fake";
+import { createFakeTransport, fakeScene, toRanges } from "../../scenes";
 import { NO_FROM, decodeTake } from "../../src/bridge/take";
 import type { Change, ServerMessage } from "../../src/bridge/types";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";

@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, GroovesView } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { FAKE_BUILTIN_GROOVES, fakeGrooves, reduceGrooves } from "../../../scenes/fakeR14E1";
+import { createFakeTransport, fakeScene } from "../../../scenes";
+import { FAKE_BUILTIN_GROOVES, fakeGrooves, reduceGrooves } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import { GROOVES_MAX } from "../../../src/bridge/types";
 import { stepNameText } from "../../../src/features/history/stepText";

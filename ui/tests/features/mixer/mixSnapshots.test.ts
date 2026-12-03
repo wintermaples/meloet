@@ -3,8 +3,8 @@
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, HistoryRow, MixListenView } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { reduceMixListen, reduceMixSnapshots } from "../../../scenes/fakeR14M10";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { reduceMixListen, reduceMixSnapshots } from "../../../scenes";
 import { MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, mixSnapshotName } from "../../../src/bridge/mixSnapshots";
 import { stepNameText } from "../../../src/features/history/stepText";
 import LowerBand from "../../../src/shell/LowerBand.svelte";

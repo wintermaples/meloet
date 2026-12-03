@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, TakeNotes } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
 import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenu.svelte";

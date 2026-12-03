@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createFakeTransport, fakeScene } from "../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../scenes";
 import type { AppState, Change, Command, ServerMessage } from "../../src/bridge/types";
 import { t } from "../../src/text";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";

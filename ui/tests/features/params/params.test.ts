@@ -3,7 +3,7 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, EffectKind } from "../../../src/bridge";
 import { EFFECT_PARAMS } from "../../../src/bridge/types";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import { allRows, fractionOf, keyStep, searchRows, stepRow, valueAt, valueText } from "../../../src/model/params";
 import { builtinOf } from "../../../src/model/params";
 import { cancelDrag } from "../../../src/state/drag.svelte";

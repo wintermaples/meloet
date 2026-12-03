@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { createFakeTransport, encodeTelemetry, fakeScene, fakeState } from "../../../scenes/fake";
-import { fakeSpectrum } from "../../../scenes/fakeWave3";
+import { createFakeTransport, encodeTelemetry, fakeScene, fakeState } from "../../../scenes";
+import { fakeSpectrum } from "../../../scenes";
 import { decodeTelemetry } from "../../../src/bridge/telemetry";
 import { transportWithKeep, transportWithSpectrum } from "../../../src/parts/fit";
 import { metrics } from "../../../src/state/metrics.svelte";

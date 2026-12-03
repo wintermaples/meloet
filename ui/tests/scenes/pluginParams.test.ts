@@ -1,7 +1,7 @@
 // Protocol 18: plugin windows, plugins in the params panel, the rest of 86 in the mixer. Fake scenes and fake answers.
 import { describe, expect, it } from "vitest";
-import { createFakeTransport, fakeScene, fakeState, reduceMixer, type FakeState } from "../../scenes/fake";
-import { FAKE_TABLES, SURGE_AUTOMATED, fakeParamTable } from "../../scenes/fakeParams";
+import { createFakeTransport, fakeScene, fakeState, reduceMixer, type FakeState } from "../../scenes";
+import { FAKE_TABLES, SURGE_AUTOMATED, fakeParamTable } from "../../scenes";
 import { ParamTableBook } from "../../src/bridge/paramTable";
 import { PROTOCOL_VERSION, type Command, type InsertRef, type ParamTable, type ParamValues, type PluginSlotRef } from "../../src/bridge/types";
 import { builtinOf, pluginAt, pluginOf, selectedInsert, selectedInstrument, windowOf } from "../../src/model/params";

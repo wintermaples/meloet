@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, RetakeRow, RetakeView, Telemetry } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, type FakeState } from "../../../scenes/fake";
-import { fakeGuideView, reduceRetake } from "../../../scenes/fakeR14R9";
+import { createFakeTransport, fakeScene, type FakeState } from "../../../scenes";
+import { fakeGuideView, reduceRetake } from "../../../scenes";
 import { decodeTelemetry } from "../../../src/bridge/telemetry";
 import { Batch, FLOATS_PER_RECT } from "../../../src/gl/batch";
 import {

@@ -3,7 +3,7 @@
 // of the rows near it (a song of 1024 took 93 s to show its mixer and 12 s to show itself). Up to 128 every row is built, as before.
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeScene } from "../../scenes/fake";
+import { fakeScene } from "../../scenes";
 import Arrange from "../../src/features/arrange/Arrange.svelte";
 import { rowsMeeting } from "../../src/geom/lanes";
 import { byKey, inView, MANY_TRACKS, runsKept, runsNear, spanAt, spansHeight, spansMeeting, type Run } from "../../src/model/manyTracks";

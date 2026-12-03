@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, TimelineView } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import Arrange from "../src/components/Arrange.svelte";
 import { contextMenu, type MenuRow } from "../src/components/menu/contextMenu.svelte";
 import { cancelDrag, dragReading } from "../src/components/pianoroll/view.svelte";

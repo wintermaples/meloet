@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, AudioClipView, Command, Event, SelectedParams, StatusMessage, StepName, StepWhat, TrackView } from "../src/bridge";
 import { AUDIO_EXTENSIONS, CLIP_GAIN_MAX_DB, CLIP_GAIN_MIN_DB, PROTOCOL_VERSION } from "../src/bridge";
-import { FAKE_AUDIO, SCENES, createFakeTransport, fakeScene, fakeState, reduceAudio } from "../src/bridge/fake";
+import { FAKE_AUDIO, SCENES, createFakeTransport, fakeScene, fakeState, reduceAudio } from "../scenes/fake";
 import { decodePeaks } from "../src/bridge/peaks";
 import { stepNameText, stepWhatText } from "../src/components/history/stepText";
 import { t } from "../src/text";
@@ -188,7 +188,7 @@ describe("fake scenes (F7-AudioEdit, F7-AudioDrop, F7-AudioMissing, R11-Audio)",
 
   it("each scene name appears once (apart from the older paramMany6, no name is defined twice)", () => {
     const here = decodeURIComponent(new URL(import.meta.url).pathname);
-    const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../src/bridge/fake.ts`));
+    const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../scenes/fake.ts`));
     const names = [...source.matchAll(/^SCENES\.(\w+) = /gm)].map((m) => m[1]!);
     const twice = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))].sort();
     // the first mixer step is in the first table of SCENES, so it does not show up here.

@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { fakeState } from "../src/bridge/fake";
+import { fakeState } from "../scenes/fake";
 import { readFileSync } from "node:fs";
 import { topMenus, type ListEntry, type ListRow } from "../src/components/menu/menus";
 import { cursorCss } from "../src/components/pianoroll/cursor";
@@ -63,7 +63,7 @@ describe("the made-up themes", () => {
 });
 
 describe("no color is written outside design/", () => {
-  const sources = import.meta.glob(["../src/**/*.ts", "../src/**/*.svelte", "!../src/design/**", "!../src/bridge/fake*.ts", "!../src/bridge/generated/**"], {
+  const sources = import.meta.glob(["../src/**/*.ts", "../src/**/*.svelte", "!../src/design/**", "!../src/bridge/generated/**"], {
     query: "?raw",
     import: "default",
     eager: true,

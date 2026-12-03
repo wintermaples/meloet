@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TYPED_KEYBOARD_ID, type AppState, type Command, type ServerMessage } from "../src/bridge";
-import { createFakeTransport, fakeScene, fakeState } from "../src/bridge/fake";
-import { typedKeyboard, typedOn } from "../src/bridge/fakeTyped";
+import { createFakeTransport, fakeScene, fakeState } from "../scenes/fake";
+import { typedKeyboard, typedOn } from "../scenes/fakeTyped";
 import InputMeter from "../src/components/InputMeter.svelte";
 import { keyNames, topMenus, type ListRow } from "../src/components/menu/menus";
 import { meterFit, type MeterFitInput } from "../src/components/meterFit";

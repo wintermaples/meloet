@@ -1,6 +1,5 @@
 // The only door between the screen and Rust. Everything outside ui/src/bridge imports from here.
 
-import { createFakeTransport, fakeMeasureEnabled, fakeMeasureReport, fakeUiScript } from "./fake";
 import { HistoryRowStore } from "./historyRows";
 import { LaneStore, songLaneIds, type LanePoints } from "./lane";
 import { LiveNotesBook } from "./live";
@@ -83,13 +82,52 @@ export type { ReplayGoingBook } from "./replayGoing";
 export type { ParamTableBook, ParamTableListener } from "./paramTable";
 export { ProtocolVersionError, type Connection, type Handlers } from "./session";
 
+const inTauri = () => "__TAURI_INTERNALS__" in window;
+
 let connection: Connection | null = null;
 // The transport whose greeting pageLanguage() made, until connect() goes on from it: one greeting for both.
 let greeted: Transport | null = null;
 
+/** Rust's measuring commands, or what a page outside meloet does in their place. */
+export interface Measure {
+  enabled(): Promise<boolean>;
+  report(name: string, json: string): Promise<void>;
+  uiScript(): Promise<string | null>;
+}
+
+let installed: { make: () => Transport; measure: Measure | null } | null = null;
+
+/**
+ * The transport of a page outside meloet (the fake scenes of ui/scenes, the tests), put in before the page greets.
+ * A maker, not a transport: the fake reads the URL (`?scene=` …) when it is made. Inside meloet it is never used.
+ */
+export function installTransport(make: () => Transport, measure?: Measure): void {
+  installed = { make, measure: measure ?? null };
+}
+
+/** Outside meloet with no transport put in: every ask fails, so the page says why it has no state. */
+function nowhere(): Transport {
+  const fail = () => Promise.reject(new Error("bridge: not inside meloet, and no transport was put in (the fake scenes are on scenes.html)"));
+  return {
+    hello: fail,
+    subscribe: fail,
+    snapshot: fail,
+    send: fail,
+    post: fail,
+    clock: fail,
+    takeNotes: fail,
+    voicePitch: fail,
+    lane: fail,
+    peaks: fail,
+    historyRows: fail,
+    liveNotes: fail,
+    pluginParams: fail,
+  };
+}
+
 function pickTransport(): Transport {
   if (!greeted) {
-    const picked = "__TAURI_INTERNALS__" in window ? tauriTransport : createFakeTransport();
+    const picked = inTauri() ? tauriTransport : installed ? installed.make() : nowhere();
     const hello = picked.hello.bind(picked);
     let greeting: Promise<HelloReply> | null = null;
     greeted = { ...picked, hello: (version) => (greeting ??= hello(version)) };
@@ -295,21 +333,19 @@ export async function clockSample(): Promise<ClockSample> {
   return connected().clockSample();
 }
 
-const inTauri = () => "__TAURI_INTERNALS__" in window;
-
 /** Development only: whether to measure key → screen. Does not need connect(). */
 export function measureEnabled(): Promise<boolean> {
-  return inTauri() ? tauriMeasureEnabled() : fakeMeasureEnabled();
+  return inTauri() ? tauriMeasureEnabled() : (installed?.measure?.enabled() ?? Promise.resolve(false));
 }
 
 /** Development only: asks Rust to write a measurement file. */
 export function measureReport(name: string, json: string): Promise<void> {
-  return inTauri() ? tauriMeasureReport(name, json) : fakeMeasureReport(name, json);
+  return inTauri() ? tauriMeasureReport(name, json) : (installed?.measure?.report(name, json) ?? Promise.resolve());
 }
 
 /** Development only: the input script to play while measuring (ui/src/dev/script.ts), or null. */
 export function uiScript(): Promise<string | null> {
-  return inTauri() ? tauriUiScript() : fakeUiScript();
+  return inTauri() ? tauriUiScript() : (installed?.measure?.uiScript() ?? Promise.resolve(null));
 }
 
 /** The window around the page. Does not need connect(). */

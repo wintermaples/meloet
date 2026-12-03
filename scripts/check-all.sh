@@ -30,6 +30,8 @@ step cargo test -p meloet-protocol
   step npm run check
   step npm test
   step npm run build
+  # The product page holds no fake scene (they are a page of their own, ui/scenes.html).
+  step ../scripts/check-no-scenes.sh dist
 )
 # Only the product crates (vendor/livi is kept as it came).
 product=(); for d in crates/*/; do product+=(-p "$(basename "$d")"); done

@@ -4,8 +4,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, PitchMethod } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
-import { fakePitchMethod } from "../src/bridge/fakeR13V5";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
+import { fakePitchMethod } from "../scenes/fakeR13V5";
 import VoicePanel from "../src/components/pianoroll/VoicePanel.svelte";
 import { t } from "../src/text";
 import { enStepNames, enTexts } from "../src/text/en";

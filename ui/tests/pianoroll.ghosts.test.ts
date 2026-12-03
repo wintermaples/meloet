@@ -3,7 +3,7 @@
 // 20 000 rectangles (the farthest from the play line left out), not on drum rows, and that hit tests do not see them.
 import { describe, expect, it } from "vitest";
 import type { ClipView, TrackView } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import { toolbarParts, toolbarWithGhost } from "../src/components/fit";
 import * as G from "../src/components/pianoroll/geom";
 import {

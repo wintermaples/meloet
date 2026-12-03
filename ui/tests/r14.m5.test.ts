@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, SelectedInsert } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
 import { EQ_SPECTRUM_BANDS } from "../src/bridge/generated/r14m5";
 import { decodeTelemetry } from "../src/bridge/telemetry";
 import { EFFECT_PARAMS } from "../src/bridge/types";

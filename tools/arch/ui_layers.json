@@ -5,6 +5,7 @@
     "`features` holds one group per folder (`features/mixer` ...); one feature reaches another only through its face (index.ts), and only for an edge listed under `allow` without `imports`.",
     "`legacy` says which target layer each of today's paths counts as, until the file moves to its folder (the longest key wins; `dir/` is a folder, `*` any name part).",
     "`allow` entries with `imports` are imports that break the layers today: each move takes its lines out. The list only shrinks: a listed import that no longer breaks them fails the check (remove this line).",
+    "`outside` groups live beside ui/src (the fake scenes, the tests); nothing in ui/src imports them. `start` is the one file of ui/src such a group's page may start, by import() only.",
     "`node tools/arch/ui_graph.mjs --check` (run by scripts/check-all.sh) also fails on a rune in a .ts file without `.svelte.` in its name, a vi.mock path that names no file, and a relative import that names no file."
   ],
   "src": "ui/src",
@@ -39,11 +40,13 @@
   ],
   "free": ["dev"],
   "freeDoor": { "dev": { "from": ["shell"], "dynamicOnly": true } },
-  "outside": { "ui/scenes": { "may": ["design", "bridge", "text", "time", "model"] }, "ui/tests": { "may": "any" } },
+  "outside": {
+    "ui/scenes": { "may": ["design", "bridge", "text", "time", "model"], "start": "main.ts" },
+    "ui/tests": { "may": "any" }
+  },
   "packages": { "@tauri-apps/": { "only": ["bridge"], "why": "only bridge/ knows Tauri" } },
   "legacy": {
     "App.svelte": "shell",
-    "bridge/fake*.ts": "scenes",
     "gl/Surface.svelte": "shell",
     "keys/": "commands",
     "keys/typed.svelte.ts": "features/input",
@@ -139,11 +142,6 @@
     "components/clipName.svelte.ts": "state"
   },
   "allow": [
-    {
-      "edge": "bridge -> scenes",
-      "why": "the fakes leave the product for ui/scenes/ (P1)",
-      "imports": ["bridge/index.ts -> bridge/fake.ts"]
-    },
     {
       "edge": "commands -> features/ai",
       "why": "the key actions reach aiRecord.ts; they become the feature's operations (R4, R7)",
@@ -920,17 +918,17 @@
     {
       "edge": "scenes -> features/arrange",
       "why": "follow.ts → model/follow.ts (P2)",
-      "imports": ["bridge/fakeR4.ts -> components/arrange/follow.ts"]
+      "imports": ["../scenes/fakeR4.ts -> components/arrange/follow.ts"]
     },
     {
       "edge": "scenes -> features/params",
       "why": "eq.ts → model/eq.ts (P2)",
-      "imports": ["bridge/fakeR14M5.ts -> components/params/eq.ts"]
+      "imports": ["../scenes/fakeR14M5.ts -> components/params/eq.ts"]
     },
     {
       "edge": "scenes -> features/pianoroll",
       "why": "voiceTime.ts → model/ (P2)",
-      "imports": ["bridge/fakeR4.ts -> components/pianoroll/voiceTime.ts"]
+      "imports": ["../scenes/fakeR4.ts -> components/pianoroll/voiceTime.ts"]
     },
     {
       "edge": "shell -> features/ai",

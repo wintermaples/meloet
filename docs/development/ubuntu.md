@@ -27,13 +27,13 @@ cargo run --release -p meloet-app
 - Unsaved changes are written to `~/.local/state/meloet/recovery.json` (under `$XDG_STATE_HOME/meloet` if it is set).
 - The sound comes through PipeWire, and keyboards through the ALSA sequencer.
 
-To see only the screen in a browser (no Tauri, fake state):
+To see only the screen in a browser (no Tauri, fake state), open the page of the fake scenes, `scenes.html`:
 
 ```bash
-(cd ui && npm run dev)            # http://localhost:1420/?scene=connect2&scale=100
+(cd ui && npm run dev)            # http://localhost:1420/scenes.html?scene=connect2&scale=100
 ```
 
-The scene names are in `ui/src/bridge/fake.ts`. Add `&theme=light` (or another theme id of `ui/src/design/themes.ts`) to see a scene in another theme.
+The scene names are in `ui/scenes/fake.ts`. Add `&theme=light` (or another theme id of `ui/src/design/themes.ts`) to see a scene in another theme, `&lang=en` to see it in English. `http://localhost:1420/` is the product page: outside meloet it only says that it is not inside meloet. `(cd ui && npm run build:scenes)` builds the page of the fake scenes into `ui/dist-scenes` (`tools/design/shoot_ui.py` builds and serves it by itself).
 
 ## VS Code
 

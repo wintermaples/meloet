@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { fakeScene, reduceMixer, type FakeState } from "../src/bridge/fake";
+import { fakeScene, reduceMixer, type FakeState } from "../scenes/fake";
 import { handAt, noteHand } from "../src/components/automation/handValue";
 import { stepWhatText } from "../src/components/history/stepText";
 import { typedKnob } from "../src/components/params/knobRows";

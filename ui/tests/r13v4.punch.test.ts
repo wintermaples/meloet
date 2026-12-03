@@ -2,7 +2,7 @@
 // the bar on the ruler (PunchRange.svelte) and the switch in the transport.
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import { cancelDrag } from "../src/components/pianoroll/view.svelte";
 import { punchDragRange, startPunchDrag } from "../src/components/timeline/punchGeom";
 import PunchRange from "../src/components/timeline/PunchRange.svelte";

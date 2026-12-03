@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, PedalFixView, PedalSpotView } from "../src/bridge";
-import { fakeScene } from "../src/bridge/fake";
-import { fakePedal, fakePedalSpots, reducePedal } from "../src/bridge/fakeR14O2";
+import { fakeScene } from "../scenes/fake";
+import { fakePedal, fakePedalSpots, reducePedal } from "../scenes/fakeR14O2";
 import { fixCommand, fixIndexes, listenTick, pedalMarks, shownSpots, spotPlace, spotText, spotWhat, strengthLabel } from "../src/components/pianoroll/pedal";
 import PedalBox from "../src/components/pianoroll/PedalBox.svelte";
 import { pedalFix, pedalFixFor, togglePedalSpot } from "../src/components/pianoroll/pedalFix.svelte";

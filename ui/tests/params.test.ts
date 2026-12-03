@@ -3,7 +3,7 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, EffectKind } from "../src/bridge";
 import { EFFECT_PARAMS } from "../src/bridge/types";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import { allRows, fractionOf, keyStep, searchRows, stepRow, valueAt, valueText } from "../src/components/params/paramRows";
 import { builtinOf } from "../src/components/params/selected";
 import { cancelDrag } from "../src/components/pianoroll/view.svelte";

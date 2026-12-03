@@ -10,7 +10,7 @@ Run every check before you open a pull request:
 scripts/check-all.sh
 ```
 
-It runs formatting, the checks of the layers of `meloet-core` and of the screen code, clippy, the Rust tests, the type checks, the UI tests and the license check. The same command runs on GitHub Actions for every pull request.
+It runs formatting, the checks of the layers of `meloet-core` and of the screen code, clippy, the Rust tests, the type checks, the UI tests, the check that the product page holds none of the fake scenes (`ui/scenes/`, a page of their own) and the license check. The same command runs on GitHub Actions for every pull request.
 
 ## Branches and pull requests
 

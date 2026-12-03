@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../scenes/fake";
 import { transportWithKeep, transportWithOverdub } from "../src/components/fit";
 import { keyNames, topMenus, type ListRow } from "../src/components/menu/menus";
 import StatusLine from "../src/components/StatusLine.svelte";

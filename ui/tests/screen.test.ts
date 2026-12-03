@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FakeBands, SCENES, encodeTelemetry, fakeScene, fakeState, unfitScales } from "../src/bridge/fake";
+import { FakeBands, SCENES, encodeTelemetry, fakeScene, fakeState, unfitScales } from "../scenes/fake";
 import { decodeTelemetry, keyIsDown } from "../src/bridge/telemetry";
 import type { AppState, Command } from "../src/bridge";
 import { bandCountsShown, bandTabWidth, toolbarParts, transportParts, type TransportParts, type TransportWidths } from "../src/components/fit";

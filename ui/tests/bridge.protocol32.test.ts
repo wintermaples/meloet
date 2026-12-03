@@ -16,7 +16,7 @@ import {
   STEP_NAME_KINDS,
   TYPED_KEYBOARD_ID,
 } from "../src/bridge";
-import { createFakeTransport, encodeTelemetry, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, encodeTelemetry, fakeState } from "../scenes/fake";
 import { TELEMETRY_HEADER_LEN, TELEMETRY_VERSION, decodeTelemetry } from "../src/bridge/telemetry";
 import { EFFECT_KINDS, EFFECT_PARAMS } from "../src/bridge/types";
 import { stepNames } from "../src/text/ja";

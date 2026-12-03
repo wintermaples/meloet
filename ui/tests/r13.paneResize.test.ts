@@ -3,7 +3,7 @@
 // a double click asks for the automatic sizes. Resizing reuses the WebGL regions: no context is made.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command, LayoutView } from "../src/bridge";
-import { FakeBands } from "../src/bridge/fake";
+import { FakeBands } from "../scenes/fake";
 import { dragRows, dragWidth, releaseSizes, resetSizes } from "../src/components/panes.svelte";
 
 function laid(height: number, bottom: LayoutView["lower"][number]["band"][], width = 1280, side: "shelf" | "params" | null = null): LayoutView {
@@ -162,8 +162,9 @@ const band = (name: string) => q(`[data-band=${name}]`);
 const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 
 describe("dragging on the screen", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules();
+    (await import("../scenes/install")).installFakeTransport();
   });
   afterEach(() => {
     vi.restoreAllMocks();

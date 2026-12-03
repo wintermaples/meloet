@@ -1,6 +1,7 @@
 /target/
 node_modules/
 dist/
+dist-scenes/
 *.log
 __pycache__/
 CLAUDE.local.md

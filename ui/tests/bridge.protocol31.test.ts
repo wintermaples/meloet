@@ -14,7 +14,7 @@ import {
   RECENT_SHOWN,
   SCALE_MODES,
 } from "../src/bridge";
-import { createFakeTransport, fakeState } from "../src/bridge/fake";
+import { createFakeTransport, fakeState } from "../scenes/fake";
 import { SCALE_STEPS } from "../src/components/pianoroll/geom";
 
 async function opened() {

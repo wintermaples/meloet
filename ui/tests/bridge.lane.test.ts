@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { encodeLane } from "../src/bridge/fake";
+import { encodeLane } from "../scenes/fake";
 import { KEEP_DROPPED_LANES, LaneStore, decodeLane, songLaneIds } from "../src/bridge/lane";
 // Both files are written by `cargo test -p meloet-protocol` from the Rust encoder.
 import expected from "./fixtures/lane-v1.json";

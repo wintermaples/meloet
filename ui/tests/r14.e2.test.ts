@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, LanePoints, LaneView } from "../src/bridge";
-import { createFakeTransport, encodeLane, fakeScene } from "../src/bridge/fake";
+import { createFakeTransport, encodeLane, fakeScene } from "../scenes/fake";
 import { decodeLane } from "../src/bridge/lane";
 import Arrange from "../src/components/Arrange.svelte";
 import type { View } from "../src/components/arrangeGeom";

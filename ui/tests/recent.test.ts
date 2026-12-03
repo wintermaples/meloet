@@ -1,7 +1,7 @@
 // A5 「ファイル ▸ 最近ひらいた曲 ▸」: the fake's copy of what Rust does with the list.
 import { describe, expect, it } from "vitest";
 import type { AppState, Command } from "../src/bridge";
-import { createFakeTransport, fakeScene } from "../src/bridge/fake";
+import { createFakeTransport, fakeScene } from "../scenes/fake";
 
 async function opened() {
   const t = createFakeTransport(fakeScene("recentSongs")!.state);

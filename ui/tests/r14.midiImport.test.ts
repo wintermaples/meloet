@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, StatusMessage } from "../src/bridge";
-import { fakeScene, type FakeState } from "../src/bridge/fake";
-import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "../src/bridge/fakeR14X1";
+import { fakeScene, type FakeState } from "../scenes/fake";
+import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "../scenes/fakeR14X1";
 import { dropFramed, midiDropTarget } from "../src/components/arrange/fileDrag.svelte";
 import FileDropNotice from "../src/components/FileDropNotice.svelte";
 import MidiAskDialog from "../src/components/MidiAskDialog.svelte";

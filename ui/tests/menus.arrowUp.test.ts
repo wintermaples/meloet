@@ -1,7 +1,7 @@
 // ↑ with the focus on a list box itself (no row has it) goes to the last row, in every ▾ list (as MenuList does).
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
-import { fakeScene } from "../src/bridge/fake";
+import { fakeScene } from "../scenes/fake";
 import ChoiceMenu from "../src/components/ChoiceMenu.svelte";
 import WindowsMenu from "../src/components/WindowsMenu.svelte";
 import ZoomMenu from "../src/components/ZoomMenu.svelte";

@@ -99,6 +99,55 @@ export function transportWithSpectrum(
   return { ...parts, spectrum: need <= available };
 }
 
+/**
+ * How a part leaves its row (spec 3 "Fitting in the smallest window"): it goes away, it leaves a ▾ of its own (stubs),
+ * or it goes into the overflow part at the right end of the row.
+ */
+export type Leaves = "hide" | "stub" | "overflow";
+export interface FoldStep<K extends string> {
+  part: K;
+  leaves: Leaves;
+}
+export interface Folded<K extends string> {
+  shown: Record<K, boolean>;
+  /** The parts in the overflow part. The row's owner lists them in row order, not in the order they left. */
+  inOverflow: Set<K>;
+  /**
+   * The width the folded row takes, the overflow part included. A part that only comes into room left fits when it adds
+   * no more than `available - need`.
+   */
+  need: number;
+}
+
+/**
+ * Hides the parts of a row in `order` until it fits in `available`. widths is base (what never leaves, with the padding
+ * and gaps) and the width each part adds (with the gap before it); stubs is what stays of a "stub" part; overflow is the
+ * overflow button with its gap, counted once, as soon as one part goes into it.
+ */
+export function fold<K extends string>(
+  order: readonly FoldStep<K>[],
+  available: number,
+  widths: { base: number } & Record<K, number>,
+  stubs: Partial<Record<K, number>>,
+  overflow: number,
+): Folded<K> {
+  const shown = Object.fromEntries(order.map((s) => [s.part, true])) as Record<K, boolean>;
+  const inOverflow = new Set<K>();
+  let need = widths.base;
+  for (const s of order) need += widths[s.part];
+  for (const s of order) {
+    if (need <= available) break;
+    shown[s.part] = false;
+    need -= widths[s.part];
+    if (s.leaves === "stub") need += stubs[s.part] ?? 0;
+    if (s.leaves === "overflow") {
+      if (inOverflow.size === 0) need += overflow;
+      inOverflow.add(s.part);
+    }
+  }
+  return { shown, inOverflow, need };
+}
+
 /** The order of hiding in the piano roll tool row: the tool keys, then the clip text (mock F-PR150). */
 const TOOLBAR_ORDER = ["keys", "info"] as const;
 export type ToolbarPart = (typeof TOOLBAR_ORDER)[number];

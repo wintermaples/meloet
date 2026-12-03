@@ -91,6 +91,7 @@ function menuText(state: AppState, deps: KeyDeps): string[] {
     lists[0]!.forEach((e, i) => {
       if (e.kind === "separator") return void out.push(`${pad}---`);
       if (e.kind === "heading") return void out.push(`${pad}# ${e.label}`);
+      if (e.kind === "reading") return void out.push(`${pad}= ${e.label}\t${e.value}`);
       const id = parent ? `${parent}/${i}` : (e.id ?? "(no id)");
       const key = keys(lists.map((l) => (l[i] as typeof e).key));
       out.push([`${pad}${id}`, e.label, `key=${key}`, `action=${e.action ? JSON.stringify(e.action) : "-"}`, flags(e.usable, e.checked)].join("\t"));

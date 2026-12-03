@@ -785,6 +785,7 @@ export const enTexts: Record<TextKey, EnText> = {
   "params.automation": "Write automation",
   "params.tabCount": "{name} {count}",
   "status.paramSelected": "{strip} · “{param}” is selected",
+  "parts.overflow": "Did not fit",
   "mixer.flow": "Sound flows from top to bottom: instrument → inserts → sends → pan → fader → master",
   "mixer.meterUnit": "Meter unit",
   "mixer.instrument": "Instr. · {name}",

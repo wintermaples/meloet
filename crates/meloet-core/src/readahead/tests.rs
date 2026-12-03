@@ -239,6 +239,31 @@ impl Rig {
         drop(gate);
         (out.as_chunks::<2>().0.to_vec(), found.missing)
     }
+
+    /// `frames` frames of the last generation from `frame` on, read as they come: after a
+    /// jump the thread may still put in a chunk of the old generation, so how much it has fed
+    /// says nothing of the new one. What one read finds is the first part of what it asked
+    /// for; the thread does not skip ahead here.
+    fn read_as_fed(&mut self, frame: u64, frames: usize) -> Vec<[f32; 2]> {
+        let until = Instant::now() + Duration::from_secs(60);
+        let mut out = Vec::with_capacity(frames);
+        while out.len() < frames {
+            assert!(Instant::now() < until, "frames from {frame} on are fed");
+            let (got, missing) = self.read(frame + out.len() as u64, frames - out.len());
+            out.extend_from_slice(&got[..got.len() - missing as usize]);
+            if missing > 0 {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        out
+    }
+
+    /// Returns once the thread has taken in everything sent to it before.
+    fn taken(&self) {
+        let (done, taken) = mpsc::channel();
+        self.ahead.tx.send(Msg::Taken(done)).unwrap();
+        (taken.recv_timeout(Duration::from_secs(60))).expect("the thread takes what was sent");
+    }
 }
 
 #[test]
@@ -305,12 +330,8 @@ fn a_new_generation_starts_from_the_new_place_and_a_stereo_file_keeps_its_sides(
     // Four seconds on, the engine already 300 frames past its anchor (a track that reads
     // ahead by its plugins' delay).
     rig.jump(4.0, 300, None);
-    rig.wait("the new generation is fed", |rig| {
-        rig.fed() >= 96_000 + 4_096
-    });
     // What is left of the old generation is passed over.
-    let (out, missing) = rig.read(300, 4_096);
-    assert_eq!(missing, 0);
+    let out = rig.read_as_fed(300, 4_096);
     let first = sample(1, 192_300);
     assert_eq!(out[0], [first, -first]);
     assert_eq!(out[4_095][0], sample(1, 192_300 + 4_095));
@@ -461,10 +482,7 @@ fn a_file_that_is_not_there_is_silence_until_the_store_has_it() {
     *store.gone_from.lock().unwrap() = u8::MAX;
     rig.ahead.store_changed();
     rig.jump(0.0, 0, None);
-    rig.wait("the new generation is fed", |rig| {
-        rig.fed() >= 96_000 + 2_000
-    });
-    let (out, _) = rig.read(0, 2_000);
+    let out = rig.read_as_fed(0, 2_000);
     assert!(rig.ahead.stats().unopened.seats().is_empty());
     // Only the file that was not there was asked for again.
     assert_eq!(store.opened.load(Relaxed), 3);
@@ -499,11 +517,7 @@ fn other_clips_come_with_the_next_generation_and_a_track_can_go() {
     // The clip moved a second to the right; the core says so, then the engine jumps.
     rig.ahead.set_clips(SEAT, vec![clip(48_000, 900_000, 1, 0)]);
     rig.jump(0.0, 0, None);
-    rig.wait("the new generation is fed", |rig| {
-        rig.fed() >= 96_000 + 50_000
-    });
-    let (out, missing) = rig.read(0, 50_000);
-    assert_eq!(missing, 0);
+    let out = rig.read_as_fed(0, 50_000);
     assert!(out[..48_000].iter().all(|f| *f == [0.0; 2]));
     assert_eq!(out[48_000][0], sample(1, 0));
 
@@ -530,7 +544,7 @@ fn other_audio_for_the_same_clips_comes_in_over_ten_ms_where_the_ring_ends() {
     rig.wait_full(96_000);
     // What was made for the clip is ready. The two seconds in the ring stay as they are.
     rig.ahead.splice_clips(SEAT, vec![made(1_000, 900_000, 50)]);
-    std::thread::sleep(Duration::from_millis(30));
+    rig.taken();
     assert_eq!(rig.fed(), 96_000);
     let (out, missing) = rig.read(0, 50_000);
     assert_eq!(missing, 0);
@@ -570,6 +584,7 @@ fn other_audio_for_the_same_clips_comes_in_over_ten_ms_where_the_ring_ends() {
     rig.wait("the ring fills again", |rig| rig.fed() == 196_000);
     rig.ahead.splice_clips(SEAT, plain.clone());
     rig.ahead.splice_clips(SEAT, vec![made(1_000, 900_000, 60)]);
+    rig.taken();
     let (_, missing) = rig.read(100_000, 50_000);
     assert_eq!(missing, 0);
     rig.wait("the ring fills again", |rig| rig.fed() == 246_000);
@@ -584,10 +599,7 @@ fn other_audio_for_the_same_clips_comes_in_over_ten_ms_where_the_ring_ends() {
     // A new place takes the new audio from its first frame, with nothing laid over.
     rig.ahead.splice_clips(SEAT, plain);
     rig.jump(0.0, 0, None);
-    let fed = rig.fed();
-    rig.wait("the new generation is fed", |rig| rig.fed() >= fed + 96_000);
-    let (out, missing) = rig.read(0, 2_000);
-    assert_eq!(missing, 0);
+    let out = rig.read_as_fed(0, 2_000);
     assert_eq!(out[1_000][0], sample(1, 500));
     assert_eq!(out[1_999][0], sample(1, 1_499));
     // The last change may be laid into the old place before the jump is taken; that one

@@ -649,6 +649,7 @@ fn live_core(name: &str) -> (Running, Client, String, String) {
     core.set_ai_switch(Box::new(move |on| link.switch(on)));
     core.send(Command::Ai(AiCommand::SetAiLink { on: true }));
     wait_for("the socket", || socket.exists());
+    wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     let r = Running { core, socket };
     let mut c = Client::start(&r.socket);
     let vst3 = patiently("Surge XT (VST3)", || {

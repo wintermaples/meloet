@@ -158,6 +158,8 @@ pub fn running(name: &str) -> Running {
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
     wait_for("the socket", || socket.exists());
+    // The file is there a moment before the link listens on it, and a connection made in
+    // between is refused; the link says Waiting only once it listens.
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }
 }

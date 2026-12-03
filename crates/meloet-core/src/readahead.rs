@@ -131,6 +131,9 @@ enum Msg {
     StoreChanged,
     Store(Arc<dyn PcmStore>),
     Quit,
+    /// Answered once the thread has taken in everything sent before it.
+    #[cfg(test)]
+    Taken(Sender<()>),
 }
 
 /// The core's end of the thread.
@@ -728,6 +731,10 @@ impl Side {
                 }
             }
             Msg::Quit => {}
+            #[cfg(test)]
+            Msg::Taken(done) => {
+                let _ = done.send(());
+            }
         }
     }
 }

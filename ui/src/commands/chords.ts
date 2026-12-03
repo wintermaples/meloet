@@ -90,6 +90,81 @@ export type KeyAction =
   /** Mod Shift P: open or close the command palette. */
   | { kind: "palette" };
 
+/** How keydown.ts takes an intent once keyAction has read it. */
+export interface KeyUse {
+  /** The part the key belongs to: there it comes before a key the person set. None: the main part. */
+  readonly place?: Exclude<KeyContext, "main">;
+  /** Works while a dialog is in front (besides Esc and the dialog's Enter). */
+  readonly overDialogs?: boolean;
+  /** Never passed on to the browser (Ctrl S, Ctrl +), even when it does nothing now or a key the person set took its place. */
+  readonly keepFromBrowser?: boolean;
+  /** Not passed on to the browser once it is its turn, whatever it does: Space never presses the focused button. */
+  readonly taken?: boolean;
+  /** Taken from the box being typed in too, when it does something (↑ ↓ Enter in the shelf's search box). */
+  readonly fromText?: boolean;
+}
+
+const MOD_OVER: KeyUse = { overDialogs: true, keepFromBrowser: true };
+const MOD_HERE: KeyUse = { keepFromBrowser: true };
+
+/**
+ * Every kind, so a new kind says how it is taken. Over dialogs: play and stop, the start, the menu bar, and the Mod keys of the
+ * 「ファイル」 rows, undo, the view and 「キーで弾く」; the keys that act on the chosen parts behind the dialog do nothing (one
+ * letter, digits, arrows, Delete, F2, Mod A X C V D J R; 7-readings).
+ */
+export const KEY_USE: Readonly<Record<KeyAction["kind"], KeyUse>> = {
+  arrange: {},
+  toggleBand: {},
+  back: {},
+  audioSettings: { overDialogs: true },
+  scale: { overDialogs: true },
+  chooserUp: { place: "outputChooser" },
+  chooserDown: { place: "outputChooser" },
+  chooserConfirm: { place: "outputChooser" },
+  playStop: { overDialogs: true, taken: true },
+  record: {},
+  keepPlayed: {},
+  typedKeys: MOD_OVER,
+  toStart: { overDialogs: true },
+  loop: {},
+  metronome: {},
+  stepTake: {},
+  splitClips: {},
+  joinClips: MOD_HERE,
+  repeatClips: MOD_HERE,
+  deleteSelected: {},
+  newSong: MOD_OVER,
+  openSong: MOD_OVER,
+  saveSong: MOD_OVER,
+  saveSongAs: MOD_OVER,
+  export: MOD_OVER,
+  quit: MOD_OVER,
+  trackMute: {},
+  trackSolo: {},
+  menuBar: { overDialogs: true, taken: true },
+  undo: MOD_OVER,
+  redo: MOD_OVER,
+  zoom: MOD_OVER,
+  tool: {},
+  nudge: {},
+  selectAll: MOD_HERE,
+  quantize: {},
+  duplicate: MOD_HERE,
+  cut: MOD_HERE,
+  copy: MOD_HERE,
+  paste: MOD_HERE,
+  renameTrack: {},
+  shelfStep: { place: "shelf", fromText: true },
+  shelfConfirm: { place: "shelf", fromText: true },
+  shelfSample: { place: "shelf", taken: true },
+  shelfFavorite: { place: "shelf" },
+  bypass: {},
+  historyStep: { place: "history" },
+  historyHome: { place: "history" },
+  historyConfirm: { place: "history" },
+  palette: MOD_HERE,
+};
+
 const TOOL_DIGITS: Record<string, "select" | "draw" | "erase"> = { "1": "select", "2": "draw", "3": "erase" };
 const NUDGES: Record<string, { steps: number; keys: number }> = {
   ArrowLeft: { steps: -1, keys: 0 },

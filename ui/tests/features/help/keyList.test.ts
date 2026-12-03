@@ -10,6 +10,7 @@ import { keyNames, topMenus, type ListRow } from "../../../src/shell/menu/menus"
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { handleKeydown, type KeyDeps } from "../../../src/commands/keydown";
 import { ACTION_ROWS, KEY_GROUPS, keyListGroups, OTHER_ROWS } from "../../../src/commands/keyList";
+import { op } from "../../../src/commands/registry";
 import { t } from "../../../src/text";
 import * as app from "../../support/fake-app.svelte";
 
@@ -108,6 +109,17 @@ describe("the table (keyList.ts)", () => {
     expect(keyListGroups(linux, "ctrl shift s").flatMap((g) => g.rows.map((r) => r.label))).toEqual(["名前をつけて保存…"]);
     expect(keyListGroups(linux, "  ")).toHaveLength(7);
     expect(keyListGroups(linux, "そんなキーはない")).toEqual([]);
+  });
+
+  it("a row that is one operation names it by id and shows its keys; four rows word it in their own way", () => {
+    const own: string[] = [];
+    for (const r of Object.values(ACTION_ROWS).flat()) {
+      if (r.id === undefined) continue;
+      const o = op(r.id);
+      expect(o.key, r.id).toBeDefined();
+      if (r.label !== o.label) own.push(`${r.id} ${String(r.label)}`);
+    }
+    expect(own).toEqual(["menu.keepPlayed keyList.keepLast", "menu.typedKeys keyList.playByKeys", "menu.repeatClips keyList.repeatClips", "menu.quantize keyList.quantize"]);
   });
 });
 

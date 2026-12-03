@@ -18,6 +18,7 @@ export type Section = (typeof SECTIONS)[number];
 
 const makers = new Map<Section, () => readonly Op[]>();
 let made: { all: readonly Op[]; bySection: Map<Section, readonly Op[]>; byId: Map<OpId, Op> } | null = null;
+let handedIn = 0;
 
 /** A mistake in how operations are handed in: stops development and tests; only logged in the app, where the first one stays. */
 function fault(message: string): void {
@@ -29,6 +30,12 @@ function fault(message: string): void {
 export function defineOps(section: Section, make: () => readonly Op[]): void {
   makers.set(section, make);
   made = null;
+  handedIn++;
+}
+
+/** Changes each time a section is handed in: what is made from the operations is made again when it changes. */
+export function opsVersion(): number {
+  return handedIn;
 }
 
 function read(): NonNullable<typeof made> {
@@ -65,6 +72,11 @@ export function allOps(section?: Section): readonly Op[] {
   const ops = r.bySection.get(section);
   if (!ops) fault(`the operations of ${section} are not handed in`);
   return ops ?? [];
+}
+
+/** Whether the command palette lists `o` as a row of its own, under its id (so a key can be set for it by that id). */
+export function ownRow(o: Op): boolean {
+  return o.palette !== false && !o.items && o.run !== undefined;
 }
 
 /** The operation with this id. Throws when there is none: ids are written in the code, so a missing one is a mistake. */

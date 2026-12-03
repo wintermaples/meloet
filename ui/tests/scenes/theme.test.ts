@@ -1,7 +1,7 @@
 // Protocol 30: the color themes (「表示 ▸ テーマ ▸」). The shapes, the fake's intent and the scenes in a theme.
 import { afterEach, describe, expect, it } from "vitest";
 import type { AppState, Command, Theme } from "../../src/bridge";
-import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../../scenes/fake";
+import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../../scenes";
 import { DEFAULT_THEME, THEME_IDS, type ThemeId } from "../../src/design/themes";
 
 async function opened(initial?: FakeState) {

@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, LanePoints } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import { MAX_WAIT_FRAMES, gateTrack, livePosition, refreshPositions, showTrack, shownPosition } from "../../../src/state/autoState.svelte";
 import { askIf, askLive, askWhole, coverIf } from "../../../src/parts/coverIf";
 import { faderText } from "../../../src/model/mix";

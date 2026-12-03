@@ -1,7 +1,7 @@
 // The fake answers as Rust does (UI-BRIDGE #6, FIX-fix-ui-text #1 of the later list).
 import { describe, expect, it } from "vitest";
-import { fakeScene } from "../../scenes/fake";
-import { FAKE_TABLES, FakeParamTables } from "../../scenes/fakeParams";
+import { fakeScene } from "../../scenes";
+import { FAKE_TABLES, FakeParamTables } from "../../scenes";
 
 describe("the fake", () => {
   it("a vocal clip lists its shown take in audio.takes", () => {

@@ -1,4 +1,4 @@
-import { installFakeTransport } from "../../scenes/install";
+import { installFakeTransport } from "../../scenes";
 
 // The tests run outside meloet: a screen that connects talks to the fake scenes, as on scenes.html. A test that calls
 // vi.resetModules() gets a bridge with nothing put in, and puts the fake in again.

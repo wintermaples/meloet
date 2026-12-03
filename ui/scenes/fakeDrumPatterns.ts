@@ -55,7 +55,7 @@ export function fakeIsDrums(track: Pick<FakeTrack, "sound" | "keyNames"> | undef
 }
 
 /** `playPattern`, `addPattern`, and `stopSample` while a pattern plays. `null`: not one of these. */
-export function reduceP4(
+export function reduceDrumPatterns(
   state: FakeState,
   command: Command,
   takes: Map<number, FakeTake>,

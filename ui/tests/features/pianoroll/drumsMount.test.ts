@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView, TakeNotes, TrackView } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import InputMeter from "../../../src/features/input/InputMeter.svelte";
 import NoteInspector from "../../../src/features/pianoroll/NoteInspector.svelte";

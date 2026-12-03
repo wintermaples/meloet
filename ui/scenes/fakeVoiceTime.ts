@@ -10,7 +10,7 @@ import { blobsShifted, warpTidied, type BlobSpan } from "../src/model/voiceTime"
 import { TempoMap } from "../src/time/tempoMap";
 import { atOf, type Marker } from "../src/time/warpMap";
 import type { FakeState } from "./fake";
-import { fakeSetVoiceLead, fakeVoiceBlobs, fakeVoiceRetake } from "./fakeR13V5";
+import { fakeSetVoiceLead, fakeVoiceBlobs, fakeVoiceRetake } from "./fakeVoice";
 import type { Change, ClipView, Command } from "../src/bridge/types";
 
 /** How far the made-up lead's head is from the head of the blob that starts at `from`, in ms: −40 to +40. */

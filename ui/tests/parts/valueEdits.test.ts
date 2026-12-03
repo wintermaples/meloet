@@ -4,7 +4,7 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, EffectKind, HistoryRow } from "../../src/bridge";
 import { EFFECT_PARAMS } from "../../src/bridge/types";
-import { fakeScene } from "../../scenes/fake";
+import { fakeScene } from "../../scenes";
 import { historyRowText } from "../../src/features/history/stepText";
 import { parseClickDb } from "../../src/features/transport/metronome";
 import MixerStrips from "../../src/features/mixer/MixerStrips.svelte";

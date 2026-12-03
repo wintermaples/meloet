@@ -1,7 +1,7 @@
 // Writing and moving outside the clip: the screen sends intents without stopping outside the clip, and Rust does the extending.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Command, IndexRange } from "../../../src/bridge";
-import { fakeScene, fakeState } from "../../../scenes/fake";
+import { fakeScene, fakeState } from "../../../scenes";
 import { Auditioner } from "../../../src/features/pianoroll/audition";
 import { pianoRollCommand } from "../../../src/features/pianoroll/commands";
 import { RollDrag, type Mods } from "../../../src/features/pianoroll/drag";

@@ -4,9 +4,9 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { fakeAudioClip, fakeVocalClip } from "../../../scenes/fakeAudio";
-import { vocalRollClip } from "../../../scenes/fakeR13V5";
+import { createFakeTransport, fakeScene } from "../../../scenes";
+import { fakeAudioClip, fakeVocalClip } from "../../../scenes";
+import { vocalRollClip } from "../../../scenes";
 import BandRow from "../../../src/shell/BandRow.svelte";
 import ChordRow from "../../../src/features/pianoroll/ChordRow.svelte";
 import Toolbar from "../../../src/features/pianoroll/Toolbar.svelte";

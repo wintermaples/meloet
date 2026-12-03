@@ -1,6 +1,7 @@
 // A Transport with no Rust behind it: for tests, and for looking at the screen in a plain
 // browser (`npm run dev`, `vite preview`). `?scene=<name>&scale=<100|125>` picks a fixed
-// scene (see SCENES). It answers the few commands below; the band heights follow the same
+// scene (see SCENES). It answers the commands below, and those of the other fakes through
+// reduce/ (by the intent's feature); the band heights follow the same
 // numbers as crates/meloet-core/src/layout.rs, but meloet-core stays the rule book.
 
 import type { Transport } from "../src/bridge/session";
@@ -12,67 +13,59 @@ import { TICKS_PER_QUARTER as TPQ } from "../src/time/ticks";
 import { FLUID, emptyLibrary, fullLibrary, lv2Key, row as pluginRow, vst3Key } from "./fakeLibrary";
 import { FAKE_TABLES, FakeParamTables, SURGE_AUTOMATED, fakeParamCount } from "./fakeParams";
 import { FAKE_SONG_BPM, fakeAudioClip, fakePeaks, fakeStretch, fakeVocalClip, steadyTempo, type FakeAudio } from "./fakeAudio";
-import { advancePack, fakeClipsPanel, fakeSolo, fakeSounds, packAsking, packFailed, packFetching, reduceClips27, reducePack, withPack } from "./fakeRound8";
-import { reduceRound10 } from "./fakeRound10";
-import { reduceSections, withSections } from "./fakeSections";
-import { FAKE_PATTERNS, reduceP4 } from "./fakeP4";
-import { fakeKnobTie, reduceKnobs } from "./fakeR13P5";
-import { reduceUpdates } from "./fakeUpdates";
+import { advancePack, fakeClipsPanel, fakeSolo, fakeSounds, packAsking, packFailed, packFetching, withPack } from "./fakeSoundPack";
+import { withSections } from "./fakeSections";
+import { FAKE_PATTERNS } from "./fakeDrumPatterns";
+import { fakeKnobTie } from "./fakeKnobLearn";
 import { FakeTypedKeys, typedOn } from "./fakeTyped";
 import { CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, REPEAT_COUNT_MAX } from "../src/bridge/types";
 import { fakeLoudnessOf } from "./fakeLoudness";
 import { fakeMidiTaken } from "./fakeMidi";
-import { reduceA7 } from "./fakeA7";
-import { reduceA9 } from "./fakeA9";
-import { fakeCompWindow, fakeTakes, reduceComp } from "./fakeComp";
-import { fakeSetVoiceLead, fakeVoicePitch, fakeVoiceTake, fakeVoiceView, reduceVoice, vocalRollClip } from "./fakeR13V5";
+import { reduceBounce } from "./fakeBounce";
+import { fakeCompWindow, fakeTakes } from "./fakeComp";
+import { fakeSetVoiceLead, fakeVoicePitch, fakeVoiceTake, fakeVoiceView, vocalRollClip } from "./fakeVoice";
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
-import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl, reduceArp, reduceLanguage, reduceMonoListen, reduceSpectrum } from "./fakeWave3";
-import { reduceTuner } from "./fakeV9";
-import { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeR14X1";
-import { fakeMaterials, reduceMaterials } from "./fakeR14X3";
-import { reduceUnadd } from "./fakeR14Unadd";
-import { reduceShortcuts } from "./fakeR14F2";
-import { fakeKeysIn, reduceKeysIn } from "./fakeR14R1";
-import { reduceCompare } from "./fakeR14M11";
-import { fakeMixLevel, fakeMixListen, reduceMixListen, reduceMixSnapshots } from "./fakeR14M10";
-import { fakeProposalHeard, fakeProposals, reduceProposals } from "./fakeR14AI3";
-import { fakeGrooves, reduceGrooves } from "./fakeR14E1";
-import { fakeHabit, fakeHabitChart, reduceHabit } from "./fakeR14E11";
-import { fakePedal, fakePedalSpots, reducePedal } from "./fakeR14O2";
-import { fakeEqSpectrum, reduceEq } from "./fakeR14M5";
-import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack, reduceSampler } from "./fakeR14E4";
-import { FAKE_OUT_PORTS, fakeOutsideTrack, reduceOutside } from "./fakeR14X2";
-import { reduceAiPoint } from "./fakeR14AI4";
-import { fakeHeardPieces, fakeSectionsExtras, reduceK1, withSectionBoxes } from "./fakeR14K1";
-import { fakeClash, reduceClash } from "./fakeR14M12";
-import { fakeAiRecord, reduceAiHelp } from "./fakeR14N7";
-import { fakeExportFolder, fakeHandoffName, fakeHandoffOf } from "./fakeR14X4";
-import { fakePackName, fakePackOf } from "./fakeR14X7";
-import { FAKE_MONITOR_FX_OFF, reduceMonitorEffects } from "./fakeR13V2";
-import { FAKE_REFERENCE, fakeReferenceSpectrum, reduceReference } from "./fakeR13P3";
-import { fakeEarView, reduceEarCopy, resetEar } from "./fakeR14E12";
+import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl } from "./fakeArpAndSettings";
+import { FAKE_MIDI_ASK, FAKE_MIDI_DROP } from "./fakeMidiImport";
+import { fakeMaterials } from "./fakeMaterials";
+import { fakeKeysIn } from "./fakeKeysIn";
+import { fakeMixLevel, fakeMixListen } from "./fakeMixSnapshots";
+import { fakeProposalHeard, fakeProposals } from "./fakeProposals";
+import { fakeGrooves, reduceGrooves } from "./fakeGrooves";
+import { fakeHabit, fakeHabitChart, reduceHabit } from "./fakeHabit";
+import { fakePedal, fakePedalSpots, reducePedal } from "./fakePedal";
+import { fakeEqSpectrum } from "./fakeEq";
+import { FAKE_SAMPLER_RATE, fakeForm, fakeKeysForm, fakeSamplerTrack } from "./fakeSampler";
+import { FAKE_OUT_PORTS, fakeOutsideTrack } from "./fakeOutside";
+import { fakeHeardPieces, fakeSectionsExtras, withSectionBoxes } from "./fakeSectionLane";
+import { fakeClash } from "./fakeClash";
+import { fakeAiRecord } from "./fakeAiHelp";
+import { fakeExportFolder, fakeHandoffName, fakeHandoffOf } from "./fakeHandoff";
+import { fakePackName, fakePackOf } from "./fakeExportPack";
+import { FAKE_MONITOR_FX_OFF } from "./fakeMonitorEffects";
+import { FAKE_REFERENCE, fakeReferenceSpectrum } from "./fakeReference";
+import { fakeEarView, resetEar } from "./fakeEarCopy";
 import { fakeFadeOut } from "./fakeFade";
-import { fakeLyricsExtras, reduceLyrics } from "./fakeLyrics";
-import { fakeChordEnds, fakeChordsExtras, reduceChords } from "./fakeChords";
+import { fakeLyricsExtras } from "./fakeLyrics";
+import { fakeChordEnds, fakeChordsExtras } from "./fakeChords";
 import { fakeWarpCommand, fakeWarpView } from "./fakeWarp";
-import { reduceHarmony } from "./fakeR2";
-import { fakeTemplate, reduceTemplates } from "./fakeF3";
-import { fakeMacro, reduceMacros } from "./fakeF5";
-import { fakeCompare, r8Takes, R8_CLIP, R8_TAKES, reduceR8, resetR8Takes } from "./fakeR8";
-import { fakeGuideTake, fakeRetakeLists, reduceRetake } from "./fakeR14R9";
-import { fakeTakeTable, fakeTakeTables, fakeTableFollows, reduceTakeTable } from "./fakeR14N1";
+import { fakeTemplate } from "./fakeTemplates";
+import { fakeMacro } from "./fakeMacros";
+import { fakeCompare, r8Takes, R8_CLIP, R8_TAKES, resetTakeCompare } from "./fakeTakeCompare";
+import { fakeGuideTake, fakeRetakeLists } from "./fakeRetake";
+import { fakeTakeTable, fakeTakeTables, fakeTableFollows } from "./fakeTakeTable";
 import type { RetakeView } from "../src/bridge/types";
-import { fakeReplay, n2Take, N2_CLIP, N2_START, N2_TAKE, reduceN2 } from "./fakeN2";
-import { fakeHeadMoved, reduceVoiceTime } from "./fakeR4";
-import { fakeEvenLine, fakeLevelCommand, fakeWords } from "./fakeLevel";
-import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeR13V3";
-import { fakeMuteSet, reduceMuteSets, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
-import { fakeFavorite, forgetPickedFavorite, reduceP11 } from "./fakeP11";
-import { fakeKeyChoices, reduceKey } from "./fakeP2";
-import { fakeFolder, reduceFolders } from "./fakeP1";
-import { reduceM1, r14M1Song } from "./fakeM1";
-import { fakeFreeze, reduceM7 } from "./fakeM7";
+import { fakeReplay, n2Take, N2_CLIP, N2_START, N2_TAKE } from "./fakeReplay";
+import { fakeHeadMoved } from "./fakeVoiceTime";
+import { fakeEvenLine, fakeWords } from "./fakeLevel";
+import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeVoicePreset";
+import { fakeMuteSet, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
+import { fakeFavorite, forgetPickedFavorite } from "./fakePluginFavorites";
+import { fakeKeyChoices } from "./fakeSidechain";
+import { fakeFolder } from "./fakeFolders";
+import { r14M1Song } from "./fakeRouting";
+import { fakeFreeze } from "./fakeFreeze";
+import { answer } from "./reduce";
 import { busIndex, NO_SENDS_PRE, sendsOf } from "../src/bridge/sends";
 import {
   CLIP_CENTS_MAX,
@@ -1012,7 +1005,7 @@ function phrase(id: number, bars: number, count: number, seed: number): FakeTake
 }
 
 /** Clip and take ids come from one counter, as in the song model. */
-const FAKE_TAKES = new Map(
+export const FAKE_TAKES = new Map(
   [phrase(2, 4, 23, 1), phrase(4, 2, 12, 2), phrase(5, 4, 19, 3), phrase(6, 4, 23, 4), phrase(7, 4, 17, 5)].map((t) => [t.id, t]),
 );
 
@@ -3214,7 +3207,7 @@ export function encodeLane(l: FakeLane): ArrayBuffer {
   return out;
 }
 
-const FAKE_LANES = new Map<number, FakeLane>();
+export const FAKE_LANES = new Map<number, FakeLane>();
 const fakeLane = (id: number, points: [string, number][], step = false): FakeLane => {
   const lane: FakeLane = { id, step, points: points.map(([place, value]) => [at(place), value]) };
   FAKE_LANES.set(id, lane);
@@ -3566,7 +3559,7 @@ SCENES.pianoRollMarker = {
  * lanes added and deleted, points moved, and the jump of the history band. Points are not added or deleted here, and no
  * step is listed. `null`: not one of these commands.
  */
-function reduceRound6(state: AppState, command: Command, rows: readonly HistoryRow[]): Change[] | null {
+export function reduceAutomation(state: AppState, command: Command, rows: readonly HistoryRow[]): Change[] | null {
   const same = (a: LaneRef, b: LaneRef) => JSON.stringify(a.home) === JSON.stringify(b.home) && JSON.stringify(a.target) === JSON.stringify(b.target);
   const without = (list: LaneRef[], lane: LaneRef) => list.filter((l) => !same(l, lane));
   const automation = structuredClone(state.automation);
@@ -4447,7 +4440,7 @@ SCENES.bouncing = {
 SCENES.bounced = {
   setup(s) {
     SCENES.muted!.setup(s);
-    const changes = reduceA7(s, { type: "bounceTrack", track: s.song.tracks[0]!.id }, FAKE_AUDIO, () => {});
+    const changes = reduceBounce(s, { type: "bounceTrack", track: s.song.tracks[0]!.id }, FAKE_AUDIO, () => {});
     for (const c of changes ?? []) if (c.section === "song") s.song = c.value as SongView;
   },
   after(s) {
@@ -5473,7 +5466,7 @@ SCENES.r14M10 = { setup: mixSnapshotSong, bands: ["mixer"], meters: QUIET };
 for (const take of r8Takes()) FAKE_TAKES.set(take.id, take);
 function keysTakesSong(s: AppState, compared: boolean): void {
   ready(s);
-  resetR8Takes();
+  resetTakeCompare();
   s.song.undoCount = 5;
   s.song.tracks[0]!.clips = [fakeClip(1, "イントロ", 1, 5, 1, [2]), fakeClip(R8_CLIP, "Aメロ", 5, 9, 2, R8_TAKES)];
   const shown = FAKE_TAKES.get(R8_TAKES[1]!)!;
@@ -6623,9 +6616,9 @@ const SAMPLE_US = 4_000_000;
 /** Whether the shelf has the sound: one that comes with meloet, a preset of a file that was added, or a plugin in one of its formats. */
 function inLibrary(sound: SoundRef, library: LibraryView): boolean {
   if (sound.kind === "builtin") return true;
-  // A sound of the song is the song's (fakeR14E4.ts).
+  // A sound of the song is the song's (fakeSampler.ts).
   if (sound.kind === "sampler") return false;
-  // An outside device of the fake's PC (fakeR14X2.ts).
+  // An outside device of the fake's PC (fakeOutside.ts).
   if (sound.kind === "outside") return FAKE_OUT_PORTS.some((p) => p.id === sound.port);
   if (sound.kind === "plugin") return library.plugins.some((r) => r.kind.role === "instrument" && r.formats.some((f) => f.key === sound.key));
   if (sound.kind === "sfz") return library.sfz.some((f) => f.file === sound.file);
@@ -7604,72 +7597,12 @@ export function createFakeTransport(initial?: AppState): Transport {
         for (const event of typedDone.events) listener?.({ kind: "event", ...event });
         return { rev };
       }
-      const round10 =
-        reduceRound10(state, bands, command, FAKE_TAKES) ?? reduceP4(state, command, FAKE_TAKES, nowUs()) ?? reduceSections(state, command, FAKE_TAKES) ??
-        reduceArp(state, command) ??
-        reduceMuteSets(state, command) ??
-        reduceLyrics(state, command) ??
-        reduceChords(state, command) ??
-        reduceKnobs(state, command) ??
-        reduceKey(state, command) ??
-        reduceFolders(state, command) ??
-        reduceM1(state, command) ??
-        reduceSampler(state, command) ??
-        reduceOutside(state, command) ??
-        reduceHarmony(state, command) ??
-        reduceMixSnapshots(state, command) ??
-        reduceK1(state, command) ??
-        reduceR8(state, command, FAKE_TAKES) ??
-        reduceN2(state, command, FAKE_TAKES) ??
-        reduceProposals(state, command);
-      if (round10?.row) {
-        historyRows.length = Math.min(historyRows.length, round10.row.index - 1);
-        historyRows[round10.row.index - 1] = round10.row;
+      const answered = answer({ state, command, bands, nowUs, historyRows, vocalMemo });
+      if (answered?.row) {
+        historyRows.length = Math.min(historyRows.length, answered.row.index - 1);
+        historyRows[answered.row.index - 1] = answered.row;
       }
-      const changes =
-        round10?.changes ??
-        reducePack(state, command) ??
-        reduceP11(state, command) ??
-        reduceTemplates(state, command) ??
-        reduceMacros(state, command) ??
-        reduceUpdates(state, command) ??
-        reduceSpectrum(state, command) ??
-        reduceTuner(state, command) ??
-        reduceUnadd(state, command) ??
-        reduceMidiImport(state, command) ??
-        reduceMaterials(state, command) ??
-        reduceShortcuts(state, command) ??
-        reduceKeysIn(state, command) ??
-        reduceM7(state, command) ??
-        reduceCompare(state, command) ??
-        reduceMixListen(state, command) ??
-        reduceRetake(state, command) ??
-        reduceTakeTable(state, command) ??
-        reduceAiPoint(state, command) ??
-        reduceEq(state, command) ??
-        reduceMonoListen(state, command) ??
-        reduceReference(state, command) ??
-        reduceEarCopy(state, command) ??
-        reduceLanguage(state, command) ??
-        reduceMonitorEffects(state, command) ??
-        reduceClips27(state, command) ??
-        reduceComp(state, command, FAKE_AUDIO) ??
-        reduceVoice(state, command) ??
-        reduceA9(state, command, FAKE_AUDIO) ??
-        reduceA7(state, command, FAKE_AUDIO, (from, to) => {
-          const points = FAKE_LANES.get(from);
-          if (points) FAKE_LANES.set(to, { ...points, id: to });
-        }) ??
-        reduceExport(state, command) ??
-        fakeWarpCommand(state, command) ??
-        reduceVoiceTime(state, command) ??
-        fakeLevelCommand(state, command) ??
-        reduceAudio(state, command) ??
-        reduceRound7(state, command, vocalMemo) ??
-        reduceRound6(state, command, historyRows) ??
-        reduceClash(state, command) ??
-        reduceAiHelp(state, command) ??
-        reduce(state, bands, rest, command, clipboard, nowUs());
+      const changes = answered?.changes ?? reduce(state, bands, rest, command, clipboard, nowUs());
       // Two or more vocal clips selected: the panel 「まとめて変える」 in place of the one clip's.
       const arranged = (changes.find((c) => c.section === "arrange")?.value ?? state.arrange) as ArrangeView;
       const songNow = (changes.find((c) => c.section === "song")?.value ?? state.song) as SongView;

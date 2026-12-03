@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SelectedClips } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { fakeClipsPanel } from "../../../scenes/fakeRound8";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { fakeClipsPanel } from "../../../scenes";
 import { gainLineY, waveArea } from "../../../src/features/arrange/audioClipGeom";
 import AudioClipHandles from "../../../src/features/arrange/AudioClipHandles.svelte";
 import { audioDrag } from "../../../src/features/arrange/audioDrag.svelte";

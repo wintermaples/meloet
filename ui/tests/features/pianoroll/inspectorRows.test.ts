@@ -4,7 +4,7 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, TakeNotes } from "../../../src/bridge";
 import { CONTROL_CC, CONTROL_PITCH_BEND, decodeTake } from "../../../src/bridge/take";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
+import { createFakeTransport, fakeScene } from "../../../scenes";
 import CcListPanel from "../../../src/features/pianoroll/CcListPanel.svelte";
 import { ccGroups, ccLines, ccRow, commitControl, controlFieldSpec, controlName, controlOf, neighborPoint } from "../../../src/features/pianoroll/ccFields";
 import NoteInspector from "../../../src/features/pianoroll/NoteInspector.svelte";

@@ -28,7 +28,7 @@ function normalizeGain(peak: number): [number, boolean] {
  * `normalizeClips` and `reverseClips`. `files`: what the `peaks` invoke knows, where a backwards file is put.
  * `null`: not one of these commands.
  */
-export function reduceA9(state: FakeState, command: Command, files: Map<number, FakeAudio>): Change[] | null {
+export function reduceNormalizeReverse(state: FakeState, command: Command, files: Map<number, FakeAudio>): Change[] | null {
   if (command.type !== "normalizeClips" && command.type !== "reverseClips") return null;
   if (state.transport.state === "countIn" || state.transport.state === "recording") return [];
   const song = structuredClone(state.song);

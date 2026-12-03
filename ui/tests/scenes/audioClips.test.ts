@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, AudioClipView, Command, Event, SelectedParams, StatusMessage, StepName, StepWhat, TrackView } from "../../src/bridge";
 import { AUDIO_EXTENSIONS, CLIP_GAIN_MAX_DB, CLIP_GAIN_MIN_DB, PROTOCOL_VERSION } from "../../src/bridge";
-import { FAKE_AUDIO, SCENES, createFakeTransport, fakeScene, fakeState, reduceAudio } from "../../scenes/fake";
+import { FAKE_AUDIO, SCENES, createFakeTransport, fakeScene, fakeState, reduceAudio } from "../../scenes";
 import { decodePeaks } from "../../src/bridge/peaks";
 import { stepNameText, stepWhatText } from "../../src/features/history/stepText";
 import { t } from "../../src/text";

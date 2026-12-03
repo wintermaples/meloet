@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { fakeScene, reduceMixer } from "../../../scenes/fake";
+import { fakeScene, reduceMixer } from "../../../scenes";
 import { builtinOf } from "../../../src/model/params";
 import RightRail from "../../../src/shell/RightRail.svelte";
 import { shelfModel } from "../../../src/features/shelf/shelfList";

@@ -2,7 +2,7 @@
 // WebGL engine's work per frame with that many meters (it measures only the meters that show).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeTelemetry } from "../../src/bridge/telemetry";
-import { SCENES, encodeTelemetry, fakeScene } from "../../scenes/fake";
+import { SCENES, encodeTelemetry, fakeScene } from "../../scenes";
 import { MANY_METERS, Engine, placeOf } from "../../src/gl/engine";
 import { Levels, trackChannel } from "../../src/gl/levels";
 import { resetPool } from "../../src/gl/pool";

@@ -1,7 +1,7 @@
 // Protocol 39: the kind of the first clip kept for 「貼りつけ」 (ArrangeView.clipboardKind).
 import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, type ArrangeView, type ClipKind } from "../../src/bridge";
-import { fakeScene, reduceClips } from "../../scenes/fake";
+import { fakeScene, reduceClips } from "../../scenes";
 
 describe("shape of protocol 39", () => {
   it("version 39; the kind is keys or vocal, null with nothing kept", () => {

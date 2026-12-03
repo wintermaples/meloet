@@ -1,7 +1,7 @@
 // Keys for tempo / time signature changes and markers (spec 4), in the order of the key handler (handleKeydown).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
-import { fakeScene } from "../../scenes/fake";
+import { fakeScene } from "../../scenes";
 import { onDragCancel } from "../../src/state/drag.svelte";
 import { prView } from "../../src/state/view.svelte";
 import { lastPick, pickClips, pickTimeline } from "../../src/state/pick";

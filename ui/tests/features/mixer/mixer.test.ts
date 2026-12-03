@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import LowerBand from "../../../src/shell/LowerBand.svelte";
 import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";

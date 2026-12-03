@@ -1,6 +1,6 @@
 // Protocol 16: plugin scan, the list of stopped ones, plugin locations.
 import { describe, expect, it } from "vitest";
-import { createFakeTransport, fakeScene, fakeState } from "../../scenes/fake";
+import { createFakeTransport, fakeScene, fakeState } from "../../scenes";
 import { PROTOCOL_VERSION, type AppState, type Command, type ServerMessage } from "../../src/bridge/types";
 import { mockScreenText } from "../support/design-sources";
 

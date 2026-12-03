@@ -4,7 +4,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { createFakeTransport, encodeTelemetry, fakeScene, type FakeState } from "../../../scenes/fake";
+import { createFakeTransport, encodeTelemetry, fakeScene, type FakeState } from "../../../scenes";
 import { busIndex, freeBus, returnOf, SEND_BUSES, sendsOf } from "../../../src/bridge/sends";
 import { decodeTelemetry } from "../../../src/bridge/telemetry";
 import { MAX_RETURNS } from "../../../src/bridge/types";

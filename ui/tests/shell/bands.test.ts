@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../../src/bridge";
-import { fakeScene } from "../../scenes/fake";
+import { fakeScene } from "../../scenes";
 import Arrange from "../../src/features/arrange/Arrange.svelte";
 import BandRow from "../../src/shell/BandRow.svelte";
 import LowerBand from "../../src/shell/LowerBand.svelte";

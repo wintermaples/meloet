@@ -1,8 +1,8 @@
 // 「音程を直す」: the voice binary, where the voice is laid in the song, and the mouse over its blobs.
 
 import { describe, expect, it } from "vitest";
-import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../../../scenes/fakeAudio";
-import { fakeVoicePitch, fakeVoiceTake, reduceVoice } from "../../../scenes/fakeR13V5";
+import { fakeAudioClip, fakeVocalClip, type FakeAudio } from "../../../scenes";
+import { fakeVoicePitch, fakeVoiceTake, reduceVoice } from "../../../scenes";
 import type { ClipView, Command } from "../../../src/bridge/types";
 import { decodeVoice, encodeVoice, KEEP_VOICES, VoiceStore, type Voice } from "../../../src/bridge/voice";
 import { clipFrameAt, cachedSourceMap, followClipOf } from "../../../src/model/follow";

@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, StatusMessage } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { reduceKeysIn } from "../../../scenes/fakeR14R1";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { reduceKeysIn } from "../../../scenes";
 import { alsoKeysClips, armCommand, armOn, armsByHand, keyboardLabel, keyboardsToTake, keysFromRows, keysFromText, keysInRows, showsKeysFrom } from "../../../src/parts/keysIn";
 import type { MenuEntry, MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../../src/shell/menu/menus";

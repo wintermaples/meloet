@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, CompareView, InsertRef, InsertView } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { reduceCompare } from "../../../scenes/fakeR14M11";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { reduceCompare } from "../../../scenes";
 import type { MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import CompareBox from "../../../src/features/mixer/CompareBox.svelte";
 import { compareLine, compareNote, comparable, sameInsert, slotListenText } from "../../../src/features/mixer/compare";

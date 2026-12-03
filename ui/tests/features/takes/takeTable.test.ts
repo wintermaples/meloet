@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, CompPiece, TakeCell, TakeTableView } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { fakeTableFollows, fakeTakeOver, reduceTakeTable } from "../../../scenes/fakeR14N1";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { fakeTableFollows, fakeTakeOver, reduceTakeTable } from "../../../scenes";
 import TakeTableBox from "../../../src/features/takes/TakeTableBox.svelte";
 import * as T from "../../../src/features/takes/takeTable";
 import { enTexts } from "../../../src/text/en";

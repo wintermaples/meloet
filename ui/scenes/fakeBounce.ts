@@ -4,7 +4,7 @@
 
 import type { FakeState, FakeTrack } from "./fake";
 import { type FakeAudio, fakeAudioClip, fakeStretch, fakeVocalClip } from "./fakeAudio";
-import { FAKE_ARP_OFF } from "./fakeWave3";
+import { FAKE_ARP_OFF } from "./fakeArpAndSettings";
 import type { Change, Command, StatusMessage } from "../src/bridge/types";
 import { TempoMap } from "../src/time/tempoMap";
 
@@ -38,7 +38,7 @@ function range(state: FakeState, command: Extract<Command, { type: "bounceToAudi
  * `bounceToAudio`, `bounceTrack` and `cancelBounce`. `files`: what the `peaks` invoke knows, where the made file is put.
  * `copyLane`: the points of a lane under a new id. `null`: not one of these commands.
  */
-export function reduceA7(
+export function reduceBounce(
   state: FakeState,
   command: Command,
   files: Map<number, FakeAudio>,

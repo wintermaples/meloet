@@ -2,9 +2,9 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
-import { createFakeTransport, fakeScene } from "../../../scenes/fake";
-import { fakeThird } from "../../../scenes/fakeR2";
-import { fakeVoiceBlobs } from "../../../scenes/fakeR13V5";
+import { createFakeTransport, fakeScene } from "../../../scenes";
+import { fakeThird } from "../../../scenes";
+import { fakeVoiceBlobs } from "../../../scenes";
 import type { MusicalScale } from "../../../src/bridge/types";
 import { voice as voiceState } from "../../../src/features/pianoroll/voice.svelte";
 import VoicePanel from "../../../src/features/pianoroll/VoicePanel.svelte";

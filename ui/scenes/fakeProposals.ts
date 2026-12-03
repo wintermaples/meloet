@@ -3,7 +3,7 @@
 // 「曲に入れる」 is one step that closes every proposal and changes nothing else of the fake's song.
 
 import type { FakeState } from "./fake";
-import { fakeMixLevel } from "./fakeR14M10";
+import { fakeMixLevel } from "./fakeMixSnapshots";
 import type { Change, Command, HistoryRow, MixMatchOver, ProposalHeardView, ProposalView, ProposalsView } from "../src/bridge/types";
 
 const busy = (s: FakeState) => s.transport.state === "recording" || s.transport.state === "countIn";

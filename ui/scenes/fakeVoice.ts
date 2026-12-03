@@ -120,7 +120,7 @@ export function fakeVoiceView(song: SongView, arrange: ArrangeView): VoiceView |
   return { clip: clip.id, take: clip.takeId, state: "ready", method, psola, lead };
 }
 
-/** The blobs of the take `take` (fakeR4.ts); null for a take the fake has no voice of. */
+/** The blobs of the take `take` (fakeVoiceTime.ts); null for a take the fake has no voice of. */
 export function fakeVoiceBlobs(take: number): VoiceBlob[] | null {
   return voiceOf(take)?.blobs ?? null;
 }

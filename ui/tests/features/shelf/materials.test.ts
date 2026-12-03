@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, MaterialView, MaterialsView } from "../../../src/bridge";
-import { fakeScene, type FakeState } from "../../../scenes/fake";
-import { fakeMaterials, reduceMaterials } from "../../../scenes/fakeR14X3";
+import { fakeScene, type FakeState } from "../../../scenes";
+import { fakeMaterials, reduceMaterials } from "../../../scenes";
 import { setDropArea, setDropResolver } from "../../../src/features/arrange/fileDrag.svelte";
 import { holdMaterial, materialDrag, materialDropCommand } from "../../../src/features/shelf/materialDrag.svelte";
 import { keyText, materialCounts, materialDetail, materialModel, stepMaterial } from "../../../src/features/shelf/materialList";

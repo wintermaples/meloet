@@ -3,8 +3,8 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, Shortcut } from "../../src/bridge";
-import { fakeState } from "../../scenes/fake";
-import { reduceShortcuts } from "../../scenes/fakeR14F2";
+import { fakeState } from "../../scenes";
+import { reduceShortcuts } from "../../scenes";
 import KeyListDialog from "../../src/features/help/KeyListDialog.svelte";
 import { closeKeyList, keyList, openKeyList } from "../../src/features/help/keyList.svelte";
 import { keyNames, topMenus, type ListEntry, type ListRow } from "../../src/shell/menu/menus";

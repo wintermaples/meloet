@@ -2,7 +2,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, ClipView } from "../../../src/bridge";
-import { arrangeOf } from "../../../scenes/fake";
+import { arrangeOf } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
 import { arrangeView, DEFAULT_ARRANGE_BAR } from "../../../src/state/view.svelte";

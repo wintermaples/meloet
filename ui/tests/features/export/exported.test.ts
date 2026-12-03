@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../../src/bridge";
 import { EXPORT_WAVE_BARS } from "../../../src/bridge";
-import { fakeScene, reduceExport, type FakeState } from "../../../scenes/fake";
+import { fakeScene, reduceExport, type FakeState } from "../../../scenes";
 import ExportedDialog from "../../../src/features/export/ExportedDialog.svelte";
 import { exportedDetails, exportedLength, exportedLoudness, exportedOpen, wavePath, type ExportedDone } from "../../../src/features/export/exported";
 import { handleKeydown, type KeyDeps } from "../../../src/commands/keydown";

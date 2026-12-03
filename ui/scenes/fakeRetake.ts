@@ -4,7 +4,7 @@
 // the head of the bar before; the fake does not start playing or recording. None of it is a step.
 
 import type { FakeState, FakeTake } from "./fake";
-import { BREATH, LINE } from "./fakeR13V5";
+import { BREATH, LINE } from "./fakeVoice";
 import type { Change, Command, GuideChoice, RetakeView, SingGuideView } from "../src/bridge/types";
 import { TempoMap } from "../src/time/tempoMap";
 
@@ -55,7 +55,7 @@ export function reduceRetake(state: FakeState, command: Command): Change[] | nul
 }
 
 /**
- * The melody the fake's voice sings (LINE of fakeR13V5, from 0.3 s, a breath after every third note), in tune, as a take of
+ * The melody the fake's voice sings (LINE of fakeVoice.ts, from 0.3 s, a breath after every third note), in tune, as a take of
  * `seconds` seconds at `ticksPerSecond`: the guide of the scenes.
  */
 export function fakeGuideTake(id: number, seconds: number, ticksPerSecond: number): FakeTake {

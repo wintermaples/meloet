@@ -36,7 +36,7 @@ function settle(song: SongView): void {
 
 const newReturn = (bus: SendBus, gainDb: number): FakeReturn => ({ bus, gainDb, pan: 0, muted: false, slots: [null, null, null, null], inserts: [null, null, null, null] });
 
-export function reduceM1(state: FakeState, command: Command): { changes: Change[]; row: HistoryRow | null } | null {
+export function reduceRouting(state: FakeState, command: Command): { changes: Change[]; row: HistoryRow | null } | null {
   const busy = state.transport.state === "recording" || state.transport.state === "countIn";
   const song = structuredClone(state.song);
   const step = (name: HistoryRow["name"]): { changes: Change[]; row: HistoryRow | null } => {

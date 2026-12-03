@@ -3,8 +3,8 @@
 import { flushSync, mount, tick, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FADE_OUT_BARS_DEFAULT, FADE_OUT_BARS_MAX, type AppState, type Command, type LanePoints, type LaneRef, type LaneView } from "../../../src/bridge";
-import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../../../scenes/fake";
-import { fakeFadeOut, fakeFaderPlace } from "../../../scenes/fakeFade";
+import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../../../scenes";
+import { fakeFadeOut, fakeFaderPlace } from "../../../scenes";
 import { decodeLane, songLaneIds } from "../../../src/bridge/lane";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";

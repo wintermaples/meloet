@@ -2,7 +2,7 @@
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { AppState } from "../../src/bridge";
-import { encodeTake, fakeState } from "../../scenes/fake";
+import { encodeTake, fakeState } from "../../scenes";
 import { decodeTake, TakeStore } from "../../src/bridge/take";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";
 import * as app from "../support/fake-app.svelte";

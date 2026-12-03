@@ -3,7 +3,7 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LanePoints } from "../../../src/bridge";
-import { fakeScene } from "../../../scenes/fake";
+import { fakeScene } from "../../../scenes";
 import { refreshPositions } from "../../../src/state/autoState.svelte";
 import { faderText } from "../../../src/model/mix";
 import { fracToDb } from "../../../src/geom/faderScale";

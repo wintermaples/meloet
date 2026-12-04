@@ -63,7 +63,7 @@ On Windows it runs the screen's checks, formatting, the layers, clippy on every 
 |---|---|---|
 | `meloet-core` | tests | 12 tests: paths shown with `\` after `~/` (9), and what waits for `meloet-midi` (2) and `meloet-plugin` (1) |
 
-Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`.
+Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`.
 
 ## Running meloet
 
@@ -75,7 +75,7 @@ cargo build -p meloet-app --features dev-hooks
 target/debug/meloet.exe [song.meloet] 2>meloet.log
 ```
 
-- **WebView2.** The page runs in the WebView2 Runtime that Windows 11 brings (Evergreen, kept new by Windows; tried with 158.0.4370.45). Nothing is set for it yet: no flags, and the GPU is used as WebView2 decides (WebGL 2 through ANGLE on Direct3D 11).
+- **WebView2.** The page runs in the WebView2 Runtime that Windows 11 brings (Evergreen, kept new by Windows; tried with 158.0.4370.45). Nothing is set for it: no flags, and the GPU is used as WebView2 decides (WebGL 2 through ANGLE on Direct3D 11). What the page costs there, and why nothing is set: [`docs/architecture.md`](../architecture.md) chapter 7, "WebView2 on Windows".
 - **No console.** `meloet.exe` is a program of the desktop (`windows_subsystem = "windows"`): started from the Start menu or the file window it opens no console. What it writes to stderr reaches a file or a pipe the caller gives it, as above; the tests stay console programs.
 - **The manifest** (`crates/meloet-app/build.rs`) says per-monitor DPI awareness (v2) and `longPathAware`. Paths longer than 260 characters work only where the PC's `LongPathsEnabled` is on (a machine-wide setting under HKLM that meloet never changes).
 - **One meloet per user.** The first one holds a lock on `%LOCALAPPDATA%\meloet\app.lock` and listens on the named pipe `\\.\pipe\meloet-app-<SID>-<hash>`; an empty `app.sock` beside the lock says that it listens. A later meloet hands its song over and ends. It lets the first one bring its window to the front, which Windows allows when the person started the later one (a double click, the Start menu; not tried by hand yet). One started by a program in the background cannot: the first one's window then stays behind and asks for attention in the taskbar.
@@ -95,6 +95,23 @@ The hooks of [`README.md`](README.md) work as on Linux, with these differences:
 - `MELOET_PAGE_LOG=1` (Windows only) writes what the page says on its console, and what it throws that nobody catches, to stderr: `page <kind>: <text> (<url>:<line>)`.
 - `MELOET_PCWINDOW_SHOT` draws the PC's window by `PrintWindow`, with the edges Windows keeps around it for resizing (a few black px).
 - `MELOET_PIPE` has not been tried: a pipe there is a `\\.\pipe\…` that its driver (`tools/measure/remote.py`) would have to make.
+
+### Measuring
+
+What the page costs in WebView2 is measured with the release build and its development hooks, in Git Bash. `tools/measure/build-dev.sh` also builds `meloet-midi` and `meloet-plughost`, which was not tried on Windows; the page and `meloet.exe` alone:
+
+```bash
+(cd ui && MELOET_DEV_HOOKS=1 npm run build)
+cargo build --release -p meloet-app --features dev-hooks
+python3 -I tools/measure/make_song.py <dir>/pr10k.meloet --notes 10000 --bars 100
+python3 -I tools/measure/make_song.py <dir>/t24.meloet --tracks 24 --notes 400 --bars 64
+```
+
+- **Keep the display on.** WebView2 takes its frames from the display's vertical blank. With the display asleep (the PC's power plan, or a remote session that leaves the console's display off) the frames come from a timer at about 57 Hz, and every frame time is wrong. `tools/measure/rss_watch.py` keeps the display from going to sleep while it runs (`SetThreadExecutionState`, for its own process) and writes whether it was on in each sample (`displayOn`); it does not wake one that is asleep: move the mouse first. Check that nothing else draws or builds (`tasklist`), and that no other meloet runs.
+- **Frames while scrolling, zooming and dragging**: `tools/measure/ui-script.sh --no-build --script pr-scroll:300,pr-zoom:100,pr-drag:100 --song <dir>/pr10k.meloet --out <out>` and `--script mix-scroll:600 --song <dir>/t24.meloet`, as on Linux (`<out>/summary.md`). On Windows the run has its own songs, sounds and WebView2 data folders, and meloet is ended with `taskkill /F /T`.
+- **The page itself**: `python3 -I tools/measure/page_probe.py <out> [--song FILE] --js NAME=tools/measure/probes/<probe>.js@MS [--arg JSON] [--ui-script …] [--commands …] [--env NAME=VALUE] [--kill renderer|gpu-process|browser@MS]` runs pieces of JavaScript in the page (`MELOET_EVAL`) and keeps what each returns in `<out>/raw/`, with the frame profile, the page's console (`MELOET_PAGE_LOG`) and the memory of meloet and of its WebView2 processes (`rss.json`); `<out>/run.json` has the browser's command line, which shows the browser arguments in effect. The probes in `tools/measure/probes/`: `arrange.js` (the arrange scrolled, its clips dragged, zoomed; its `ui-script.json` is read by `python3 -I tools/measure/ui_script_summary.py <out>/raw`), `contexts.js` (how many WebGL contexts live before the oldest is lost; `--arg '{"drop":20,"lose":true,"made":16}'`), `heap.js` (the page's JavaScript heap beside a long `--ui-script`; with `--env WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--enable-precise-memory-info` for Chromium's exact numbers, which WebView2 adds to wry's own arguments), `raf.js` (what an animation frame's timestamp means), `lost.js` (contexts lost and restored when `--kill` ends a process).
+- **Memory**: `rss.json` holds the working set and the private bytes of `meloet.exe`, of WebView2's renderer (the page), of its GPU process and of all its processes. They are found as children of `meloet.exe`: other programs run `msedgewebview2.exe` too (Windows's search box, other apps), which do not count.
+- **Key → screen**, without a keyboard: give `page_probe.py` `--commands` that turn 「キーで弾く」 on (`{"type":"typedKeys","on":true}`) and play keys (`{"type":"typedKey","note":60,"down":true,"tUs":0}`; a time of 0 is taken as the moment the core gets it); `python3 -X utf8 -I tools/measure/summarize.py <out>/raw` reads `key-to-screen.json` from that moment (`-X utf8`: the Japanese console's code page cannot print its dashes, and `-I` ignores `PYTHONUTF8`). Its "drawn (rAF)" is the timestamp of the frame that drew the key, which in Chromium is the frame's begin time, before its callback runs; `raf.js` measures how far before. A real keyboard waits for `meloet-midi` on Windows.
 
 A Windows twin of `scripts/check-release.sh` needs: building `meloet.exe` (it builds now), `meloet-plughost.exe` and `meloet-mcp.exe` with and without `dev-hooks` the way they are handed out, looking for the hooks' names in the `.exe` files (the Linux script uses `strings`, which Git Bash does not have; `grep -a` or a few lines of Python do), writing the page out of the program (`MELOET_ASSETS_OUT`, the ignored test `embedded_page`), and how meloet is handed out on Windows (an installer, and whether it brings WebView2 or relies on the one in Windows), which is not decided.
 

@@ -10,9 +10,11 @@ began while the part ran:
 - busy: from the start of the engine's frame until a message posted then ran (the rest of the
   frame: Svelte, style, layout, paint),
 - input: from dispatching an event until the microtasks after it ran (the handler and Svelte),
-- frame gaps: time between animation frames (a gap well over 16.7 ms is a frame that was late),
+- frame gaps: time between animation frames (a gap well over 16.7 ms is a frame that was late;
+  over 25 ms one refresh of a 60 Hz display was missed, over 33.4 ms two),
 - reply (drag): from letting go until the new take is shown,
-and the RSS at every 100 steps. Writes summary.json next to RAW_DIR and prints markdown.
+and the RSS at every 100 steps (on Windows the working set of meloet.exe and of the WebView2
+renderer, rss_watch.py). Writes summary.json next to RAW_DIR and prints markdown.
 """
 import argparse, json, os, sys
 
@@ -25,7 +27,8 @@ def stats(xs):
     xs = sorted(x for x in xs if x is not None)
     if not xs:
         return None
-    return {"count": len(xs), "p50": quantile(xs, 0.5), "p95": quantile(xs, 0.95), "max": xs[-1]}
+    return {"count": len(xs), "p50": quantile(xs, 0.5), "p95": quantile(xs, 0.95), "p99": quantile(xs, 0.99),
+            "max": xs[-1]}
 
 
 def rss_at(samples, wall_ms):
@@ -58,8 +61,9 @@ def part_summary(part, frames, samples):
         "glMs": stats([f["glMs"] for f in inside]),
         "busyMs": stats([f["busyMs"] for f in inside]),
         "inputMs": stats([s["inputMs"] for s in steps]),
-        "replyMs": stats([s.get("replyMs") for s in steps]) if part["kind"] == "drag" else None,
+        "replyMs": stats([s.get("replyMs") for s in steps]) if part["kind"] in ("drag", "arDrag") else None,
         "frameGapMs": stats(gaps),
+        "gapsOver25": sum(1 for g in gaps if g > 25),
         "gapsOver33": sum(1 for g in gaps if g > 33.4),
         "drawn": drawn,
         "rss": [dict(done=m["done"], **{k: v for k, v in (rss_at(samples, m["wallMs"]) or {}).items() if k != "wallMs"})
@@ -79,29 +83,35 @@ def markdown(label, script, parts, samples, frames_total):
     lines = [f"# ui script: {script.get('script')}", "", f"- {label}" if label else "",
              f"- done: {script['done']}, error: {script['error']}",
              f"- engine frames in the whole run: {frames_total}"]
+    web = "WebView2 renderer" if samples and "webAllMb" in samples[0] else "WebKitWebProcess"
     if samples:
         first, last = samples[0], samples[-1]
-        lines.append(f"- RSS meloet {first['meloetMb']} → {last['meloetMb']} MB, WebKitWebProcess "
+        lines.append(f"- RSS meloet {first['meloetMb']} → {last['meloetMb']} MB, {web} "
                      f"{first['webMb']} → {last['webMb']} MB (first and last sample)")
-    lines += ["", "ms, p50 / p95 / max.", "",
-              "| part | steps (moved) | s | frames | work | busy | input | frame gap | gaps > 33 ms | reply |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
+        if "webAllMb" in first:
+            lines.append(f"- every WebView2 process of this meloet {first['webAllMb']} → {last['webAllMb']} MB; "
+                         f"the display was on in {sum(1 for s in samples if s.get('displayOn'))} of {len(samples)} samples")
+    lines += ["", "ms, p50 / p95 / max; frame gap p50 / p95 / p99 / max.", "",
+              "| part | steps (moved) | s | frames | work | busy | input | frame gap | gaps > 25 ms | gaps > 33 ms | reply |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for p in parts:
+        gap = p["frameGapMs"]
+        gap = "—" if gap is None else f"{num(gap['p50'])} / {num(gap['p95'])} / {num(gap['p99'])} / {num(gap['max'])}"
         lines.append(f"| {p['kind']} | {p['count']} ({p['changed']}) | {p['seconds']:.1f} | {p['frames']} | "
-                     f"{trio(p['workMs'])} | {trio(p['busyMs'])} | {trio(p['inputMs'])} | {trio(p['frameGapMs'])} | "
-                     f"{p['gapsOver33']} | {trio(p['replyMs'])} |")
+                     f"{trio(p['workMs'])} | {trio(p['busyMs'])} | {trio(p['inputMs'])} | {gap} | "
+                     f"{p['gapsOver25']} | {p['gapsOver33']} | {trio(p['replyMs'])} |")
     for p in parts:
         lines += ["", f"{p['kind']}: paint {trio(p['paintMs'])}, gl {trio(p['glMs'])}; regions drawn (frames, most rectangles): "
                   + ", ".join(f"{k} {v['frames']} ({v['rectsMax']})" for k, v in sorted(p["drawn"].items()))]
         if p["rss"]:
-            lines += ["", "| steps | meloet MB | WebKitWebProcess MB |", "|---|---|---|"]
+            lines += ["", f"| steps | meloet MB | {web} MB |", "|---|---|---|"]
             lines += [f"| {r['done']} | {r.get('meloetMb')} | {r.get('webMb')} |" for r in p["rss"]]
     return "\n".join(l for l in lines if l is not None) + "\n"
 
 
 def read(path, default=None):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         if default is None:
@@ -110,6 +120,7 @@ def read(path, default=None):
 
 
 def main(argv):
+    sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("raw")
     ap.add_argument("--label", default="")

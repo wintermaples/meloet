@@ -1,5 +1,6 @@
 <!-- The time side of an open automation lane in the arrange (spec 2 "Automation point", spec 3 (Y16), mock R10-AutoEdit, F6-AutoRec, F6-AutoRest).
-     Lines and points are WebGL (one canvas of the arrange's arrangeLanes region; no new region); the reading and the border of the part being written are HTML.
+     Lines and points are WebGL (one canvas of the arrange's arrangeLanes region; no new region); the border of the part being written is HTML.
+     The reading in place is the arrange's box (onreading): this box has content-visibility, so it clips what it holds and is drawn under the canvas with it.
      Pressing and releasing on an empty place adds a point (with the value on the line at that place, snapped to the start of a beat). Holding a point and moving it changes the value up and down, and the position sideways.
      Holding and moving from an empty place chooses by a box. A point is removed by pressing it twice, or by choosing it and pressing Delete (laneKeys.ts).
      While dragging, only the screen moves first, and one intent is sent on release. Esc cancels (cancelDrag in state/drag.svelte.ts).
@@ -34,8 +35,10 @@
     view: View;
     map: TempoMap;
     busy: boolean;
+    /** Where the pointer is (client coordinates) while this lane has a reading in place, null when it has none: the arrange shows the box over its lanes, as the piano roll does for its parts. */
+    onreading?: (at: { x: number; y: number } | null) => void;
   }
-  let { track, lane, view, map, busy }: Props = $props();
+  let { track, lane, view, map, busy, onreading }: Props = $props();
 
   const automation = $derived(current.state!.automation);
   const transport = $derived(current.state!.transport);
@@ -105,7 +108,7 @@
   let dragLane = $state(0);
   let box = $state.raw<{ x0: number; y0: number; x: number; y: number; moved: boolean; shift: boolean } | null>(null);
   let hovered = $state(-1);
-  let reading = $state<{ text: string; x: number; y: number } | null>(null);
+  let reading = false;
 
   $effect(() => {
     const p = pending;
@@ -140,17 +143,20 @@
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const meterAt = (tick: number) => map.meterAt(Math.max(0, tick));
-  /** The reading in place; the status line shows the same text (spec 2 "Reading in place"). */
-  function read(next: { text: string; x: number; y: number } | null): void {
-    if (next || reading) dragReading.text = next?.text ?? null;
-    reading = next;
+  /** The reading in place at the pointer of `e`, or none; the status line shows the same text (spec 2 "Reading in place"). */
+  function read(text: string | null, e?: MouseEvent): void {
+    if (text !== null || reading) {
+      dragReading.text = text;
+      onreading?.(text !== null && e ? { x: e.clientX, y: e.clientY } : null);
+    }
+    reading = text !== null;
   }
 
   const percent = (share: number) => t("param.value.percent", { value: String(Math.round(share * 100)) });
-  function moveReading(d: A.PointDrag, p: { x: number; y: number }): void {
+  function moveReading(d: A.PointDrag, e: MouseEvent): void {
     const grab = pts[d.grab]!;
     if (d.scale) {
-      read({ text: t("lane.readScale", { value: percent(d.scale.factor) }), x: p.x, y: p.y });
+      read(t("lane.readScale", { value: percent(d.scale.factor) }), e);
       return;
     }
     const to = A.movedValue(grab.value, d.dValue, steps());
@@ -158,14 +164,14 @@
     const delta = A.deltaText(d.dTick, ticksPerBar(m), ticksPerBeat(m));
     const from = bareText(lane.name, grab.value);
     const toText = positionText(lane.name, to);
-    read({ text: from !== null && toText !== null ? t("lane.readMove", { delta, from, to: toText }) : delta, x: p.x, y: p.y });
+    read(from !== null && toText !== null ? t("lane.readMove", { delta, from, to: toText }) : delta, e);
   }
-  function addReading(p: { x: number; y: number }, shift: boolean): void {
-    const tick = A.addTick(view, map, p.x, shift);
+  function addReading(p: { x: number; y: number }, e: MouseEvent): void {
+    const tick = A.addTick(view, map, p.x, e.shiftKey);
     const v = points ? valueAt(points, tick) : null;
     const value = v === null ? null : positionText(lane.name, v);
     const position = placeText(tick, map);
-    read({ text: value === null ? position : t("lane.readAdd", { position, value }), x: p.x, y: p.y });
+    read(value === null ? position : t("lane.readAdd", { position, value }), e);
   }
 
   /** Lets go of the pointer held from a press until its release; meanwhile the lane's own moves are not hovers. */
@@ -199,7 +205,7 @@
     }
     if (i < 0) {
       box = { x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, shift: e.shiftKey };
-      if (!busy) addReading(p, e.shiftKey);
+      if (!busy) addReading(p, e);
       return;
     }
     const chosen = selected.has(i) ? [...selected].sort((a, b) => a - b) : [i];
@@ -219,13 +225,13 @@
     if (bend) {
       const next = C.dragCurve(bend, pts, dims, p.y, still());
       if (next !== bend) bend = next;
-      if (next.moved) read({ text: t("lane.readCurve", { value: percent(amountOf(next.steps)) }), x: p.x, y: p.y });
+      if (next.moved) read(t("lane.readCurve", { value: percent(amountOf(next.steps)) }), e);
       return;
     }
     if (d) {
       const next = A.dragPoints(d, pts, view, dims, map, p.x, p.y, still(), e.shiftKey, e.altKey);
       if (next !== d) drag = next;
-      if (next.moved) moveReading(next, p);
+      if (next.moved) moveReading(next, e);
       return;
     }
     const b = box;
@@ -325,14 +331,6 @@
     box?.moved ? { x: Math.min(box.x0, box.x), y: Math.min(box.y0, box.y), w: Math.abs(box.x - box.x0), h: Math.abs(box.y - box.y0) } : null,
   );
 
-  let readingW = $state(0);
-  let readingH = $state(0);
-  const readingBox = $derived.by(() => {
-    if (!reading) return null;
-    const off = metrics.px("part.reading.offset");
-    return { left: Math.max(0, reading.x - off - readingW), top: reading.y - off - readingH };
-  });
-
   // ---- The rec border of the part being written (from the start of writing to the play line. The line moves every frame, so only the right edge is written per frame) ----
 
   const writing = $derived(automation.writing.find((w) => isOnTrack(w.lane, track.id) && JSON.stringify(w.lane.target) === JSON.stringify(lane.target)) ?? null);
@@ -394,11 +392,6 @@
   {#if boxFrame}
     <div class="box-frame" style:left="{boxFrame.x}px" style:top="{boxFrame.y}px" style:width="{boxFrame.w}px" style:height="{boxFrame.h}px" data-test="auto-box"></div>
   {/if}
-  {#if readingBox && reading}
-    <div class="m-num reading" style:left="{readingBox.left}px" style:top="{readingBox.top}px" bind:clientWidth={readingW} bind:clientHeight={readingH} data-test="auto-reading">
-      {reading.text}
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -436,19 +429,6 @@
     position: absolute;
     z-index: 3;
     border: var(--line-hair) solid var(--color-accent-ink);
-    pointer-events: none;
-  }
-  .reading {
-    position: absolute;
-    z-index: 10;
-    height: var(--part-reading-height);
-    padding: 0 var(--part-reading-pad-x);
-    display: flex;
-    align-items: center;
-    background: var(--color-gray-0);
-    border: var(--line-hair) solid var(--color-gray-8);
-    color: var(--color-gray-10);
-    white-space: nowrap;
     pointer-events: none;
   }
 </style>

@@ -1815,6 +1815,11 @@
     ]);
   }
 
+  /** The pointer of a part's reading in place (client coordinates), or null: the reading of an automation lane is this box, drawn above the lanes' canvas. */
+  function onreading(at: { x: number; y: number } | null): void {
+    const r = at && timeBox ? timeBox.getBoundingClientRect() : null;
+    readingAt = at && r ? { x: at.x - r.left, y: at.y - r.top } : null;
+  }
   const readingBox = $derived.by(() => {
     if (!readingAt || !dragReading.text) return null;
     const off = metrics.px("part.reading.offset");
@@ -2013,7 +2018,7 @@
               <CompBand band={comp} {view} {map} {busy} snap={compSnap} {waveBook} {waveSizes} />
             {/if}
             {#each lanesOf.get(track.id) ?? [] as l (JSON.stringify(l.lane.target))}
-              <AutoLane {track} lane={l.lane} {view} {map} {busy} />
+              <AutoLane {track} lane={l.lane} {view} {map} {busy} {onreading} />
             {/each}
             {#if showsAddRow(track)}<div class="add-row"></div>{/if}
           {/if}
@@ -2025,7 +2030,7 @@
           {#if rows.master.folded}
             <div class="add-row" data-test="master-lane-folded"></div>
           {:else}
-            <AutoLane track={masterLanes} lane={masterLanes.lanes[0]!} {view} {map} {busy} />
+            <AutoLane track={masterLanes} lane={masterLanes.lanes[0]!} {view} {map} {busy} {onreading} />
           {/if}
         {/if}
         <div class="fill" use:glSlot={{ kind: "rects", rects: lanePicture.rects, waves: laneWaves, shiftX: view.scrollX - lanePicture.from }}></div>

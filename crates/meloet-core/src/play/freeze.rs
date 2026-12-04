@@ -534,15 +534,10 @@ impl Play {
         None
     }
 
-    /// A 「フリーズ」 waits for the states of the track's plugins. Meanwhile the inputs that
-    /// can end in a step wait too (`state/batch.rs`), so that its step comes before theirs.
-    pub(crate) fn freeze_waits(&self) -> bool {
-        self.freeze.asked.is_some() && self.freeze.asked == self.copy_waits_for()
-    }
-
-    /// When the plugins a 「フリーズ」 waits for count as ones that cannot say their states.
-    pub(crate) fn freeze_due_us(&self) -> Option<u64> {
-        self.copy_due_us().filter(|_| self.freeze_waits())
+    /// The wait for the states of plugins was forgotten: it was no 「フリーズ」 for the next
+    /// one to be taken for.
+    pub(super) fn forget_freeze_ask(&mut self) {
+        self.freeze.asked = None;
     }
 
     /// The plugins of a track said their states for a 「フリーズ」 that waited for them.

@@ -381,6 +381,11 @@ fn go(m: &mut Model, mini: &mut Mini, input: Input, ctx: &str) {
     m.set_now(mini.host.now_us, None);
     let effects = m.handle(input.clone());
     mini.take(&effects);
+    // What waited is let in as the core thread lets it in.
+    while let Some(held) = m.take_held() {
+        let effects = m.handle(held);
+        mini.take(&effects);
+    }
     mini.check(m, &format!("{ctx}: {input:?}"));
 }
 
@@ -1052,14 +1057,13 @@ fn a_copy_gets_a_state_only_where_the_plugin_that_said_it_is() {
     r.host.plugins.insert(first, [0.1, 0.0, 0.0]);
     r.host.plugins.insert(second, [0.9, 1.0, 1.0]);
 
-    // Their states are asked for; before they come, the second goes above the first.
+    // Their states are asked for; before they come, the second goes above the first, past
+    // the wait that keeps an intent behind the copy.
     r.cmd(Command::Tracks(TracksCommand::DuplicateTrack { track }));
     let strip = StripRef::Track { id: track };
     let insert = InsertRef { strip, slot: 1 };
-    r.cmd(Command::Effects(EffectsCommand::MoveInsert {
-        insert,
-        to: 0,
-    }));
+    let moved = Command::Effects(EffectsCommand::MoveInsert { insert, to: 0 });
+    r.go(Input::Held(Box::new(Input::Command(moved))));
     r.settle();
     let doc = &r.m.play().song().doc;
     assert_eq!(doc.tracks.len(), 2, "copied");
@@ -1195,4 +1199,56 @@ fn with_no_answer_or_a_step_before_it_the_step_of_confirm_stays_as_it_was() {
     r.cmd(Command::Song(SongCommand::Redo));
     r.settle();
     assert_eq!(state_in_song(&r, new), Some(Arc::from(&[][..])));
+}
+
+#[test]
+fn an_insert_moved_while_a_copy_waits_for_its_states_moves_after_the_copy() {
+    use meloet_model::StepKind;
+    let mut r = Rig::new();
+    let track = r.m.view().song.tracks[0].id;
+    let first = r.effect(track, 0, COMP_LV2);
+    let second = r.effect(track, 1, COMP_VST3);
+    r.host.plugins.insert(first, [0.1, 0.0, 0.0]);
+    r.host.plugins.insert(second, [0.9, 1.0, 1.0]);
+    let steps = r.undo_count() as usize;
+
+    r.cmd(Command::Tracks(TracksCommand::DuplicateTrack { track }));
+    let strip = StripRef::Track { id: track };
+    let insert = InsertRef { strip, slot: 1 };
+    r.cmd(Command::Effects(EffectsCommand::MoveInsert {
+        insert,
+        to: 0,
+    }));
+    assert_eq!(r.undo_count() as usize, steps, "both wait for the states");
+    r.settle();
+    let kinds = &r.m.play().steps()[steps..];
+    assert!(
+        matches!(
+            kinds,
+            [StepKind::DuplicateTrack { .. }, StepKind::MoveInsert { .. }]
+        ),
+        "{kinds:?}"
+    );
+    // The copy has what each plugin said, where the plugin was when it was asked.
+    let doc = &r.m.play().song().doc;
+    let copy = StripId::Track(doc.tracks[1].id);
+    let state = |slot| {
+        doc.plugin(PluginPlace::Insert(copy, slot))
+            .unwrap()
+            .state
+            .clone()
+    };
+    assert_eq!(state(0), state_of([0.1, 0.0, 0.0]));
+    assert_eq!(state(1), state_of([0.9, 1.0, 1.0]));
+    let keys = |strip| {
+        let key = |slot| {
+            doc.plugin(PluginPlace::Insert(strip, slot))
+                .unwrap()
+                .key
+                .clone()
+        };
+        [key(0), key(1)]
+    };
+    let moved = keys(StripId::Track(TrackId(track)));
+    assert_eq!([&*moved[0], &*moved[1]], [COMP_VST3, COMP_LV2]);
 }

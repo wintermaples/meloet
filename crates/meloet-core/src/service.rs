@@ -827,6 +827,7 @@ impl Core {
                 ai_switch: None,
                 ai_jobs: 0,
                 held_replies: VecDeque::new(),
+                held_asks: VecDeque::new(),
                 typed: typed::TypedHands::default(),
                 reference_ticket: Arc::default(),
                 material_tickets: materials::MaterialTickets::default(),
@@ -2768,6 +2769,9 @@ struct Worker {
     /// Who waits for the rev of an intent that waits for a batch of the AI link, with the
     /// intent's number among those that ever waited.
     held_replies: VecDeque<(u64, mpsc::Sender<u64>)>,
+    /// Who waits for the answers to the asks of the AI link that wait (for a step that
+    /// waits for the states of plugins), in the order the asks came.
+    held_asks: VecDeque<mpsc::Sender<AiAnswer>>,
     /// What the PC keyboard holds.
     typed: typed::TypedHands,
     /// The ticket of the reference being made ready; the thread of an older one gives up.
@@ -3267,11 +3271,16 @@ impl Worker {
                     self.ask_preset(place, ask, reply);
                 }
                 Ok(Msg::Ai(ask, reply)) => {
-                    self.handle(Input::Ai(ask));
-                    let answer = (self.model.take_ai_answer()).map(|a| {
-                        crate::play::keynames::heard(a, &self.audio.sounds, &self.audio.sf2)
-                    });
-                    let _ = reply.send(answer.unwrap_or(AiAnswer::Refused(AiRefusal::Closing)));
+                    let (waited, _) = self.model.held_counts();
+                    self.handle_now(Input::Ai(ask));
+                    let (waits, _) = self.model.held_counts();
+                    match self.take_ai_answer() {
+                        Some(answer) => drop(reply.send(answer)),
+                        // Answered once the ask is served.
+                        None if waits > waited => self.held_asks.push_back(reply),
+                        None => drop(reply.send(AiAnswer::Refused(AiRefusal::Closing))),
+                    }
+                    self.serve_held();
                 }
                 Ok(Msg::AiMeasure { ask, news, reply }) => {
                     let _ = reply.send(self.ai_measure(&ask, news));
@@ -3483,20 +3492,41 @@ impl Worker {
         }
     }
 
-    /// One input, and after it what waited for a batch of the AI link that is closed now:
-    /// each as an input of its own, with its own rev. Returns the last rev.
+    /// One input, and after it what waited (for a batch of the AI link, or for a step that
+    /// waited for the states of plugins) and is let in now. Returns the last rev.
     fn handle(&mut self, input: Input) -> u64 {
-        let mut rev = self.handle_now(input);
+        let rev = self.handle_now(input);
+        self.serve_held().unwrap_or(rev)
+    }
+
+    /// What waited and is let in now: each as an input of its own, with its own rev, and
+    /// an ask of the AI link with its answer. Returns the last rev, if any was served.
+    fn serve_held(&mut self) -> Option<u64> {
+        let mut last = None;
         while let Some(held) = self.model.take_held() {
-            rev = self.handle_now(held);
+            let rev = self.handle_now(held);
+            last = Some(rev);
             let (_, served) = self.model.held_counts();
             while self.held_replies.front().is_some_and(|(n, _)| *n <= served) {
                 if let Some((_, reply)) = self.held_replies.pop_front() {
                     let _ = reply.send(rev);
                 }
             }
+            // The asks of the AI link are served in the order they came.
+            if let Some(answer) = self.take_ai_answer()
+                && let Some(reply) = self.held_asks.pop_front()
+            {
+                let _ = reply.send(answer);
+            }
         }
-        rev
+        last
+    }
+
+    /// The answer to the ask of the AI link that was just handled, as the link hears it.
+    fn take_ai_answer(&mut self) -> Option<AiAnswer> {
+        let answer = self.model.take_ai_answer()?;
+        let (sounds, sf2) = (&self.audio.sounds, &self.audio.sf2);
+        Some(crate::play::keynames::heard(answer, sounds, sf2))
     }
 
     /// [`Effect::ListenVoice`]: the pitch of a take's audio is looked for on a thread of

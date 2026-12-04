@@ -454,9 +454,13 @@ fn a_state_whose_track_is_frozen_before_the_plugin_took_it_ends_as_frozen() {
     r.settle();
     let was = in_song(&r, place);
     let frozen = freeze(&mut r, place);
-    // Taken on: the track is not frozen until its plugins said their states.
+    r.settle();
+    r.cmd(Command::Song(SongCommand::Undo));
+    // Taken on: the track is not frozen. The freeze is done again before the plugin took
+    // the state.
     let ticket = put(&mut r, place, state_of([0.9, 0.5, 1.0]));
-    let steps = r.undo_count() + 1;
+    r.cmd(Command::Song(SongCommand::Redo));
+    let steps = r.undo_count();
     r.settle();
     assert!(r.m.play().frozen_place(place).is_some());
     assert_eq!(end(&mut r, ticket), AiPutEnd::Frozen(frozen));

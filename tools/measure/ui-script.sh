@@ -23,6 +23,11 @@
 # (id 2, as make_song.py writes it), opens the piano roll band (the mixer band for mix-*, neither for hist-*), waits until the script reports
 # that it is done, and stops meloet with SIGTERM. Writes DIR/summary.md and the raw files in
 # DIR/raw/. Changes nothing on the PC.
+#
+# On Windows (Git Bash) the run also has its own songs, sounds and WebView2 data folders, the memory
+# is that of meloet.exe and of the WebView2 processes under it (rss_watch.py), and meloet is ended
+# with `taskkill /F /T` once the script's files are written (Windows has no SIGTERM for it, and
+# closing the window would ask about the changes pr-drag made).
 set -euo pipefail
 
 script=
@@ -45,6 +50,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$script" ] || { echo "ui-script.sh: --script is needed" >&2; exit 2; }
+
+windows=0
+case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) windows=1 ;; esac
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out=${out:-$root/target/measure/ui-script}
@@ -82,6 +90,13 @@ $(cmd 2600 '{"type":"playStop"}')]" ;;
 $(cmd 1700 '{"type":"toggleBand","band":"pianoRoll"}')]" ;;
 esac
 
+own=()
+if [ "$windows" = 1 ]; then
+  mkdir -p "$work/songs" "$work/sounds" "$work/webview"
+  own=(MELOET_SONGS_DIR="$work/songs" MELOET_SOUNDS_DIR="$work/sounds" WEBVIEW2_USER_DATA_FOLDER="$work/webview")
+fi
+
+env "${own[@]}" \
 MELOET_CONFIG_DIR="$work/config" \
 MELOET_STATE_DIR="$work/state" \
 MELOET_MEASURE_DIR="$work/measure" \
@@ -95,7 +110,13 @@ launched=$!
 
 app=
 for _ in $(seq 100); do
-  app=$(pgrep -u "$(id -u)" -x meloet -n || true)
+  if [ "$windows" = 1 ]; then
+    # The Windows id of what the launched process runs: env.exe until it has started meloet.exe.
+    app=$(cat "/proc/$launched/winpid" 2>/dev/null || true)
+    if [ -n "$app" ] && ! tasklist //FI "PID eq $app" //FO CSV //NH 2>/dev/null | grep -qi '"meloet.exe"'; then app=; fi
+  else
+    app=$(pgrep -u "$(id -u)" -x meloet -n || true)
+  fi
   [ -n "$app" ] && break
   sleep 0.1
 done
@@ -103,18 +124,25 @@ done
 python3 -I "$root/tools/measure/rss_watch.py" "$out/raw/rss.json" "$app" &
 watch=$!
 
+alive() {
+  if [ "$windows" = 1 ]; then kill -0 "$launched" 2>/dev/null; else kill -0 "$app" 2>/dev/null; fi
+}
 finished() {
-  python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r["done"] or r["error"] else 1)' \
+  python3 -c 'import json,sys; r=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if r["done"] or r["error"] else 1)' \
     "$work/measure/ui-script.json" 2>/dev/null
 }
 for _ in $(seq 1800); do
   finished && break
-  kill -0 "$app" 2>/dev/null || break
+  alive || break
   sleep 1
 done
 # The frame profile is sent every 2 s.
 sleep 4
-kill -TERM "$app" 2>/dev/null || true
+if [ "$windows" = 1 ]; then
+  taskkill //F //T //PID "$app" >/dev/null 2>&1 || true
+else
+  kill -TERM "$app" 2>/dev/null || true
+fi
 wait "$launched" || true
 wait "$watch" || true
 

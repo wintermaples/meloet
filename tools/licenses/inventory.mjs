@@ -264,7 +264,8 @@ export function noticeText(list) {
   const out = [];
   const line = (s = "") => out.push(s);
   line("meloet");
-  line(`Version ${list.meloet.version}. Licensed under ${list.meloet.license.replace(" OR ", " or ")} (LICENSE-MIT, LICENSE-APACHE).`);
+  line(`Version ${list.meloet.version}. Licensed under ${list.meloet.license.replace(" OR ", " or ")} (LICENSE).`);
+  line("The source code of meloet is at https://github.com/wintermaples/meloet.");
   line();
   line("This file lists the work of others that ships with meloet. The about dialog of meloet");
   line("(Help > About meloet > Open source licenses) shows the same list with the full license texts.");

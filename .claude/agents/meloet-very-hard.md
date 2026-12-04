@@ -26,7 +26,7 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 ## Rules
 
 - Rust, Tauri 2, Svelte 5 and TypeScript.
-- Code is MIT and Apache-2.0. Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`. Do not change files of MPL-2.0 parts.
+- Code is under MPL-2.0 (`LICENSE`). Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`. Do not change files of third-party MPL-2.0 parts.
 - The crate split (`docs/architecture.md` chapter 1) and the promise between Rust and the screen (chapter 3) as written there. Only `ui/src/bridge/` and `crates/meloet-app` know Tauri.
 - Every operation that changes the song is one undo step (`meloet_model::History`); a take never changes once made; intents point at a take by id and index, and an old id does nothing (chapter 16).
 - Positions are ticks (a quarter note = 1920); a recorded key goes where it was heard (chapters 11 and 12).

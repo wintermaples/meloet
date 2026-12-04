@@ -19,7 +19,7 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 ## Rules
 
 - Rust, Tauri 2, Svelte 5 and TypeScript.
-- Code is MIT and Apache-2.0. Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`. Do not change files of MPL-2.0 parts.
+- Code is under MPL-2.0 (`LICENSE`). Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`. Do not change files of third-party MPL-2.0 parts.
 - The crate split is in `docs/architecture.md` chapter 1. No I/O or threads in `meloet-model`; no screen or plugin formats in `meloet-engine`.
 - The promise between Rust and the screen (`docs/architecture.md` chapter 3): greeting → get ready to listen, then fetch the whole state → diffs with a rev (fetch the whole state again when a rev is skipped). The screen sends only intents. Diffs, telemetry and urgent news go over Channels; telemetry is binary (little-endian, type and version first). Key on/off and keyboard plug/unplug go out the moment they arrive.
 - Only `ui/src/bridge/` and `crates/meloet-app` know Tauri.

@@ -25,7 +25,7 @@ meloet は、MIDI 鍵盤を買ったばかりの人のための DAW です。こ
 | `/usr/bin/meloet-plughost` | プラグインを動かす係（meloet が自分で起こします。じかに起動する物ではありません） |
 | `/usr/bin/meloet-mcp` | AI のアプリと meloet をつなぐ橋（AI のアプリが起こします。じかに起動する物ではありません。「AI とつなぐ」を見てください） |
 | `/usr/share/applications/meloet.desktop` | アプリの一覧に出すための物 |
-| `/usr/share/doc/meloet/` | ライセンス（`LICENSE-MIT`、`LICENSE-APACHE`）と、使っている部品の帰属表示（`NOTICE`） |
+| `/usr/share/doc/meloet/` | ライセンス（`LICENSE`、MPL-2.0）と、使っている部品の帰属表示（`NOTICE`） |
 
 ## 鍵盤のつなぎかた
 

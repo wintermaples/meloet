@@ -16,7 +16,7 @@ sudo apt install ./meloet_0.8.0_amd64.deb
 
 - [ ] It installs together with the parts it depends on, and ends with no errors.
 - [ ] `ls -l /usr/bin/meloet /usr/bin/meloet-plughost` shows both.
-- [ ] `ls /usr/share/doc/meloet/` has `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE`.
+- [ ] `ls /usr/share/doc/meloet/` has `LICENSE` and `NOTICE`.
 - [ ] 「meloet」 is in the list of apps (the icon is a white 「m」 and a yellow note on a black square with round corners).
 
 ## 2. Open

@@ -35,7 +35,7 @@ On Linux only part of this runs: crates with C or C++ build steps (`meloet-stret
 
 ## Licenses of the parts
 
-The code is under MIT or Apache-2.0. Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`; it checks the licenses of the parts and of the sound material (only CC0, CC BY or MIT).
+The code is under MPL-2.0 (`LICENSE`). Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`; it checks the licenses of the parts and of the sound material (only CC0, CC BY or MIT).
 
 ## The sound pack for development
 

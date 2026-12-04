@@ -31,7 +31,7 @@ const readRepoFile = (path: string) => fs.readFileSync(new URL(`../../../../${pa
 const part = (name: string, license: string, version = "1.0.0"): Part => ({ kind: "crate", name, version, license });
 
 const LIST: LicenseList = {
-  meloet: { version: "9.8.7", license: "MIT OR Apache-2.0" },
+  meloet: { version: "9.8.7", license: "MPL-2.0" },
   sounds: [
     {
       id: "salamander-grand-piano",
@@ -132,7 +132,7 @@ describe("the generated list (generated/licenses.json)", () => {
   it("the version is the one in crates/meloet-app/Cargo.toml", () => {
     const version = /^version\s*=\s*"([^"]+)"/m.exec(readRepoFile("crates/meloet-app/Cargo.toml"))![1];
     expect(licenseList.meloet.version).toBe(version);
-    expect(licenseList.meloet.license).toBe("MIT OR Apache-2.0");
+    expect(licenseList.meloet.license).toBe("MPL-2.0");
   });
 
   it("sound sources are in the same order as tools/sounds/sources.json. Every source has a 「手を加えたこと」 text", () => {
@@ -173,7 +173,7 @@ describe("first page (R7-About)", () => {
     show();
     expect(words(q(".head"))).toBe("meloet について 閉じるEsc");
     expect(words(q(".name-box"))).toBe("meloet MIDI 鍵盤ではじめる、音楽づくりのアプリ");
-    expect(words(q(".facts"))).toBe("バージョン 9.8.7 meloet のライセンス MIT または Apache-2.0");
+    expect(words(q(".facts"))).toBe("バージョン 9.8.7 meloet のライセンス MPL-2.0");
     expect(words(q("[data-test=about-licenses]"))).toBe("オープンソースのライセンス 音の素材 ・ 書体 ・ 部品 約 4 ▸");
     expect(host!.textContent).not.toContain("（例）");
   });

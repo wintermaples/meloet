@@ -48,7 +48,7 @@ What stays:
 
 ## Licenses
 
-The code is under MIT or Apache-2.0. Do not bring in GPL or AGPL parts.
+The code is under MPL-2.0 (`LICENSE`). Do not bring in GPL or AGPL parts.
 After adding a dependency, run `node licenses/check.mjs`.
 
 ## Writing

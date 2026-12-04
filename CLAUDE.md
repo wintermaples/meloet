@@ -43,7 +43,7 @@ You are not the first one here, and you will not be the last. Leave things so th
 ## Rules
 
 - Rust, Tauri 2, Svelte 5 and TypeScript.
-- Code is under both MIT and Apache-2.0. Do not bring in GPL or AGPL parts. Keep watching with `node licenses/check.mjs`. Do not change files of MPL-2.0 parts. The font (IBM Plex) stays OFL-1.1; use the @fontsource woff2 files as they are, without changes.
+- Code is under MPL-2.0 (`LICENSE`). Do not bring in GPL or AGPL parts. Keep watching with `node licenses/check.mjs`. Do not change files of third-party MPL-2.0 parts. The font (IBM Plex) stays OFL-1.1; use the @fontsource woff2 files as they are, without changes.
 - The screen runs at 60 Hz. Large faces (piano roll, arrange clips, meters) use WebGL. Do not use Canvas 2D for large faces. Text and small parts are plain HTML.
 - While dragging, only the screen moves first, and on release one intent is sent (one drag is one step). Esc is first in the key order and stops the drag (`cancelDrag` in `ui/src/state/drag.svelte.ts`). Only the mixer changes the sound during a drag: it sends a "change only the sound" intent (`commit: false`, at most one per frame), "decides" on release (`commit: true`, one step), and Esc sends `CancelMixPreview` (`ui/src/parts/mixDrag.ts`).
 - Only `ui/src/bridge/` (and `crates/meloet-app` on the Rust side) knows Tauri.

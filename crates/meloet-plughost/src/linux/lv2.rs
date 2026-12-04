@@ -7,9 +7,9 @@
 //! never every bundle of the PC.
 //!
 //! The instance is shared by the two halves. LV2 lets its state be taken while `run` runs
-//! ([`snapshot`]), not put back. For that a [`Gate`] keeps the two apart: the audio thread
+//! ([`snapshot`]), not put back. For that a [`Door`] keeps the two apart: the audio thread
 //! never waits at it. Asked to, it fades the plugin's sound out to that of a block passed
-//! round the plugin and then stays out ([`Shared::hold`]); the plugin is faded back in after.
+//! round the plugin and then stays out ([`Door::hold`]); the plugin is faded back in after.
 //!
 //! A plugin need not answer `patch:Get` (Surge XT 1.3.4 does not know the word), and then the
 //! value of a `patch` parameter is only what meloet last sent or the plugin last said by
@@ -37,24 +37,19 @@ use std::os::unix::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{
-    AtomicBool, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release,
-    Ordering::SeqCst,
-};
-use std::time::{Duration, Instant};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
 use livi::event::{LV2AtomEventBuilder, LV2AtomSequence};
 use livi::lilv;
 use livi::{EmptyPortConnections, Features, FeaturesBuilder, PortIndex, PortType};
-use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{FromPlugin, MAX_LATENCY_FRAMES, ToPlugin, Transport};
 use meloet_plugin::wire::{KeyName, LoadedPlugin, ParamInfo, ParamNow, ParamShape, PresetInfo};
 use meloet_plugin::{EditorKind, Lv2Ports, PluginInfo, PluginKey, PluginKind, PluginRole};
 
 use crate::formats::outputs::{Outputs, Ports, SetShape, Side};
 use crate::formats::{
-    Activation, Candidate, Claim, Controller, GATE_WAIT, Gate, Loaded, Opened, ProcessBlock,
-    Processor, Read, Said, leading_number,
+    Activation, Candidate, Controller, Door, Fade, Loaded, Opened, ProcessBlock, Processor, Read,
+    Said, leading_number,
 };
 use crate::rtcheck;
 
@@ -1196,8 +1191,8 @@ fn object_type(body: &[u8]) -> Option<u32> {
 
 /// What the two halves share.
 struct Shared {
-    gate: Gate,
-    /// Only inside the gate.
+    door: Door,
+    /// Only inside the door's gate.
     instance: UnsafeCell<livi::Instance>,
     /// The instance was given its feature, and it is dropped after the instance.
     midnam_update: Box<midnam::Update>,
@@ -1224,17 +1219,6 @@ struct Shared {
     sample_rate: f64,
     /// The instance as lilv has it, for a state taken beside `run`.
     raw_instance: snapshot::RawInstance,
-    /// The number of the main thread's ask to have the plugin to itself ([`Shared::hold`]);
-    /// 0 for none.
-    wanted: AtomicU32,
-    /// The ask the audio thread has faded the plugin's sound out for. It stays out of the gate
-    /// until the ask ends.
-    stepped_aside: AtomicU32,
-    asks: AtomicU32,
-    /// When the audio thread last came for a block (`monotonic_ns`); 0 before the first.
-    came_ns: AtomicU64,
-    /// No block for this long: the audio thread is not running the plugin now.
-    idle_ns: u64,
 }
 
 // SAFETY: `instance` is reached only inside the gate, by one thread at a time; `raw_instance`
@@ -1275,106 +1259,6 @@ impl Shared {
             value,
             text: value.map(|value| param.text(value)),
         }
-    }
-
-    /// On the main thread: the plugin to itself, as inside the gate, once the audio thread
-    /// has faded its sound out and stays out, or runs no blocks. `None` when that did not
-    /// happen within `GATE_WAIT` (a block stuck in the plugin): the sound goes on.
-    fn hold(&self) -> Option<Hold<'_>> {
-        let ask = self.asks.fetch_add(1, Relaxed).wrapping_add(1).max(1);
-        self.wanted.store(ask, SeqCst);
-        let until = Instant::now() + GATE_WAIT;
-        let ready = || {
-            let came = self.came_ns.load(SeqCst);
-            let idle = came == 0 || monotonic_ns().saturating_sub(came) > self.idle_ns;
-            idle || self.stepped_aside.load(SeqCst) == ask
-        };
-        loop {
-            if ready()
-                && let Some(claim) = self.gate.try_claim()
-            {
-                // Asked again with the gate taken: the end of the block that let it go last is
-                // seen now, and a long block is not taken for no block.
-                if ready() {
-                    return Some(Hold {
-                        wanted: &self.wanted,
-                        _claim: claim,
-                    });
-                }
-                drop(claim);
-            }
-            if Instant::now() > until {
-                self.wanted.store(0, SeqCst);
-                return None;
-            }
-            std::thread::sleep(Duration::from_micros(100));
-        }
-    }
-}
-
-/// [`Shared::hold`]: the audio thread comes back in, by a fade, when it is dropped.
-struct Hold<'a> {
-    wanted: &'a AtomicU32,
-    _claim: Claim<'a>,
-}
-
-impl Drop for Hold<'_> {
-    fn drop(&mut self) {
-        self.wanted.store(0, SeqCst);
-    }
-}
-
-/// How long the plugin's sound takes to go to that of a block passed round it, and back.
-const FADE_S: f64 = 0.010;
-
-/// The plugin's share of the sound, against that of a block passed round it; it moves by a
-/// step a frame.
-struct Fade {
-    share: f32,
-    step: f32,
-}
-
-impl Fade {
-    fn new(frames: usize) -> Fade {
-        Fade {
-            share: 1.0,
-            step: 1.0 / frames.max(1) as f32,
-        }
-    }
-
-    /// The plugin is not heard: a block may go round it with no step in the sound.
-    fn is_out(&self) -> bool {
-        self.share == 0.0
-    }
-
-    /// A block went round the plugin: the next one it is heard in starts from nothing.
-    fn cut(&mut self) {
-        self.share = 0.0;
-    }
-
-    /// `outputs` hold the plugin's sound, `inputs` that of a block passed round it: mixes
-    /// them, the plugin's share moving toward all (`up`) or nothing.
-    fn mix(&mut self, up: bool, outputs: &mut [&mut [f32]; 2], inputs: [&[f32]; 2]) {
-        if self.share == if up { 1.0 } else { 0.0 } {
-            return;
-        }
-        let mut share = self.share;
-        for (output, input) in outputs.iter_mut().zip(inputs) {
-            share = self.share;
-            for (out, &passed) in output.iter_mut().zip(input) {
-                share = if up {
-                    (share + self.step).min(1.0)
-                } else {
-                    (share - self.step).max(0.0)
-                };
-                *out = if share > 0.0 {
-                    passed + (*out - passed) * share
-                } else {
-                    passed
-                };
-            }
-        }
-        self.share = share;
     }
 }
 
@@ -1435,7 +1319,7 @@ fn instantiate(
         })
         .collect();
     let shared = Arc::new(Shared {
-        gate: Gate::default(),
+        door: Door::new(&activation),
         instance: UnsafeCell::new(instance),
         midnam_update,
         params: layout.params,
@@ -1452,12 +1336,6 @@ fn instantiate(
         sample_rate: activation.sample_rate,
         features: features.clone(),
         raw_instance,
-        wanted: AtomicU32::new(0),
-        stepped_aside: AtomicU32::new(0),
-        asks: AtomicU32::new(0),
-        came_ns: AtomicU64::new(0),
-        // Two of the longest blocks, and a little more.
-        idle_ns: (2e9 * frames as f64 / activation.sample_rate) as u64 + 20_000_000,
     });
     let link = Box::new(Link {
         shared: shared.clone(),
@@ -1495,7 +1373,7 @@ fn instantiate(
         audio_inputs: counts.audio_inputs,
         cv_inputs: counts.cv_inputs,
         max_frames: frames,
-        fade: Fade::new((activation.sample_rate * FADE_S).round() as usize),
+        fade: Fade::new(activation.sample_rate),
         silence: vec![0.0; frames].into_boxed_slice(),
         mono: vec![0.0; frames].into_boxed_slice(),
         out: vec![0.0; frames * counts.audio_outputs].into_boxed_slice(),
@@ -1860,17 +1738,12 @@ impl Processor for Lv2Processor {
         let frames = block.outputs[0].len();
         let shared = Arc::clone(&self.shared);
         let shared = &*shared;
-        shared.came_ns.store(monotonic_ns(), Relaxed);
-        let wanted = shared.wanted.load(Acquire);
-        if frames > self.max_frames || (wanted != 0 && self.fade.is_out()) || !shared.gate.enter() {
+        if frames > self.max_frames || !self.fade.enter(&shared.door) {
             // The main thread is putting back the state: this block goes round the plugin.
             for (output, input) in block.outputs.iter_mut().zip(block.inputs) {
                 output.copy_from_slice(input);
             }
-            self.fade.cut();
-            if wanted != 0 {
-                shared.stepped_aside.store(wanted, Release);
-            }
+            self.fade.passed(&shared.door);
             self.outputs.missed(frames);
             return false;
         }
@@ -2070,7 +1943,7 @@ impl Processor for Lv2Processor {
         if ran && !self.outputs.heard().is_empty() {
             let [left, right] = &mut block.outputs;
             self.outputs.mix(&self.out, self.max_frames, left, right);
-            self.fade.mix(wanted == 0, &mut block.outputs, block.inputs);
+            self.fade.mix(&mut block.outputs, block.inputs);
         } else {
             for (output, input) in block.outputs.iter_mut().zip(block.inputs) {
                 output.copy_from_slice(input);
@@ -2086,12 +1959,7 @@ impl Processor for Lv2Processor {
             let frames = (frames.round() as u32).min(MAX_LATENCY_FRAMES);
             shared.latency.store(frames, Relaxed);
         }
-        // A long block is not taken for one that never came.
-        shared.came_ns.store(monotonic_ns(), Relaxed);
-        shared.gate.leave();
-        if wanted != 0 && self.fade.is_out() {
-            shared.stepped_aside.store(wanted, Release);
-        }
+        self.fade.leave(&shared.door);
         true
     }
 
@@ -2475,7 +2343,7 @@ impl Controller for Lv2Controller {
         let workers = self.shared.features.worker_manager();
         // What the plugin asked of its worker is done first, while it is still heard.
         workers.run_workers();
-        let hold = self.shared.hold().ok_or("the plugin is busy")?;
+        let hold = self.shared.door.hold().ok_or("the plugin is busy")?;
         // No block runs the plugin now, so nothing more is asked of its worker. What was asked
         // since is done here; after that livi's worker thread has no `work` of this plugin to
         // do while `restore` runs, which LV2 keeps from every other call.
@@ -2920,48 +2788,6 @@ mod piece_tests {
     }
 }
 
-#[cfg(test)]
-mod fade_tests {
-    use super::*;
-
-    /// A plugin that gives 1.0 where a block passed round it gives 0.0: out and back in blocks
-    /// of all lengths, the sound moves by one step a frame at most, and nothing allocates.
-    #[test]
-    fn the_sound_moves_by_a_step_a_frame_between_the_plugin_and_a_passed_block() {
-        const FRAMES: usize = 480;
-        let mut fade = Fade::new(FRAMES);
-        let passed = [0.0f32; 256];
-        let mut heard = Vec::with_capacity(8 * FRAMES);
-        let before = rtcheck::count();
-        let mut length = 1;
-        for up in [false, true] {
-            let mut frames = 0;
-            while if up { fade.share < 1.0 } else { !fade.is_out() } {
-                length = length % 211 + 37;
-                let (mut left, mut right) = ([1.0f32; 256], [1.0f32; 256]);
-                {
-                    let _audio = rtcheck::enter();
-                    let mut outputs = [&mut left[..length], &mut right[..length]];
-                    fade.mix(up, &mut outputs, [&passed[..length], &passed[..length]]);
-                }
-                assert_eq!(left[..length], right[..length]);
-                heard.extend_from_slice(&left[..length]);
-                frames += length;
-                assert!(frames < 2 * FRAMES, "never got there");
-            }
-            assert!(frames >= FRAMES - 1, "{frames}");
-            if !up {
-                assert!(fade.is_out() && heard.last() == Some(&0.0));
-            }
-        }
-        assert_eq!(heard.last(), Some(&1.0));
-        let step = 1.0 / FRAMES as f32;
-        let jump = (heard.windows(2)).fold(1.0 - heard[0], |most, w| most.max((w[1] - w[0]).abs()));
-        assert!(jump <= step * 1.001, "{jump} against {step}");
-        assert_eq!(rtcheck::count(), before, "allocated on the audio thread");
-    }
-}
-
 /// What the main thread does to a plugin while its audio thread runs it. With `amp-swh`
 /// where it is installed (the tests print and pass where it is not): its gain, −70 to +70
 /// dB, is set to −20 dB, so the plugin gives 0.05 of an input of 0.5 and a block passed round
@@ -2969,9 +2795,11 @@ mod fade_tests {
 #[cfg(test)]
 mod gate_tests {
     use std::path::Path;
+    use std::sync::atomic::Ordering::SeqCst;
+    use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::formats::{EventSink, ProcessBlock};
+    use crate::formats::{EventSink, GATE_WAIT, ProcessBlock};
 
     const AMP: &str = "http://plugin.org.uk/swh-plugins/amp";
     const QUIET: f64 = 0.5 - 20.0 / 140.0;
@@ -3043,11 +2871,11 @@ mod gate_tests {
             return;
         };
         // As if the audio thread were inside the plugin for longer than anything waits.
-        assert!(controller.shared.gate.enter());
+        assert!(controller.shared.door.gate.enter());
         let began = Instant::now();
         controller.set_param(0, QUIET);
         assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
-        controller.shared.gate.leave();
+        controller.shared.door.gate.leave();
         assert_eq!(gain_now(&mut controller), QUIET);
         let out = block(&mut processor, &[gain(QUIET)]);
         assert!((out[0] - 0.05).abs() < 1e-3, "{}", out[0]);
@@ -3074,11 +2902,11 @@ mod gate_tests {
         };
         controller.set_param(0, QUIET);
         block(&mut processor, &[gain(QUIET)]);
-        assert!(controller.shared.gate.enter());
+        assert!(controller.shared.door.gate.enter());
         let began = Instant::now();
         let state = controller.save_state();
         assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
-        controller.shared.gate.leave();
+        controller.shared.door.gate.leave();
         let state = state.unwrap();
         let (_, mut other) = amp().unwrap();
         other.load_state(&state).unwrap();
@@ -3094,11 +2922,11 @@ mod gate_tests {
         block(&mut processor, &[gain(QUIET)]);
         let home = std::env::temp_dir().join(format!("meloet-lv2-gate-{}", std::process::id()));
         let bundle = home.join("amp_Quiet.preset.lv2");
-        assert!(controller.shared.gate.enter());
+        assert!(controller.shared.door.gate.enter());
         let began = Instant::now();
         let saved = controller.save_preset(&bundle, "Quiet.ttl", "Quiet");
         assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
-        controller.shared.gate.leave();
+        controller.shared.door.gate.leave();
         let saved = saved.unwrap();
         assert_eq!(saved.label, "Quiet");
         let state = controller.preset_state(&saved.uri, &[]).unwrap();
@@ -3184,11 +3012,11 @@ mod gate_tests {
         controller.set_param(0, QUIET);
         block(&mut processor, &[gain(QUIET)]);
         let state = controller.save_state().unwrap();
-        assert!(controller.shared.gate.enter());
+        assert!(controller.shared.door.gate.enter());
         let began = Instant::now();
         assert!(controller.load_state(&state).is_err());
         assert!(began.elapsed() >= GATE_WAIT);
-        controller.shared.gate.leave();
+        controller.shared.door.gate.leave();
         let out = block(&mut processor, &[]);
         assert!((out[FRAMES - 1] - 0.05).abs() < 1e-3, "{}", out[FRAMES - 1]);
     }

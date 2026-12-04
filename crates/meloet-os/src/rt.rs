@@ -34,7 +34,8 @@ pub fn thread_id() -> Tid {
 }
 
 /// `SCHED_FIFO` at the priority asked for, as far as `RLIMIT_RTPRIO` allows; the priority
-/// it got.
+/// it got. On Windows, MMCSS's task "Pro Audio", for the calling thread only (`thread` must
+/// be [`thread_id`]); the priority asked for is given back.
 pub fn by_limit(thread: Tid, ask: Ask) -> io::Result<u32> {
     crate::imp::rt::by_limit(thread, ask)
 }

@@ -14,6 +14,15 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
+/// A folder whose files inherit their access list. In a folder that hands nothing down
+/// (the temp folder of some PCs), Windows gives each new file entries of its own.
+fn handing_down(name: &str) -> PathBuf {
+    let dir = temp_dir(name);
+    let mine = std::env::var("USERNAME").unwrap();
+    run("icacls", &dir, &["/grant", &format!("{mine}:(OI)(CI)(F)")]);
+    dir
+}
+
 fn names_in(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = (std::fs::read_dir(dir).unwrap())
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -226,7 +235,7 @@ fn a_read_only_file_is_replaced_and_stays_read_only() {
 
 #[test]
 fn the_marks_the_access_list_and_the_time_made_are_kept() {
-    let dir = temp_dir("kept");
+    let dir = handing_down("kept");
     let path = dir.join("曲.meloet");
     std::fs::write(&path, b"old").unwrap();
     run("attrib", &path, &["+h", "+s"]);
@@ -290,7 +299,7 @@ fn the_marks_the_access_list_and_the_time_made_are_kept() {
 
 #[test]
 fn a_long_path_and_a_japanese_name_in_a_folder_with_a_space() {
-    let base = temp_dir("long");
+    let base = handing_down("long");
     let mut dir = base.join("曲 の フォルダ");
     while dir.as_os_str().encode_wide().count() < 300 {
         dir.push("とても長い名前のフォルダ 0123456789");

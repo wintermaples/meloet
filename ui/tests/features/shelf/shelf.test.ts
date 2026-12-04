@@ -155,14 +155,14 @@ describe("keys (spec 4)", () => {
     const d = deps(s, sent);
     shelfUi.keys = true;
     press(d, "ArrowDown");
-    expect(press(d, "Enter").defaultPrevented).toBe(true);
     expect(press(d, " ", { code: "Space" }).defaultPrevented).toBe(true);
     press(d, "f");
+    expect(press(d, "Enter").defaultPrevented).toBe(true);
     expect(sent).toEqual([
       { type: "shelfSelectSound", sound: { kind: "builtin", instrument: "studioKit" } },
-      { type: "shelfConfirm" },
       { type: "playSampleOf", sound: { kind: "builtin", instrument: "synthBass" } },
       { type: "toggleFavoriteSound", sound: { kind: "builtin", instrument: "synthBass" } },
+      { type: "shelfConfirm" },
     ]);
   });
 

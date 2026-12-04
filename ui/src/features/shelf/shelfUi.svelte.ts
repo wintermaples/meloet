@@ -18,7 +18,7 @@ export const shelfUi = $state({
   /** Headings opened or folded while searching (only while the query is searchFor). When the query changes, they go back to the first form (open). */
   searchOpen: {} as Record<string, boolean>,
   searchFor: "",
-  /** Whether ↑ ↓, Enter, F and Space in the shelf go to the shelf. Set when the shelf opens or is clicked; cleared when another band is clicked. */
+  /** Whether ↑ ↓, Enter, F and Space in the shelf go to the shelf. Set when the shelf opens or is clicked; cleared when another band is clicked and after Enter or a deciding button (shelfKeysBack). */
   keys: false,
   /** What the shelf list shows (the 「音源 N」 / 「エフェクト 6」 / 「素材 N」 toggle in the heading). When the shelf mode changes, it goes back to that mode's list (Shelf.svelte). */
   view: "instruments" as ShelfPage,
@@ -131,6 +131,16 @@ export function shelfConfirmCommand(state: AppState): Command | null {
   if (!shelfPicks(state)) return null;
   if (shelfUi.view === "effects") return shelf.chosenEffect === null ? null : { type: "shelfConfirm" };
   return shelf.selectedSound === null || shelf.loadingSound !== null ? null : { type: "shelfConfirm" };
+}
+
+/**
+ * After Enter or a deciding button has done what the shelf was opened for: the keys go back to the song (a press in the shelf gives them back), and the
+ * search box lets the focus go so Space plays the song.
+ */
+export function shelfKeysBack(doc: Document): void {
+  shelfUi.keys = false;
+  const el = doc.activeElement;
+  if (el instanceof HTMLElement && el.closest("[data-shelf]")) el.blur();
 }
 
 /** Space: play or stop the sample of the chosen instrument. */

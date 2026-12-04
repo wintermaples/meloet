@@ -1,9 +1,9 @@
 //! `meloet-mcp` as an AI app starts it: on its own while meloet is away, then copying to a
 //! meloet that comes later (here a pretend one of a few lines), and on its own again when
 //! that one goes.
-#![cfg(target_os = "linux")]
 
 use std::io::{BufRead, BufReader, Write};
+#[cfg(target_os = "linux")]
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -15,11 +15,144 @@ use serde_json::{Value, json};
 
 const OFF: &str = "meloet で「音の設定 ▸ くわしい設定 ▸ AI とつなぐ」をオンにしてください。";
 
-fn runtime(name: &str) -> PathBuf {
+/// Where a test's pretend meloet listens, and the variable that tells the bridge.
+struct Spot {
+    path: PathBuf,
+    var: (&'static str, PathBuf),
+}
+
+#[cfg(target_os = "linux")]
+fn spot(name: &str) -> Spot {
     let dir = std::env::temp_dir().join(format!("k10ai-mcp-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("meloet")).unwrap();
-    dir
+    Spot {
+        path: dir.join("meloet").join("ai.sock"),
+        var: ("XDG_RUNTIME_DIR", dir),
+    }
+}
+
+#[cfg(windows)]
+fn spot(name: &str) -> Spot {
+    let path = PathBuf::from(format!(r"\\.\pipe\k10ai-mcp-{}-{name}", std::process::id()));
+    Spot {
+        var: ("MELOET_AI_PIPE", path.clone()),
+        path,
+    }
+}
+
+#[cfg(target_os = "linux")]
+struct Listener(UnixListener);
+
+#[cfg(target_os = "linux")]
+impl Listener {
+    fn bind(path: &Path) -> Listener {
+        Listener(UnixListener::bind(path).unwrap())
+    }
+
+    fn accept(&self) -> std::os::unix::net::UnixStream {
+        self.0.accept().unwrap().0
+    }
+}
+
+/// The pipe's only instance, owned by this user and open to this user alone, as meloet makes
+/// it. It goes with its last handle.
+#[cfg(windows)]
+struct Listener(std::fs::File);
+
+#[cfg(windows)]
+impl Listener {
+    fn bind(path: &Path) -> Listener {
+        let sid = my_sid();
+        Listener::bind_as(path, &format!("O:{sid}D:P(A;;GA;;;{sid})"))
+    }
+
+    /// The pipe with the security of `sddl`.
+    fn bind_as(path: &Path, sddl: &str) -> Listener {
+        use std::os::windows::ffi::OsStrExt;
+        use std::os::windows::io::FromRawHandle;
+        use windows_sys::Win32::Foundation::{INVALID_HANDLE_VALUE, LocalFree};
+        use windows_sys::Win32::Security::Authorization::{
+            ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+        };
+        use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX,
+        };
+        use windows_sys::Win32::System::Pipes::{
+            CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+            PIPE_WAIT,
+        };
+
+        let text = sddl;
+        let sddl: Vec<u16> = text.encode_utf16().chain([0]).collect();
+        let mut descriptor = std::ptr::null_mut();
+        // SAFETY: `sddl` is NUL-terminated; the descriptor is freed below.
+        let made = unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.as_ptr(),
+                SDDL_REVISION_1,
+                &mut descriptor,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_ne!(made, 0, "{text}: {}", std::io::Error::last_os_error());
+        let attributes = SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: descriptor,
+            bInheritHandle: 0,
+        };
+        let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        // SAFETY: `name` is NUL-terminated and `attributes` points at a live descriptor.
+        let pipe = unsafe {
+            CreateNamedPipeW(
+                name.as_ptr(),
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                65536,
+                65536,
+                0,
+                &attributes,
+            )
+        };
+        let failed = std::io::Error::last_os_error();
+        // SAFETY: made by ConvertStringSecurityDescriptorToSecurityDescriptorW, freed once.
+        unsafe { LocalFree(descriptor) };
+        assert_ne!(pipe, INVALID_HANDLE_VALUE, "{failed}");
+        // SAFETY: a handle just made, owned by nothing else.
+        Listener(unsafe { std::fs::File::from_raw_handle(pipe) })
+    }
+
+    /// Waits for the bridge. The connection reads and writes one at a time.
+    fn accept(&self) -> std::fs::File {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Foundation::ERROR_PIPE_CONNECTED;
+        use windows_sys::Win32::System::Pipes::ConnectNamedPipe;
+
+        // SAFETY: a live pipe handle opened for plain I/O.
+        let connected =
+            unsafe { ConnectNamedPipe(self.0.as_raw_handle(), std::ptr::null_mut()) } != 0;
+        let e = std::io::Error::last_os_error();
+        assert!(
+            connected || e.raw_os_error() == Some(ERROR_PIPE_CONNECTED as i32),
+            "{e}"
+        );
+        self.0.try_clone().unwrap()
+    }
+}
+
+/// `S-1-5-21-…` of the user the tests run as.
+#[cfg(windows)]
+fn my_sid() -> String {
+    let out = Command::new("whoami")
+        .args(["/user", "/fo", "csv", "/nh"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    let sid = text.trim().rsplit(',').next().unwrap().trim_matches('"');
+    assert!(sid.starts_with("S-1-"), "{text}");
+    sid.to_owned()
 }
 
 struct Bridge {
@@ -31,9 +164,9 @@ struct Bridge {
 }
 
 impl Bridge {
-    fn start(runtime: &Path, new: bool) -> Bridge {
+    fn start(spot: &Spot, new: bool) -> Bridge {
         let mut child = Command::new(env!("CARGO_BIN_EXE_meloet-mcp"))
-            .env("XDG_RUNTIME_DIR", runtime)
+            .env(spot.var.0, &spot.var.1)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -124,17 +257,19 @@ impl Drop for Bridge {
 struct Fake {
     seen: mpsc::Receiver<Value>,
     thread: Option<JoinHandle<()>>,
+    /// The socket's file, taken away at the end (a pipe goes with its last handle).
+    #[cfg(target_os = "linux")]
     path: PathBuf,
 }
 
 impl Fake {
     /// `hang_up_on`: a tools/call of this name is not answered, and the connection ends.
-    fn start(runtime: &Path, hang_up_on: &'static str) -> Fake {
-        let path = runtime.join("meloet").join("ai.sock");
-        let listener = UnixListener::bind(&path).unwrap();
+    fn start(spot: &Spot, hang_up_on: &'static str) -> Fake {
+        let path = spot.path.clone();
+        let listener = Listener::bind(&path);
         let (tx, seen) = mpsc::channel();
         let thread = std::thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
+            let stream = listener.accept();
             let mut out = stream.try_clone().unwrap();
             for line in BufReader::new(stream).lines() {
                 let Ok(line) = line else { break };
@@ -163,6 +298,7 @@ impl Fake {
         Fake {
             seen,
             thread: Some(thread),
+            #[cfg(target_os = "linux")]
             path,
         }
     }
@@ -175,6 +311,7 @@ impl Fake {
         if let Some(t) = self.thread.take() {
             t.join().unwrap();
         }
+        #[cfg(target_os = "linux")]
         let _ = std::fs::remove_file(&self.path);
     }
 }
@@ -184,8 +321,8 @@ fn call(b: &mut Bridge, name: &str) -> (Value, Vec<Value>) {
 }
 
 fn the_stub_then_meloet_then_the_stub(new: bool) {
-    let runtime = runtime(if new { "new" } else { "old" });
-    let mut b = Bridge::start(&runtime, new);
+    let spot = spot(if new { "new" } else { "old" });
+    let mut b = Bridge::start(&spot, new);
 
     let hello = b.handshake();
     assert_eq!(hello["result"]["instructions"], OFF, "{hello}");
@@ -196,15 +333,14 @@ fn the_stub_then_meloet_then_the_stub(new: bool) {
     assert_eq!(list["result"]["tools"][0]["name"], "meloet_status");
     let (off, _) = call(&mut b, "song_overview");
     assert_eq!(off["result"]["isError"], true);
-    let socket = runtime.join("meloet").join("ai.sock");
     let said = off["result"]["content"][0]["text"].as_str().unwrap();
     assert!(said.starts_with(OFF), "{said}");
     assert!(said.contains("step: connecting"), "{said}");
-    assert!(said.contains(socket.to_str().unwrap()), "{said}");
+    assert!(said.contains(spot.path.to_str().unwrap()), "{said}");
     assert!(said.contains("NotFound"), "{said}");
 
     // meloet comes: the next request finds it.
-    let fake = Fake::start(&runtime, "hang_up");
+    let fake = Fake::start(&spot, "hang_up");
     let (status, before) = call(&mut b, "meloet_status");
     assert_eq!(status["result"]["isError"], false, "{status}");
     assert!(
@@ -286,8 +422,8 @@ fn long_call(id: &Value, len: usize, id_last: bool) -> String {
 
 #[test]
 fn a_message_longer_than_a_line_takes_is_answered_with_an_error() {
-    let runtime = runtime("long");
-    let mut b = Bridge::start(&runtime, false);
+    let spot = spot("long");
+    let mut b = Bridge::start(&spot, false);
     b.handshake();
     for (id, id_last, answered) in [
         (json!(7), false, json!(7)),
@@ -314,11 +450,11 @@ fn a_message_longer_than_a_line_takes_is_answered_with_an_error() {
 /// answered with an error, once.
 #[test]
 fn an_answer_longer_than_a_line_takes_is_answered_with_an_error_once() {
-    let runtime = runtime("long-answer");
-    let path = runtime.join("meloet").join("ai.sock");
-    let listener = UnixListener::bind(&path).unwrap();
+    let spot = spot("long-answer");
+    let path = spot.path.clone();
+    let listener = Listener::bind(&path);
     let fake = std::thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
+        let stream = listener.accept();
         let mut out = stream.try_clone().unwrap();
         for line in BufReader::new(stream).lines() {
             let Ok(line) = line else { break };
@@ -338,9 +474,10 @@ fn an_answer_longer_than_a_line_takes_is_answered_with_an_error_once() {
             };
             writeln!(out, "{answer}").unwrap();
         }
+        #[cfg(target_os = "linux")]
         std::fs::remove_file(&path).unwrap();
     });
-    let mut b = Bridge::start(&runtime, false);
+    let mut b = Bridge::start(&spot, false);
     b.handshake();
     let (big, _) = call(&mut b, "big");
     assert_eq!(big["error"]["code"], -32603, "{big}");
@@ -360,11 +497,11 @@ fn an_answer_longer_than_a_line_takes_is_answered_with_an_error_once() {
 /// answered once, whether the bridge or the socket's reader sees it first.
 #[test]
 fn a_request_meloet_hangs_up_on_is_answered_once() {
-    let runtime = runtime("cut");
-    let path = runtime.join("meloet").join("ai.sock");
-    let listener = UnixListener::bind(&path).unwrap();
+    let spot = spot("cut");
+    let path = spot.path.clone();
+    let listener = Listener::bind(&path);
     let fake = std::thread::spawn(move || {
-        let (stream, _) = listener.accept().unwrap();
+        let stream = listener.accept();
         let mut out = stream.try_clone().unwrap();
         let mut reader = BufReader::new(stream);
         loop {
@@ -382,9 +519,10 @@ fn a_request_meloet_hangs_up_on_is_answered_once() {
         // A part of the next request, then gone: no file to connect to again.
         let mut part = [0u8; 4096];
         std::io::Read::read_exact(&mut reader, &mut part).unwrap();
+        #[cfg(target_os = "linux")]
         std::fs::remove_file(&path).unwrap();
     });
-    let mut b = Bridge::start(&runtime, false);
+    let mut b = Bridge::start(&spot, false);
     b.handshake();
     let line = long_call(&json!(9), 4 << 20, false);
     let stdin = b.stdin.as_mut().unwrap();
@@ -404,9 +542,9 @@ fn a_request_meloet_hangs_up_on_is_answered_once() {
 
 #[test]
 fn meloet_there_from_the_start() {
-    let runtime = runtime("there");
-    let fake = Fake::start(&runtime, "hang_up");
-    let mut b = Bridge::start(&runtime, false);
+    let spot = spot("there");
+    let fake = Fake::start(&spot, "hang_up");
+    let mut b = Bridge::start(&spot, false);
     let hello = b.handshake();
     assert_eq!(hello["result"]["serverInfo"]["version"], "fake", "{hello}");
     let (real, _) = call(&mut b, "song_overview");
@@ -420,4 +558,22 @@ fn meloet_there_from_the_start() {
     );
     drop(b);
     fake.end();
+}
+
+/// A pipe that does not let this user in (as meloet's own does not let another user in): the
+/// bridge answers on its own and says why.
+#[cfg(windows)]
+#[test]
+fn a_pipe_that_refuses_this_user_is_told() {
+    let spot = spot("refuses");
+    let _closed = Listener::bind_as(&spot.path, &format!("O:{}D:P", my_sid()));
+    let mut b = Bridge::start(&spot, false);
+    b.handshake();
+    let (off, _) = call(&mut b, "song_overview");
+    assert_eq!(off["result"]["isError"], true, "{off}");
+    let said = off["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(said.starts_with(OFF), "{said}");
+    assert!(said.contains("PermissionDenied"), "{said}");
+    assert!(said.contains("meloet runs as another user"), "{said}");
+    assert!(said.contains("a pipe of that name is there"), "{said}");
 }

@@ -22,8 +22,26 @@ pub fn uid() -> Option<u32> {
     std::fs::metadata("/proc/self").ok().map(|m| m.uid())
 }
 
-pub fn is_socket(kind: &FileType) -> bool {
+fn is_socket(kind: &FileType) -> bool {
     kind.is_socket()
+}
+
+/// Who this bridge runs as, for the report.
+pub fn who() -> String {
+    let uid = uid().map_or_else(|| "(unknown)".into(), |uid| uid.to_string());
+    format!("uid={uid}")
+}
+
+/// What is at a path that could not be connected to.
+pub fn seen(path: &Path) -> String {
+    let what = |path: &Path| match std::fs::symlink_metadata(path) {
+        Ok(m) if is_socket(&m.file_type()) => "a socket".to_owned(),
+        Ok(m) if m.is_dir() => "a folder".to_owned(),
+        Ok(_) => "there, but not a socket".to_owned(),
+        Err(e) => format!("not seen ({:?}: {e})", e.kind()),
+    };
+    let folder = path.parent().map(what).unwrap_or_default();
+    format!("the path is {}; its folder is {folder}", what(path))
 }
 
 /// meloet's `<runtime>/meloet/ai.sock`.

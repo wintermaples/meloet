@@ -270,6 +270,12 @@ pub fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     crate::imp::fs::private_dir(dir, uid)
 }
 
+/// The number of the user who owns what is at `path` (a link itself, not followed), as
+/// [`crate::user::id`] numbers users.
+pub fn owner(path: &Path) -> io::Result<u32> {
+    crate::imp::fs::owner(path)
+}
+
 /// The bytes of a file name that a name made from a track's name may take: a file name holds
 /// 255, and a number, an id and an ending go after it.
 pub const NAME_BYTES: usize = 200;
@@ -430,6 +436,17 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn what_this_user_makes_is_owned_by_this_user() {
+        let dir = temp_dir("owner");
+        let file = dir.join("a");
+        std::fs::write(&file, b"x").unwrap();
+        assert_eq!(owner(&file).unwrap(), crate::user::id());
+        assert_eq!(owner(&dir).unwrap(), crate::user::id());
+        assert!(owner(&dir.join("missing")).is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

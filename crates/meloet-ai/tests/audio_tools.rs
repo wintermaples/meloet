@@ -1,8 +1,6 @@
 //! The tools that hear audio, through the AI link's socket: the voice of a
 //! vocal clip and 「音程を直す」, the pitch method, 「ハモリを作る」, and the song compared with a
 //! reference file.
-#![cfg(target_os = "linux")]
-
 mod common;
 use common::*;
 
@@ -191,6 +189,10 @@ fn the_voice_of_a_clip_is_read_fixed_and_given_a_harmony() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the export's folder is not put in place on Windows yet"
+)]
 fn the_mix_is_compared_with_a_reference_file() {
     let r = running("ai1-reference");
     let mut c = Client::start(&r.socket);

@@ -30,6 +30,22 @@ tokio-util = "0.7.20"
 # The PC's own time in the names of rendered files (localtime_r).
 libc = { workspace = true }
 
+[target.'cfg(windows)'.dependencies]
+# The named pipe's security and who is on its other end; the PC's own time in the names of
+# rendered files.
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_System_Pipes",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
 [dev-dependencies]
 # The test helpers several crates share.
 meloet-testkit = { workspace = true }
+
+[target.'cfg(windows)'.dev-dependencies]
+# The tests open the pipe as meloet-mcp opens it.
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem"] }

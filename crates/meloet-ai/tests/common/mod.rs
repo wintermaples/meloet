@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 use std::io::{BufRead, BufReader, Write};
+#[cfg(target_os = "linux")]
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -25,6 +26,11 @@ pub fn options(runtime: &Path) -> Options {
     std::fs::create_dir_all(&temp).unwrap();
     Options {
         runtime_dir: Some(runtime.to_path_buf()),
+        #[cfg(windows)]
+        pipe: Some(PathBuf::from(format!(
+            r"\\.\pipe\{PIPE}{}",
+            runtime.file_name().unwrap().to_str().unwrap()
+        ))),
         expect_uid: my_uid(),
         temp_dir: temp,
         presets: meloet_ai::PresetDirs::home(&runtime.join("home")),
@@ -45,18 +51,71 @@ pub fn wait_for(what: &str, ok: impl FnMut() -> bool) {
     meloet_testkit::wait_until(what, Duration::from_secs(10), ok);
 }
 
+/// The start of the name of a test's pipe on Windows; its runtime folder's name follows.
+#[cfg(windows)]
+const PIPE: &str = "meloet-ai-test-";
+
+/// A connection to the link.
+#[cfg(target_os = "linux")]
+pub type Connection = UnixStream;
+#[cfg(windows)]
+pub type Connection = std::fs::File;
+
+/// Connects as `meloet-mcp` does; a read waits 60 s at most.
+#[cfg(target_os = "linux")]
+pub fn connect(path: &Path) -> std::io::Result<Connection> {
+    let stream = UnixStream::connect(path)?;
+    stream.set_read_timeout(Some(Duration::from_secs(60)))?;
+    Ok(stream)
+}
+
+/// Opens the pipe as `meloet-mcp` does: meloet may tell who this is but not act as it. While
+/// every instance is taken (between one connection and the next instance), it tries again. A
+/// read waits for as long as it takes.
+#[cfg(windows)]
+pub fn connect(path: &Path) -> std::io::Result<Connection> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Foundation::ERROR_PIPE_BUSY;
+    use windows_sys::Win32::Storage::FileSystem::SECURITY_IDENTIFICATION;
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        let opened = (std::fs::OpenOptions::new().read(true).write(true))
+            .security_qos_flags(SECURITY_IDENTIFICATION)
+            .open(path);
+        match opened {
+            Err(e)
+                if e.raw_os_error() == Some(ERROR_PIPE_BUSY as i32)
+                    && std::time::Instant::now() < until =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            opened => return opened,
+        }
+    }
+}
+
+/// Whether the link's socket is there, without connecting to it (looking at a pipe's path on
+/// Windows opens the pipe).
+pub fn port_is_there(path: &Path) -> bool {
+    #[cfg(target_os = "linux")]
+    let there = path.exists();
+    #[cfg(windows)]
+    let there = std::fs::read_dir(r"\\.\pipe\").is_ok_and(|mut pipes| {
+        let name = path.file_name().unwrap();
+        pipes.any(|p| p.is_ok_and(|p| p.file_name().eq_ignore_ascii_case(name)))
+    });
+    there
+}
+
 pub struct Client {
-    pub writer: UnixStream,
-    pub reader: BufReader<UnixStream>,
+    pub writer: Connection,
+    pub reader: BufReader<Connection>,
     pub next: u64,
 }
 
 impl Client {
     pub fn connect(path: &Path) -> Client {
-        let writer = UnixStream::connect(path).expect("the socket answers");
-        writer
-            .set_read_timeout(Some(Duration::from_secs(60)))
-            .unwrap();
+        let writer = connect(path).expect("the socket answers");
         let reader = BufReader::new(writer.try_clone().unwrap());
         Client {
             writer,
@@ -147,6 +206,27 @@ pub struct Running {
     pub socket: PathBuf,
 }
 
+impl Running {
+    /// The test's own runtime folder.
+    pub fn runtime(&self) -> PathBuf {
+        #[cfg(target_os = "linux")]
+        let runtime = self
+            .socket
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        #[cfg(windows)]
+        let runtime = std::env::temp_dir().join(
+            (self.socket.file_name().unwrap().to_str().unwrap())
+                .strip_prefix(PIPE)
+                .unwrap(),
+        );
+        runtime
+    }
+}
+
 pub fn running(name: &str) -> Running {
     let runtime = scratch(name);
     let options = options(&runtime);
@@ -157,7 +237,7 @@ pub fn running(name: &str) -> Running {
     core.send(meloet_protocol::Command::Ai(
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
-    wait_for("the socket", || socket.exists());
+    wait_for("the socket", || port_is_there(&socket));
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }
 }

@@ -57,6 +57,10 @@ pub(crate) fn free_bytes_at(place: &Path) -> io::Result<u64> {
     Ok(s.f_bavail.saturating_mul(s.f_frsize))
 }
 
+pub(crate) fn owner(path: &Path) -> io::Result<u32> {
+    Ok(fs::symlink_metadata(path)?.uid())
+}
+
 pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     match fs::DirBuilder::new().mode(0o700).create(dir) {
         Ok(()) => {}

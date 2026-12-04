@@ -1,7 +1,5 @@
 //! Tracks named by their stable id ("id:<n>") as well as by their number, through the AI
 //! link's socket.
-#![cfg(target_os = "linux")]
-
 mod common;
 use common::*;
 
@@ -139,6 +137,10 @@ fn an_id_keeps_naming_its_track_while_numbers_shift() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the export's folder is not put in place on Windows yet"
+)]
 fn lists_take_numbers_and_ids_together() {
     let r = running("ids-lists");
     let mut c = Client::start(&r.socket);

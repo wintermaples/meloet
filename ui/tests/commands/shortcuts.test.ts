@@ -101,6 +101,7 @@ describe("which keys are free (spec 7 reading: refused, and the list says who ha
     expect(checkChord(midi, "M", ops, [], "other")).toEqual({ ok: false, why: "「ミキサー」で使われています" });
     expect(checkChord(midi, "Mod+Shift+P", ops, [], "other")).toEqual({ ok: false, why: "「名前でさがして実行…」で使われています" });
     expect(checkChord(midi, "K", ops, [], "other")).toEqual({ ok: false, why: "「マーカーを足す」で使われています" });
+    expect(checkChord(midi, "Mod+F", ops, [], "other")).toEqual({ ok: false, why: "「パラメータ：さがす箱へ」で使われています" });
     expect(checkChord(midi, "1", ops, [], "other")).toEqual({ ok: false, why: "「道具：選ぶ ／ 書く ／ 消す」で使われています" });
     expect(checkChord(midi, "Mod+Alt+2", ops, [], "other")).toEqual({ ok: false, why: "「拡大率」で使われています" });
     expect(checkChord(midi, null, ops, [], "other")).toEqual({ ok: false, why: "このキーは使えません" });

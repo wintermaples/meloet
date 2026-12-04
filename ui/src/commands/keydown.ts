@@ -46,7 +46,8 @@ import {
 import { dialogInFront, latencyCancel, type FrontDialog } from "./back";
 import { paletteOperations, type Operation } from "./palette";
 import { opCtx } from "./registry";
-import { keyTable, shortcutFor } from "./shortcuts";
+import { chordOf, keyTable, shortcutFor } from "./shortcuts";
+import { focusSearchBox } from "../state/paramUi.svelte";
 import { forgetTyped, letGoTyped, switchTypedKeys, typedKeyDown, typedKeyUp, type TypedDeps } from "../features/input/typed.svelte";
 
 export interface KeyDeps {
@@ -559,9 +560,16 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat
     }
   }
 
-  // A key the person set runs its operation; a default key whose operation was given another key does nothing.
   const platform = platformOf(deps.nav ?? navigator);
   const input = keyInputOf(ev);
+
+  // Mod F: to the parameters' search box, while typing too (spec 4). Nothing when there is none on the page.
+  if (!front && chordOf(input, platform) === "Mod+F" && (holding || focusSearchBox())) {
+    ev.preventDefault();
+    return;
+  }
+
+  // A key the person set runs its operation; a default key whose operation was given another key does nothing.
   const action = keyAction(input, typing, platform, context);
   const keys = keyTable(state.workspace.shortcuts);
   let table: readonly Operation[] | null = null;

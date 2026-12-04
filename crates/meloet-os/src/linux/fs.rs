@@ -2,14 +2,44 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
 use std::path::Path;
+use std::time::Duration;
 
 pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
     fs::File::open(dir)?.sync_all()
 }
 
+pub(crate) fn sync_file(path: &Path) -> io::Result<()> {
+    fs::File::open(path)?.sync_all()
+}
+
+pub(crate) fn create_new(path: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+}
+
+/// A rename is never held up by another process here: nothing to wait for.
+pub(crate) fn rename(from: &Path, to: &Path, _: Duration) -> io::Result<()> {
+    fs::rename(from, to)
+}
+
+/// Renames the new file over `path`; the inner result is always `Ok` (the folder's sync
+/// follows in the shared part).
+pub(crate) fn put_in_place(
+    file: fs::File,
+    temp: &Path,
+    path: &Path,
+    _like: &Path,
+) -> io::Result<io::Result<()>> {
+    drop(file);
+    fs::rename(temp, path)?;
+    Ok(Ok(()))
+}
+
 /// Gives `file` the permissions of `old`, and its group when this user may give it (the owner
 /// stays this user). A file system that keeps no permissions (FAT, exFAT) is left as it is.
-pub(crate) fn keep_mode(file: &fs::File, old: &fs::Metadata) {
+pub(crate) fn keep_mode(file: &fs::File, _: &Path, old: &fs::Metadata) {
     let Ok(new) = file.metadata() else {
         return;
     };

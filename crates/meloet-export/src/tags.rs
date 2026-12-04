@@ -88,7 +88,7 @@ pub fn write(path: &Path, format: ExportFormat, info: &SongInfo) -> io::Result<(
         return append_riff_info(path, &tag);
     }
     (tag.save_to_path(path, WriteOptions::default())).map_err(tag_failed)?;
-    std::fs::File::open(path)?.sync_all()
+    meloet_os::fs::sync_file(path)
 }
 
 /// A RIFF INFO list after the data of a wav as [`crate::wav::wav_head`] writes it,

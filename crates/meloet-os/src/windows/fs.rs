@@ -1,42 +1,377 @@
+use std::fs::{File, Metadata, OpenOptions};
 use std::io;
 use std::os::windows::ffi::OsStrExt;
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{
-    ERROR_ALREADY_EXISTS, GENERIC_ALL, INVALID_HANDLE_VALUE, LocalFree,
+    ERROR_ACCESS_DENIED, ERROR_ALREADY_EXISTS, ERROR_DELETE_PENDING, ERROR_INVALID_FUNCTION,
+    ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED, ERROR_SHARING_VIOLATION, GENERIC_ALL,
+    INVALID_HANDLE_VALUE, LocalFree,
 };
 use windows_sys::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo,
-    SDDL_REVISION_1, SE_FILE_OBJECT, SetSecurityInfo,
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
+    GetNamedSecurityInfoW, GetSecurityInfo, SDDL_REVISION_1, SE_FILE_OBJECT, SetSecurityInfo,
 };
 use windows_sys::Win32::Security::{
     ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_SIZE_INFORMATION, AclSizeInformation,
-    DACL_SECURITY_INFORMATION, GetAce, GetAclInformation, GetSecurityDescriptorDacl,
-    INHERIT_ONLY_ACE, IsWellKnownSid, OWNER_SECURITY_INFORMATION,
-    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES,
+    DACL_SECURITY_INFORMATION, GetAce, GetAclInformation, GetSecurityDescriptorControl,
+    GetSecurityDescriptorDacl, INHERIT_ONLY_ACE, INHERITED_ACE, IsWellKnownSid,
+    OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+    SE_DACL_PROTECTED, SECURITY_ATTRIBUTES, UNPROTECTED_DACL_SECURITY_INFORMATION,
     WinBuiltinAdministratorsSid, WinCreatorOwnerSid, WinLocalSystemSid,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CreateDirectoryW, CreateFileW, FILE_ALL_ACCESS,
-    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    GetDiskFreeSpaceExW, GetFileInformationByHandle, OPEN_EXISTING, READ_CONTROL, WRITE_DAC,
+    BY_HANDLE_FILE_INFORMATION, CreateDirectoryW, CreateFileW, DELETE, FILE_ADD_FILE,
+    FILE_ALL_ACCESS, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_NORMAL,
+    FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SYSTEM, FILE_BASIC_INFO,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_WRITE,
+    FILE_INFO_BY_HANDLE_CLASS, FILE_RENAME_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, FileBasicInfo, FileRenameInfo, FileRenameInfoEx,
+    FlushFileBuffers, GetDiskFreeSpaceExW, GetFileInformationByHandle, OPEN_EXISTING, READ_CONTROL,
+    ReOpenFile, SYNCHRONIZE, SetFileInformationByHandle, WRITE_DAC,
 };
 use windows_sys::Win32::System::SystemServices::{
     ACCESS_ALLOWED_ACE_TYPE, ACCESS_DENIED_ACE_TYPE, ACCESS_DENIED_CALLBACK_ACE_TYPE,
     ACCESS_DENIED_CALLBACK_OBJECT_ACE_TYPE, ACCESS_DENIED_OBJECT_ACE_TYPE,
 };
+use windows_sys::Win32::System::WindowsProgramming::{
+    FILE_RENAME_FLAG_POSIX_SEMANTICS, FILE_RENAME_FLAG_REPLACE_IF_EXISTS,
+};
 
 use super::user;
 
-/// A folder cannot be opened to be synced; NTFS keeps its renames in its own journal.
-pub(crate) fn sync_dir(_: &Path) -> io::Result<()> {
-    Ok(())
+/// Flushes the folder. Windows documents a flush for files and volumes only; on NTFS the
+/// rename is in its journal, and this asks for it to be written out. A file system that
+/// cannot flush a folder counts as done.
+pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
+    let folder = open(
+        &verbatim(dir)?,
+        FILE_ADD_FILE | SYNCHRONIZE,
+        FILE_FLAG_BACKUP_SEMANTICS,
+    )?;
+    match flush(&folder) {
+        Err(e) if is_unknown_here(&e) => Ok(()),
+        done => done,
+    }
 }
 
-/// Only the read-only mark would carry over; a new file keeps what any new file has.
-pub(crate) fn keep_mode(_: &std::fs::File, _: &std::fs::Metadata) {}
+/// A flush needs a handle that may write; a read-only file (a copy of a file from a CD keeps
+/// the mark) loses its mark for the moment of the flush.
+pub(crate) fn sync_file(path: &Path) -> io::Result<()> {
+    let refused = match OpenOptions::new().append(true).open(path) {
+        Ok(file) => return file.sync_all(),
+        Err(e) => e,
+    };
+    let marks = std::fs::metadata(path)?.file_attributes();
+    if refused.raw_os_error() != Some(ERROR_ACCESS_DENIED as i32)
+        || marks & FILE_ATTRIBUTE_READONLY == 0
+    {
+        return Err(refused);
+    }
+    let marked = OpenOptions::new()
+        .access_mode(FILE_WRITE_ATTRIBUTES)
+        .open(path)?;
+    set_basic(&marked, marks & !FILE_ATTRIBUTE_READONLY, 0)?;
+    let synced = OpenOptions::new()
+        .append(true)
+        .open(path)
+        .and_then(|file| file.sync_all());
+    synced.and(set_basic(&marked, marks, 0))
+}
+
+/// The new file, hidden while it is written, open to be renamed by its own handle (so it is
+/// never held up by someone who opened it without delete sharing: no one can).
+pub(crate) fn create_new(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .access_mode(FILE_GENERIC_WRITE | DELETE)
+        .attributes(FILE_ATTRIBUTE_HIDDEN)
+        .open(path)
+}
+
+/// The marks of a file a save keeps: read-only, hidden, system.
+const KEPT_MARKS: u32 = FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
+
+/// Gives `file` the access list of the file at `old` when the person gave that one a list of
+/// its own (else the new file, made in a folder, has what is inherited there already), and its
+/// read-only, hidden and system marks. What fails is left as it is.
+pub(crate) fn keep_mode(file: &File, old: &Path, meta: &Metadata) {
+    let _ = keep_access_list(file, old);
+    if let Ok(now) = file.metadata() {
+        let marks = now.file_attributes() | (meta.file_attributes() & KEPT_MARKS);
+        let _ = set_basic(file, marks, 0);
+    }
+}
+
+fn keep_access_list(file: &File, old: &Path) -> io::Result<()> {
+    let old = verbatim(old)?;
+    let mut dacl = std::ptr::null_mut();
+    let mut descriptor = std::ptr::null_mut();
+    // SAFETY: the path is NUL-terminated; the list points into the descriptor, which `Local`
+    // frees. A name is read without opening the file, which a list without this user allows.
+    let read = unsafe {
+        GetNamedSecurityInfoW(
+            old.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut dacl,
+            std::ptr::null_mut(),
+            &mut descriptor,
+        )
+    };
+    if read != 0 {
+        return Err(io::Error::from_raw_os_error(read as i32));
+    }
+    let descriptor = Local(descriptor);
+    let (mut control, mut revision) = (0u16, 0u32);
+    // SAFETY: a live descriptor and writable values.
+    if unsafe { GetSecurityDescriptorControl(descriptor.0, &mut control, &mut revision) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let protected = control & SE_DACL_PROTECTED != 0;
+    // A file with no list lets everyone in: that is not carried over.
+    // SAFETY: the list is inside the live descriptor.
+    if dacl.is_null() || !(protected || unsafe { has_own_entries(dacl) }) {
+        return Ok(());
+    }
+    // SAFETY: a live handle; these rights need no sharing. The list set is merged with what
+    // the file has, which is read first.
+    let handle = unsafe {
+        ReOpenFile(
+            file.as_raw_handle(),
+            READ_CONTROL | WRITE_DAC,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            0,
+        )
+    };
+    if handle == INVALID_HANDLE_VALUE {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: a handle just opened, owned by nothing else.
+    let handle = unsafe { OwnedHandle::from_raw_handle(handle) };
+    let inherits = match protected {
+        true => PROTECTED_DACL_SECURITY_INFORMATION,
+        false => UNPROTECTED_DACL_SECURITY_INFORMATION,
+    };
+    // SAFETY: the handle may change the list; the list is inside the live descriptor.
+    let set = unsafe {
+        SetSecurityInfo(
+            handle.as_raw_handle(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | inherits,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            dacl,
+            std::ptr::null(),
+        )
+    };
+    match set {
+        0 => Ok(()),
+        e => Err(io::Error::from_raw_os_error(e as i32)),
+    }
+}
+
+/// Whether the list has an entry that was not inherited from the folder.
+///
+/// # Safety
+/// `dacl` is a whole access list, alive through the call.
+unsafe fn has_own_entries(dacl: *const ACL) -> bool {
+    let mut size = ACL_SIZE_INFORMATION::default();
+    // SAFETY: `dacl` is a whole list; `size` is writable and as large as said.
+    let read = unsafe {
+        GetAclInformation(
+            dacl,
+            (&mut size as *mut ACL_SIZE_INFORMATION).cast(),
+            size_of::<ACL_SIZE_INFORMATION>() as u32,
+            AclSizeInformation,
+        )
+    };
+    if read == 0 {
+        return true;
+    }
+    (0..size.AceCount).any(|index| {
+        let mut ace = std::ptr::null_mut();
+        // SAFETY: `index` is below the count; `ace` then points into the list.
+        if unsafe { GetAce(dacl, index, &mut ace) } == 0 {
+            return true;
+        }
+        // SAFETY: every entry starts with its header.
+        let header = unsafe { *(ace as *const ACE_HEADER) };
+        u32::from(header.AceFlags) & INHERITED_ACE == 0
+    })
+}
+
+/// Memory Windows gave with LocalAlloc, freed when dropped.
+struct Local(PSECURITY_DESCRIPTOR);
+
+impl Drop for Local {
+    fn drop(&mut self) {
+        // SAFETY: null, or memory of LocalAlloc freed once.
+        unsafe { LocalFree(self.0) };
+    }
+}
+
+/// Renames the new file over `path` through its own handle, after giving it the marks of
+/// `like` (in place of its own hidden one) and the time `path` was made. The inner result is
+/// the flush of the file after the rename, which puts the rename in NTFS's journal on the disk.
+pub(crate) fn put_in_place(
+    file: File,
+    _temp: &Path,
+    path: &Path,
+    like: &Path,
+) -> io::Result<io::Result<()>> {
+    let marks = std::fs::metadata(like).map_or(0, |m| m.file_attributes() & KEPT_MARKS);
+    let made = std::fs::metadata(path).map_or(0, |m| m.creation_time() as i64);
+    let now = file.metadata()?.file_attributes();
+    set_basic(&file, (now & !KEPT_MARKS) | marks, made)?;
+    let to = verbatim(path)?;
+    retrying(crate::fs::WAIT, || rename_handle(&file, &to, RENAMES))?;
+    Ok(flush(&file))
+}
+
+pub(crate) fn rename(from: &Path, to: &Path, wait: Duration) -> io::Result<()> {
+    let (from, to) = (verbatim(from)?, verbatim(to)?);
+    retrying(wait, || {
+        let handle = open(
+            &from,
+            DELETE | SYNCHRONIZE,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+        )?;
+        rename_handle(&handle, &to, RENAMES)
+    })
+}
+
+/// The read-only mark of a file that is replaced does not stop it (ntifs.h,
+/// `FILE_RENAME_INFORMATION`; Windows 10 1809 and later).
+const FILE_RENAME_IGNORE_READONLY_ATTRIBUTE: u32 = 0x40;
+
+/// The renames tried in turn while the one before is not known to the system or the file
+/// system: a POSIX rename (a file open elsewhere with delete sharing is replaced, those
+/// handles keep the old one) over a read-only file too, then without that, then the rename
+/// FAT and older systems have, which an open or read-only file stops.
+const RENAMES: &[(FILE_INFO_BY_HANDLE_CLASS, u32)] = &[
+    (
+        FileRenameInfoEx,
+        POSIX | FILE_RENAME_IGNORE_READONLY_ATTRIBUTE,
+    ),
+    (FileRenameInfoEx, POSIX),
+    (FileRenameInfo, 1),
+];
+const POSIX: u32 = FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS;
+
+/// Renames what `handle` has open (with DELETE) to `to`, a NUL-terminated whole path, over a
+/// file there, by the first of `renames` this system takes.
+fn rename_handle(
+    handle: &impl AsRawHandle,
+    to: &[u16],
+    renames: &[(FILE_INFO_BY_HANDLE_CLASS, u32)],
+) -> io::Result<()> {
+    let name = &to[..to.len() - 1];
+    let head = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
+    let size = (head + size_of_val(to)).max(size_of::<FILE_RENAME_INFO>());
+    let mut buffer = vec![0u64; size.div_ceil(8)];
+    let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
+    let mut last = io::Error::from(io::ErrorKind::Unsupported);
+    for &(class, flags) in renames {
+        // SAFETY: the buffer is 8-aligned, zeroed, and holds the head and the name with its NUL.
+        unsafe {
+            if class == FileRenameInfo {
+                (*info).Anonymous.ReplaceIfExists = flags != 0;
+            } else {
+                (*info).Anonymous.Flags = flags;
+            }
+            (*info).FileNameLength = size_of_val(name) as u32;
+            std::ptr::copy_nonoverlapping(to.as_ptr(), (*info).FileName.as_mut_ptr(), to.len());
+        }
+        // SAFETY: a live handle, and the buffer is as large as said.
+        let renamed = unsafe {
+            SetFileInformationByHandle(handle.as_raw_handle(), class, info.cast(), size as u32)
+        };
+        if renamed != 0 {
+            return Ok(());
+        }
+        last = io::Error::last_os_error();
+        if !is_unknown_here(&last) {
+            break;
+        }
+    }
+    Err(last)
+}
+
+/// What a call gives that this system or file system does not have.
+fn is_unknown_here(e: &io::Error) -> bool {
+    matches!(
+        e.raw_os_error().map(|c| c as u32),
+        Some(ERROR_INVALID_PARAMETER | ERROR_NOT_SUPPORTED | ERROR_INVALID_FUNCTION)
+    )
+}
+
+/// What a rename gives while another process has the file, the one it replaces, or a file in
+/// the folder open for a moment: a handle without delete sharing (32); a file being deleted, a
+/// folder with a file open in it, or a file open elsewhere where only the old rename is had
+/// (5); a delete pending (303).
+fn is_passing(e: &io::Error) -> bool {
+    matches!(
+        e.raw_os_error().map(|c| c as u32),
+        Some(ERROR_SHARING_VIOLATION | ERROR_ACCESS_DENIED | ERROR_DELETE_PENDING)
+    )
+}
+
+/// `attempt` again after 5, 10, 20, 40, 80, 100, 100 … ms while it fails by [`is_passing`],
+/// as long as the next try starts within `wait` of the first; then its last error.
+fn retrying<T>(wait: Duration, mut attempt: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let start = Instant::now();
+    let mut pause = Duration::from_millis(5);
+    loop {
+        match attempt() {
+            Err(e) if is_passing(&e) && start.elapsed() + pause <= wait => {
+                std::thread::sleep(pause);
+                pause = (pause * 2).min(Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
+}
+
+/// Sets the marks of the open file (0 is not possible: plain is NORMAL) and, when not 0, the
+/// time it was made (FILETIME); the other times stay.
+fn set_basic(file: &File, marks: u32, made: i64) -> io::Result<()> {
+    let info = FILE_BASIC_INFO {
+        CreationTime: made,
+        FileAttributes: if marks == 0 {
+            FILE_ATTRIBUTE_NORMAL
+        } else {
+            marks
+        },
+        ..Default::default()
+    };
+    // SAFETY: a live handle that may write attributes, and the struct as large as said.
+    match unsafe {
+        SetFileInformationByHandle(
+            file.as_raw_handle(),
+            FileBasicInfo,
+            (&info as *const FILE_BASIC_INFO).cast(),
+            size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    } {
+        0 => Err(io::Error::last_os_error()),
+        _ => Ok(()),
+    }
+}
+
+fn flush(handle: &impl AsRawHandle) -> io::Result<()> {
+    // SAFETY: a live handle.
+    match unsafe { FlushFileBuffers(handle.as_raw_handle()) } {
+        0 => Err(io::Error::last_os_error()),
+        _ => Ok(()),
+    }
+}
 
 pub(crate) fn free_bytes_at(place: &Path) -> io::Result<u64> {
     // An empty path would be the disk of the current folder.
@@ -318,6 +653,31 @@ pub(crate) fn wide(path: &Path) -> io::Result<Vec<u16>> {
 /// Opens what is at `path` (a NUL-terminated wide path) itself, a link or a folder too,
 /// without following a link.
 pub(crate) fn open_no_follow(path: &[u16], access: u32) -> io::Result<OwnedHandle> {
+    open(
+        path,
+        access,
+        FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+    )
+}
+
+/// `path` whole and NUL-terminated, as `\\?\C:\…` or `\\?\UNC\server\share\…`, for the wide
+/// calls: no 260-character limit, and no current folder.
+pub(crate) fn verbatim(path: &Path) -> io::Result<Vec<u16>> {
+    let whole = wide(&std::path::absolute(path)?)?;
+    let starts =
+        |head: &str| (head.encode_utf16().enumerate()).all(|(i, c)| whole.get(i) == Some(&c));
+    let (head, rest) = if starts(r"\\?\") || starts(r"\\.\") {
+        ("", &whole[..])
+    } else if starts(r"\\") {
+        (r"\\?\UNC\", &whole[2..])
+    } else {
+        (r"\\?\", &whole[..])
+    };
+    Ok(head.encode_utf16().chain(rest.iter().copied()).collect())
+}
+
+/// Opens what is at `path` (a NUL-terminated wide path), sharing it with everyone.
+fn open(path: &[u16], access: u32, flags: u32) -> io::Result<OwnedHandle> {
     // SAFETY: `path` is NUL-terminated; no security attributes, no template.
     let handle = unsafe {
         CreateFileW(
@@ -326,7 +686,7 @@ pub(crate) fn open_no_follow(path: &[u16], access: u32) -> io::Result<OwnedHandl
             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
             std::ptr::null(),
             OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            flags,
             std::ptr::null_mut(),
         )
     };
@@ -345,6 +705,9 @@ pub(crate) fn info(handle: &OwnedHandle) -> io::Result<BY_HANDLE_FILE_INFORMATIO
         _ => Ok(info),
     }
 }
+
+#[cfg(test)]
+mod replace_tests;
 
 #[cfg(test)]
 mod tests {

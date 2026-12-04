@@ -7,6 +7,12 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+/// How long a rename into place waits, at most, while another process has the file (or the
+/// file it replaces) open for a moment: a virus scanner, the search indexer, a cloud folder's
+/// sync. Only Windows waits (docs/architecture.md 14); the error it last gave comes back then.
+pub const WAIT: Duration = Duration::from_millis(500);
 
 /// Writes `bytes` as the whole of `path` (docs/architecture.md 14): into a [`NewFile`] beside
 /// it, which then takes its place. A link at `path` stays a link: the file it points at is the
@@ -46,9 +52,13 @@ const TEMP_ENDING: &str = ".tmp";
 /// A file written beside `path` under a name of its own, that takes the place of `path` whole
 /// with [`NewFile::put`]. Dropped before that, it is removed and `path` is as it was.
 pub struct NewFile {
+    // Closed before the temporary file is removed: the fields drop in this order.
     file: File,
     temp: Temp,
     path: PathBuf,
+    /// The file whose permissions the new file takes: the one it replaces, or the one of
+    /// [`NewFile::keep_mode_of`].
+    like: PathBuf,
 }
 
 /// Removes the file when dropped, unless it was put in place.
@@ -91,19 +101,20 @@ impl NewFile {
                 "{TEMP_PREFIX}{}-{number}.{name}{TEMP_ENDING}",
                 std::process::id()
             ));
-            match OpenOptions::new().write(true).create_new(true).open(&temp) {
+            match crate::imp::fs::create_new(&temp) {
                 Ok(file) => {
                     let temp = Temp {
                         path: temp,
                         put: false,
                     };
                     if let Some(old) = &old {
-                        crate::imp::fs::keep_mode(&file, old);
+                        crate::imp::fs::keep_mode(&file, path, old);
                     }
                     return Ok(NewFile {
                         file,
                         temp,
                         path: path.to_path_buf(),
+                        like: path.to_path_buf(),
                     });
                 }
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -115,9 +126,10 @@ impl NewFile {
 
     /// Gives the new file the permissions (and group) of the file at `like`, when it is there,
     /// in place of those of the file it replaces.
-    pub fn keep_mode_of(&self, like: &Path) {
+    pub fn keep_mode_of(&mut self, like: &Path) {
         if let Ok(meta) = std::fs::metadata(like) {
-            crate::imp::fs::keep_mode(&self.file, &meta);
+            crate::imp::fs::keep_mode(&self.file, like, &meta);
+            self.like = like.to_path_buf();
         }
     }
 
@@ -126,8 +138,10 @@ impl NewFile {
         self.file.sync_all()
     }
 
-    /// Syncs the new file, renames it over `path` and syncs the folder. When only the folder
-    /// cannot be synced, the file is in place: that is said on stderr, not returned.
+    /// Syncs the new file, renames it over `path` and syncs the folder (on Windows the file
+    /// once more as well, after the rename). When only that last sync fails, the file is in
+    /// place: that is said on stderr, not returned. On Windows a file someone else has open for
+    /// a moment is waited for, up to [`WAIT`].
     pub fn put(self) -> io::Result<()> {
         let path = self.path.clone();
         if let Err(e) = self.place()? {
@@ -139,24 +153,24 @@ impl NewFile {
         Ok(())
     }
 
-    /// As [`NewFile::put`], but a folder that cannot be synced is an error too: the file is in
-    /// place then, and a power cut may still take the rename back.
+    /// As [`NewFile::put`], but a sync after the rename that fails is an error too: the file is
+    /// in place then, and a power cut may still take the rename back.
     pub fn put_synced(self) -> io::Result<()> {
         self.place()?
     }
 
-    /// Puts the file in place; the inner result is the folder's sync.
+    /// Puts the file in place; the inner result is the syncs after the rename.
     fn place(self) -> io::Result<io::Result<()>> {
         let NewFile {
             file,
             mut temp,
             path,
+            like,
         } = self;
         file.sync_all()?;
-        drop(file);
-        std::fs::rename(&temp.path, &path)?;
+        let synced = crate::imp::fs::put_in_place(file, &temp.path, &path, &like)?;
         temp.put = true;
-        Ok(sync_dir(folder_of(&path)))
+        Ok(synced.and_then(|()| sync_dir(folder_of(&path))))
     }
 }
 
@@ -202,9 +216,30 @@ fn new_file_parts(file: &str) -> Option<(u32, &str)> {
     numbered.then_some((pid.parse().ok()?, name))
 }
 
-/// The renames and new names in `dir` reach the disk.
+/// The renames and new names in `dir` reach the disk. On Windows the folder is flushed, which
+/// Windows does not document for a folder; a file system that cannot flush one counts as done.
 pub fn sync_dir(dir: &Path) -> io::Result<()> {
     crate::imp::fs::sync_dir(dir)
+}
+
+/// What is written in the file at `path` reaches the disk. On Windows the file is opened to be
+/// written to (to append, so nothing in it changes); a read-only file loses its read-only mark
+/// for the moment of the flush.
+pub fn sync_file(path: &Path) -> io::Result<()> {
+    crate::imp::fs::sync_file(path)
+}
+
+/// Renames `from` to `to`, over a file there, as `std::fs::rename` does; a link at `from` is
+/// renamed itself. On Windows a read-only file at `to` is replaced too, and a name someone else
+/// has open for a moment is waited for, up to [`WAIT`].
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    rename_waiting(from, to, WAIT)
+}
+
+/// [`rename`], waiting up to `wait` in place of [`WAIT`] (a folder of fresh files may be read
+/// whole by a virus scanner first).
+pub fn rename_waiting(from: &Path, to: &Path, wait: Duration) -> io::Result<()> {
+    crate::imp::fs::rename(from, to, wait)
 }
 
 /// The folder a file is in; `.` for a bare name.
@@ -350,7 +385,7 @@ pub fn keep_copy(path: &Path, stamp: &str) -> io::Result<Option<PathBuf>> {
             Err(e) => return Err(e),
         };
         if let Ok(old) = std::fs::metadata(path) {
-            crate::imp::fs::keep_mode(&file, &old);
+            crate::imp::fs::keep_mode(&file, path, &old);
         }
         if let Err(e) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
             drop(file);

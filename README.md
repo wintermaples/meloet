@@ -24,11 +24,11 @@
 
 ### Install the deb
 
-1. Download `meloet_0.7.0_amd64.deb` from the [Releases page](https://github.com/wintermaples/meloet/releases). If there is no deb there yet, you can build one yourself ([Build the deb](docs/development/ubuntu.md#build-the-deb)).
+1. Download `meloet_0.8.0_amd64.deb` from the [Releases page](https://github.com/wintermaples/meloet/releases). If there is no deb there yet, you can build one yourself ([Build the deb](docs/development/ubuntu.md#build-the-deb)).
 2. Open a terminal where the file is, and type:
 
    ```bash
-   sudo apt install ./meloet_0.7.0_amd64.deb
+   sudo apt install ./meloet_0.8.0_amd64.deb
    ```
 
    Do not forget `./`. The parts meloet needs (WebKitGTK, ALSA, PipeWire, …) are installed with it.

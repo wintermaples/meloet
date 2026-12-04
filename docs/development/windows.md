@@ -75,7 +75,7 @@ cargo build -p meloet-app --features dev-hooks
 target/debug/meloet.exe [song.meloet] 2>meloet.log
 ```
 
-- **WebView2.** The page runs in the WebView2 Runtime that Windows 11 brings (Evergreen, kept new by Windows; 158.0.4370.45 when this was written). Nothing is set for it yet: no flags, and the GPU is used as WebView2 decides (WebGL 2 through ANGLE on Direct3D 11).
+- **WebView2.** The page runs in the WebView2 Runtime that Windows 11 brings (Evergreen, kept new by Windows; tried with 158.0.4370.45). Nothing is set for it yet: no flags, and the GPU is used as WebView2 decides (WebGL 2 through ANGLE on Direct3D 11).
 - **No console.** `meloet.exe` is a program of the desktop (`windows_subsystem = "windows"`): started from the Start menu or the file window it opens no console. What it writes to stderr reaches a file or a pipe the caller gives it, as above; the tests stay console programs.
 - **The manifest** (`crates/meloet-app/build.rs`) says per-monitor DPI awareness (v2) and `longPathAware`. Paths longer than 260 characters work only where the PC's `LongPathsEnabled` is on (a machine-wide setting under HKLM that meloet never changes).
 - **One meloet per user.** The first one holds a lock on `%LOCALAPPDATA%\meloet\app.lock` and listens on the named pipe `\\.\pipe\meloet-app-<SID>-<hash>`; an empty `app.sock` beside the lock says that it listens. A later meloet hands its song over and ends. It lets the first one bring its window to the front, which Windows allows when the person started the later one (a double click, the Start menu; not tried by hand yet). One started by a program in the background cannot: the first one's window then stays behind and asks for attention in the taskbar.

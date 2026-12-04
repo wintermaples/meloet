@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { TrackView } from "../../bridge";
   import { menuOpened } from "../../parts/menu/openMenu";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { t } from "../../text";
   import MonitorFxWindow from "./MonitorFxWindow.svelte";
   import { monitorFxOf } from "./monitorFx";

@@ -3,7 +3,7 @@
 
 import { AI_NOTE_MAX, type AppState, type Command } from "../../bridge";
 import { t } from "../../text";
-import type { MenuRow } from "../../parts/menu/contextMenu.svelte";
+import type { MenuRow } from "../../parts/menu/contextMenuState.svelte";
 import type { BoxAt } from "../../parts/place";
 
 export const aiPointBox = $state({ open: null as { start: string; at: BoxAt } | null });

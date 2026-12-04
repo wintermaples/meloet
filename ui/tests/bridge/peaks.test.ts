@@ -1,5 +1,6 @@
 // The peaks binary (architecture 22-17) and the screen's store (PeakStore).
 // The sample is written by `cargo test -p meloet-protocol` (tests/fixtures/peaks-v1.{bin,json}).
+import { filePath } from "../support/here";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createFakeTransport } from "../../scenes";
@@ -9,7 +10,7 @@ import { PEAK_LEVELS, PEAKS_MAX_COUNT } from "../../src/bridge/types";
 import expected from "../fixtures/peaks-v1.json";
 
 function fixtureBytes(): ArrayBuffer {
-  const here = decodeURIComponent(new URL(import.meta.url).pathname);
+  const here = filePath(import.meta.url);
   const b = new Uint8Array(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../fixtures/peaks-v1.bin`));
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 }

@@ -7,7 +7,7 @@ import { TUNE_STRENGTH_MAX } from "../../../src/bridge";
 import { fakeScene, reduceAudio, type FakeState } from "../../../scenes";
 import ParamsPanel from "../../../src/features/params/ParamsPanel.svelte";
 import { cancelDrag, dragReading } from "../../../src/state/drag.svelte";
-import { hideTip, TIP_DELAY_MS, tipView } from "../../../src/parts/tip.svelte";
+import { hideTip, TIP_DELAY_MS, tipView } from "../../../src/parts/tipState.svelte";
 import { t } from "../../../src/text";
 import * as app from "../../support/fake-app.svelte";
 

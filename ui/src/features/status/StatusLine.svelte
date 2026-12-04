@@ -7,7 +7,7 @@
   import { everyGlFrame } from "../../gl/slot";
   import { platformOf } from "../../commands/chords";
   import { menuOpened } from "../../parts/menu/openMenu";
-  import { term } from "../../parts/tip.svelte";
+  import { term } from "../../parts/tipState.svelte";
   import { current, onEvent, send } from "../../state/app.svelte";
   import { shownWork } from "../../state/audioWork.svelte";
   import { exportShown } from "../../state/exportShown.svelte";

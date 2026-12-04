@@ -9,7 +9,7 @@
   import { nearestBeatTick } from "../../time/bars";
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { positionText } from "../../time/position";

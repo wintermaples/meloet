@@ -7,7 +7,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../../parts/Button.svelte";
-  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenuState.svelte";
   import { stripSlots } from "../../model/mix";
 
   /** `locked`: the effect of a frozen track; nothing is chosen. */

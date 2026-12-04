@@ -6,7 +6,7 @@
   import { platformOf } from "../../commands/chords";
   import { menuOpened } from "./openMenu";
   import MenuList from "./MenuList.svelte";
-  import { closeContextMenu, contextMenu, listEntries, openContextMenu } from "./contextMenu.svelte";
+  import { closeContextMenu, contextMenu, listEntries, openContextMenu } from "./contextMenuState.svelte";
   import { keyNames, type ListEntry, type ListRow } from "./list";
   import { textFieldOf, textFieldRows } from "./textField";
 

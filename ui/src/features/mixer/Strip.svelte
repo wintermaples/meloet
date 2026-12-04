@@ -7,7 +7,7 @@
   import { busIndex, type Sends, type SendsPre } from "../../bridge/sends";
   import { INSERT_SLOTS } from "../../bridge/types";
   import { glSlot, type MeterSource } from "../../gl/slot";
-  import { term, tip } from "../../parts/tip.svelte";
+  import { term, tip } from "../../parts/tipState.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
   import ValueField from "../../parts/ValueField.svelte";

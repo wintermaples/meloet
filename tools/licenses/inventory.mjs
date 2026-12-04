@@ -48,9 +48,11 @@ export function licenseGroup(expr) {
   return e.split(" OR ").sort((a, b) => a.localeCompare(b, "en")).join(" OR ");
 }
 
-function hostTarget() {
+/** The target the parts are listed for: this PC's, or on Windows, where no meloet is shipped yet, the Linux one NOTICE is written for. */
+function listedTarget() {
   const out = execFileSync("rustc", ["-vV"], { encoding: "utf8" });
-  return /^host: (.+)$/m.exec(out)[1].trim();
+  const host = /^host: (.+)$/m.exec(out)[1].trim();
+  return host.includes("-windows-") ? "x86_64-unknown-linux-gnu" : host;
 }
 
 function cargoMetadata(root, target) {
@@ -105,7 +107,7 @@ export function vendoredPart(u) {
 
 /** Crates linked into the shipped binaries: [{ name, version, license, repository, dir }]. Details from cargo metadata. */
 export function rustParts(root = ROOT) {
-  const target = hostTarget();
+  const target = listedTarget();
   const meta = cargoMetadata(root, target);
   const built = builtCrates(root, target);
   const workspace = new Set(meta.workspace_members);

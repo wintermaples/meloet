@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TIP_DELAY_MS, hideTip, term, tip, tipView, tipVisible } from "../../src/parts/tip.svelte";
+import { TIP_DELAY_MS, hideTip, term, tip, tipView, tipVisible } from "../../src/parts/tipState.svelte";
 
 const enter = (el: HTMLElement) => el.dispatchEvent(new PointerEvent("pointerenter"));
 const move = (el: HTMLElement) => el.dispatchEvent(new PointerEvent("pointermove"));

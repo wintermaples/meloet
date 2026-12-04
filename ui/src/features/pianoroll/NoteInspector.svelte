@@ -13,7 +13,7 @@
   import { songBusy } from "../../commands/keydown";
   import { menuOpened } from "../../parts/menu/openMenu";
   import ScrollArea from "../../parts/ScrollArea.svelte";
-  import { term, tip } from "../../parts/tip.svelte";
+  import { term, tip } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";

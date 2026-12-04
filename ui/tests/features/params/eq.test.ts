@@ -1,5 +1,6 @@
 // The drawn EQ. Its line is the model's (the table Rust writes), its rows follow the bands in use, its points
 // are dragged into one step, the telemetry carries the sound behind it, and the fake answers as Rust does.
+import { filePath } from "../../support/here";
 import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -215,7 +216,7 @@ describe("the picture", () => {
 
 describe("the telemetry", () => {
   it("reads the EQ's bars Rust wrote after the reference's", () => {
-    const here = decodeURIComponent(new URL(import.meta.url).pathname);
+    const here = filePath(import.meta.url);
     const dir = here.slice(0, here.lastIndexOf("/"));
     const tm = decodeTelemetry(new Uint8Array(readFileSync(`${dir}/../../fixtures/telemetry-r14m5.bin`)));
     expect(Array.from(tm.eqSpectrum!)).toEqual(telemetryExpected.eqSpectrum);

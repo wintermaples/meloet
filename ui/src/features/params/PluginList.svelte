@@ -10,7 +10,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import Button from "../../parts/Button.svelte";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { paramUi } from "../../state/paramUi.svelte";
   import PluginParamRow from "./PluginParamRow.svelte";

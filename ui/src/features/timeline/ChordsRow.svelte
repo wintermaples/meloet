@@ -14,7 +14,7 @@
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { scaleName } from "../../model/format";
-  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenuState.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { trackDrums } from "../../model/drums";
   import { ScaleMenu } from "../pianoroll";

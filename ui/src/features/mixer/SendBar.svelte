@@ -12,9 +12,9 @@
   import { dbToFrac, fracToDb } from "../../geom/faderScale";
   import { parseDb, sendText } from "../../model/mix";
   import { learnRow } from "../input";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { busLetter } from "../../model/mix";
   import { sendRows } from "./sends";
 

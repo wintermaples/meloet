@@ -3,7 +3,7 @@
 // (`UnaddView::notNow`) and whether to ask; the screen only shows it and sends the intent.
 import type { AddedFileRef, AppState, Command, SoundRef, UnaddView } from "../../bridge";
 import { LIST_COMMA, t } from "../../text";
-import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenuState.svelte";
 
 /** The added file a sound comes from; null for a sound that is no file's. */
 export function addedFileOfSound(sound: SoundRef | null): AddedFileRef | null {

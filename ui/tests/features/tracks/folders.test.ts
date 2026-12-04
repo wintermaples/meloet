@@ -11,7 +11,7 @@ import TrackHeads from "../../../src/features/tracks/TrackHeads.svelte";
 import { folderClipRects, folderLayout, placeOf, trackDrop, type DropEntry } from "../../../src/geom/folders";
 import { arrangeRows } from "../../../src/geom/lanes";
 import { historyRowText } from "../../../src/features/history/stepText";
-import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { stripName } from "../../../src/model/mix";
 import { trackContextMenu } from "../../../src/features/tracks/trackMenu";

@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, ClipView } from "../../../src/bridge";
 import { arrangeOf } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { arrangeView, DEFAULT_ARRANGE_BAR } from "../../../src/state/view.svelte";
 import { cancelDrag } from "../../../src/state/drag.svelte";
 import { runFrameCallbacks } from "../../../src/gl/slot";

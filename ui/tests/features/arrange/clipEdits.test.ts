@@ -9,7 +9,7 @@ import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { joinable, joinTarget, overdubClipName, renameClipTarget, splitTick } from "../../../src/model/clipEdits";
 import { clipEdit, renameCommand, stopClipRename } from "../../../src/state/clipName.svelte";
 import { transportFit } from "../../../src/features/transport/transportFit";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import ParamsPanel from "../../../src/features/params/ParamsPanel.svelte";
 import SettingsDialog from "../../../src/features/settings/SettingsDialog.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";

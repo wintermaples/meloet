@@ -7,7 +7,7 @@
   import { onDestroy } from "svelte";
   import { menuOpened } from "../../parts/menu/openMenu";
   import { mapOf } from "../../time/bars";
-  import { term } from "../../parts/tip.svelte";
+  import { term } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { scaleName } from "../../model/format";

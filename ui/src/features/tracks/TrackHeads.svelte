@@ -15,11 +15,11 @@
   import { onMount, tick } from "svelte";
   import type { TrackView } from "../../bridge";
   import { glSlot } from "../../gl/slot";
-  import { term, tip } from "../../parts/tip.svelte";
+  import { term, tip } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { findTerm, t } from "../../text";
   import { dbNumber } from "../../model/format";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { pluginKeepRows, trackContextMenu, vocalInputRows } from "./trackMenu";

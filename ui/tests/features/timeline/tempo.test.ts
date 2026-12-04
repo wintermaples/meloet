@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { AppState, TimelineView } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { cancelDrag, dragReading } from "../../../src/state/drag.svelte";
 import { timelineKeyCommand } from "../../../src/features/timeline/keys";
 import { lastPick, pickClips, pickTimeline } from "../../../src/state/pick";

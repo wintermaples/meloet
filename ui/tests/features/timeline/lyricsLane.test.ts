@@ -6,7 +6,7 @@ import { createFakeTransport, FakeBands, fakeScene, fakeState } from "../../../s
 import { fakeLyricText } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import LyricsStrip from "../../../src/features/timeline/LyricsStrip.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { cancelDrag, dragReading } from "../../../src/state/drag.svelte";
 import { timelineKeyCommand } from "../../../src/features/timeline/keys";
 import { lastPick } from "../../../src/state/pick";

@@ -7,7 +7,7 @@ import { TOOLBAR_ORDER } from "../../src/features/pianoroll/toolbarFit";
 import { PeakHold, dbNumber, msText, peakText, textParts } from "../../src/model/format";
 import { mock, tokensAt } from "../../src/design/tokens";
 import { handleKeydown, handlePointerdown } from "../../src/commands/keydown";
-import { hideTip, term, tipVisible } from "../../src/parts/tip.svelte";
+import { hideTip, term, tipVisible } from "../../src/parts/tipState.svelte";
 
 // docs/ is outside ui/, so read it with Node's fs, as design-sources.ts does.
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): { readFileSync(p: URL, e: "utf8"): string } } }).process.getBuiltinModule("node:fs");

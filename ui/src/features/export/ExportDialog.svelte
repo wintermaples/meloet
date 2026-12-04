@@ -15,7 +15,7 @@
   import { mapOf } from "../../time/bars";
   import Button from "../../parts/Button.svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenuState.svelte";
   import { stripName } from "../../model/mix";
   import { cutHead } from "./cutHead";
   import {

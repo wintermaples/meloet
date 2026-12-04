@@ -3,7 +3,7 @@
 import type { AppState, Command, OutputRef, SendBus, SongView } from "../../bridge";
 import { MAX_RETURNS } from "../../bridge/types";
 import { t } from "../../text";
-import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenuState.svelte";
 
 const busy = (app: AppState) => app.transport.state === "recording" || app.transport.state === "countIn";
 

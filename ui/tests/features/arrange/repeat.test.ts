@@ -12,7 +12,7 @@ import * as CD from "../../../src/features/arrange/arrangeDrag";
 import * as G from "../../../src/features/arrange/arrangeGeom";
 import * as Lanes from "../../../src/geom/lanes";
 import { repeatCountOf, repeatTarget } from "../../../src/model/clipEdits";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { topMenus } from "../../../src/shell/menu/menus";
 import { cancelDrag, dragReading } from "../../../src/state/drag.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../../../src/gl/slot";

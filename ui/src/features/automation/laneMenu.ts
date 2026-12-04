@@ -5,7 +5,7 @@
 import type { AutoShape, LaneView } from "../../bridge";
 import { send } from "../../state/app.svelte";
 import { t, type TextKey } from "../../text";
-import { openContextMenu, type MenuEntry, type MenuRow } from "../../parts/menu/contextMenu.svelte";
+import { openContextMenu, type MenuEntry, type MenuRow } from "../../parts/menu/contextMenuState.svelte";
 import { CURVE_CHOSEN, KIND_BEND, KIND_S, kindName } from "../../model/curve";
 import { SHAPE_RATES, SHAPES, rateTicks, type ShapeRange } from "./curveGeom";
 import { trackHome, type LaneOwner } from "../../model/lanes";

@@ -1,4 +1,5 @@
 // Protocol 25 (first part): stretch and pitch. The shape, fake scenes, fake intents. The screen parts come in the second part.
+import { filePath } from "../support/here";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, AudioClipView, Command, StatusMessage, StepName, StretchChange, TrackView } from "../../src/bridge";
@@ -118,7 +119,7 @@ describe("fake scenes (mock F7-Stretch, spec 3 (28-A, Y22))", () => {
   });
 
   it("each scene name once", () => {
-    const here = decodeURIComponent(new URL(import.meta.url).pathname);
+    const here = filePath(import.meta.url);
     const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../../scenes/fake.ts`));
     const names = [...source.matchAll(/^SCENES\.(\w+) = /gm)].map((m) => m[1]!);
     for (const name of ["stretch", "stretchRendering", "stretchPitch", "stretchNoTempo", "stretchRamp"]) {

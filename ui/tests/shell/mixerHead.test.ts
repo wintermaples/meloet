@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState } from "../../src/bridge";
 import { fakeScene } from "../../scenes";
 import LowerBand from "../../src/shell/LowerBand.svelte";
-import { closeContextMenu, listEntries } from "../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, listEntries } from "../../src/parts/menu/contextMenuState.svelte";
 import { closeMenu } from "../../src/parts/menu/openMenu";
-import { TIP_DELAY_MS, hideTip, tipView } from "../../src/parts/tip.svelte";
+import { TIP_DELAY_MS, hideTip, tipView } from "../../src/parts/tipState.svelte";
 import { muteSetEntries, mixSnapshotEntries } from "../../src/features/mixer";
 import * as app from "../support/fake-app.svelte";
 

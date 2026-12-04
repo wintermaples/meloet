@@ -21,14 +21,20 @@ _meloet_path "$HOME/.local/bin"
 
 case "$(uname -s)" in
   MINGW* | MSYS*)
-    # A program installed after the parent of this shell started is not on its PATH yet.
-    _meloet_path "/c/Program Files/nodejs"
-    if [ -n "${LOCALAPPDATA:-}" ]; then
-      for _meloet_dir in "$(cygpath -u "$LOCALAPPDATA")"/Programs/Python/Python3*; do
-        _meloet_path "$_meloet_dir"
-      done
-      unset _meloet_dir
-    fi
+    # Node.js unpacked from the zip of nodejs.org has no bin folder.
+    _meloet_path "$HOME/.local/node"
+    # A program installed after the parent of this shell started is not on its PATH yet: read the
+    # PATH Windows keeps for this user and for the PC.
+    for _meloet_key in 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' 'HKCU\Environment'; do
+      _meloet_list="$(reg query "$_meloet_key" //v Path 2>/dev/null | sed -n 's/^ *Path  *REG_[A-Z_]*  *//p' | tr -d '\r')"
+      while IFS= read -r -d ';' _meloet_dir; do
+        case "$_meloet_dir" in
+          '' | *%*) ;;
+          *) _meloet_path "$(cygpath -u "$_meloet_dir")" ;;
+        esac
+      done <<<"$_meloet_list;"
+    done
+    unset _meloet_key _meloet_list _meloet_dir
     # Python for Windows installs `python` and `py`; `python3` is then missing, or is the Store's
     # stand-in that runs nothing. The commands here say `python3` on every OS.
     if ! python3 -c "" >/dev/null 2>&1; then

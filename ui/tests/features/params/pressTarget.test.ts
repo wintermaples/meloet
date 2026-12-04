@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, SelectedInsert } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import { bandAt, wheelWidth, xOf, yOf } from "../../../src/model/eq";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import ParamsPanel from "../../../src/features/params/ParamsPanel.svelte";
 import RightRail from "../../../src/shell/RightRail.svelte";
 import * as app from "../../support/fake-app.svelte";

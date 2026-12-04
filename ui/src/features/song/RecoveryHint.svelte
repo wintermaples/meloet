@@ -2,7 +2,7 @@
      It stays until the song is saved or 「戻さない」 or 「閉じる」 is pressed (Rust decides). -->
 <script lang="ts">
   import { platformOf } from "../../commands/chords";
-  import { term } from "../../parts/tip.svelte";
+  import { term } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { SENTENCE_JOIN, t } from "../../text";
   import Button from "../../parts/Button.svelte";

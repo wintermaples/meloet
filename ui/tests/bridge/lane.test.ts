@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { filePath } from "../support/here";
 import { describe, expect, it } from "vitest";
 import { encodeLane } from "../../scenes";
 import { KEEP_DROPPED_LANES, LaneStore, decodeLane, songLaneIds } from "../../src/bridge/lane";
@@ -6,7 +7,7 @@ import { KEEP_DROPPED_LANES, LaneStore, decodeLane, songLaneIds } from "../../sr
 import expected from "../fixtures/lane-v1.json";
 
 function fixtureBytes(): Uint8Array {
-  const here = decodeURIComponent(new URL(import.meta.url).pathname);
+  const here = filePath(import.meta.url);
   const dir = here.slice(0, here.lastIndexOf("/"));
   return new Uint8Array(readFileSync(`${dir}/../fixtures/lane-v1.bin`));
 }

@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
   import { windowFrame } from "../../bridge";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { t } from "../../text";
 
   let {

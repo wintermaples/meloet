@@ -14,7 +14,7 @@
   import type { FolderView, InsertRef, OutputRef, PluginSlotRef, StripRef, TrackView } from "../../bridge";
   import { busIndex, SEND_BUSES } from "../../bridge/sends";
   import { MAX_RETURNS } from "../../bridge/types";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { busLetter } from "../../model/mix";
   import { outputName as outName, outputRows, returnRows } from "./sends";
   import { glRegion } from "../../gl/slot";
@@ -22,7 +22,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { soundRefName, soundViewName, standInTip } from "../../model/sounds";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { keepFavoriteRow } from "../plugins";
   import { frozen, selectedInsert, windowOf } from "../../model/params";
   import { openShelf } from "../shelf";

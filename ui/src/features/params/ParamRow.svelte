@@ -14,7 +14,7 @@
   import type { Command } from "../../bridge";
   import { EFFECT_PARAMS, type EffectKind, type InsertRef } from "../../bridge/types";
   import { forgetHand, noteHand } from "../../state/handValue";
-  import { term } from "../../parts/tip.svelte";
+  import { term } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { findTerm } from "../../text";
   import { metrics } from "../../state/metrics.svelte";

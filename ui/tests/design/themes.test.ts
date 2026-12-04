@@ -1,6 +1,7 @@
 // The color themes: switching them changes the CSS variables and the colors WebGL reads, and draws every surface
 // once again with the contexts it has. The themes here are made up for the test (every color of every theme is
 // different), so the checks hold whatever the real values in design/themes.ts are.
+import { filePath } from "../support/here";
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
@@ -295,7 +296,7 @@ describe("the whole screen (?scene=pianoRoll&theme=pinkDark), then 「ライム 
     send = appState.send;
     style = document.head.appendChild(document.createElement("style"));
     // The parts' own <style> is not in the test page; the shared one is put in by hand.
-    const here = decodeURIComponent(new URL(import.meta.url).pathname);
+    const here = filePath(import.meta.url);
     style.textContent = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../../src/parts/common.css`));
     history.replaceState(null, "", "/?scene=pianoRoll&scale=100&theme=pinkDark");
     const App = (await import("../../src/shell/App.svelte")).default;

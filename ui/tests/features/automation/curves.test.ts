@@ -1,5 +1,6 @@
 // The curves and shapes of automation (docs/architecture.md 27-4): the screen's arithmetic against Rust's table,
 // the points binary of both versions, the geometry of a bent line, and a lane mounted in the arrange.
+import { filePath } from "../../support/here";
 import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +15,7 @@ import * as C from "../../../src/features/automation/curveGeom";
 import { curveRows, laneEntries, shapeRows } from "../../../src/features/automation/laneMenu";
 import { valueAt } from "../../../src/model/curve";
 import { shapeTool } from "../../../src/features/automation/shapeTool.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { cancelDrag, dragReading } from "../../../src/state/drag.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../../../src/gl/slot";
 import { stepNames, texts } from "../../../src/text/ja";
@@ -37,7 +38,7 @@ vi.mock("../../../src/bridge", async (original) => ({
 
 const BAR = 4 * TPQ;
 const fixture = (name: string): Uint8Array => {
-  const here = decodeURIComponent(new URL(import.meta.url).pathname);
+  const here = filePath(import.meta.url);
   return new Uint8Array(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../../fixtures/${name}`));
 };
 

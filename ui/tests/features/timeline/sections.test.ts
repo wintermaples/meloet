@@ -8,7 +8,7 @@ import { fakeSection, reduceSections } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { historyRowText } from "../../../src/features/history/stepText";
-import { contextMenu, listEntries, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, listEntries, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { dragReading } from "../../../src/state/drag.svelte";
 import { closeSpaceBox, spaceBox } from "../../../src/features/timeline/spaceBox.svelte";
 import { readBars } from "../../../src/model/valueClamp";

@@ -3,7 +3,7 @@ import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, StatusMessage } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { standInTip } from "../../../src/model/sounds";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";

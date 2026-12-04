@@ -24,7 +24,7 @@ import { openShelf } from "../../features/shelf";
 import { openFadeBox } from "../../state/fadeBox.svelte";
 import { arpTarget, arpToggle } from "../../features/input";
 import { muteSetEntries, mixSnapshotEntries } from "../../features/mixer";
-import { listEntries, type MenuRow } from "../../parts/menu/contextMenu.svelte";
+import { listEntries, type MenuRow } from "../../parts/menu/contextMenuState.svelte";
 import { keyNames, type ListEntry, type ListRow } from "../../parts/menu/list";
 import { macroDeleteRows, macroRunRows } from "../../features/history";
 import { startMacroPick } from "../../state/macroPick.svelte";

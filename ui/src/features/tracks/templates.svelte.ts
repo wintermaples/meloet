@@ -4,7 +4,7 @@
 
 import { TEMPLATE_NAME_MAX, type AppState, type Command, type InsertRef, type StripRef, type TemplateFrom, type TemplateKind, type TemplateView } from "../../bridge";
 import { t } from "../../text";
-import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenuState.svelte";
 import type { ListEntry } from "../../parts/menu/list";
 import { INSERT_SLOTS } from "../../bridge/types";
 import { stripName, stripSlots } from "../../model/mix";

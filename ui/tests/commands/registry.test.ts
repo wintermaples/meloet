@@ -1,6 +1,7 @@
 // The registry of operations (commands/registry.ts): its ids are the pinned ids of fixtures/ops.txt, each once; what it gives
 // does not depend on the order modules hand theirs in; every key action that is one operation by itself is one; what a menu
 // or the palette shows does not read the play position.
+import { filePath } from "../support/here";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
 import { fakeScene } from "../../scenes/fake";
@@ -23,7 +24,7 @@ interface Fs {
   readFileSync(p: string, e: "utf8"): string;
 }
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): Fs } }).process.getBuiltinModule("node:fs");
-const here = decodeURIComponent(new URL(import.meta.url).pathname);
+const here = filePath(import.meta.url);
 const PIN = fs.readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../fixtures/ops.txt`, "utf8");
 
 /** Every id ops.txt names: the palette's rows, the menu bar's rows and the key list's ids. */

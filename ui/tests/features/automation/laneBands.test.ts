@@ -9,7 +9,7 @@ import { positionText } from "../../../src/features/automation/laneValue";
 import { arrangeRows } from "../../../src/geom/lanes";
 import { handAt, noteHand } from "../../../src/state/handValue";
 import HistoryHead from "../../../src/features/history/HistoryHead.svelte";
-import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenuState.svelte";
 import { keepWidthsOf, labelsBesideMarkers } from "../../../src/features/pianoroll/rulerMarks";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import TempoBand from "../../../src/features/timeline/TempoBand.svelte";

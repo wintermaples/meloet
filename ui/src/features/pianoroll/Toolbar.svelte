@@ -15,7 +15,7 @@
   import { SCALE_MODES, type Command, type ScaleMode } from "../../bridge";
   import { songBusy } from "../../commands/keydown";
   import { menuOpened } from "../../parts/menu/openMenu";
-  import { term, tip } from "../../parts/tip.svelte";
+  import { term, tip } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t, type TextKey } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";

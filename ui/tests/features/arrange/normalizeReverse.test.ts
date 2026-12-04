@@ -6,7 +6,7 @@ import type { AppState, AudioClipView, Command, StatusMessage, TrackView } from 
 import { createFakeTransport, FAKE_AUDIO, fakeScene } from "../../../scenes";
 import { fakeAudioClip, fakePeakValues, fakeVocalClip, steadyTempo } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
 import * as app from "../../support/fake-app.svelte";

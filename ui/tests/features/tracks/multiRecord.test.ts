@@ -6,7 +6,7 @@ import type { AppState, Command, StatusMessage } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import { reduceKeysIn } from "../../../scenes";
 import { alsoKeysClips, armCommand, armOn, armsByHand, keyboardLabel, keyboardsToTake, keysFromRows, keysFromText, keysInRows, showsKeysFrom } from "../../../src/parts/keysIn";
-import type { MenuEntry, MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import type { MenuEntry, MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../../src/shell/menu/menus";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import TrackHeads from "../../../src/features/tracks/TrackHeads.svelte";

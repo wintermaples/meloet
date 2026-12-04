@@ -10,7 +10,7 @@ import { INSERT_SLOTS } from "../../bridge/types";
 import { stripSlots } from "../../model/mix";
 import { stripFrozen } from "../../model/params";
 import { t } from "../../text";
-import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenuState.svelte";
 import { keepFavoriteRow } from "../plugins";
 import type { BoxAt } from "../../parts/place";
 import { openShelf } from "../shelf";

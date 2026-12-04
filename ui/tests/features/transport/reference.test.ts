@@ -1,5 +1,6 @@
 // 「参考曲」: the toggle and its ▾ in the top band, the reference's marks over the bars, the telemetry's bars of
 // the reference, the status line, and the fake's answer.
+import { filePath } from "../../support/here";
 import { readFileSync } from "node:fs";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -133,7 +134,7 @@ describe("the reference's marks over the bars", () => {
 
 describe("the telemetry", () => {
   it("reads the reference's bars Rust wrote after the mic meters", () => {
-    const here = decodeURIComponent(new URL(import.meta.url).pathname);
+    const here = filePath(import.meta.url);
     const dir = here.slice(0, here.lastIndexOf("/"));
     const bytes = new Uint8Array(readFileSync(`${dir}/../../fixtures/telemetry-r13p3.bin`));
     const tm = decodeTelemetry(bytes);

@@ -9,7 +9,7 @@
 <script lang="ts">
   import type { ClipView, CompPiece } from "../../bridge";
   import { songBusy } from "../../commands/keydown";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { keptLook } from "../../parts/keptLook.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";

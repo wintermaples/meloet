@@ -7,7 +7,7 @@ import { SECTION_ORDER_MAX, type AppState, type Command, type HeardPieceView, ty
 import { createFakeTransport, fakeScene } from "../../../scenes";
 import { fakeHeardPieces } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { cancelDrag, dragReading } from "../../../src/state/drag.svelte";
 import { asSong, heardEntry, songTick } from "../../../src/time/heard";
 import { boxColor, dropAt, dropPlaces, entriesOf, entryOfFlat, flatOrder, flatStart, moveCommand, movedEntry, orderOf, orderUsable, pruned, retimed, sameOrder, TIMES_MAX } from "../../../src/features/timeline/sectionLane";

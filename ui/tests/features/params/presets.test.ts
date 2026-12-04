@@ -8,7 +8,7 @@ import { presetName as cleanName, presetOf } from "../../../scenes";
 import { presetName } from "../../../src/features/params/presetName";
 import RightRail from "../../../src/shell/RightRail.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
-import { contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu } from "../../../src/parts/menu/contextMenuState.svelte";
 import { handleKeydown, type KeyDeps } from "../../../src/commands/keydown";
 import { texts } from "../../../src/text/ja";
 import * as app from "../../support/fake-app.svelte";

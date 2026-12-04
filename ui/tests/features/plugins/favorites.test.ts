@@ -7,7 +7,7 @@ import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "../../..
 import { fakeScene, type FakeState } from "../../../scenes";
 import { lv2Key } from "../../../scenes";
 import { reduceP11 } from "../../../scenes";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { insertMenu } from "../../../src/features/mixer/insertMenu";
 import { pluginAt } from "../../../src/model/params";
 import FavoriteBox from "../../../src/features/plugins/FavoriteBox.svelte";

@@ -36,10 +36,10 @@
   import HScrollbar from "../../parts/HScrollbar.svelte";
   import { TrackHeads } from "../tracks";
   import VScrollbar from "../../parts/VScrollbar.svelte";
-  import { term } from "../../parts/tip.svelte";
+  import { term } from "../../parts/tipState.svelte";
   import { aiPointMenuRow } from "../ai";
   import type { BoxAt } from "../../parts/place";
-  import { openContextMenu, type MenuEntry, type MenuRow } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu, type MenuEntry, type MenuRow } from "../../parts/menu/contextMenuState.svelte";
   import { joinable, overdubClipName, pasteable, repeatCountOf, splitTick } from "../../model/clipEdits";
   import { bounceable } from "./bounce";
   import { clipEdit, renameCommand, startClipRename, stopClipRename } from "../../state/clipName.svelte";

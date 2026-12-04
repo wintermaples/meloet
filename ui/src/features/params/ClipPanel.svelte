@@ -33,7 +33,7 @@
   import { askWhole } from "../../parts/coverIf";
   import ScrollArea from "../../parts/ScrollArea.svelte";
   import { clipEdit, renameCommand, startClipRename, stopClipRename } from "../../state/clipName.svelte";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { STATUS_JOIN, t } from "../../text";
   import { mapOf } from "../../time/bars";
   import Button from "../../parts/Button.svelte";

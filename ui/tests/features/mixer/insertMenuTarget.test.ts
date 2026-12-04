@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AppState } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import * as app from "../../support/fake-app.svelte";
 
 vi.mock("../../../src/state/app.svelte", () => import("../../support/fake-app.svelte"));

@@ -8,6 +8,7 @@
 // key or moving a row changes an id, and the key the person set then stays in settings.json but does nothing. A change
 // here must be on purpose: write the file again with UPDATE_PINS=1 npm test -- ops.pin, and say in the pull request which
 // ids changed and why.
+import { filePath } from "../support/here";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command } from "../../src/bridge";
 import { fakeScene } from "../../scenes";
@@ -29,7 +30,7 @@ interface Fs {
 }
 const proc = (globalThis as unknown as { process: { getBuiltinModule(id: "node:fs"): Fs; env: Record<string, string | undefined> } }).process;
 const fs = proc.getBuiltinModule("node:fs");
-const here = decodeURIComponent(new URL(import.meta.url).pathname);
+const here = filePath(import.meta.url);
 const PIN = `${here.slice(0, here.lastIndexOf("/"))}/../fixtures/ops.txt`;
 
 const PLATFORMS: readonly Platform[] = ["other", "mac"];

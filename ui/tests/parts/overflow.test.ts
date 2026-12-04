@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Overflow from "../../src/parts/Overflow.svelte";
 import type { ListEntry } from "../../src/parts/menu/list";
 import { closeMenu, menuVisible } from "../../src/parts/menu/openMenu";
-import { TIP_DELAY_MS, hideTip, tipView } from "../../src/parts/tip.svelte";
+import { TIP_DELAY_MS, hideTip, tipView } from "../../src/parts/tipState.svelte";
 
 let mounted: Record<string, unknown> | null = null;
 let target: HTMLElement;

@@ -6,7 +6,7 @@ import { INSERT_SLOTS, VOICE_PRESETS, VOICE_STRENGTH_DEFAULT } from "../../../sr
 import { fakeScene, reduceMixer } from "../../../scenes";
 import { FAKE_VOICE_NONE, reduceVoicePreset } from "../../../scenes";
 import { historyRowText, type StepContext } from "../../../src/features/history/stepText";
-import { contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu } from "../../../src/parts/menu/contextMenuState.svelte";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { parseStrength, stepStrength, strengthAt, voiceLabel } from "../../../src/features/mixer/voice";
 import { cancelDrag } from "../../../src/state/drag.svelte";

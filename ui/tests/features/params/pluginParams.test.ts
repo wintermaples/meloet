@@ -5,7 +5,7 @@ import type { AppState, Command, PluginSlotRef, StatusMessage } from "../../../s
 import { createFakeTransport, fakeScene, fakeState, type FakeState } from "../../../scenes";
 import { FAKE_TABLES, FakeParamTables, fakeParamTable } from "../../../scenes";
 import { ParamTableBook } from "../../../src/bridge/paramTable";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { stepDb } from "../../../src/features/mixer/control.svelte";
 import { KEY_COMMIT_MS, KeySteps } from "../../../src/parts/mixDrag";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";

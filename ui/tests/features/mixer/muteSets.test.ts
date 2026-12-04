@@ -7,7 +7,7 @@ import { MUTE_SET_NAME_MAX } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
 import { arpToggle } from "../../../src/features/input/arpTarget";
 import LowerBand from "../../../src/shell/LowerBand.svelte";
-import { closeContextMenu, contextMenu, listEntries, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, listEntries, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../../src/shell/menu/menus";
 import MuteSetBox from "../../../src/features/mixer/MuteSetBox.svelte";
 import { closeMuteSetBox, muteSetBox, muteSetBoxResult, muteSetEntries, muteSetName } from "../../../src/features/mixer/muteSets.svelte";

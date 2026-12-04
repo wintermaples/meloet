@@ -1,5 +1,6 @@
 meloet
-Version 0.8.0. Licensed under MIT or Apache-2.0 (LICENSE-MIT, LICENSE-APACHE).
+Version 0.8.0. Licensed under MPL-2.0 (LICENSE).
+The source code of meloet is at https://github.com/wintermaples/meloet.
 
 This file lists the work of others that ships with meloet. The about dialog of meloet
 (Help > About meloet > Open source licenses) shows the same list with the full license texts.

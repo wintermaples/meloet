@@ -14,7 +14,7 @@ import * as app from "../../support/fake-app.svelte";
 
 vi.mock("../../../src/state/app.svelte", () => import("../../support/fake-app.svelte"));
 
-const LIST: LicenseList = { meloet: { version: "0.3.0", license: "MIT OR Apache-2.0" }, sounds: [], fonts: [], parts: [] };
+const LIST: LicenseList = { meloet: { version: "0.3.0", license: "MPL-2.0" }, sounds: [], fonts: [], parts: [] };
 
 let mounted: Record<string, unknown> | null = null;
 let target: HTMLElement;

@@ -19,7 +19,7 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 ## Rules
 
 - Rust, Tauri 2, Svelte 5 and TypeScript.
-- Code is MIT and Apache-2.0. Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`. Do not change files of MPL-2.0 parts.
+- Code is under MPL-2.0 (`LICENSE`). Do not bring in GPL or AGPL parts. After adding a dependency, run `node licenses/check.mjs`. Do not change files of third-party MPL-2.0 parts.
 - Only `ui/src/bridge/` knows Tauri on the screen side (`crates/meloet-app` on the Rust side). Screen parts use only the bridge's functions.
 - The screen is a copy of Rust's state. It sends only intents and does not decide state by itself.
 - Use values by their spec names (`color.gray.4`, `size.meter.slim`, `space.3` …) from `ui/src/design/`. Do not add colors, text sizes or spaces. When a value is missing from the table, do not make one: ask in the report.

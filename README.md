@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/wintermaples/meloet/actions/workflows/ci.yml"><img src="https://github.com/wintermaples/meloet/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0"></a>
 </p>
 
 <p align="center">English | <a href="README.ja.md">日本語</a></p>
@@ -133,10 +133,11 @@ The setup, the checks, building the deb and the development tools are in [`docs/
 
 ## License
 
-The code is under either of these, at your choice:
+The code is under the Mozilla Public License 2.0 ([`LICENSE`](LICENSE)):
 
-- MIT ([`LICENSE-MIT`](LICENSE-MIT))
-- Apache License 2.0 ([`LICENSE-APACHE`](LICENSE-APACHE))
+> This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+Versions up to 0.8.0 were under MIT or Apache-2.0.
 
 The font IBM Plex is under OFL-1.1. The sound material is CC0, CC BY or MIT. The credits for the sound pack and the parts are in [`NOTICE`](NOTICE) and in "About meloet" in the app.
 

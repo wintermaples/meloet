@@ -25,7 +25,7 @@ What is installed:
 | `/usr/bin/meloet-plughost` | Runs plugins (meloet starts it itself; you do not start it directly) |
 | `/usr/bin/meloet-mcp` | The bridge between AI apps and meloet (the AI app starts it; you do not start it directly. See "Link to AI") |
 | `/usr/share/applications/meloet.desktop` | Puts meloet in the list of apps |
-| `/usr/share/doc/meloet/` | The licenses (`LICENSE-MIT`, `LICENSE-APACHE`) and the credits of the parts it uses (`NOTICE`) |
+| `/usr/share/doc/meloet/` | The license (`LICENSE`, MPL-2.0) and the credits of the parts it uses (`NOTICE`) |
 
 ## Connecting a keyboard
 

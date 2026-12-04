@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/wintermaples/meloet/actions/workflows/ci.yml"><img src="https://github.com/wintermaples/meloet/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="#ライセンス"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="ライセンス: MIT OR Apache-2.0"></a>
+  <a href="#ライセンス"><img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="ライセンス: MPL-2.0"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> | 日本語</p>
@@ -133,10 +133,11 @@ scripts/check-all.sh
 
 ## ライセンス
 
-コードは次のどちらかを選んで使えます。
+コードのライセンスは Mozilla Public License 2.0（[`LICENSE`](LICENSE)）です。
 
-- MIT（[`LICENSE-MIT`](LICENSE-MIT)）
-- Apache License 2.0（[`LICENSE-APACHE`](LICENSE-APACHE)）
+> This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+0.8.0 までの版は、MIT か Apache-2.0 でした。
 
 フォントの IBM Plex は OFL-1.1 です。音の素材は CC0、CC BY、MIT のどれかです。音の素材の包みと部品の帰属表示は、[`NOTICE`](NOTICE) と、アプリの「meloet について」にあります。
 

@@ -202,7 +202,7 @@ describe("status line", () => {
 describe("「meloet について」: copied sources (Signalsmith Stretch, Linear)", () => {
   it("upstream vendored parts become part rows by name and version (under the MIT heading)", () => {
     const list: LicenseList = {
-      meloet: { version: "0.1.0", license: "MIT OR Apache-2.0" },
+      meloet: { version: "0.1.0", license: "MPL-2.0" },
       sounds: [],
       fonts: [],
       upstream: [

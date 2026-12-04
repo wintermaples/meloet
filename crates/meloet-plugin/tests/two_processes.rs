@@ -741,7 +741,8 @@ mod both {
         let began = Instant::now();
         let nothing = control.read(&mut buffer).unwrap_err();
         assert_eq!(nothing.kind(), std::io::ErrorKind::TimedOut);
-        assert!(began.elapsed() >= Duration::from_millis(50));
+        // A wait of Windows ends at a tick of its clock, up to 16 ms early.
+        assert!(began.elapsed() >= Duration::from_millis(34));
         assert!(!launch::wait_readable(control, Duration::from_millis(20)));
         assert_eq!(host.ended(), Some(0));
     }

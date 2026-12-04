@@ -1,5 +1,6 @@
-//! Human names for the audio outputs and inputs (PipeWire device Routes), and the
-//! PC-wide clock settings. This crate only reads; it never changes a Route or a setting.
+//! Human names for the audio outputs and inputs (PipeWire device Routes; on Windows the
+//! endpoints of the MMDevice API), and the PC-wide clock settings. This crate only reads; it
+//! never changes a Route, an endpoint or a setting.
 
 #[cfg(not(any(target_os = "linux", windows)))]
 compile_error!("meloet-devices is written for Linux and Windows only");
@@ -17,6 +18,8 @@ mod windows;
 use windows as imp;
 
 pub mod facts;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod mmdevice;
 mod watcher;
 
 pub use watcher::{DeviceWatcher, DevicesError, DevicesEvent};
@@ -31,17 +34,21 @@ pub struct DevicesPicture {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Endpoint {
     /// `<device.name>:<route name>`, or the node name when there is no Route. Stable across replugging.
+    /// On Windows the endpoint's stable id (`PKEY_AudioEndpoint_StableId`), else its endpoint id.
     pub id: String,
     pub name: String,
     pub friendly: Option<Friendly>,
     pub availability: Availability,
     pub link: LinkKind,
     pub active: bool,
+    /// What a stream is opened by: the node name; on Windows the endpoint id (`IMMDevice::GetId`).
     pub node_name: Option<String>,
     pub device_name: Option<String>,
-    /// `device.description`, the name the PC shows for the device.
+    /// `device.description`, the name the PC shows for the device; on Windows the adapter's
+    /// name (`PKEY_DeviceInterface_FriendlyName`).
     pub device_description: Option<String>,
     /// How many channels the node has (`audio.channels`). `None`: no node, or it does not say.
+    /// On Windows those of the shared-mode mix format.
     pub channels: Option<u8>,
 }
 
@@ -88,6 +95,8 @@ pub enum LinkKind {
     Plug,
 }
 
+/// PipeWire's `settings`. Always empty on Windows, which runs each endpoint at a rate and a
+/// period of its own and fixes none for the whole PC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ClockSettings {
     pub rate: Option<u32>,

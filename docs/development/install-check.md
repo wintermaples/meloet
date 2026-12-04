@@ -39,7 +39,7 @@ When you start it from the terminal with `meloet`, one of these lines is printed
 - [ ] Before the keyboard is connected, the input meter shows 「鍵盤を USB でつなぐと、ここに出ます。つながなくても、マウスで音を書けます。」.
 - [ ] When the USB keyboard is plugged in, its name is shown in the input meter.
 - [ ] 「音をどこから鳴らしますか」 and the list of outputs are shown. The test sound of a row plays. Enter decides.
-- [ ] Pressing a key lights the keyboard picture in the input meter. At this point it still plays a sine wave.
+- [ ] Pressing a key shows the note (such as C4) under 「いま押している音」 in the input meter. While the band 「音の素材（約 240 MB）を取りにいきます」 is on the right of the input meter, the keyboard picture is not shown; once the sound pack is all here (section 4), pressing a key lights the keyboard picture too. At this point it still plays a sine wave.
 - [ ] Write down the buffer number on the status line (24.04 and 26.04 have different versions of PipeWire).
 
 ## 4. Download the sound pack

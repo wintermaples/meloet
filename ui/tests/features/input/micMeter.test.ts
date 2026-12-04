@@ -152,22 +152,34 @@ describe("mic meter (spec 3 (94-17, 38-B), mic meter background and line)", () =
 });
 
 describe("input meter split left and right in the smallest window (spec 3 (94-16, 37-A), mock R12-Meters)", () => {
-  // fakes the width of ruler (the hidden copy) and of the half box.
+  // fakes the width of ruler (the hidden copy) and of the half box: offsetWidth and clientWidth rounded, as a browser gives them.
   function withWidths(parts: Record<string, number>, boxes: { left: number; right: number }, run: () => void): void {
     const proto = HTMLElement.prototype;
     const offset = Object.getOwnPropertyDescriptor(proto, "offsetWidth");
     const client = Object.getOwnPropertyDescriptor(proto, "clientWidth");
+    const rect = Object.getOwnPropertyDescriptor(Element.prototype, "getBoundingClientRect");
+    const widthOf = (el: HTMLElement): number => {
+      const part = el.dataset.part ?? "";
+      const isBox = (part === "left" || part === "right") && !el.closest(".ruler");
+      return isBox ? boxes[part as "left" | "right"] : (parts[part] ?? 0);
+    };
     Object.defineProperty(proto, "offsetWidth", {
       configurable: true,
       get(this: HTMLElement) {
-        return parts[this.dataset.part ?? ""] ?? 0;
+        return Math.round(parts[this.dataset.part ?? ""] ?? 0);
       },
     });
     Object.defineProperty(proto, "clientWidth", {
       configurable: true,
       get(this: HTMLElement) {
         const part = this.dataset.part;
-        return part === "left" || part === "right" ? boxes[part] : 0;
+        return part === "left" || part === "right" ? Math.round(boxes[part]) : 0;
+      },
+    });
+    Object.defineProperty(Element.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value(this: HTMLElement) {
+        return new DOMRect(0, 0, widthOf(this), 0);
       },
     });
     try {
@@ -177,6 +189,7 @@ describe("input meter split left and right in the smallest window (spec 3 (94-16
       else delete (proto as unknown as Record<string, unknown>).offsetWidth;
       if (client) Object.defineProperty(proto, "clientWidth", client);
       else delete (proto as unknown as Record<string, unknown>).clientWidth;
+      if (rect) Object.defineProperty(Element.prototype, "getBoundingClientRect", rect);
     }
   }
   const PARTS = { left: 500, right: 400, who: 100, keys: 200, target: 80, monitor: 60 };
@@ -213,4 +226,13 @@ describe("input meter split left and right in the smallest window (spec 3 (94-16
       });
     });
   }
+
+  it("a left half that needs less than a pixel more than its box hides 「弾くと鳴る先」 (rounded widths would show it cut)", () => {
+    withWidths({ ...PARTS, left: 640.4 }, { left: 639.5, right: 639.5 }, () => {
+      const s = scene("vocalTrack");
+      s.keyboards.velocityFixed = { on: false, value: 100 };
+      show(InputMeter, s);
+      expect(shown().target).toBe(false);
+    });
+  });
 });

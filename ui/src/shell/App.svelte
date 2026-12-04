@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onMount, type Component } from "svelte";
   import type { AppState } from "../bridge";
-  import { openDialogs, type FrontDialog } from "../commands/back";
+  import { dialogInFront, openDialogs, takesKeys, type FrontDialog } from "../commands/back";
   import { AboutDialog, KeyListDialog } from "../features/help";
   import { AiRecordBox, ProposalBox, AiPointBox } from "../features/ai";
   import { Palette } from "../features/palette";
@@ -118,7 +118,7 @@
   <!-- The open dialogs, the one that has the keys last (on top). The latency dialog takes the place of the sound settings
        (in mock F7-Latency the sound settings are not seen). -->
   {#each paintedDialogs(state) as d (d)}
-    <div class="dialog" data-dialog={d}>
+    <div class="dialog" data-dialog={d} use:takesKeys={d === dialogInFront(state)}>
       {#if d === "exported"}
         {@const run = exportedOpen(state)}
         {#if run}<ExportedDialog {run} />{/if}

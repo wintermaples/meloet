@@ -186,6 +186,11 @@ describe("the split meter: one overflow part at the right end of the whole row",
       const part = this.dataset.part;
       return part === "left" ? 600 : part === "right" ? right : 0;
     });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const part = this instanceof HTMLElement ? (this.dataset.part ?? "") : "";
+      const box = !this.closest(".ruler") && (part === "left" || part === "right");
+      return new DOMRect(0, 0, box ? (part === "left" ? 600 : right) : (SPLIT[part] ?? 0), 0);
+    });
   }
 
   it("with room, 「効果 ▾」 is in the row and there is no overflow part", () => {

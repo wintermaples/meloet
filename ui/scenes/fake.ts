@@ -7510,6 +7510,10 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
       else if (ws.settings) ws.settings = null;
       else bands.back();
       break;
+    // The fake keeps no file, so closing always asks about the unsaved changes.
+    case "quit":
+      ws.songDialog ??= { id: 1, kind: "unsaved", title: state.song.name, previous: false };
+      break;
     // The fake keeps no file: every answer just puts the dialog away.
     case "answerSongDialog":
       if (ws.songDialog?.id === command.dialog) ws.songDialog = null;

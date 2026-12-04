@@ -25,7 +25,7 @@
   import { favoriteCount, rowIs, shelfCounts, shelfModel, withBox, type ShelfEntry, type ShelfRow } from "./shelfList";
   import { effectRefName, formatName, formatsTip, pluginRowOf, rowHasKey, sameSound, soundRefName } from "../../model/sounds";
   import { sfzRowNote, sfzRowTip } from "../../model/sfz";
-  import { pickCommand, pickedRow, sampleCommand, shelfPicks, shelfUi, toggleHeading } from "./shelfUi.svelte";
+  import { pickCommand, pickedRow, sampleCommand, shelfKeysBack, shelfPicks, shelfUi, toggleHeading } from "./shelfUi.svelte";
   import MaterialList from "./MaterialList.svelte";
   import { materialCounts } from "./materialList";
   import { addedFileOfSound, unaddMenu } from "./unadd";
@@ -74,15 +74,25 @@
 
   // When it opens, or when the mode (new track, replace, put in effect) changes, send keys to the shelf and show the list of that mode.
   const modeKey = $derived(JSON.stringify(shelf.mode));
+  let lastMode: string | null = null;
   $effect(() => {
     void modeKey;
     untrack(() => {
-      shelfUi.keys = true;
+      // An effect mode ends in 「新しいトラック」 when its effect went in (or its slot went away): the keys stay where they are.
+      const ended = (lastMode === "insertEffect" || lastMode === "replaceEffect") && shelf.mode.kind === "newTrack";
+      lastMode = shelf.mode.kind;
+      if (!ended) shelfUi.keys = true;
       // A material still chosen (the screen loaded again) keeps the list of materials.
       shelfUi.view =
         shelf.mode.kind === "insertEffect" || shelf.mode.kind === "replaceEffect" ? "effects" : shelf.material !== null ? "materials" : "instruments";
     });
   });
+
+  /** 「入れる」, 「トラック N を作る」, 「入れかえる」: the same decision as Enter, so the keys go back to the song. */
+  function decide(): void {
+    send({ type: "shelfConfirm" });
+    shelfKeysBack(document);
+  }
 
   function pick(row: ShelfRow): void {
     shelfUi.keys = true;
@@ -412,7 +422,7 @@
         >
       {/if}
       <div class="buttons">
-        <Button primary onclick={() => send({ type: "shelfConfirm" })} disabled={shelf.chosenEffect === null} test="shelf-insert-confirm">
+        <Button primary onclick={decide} disabled={shelf.chosenEffect === null} test="shelf-insert-confirm">
           {mode.kind === "replaceEffect" ? t("button.replaceInstrument") : t("button.insertEffect")}
           <span class="m-num m-lbl">{t("key.enter")}</span>
         </Button>
@@ -449,7 +459,7 @@
       <span class="accent">{t("shelf.auditioning")}</span>
       <span class="say">{t(shelf.mode.kind === "replace" ? "msg.auditionReplace" : "msg.audition")}</span>
       <div class="buttons">
-        <Button primary onclick={() => send({ type: "shelfConfirm" })} disabled={busy} test="shelf-confirm">
+        <Button primary onclick={decide} disabled={busy} test="shelf-confirm">
           {shelf.mode.kind === "replace" ? t("button.replaceInstrument") : t("button.makeTrack", { number: app.song.tracks.length + 1 })}
           <span class="m-num m-lbl">{t("key.enter")}</span>
         </Button>

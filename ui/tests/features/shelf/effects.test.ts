@@ -94,9 +94,10 @@ describe("shelf opened from 「空き ＋」 (insertEffect)", () => {
     const choose = (effect: string) => [{ type: "shelfChooseEffect", effect: { kind: "builtin", effect } }];
     expect(press(s, "ArrowDown")).toEqual(choose("reverb"));
     expect(press(s, "ArrowUp")).toEqual(choose("eq4"));
-    expect(press(s, "Enter")).toEqual([{ type: "shelfConfirm" }]);
     // F is the favorite of the chosen effect (spec 4 (In the shelf (effects): favorite mark)).
     expect(press(s, "f")).toEqual([{ type: "toggleFavoriteEffect", effect: { kind: "builtin", effect: "compressor" } }]);
+    expect(press(s, "Enter")).toEqual([{ type: "shelfConfirm" }]);
+    shelfUi.keys = true;
     s.shelf.chosenEffect = null;
     expect(press(s, "Enter")).toEqual([]);
     expect(press(s, "f")).toEqual([]);

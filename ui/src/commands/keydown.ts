@@ -17,7 +17,7 @@ import { cancelDrag, pointerHeld, watchPointer } from "../state/drag.svelte";
 import { prView, zoomArrangeBy, zoomBy } from "../state/view.svelte";
 import { selectedInsert, stripFrozen } from "../model/params";
 import { songDialogEnter } from "../model/songDialog";
-import { shelfConfirmCommand, shelfFavoriteCommand, shelfHasKeys, shelfHasPick, shelfSampleCommand, shelfStepCommand, shelfToggle, shelfUi } from "../features/shelf/shelfUi.svelte";
+import { shelfConfirmCommand, shelfFavoriteCommand, shelfHasKeys, shelfHasPick, shelfKeysBack, shelfSampleCommand, shelfStepCommand, shelfToggle, shelfUi } from "../features/shelf/shelfUi.svelte";
 import { startRename } from "../state/trackEdit.svelte";
 import { shownTick } from "../time/position";
 import { laneDeleteCommand } from "../features/automation/laneKeys";
@@ -401,6 +401,7 @@ export function runKeyAction(
   }
   const c = keyCommand(action, state, deps, toPianoRoll);
   if (c) deps.send(c);
+  if (c && action.kind === "shelfConfirm") shelfKeysBack(deps.doc ?? document);
   return c !== null;
 }
 

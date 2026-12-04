@@ -5,6 +5,8 @@ import type { AppState, LanePoints } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import * as A from "../../../src/features/automation/autoGeom";
+import { positionText } from "../../../src/features/automation/laneValue";
+import { arrangeRows } from "../../../src/geom/lanes";
 import { handAt, noteHand } from "../../../src/state/handValue";
 import HistoryHead from "../../../src/features/history/HistoryHead.svelte";
 import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
@@ -121,6 +123,96 @@ describe("F7-Answers92: the band height text and「＋ 帯を足す ▾」", () 
     expect(text(q("[data-test=auto-range-top]"))).toBe("上 −3.0 dB");
     expect(text(q("[data-test=auto-range-bottom]"))).toBe("下 −9.0 dB");
     expect(text(q("[data-test=lane-add-row]"))).toBe("＋ 帯を足す ▾");
+  });
+});
+
+describe("the band height text is drawn above the lanes' canvas (F7-Answers92 lays it over the lane)", () => {
+  // A lane has content-visibility, so what it holds is drawn under the lanes' canvas: the text is in the layer of the clip
+  // names (`.labels`, above the canvas), placed at the lane's top as the rows put it.
+  const DIMS = { trackH: 64, laneH: 48, rowH: 24 };
+  const VOL = [0.64, 0.7, 0.5];
+  const OTHER = [0.6, 0.66];
+  /** laneScale with a second open volume lane on track 2, a mute lane on track 3 and, folded, a lane on track 4. */
+  function lanes(): AppState {
+    const s = structuredClone(scene("laneScale"));
+    const lane = s.song.tracks[0]!.lanes[0]!;
+    s.song.tracks[1]!.lanes = [{ ...lane, laneId: 530 }];
+    s.song.tracks[2]!.lanes = [{ ...lane, laneId: 540, target: { kind: "mute" }, name: { kind: "mute" }, step: true }];
+    s.song.tracks[3]!.lanes = [{ ...lane, laneId: 550 }];
+    s.automation.folded = [...s.automation.folded, { home: { kind: "track", track: s.song.tracks[3]!.id }, target: lane.target }];
+    return s;
+  }
+  const at = (id: number, values: number[]) => points(id, values.map((v, i) => [i * BAR, v]));
+  const ends = (values: number[]) => [`上 ${dbText(Math.max(...values))}`, `下 ${dbText(Math.min(...values))}`];
+  const dbText = (v: number) => positionText({ kind: "volume" }, v)!;
+
+  it("one pair for each open lane on the page with that lane's values, in the clip names' layer at the lane's top; none for a stepped or a folded lane", async () => {
+    POINTS.set(520, at(520, VOL));
+    POINTS.set(530, at(530, OTHER));
+    POINTS.set(540, at(540, [0, 1]));
+    POINTS.set(550, at(550, VOL));
+    const s = lanes();
+    show(Arrange, s);
+    await settle();
+    const tops = qa("[data-test=auto-range-top]");
+    const bottoms = qa("[data-test=auto-range-bottom]");
+    expect(tops.map(text)).toEqual([ends(VOL)[0], ends(OTHER)[0]]);
+    expect(bottoms.map(text)).toEqual([ends(VOL)[1], ends(OTHER)[1]]);
+    expect(text(tops[0]!)).toBe("上 −3.0 dB");
+    const rows = arrangeRows(s.song.tracks, s.automation.folded, DIMS);
+    const placed = rows.lanes.filter((l) => l.lane.laneId === 520 || l.lane.laneId === 530).map((l) => `${l.top}px`);
+    for (const [i, label] of tops.entries()) {
+      expect(label.closest("[data-test=auto-lane]")).toBeNull();
+      expect(label.closest(".labels")).not.toBeNull();
+      const box = label.parentElement!;
+      expect(box.contains(bottoms[i]!)).toBe(true);
+      expect(box.style.top).toBe(placed[i]);
+    }
+  });
+
+  it("with hundreds of tracks, only the lanes of the rows built near the view have them", async () => {
+    const s = structuredClone(scene("laneScale"));
+    const first = s.song.tracks[0]!;
+    s.song.tracks = Array.from({ length: 200 }, (_, i) => ({ ...structuredClone(first), id: 9000 + i, clips: [], lanes: [{ ...first.lanes[0]!, laneId: 9000 + i }] }));
+    for (let i = 0; i < 200; i++) POINTS.set(9000 + i, at(9000 + i, VOL));
+    show(Arrange, s);
+    await settle();
+    const built = qa("[data-test=auto-lane]").length;
+    expect(built).toBeGreaterThan(0);
+    expect(built).toBeLessThan(20);
+    expect(qa(".labels [data-test=auto-range-top]")).toHaveLength(built);
+    expect(qa("[data-test=auto-range-top]")).toHaveLength(built);
+  });
+
+  it("the master's lane says its values there too", async () => {
+    const s = structuredClone(scene("masterFade"));
+    const id = s.song.master.lanes[0]!.laneId;
+    POINTS.set(id, at(id, [0.8, 0]));
+    show(Arrange, s);
+    await settle();
+    expect(qa("[data-test=auto-range-top]").map(text)).toEqual([`上 ${dbText(0.8)}`]);
+    expect(qa("[data-test=auto-range-bottom]").map(text)).toEqual([`下 ${dbText(0)}`]);
+    expect(q("[data-test=auto-range-top]")!.closest(".labels")).not.toBeNull();
+  });
+
+  it("go when the lane closes, and change with the lane's points", async () => {
+    POINTS.set(520, at(520, VOL));
+    const s = lanes();
+    s.song.tracks[1]!.lanes = [];
+    show(Arrange, s);
+    await settle();
+    expect(qa("[data-test=auto-range-top]")).toHaveLength(1);
+    POINTS.set(521, at(521, OTHER));
+    const next = structuredClone(s);
+    next.song.tracks[0]!.lanes[0]!.laneId = 521;
+    app.setState(next);
+    await settle();
+    expect(qa("[data-test=auto-range-top]").map(text)).toEqual([ends(OTHER)[0]]);
+    const shut = structuredClone(next);
+    shut.song.tracks[0]!.lanes = [];
+    app.setState(shut);
+    await settle();
+    expect(qa("[data-test=auto-range-top], [data-test=auto-range-bottom]")).toHaveLength(0);
   });
 });
 

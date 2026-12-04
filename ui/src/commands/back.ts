@@ -4,6 +4,7 @@ import type { AppState, Command, LatencyMeasure } from "../bridge";
 import { about } from "../state/about.svelte";
 import { exportedOpen } from "../features/export/exported";
 import { keyList } from "../features/help/keyList.svelte";
+import { isTyping } from "./chords";
 
 /**
  * Every dialog, in the order they take the keys: the screen's own dialogs first, then the order core's Back closes them
@@ -36,6 +37,20 @@ export function openDialogs(state: AppState): FrontDialog[] {
 /** The dialog that has the keys; null when none is open. A row that opens a dialog is usable only while this is null. */
 export function dialogInFront(state: AppState): FrontDialog | null {
   return DIALOGS.find((d) => IS_OPEN[d](state)) ?? null;
+}
+
+/**
+ * The box of a dialog's place (App.svelte). A dialog that comes in front takes the keys at once: a box being typed in
+ * outside it loses the focus and ends as it does on blur, so the first Esc or Enter belongs to the dialog.
+ */
+export function takesKeys(node: HTMLElement, front: boolean): { update: (front: boolean) => void } {
+  const take = (front: boolean) => {
+    const doc = node.ownerDocument;
+    const el = doc.activeElement;
+    if (front && el instanceof HTMLElement && !node.contains(el) && isTyping(doc)) el.blur();
+  };
+  take(front);
+  return { update: take };
 }
 
 /** 「やめる」 of the latency dialog (Esc): while measuring, stops measuring; otherwise closes the dialog. */

@@ -2344,7 +2344,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-ai"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "libc",
  "meloet-analysis",
@@ -2367,7 +2367,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-analysis"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "ebur128",
  "meloet-engine",
@@ -2379,7 +2379,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-app"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cairo-rs",
  "dbus",
@@ -2401,7 +2401,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "ebur128",
  "lofty",
@@ -2432,7 +2432,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-devices"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "pipewire",
  "serde_json",
@@ -2440,7 +2440,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-engine"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cpal",
  "libc",
@@ -2454,7 +2454,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-export"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "flacenc",
  "lofty",
@@ -2466,14 +2466,14 @@ dependencies = [
 
 [[package]]
 name = "meloet-mcp"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "meloet-midi"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "alsa",
  "libc",
@@ -2482,11 +2482,11 @@ dependencies = [
 
 [[package]]
 name = "meloet-model"
-version = "0.8.0"
+version = "0.9.0"
 
 [[package]]
 name = "meloet-os"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "dbus",
  "dirs",
@@ -2496,7 +2496,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-plughost"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "libc",
  "livi",
@@ -2512,7 +2512,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-plugin"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "libc",
  "meloet-model",
@@ -2524,7 +2524,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-protocol"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "meloet-model",
  "serde",
@@ -2534,7 +2534,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-smf"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "meloet-model",
  "meloet-os",
@@ -2542,7 +2542,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-songfile"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64 0.23.1",
  "meloet-model",
@@ -2554,7 +2554,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-sound"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "libc",
  "meloet-engine",
@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "meloet-soundfiles"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "meloet-model",
  "meloet-os",
@@ -2581,14 +2581,14 @@ dependencies = [
 
 [[package]]
 name = "meloet-stretch"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "meloet-testkit"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "meloet-os",
 ]

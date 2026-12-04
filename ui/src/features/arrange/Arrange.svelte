@@ -12,6 +12,7 @@
     REPEAT_COUNT_DEFAULT,
     REPEAT_COUNT_MAX,
     type ClipView,
+    type LaneView,
     type LiveNote,
     type RecordingView,
     type TakeNotes,
@@ -30,7 +31,7 @@
   import * as W from "./wave";
   import { liveNotesBook, songWaveBook } from "./clipData.svelte";
   import { takeNotesBook, type ClipTake } from "../../state/takeBook.svelte";
-  import { WriteLine, AutoLane } from "../automation";
+  import { WriteLine, AutoLane, LaneOverlay, type LaneOverlayData } from "../automation";
   import { platformOf } from "../../commands/chords";
   import HScrollbar from "../../parts/HScrollbar.svelte";
   import { TrackHeads } from "../tracks";
@@ -61,7 +62,7 @@
   import { changeCount, summaries } from "../../geom/tempoGeom";
   import { pickClips } from "../../state/pick";
   import { arrangeRows, showsAddRow } from "../../geom/lanes";
-  import { masterOwner } from "../../model/lanes";
+  import { masterOwner, type LaneOwner } from "../../model/lanes";
   import FadeBox from "./FadeBox.svelte";
   import { folderClipRects, folderLayout } from "../../geom/folders";
   import { bandHeight, CompBand } from "../takes";
@@ -1288,6 +1289,29 @@
   const rowEntries = new WeakMap<TrackView, Run<TrackView>>();
   const builtRows = $derived(runsKept(rowTracks, nearSpans.from, nearSpans.to, pressedRow === null ? [] : [pressedRow], rowEntries));
   const lanesOf = $derived(byKey(rows.lanes, (l) => l.track.id));
+  // What an open lane shows over its line (「上」「下」, the frame of a box) is drawn in the layer of the clip names, above the lanes'
+  // canvas, at the lane's top: the lane itself has content-visibility. Only the lanes on the page (built rows, the master's) hand it in.
+  const laneKey = (owner: LaneOwner, lane: LaneView) => owner.id + JSON.stringify(lane.target);
+  let overs = $state.raw<ReadonlyMap<string, LaneOverlayData>>(new Map());
+  function overOf(owner: LaneOwner, lane: LaneView): (over: LaneOverlayData) => () => void {
+    const key = laneKey(owner, lane);
+    return (over) => {
+      overs = new Map(overs).set(key, over);
+      return () => {
+        if (overs.get(key) !== over) return;
+        const next = new Map(overs);
+        next.delete(key);
+        overs = next;
+      };
+    };
+  }
+  const overlays = $derived(
+    rows.lanes.flatMap((l) => {
+      const key = laneKey(l.track, l.lane);
+      const over = overs.get(key);
+      return over ? [{ key, over, top: l.top }] : [];
+    }),
+  );
   const spotsAt = $derived(byKey(folderLay.spots, (s) => s.at));
   function pressRow(e: PointerEvent): void {
     if (lanesBox) pressedRow = spanAt(rows.bottoms, e.clientY - lanesBox.getBoundingClientRect().top);
@@ -2018,7 +2042,7 @@
               <CompBand band={comp} {view} {map} {busy} snap={compSnap} {waveBook} {waveSizes} />
             {/if}
             {#each lanesOf.get(track.id) ?? [] as l (JSON.stringify(l.lane.target))}
-              <AutoLane {track} lane={l.lane} {view} {map} {busy} {onreading} />
+              <AutoLane {track} lane={l.lane} {view} {map} {busy} {onreading} onover={overOf(track, l.lane)} />
             {/each}
             {#if showsAddRow(track)}<div class="add-row"></div>{/if}
           {/if}
@@ -2030,7 +2054,7 @@
           {#if rows.master.folded}
             <div class="add-row" data-test="master-lane-folded"></div>
           {:else}
-            <AutoLane track={masterLanes} lane={masterLanes.lanes[0]!} {view} {map} {busy} {onreading} />
+            <AutoLane track={masterLanes} lane={masterLanes.lanes[0]!} {view} {map} {busy} {onreading} onover={overOf(masterLanes, masterLanes.lanes[0]!)} />
           {/if}
         {/if}
         <div class="fill" use:glSlot={{ kind: "rects", rects: lanePicture.rects, waves: laneWaves, shiftX: view.scrollX - lanePicture.from }}></div>
@@ -2070,6 +2094,9 @@
           {/if}
         </div>
         <div class="labels">
+          {#each overlays as o (o.key)}
+            <LaneOverlay over={o.over} top={o.top} />
+          {/each}
           {#each labels as c (c.id)}
             <div class="clip-label" style:left="{c.x}px" style:top="{c.y}px" style:width="{c.w}px">
               {#if c.mark === "square"}

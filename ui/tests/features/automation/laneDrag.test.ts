@@ -9,6 +9,7 @@ import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { cancelDrag, dragReading } from "../../../src/state/drag.svelte";
 import { watchSlots, type GlRect, type GlSlot } from "../../../src/gl/slot";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
+import { arrangeRows } from "../../../src/geom/lanes";
 import * as app from "../../support/fake-app.svelte";
 
 vi.mock("../../../src/state/app.svelte", () => import("../../support/fake-app.svelte"));
@@ -309,6 +310,35 @@ describe("the reading in place of a lane", () => {
     expect(b.closest("[data-test=auto-lane]")).toBeNull();
     pointer("pointerup", 300, 24);
     expect(box()).toBeNull();
+  });
+});
+
+describe("the frame of a box drawn on a lane", () => {
+  // R10-AutoEdit draws the box over the line and the points: it is in the layer above the lanes' canvas (the lane is drawn under it).
+  it("is in the clip names' layer at the lane's place while it is drawn, and so is the stretch it leaves after release", async () => {
+    const state = fakeScene("autoMove")!.state;
+    app.setState(state);
+    mounted = mount(Arrange, { target });
+    flushSync();
+    await settle();
+    const p = squares();
+    const [x0, y0, x1, y1] = [p[1]!.x + 10, 50, p[2]!.x + 60, 90];
+    const laneTop = arrangeRows(state.song.tracks, state.automation.folded, { trackH: 64, laneH: 48, rowH: 24 }).lanes[0]!.top;
+    const placed = (el: HTMLElement) => ({
+      inLane: el.closest("[data-test=auto-lane]") !== null,
+      inLayer: el.closest(".labels") !== null,
+      top: el.parentElement!.style.top,
+      box: [el.style.left, el.style.top, el.style.width, el.style.height],
+    });
+    pointer("pointerdown", x0, y0);
+    pointer("pointermove", x1, y1);
+    const box = target.querySelector<HTMLElement>("[data-test=auto-box]")!;
+    expect(placed(box)).toEqual({ inLane: false, inLayer: true, top: `${laneTop}px`, box: [`${x0}px`, `${y0}px`, `${x1 - x0}px`, `${y1 - y0}px`] });
+    pointer("pointerup", x1, y1);
+    expect(target.querySelector("[data-test=auto-box]")).toBeNull();
+    const range = target.querySelector<HTMLElement>("[data-test=auto-range]")!;
+    expect(range).not.toBeNull();
+    expect(placed(range)).toMatchObject({ inLane: false, inLayer: true, top: `${laneTop}px` });
   });
 });
 

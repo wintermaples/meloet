@@ -1,6 +1,7 @@
 <!-- The time side of an open automation lane in the arrange (spec 2 "Automation point", spec 3 (Y16), mock R10-AutoEdit, F6-AutoRec, F6-AutoRest).
      Lines and points are WebGL (one canvas of the arrange's arrangeLanes region; no new region); the border of the part being written is HTML.
-     The reading in place is the arrange's box (onreading): this box has content-visibility, so it clips what it holds and is drawn under the canvas with it.
+     The reading in place is the arrange's box (onreading), and 「上」「下」 and the frame of a box are drawn by the arrange over the line (onover, LaneOverlay.svelte):
+     this box has content-visibility, so it clips what it holds and is drawn under the canvas with it.
      Pressing and releasing on an empty place adds a point (with the value on the line at that place, snapped to the start of a beat). Holding a point and moving it changes the value up and down, and the position sideways.
      Holding and moving from an empty place chooses by a box. A point is removed by pressing it twice, or by choosing it and pressing Delete (laneKeys.ts).
      While dragging, only the screen moves first, and one intent is sent on release. Esc cancels (cancelDrag in state/drag.svelte.ts).
@@ -28,6 +29,7 @@
   import { bareText, handPosition, positionText } from "./laneValue";
   import { valueAt } from "../../model/curve";
   import { hasLaneRef, isOnTrack, laneSteps, type LaneOwner } from "../../model/lanes";
+  import type { LaneOverlayData } from "./LaneOverlay.svelte";
 
   interface Props {
     track: LaneOwner;
@@ -37,8 +39,10 @@
     busy: boolean;
     /** Where the pointer is (client coordinates) while this lane has a reading in place, null when it has none: the arrange shows the box over its lanes, as the piano roll does for its parts. */
     onreading?: (at: { x: number; y: number } | null) => void;
+    /** Hands the arrange, once the lane is on the page, what the lane shows over its line (read live); the arrange draws it at the lane's top. Returns what takes it back. */
+    onover?: (over: LaneOverlayData) => () => void;
   }
-  let { track, lane, view, map, busy, onreading }: Props = $props();
+  let { track, lane, view, map, busy, onreading, onover }: Props = $props();
 
   const automation = $derived(current.state!.automation);
   const transport = $derived(current.state!.transport);
@@ -330,6 +334,17 @@
   const boxFrame = $derived(
     box?.moved ? { x: Math.min(box.x0, box.x), y: Math.min(box.y0, box.y), w: Math.abs(box.x - box.x0), h: Math.abs(box.y - box.y0) } : null,
   );
+  const frame = $derived(boxFrame ? { ...boxFrame, test: "auto-box" as const } : rangeFrame ? { ...rangeFrame, test: "auto-range" as const } : null);
+  onMount(() =>
+    onover?.({
+      get ends() {
+        return ends;
+      },
+      get frame() {
+        return frame;
+      },
+    }),
+  );
 
   // ---- The rec border of the part being written (from the start of writing to the play line. The line moves every frame, so only the right edge is written per frame) ----
 
@@ -372,25 +387,8 @@
   oncontextmenu={context}
   data-test="auto-lane"
 >
-  {#if ends}
-    <span class="m-num m-lbl end top" data-test="auto-range-top">{t("lane.rangeTop", { value: ends.hi })}</span>
-    <span class="m-num m-lbl end bottom" data-test="auto-range-bottom">{t("lane.rangeBottom", { value: ends.lo })}</span>
-  {/if}
   {#if writing}
     <div class="rec-frame" bind:this={recFrame} style:left="{Math.max(0, tickToX(view, writing.fromTick))}px" data-test="auto-writing"></div>
-  {/if}
-  {#if rangeFrame && !boxFrame}
-    <div
-      class="box-frame"
-      style:left="{rangeFrame.x}px"
-      style:top="{rangeFrame.y}px"
-      style:width="{rangeFrame.w}px"
-      style:height="{rangeFrame.h}px"
-      data-test="auto-range"
-    ></div>
-  {/if}
-  {#if boxFrame}
-    <div class="box-frame" style:left="{boxFrame.x}px" style:top="{boxFrame.y}px" style:width="{boxFrame.w}px" style:height="{boxFrame.h}px" data-test="auto-box"></div>
   {/if}
 </div>
 
@@ -411,24 +409,6 @@
     top: 0;
     bottom: 0;
     border: var(--line-hair) solid var(--color-rec);
-    pointer-events: none;
-  }
-  .end {
-    position: absolute;
-    right: var(--space-2);
-    white-space: nowrap;
-    pointer-events: none;
-  }
-  .end.top {
-    top: 0;
-  }
-  .end.bottom {
-    bottom: 0;
-  }
-  .box-frame {
-    position: absolute;
-    z-index: 3;
-    border: var(--line-hair) solid var(--color-accent-ink);
     pointer-events: none;
   }
 </style>

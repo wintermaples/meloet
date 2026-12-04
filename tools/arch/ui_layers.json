@@ -60,7 +60,7 @@
     },
     {
       "edge": "features/arrange -> features/automation",
-      "why": "Arrange.svelte nests AutoLane and WriteLine",
+      "why": "Arrange.svelte nests AutoLane, LaneOverlay and WriteLine",
       "remove": "the shell passes the lanes in (band rebuild)"
     },
     {

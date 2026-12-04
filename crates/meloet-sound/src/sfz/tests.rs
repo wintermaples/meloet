@@ -210,6 +210,65 @@ fn a_stereo_file_plays_its_sides() {
     assert!(peak(&right) < 1e-3);
 }
 
+/// A stereo AIFF file of 24 bits at `RATE`: each 16-bit value at the top of its 24.
+fn aiff(left: &[i16], right: &[i16]) -> Vec<u8> {
+    let e = 31 - RATE.leading_zeros();
+    let mut comm = Vec::new();
+    comm.extend(2u16.to_be_bytes());
+    comm.extend((left.len() as u32).to_be_bytes());
+    comm.extend(24u16.to_be_bytes());
+    comm.extend((16_383 + e as u16).to_be_bytes());
+    comm.extend((u64::from(RATE) << (63 - e)).to_be_bytes());
+    let mut data = vec![0u8; 8];
+    for (l, r) in left.iter().zip(right) {
+        for v in [l, r] {
+            data.extend(&(i32::from(*v) << 8).to_be_bytes()[1..]);
+        }
+    }
+    let mut chunks = Vec::new();
+    chunks.extend(b"COMM");
+    chunks.extend((comm.len() as u32).to_be_bytes());
+    chunks.extend(comm);
+    chunks.extend(b"SSND");
+    chunks.extend((data.len() as u32).to_be_bytes());
+    chunks.extend(data);
+    let mut bytes = b"FORM".to_vec();
+    bytes.extend((4 + chunks.len() as u32).to_be_bytes());
+    bytes.extend(b"AIFF");
+    bytes.extend(chunks);
+    bytes
+}
+
+#[test]
+fn an_aiff_sample_reads_and_plays() {
+    for name in ["a.aif", "B.AIFF", "c.wav"] {
+        assert!(has_sample_ending(Path::new(name)), "{name}");
+    }
+    let f = Folder::new("aiff");
+    let tone: Vec<i16> = (sine(500.0, 0.5, 0.4).iter())
+        .map(|s| (s * 32767.0).round() as i16)
+        .collect();
+    let falling: Vec<i16> = (0..tone.len()).map(|i| -(i as i16 % 1000)).collect();
+    let path = f.write("s.aif", &aiff(&tone, &falling));
+    let file = decode_file(&path, &Budget::new(usize::MAX), Shape::PerChannel).unwrap();
+    assert_eq!(
+        (file.rate, file.channels, file.frames),
+        (RATE as f32, 2, tone.len())
+    );
+    assert_eq!(file.data[0], tone);
+    assert_eq!(file.data[1], falling);
+
+    let quiet = vec![0; tone.len()];
+    f.write("q.aiff", &aiff(&tone, &quiet));
+    let sfz = f.sfz("s.sfz", "<region> sample=q.aiff");
+    let mut s = played(&sfz);
+    on(&mut s, 60, 127);
+    let (left, right) = render(&mut s, 0.3);
+    assert!((hz(&left) - 500.0).abs() < 10.0, "{}", hz(&left));
+    assert!((peak(&left[4800..]) - 0.4).abs() < 0.02, "{}", peak(&left));
+    assert!(peak(&right) < 1e-3);
+}
+
 #[test]
 fn loops_from_the_opcodes_and_from_the_files_smpl_chunk() {
     let f = Folder::new("loops");

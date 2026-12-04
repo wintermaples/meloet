@@ -119,7 +119,7 @@ pub fn pick(
         dialog.set_select_multiple(many);
     }
     if pick == Pick::Reference {
-        // wav, flac, mp3 and ogg (spec 3): the audio files that read.
+        // The audio files that read (spec 3).
         let endings = meloet_protocol::AUDIO_EXTENSIONS;
         let filter = gtk::FileFilter::new();
         for pattern in patterns(&endings) {

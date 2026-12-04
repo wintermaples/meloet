@@ -1,10 +1,13 @@
-//! Reads wav, mp3, flac and ogg files a packet at a time (symphonia 0.6.1). Never on the
+//! Reads wav, aiff, mp3, flac and ogg files a packet at a time (symphonia 0.6.1). Never on the
 //! audio thread, and never the whole file in memory.
 
 use std::fs::File;
 use std::path::Path;
 
-use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
+use symphonia::core::codecs::audio::well_known::{
+    CODEC_ID_PCM_F32BE, CODEC_ID_PCM_F32LE, CODEC_ID_PCM_F64BE, CODEC_ID_PCM_F64LE,
+};
+use symphonia::core::codecs::audio::{AudioCodecId, AudioDecoder, AudioDecoderOptions};
 use symphonia::core::errors::Error;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatReader, TrackType};
@@ -85,6 +88,15 @@ impl From<ReadError> for String {
     }
 }
 
+/// The reader of a float AIFF-C gives no bits per sample; its codec says them.
+fn float_bits(codec: AudioCodecId) -> Option<u32> {
+    match codec {
+        CODEC_ID_PCM_F32LE | CODEC_ID_PCM_F32BE => Some(32),
+        CODEC_ID_PCM_F64LE | CODEC_ID_PCM_F64BE => Some(64),
+        _ => None,
+    }
+}
+
 /// A file being decoded.
 pub struct Decoder {
     format: Box<dyn FormatReader>,
@@ -131,6 +143,7 @@ impl Decoder {
             return Err(ReadError::channels(channels));
         }
         let bits = (params.bits_per_sample)
+            .or_else(|| float_bits(params.codec))
             .and_then(|b| u8::try_from(b).ok())
             .filter(|b| matches!(b, 8 | 16 | 24 | 32 | 64));
         let decoder = symphonia::default::get_codecs()

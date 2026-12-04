@@ -253,6 +253,34 @@ fn a_file_that_is_decoded_is_written_backwards_as_floats() {
 }
 
 #[test]
+fn an_aiff_is_written_backwards_as_floats() {
+    let root = temp_dir("clips-aiff");
+    let store = store(&root);
+    let work = store.work_dir().unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    // 100 stereo frames of 24 bits: left i × 1024, right −(i × 1024).
+    let data: Vec<u8> = (0..100i32)
+        .flat_map(|i| [i * 1024, -i * 1024])
+        .flat_map(|n| n.to_be_bytes()[1..].to_vec())
+        .collect();
+    crate::audiofiles::tests::aiff_of(&work.join("声.aif"), 48_000, 2, 24, None, &data);
+    let aiff = source("声.aif", 100, 48_000, 2, Some(24));
+    let made = reverse(&store, &played(&aiff, 10, 30, 100), "声 2.wav", &[]).unwrap();
+    assert_eq!(
+        (made.frames, made.sample_rate, made.bits),
+        (20, 48_000, Some(32))
+    );
+    let want: Vec<f32> = (10..30)
+        .rev()
+        .flat_map(|i| {
+            let s = (i * 1024) as f32 / 8_388_608.0;
+            [s, -s]
+        })
+        .collect();
+    assert_eq!(floats(&work.join("声 2.wav")), want);
+}
+
+#[test]
 fn a_name_that_is_taken_gets_a_number() {
     let root = temp_dir("clips-names");
     let store = store(&root);

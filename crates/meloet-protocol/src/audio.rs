@@ -20,9 +20,9 @@ pub const CLIP_CENTS_MAX: i8 = 50;
 pub const SOURCE_BPM_MIN: f64 = 30.0;
 pub const SOURCE_BPM_MAX: f64 = 300.0;
 
-/// The endings of the files that read as audio (spec 3 「読めるファイル」), as the status line
-/// lists them: "読めるのは wav ・ mp3 ・ flac ・ ogg".
-pub const AUDIO_EXTENSIONS: [&str; 4] = ["wav", "mp3", "flac", "ogg"];
+/// The endings of the files that read as audio (spec 3 「読めるファイル」): the four the status
+/// line lists ("読めるのは wav ・ mp3 ・ flac ・ ogg"), then AIFF (spec 7, "AIFF files").
+pub const AUDIO_EXTENSIONS: [&str; 6] = ["wav", "mp3", "flac", "ogg", "aif", "aiff"];
 
 /// What a clip of a vocal track has besides `ClipView` (`ClipView::audio`).
 ///

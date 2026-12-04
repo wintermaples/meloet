@@ -97,7 +97,7 @@ pub enum MixerCommand {
     /// (「ミュートのセットの名前を変える」). Nothing for a name that is no name, the name it
     /// has, or the name of another set.
     RenameMuteSet { name: String, to: String },
-    /// 「参考曲を選ぶ…」: the PC's open window for a wav, flac, mp3 or ogg file; the one chosen
+    /// 「参考曲を選ぶ…」: the PC's open window for an audio file (`AUDIO_EXTENSIONS`); the one chosen
     /// becomes the song's reference (only its place is kept). Not a step.
     ChooseReference,
     /// 「外す」: the song has no reference any more. Not a step.

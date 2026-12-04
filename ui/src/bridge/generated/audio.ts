@@ -12,7 +12,7 @@ export const SOURCE_BPM_MIN = 30;
 export const SOURCE_BPM_MAX = 300;
 
 /** The endings of the files that read as audio, as the status line lists them. */
-export const AUDIO_EXTENSIONS: readonly string[] = ["wav","mp3","flac","ogg"];
+export const AUDIO_EXTENSIONS: readonly string[] = ["wav","mp3","flac","ogg","aif","aiff"];
 
 /** The peaks binary (docs/architecture.md 22-17). */
 export const PEAKS_KIND = 4;

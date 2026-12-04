@@ -36,7 +36,7 @@ pub struct CompareArgs {
     /// "five" (default) or "octave".
     #[serde(default)]
     pub bands: BandsArg,
-    /// An audio file (wav, flac, mp3, ogg; absolute path) to compare with in place of the
+    /// An audio file (wav, aiff, flac, mp3, ogg; absolute path) to compare with in place of the
     /// song's reference (「参考曲」).
     #[serde(default)]
     #[schemars(length(min = 1, max = 4096))]

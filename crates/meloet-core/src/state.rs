@@ -887,7 +887,7 @@ pub enum Effect {
     /// 「モノで聞く」, for the engine that plays only (never an export's): only
     /// while a stream is open; [`Input::AudioOpened`] says it again.
     MonoListen(bool),
-    /// The PC's open window for the reference: wav, flac, mp3 or ogg. Answer with
+    /// The PC's open window for the reference: `AUDIO_EXTENSIONS`. Answer with
     /// [`Input::ReferencePicked`].
     PickReference,
     /// Make the file at `path` ready to be heard at `rate`, off the core thread; a later

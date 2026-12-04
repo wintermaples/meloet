@@ -21,8 +21,10 @@ custom-protocol = ["tauri/custom-protocol"]
 dev-hooks = [
     "meloet-core/dev-hooks",
     "dep:cairo-rs",
-    "dep:webview2-com",
-    "dep:windows",
+    "windows/Win32_Graphics_Gdi",
+    "windows/Win32_Graphics_Imaging",
+    "windows/Win32_Storage_Xps",
+    "windows/Win32_System_Com_StructuredStorage",
 ]
 
 [dependencies]
@@ -60,13 +62,18 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
-# Only for the development hooks: the page's picture and its console, through WebView2's own
-# interfaces (the versions tauri 2.12.5 links).
-webview2-com = { version = "0.39.1", optional = true }
-windows = { version = "0.62.2", optional = true, features = [
+# WebView2's own interfaces: the scale of the page under a drop; with the development hooks the
+# page's picture and its console. COM: the PC's open, save and folder windows and File Explorer
+# (pcwindow.rs); with the development hooks the picture of the PC's window (GDI, WIC). The
+# versions tauri 2.12.5 links.
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = [
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_Registry",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]

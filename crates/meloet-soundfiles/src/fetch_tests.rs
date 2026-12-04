@@ -1,5 +1,6 @@
-//! The fetch against a small HTTP server on this PC (never the net): Range, 302, 403, cuts,
-//! broken files, a slow line, a full disk, no server at all, and the look at the catalog.
+//! The fetch against a small HTTP server on this PC (never the net, but for one ignored test):
+//! Range, 302, 403, cuts, broken files, a slow line, a full disk, no server at all, and the look
+//! at the catalog.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
@@ -247,6 +248,7 @@ const PARTS: [(&str, &str, usize); 3] = [
 
 struct Rig {
     dir: PathBuf,
+    root: PathBuf,
     fetcher: Fetcher,
     news: Receiver<PackNews>,
     pack: Pack,
@@ -284,6 +286,7 @@ impl Rig {
         options.read_timeout = Duration::from_secs(2);
         options.retry_pause = Duration::from_millis(10);
         change(&mut options);
+        let root = options.disk.root.clone();
         let (tx, news) = channel();
         let tell = move |n| {
             let _ = tx.send(n);
@@ -291,6 +294,7 @@ impl Rig {
         let fetcher = Fetcher::spawn(options, pack.catalog.clone(), Box::new(tell)).unwrap();
         Rig {
             dir,
+            root,
             fetcher,
             news,
             pack,
@@ -298,7 +302,7 @@ impl Rig {
     }
 
     fn root(&self) -> PathBuf {
-        self.dir.join("sounds")
+        self.root.clone()
     }
 
     /// Everything told until the fetch of `round` ends.
@@ -847,12 +851,80 @@ fn a_kept_catalog_outside_the_rules_is_not_used() {
 }
 
 #[test]
+fn a_deep_place_of_japanese_names_takes_the_pack() {
+    let server = Server::start();
+    let chars = |p: &Path| p.to_string_lossy().chars().count();
+    let rig = Rig::new("pack-deep", &server, &[], |o| {
+        while chars(&o.disk.root) < 300 {
+            o.disk.root.push("音色の フォルダ");
+        }
+    });
+    let told = rig.fetch(1);
+    assert_eq!(last(&told), &PackNews::Done { round: 1 });
+    for (id, version, _) in PARTS {
+        assert!(rig.here(id, version), "{id}");
+    }
+    assert!(chars(&rig.root().join("grandPiano/g1/samples/a.flac")) > 260);
+    assert!(rig.parts_left().is_empty());
+    assert!(meloet_os::fs::free_bytes(&rig.root()).is_some());
+}
+
+#[test]
+fn a_part_the_disk_will_not_take_in_is_kept_for_the_next_fetch() {
+    let server = Server::start();
+    let rig = Rig::new("pack-held", &server, &[], |_| {});
+    // A file where the piano's folder goes.
+    std::fs::create_dir_all(rig.root()).unwrap();
+    std::fs::write(rig.root().join("grandPiano"), b"").unwrap();
+    let told = rig.fetch(1);
+    assert!(
+        matches!(
+            last(&told),
+            PackNews::Failed {
+                failure: PackFailure::CutOff,
+                ..
+            }
+        ),
+        "{told:?}"
+    );
+    let piano = rig.pack.catalog.part_of(B::GrandPiano).unwrap().bytes;
+    assert_eq!(rig.parts_left(), ["grandPiano-g1.tar.part"]);
+    let part = rig.root().join("grandPiano-g1.tar.part");
+    assert_eq!(std::fs::metadata(&part).unwrap().len(), piano);
+    // Placed by the next fetch without asking the net again.
+    std::fs::remove_file(rig.root().join("grandPiano")).unwrap();
+    let told = rig.fetch(2);
+    assert_eq!(last(&told), &PackNews::Done { round: 2 });
+    assert_eq!(server.requests("grandPiano-g1.tar").len(), 1);
+    assert!(rig.here("grandPiano", "g1") && rig.parts_left().is_empty());
+    // A `.part` of a part that is here (its remove failed) goes at the next start.
+    std::fs::write(&part, b"left").unwrap();
+    let disk = Disk {
+        root: rig.root(),
+        covered: Vec::new(),
+    };
+    let mut options = Options::new(disk, None);
+    options.https_only = false;
+    let (tx, news) = channel();
+    let catalog = rig.pack.catalog.clone();
+    let next = Fetcher::spawn(options, catalog, Box::new(move |n| drop(tx.send(n)))).unwrap();
+    next.ask(Job::Fetch { round: 1 });
+    let n = news.recv_timeout(Duration::from_secs(20)).unwrap();
+    assert_eq!(n, PackNews::Done { round: 1 });
+    assert!(!part.exists());
+}
+
+#[test]
 fn the_place_is_in_meloets_data_folder() {
     if let Some(root) = data_root() {
         assert!(
             root.is_absolute() && root.ends_with("meloet/sounds"),
             "{root:?}"
         );
+        #[cfg(windows)]
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            assert_eq!(root, Path::new(&local).join("meloet").join("sounds"));
+        }
     }
     assert_eq!(
         shown(
@@ -865,4 +937,34 @@ fn the_place_is_in_meloets_data_folder() {
         shown(Path::new("/d/meloet/sounds"), Some(Path::new("/h"))),
         "/d/meloet/sounds"
     );
+}
+
+/// The real catalog and the first KiB of one file of it, through meloet's own agent (the PC's
+/// certificates, the release's redirect). Needs the net:
+/// `cargo test -p meloet-soundfiles real_https -- --ignored`.
+#[test]
+#[ignore = "goes to the net (GitHub)"]
+fn real_https_brings_the_catalog_and_a_piece_of_a_file() {
+    let disk = Disk {
+        root: PathBuf::new(),
+        covered: Vec::new(),
+    };
+    let options = Options::new(disk, None);
+    let agent = super::fetch::agent(&options, ureq::tls::RootCerts::PlatformVerifier);
+    let mut answer = agent.get(catalog::ONLINE).call().expect("an answer");
+    assert_eq!(answer.status().as_u16(), 200);
+    let text = (answer.body_mut().with_config())
+        .limit(1 << 20)
+        .read_to_string()
+        .unwrap();
+    let found = catalog::check(&text, &Trust::default()).unwrap();
+    let part = &found.parts[0];
+    let answer = (agent.get(&part.url))
+        .header("Range", "bytes=0-1023")
+        .call()
+        .expect("an answer");
+    assert_eq!(answer.status().as_u16(), 206, "{}", part.url);
+    let piece = answer.into_body().read_to_vec().unwrap();
+    assert_eq!(piece.len(), 1024);
+    assert_eq!(&piece[257..263], b"ustar ");
 }

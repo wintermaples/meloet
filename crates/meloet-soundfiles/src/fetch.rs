@@ -35,6 +35,9 @@ const CATALOG_LIMIT: u64 = 1024 * 1024;
 const CHECKED_FILE: &str = "sounds-checked";
 const CATALOG_FILE: &str = "catalog.json";
 const WORK_PREFIX: &str = ".work-";
+/// How long the rename of an unpacked folder into its place waits, at most, while another
+/// process reads the fresh files (on Windows a virus scanner may read a whole folder first).
+const PLACE_WAIT: Duration = Duration::from_secs(2);
 
 /// The bytes of the pack as they are on the disk, for `PackFetchView`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -181,14 +184,14 @@ impl Disk {
     }
 
     /// Takes away what an earlier run left: half unpacked folders, `.part` files of no part of
-    /// the catalog, and versions the catalog has a newer one of that is here.
+    /// the catalog or of a part that is here, and versions the catalog has a newer one of that
+    /// is here. What cannot be taken away now is tried again at the next start.
     fn tidy(&self, catalog: &Catalog) {
         let Ok(entries) = fs::read_dir(&self.root) else {
             return;
         };
-        let parts: Vec<String> = catalog
-            .parts
-            .iter()
+        let parts: Vec<String> = (catalog.parts.iter())
+            .filter(|p| !self.here(p))
             .map(|p| format!("{}.part", p.file))
             .collect();
         for entry in entries.filter_map(|e| e.ok()) {
@@ -359,7 +362,7 @@ impl Drop for Fetcher {
     }
 }
 
-fn agent(options: &Options, roots: RootCerts) -> ureq::Agent {
+pub(crate) fn agent(options: &Options, roots: RootCerts) -> ureq::Agent {
     ureq::Agent::config_builder()
         .https_only(options.https_only)
         .max_redirects(10)
@@ -557,6 +560,15 @@ impl Worker {
                 Try::Whole => match self.place(part, &path) {
                     Ok(json) => return Ok(json),
                     Err(e) if full(&e) => Some(self.disk_full(meter)),
+                    // Not the file's fault: the disk did not give it back or take it in (a
+                    // folder another process holds). Kept, for the next fetch to place.
+                    Err(e) if e.kind() != ErrorKind::InvalidData => {
+                        eprintln!(
+                            "meloet: the sound pack's {} was not put in place: {e}",
+                            part.file
+                        );
+                        Some(PackFailure::CutOff)
+                    }
                     Err(e) => {
                         eprintln!("meloet: the sound pack's {} did not check: {e}", part.file);
                         let _ = fs::remove_file(&path);
@@ -753,7 +765,10 @@ impl Worker {
         }
         let disk = &self.options.disk;
         let work = disk.root.join(format!("{WORK_PREFIX}{}", part.file));
-        let _ = fs::remove_dir_all(&work);
+        match fs::remove_dir_all(&work) {
+            Err(e) if e.kind() != ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
         let unpacked = super::untar::unpack(path, &work).and_then(|()| {
             if work.join(Disk::marker(&part.id)).is_file() {
                 Ok(())
@@ -766,9 +781,15 @@ impl Worker {
             return Err(e);
         }
         let dir = disk.dir(part);
-        fs::create_dir_all(dir.parent().unwrap_or(&disk.root))?;
-        let _ = fs::remove_dir_all(&dir);
-        fs::rename(&work, &dir)?;
+        let placed = fs::create_dir_all(dir.parent().unwrap_or(&disk.root)).and_then(|()| {
+            let _ = fs::remove_dir_all(&dir);
+            meloet_os::fs::rename_waiting(&work, &dir, PLACE_WAIT)
+        });
+        if let Err(e) = placed {
+            let _ = fs::remove_dir_all(&work);
+            return Err(e);
+        }
+        // One left (a scanner had it open) is taken away by `tidy` at the next start.
         let _ = fs::remove_file(path);
         Ok(dir.join(Disk::marker(&part.id)))
     }

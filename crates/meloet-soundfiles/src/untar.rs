@@ -1,10 +1,11 @@
 //! Unpacks the tar files of the sound pack: plain ustar with files and folders only, as
 //! `tools/sounds/split.py` writes them. Anything else (links, devices, pax headers, names that
-//! leave the folder) refuses the whole file.
+//! leave the folder or that this OS would read as another name, two entries of one name)
+//! refuses the whole file.
 
 use std::fs::{self, File};
-use std::io::{self, Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::io::{self, ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
 
 const BLOCK: usize = 512;
 
@@ -27,7 +28,8 @@ fn octal(header: &[u8], at: usize, len: usize) -> io::Result<u64> {
     u64::from_str_radix(text, 8).map_err(|_| bad(format!("number {text:?}")))
 }
 
-/// The name of an entry as a path inside the folder: no root, no `..`, nothing odd.
+/// The name of an entry as a path inside the folder: every part of it a plain name
+/// ([`meloet_os::fs::is_plain_name`]), so no root, no drive, no `..`, nothing odd.
 fn inside(header: &[u8]) -> io::Result<PathBuf> {
     let name = field(header, 0, 100);
     let prefix = field(header, 345, 155);
@@ -39,18 +41,32 @@ fn inside(header: &[u8]) -> io::Result<PathBuf> {
     full.extend_from_slice(name);
     let text = std::str::from_utf8(&full).map_err(|_| bad("name"))?;
     let text = text.strip_suffix('/').unwrap_or(text);
-    let path = Path::new(text);
-    let fine = !text.is_empty()
-        && !text.contains('\\')
-        && path.components().all(|c| matches!(c, Component::Normal(_)));
-    if !fine {
+    if !text.split('/').all(meloet_os::fs::is_plain_name) {
         return Err(bad(format!("name {text:?}")));
     }
-    Ok(path.to_path_buf())
+    Ok(PathBuf::from(text))
 }
 
-/// Unpacks `tar` into the folder `into`, which must be empty or not there yet.
+/// An entry that cannot be made under its name in the fresh folder (two entries of one name,
+/// or of names this OS holds as one: `A.flac` and `a.flac` on Windows; a file where a folder
+/// is) is a bad file, as a bad name is. A full disk stays what it is.
+fn made<T>(name: &Path, result: io::Result<T>) -> io::Result<T> {
+    result.map_err(|e| match e.kind() {
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => e,
+        _ => bad(format!("entry {name:?}: {e}")),
+    })
+}
+
+/// Unpacks `tar` into the folder `into`, which must be empty or not there yet. A file that is
+/// not as said above (cut short included) is `InvalidData`.
 pub fn unpack(tar: &Path, into: &Path) -> io::Result<()> {
+    unpack_entries(tar, into).map_err(|e| match e.kind() {
+        ErrorKind::UnexpectedEof => bad("cut short"),
+        _ => e,
+    })
+}
+
+fn unpack_entries(tar: &Path, into: &Path) -> io::Result<()> {
     fs::create_dir_all(into)?;
     let mut file = io::BufReader::with_capacity(1 << 16, File::open(tar)?);
     let mut header = [0u8; BLOCK];
@@ -70,15 +86,16 @@ pub fn unpack(tar: &Path, into: &Path) -> io::Result<()> {
         if &header[257..263] != b"ustar\0" {
             return Err(bad("not ustar"));
         }
-        let path = into.join(inside(&header)?);
+        let name = inside(&header)?;
+        let path = into.join(&name);
         let size = octal(&header, 124, 12)?;
         match header[156] {
-            b'5' if size == 0 => fs::create_dir_all(&path)?,
+            b'5' if size == 0 => made(&name, fs::create_dir_all(&path))?,
             b'0' | 0 => {
                 if let Some(parent) = path.parent() {
-                    fs::create_dir_all(parent)?;
+                    made(&name, fs::create_dir_all(parent))?;
                 }
-                let mut out = File::create_new(&path)?;
+                let mut out = made(&name, File::create_new(&path))?;
                 let mut left = size;
                 while left > 0 {
                     let n = left.min(buffer.len() as u64) as usize;
@@ -178,5 +195,91 @@ pub(crate) mod tests {
         fs::write(dir.join("short.tar"), &whole[..1000]).unwrap();
         assert!(unpack(&dir.join("short.tar"), &dir.join("outc")).is_err());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    fn refused(dir: &Path, label: &str, entries: &[(&str, Option<&[u8]>)]) -> bool {
+        let tar = dir.join(format!("{label}.tar"));
+        fs::write(&tar, tar_of(entries)).unwrap();
+        match unpack(&tar, &dir.join(label)) {
+            Ok(()) => false,
+            Err(e) => {
+                assert_eq!(e.kind(), ErrorKind::InvalidData, "{label}: {e}");
+                true
+            }
+        }
+    }
+
+    #[test]
+    fn a_name_this_os_cannot_hold_as_it_is_refuses_the_file() {
+        let dir = crate::test_help::temp_dir("untar-names");
+        let everywhere = ["", "./a", "a//b", "a/./b", "a/..", "samples/\\x"];
+        for (i, name) in everywhere.iter().enumerate() {
+            assert!(
+                refused(&dir, &format!("e{i}"), &[(name, Some(b"x"))]),
+                "{name:?}"
+            );
+        }
+        // A drive, a stream, a name Windows cuts, a device.
+        let windows = [
+            "C:x",
+            "C:/x",
+            "ab:c",
+            "a.",
+            "a ",
+            "samples/a. ",
+            "CON",
+            "nul.wav",
+            "samples/aux.flac",
+            "a*b",
+        ];
+        for (i, name) in windows.iter().enumerate() {
+            let label = format!("w{i}");
+            assert_eq!(
+                refused(&dir, &label, &[(name, Some(b"x"))]),
+                cfg!(windows),
+                "{name:?}"
+            );
+            if cfg!(windows) {
+                assert_eq!(fs::read_dir(dir.join(&label)).unwrap().count(), 0);
+            }
+        }
+        // Two entries of one name, and a file where a folder is: never written over.
+        assert!(refused(
+            &dir,
+            "twice",
+            &[("a", Some(b"1")), ("a", Some(b"2"))]
+        ));
+        assert_eq!(fs::read(dir.join("twice/a")).unwrap(), b"1");
+        let folder = [("s", None), ("s", Some(&b"2"[..]))];
+        assert!(refused(&dir, "folder", &folder));
+        let file = [("s", Some(&b"1"[..])), ("s/x", Some(&b"2"[..]))];
+        assert!(refused(&dir, "file", &file));
+        // Names that differ only in case are one file on Windows (NTFS), two on Linux.
+        let cases = [("A.flac", Some(&b"1"[..])), ("a.flac", Some(&b"2"[..]))];
+        assert_eq!(refused(&dir, "case", &cases), cfg!(windows));
+        assert_eq!(fs::read(dir.join("case/A.flac")).unwrap(), b"1");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_deep_folder_of_japanese_names_takes_the_files() {
+        let base = crate::test_help::temp_dir("untar-deep");
+        let chars = |p: &Path| p.to_string_lossy().chars().count();
+        let mut into = base.clone();
+        while chars(&into) < 300 {
+            into.push("音色の フォルダ");
+        }
+        let tar = base.join("a.tar");
+        let entries = [
+            ("samples", None),
+            ("instrument.json", Some(&b"{}"[..])),
+            ("samples/ピアノ C4.flac", Some(&[3u8; 700][..])),
+        ];
+        fs::write(&tar, tar_of(&entries)).unwrap();
+        unpack(&tar, &into).unwrap();
+        let file = into.join("samples/ピアノ C4.flac");
+        assert!(chars(&file) > 260);
+        assert_eq!(fs::read(file).unwrap(), [3u8; 700]);
+        let _ = fs::remove_dir_all(base);
     }
 }

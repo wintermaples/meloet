@@ -708,7 +708,7 @@ The rows (ids in `tools/patterns/drums.json`; 1 bar unless said):
 | De-esser | Built as a moving high shelf, not two bands added back (no bump below; untouched when idle). 「周波数」 is the shelf's middle: a sound at the frequency gets half the cut in dB; the full cut is about an octave and a half above (heard by the owner, good as it is, user). Attack 1 ms and release 50 ms fixed; left and right linked. | the developers' decision |
 | Saturation 「ひずみ」 | The lift of quiet sound in dB, the curve bending around −18 dBFS (heard by the owner, good as it is, user). 「ひずみ」 0 dB is exactly clean. 「明るさ」 20000 Hz is off (fading in between 18 and 20 kHz). 「出る大きさ」 is the last step, after the mix. | the developers' decision |
 | Value texts | dB with one place, Hz and ms with none (the existing rule). The scene `presetsNone` is a gate whose values are not a preset. | the developers' decision |
-| The AI link | The text of the insert tool's `effect` argument names the nine effects; no new tool. | the developers' decision |
+| The AI link | The text of the insert tool's `effect` argument names the eleven effects; no new tool. | the developers' decision |
 | Wording (preset names) | 「雑音を消す」, 「余韻を短く切る」, 「サ行をやわらかく」, 「サ行をしっかりおさえる」, 「あたたかく」, 「荒くひずませる」. | builder; approved by the owner (user) |
 
 ### M2 「音が大きすぎます」

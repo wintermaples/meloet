@@ -1,6 +1,6 @@
 # The AI link's tools
 
-The MCP tools of `meloet-ai` (144 in all), and the arguments and the answer of most of them. Taken from the code (`crates/meloet-ai/src/tools.rs`, `crates/meloet-ai/src/tools/*.rs`): the argument structs and the `json!` answers. How they are built: [architecture 24-12, 24-14 and 24-16](../architecture.md). The schema each tool sends (`tools/list`) is the full truth; this page is a map.
+The MCP tools of `meloet-ai` (145 in all), and the arguments and the answer of most of them. Taken from the code (`crates/meloet-ai/src/tools.rs`, `crates/meloet-ai/src/tools/*.rs`): the argument structs and the `json!` answers. How they are built: [architecture 24-12, 24-14 and 24-16](../architecture.md). The schema each tool sends (`tools/list`) is the full truth; this page is a map.
 
 ## How every tool answers
 

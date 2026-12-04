@@ -62,11 +62,8 @@ On Windows it runs the screen's checks, formatting, the layers and the licenses 
 | Crate | Left out of | What it waits for |
 |---|---|---|
 | `meloet-app` | everything | the Windows shell (WebView2) |
-| `meloet-core` | tests | 22 tests: paths shown with `\` after `~/`, characters of a track name a Windows file name cannot hold, tests that write Unix paths where the rules ask for an absolute one, and what waits for `meloet-midi` and `meloet-plugin` |
+| `meloet-core` | tests | 12 tests: paths shown with `\` after `~/` (9), and what waits for `meloet-midi` (2) and `meloet-plugin` (1) |
 | `meloet-engine` | tests | shared memory and the plugin host (`meloet-plugin`'s `windows/` answers "not supported") |
-| `meloet-songfile` | tests | paths kept in a song (1 test) |
-| `meloet-sound` | tests | memory counts, file names found in another case |
-| `meloet-soundfiles` | tests | copying SFZ files |
 
 Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`.
 

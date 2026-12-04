@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use meloet_protocol::{Command, StatusMessage, WorkspaceCommand};
+use meloet_testkit::absolute;
 
 use super::super::tests::{HP_NODE, playing};
 use super::super::{Effect, Input, Model};
@@ -166,22 +167,23 @@ fn a_part_the_file_does_not_have_stays() {
 #[test]
 fn places_come_as_added_by_hand_and_places_that_go_are_taken_away() {
     let mut m = playing();
-    m.handle(Input::PluginPlacePicked(Some("/home/me/Plugins".into())));
-    m.handle(Input::PluginPlacePicked(Some("/home/me/Old".into())));
+    m.handle(Input::PluginPlacePicked(Some(absolute("/home/me/Plugins"))));
+    m.handle(Input::PluginPlacePicked(Some(absolute("/home/me/Old"))));
     let mut file = file_of_mine();
     file.settings.as_mut().unwrap().plugin_places = vec![
-        "/opt/more".into(),
-        "/home/me/Plugins".into(),
+        absolute("/opt/more"),
+        absolute("/home/me/Plugins"),
         "relative".into(),
     ];
     m.handle(Input::SettingsFileRead(Some(Box::new(file))));
-    let places: Vec<PathBuf> = vec!["/home/me/Plugins".into(), "/opt/more".into()];
+    let places = vec![absolute("/home/me/Plugins"), absolute("/opt/more")];
     assert_eq!(m.settings().plugin_places, places);
     let shown: Vec<_> = (m.view().plugins.places.into_iter())
         .filter(|p| p.added)
         .map(|p| p.path)
         .collect();
-    assert_eq!(shown, ["/home/me/Plugins", "/opt/more"]);
+    let places: Vec<_> = places.iter().map(|p| p.display().to_string()).collect();
+    assert_eq!(shown, places);
 }
 
 #[test]

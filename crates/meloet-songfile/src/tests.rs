@@ -416,17 +416,28 @@ fn the_reference_is_kept_as_its_place_and_left_out_without_one() {
     );
 
     let mut song = plain.clone();
-    song.session.reference = Some(std::path::PathBuf::from("/home/someone/音楽/好きな曲.flac"));
+    let place = if cfg!(windows) {
+        r"C:\Users\someone\Music\好きな曲.flac"
+    } else {
+        "/home/someone/音楽/好きな曲.flac"
+    };
+    song.session.reference = Some(std::path::PathBuf::from(place));
     let v: serde_json::Value = serde_json::from_slice(&encode(&song)).unwrap();
     assert_eq!(v["version"], 7);
-    assert_eq!(
-        v["session"]["reference"],
-        serde_json::json!("/home/someone/音楽/好きな曲.flac")
-    );
+    assert_eq!(v["session"]["reference"], serde_json::json!(place));
     assert_eq!(decode(&encode(&song)).unwrap(), song);
 
     // A place that is not whole, or not text, is skipped, and the rest of the song reads.
-    for odd in [serde_json::json!("好きな曲.flac"), serde_json::json!(3)] {
+    let other_os = if cfg!(windows) {
+        "/home/someone/好きな曲.flac"
+    } else {
+        r"C:\Users\someone\好きな曲.flac"
+    };
+    for odd in [
+        serde_json::json!("好きな曲.flac"),
+        serde_json::json!(3),
+        serde_json::json!(other_os),
+    ] {
         let mut v = v.clone();
         v["session"]["reference"] = odd;
         let read = decode(&serde_json::to_vec(&v).unwrap()).unwrap();
@@ -762,6 +773,44 @@ fn a_first_save_takes_the_next_free_folder_and_name() {
     odd.doc.name = "a/b:c".into();
     assert_eq!(save_new(&base, &odd).unwrap().1, "a_b_c");
     let _ = fs::remove_dir_all(base);
+}
+
+/// A folder named with Japanese and spaces, deeper than Windows' 260 characters, and a song
+/// named as a device.
+#[cfg(windows)]
+#[test]
+fn a_song_is_saved_and_opened_deep_in_a_folder_of_japanese_names() {
+    use std::os::windows::ffi::OsStrExt;
+    let top = temp_dir("songfile-deep");
+    let mut base = top.join("わたし の 曲");
+    while base.as_os_str().encode_wide().count() < 300 {
+        base.push("とても長い名前のフォルダ 0123456789");
+    }
+    let mut song = rich_song("ゆうがた の うた", 3);
+    let (path, name) = save_new(&base, &song).unwrap();
+    assert_eq!(name, "ゆうがた の うた");
+    assert!(path.as_os_str().encode_wide().count() > 300);
+    assert_eq!(read(&path).unwrap().doc.name, name);
+    song.doc.name = name.clone();
+    save(&path, &rich_song("2", 3)).unwrap();
+    save(&path, &song).unwrap();
+    assert_eq!(read(&path).unwrap().doc, song.doc);
+    assert_eq!(read(&previous_path(&path)).unwrap().doc.name, "2");
+    let real = |p: &Path| fs::canonicalize(p).unwrap();
+    assert_eq!(real(path.parent().unwrap()), real(&base.join(&name)));
+    assert_eq!(
+        names_in(path.parent().unwrap()).len(),
+        2,
+        "no file left over"
+    );
+    for (song_name, folder) in [("CON", "CON_"), ("nul.mix", "nul_.mix"), ("曲?", "曲_")] {
+        let mut odd = Song::new_default();
+        odd.doc.name = song_name.into();
+        let (path, name) = save_new(&base, &odd).unwrap();
+        assert_eq!(name, folder);
+        assert_eq!(read(&path).unwrap().doc.name, folder);
+    }
+    let _ = fs::remove_dir_all(top);
 }
 
 #[cfg(target_os = "linux")]

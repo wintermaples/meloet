@@ -2589,8 +2589,9 @@ pub fn file_name_for(song: &str) -> String {
     format!("{}.{EXTENSION}", folder_name(song))
 }
 
-/// The song's name with what a folder name cannot hold made into "_", cut so that the file
-/// names made from it ([`save_new_with`], [`save`]) fit.
+/// The song's name with what a folder name cannot hold made into "_" (and `_` after a name
+/// Windows takes for a device), cut so that the file names made from it ([`save_new_with`],
+/// [`save`]) fit.
 fn folder_name(song: &str) -> String {
     let name: String = song
         .trim()
@@ -2607,7 +2608,7 @@ fn folder_name(song: &str) -> String {
     if name.is_empty() {
         "meloet".into()
     } else {
-        name.to_owned()
+        meloet_os::fs::not_a_device(name)
     }
 }
 

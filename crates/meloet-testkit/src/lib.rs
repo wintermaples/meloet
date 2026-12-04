@@ -62,6 +62,14 @@ fn sweep_temp_dirs() {
     }
 }
 
+/// `unix` (a path from `/`) as an absolute path of this OS: on Windows on the drive `C:`.
+pub fn absolute(unix: &str) -> PathBuf {
+    match cfg!(windows) {
+        true => PathBuf::from(format!("C:{unix}")),
+        false => PathBuf::from(unix),
+    }
+}
+
 /// Asks `done` every 5 ms until it says yes; panics naming `what` once `limit` has passed.
 pub fn wait_until(what: &str, limit: Duration, mut done: impl FnMut() -> bool) {
     let deadline = Instant::now() + limit;

@@ -57,6 +57,25 @@ pub(crate) fn free_bytes_at(place: &Path) -> io::Result<u64> {
     Ok(s.f_bavail.saturating_mul(s.f_frsize))
 }
 
+/// A Linux file name holds any character but `/` and NUL.
+pub(crate) fn may_hold(_: char) -> bool {
+    true
+}
+
+/// No name stands for a device here.
+pub(crate) fn device_name(_: &str) -> Option<usize> {
+    None
+}
+
+pub(crate) fn is_plain_here(_: &str) -> bool {
+    true
+}
+
+/// Files here keep no mark of being elsewhere.
+pub(crate) fn online_only(_: &fs::Metadata) -> bool {
+    false
+}
+
 pub(crate) fn owner(path: &Path) -> io::Result<u32> {
     Ok(fs::symlink_metadata(path)?.uid())
 }

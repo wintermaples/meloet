@@ -1,10 +1,10 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use meloet_model::effects::EffectKind;
 use meloet_model::{BuiltinInstrument, PluginRef};
 use meloet_plugin::PluginRole;
 use meloet_protocol::{ClickSound, ClickWhen, Language, RecordFormat, Theme};
+use meloet_testkit::absolute;
 
 use super::*;
 use crate::settings::{MeasuredLatency, temp_dir};
@@ -28,7 +28,7 @@ pub(crate) fn mine() -> Settings {
         ai_link: true,
         check_updates: false,
         favorites: vec![BuiltinInstrument::Organ],
-        plugin_places: vec![PathBuf::from("/home/me/Plugins")],
+        plugin_places: vec![absolute("/home/me/Plugins")],
         pack_fetch: true,
         tuner: true,
         render_threads: crate::render_threads::RenderThreads::Count(3),

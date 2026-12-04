@@ -40,11 +40,15 @@ impl Drop for Place {
     }
 }
 
+/// The places of the files under `dir`, with `/`.
 fn names(dir: &Path) -> Vec<String> {
-    let mut all: Vec<String> = walk(dir)
-        .iter()
-        .map(|p| p.strip_prefix(dir).unwrap().to_string_lossy().into_owned())
-        .collect();
+    let place = |p: &PathBuf| {
+        let parts: Vec<String> = (p.strip_prefix(dir).unwrap().components())
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        parts.join("/")
+    };
+    let mut all: Vec<String> = walk(dir).iter().map(place).collect();
     all.sort();
     all
 }

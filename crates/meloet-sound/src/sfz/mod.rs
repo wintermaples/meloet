@@ -16,6 +16,7 @@ mod regions;
 mod wav;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
@@ -628,9 +629,31 @@ impl Includes for IncludeFiles<'_> {
 struct Finder {
     /// The highest folder a name may reach.
     top: PathBuf,
-    /// The names in a folder, in lower case, and whether each is a link (or cannot be told),
-    /// once read.
-    folders: HashMap<PathBuf, Vec<(String, PathBuf, bool)>>,
+    folders: HashMap<PathBuf, Listing>,
+}
+
+/// The names in a folder, once read: each in lower case with its path and whether it is a
+/// link (or cannot be told), and the names as they are.
+struct Listing {
+    lower: Vec<(String, PathBuf, bool)>,
+    names: HashSet<OsString>,
+}
+
+impl Listing {
+    fn of(dir: &Path) -> Listing {
+        let mut listing = Listing {
+            lower: Vec::new(),
+            names: HashSet::new(),
+        };
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let link = e.file_type().ok().is_none_or(|t| t.is_symlink());
+            let name = e.file_name();
+            let lower = name.to_string_lossy().to_lowercase();
+            listing.lower.push((lower, e.path(), link));
+            listing.names.insert(name);
+        }
+        listing
+    }
 }
 
 impl Finder {
@@ -665,31 +688,23 @@ impl Finder {
                 return None;
             }
             let exact = at.join(part);
-            match std::fs::symlink_metadata(&exact) {
-                Ok(facts) if facts.is_symlink() => return None,
-                Ok(_) => {
-                    at = exact;
-                    continue;
-                }
-                Err(_) => {}
-            }
             let lower = part.to_lowercase();
-            let listed = self.folders.entry(at.clone()).or_insert_with(|| {
-                std::fs::read_dir(&at)
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .map(|e| {
-                        let link = e.file_type().ok().is_none_or(|t| t.is_symlink());
-                        (
-                            e.file_name().to_string_lossy().to_lowercase(),
-                            e.path(),
-                            link,
-                        )
-                    })
-                    .collect()
-            });
-            let (_, path, link) = listed.iter().find(|(n, _, _)| *n == lower)?;
+            let there = match std::fs::symlink_metadata(&exact) {
+                Ok(facts) if facts.is_symlink() => return None,
+                Ok(_) => true,
+                Err(_) => false,
+            };
+            let listed = (self.folders.entry(at.clone())).or_insert_with(|| Listing::of(&at));
+            if there {
+                // A disk that ignores case finds `C4.wav` for `c4.wav`: the file's own name is
+                // taken then, so one file is always one path.
+                let other_case = !listed.names.contains(OsStr::new(part));
+                let own = (other_case.then(|| listed.lower.iter().find(|(n, _, _)| *n == lower)))
+                    .flatten();
+                at = own.map_or(exact, |(_, p, _)| p.clone());
+                continue;
+            }
+            let (_, path, link) = listed.lower.iter().find(|(n, _, _)| *n == lower)?;
             if *link {
                 return None;
             }

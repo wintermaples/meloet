@@ -26,7 +26,8 @@ use windows_sys::Win32::Security::{
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CreateDirectoryW, CreateFileW, DELETE, FILE_ADD_FILE,
     FILE_ALL_ACCESS, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_NORMAL,
-    FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SYSTEM, FILE_BASIC_INFO,
+    FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SYSTEM, FILE_BASIC_INFO,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_WRITE,
     FILE_INFO_BY_HANDLE_CLASS, FILE_RENAME_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, FileBasicInfo, FileRenameInfo, FileRenameInfoEx,
@@ -378,7 +379,11 @@ pub(crate) fn free_bytes_at(place: &Path) -> io::Result<u64> {
     if place.as_os_str().is_empty() {
         return Err(io::ErrorKind::NotFound.into());
     }
-    let wide = wide(place)?;
+    // A share is asked with a backslash at its end; any folder may have one.
+    let mut wide = verbatim(place)?;
+    if wide.len() > 1 && wide[wide.len() - 2] != u16::from(b'\\') {
+        wide.insert(wide.len() - 1, u16::from(b'\\'));
+    }
     let mut free = 0u64;
     // SAFETY: `wide` is NUL-terminated and `free` writable; the totals are not asked for.
     let asked = unsafe {
@@ -395,6 +400,48 @@ pub(crate) fn free_bytes_at(place: &Path) -> io::Result<u64> {
     }
 }
 
+/// Characters a Windows file name cannot hold, besides `/`, `\`, NUL and control characters.
+const NOT_IN_NAMES: [char; 7] = ['<', '>', ':', '"', '|', '?', '*'];
+
+pub(crate) fn may_hold(c: char) -> bool {
+    !NOT_IN_NAMES.contains(&c)
+}
+
+/// The length of the device name `name` starts with, when Windows takes the name for that
+/// device: CON, PRN, AUX, NUL, COM1–COM9 and LPT1–LPT9 (and COM, LPT with ¹ ² ³), in any case,
+/// alone or before spaces or an extension (`nul.tar.gz`).
+pub(crate) fn device_name(name: &str) -> Option<usize> {
+    let stem = name.split('.').next()?.trim_end_matches(' ');
+    let upper = stem.to_ascii_uppercase();
+    let numbered = |head: &str| {
+        let mut rest = upper.strip_prefix(head).into_iter().flat_map(str::chars);
+        let digit = rest
+            .next()
+            .is_some_and(|d| matches!(d, '1'..='9' | '¹' | '²' | '³'));
+        digit && rest.next().is_none()
+    };
+    let device = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || numbered("COM")
+        || numbered("LPT");
+    device.then_some(stem.len())
+}
+
+/// Windows takes a space or a dot off the end of a name, so such a name stands for another
+/// (`.. ` for the folder above); a device name stands for the device.
+pub(crate) fn is_plain_here(name: &str) -> bool {
+    !name.contains(NOT_IN_NAMES) && !name.ends_with([' ', '.']) && device_name(name).is_none()
+}
+
+/// The marks of a file whose bytes are elsewhere until it is read: OneDrive's "online only"
+/// (recalled when its data is read) and the older offline mark. Not `RECALL_ON_OPEN`: it has
+/// the bit of `FILE_ATTRIBUTE_EA` (extended attributes), and means "recall on open" only in a
+/// folder's listing, while `Metadata` comes from either.
+const ELSEWHERE: u32 = FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_OFFLINE;
+
+pub(crate) fn online_only(meta: &Metadata) -> bool {
+    meta.file_attributes() & ELSEWHERE != 0
+}
+
 /// Only the user, the system and the administrators may enter: what the person's own
 /// folders under their profile let in (as root may enter a 0700 folder on Linux). The folder
 /// does not take the permissions of the folder it is in, which may let others in (a `TEMP`
@@ -404,7 +451,7 @@ const PRIVATE: &str = "D:P(A;OICI;FA;;;{user})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
 pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     let me = user::sid().ok_or_else(|| io::Error::other("the user of this process is unknown"))?;
     let private = Private::of(me)?;
-    let path = wide(dir)?;
+    let path = verbatim(dir)?;
     let made = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: private.descriptor,
@@ -461,7 +508,7 @@ pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
 /// The owner's SID as [`user::digest`] numbers it; another SID whose number is this user's
 /// gives `u32::MAX`.
 pub(crate) fn owner(path: &Path) -> io::Result<u32> {
-    let handle = open_no_follow(&wide(path)?, READ_CONTROL)?;
+    let handle = open_no_follow(&verbatim(path)?, READ_CONTROL)?;
     let security = Security::of(&handle)?;
     // SAFETY: the owner is inside `security`'s descriptor, alive until it is dropped.
     let owner = unsafe { user::bytes_of(security.owner) }
@@ -757,14 +804,14 @@ mod tests {
     }
 
     fn others_may_enter(path: &Path) -> bool {
-        let handle = open_no_follow(&wide(path).unwrap(), READ_CONTROL).unwrap();
+        let handle = open_no_follow(&verbatim(path).unwrap(), READ_CONTROL).unwrap();
         let security = Security::of(&handle).unwrap();
         // SAFETY: the list is inside `security`, alive through the call.
         unsafe { lets_others_in(security.dacl, user::sid().unwrap()) }
     }
 
     fn owner_sid(path: &Path) -> Vec<u8> {
-        let handle = open_no_follow(&wide(path).unwrap(), READ_CONTROL).unwrap();
+        let handle = open_no_follow(&verbatim(path).unwrap(), READ_CONTROL).unwrap();
         let security = Security::of(&handle).unwrap();
         // SAFETY: the owner is inside `security`, alive through the call.
         unsafe { user::bytes_of(security.owner) }.unwrap().to_vec()
@@ -880,6 +927,77 @@ mod tests {
         if temp.starts_with(real(crate::dirs::home_dir().unwrap())) {
             assert!(!others_may_enter(&temp), "{}", icacls(&temp));
         }
+    }
+
+    /// A folder with Japanese and spaces in its names, deeper than 260 characters.
+    fn long_dir(base: &Path) -> PathBuf {
+        let mut dir = base.join("曲 の フォルダ");
+        while dir.as_os_str().encode_wide().count() < 300 {
+            dir.push("とても長い名前のフォルダ 0123456789");
+        }
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_wide_calls_reach_a_long_path_with_japanese_names() {
+        let base = temp_dir("long");
+        let dir = long_dir(&base);
+        let me = crate::user::id();
+        assert!(free_bytes_at(&dir).unwrap() > 0);
+        assert!(crate::fs::free_bytes(&dir.join("まだ ない")).unwrap() > 0);
+        let file = dir.join("音 1.wav");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(free_bytes_at(&file).is_err(), "a file is no folder");
+        assert_eq!(owner(&file).unwrap(), me);
+        assert_eq!(owner(&dir).unwrap(), me);
+        assert!(owner(&dir.join("ない")).is_err());
+        let private = dir.join("ひみつ");
+        assert!(private_dir(&private, me).unwrap());
+        assert!(private.is_dir());
+        assert!(!others_may_enter(&private), "{}", icacls(&private));
+        assert!(private_dir(&private, me).unwrap());
+        assert!(!private_dir(&file, me).unwrap(), "a file");
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        std::fs::write(&a, b"x").unwrap();
+        std::fs::hard_link(&a, &b).unwrap();
+        let id = super::super::socket::file_id(&a).unwrap();
+        assert_eq!(super::super::socket::file_id(&b).unwrap(), id);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn a_drive_and_a_relative_folder_have_free_room() {
+        let mut root = std::env::var_os("SystemDrive").unwrap();
+        root.push("\\");
+        assert!(free_bytes_at(Path::new(&root)).unwrap() > 0);
+        assert!(free_bytes_at(Path::new(".")).unwrap() > 0);
+    }
+
+    #[test]
+    fn a_file_marked_offline_is_online_only() {
+        let dir = temp_dir("offline");
+        let path = dir.join("曲.wav");
+        std::fs::write(&path, b"x").unwrap();
+        assert!(!online_only(&std::fs::metadata(&path).unwrap()));
+        let out = Command::new("attrib")
+            .arg("+O")
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert!(online_only(&std::fs::metadata(&path).unwrap()));
+        let entry = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap();
+        assert!(
+            online_only(&entry.metadata().unwrap()),
+            "from the folder's list"
+        );
+        Command::new("attrib")
+            .arg("-O")
+            .arg(&path)
+            .output()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

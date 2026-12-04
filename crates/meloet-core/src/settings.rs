@@ -755,6 +755,7 @@ pub(crate) fn new_files_in(dir: &Path) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use meloet_testkit::absolute;
 
     #[cfg(target_os = "linux")]
     #[test]
@@ -781,6 +782,28 @@ mod tests {
         assert_eq!(read.materials.folders, [PathBuf::from("/home/u/loops")]);
         assert_eq!(read.plugin_places, [PathBuf::from("/opt/plugins")]);
         assert!(to_map(&s).is_ok());
+    }
+
+    /// A Windows path may hold half of a UTF-16 pair, which no JSON string holds.
+    #[cfg(windows)]
+    #[test]
+    fn a_path_of_half_a_pair_is_left_out_and_the_rest_is_saved() {
+        use std::os::windows::ffi::OsStringExt;
+        let dir = temp_dir("settings-wide");
+        let half = |head: &str| {
+            let mut wide: Vec<u16> = head.encode_utf16().collect();
+            wide.extend([0xD83C, u16::from(b'x')]);
+            PathBuf::from(std::ffi::OsString::from_wide(&wide))
+        };
+        let mut s = Settings::default();
+        s.materials.stars = vec![half("C:\\曲\\"), absolute("/曲/kick.wav")];
+        s.materials.folders = vec![half("C:\\"), absolute("/曲")];
+        s.plugin_places = vec![half("D:\\"), absolute("/opt/plugins")];
+        save(&dir, &s).unwrap();
+        let read = load(&dir);
+        assert_eq!(read.materials.stars, [absolute("/曲/kick.wav")]);
+        assert_eq!(read.materials.folders, [absolute("/曲")]);
+        assert_eq!(read.plugin_places, [absolute("/opt/plugins")]);
     }
 
     #[test]
@@ -812,7 +835,7 @@ mod tests {
             ai_link: true,
             check_updates: false,
             favorites: vec![BuiltinInstrument::Sine, BuiltinInstrument::Organ],
-            plugin_places: vec!["/home/me/Plugins".into(), "/opt/vst3".into()],
+            plugin_places: vec![absolute("/home/me/Plugins"), absolute("/opt/vst3")],
             shelf: ShelfSettings {
                 favorite_sounds: vec![
                     SoundRef::Sf2 {
@@ -864,8 +887,8 @@ mod tests {
                 keys
             },
             materials: MaterialSettings {
-                folders: vec!["/home/me/音の素材".into(), "/media/loops".into()],
-                stars: vec!["/media/loops/kick 120bpm.wav".into()],
+                folders: vec![absolute("/home/me/音の素材"), absolute("/media/loops")],
+                stars: vec![absolute("/media/loops/kick 120bpm.wav")],
             },
             eq_spectrum: false,
             midi_clock: Some(MidiClockSetting {
@@ -1249,17 +1272,21 @@ mod tests {
     #[test]
     fn a_field_that_does_not_read_takes_its_default_alone() {
         let dir = temp_dir("one-field");
+        let place = absolute("/opt/plugins");
         std::fs::write(
             dir.join("settings.json"),
-            r#"{"version":1,"output":"out","scale":"x","favorites":["sine"],
-                "plugin_places":["/opt/plugins"],"count_in_bars":"two","buffer":512,
-                "favorite_sf2":[{"file":"a.sf2","bank":0}],"newer_field":true}"#,
+            format!(
+                r#"{{"version":1,"output":"out","scale":"x","favorites":["sine"],
+                "plugin_places":["{}"],"count_in_bars":"two","buffer":512,
+                "favorite_sf2":[{{"file":"a.sf2","bank":0}}],"newer_field":true}}"#,
+                place.display()
+            ),
         )
         .unwrap();
         let want = Settings {
             output: Some("out".into()),
             favorites: vec![BuiltinInstrument::Sine],
-            plugin_places: vec![PathBuf::from("/opt/plugins")],
+            plugin_places: vec![place],
             sound: SoundSettings {
                 buffer: 512,
                 ..SoundSettings::default()

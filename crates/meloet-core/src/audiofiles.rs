@@ -121,7 +121,7 @@ struct Places {
 
 /// A name of the audio table is followed only as a plain file name.
 fn plain_name(name: &str) -> bool {
-    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
+    meloet_os::fs::is_plain_name(name)
 }
 
 impl Places {

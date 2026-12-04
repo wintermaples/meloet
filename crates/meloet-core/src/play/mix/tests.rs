@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use meloet_model::{InstrumentRef, Song, Track, TrackColor, TrackId};
@@ -6,6 +5,7 @@ use meloet_protocol::{
     AutomationCommand, Command, MixerCommand, SongCommand, SongFile, TimelineCommand,
     TransportCommand, TransportState,
 };
+use meloet_testkit::absolute;
 
 use crate::feed::EngineOp;
 use crate::play::tests::{cmd, ready, started};
@@ -51,7 +51,7 @@ pub(crate) fn three_tracks(m: &mut Model) -> Vec<Effect> {
         }));
     }
     cmd(m, Command::Song(SongCommand::OpenSong));
-    let path = PathBuf::from("/nowhere/曲/曲.meloet");
+    let path = absolute("/nowhere/曲/曲.meloet");
     m.handle(Input::SongFilePicked(Some(path.clone())));
     m.handle(Input::SongRead {
         path,

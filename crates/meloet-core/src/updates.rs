@@ -3,8 +3,7 @@
 //! a thread of its own, never on the core thread.
 
 use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -184,7 +183,7 @@ fn keep(path: &Option<PathBuf>, now: u64, latest: Option<String>) {
     let written = path
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| write_atomic(path, text.as_bytes()));
+        .and_then(|()| meloet_os::fs::write_whole(path, text.as_bytes()));
     if let Err(e) = written {
         eprintln!("meloet: the time of the look for a new version was not kept: {e}");
     }
@@ -224,10 +223,6 @@ fn read(options: &Options) -> Option<String> {
         .ok()?;
     let release: Release = serde_json::from_str(&text).ok()?;
     Version::parse(&release.tag_name).map(|v| v.to_string())
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    meloet_os::fs::write_whole_via(path, &path.with_extension("tmp"), bytes)
 }
 
 #[cfg(test)]

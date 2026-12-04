@@ -100,6 +100,50 @@ fn the_track_alone_keeps_its_sound_and_nothing_of_the_mix() {
     assert!(bounce_doc(&folded, parts.lead).unwrap().folders.is_empty());
 }
 
+/// The track with a compressor in its second slot that hears `key`.
+fn hearing(doc: &Doc, track: TrackId, key: TrackId) -> Doc {
+    let strip = StripId::Track(track);
+    let doc = mixer::add_effect(doc, strip, 1, EffectKind::Compressor)
+        .unwrap()
+        .doc;
+    mixer::set_key(&doc, track, 1, Some(key)).unwrap().doc
+}
+
+#[test]
+fn the_tracks_the_effects_hear_come_along_as_they_are_in_the_song() {
+    let (doc, parts) = song();
+    let alone = bounce_doc(&doc, parts.lead).unwrap();
+    assert_eq!(alone.tracks.len(), 1, "without a key: the track only");
+    assert_eq!(in_the_file(&alone), None);
+
+    // The lead hears the drums, the drums hear the vocals.
+    let doc = hearing(&doc, parts.lead, parts.drums);
+    let doc = hearing(&doc, parts.drums, parts.vocals);
+    let alone = bounce_doc(&doc, parts.lead).unwrap();
+    let ids: Vec<TrackId> = alone.tracks.iter().map(|t| t.id).collect();
+    assert_eq!(ids, [parts.lead, parts.drums, parts.vocals]);
+    assert_eq!(in_the_file(&alone), Some(parts.lead));
+    for id in [parts.drums, parts.vocals] {
+        assert_eq!(alone.track(id), doc.track(id), "as it is in the song");
+    }
+    assert_eq!(alone.audio, doc.audio, "the files the vocals play from");
+    let t = &alone.tracks[0];
+    assert_eq!(t.sends, meloet_model::NO_SENDS);
+    assert_eq!(t.channel.gain, Channel::default().gain);
+
+    // A track in a muted folder gives its key nothing in the song: nothing here either.
+    let (folded, folder) =
+        meloet_model::folders::group_tracks(&doc, &[parts.drums], meloet_model::Language::Ja)
+            .unwrap();
+    let folded = meloet_model::folders::toggle_folder_mute(&folded.doc, folder)
+        .unwrap()
+        .doc;
+    let alone = bounce_doc(&folded, parts.lead).unwrap();
+    let drums = alone.track(parts.drums).unwrap();
+    assert!(drums.muted && drums.lane(AutoTarget::Mute).is_none());
+    assert!(alone.folders.is_empty());
+}
+
 /// The track rendered alone, written as the bounce writes it and taken into the work place,
 /// then placed by the step: the song plays as it did before, and the track alone sample for
 /// sample. The lead's delay does not follow the tempo here: an effect that does reads the

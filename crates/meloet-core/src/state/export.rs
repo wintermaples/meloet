@@ -19,6 +19,7 @@ impl Model {
         Scene {
             doc,
             serial: self.play.serial(),
+            changes: self.play.changes(),
             song_path: self.files.path.as_deref(),
             sample_rate: (self.open.as_ref()).map_or(self.sound.sample_rate, |o| o.sample_rate),
             busy: self.play.busy(),
@@ -103,13 +104,22 @@ impl Model {
         let mut adding = Vec::new();
         for file in sf2.into_iter().filter(|f| plain(f)) {
             let path = dir.join(pack::SF2_DIR).join(&file);
-            if !self.catalog.sf2_files().any(|have| have == file) && path.is_file() {
+            // A link is not followed out of the box.
+            let plain_file =
+                std::fs::symlink_metadata(&path).is_ok_and(|f| f.file_type().is_file());
+            if !self.catalog.sf2_files().any(|have| have == file) && plain_file {
                 effects.push(Effect::AddSf2(path));
                 adding.push(file);
             }
         }
         for file in sfz.into_iter().filter(|f| plain(f)) {
-            let found = pack::sfz_in(&dir.join(pack::SFZ_DIR).join(&file));
+            let folder = dir.join(pack::SFZ_DIR).join(&file);
+            let plain_folder =
+                std::fs::symlink_metadata(&folder).is_ok_and(|f| f.file_type().is_dir());
+            let plain_file = |path: &std::path::PathBuf| {
+                std::fs::symlink_metadata(path).is_ok_and(|f| f.file_type().is_file())
+            };
+            let found = pack::sfz_in(&folder).filter(|path| plain_folder && plain_file(path));
             if let (None, Some(path)) = (self.catalog.sfz(&file), found) {
                 effects.push(Effect::AddSfz(path));
                 adding.push(file);
@@ -144,6 +154,10 @@ impl Model {
             command,
             ExportCommand::OpenExport | ExportCommand::OpenHandoff | ExportCommand::OpenPack
         );
+        // What is checked and written is the song as it is heard.
+        if opens || matches!(command, ExportCommand::StartExport) {
+            self.commit_keyboard(effects);
+        }
         if opens {
             self.drop_bake();
         }
@@ -188,3 +202,6 @@ impl Model {
         effects.extend(asks.into_iter().map(Effect::Export));
     }
 }
+
+#[cfg(test)]
+mod tests;

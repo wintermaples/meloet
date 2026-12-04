@@ -2,6 +2,7 @@
 // The context menus, the menu bar and the keys share these rules; Rust decides what is joined and pasted, these only disable rows.
 
 import { REPEAT_COUNT_MAX, type AppState, type ClipView, type TrackView } from "../bridge";
+import { tidy } from "./valueClamp";
 
 /**
  * Two or more clips of one track, with no clip that is not chosen between them: keyboard clips, or audio clips of a vocal
@@ -56,7 +57,7 @@ export function repeatTarget(state: AppState): number[] | null {
 
 /** The count typed in the box of 「くり返す…」: a whole number, put into 1..REPEAT_COUNT_MAX; null when it is not one. */
 export function repeatCountOf(text: string): number | null {
-  const s = text.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  const s = tidy(text);
   if (!/^[0-9]+$/.test(s)) return null;
   return Math.min(REPEAT_COUNT_MAX, Math.max(1, Number(s)));
 }

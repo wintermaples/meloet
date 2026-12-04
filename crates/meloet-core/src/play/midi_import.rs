@@ -86,7 +86,9 @@ impl Play {
             clips,
             shown: None,
         };
-        self.apply_selecting(made.edit, None, Some(pick), effects);
+        if !self.apply_selecting(made.edit, None, Some(pick), effects) {
+            return None;
+        }
         Some(StatusMessage::MidiImported {
             file,
             tracks,

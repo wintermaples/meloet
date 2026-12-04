@@ -209,9 +209,10 @@ fn the_writer_does_the_jobs_in_order_and_tells_when_done() {
 #[test]
 fn the_writer_says_written_only_when_the_file_is_written() {
     let dir = temp_dir("recovery-not-written");
-    // Where the temporary file goes, a folder: the write fails.
-    let blocker = dir.join(format!(".{FILE_NAME}.new"));
+    // Where the file goes, a folder: the write fails.
+    let blocker = dir.join(FILE_NAME);
     fs::create_dir(&blocker).unwrap();
+    fs::write(blocker.join("x"), b"x").unwrap();
     let writer = Writer::start(dir.clone());
     let write = |name: &str| {
         let (done, done_rx) = mpsc::channel();
@@ -228,8 +229,9 @@ fn the_writer_says_written_only_when_the_file_is_written() {
         written_rx.recv_timeout(Duration::from_secs(5))
     };
     assert_eq!(write("1"), Err(mpsc::RecvTimeoutError::Disconnected));
-    assert!(!dir.join(FILE_NAME).exists());
-    fs::remove_dir(&blocker).unwrap();
+    assert!(dir.join(FILE_NAME).is_dir());
+    assert_eq!(names(&dir), [FILE_NAME], "no temporary file left");
+    fs::remove_dir_all(&blocker).unwrap();
     assert_eq!(write("2"), Ok(()));
     assert_eq!(
         decode(&fs::read(dir.join(FILE_NAME)).unwrap())
@@ -339,8 +341,25 @@ fn a_write_killed_at_any_moment_leaves_a_whole_file() {
         );
         assert_eq!(back.written_ms, u64::from(n), "round {round}");
         landed.insert(n);
-        if dir.join(format!(".{FILE_NAME}.new")).exists() {
+        let left: Vec<String> = (names(&dir).into_iter())
+            .filter(|name| name != FILE_NAME)
+            .collect();
+        for name in &left {
+            assert_eq!(
+                meloet_os::fs::is_left_new_file(name),
+                Some(true),
+                "round {round}: {name}"
+            );
+        }
+        if !left.is_empty() {
             mid_write += 1;
+            // The next write takes away what the killed one left.
+            write(
+                &dir,
+                &encode(&song_with_notes("next", 3), None, Cause::Sudden, 0),
+            )
+            .unwrap();
+            assert_eq!(names(&dir), [FILE_NAME], "round {round}");
         }
     }
     eprintln!("{ROUNDS} kills, {mid_write} with a temporary file left, songs {landed:?}");
@@ -350,4 +369,283 @@ fn a_write_killed_at_any_moment_leaves_a_whole_file() {
         "only {mid_write} kills inside a write"
     );
     let _ = fs::remove_dir_all(base);
+}
+
+/// Puts a recovery file of a song named `song` under `name`, written at `ms`.
+fn put(dir: &Path, name: &str, song: &str, ms: u64) {
+    let bytes = encode(&song_with_notes(song, 3), None, Cause::Sudden, ms);
+    fs::write(dir.join(name), bytes).unwrap();
+}
+
+/// The song's name and the time of a recovery file.
+type Held = Option<(String, u64)>;
+
+/// What the file under `name` holds; `None` when it is not there.
+fn held(dir: &Path, name: &str) -> Held {
+    let bytes = fs::read(dir.join(name)).ok()?;
+    let back = decode(&bytes).expect("a whole recovery file");
+    Some((back.song.doc.name, back.written_ms))
+}
+
+/// What the folder holds: the recovery file and the kept one.
+fn both(dir: &Path) -> (Held, Held) {
+    (held(dir, FILE_NAME), held(dir, KEPT_NAME))
+}
+
+fn is(song: &str, ms: u64) -> Held {
+    Some((song.into(), ms))
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn setting_aside_keeps_the_file_under_the_kept_name() {
+    let dir = temp_dir("recovery-aside");
+    set_aside(&dir).unwrap();
+    assert_eq!(both(&dir), (None, None), "nothing to set aside");
+
+    put(&dir, FILE_NAME, "1", 1);
+    set_aside(&dir).unwrap();
+    assert_eq!(both(&dir), (None, is("1", 1)));
+    // Without a recovery file the kept one stays as it is.
+    set_aside(&dir).unwrap();
+    assert_eq!(both(&dir), (None, is("1", 1)));
+    // A newer one takes the place of the kept one.
+    put(&dir, FILE_NAME, "2", 2);
+    set_aside(&dir).unwrap();
+    assert_eq!(both(&dir), (None, is("2", 2)));
+    assert_eq!(names(&dir), [KEPT_NAME]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_write_never_touches_the_kept_file() {
+    let dir = temp_dir("recovery-kept-write");
+    put(&dir, KEPT_NAME, "kept", 1);
+    write(
+        &dir,
+        &encode(&song_with_notes("new", 3), None, Cause::Sudden, 2),
+    )
+    .unwrap();
+    assert_eq!(both(&dir), (is("new", 2), is("kept", 1)));
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn removing_the_kept_file_leaves_the_other_and_removing_takes_both() {
+    let dir = temp_dir("recovery-remove-both");
+    remove_kept(&dir).unwrap();
+    remove(&dir).unwrap();
+    put(&dir, FILE_NAME, "new", 2);
+    put(&dir, KEPT_NAME, "kept", 1);
+    remove_kept(&dir).unwrap();
+    assert_eq!(both(&dir), (is("new", 2), None));
+    put(&dir, KEPT_NAME, "kept", 1);
+    put(&dir, BETWEEN_NAME, "between", 3);
+    remove(&dir).unwrap();
+    assert!(names(&dir).is_empty(), "{:?}", names(&dir));
+    put(&dir, KEPT_NAME, "kept", 1);
+    remove(&dir).unwrap();
+    assert!(names(&dir).is_empty(), "the kept one alone goes too");
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_start_reads_both_files() {
+    let dir = temp_dir("recovery-find-both");
+    assert_eq!((find(&dir), find_kept(&dir)), (None, None));
+    put(&dir, KEPT_NAME, "kept", 1);
+    assert_eq!(find(&dir), None);
+    let Some(Found::Read(kept)) = find_kept(&dir) else {
+        panic!("the kept file reads");
+    };
+    assert_eq!((kept.song.doc.name.as_str(), kept.written_ms), ("kept", 1));
+    put(&dir, FILE_NAME, "new", 2);
+    let Some(Found::Read(new)) = find(&dir) else {
+        panic!("the recovery file reads");
+    };
+    assert_eq!((new.song.doc.name.as_str(), new.written_ms), ("new", 2));
+    assert_eq!(
+        both(&dir),
+        (is("new", 2), is("kept", 1)),
+        "reading moves nothing"
+    );
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_start_clears_the_temporary_file_an_older_meloet_left() {
+    let dir = temp_dir("recovery-old-new");
+    put(&dir, FILE_NAME, "new", 2);
+    fs::write(dir.join(".recovery.json.new"), b"{\"format\": \"meloet-rec").unwrap();
+    assert!(matches!(find(&dir), Some(Found::Read(_))));
+    assert_eq!(names(&dir), [FILE_NAME]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_link_under_the_old_temporary_name_is_left_alone() {
+    let dir = temp_dir("recovery-old-new-link");
+    fs::write(dir.join("elsewhere"), b"x").unwrap();
+    std::os::unix::fs::symlink(dir.join("elsewhere"), dir.join(".recovery.json.new")).unwrap();
+    assert_eq!(find(&dir), None);
+    assert_eq!(names(&dir), [".recovery.json.new", "elsewhere"]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_kept_file_alone_becomes_the_recovery_file_when_brought() {
+    let dir = temp_dir("recovery-bring");
+    bring_kept(&dir).unwrap();
+    put(&dir, KEPT_NAME, "kept", 1);
+    bring_kept(&dir).unwrap();
+    assert_eq!(both(&dir), (is("kept", 1), None));
+    assert_eq!(names(&dir), [FILE_NAME]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_unreadable_kept_file_is_put_aside_and_the_recovery_file_still_reads() {
+    let dir = temp_dir("recovery-kept-unread");
+    put(&dir, FILE_NAME, "new", 2);
+    fs::write(dir.join(KEPT_NAME), b"{\"format\": \"meloet-rec").unwrap();
+    let Some(Found::Unreadable { kept, .. }) = find_kept(&dir) else {
+        panic!("expected an unreadable kept file");
+    };
+    let name = kept.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.starts_with("recovery-unreadable-"), "{name}");
+    assert_eq!(fs::read(&kept).unwrap(), b"{\"format\": \"meloet-rec");
+    assert_eq!(find_kept(&dir), None, "not found again");
+    assert!(matches!(find(&dir), Some(Found::Read(_))));
+    assert_eq!(both(&dir), (is("new", 2), None));
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_two_files_change_places() {
+    let dir = temp_dir("recovery-swap");
+    swap(&dir).unwrap();
+    assert!(names(&dir).is_empty());
+
+    put(&dir, FILE_NAME, "new", 2);
+    put(&dir, KEPT_NAME, "kept", 1);
+    swap(&dir).unwrap();
+    assert_eq!(both(&dir), (is("kept", 1), is("new", 2)));
+    assert_eq!(names(&dir), [KEPT_NAME, FILE_NAME]);
+
+    // One alone takes the other's name.
+    fs::remove_file(dir.join(KEPT_NAME)).unwrap();
+    swap(&dir).unwrap();
+    assert_eq!(both(&dir), (None, is("kept", 1)));
+    swap(&dir).unwrap();
+    assert_eq!(both(&dir), (is("kept", 1), None));
+    let _ = fs::remove_dir_all(dir);
+}
+
+/// The folder as a swap leaves it when meloet ends after each of its renames.
+#[test]
+fn a_swap_stopped_at_any_rename_loses_neither_file() {
+    let dir = temp_dir("recovery-swap-stopped");
+    // After the first rename: the kept file is on its way, the recovery file in place.
+    put(&dir, FILE_NAME, "new", 2);
+    put(&dir, BETWEEN_NAME, "kept", 1);
+    let Some(Found::Read(new)) = find(&dir) else {
+        panic!("the recovery file reads");
+    };
+    assert_eq!(new.song.doc.name, "new");
+    assert_eq!(
+        both(&dir),
+        (is("new", 2), is("kept", 1)),
+        "as before the swap"
+    );
+    assert_eq!(names(&dir), [KEPT_NAME, FILE_NAME]);
+
+    // After the second: the recovery file is the kept one, the kept file still on its way.
+    fs::remove_dir_all(&dir).unwrap();
+    fs::create_dir_all(&dir).unwrap();
+    put(&dir, KEPT_NAME, "new", 2);
+    put(&dir, BETWEEN_NAME, "kept", 1);
+    let Some(Found::Read(kept)) = find_kept(&dir) else {
+        panic!("the kept file reads");
+    };
+    assert_eq!(kept.song.doc.name, "new");
+    assert_eq!(
+        both(&dir),
+        (is("kept", 1), is("new", 2)),
+        "as after the swap"
+    );
+    assert_eq!(names(&dir), [KEPT_NAME, FILE_NAME]);
+
+    // Both names taken (no swap leaves this): nothing is written over.
+    put(&dir, BETWEEN_NAME, "third", 3);
+    assert!(find(&dir).is_some());
+    assert_eq!(both(&dir), (is("kept", 1), is("new", 2)));
+    assert_eq!(held(&dir, BETWEEN_NAME), is("third", 3));
+    let _ = fs::remove_dir_all(dir);
+}
+
+fn ask_write(writer: &Writer, name: &str) {
+    writer.write(
+        Box::new(song_with_notes(name, 3)),
+        None,
+        Cause::Sudden,
+        Vec::new(),
+        Vec::new(),
+    );
+}
+
+#[test]
+fn the_writer_sets_aside_what_was_written_before_and_writes_after_beside_it() {
+    let dir = temp_dir("recovery-writer-aside");
+    let writer = Writer::start(dir.clone());
+    ask_write(&writer, "1");
+    ask_write(&writer, "2");
+    writer.set_aside();
+    ask_write(&writer, "3");
+    ask_write(&writer, "4");
+    drop(writer);
+    let (file, kept) = both(&dir);
+    assert_eq!(file.map(|f| f.0).as_deref(), Some("4"));
+    assert_eq!(
+        kept.map(|k| k.0).as_deref(),
+        Some("2"),
+        "the write before the setting aside was done first"
+    );
+
+    let writer = Writer::start(dir.clone());
+    writer.swap();
+    ask_write(&writer, "5");
+    drop(writer);
+    let (file, kept) = both(&dir);
+    assert_eq!(file.map(|f| f.0).as_deref(), Some("5"));
+    assert_eq!(kept.map(|k| k.0).as_deref(), Some("4"));
+
+    let writer = Writer::start(dir.clone());
+    writer.remove_kept();
+    drop(writer);
+    assert_eq!(names(&dir), [FILE_NAME]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_remove_is_done_though_a_write_comes_right_after() {
+    let dir = temp_dir("recovery-writer-remove");
+    put(&dir, FILE_NAME, "old", 1);
+    put(&dir, KEPT_NAME, "kept", 1);
+    let writer = Writer::start(dir.clone());
+    writer.remove();
+    ask_write(&writer, "next");
+    drop(writer);
+    let (file, kept) = both(&dir);
+    assert_eq!(file.map(|f| f.0).as_deref(), Some("next"));
+    assert_eq!(kept, None, "the kept file of the song before is gone");
+    let _ = fs::remove_dir_all(dir);
 }

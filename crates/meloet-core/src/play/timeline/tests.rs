@@ -300,7 +300,7 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
     );
     assert_eq!(
         points(m),
-        [(12 * BAR, 90.0, false), (14 * BAR, 110.0, true)]
+        [(12 * BAR, 90.0, false), (14 * BAR, 110.0, false)]
     );
     // The last point's ramp does nothing, and is not told of.
     assert!(matches!(
@@ -346,7 +346,7 @@ fn a_tempo_point_moves_takes_a_place_ramps_and_goes() {
             target: TimelineRef::TempoPoint { tick: Q },
         }),
     );
-    assert_eq!(points(m), [(14 * BAR, 110.0, true)]);
+    assert_eq!(points(m), [(14 * BAR, 110.0, false)]);
     assert_eq!((steps(m), tl(m).selected), (before + 1, None));
     cmd(
         m,

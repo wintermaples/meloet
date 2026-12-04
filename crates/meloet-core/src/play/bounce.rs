@@ -93,12 +93,15 @@ impl Play {
             return Some(StatusMessage::TooManyTracks);
         }
         let made = bounce_track(self.doc(), from, audio, start, self.names).ok()?;
+        if self.refuses(&made.edit) {
+            return None;
+        }
         // The solo goes with the sound: the keys track is muted now.
         let moved = self.song.session.soloed.remove(&from);
         if moved {
             self.song.session.soloed.insert(made.track);
         }
-        self.apply(made.edit, effects);
+        let _made = self.apply(made.edit, effects);
         if moved {
             self.note_solo_step(from, made.track);
         }
@@ -111,7 +114,9 @@ impl Play {
 /// The song as the track sounds alone through its instrument and inserts: the fader at
 /// 0 dB, the pan in the middle, no sends (and nothing on the returns), a master with nothing
 /// on it, the track not muted. Its lanes of the fader, the pan and the sends are left out
-/// (the new track takes them over); the others move what they move while playing.
+/// (the new track takes them over); the others move what they move while playing. The tracks
+/// its effects hear come after it ([`heard_by`]); the job keeps them out of the file
+/// ([`in_the_file`]).
 pub fn bounce_doc(song: &Doc, track: TrackId) -> Option<Doc> {
     let t = song.track(track)?;
     let strip = |target: AutoTarget| {
@@ -139,19 +144,68 @@ pub fn bounce_doc(song: &Doc, track: TrackId) -> Option<Doc> {
             muted: true,
         })
     };
+    let heard = heard_by(song, track);
+    let mut tracks = vec![Arc::new(alone)];
+    tracks.extend(heard);
     Some(Doc {
         markers: Arc::default(),
         mute_sets: Arc::default(),
         loop_range: None,
-        tracks: vec![Arc::new(alone)],
+        // What the tracks that are heard play from.
+        audio: match tracks.len() {
+            1 => Arc::default(),
+            _ => song.audio.clone(),
+        },
+        tracks,
         returns: meloet_model::Returns::new(quiet(), quiet()),
         master: Arc::new(Channel::default()),
         master_lanes: Vec::new(),
-        audio: Arc::default(),
         // Not through a folder's bus: the new track goes into the folder and gets it there.
         folders: Vec::new(),
         ..song.clone()
     })
+}
+
+/// The tracks the effects of `track` hear, and the ones those hear, in the song's order, as
+/// they are in the song: they sound into the keys as they do while the song plays. One whose
+/// folder is muted is muted itself, since the folders are left out.
+fn heard_by(song: &Doc, track: TrackId) -> Vec<Arc<meloet_model::song::Track>> {
+    let mut seen = vec![track];
+    let mut next = vec![track];
+    while let Some(at) = next.pop() {
+        let Some(t) = song.track(at) else {
+            continue;
+        };
+        for source in t.channel.inserts.iter().flatten().filter_map(|i| i.key) {
+            if !seen.contains(&source) && song.track(source).is_some() {
+                seen.push(source);
+                next.push(source);
+            }
+        }
+    }
+    (song.tracks.iter())
+        .filter(|t| t.id != track && seen.contains(&t.id))
+        .map(|t| match song.folder_of(t.id).is_some_and(|f| f.muted) {
+            false => t.clone(),
+            true => Arc::new(meloet_model::song::Track {
+                muted: true,
+                automation: (t.automation.iter())
+                    .filter(|l| l.target != AutoTarget::Mute)
+                    .cloned()
+                    .collect(),
+                ..meloet_model::song::Track::clone(t)
+            }),
+        })
+        .collect()
+}
+
+/// The track of a bounce's song ([`bounce_doc`]) that is in the file, when the song holds
+/// more: the others are there only for the keys of its effects.
+pub(crate) fn in_the_file(doc: &Doc) -> Option<TrackId> {
+    match &doc.tracks[..] {
+        [first, _, ..] => Some(first.id),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

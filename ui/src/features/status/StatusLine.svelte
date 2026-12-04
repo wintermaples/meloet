@@ -48,6 +48,7 @@
     unsaved: "songDialog.unsaved",
     cannotSave: "songDialog.cannotSave",
     broken: "songDialog.broken",
+    tooNew: "songDialog.broken",
     deleteRecovery: "songDialog.deleteRecovery",
   };
 

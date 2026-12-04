@@ -228,17 +228,16 @@ struct FavoriteFile {
     state: String,
 }
 
-/// A missing, unreadable or broken file, or one of another version, has no favorites. One
-/// that is broken, has no name or no key, or a state that is not base64 is left out; the
+/// A missing, unreadable or broken file, or one of another version, has no favorites. A file
+/// there that does not read is copied beside it first ([`meloet_os::fs::read_or_keep`]).
+/// One that is broken, has no name or no key, or a state that is not base64 is left out; the
 /// categories are made in the order the file lists them, a category it does not list after
 /// those.
 pub fn load(dir: &Path) -> PluginFavorites {
-    let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
-        return PluginFavorites::default();
-    };
-    (serde_json::from_str(&text).ok())
-        .and_then(from_value)
-        .unwrap_or_default()
+    meloet_os::fs::read_or_keep(&dir.join(FILE_NAME), |text| {
+        serde_json::from_str(text).ok().and_then(from_value)
+    })
+    .unwrap_or_default()
 }
 
 /// The file's content, `version` among it, as [`load`] reads it. `None` when it is not an
@@ -278,7 +277,7 @@ pub fn save(dir: &Path, favorites: &PluginFavorites) -> std::io::Result<()> {
         serde_json::to_string_pretty(&to_value(favorites)?).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
+    meloet_os::fs::write_back(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 /// The file's content, `version` among it.

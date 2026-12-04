@@ -102,10 +102,14 @@ export function hearSongCommand(heard: ProposalHeardView | null): Command | null
   return heard?.then ? { type: "hearProposalSong" } : null;
 }
 
-/** 「えらんだ N つを曲に入れる」; null with nothing chosen, or while the proposals are stale. */
+/**
+ * 「えらんだ N つを曲に入れる」; null with nothing chosen, with only parts chosen that change nothing together (every one of
+ * them `empty`: core's rule, `ProposalPartView.empty`), or while the proposals are stale.
+ */
 export function acceptCommand(view: ProposalsView, proposal: ProposalView, picked: readonly number[]): Command | null {
   const parts = closedParts(proposal, picked);
-  return view.stale || parts.length === 0 ? null : { type: "acceptProposal", proposal: proposal.id, parts };
+  const nothing = parts.every((i) => proposal.parts[i]!.empty);
+  return view.stale || nothing ? null : { type: "acceptProposal", proposal: proposal.id, parts };
 }
 
 /** The line of the loudness, as the mix box has it; null with nothing measured to say. */

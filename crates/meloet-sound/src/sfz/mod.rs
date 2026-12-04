@@ -15,12 +15,13 @@ mod parse;
 mod regions;
 mod wav;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
-use crate::sampler::{EnvShape, SampleBank, SfzPart, TOO_LONG, decode_file};
+use crate::sampler::{Budget, EnvShape, SampleBank, SfzPart, Shape, TOO_LONG, decode_file};
 use parse::{Includes, Item, Parser};
 use regions::{Env, LoopMode, Root, Rule};
 use wav::SampleChunk;
@@ -29,6 +30,21 @@ use wav::SampleChunk;
 pub const MAX_TEXT_BYTES: u64 = 4 << 20;
 /// Files an SFZ file may include.
 pub const MAX_TEXT_FILES: usize = 64;
+/// Includes read, the same file again too: a library that includes one file for each key and
+/// layer stays well under it, and `MAX_INCLUDED_BYTES` bounds the work anyway.
+pub const MAX_INCLUDE_READS: usize = 1024;
+/// The text of every include read, in all: four times the longest file, far more than
+/// `MAX_REGIONS` regions take.
+pub const MAX_INCLUDED_BYTES: u64 = 4 * MAX_TEXT_BYTES;
+/// Folders a name may climb above the SFZ file's folder with `..`: libraries keep their samples
+/// in `../Samples/`, some two folders up.
+pub const MAX_UP: usize = 3;
+/// The endings of the sample files the decoder reads: the formats and codecs this crate turns on
+/// in symphonia (`Cargo.toml`), as their readers name them.
+pub const SAMPLE_ENDINGS: [&str; 6] = ["wav", "wave", "flac", "ogg", "oga", "mp3"];
+/// The endings of the files `#include` reads: SFZ text. Any other file is never read, so an
+/// SFZ file cannot take a person's notes into a copy.
+pub const INCLUDE_ENDINGS: [&str; 2] = ["sfz", "sfzh"];
 pub const MAX_REGIONS: usize = 20_000;
 pub const MAX_SAMPLE_FILES: usize = 8_000;
 /// The samples of one instrument in memory, at 16 bits.
@@ -87,24 +103,62 @@ pub struct SfzFile {
 }
 
 impl SfzFile {
+    /// An SFZ file the person brings: its names reach at most `MAX_UP` folders above its own.
     pub fn open(path: &Path) -> Result<SfzFile, SfzError> {
         let path = std::path::absolute(path).map_err(|e| SfzError::Io(e.to_string()))?;
+        let dir = path.parent().unwrap_or(Path::new("/"));
+        let top = (dir.ancestors().take(MAX_UP + 1).last())
+            .unwrap_or(dir)
+            .to_path_buf();
+        SfzFile::read(path, top)
+    }
+
+    /// The SFZ file of a copy meloet made (its own, or one in a pack): its names reach nothing
+    /// above `folder`, and nothing between `folder` and the file is a link.
+    pub fn open_copy(path: &Path, folder: &Path) -> Result<SfzFile, SfzError> {
+        let io = |e: std::io::Error| SfzError::Io(e.to_string());
+        let path = std::path::absolute(path).map_err(io)?;
+        let folder = std::path::absolute(folder).map_err(io)?;
+        let outside = || SfzError::Io(format!("not a plain file inside {}", folder.display()));
+        let below = path.strip_prefix(&folder).map_err(|_| outside())?;
+        let mut at = folder.clone();
+        for part in below.components() {
+            let Component::Normal(part) = part else {
+                return Err(outside());
+            };
+            at.push(part);
+            if std::fs::symlink_metadata(&at).map_err(io)?.is_symlink() {
+                return Err(outside());
+            }
+        }
+        SfzFile::read(path, folder)
+    }
+
+    /// Reads the file at `path` (absolute); no name in it reaches above `top`.
+    fn read(path: PathBuf, top: PathBuf) -> Result<SfzFile, SfzError> {
         let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
         let text = read_text(&path).map_err(|e| match e {
             TextError::Io(what) => SfzError::Io(what),
             TextError::TooLong => SfzError::NotSfz(format!("over {MAX_TEXT_BYTES} bytes")),
         })?;
-        let mut finder = Finder::default();
+        let mut finder = Finder::new(top);
         let mut includes = IncludeFiles {
             dir: &dir,
             finder: &mut finder,
             read: Vec::new(),
+            reads: 0,
+            bytes: 0,
+            too_much: false,
         };
         let mut parser = Parser::new(&mut includes);
         parser.text(&text);
         let unread = std::mem::take(&mut parser.unread);
         let items = std::mem::take(&mut parser.items);
+        let too_big = parser.too_big;
         drop(parser);
+        if too_big {
+            return Err(SfzError::TooBig);
+        }
         let mut texts = vec![path.clone()];
         texts.extend(includes.read);
         if !items
@@ -189,9 +243,19 @@ impl SfzFile {
         &self.skipped
     }
 
-    /// Every file it needs: the SFZ file, the files it includes, the sample files found.
+    /// Every file it needs, each once: the SFZ file, the files it includes, the sample files
+    /// found.
     pub fn files(&self) -> Vec<PathBuf> {
-        self.texts.iter().chain(&self.samples).cloned().collect()
+        let mut seen = HashSet::new();
+        (self.texts.iter().chain(&self.samples))
+            .filter(|f| seen.insert(*f))
+            .cloned()
+            .collect()
+    }
+
+    /// The SFZ file and the files it includes.
+    pub fn texts(&self) -> &[PathBuf] {
+        &self.texts
     }
 
     /// The deepest folder that holds every file of [`SfzFile::files`].
@@ -479,12 +543,40 @@ enum TextError {
     TooLong,
 }
 
+/// Whether the file's ending is one of [`SAMPLE_ENDINGS`], in either case.
+pub fn has_sample_ending(path: &Path) -> bool {
+    has_ending(path, &SAMPLE_ENDINGS)
+}
+
+fn has_ending(path: &Path, endings: &[&str]) -> bool {
+    (path.extension().and_then(|e| e.to_str()))
+        .is_some_and(|e| endings.iter().any(|s| e.eq_ignore_ascii_case(s)))
+}
+
+/// A plain file, not a link, a folder, a pipe or a device: one that can be opened and read to
+/// its end without waiting.
+fn plain_file(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file())
+}
+
+/// The SFZ file the person picked may be a link; what it names was found without links.
 fn read_text(path: &Path) -> Result<String, TextError> {
     let io = |e: std::io::Error| TextError::Io(e.to_string());
-    if std::fs::metadata(path).map_err(io)?.len() > MAX_TEXT_BYTES {
+    let facts = std::fs::metadata(path).map_err(io)?;
+    if !facts.is_file() {
+        return Err(TextError::Io("not a plain file".into()));
+    }
+    if facts.len() > MAX_TEXT_BYTES {
         return Err(TextError::TooLong);
     }
-    let bytes = std::fs::read(path).map_err(io)?;
+    let mut bytes = Vec::new();
+    let file = std::fs::File::open(path).map_err(io)?;
+    (file.take(MAX_TEXT_BYTES + 1))
+        .read_to_end(&mut bytes)
+        .map_err(io)?;
+    if bytes.len() as u64 > MAX_TEXT_BYTES {
+        return Err(TextError::TooLong);
+    }
     let text = String::from_utf8_lossy(&bytes);
     Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).to_owned())
 }
@@ -494,32 +586,62 @@ struct IncludeFiles<'a> {
     dir: &'a Path,
     finder: &'a mut Finder,
     read: Vec<PathBuf>,
+    /// Every read, of the same file again too, and the bytes read.
+    reads: usize,
+    bytes: u64,
+    too_much: bool,
 }
 
 impl Includes for IncludeFiles<'_> {
     fn read(&mut self, name: &str) -> Option<String> {
-        if self.read.len() >= MAX_TEXT_FILES {
+        let text_name = has_ending(Path::new(&name.replace('\\', "/")), &INCLUDE_ENDINGS);
+        if !text_name || self.read.len() >= MAX_TEXT_FILES {
             return None;
         }
+        if self.reads == MAX_INCLUDE_READS {
+            self.too_much = true;
+            return None;
+        }
+        self.reads += 1;
         let path = self.finder.find(self.dir, name)?;
         let text = read_text(&path).ok()?;
+        self.bytes += text.len() as u64;
+        if self.bytes > MAX_INCLUDED_BYTES {
+            self.too_much = true;
+            return None;
+        }
         if !self.read.contains(&path) {
             self.read.push(path);
         }
         Some(text)
     }
+
+    fn too_much(&self) -> bool {
+        self.too_much
+    }
 }
 
 /// Finds files by the names an SFZ file gives them: `/` or `\` between folders, `..` up, and
 /// letters in the other case when the name as written is not there (files made on a PC that
-/// does not tell cases apart). A name from the root is not followed.
-#[derive(Default)]
+/// does not tell cases apart). Not followed: a name from the root, `..` above `top`, a hidden
+/// name (`.ssh`), a link. What it finds is a plain file.
 struct Finder {
-    /// The names in a folder, in lower case, once read.
-    folders: HashMap<PathBuf, Vec<(String, PathBuf)>>,
+    /// The highest folder a name may reach.
+    top: PathBuf,
+    /// The names in a folder, in lower case, and whether each is a link (or cannot be told),
+    /// once read.
+    folders: HashMap<PathBuf, Vec<(String, PathBuf, bool)>>,
 }
 
 impl Finder {
+    fn new(top: PathBuf) -> Finder {
+        Finder {
+            top,
+            folders: HashMap::new(),
+        }
+    }
+
+    /// `dir` is `top` or a folder below it.
     fn find(&mut self, dir: &Path, name: &str) -> Option<PathBuf> {
         let name = name.replace('\\', "/");
         let drive = name.as_bytes().get(1) == Some(&b':');
@@ -531,17 +653,25 @@ impl Finder {
             match part {
                 "" | "." => continue,
                 ".." => {
-                    if !at.pop() {
+                    if at == self.top || !at.pop() {
                         return None;
                     }
                     continue;
                 }
                 _ => {}
             }
+            // One plain name: not hidden, and not a drive that would take the place of `at`.
+            if part.starts_with('.') || Path::new(part).file_name() != Some(part.as_ref()) {
+                return None;
+            }
             let exact = at.join(part);
-            if exact.exists() {
-                at = exact;
-                continue;
+            match std::fs::symlink_metadata(&exact) {
+                Ok(facts) if facts.is_symlink() => return None,
+                Ok(_) => {
+                    at = exact;
+                    continue;
+                }
+                Err(_) => {}
             }
             let lower = part.to_lowercase();
             let listed = self.folders.entry(at.clone()).or_insert_with(|| {
@@ -549,12 +679,23 @@ impl Finder {
                     .into_iter()
                     .flatten()
                     .flatten()
-                    .map(|e| (e.file_name().to_string_lossy().to_lowercase(), e.path()))
+                    .map(|e| {
+                        let link = e.file_type().ok().is_none_or(|t| t.is_symlink());
+                        (
+                            e.file_name().to_string_lossy().to_lowercase(),
+                            e.path(),
+                            link,
+                        )
+                    })
                     .collect()
             });
-            at = listed.iter().find(|(n, _)| *n == lower)?.1.clone();
+            let (_, path, link) = listed.iter().find(|(n, _, _)| *n == lower)?;
+            if *link {
+                return None;
+            }
+            at = path.clone();
         }
-        at.is_file().then_some(at)
+        plain_file(&at).then_some(at)
     }
 }
 
@@ -573,7 +714,7 @@ impl Decoded {
 }
 
 /// Decodes every file; `None` for one that does not read. More than `budget` values in all
-/// is [`SfzError::TooBig`].
+/// is [`SfzError::TooBig`]; the threads share it, so they never hold more together.
 fn decode_all(
     paths: &[PathBuf],
     threads: usize,
@@ -581,34 +722,24 @@ fn decode_all(
 ) -> Result<Vec<Option<Decoded>>, SfzError> {
     let threads = threads.clamp(1, paths.len().max(1));
     let next = AtomicUsize::new(0);
-    let used = AtomicUsize::new(0);
-    let too_big = AtomicBool::new(false);
+    let budget = Budget::new(budget);
     let work = || {
         let mut done = Vec::new();
-        while !too_big.load(Relaxed) {
+        while !budget.over() {
             let index = next.fetch_add(1, Relaxed);
             let Some(path) = paths.get(index) else { break };
-            let left = budget.saturating_sub(used.load(Relaxed));
-            let decoded = match decode_file(path, left) {
-                Ok((rate, count, data)) => {
-                    used.fetch_add(data.len(), Relaxed);
-                    let frames = data.len() / count;
-                    let channels = (0..count)
-                        .map(|c| data.iter().skip(c).step_by(count).copied().collect())
-                        .collect();
-                    drop(data);
-                    let chunk = wav::sample_chunk(path).unwrap_or_default();
-                    Some(Decoded {
-                        rate,
-                        frames,
-                        channels,
-                        chunk,
-                    })
-                }
-                Err(e) if e.what == TOO_LONG => {
-                    too_big.store(true, Relaxed);
-                    None
-                }
+            if !plain_file(path) {
+                done.push((index, None));
+                continue;
+            }
+            let decoded = match decode_file(path, &budget, Shape::PerChannel) {
+                Ok(file) => Some(Decoded {
+                    rate: file.rate,
+                    frames: file.frames,
+                    channels: file.data,
+                    chunk: wav::sample_chunk(path).unwrap_or_default(),
+                }),
+                Err(e) if e.what == TOO_LONG => None,
                 Err(e) => {
                     eprintln!("meloet: {e}");
                     None
@@ -628,7 +759,7 @@ fn decode_all(
         }
         all
     });
-    if too_big.load(Relaxed) || used.load(Relaxed) > budget {
+    if budget.over() {
         return Err(SfzError::TooBig);
     }
     all.sort_by_key(|(index, _)| *index);

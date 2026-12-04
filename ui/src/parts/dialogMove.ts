@@ -2,7 +2,7 @@
 // The amount moved lives only in this action, so opening it again starts from its usual place (the middle of the window, ...).
 // Esc while dragging goes back to where it was, like the other drags (cancelDrag).
 
-import { onDragCancel } from "../state/drag.svelte";
+import { holdPointer, onDragCancel } from "../state/drag.svelte";
 
 /** Things in the heading row that do not move the dialog when pressed. */
 const NOT_HANDLE = "button, a, input, select, textarea, [role='button']";
@@ -28,7 +28,7 @@ export function clampOffset(base: Rect, x: number, y: number, width: number, hei
 export function movableDialog(node: HTMLElement) {
   let x = 0;
   let y = 0;
-  let drag: { id: number; px: number; py: number; x: number; y: number; handle: HTMLElement } | null = null;
+  let drag: { px: number; py: number; x: number; y: number; letGo: () => void } | null = null;
 
   /** Placed on pixel edges, so WebGL regions (the meter in the sound settings, ...) stay aligned to screen pixels. */
   function onDevicePixel(v: number): number {
@@ -52,25 +52,18 @@ export function movableDialog(node: HTMLElement) {
     const handle = target?.closest<HTMLElement>("[data-dialog-head]");
     if (e.button !== 0 || drag || !handle || !node.contains(handle) || target!.closest(NOT_HANDLE)) return;
     e.preventDefault();
-    handle.setPointerCapture?.(e.pointerId);
-    drag = { id: e.pointerId, px: e.clientX, py: e.clientY, x, y, handle };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
+    drag = { px: e.clientX, py: e.clientY, x, y, letGo: holdPointer(handle, e, { move: onMove, end }) };
   }
 
   function onMove(e: PointerEvent): void {
-    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag) return;
     moveTo(drag.x + e.clientX - drag.px, drag.y + e.clientY - drag.py);
   }
 
-  function end(e?: PointerEvent): void {
-    if (!drag || (e && e.pointerId !== drag.id)) return;
-    if (drag.handle.hasPointerCapture?.(drag.id)) drag.handle.releasePointerCapture(drag.id);
+  function end(): void {
+    if (!drag) return;
+    drag.letGo();
     drag = null;
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
   }
 
   const stopCancel = onDragCancel(() => {

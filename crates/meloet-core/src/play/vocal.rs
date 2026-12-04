@@ -248,7 +248,9 @@ impl Play {
         }
         let (e, id) = edit::add_vocal_track(self.doc(), None, self.names).ok()?;
         let before = self.song.session.play_target;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         self.song.session.play_target = Some(id);
         self.selected_track_changed(before);
         match has_input {
@@ -265,7 +267,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edit::set_vocal_input(self.doc(), TrackId(track), input) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

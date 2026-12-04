@@ -254,6 +254,43 @@ fn heard_out_the_slot_keeps_its_delay_and_the_sound_around_it_stays_in_time() {
     assert_eq!(common::audio_block_counts(), (0, 0));
 }
 
+/// A slot passed by with 「とばす」 delays nothing. Compared from there and heard passed by,
+/// its delay counts again: what goes past it goes over to the delayed sound in a blend, and
+/// never steps back in time at once.
+#[test]
+fn a_compare_that_starts_passed_by_goes_over_to_the_delay_without_a_jump() {
+    const DELAY: usize = 1_000;
+    let mut parts = Engine::new(EngineConfig::default());
+    let count: Box<dyn Instrument> = Box::new(Count(0));
+    assert!(parts.handle.swap_instrument(0, count).is_ok());
+    effect(&mut parts, TRACK, 0, late(DELAY));
+    let bypass = |bypassed| EngineCommand::SetBypass {
+        strip: TRACK,
+        slot: 0,
+        bypassed,
+    };
+    send(&mut parts, bypass(true));
+    run(&mut parts, 10_240);
+
+    // The compare box opens on it, as core asks: 「とばす」 off, heard passed by.
+    send(&mut parts, bypass(false));
+    listen(&mut parts, Some((TRACK, 0)), true, (1.0, 1.0));
+    let (left, _) = run(&mut parts, 5_120);
+    let step = 1.0 / (1 << 20) as f32;
+    let most = step * (1.0 + DELAY as f32 / FADE as f32);
+    assert!(
+        largest_step(&left) <= most * 1.01,
+        "{} against {most}",
+        largest_step(&left)
+    );
+    // Once over, what goes past is as late as what comes through the effect.
+    for (k, got) in left.iter().enumerate().skip(DELAY + FADE + 1) {
+        let want = left[0] + (k - DELAY) as f32 * step;
+        assert!((got - want).abs() < 1e-9, "frame {k}: {got} and {want}");
+    }
+    assert_eq!(common::audio_block_counts(), (0, 0));
+}
+
 #[test]
 fn the_compare_ring_has_what_goes_in_and_comes_out_after_its_number() {
     let mut parts = rig();

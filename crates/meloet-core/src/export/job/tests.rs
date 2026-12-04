@@ -1029,6 +1029,82 @@ fn an_arpeggio_on_the_tracks_changes_nothing_of_the_export() {
     assert!(plain == on, "the same samples");
 }
 
+/// A folder with `A.wav` and `B.wav` of an earlier export, and two new files ready in the
+/// work place to take their places.
+fn replacing(label: &str) -> (PathBuf, Vec<(PathBuf, PathBuf)>) {
+    let dir = crate::settings::temp_dir(label);
+    let (work, there) = (dir.join("work"), dir.join("there"));
+    fs::create_dir_all(&work).unwrap();
+    fs::create_dir_all(&there).unwrap();
+    let mut ready = Vec::new();
+    for name in ["A.wav", "B.wav"] {
+        fs::write(there.join(name), format!("old {name}")).unwrap();
+        fs::write(work.join(name), format!("new {name}")).unwrap();
+        ready.push((work.join(name), there.join(name)));
+    }
+    (there, ready)
+}
+
+/// The names in `dir` and what each holds.
+fn held(dir: &Path) -> Vec<(String, String)> {
+    let mut held: Vec<(String, String)> = (fs::read_dir(dir).unwrap())
+        .map(|e| e.unwrap().path())
+        .map(|p| {
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            (name, fs::read_to_string(&p).unwrap())
+        })
+        .collect();
+    held.sort();
+    held
+}
+
+fn old_files() -> Vec<(String, String)> {
+    vec![
+        ("A.wav".into(), "old A.wav".into()),
+        ("B.wav".into(), "old B.wav".into()),
+    ]
+}
+
+#[test]
+fn files_replaced_by_a_run_that_is_stopped_or_fails_are_there_as_they_were() {
+    // Stopped after the first file is in place.
+    let (there, ready) = replacing("export-replace-stop");
+    let mut placed = Placed::default();
+    let asked = AtomicUsize::new(0);
+    let stop = || asked.fetch_add(1, Relaxed) == 1;
+    assert!(matches!(placed.put(ready, &stop), Err(Ended::Dropped)));
+    assert_eq!(
+        fs::read_to_string(there.join("A.wav")).unwrap(),
+        "new A.wav"
+    );
+    assert_eq!(
+        fs::read_to_string(there.join("B.wav")).unwrap(),
+        "old B.wav"
+    );
+    placed.undo();
+    assert_eq!(held(&there), old_files());
+
+    // The second file cannot be moved.
+    let (there, mut ready) = replacing("export-replace-fail");
+    fs::remove_file(&ready[1].0).unwrap();
+    ready[1].0 = there.join("gone.wav");
+    let mut placed = Placed::default();
+    assert!(matches!(
+        placed.put(ready, &|| false),
+        Err(Ended::Failed(_))
+    ));
+    placed.undo();
+    assert_eq!(held(&there), old_files());
+
+    // A run that ends well leaves only the new files.
+    let (there, ready) = replacing("export-replace-done");
+    let mut placed = Placed::default();
+    assert!(placed.put(ready, &|| false).is_ok());
+    assert_eq!(placed.keep(), [there.join("A.wav"), there.join("B.wav")]);
+    let new = |n: &str| (n.to_owned(), format!("new {n}"));
+    assert_eq!(held(&there), [new("A.wav"), new("B.wav")]);
+}
+
 #[test]
 fn a_track_name_too_long_for_a_file_name_is_cut_between_characters() {
     let long = "あ".repeat(100);

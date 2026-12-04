@@ -10,10 +10,11 @@
      Above the view, what the chosen band is (an out-of-flow box: it changes every frame of a drag), or how to move a point.
      「スペクトル」 and 「＋ 帯域」 are in the row of 「プリセット ▾」 (EqButtons).
      The canvas shares its top and bottom with the track heads' meters, which change in the same frames while the song plays
-     (`alignY`; it grows up over the rows above the view, transparent there; docs/architecture.md 27-17). -->
+     (`alignY`; it grows up over the rows above the view, transparent there; docs/architecture.md 27-17).
+     The EQ of a frozen track (`locked`) is drawn as it is and takes no press, wheel or menu. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import type { Command, SelectedInsert } from "../../bridge";
+  import type { Command, InsertRef, SelectedInsert } from "../../bridge";
   import { EFFECT_PARAMS } from "../../bridge/types";
   import { glRegion, glSlot } from "../../gl/slot";
   import { current, send } from "../../state/app.svelte";
@@ -21,7 +22,9 @@
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
   import { KEY_COMMIT_MS } from "../../parts/mixDrag";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
+  import { stripSlots } from "../../model/mix";
+  import { taken, type Taken } from "../../parts/taken";
   import {
     EQ_AXIS,
     EQ_BAND_ROWS,
@@ -42,7 +45,7 @@
     type EqBandAt,
   } from "../../model/eq";
 
-  let { sel }: { sel: SelectedInsert } = $props();
+  let { sel, locked = false }: { sel: SelectedInsert; locked?: boolean } = $props();
 
   const values = $derived(sel.values);
   const chosen = $derived(sel.row === null ? null : bandOfRow(sel.row));
@@ -52,10 +55,10 @@
   let width = $state(0);
   let graph = $state<HTMLElement>();
 
-  /** A band being dragged, from where to where. */
-  let drag = $state.raw<{ band: number; from: EqBandAt; now: EqBandAt; moved: boolean } | null>(null);
-  /** A peak's width being turned with the wheel, until it is made a step. */
-  let turning = $state.raw<{ band: number; now: EqBandAt } | null>(null);
+  /** A band being dragged, from where to where, of the EQ it was pressed on. */
+  let drag = $state.raw<{ on: Taken<InsertRef>; band: number; from: EqBandAt; now: EqBandAt; moved: boolean } | null>(null);
+  /** A peak's width being turned with the wheel, until it is made a step on the EQ it was turned on. */
+  let turning = $state.raw<{ insert: InsertRef; band: number; now: EqBandAt } | null>(null);
   /** What was let go of, shown until Rust's answer has come. */
   let held = $state.raw<{ band: number; now: EqBandAt; rev: number | null } | null>(null);
 
@@ -76,8 +79,8 @@
     });
   });
 
-  function command(band: number, at: EqBandAt, commit: boolean): Command {
-    return { type: "setEqBand", insert: sel.insert, band, freq: at.freq, gain: at.gain, width: at.width, commit };
+  function command(insert: InsertRef, band: number, at: EqBandAt, commit: boolean): Command {
+    return { type: "setEqBand", insert, band, freq: at.freq, gain: at.gain, width: at.width, commit };
   }
 
   let frame = 0;
@@ -99,11 +102,11 @@
     pending = null;
   }
 
-  function commit(band: number, now: EqBandAt): void {
+  function commit(insert: InsertRef, band: number, now: EqBandAt): void {
     stopPreview();
     const mine = { band, now, rev: null as number | null };
     held = mine;
-    void send(command(band, now, true)).then((rev) => {
+    void send(command(insert, band, now, true)).then((rev) => {
       if (held === mine) held = { ...mine, rev: rev ?? -Infinity };
     });
   }
@@ -119,17 +122,18 @@
     if (sel.row !== freq) void send({ type: "selectParam", param: freq });
   }
 
+  let letGo: (() => void) | null = null;
   function ondown(e: PointerEvent): void {
-    if (e.button !== 0 || !graph) return;
+    if (e.button !== 0 || !graph || locked) return;
     const { x, y, w, h } = local(e);
     const band = bandNear(values, x, y, w, h, reach);
     if (band === null) return;
     e.preventDefault();
     flushTurn();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: onmove, end: (how) => (how === "up" ? onup() : cancel()) });
     choose(band);
     const from = bandAt(values, band);
-    drag = { band, from, now: from, moved: false };
+    drag = { on: taken(() => sel.insert), band, from, now: from, moved: false };
   }
 
   function onmove(e: PointerEvent): void {
@@ -140,14 +144,20 @@
     const now = cuts(values, d.band) ? { ...to, gain: d.from.gain } : to;
     if (now.freq === d.now.freq && now.gain === d.now.gain) return;
     drag = { ...d, now, moved: true };
-    preview(command(d.band, now, false));
+    preview(command(d.on.at, d.band, now, false));
   }
 
   function onup(): void {
     const d = drag;
     if (!d) return;
+    if (!d.on.still()) {
+      cancel();
+      return;
+    }
+    letGo?.();
+    letGo = null;
     drag = null;
-    if (d.moved) commit(d.band, d.now);
+    if (d.moved) commit(d.on.at, d.band, d.now);
     else stopPreview();
   }
 
@@ -155,6 +165,8 @@
     const d = drag;
     if (!d) return false;
     stopPreview();
+    letGo?.();
+    letGo = null;
     drag = null;
     if (d.moved) void send({ type: "cancelMixPreview" });
     return true;
@@ -168,26 +180,27 @@
     const w = turning;
     if (!w) return;
     turning = null;
-    commit(w.band, w.now);
+    commit(w.insert, w.band, w.now);
   }
 
   function onwheel(e: WheelEvent): void {
-    if (drag || e.deltaY === 0) return;
+    if (drag || e.deltaY === 0 || locked) return;
     const { x, y, w, h } = local(e);
     const band = bandNear(values, x, y, w, h, reach) ?? chosen;
     if (band === null || !inUse(values, band) || EQ_BAND_ROWS[band]!.width === null) return;
     e.preventDefault();
-    if (turning && turning.band !== band) flushTurn();
+    if (turning && (turning.band !== band || JSON.stringify(turning.insert) !== JSON.stringify(sel.insert))) flushTurn();
     const from = turning?.now ?? (held?.band === band ? held.now : bandAt(values, band));
     const now = { ...from, width: wheelWidth(from.width, e.deltaY < 0) };
     choose(band);
-    turning = { band, now };
-    preview(command(band, now, false));
+    turning = { insert: turning?.insert ?? sel.insert, band, now };
+    preview(command(turning.insert, band, now, false));
     if (turnTimer !== null) clearTimeout(turnTimer);
     turnTimer = setTimeout(flushTurn, KEY_COMMIT_MS);
   }
 
   function ondblclick(e: MouseEvent): void {
+    if (locked) return;
     const { x, y, w, h } = local(e);
     if (bandNear(values, x, y, w, h, reach) !== null || freeBand(values) === null) return;
     const gain = Math.round(Math.min(18, Math.max(-18, dbAt(y, h))) * 10) / 10;
@@ -195,19 +208,23 @@
   }
 
   function oncontextmenu(e: MouseEvent): void {
+    if (locked) return;
     const { x, y, w, h } = local(e);
     const band = bandNear(values, x, y, w, h, reach);
     if (band === null) return;
     e.preventDefault();
     choose(band);
+    // The rows act on this EQ, as long as it is still in its slot.
+    const insert = sel.insert;
+    const there = taken(() => stripSlots(current.state!.song, insert.strip)?.[insert.slot]?.id);
     const rows = EQ_BAND_ROWS[band]!;
     const entries: MenuEntry[] = [];
     if (rows.on !== null) {
-      entries.push({ kind: "row", label: "eq.removeBand", usable: true, run: () => void send({ type: "removeEqBand", insert: sel.insert, band }) });
+      entries.push({ kind: "row", label: "eq.removeBand", usable: true, run: () => void (there.still() && send({ type: "removeEqBand", insert, band })) });
     }
     if (rows.cut) {
       const cut = rows.cut;
-      const set = (param: number, value: number) => () => void send({ type: "setParam", insert: sel.insert, effect: "eq4", param, value, commit: true });
+      const set = (param: number, value: number) => () => void (there.still() && send({ type: "setParam", insert, effect: "eq4", param, value, commit: true }));
       const on = cuts(values, band);
       const cutId = EFFECT_PARAMS.eq4[cut.on]!.id;
       entries.push({ kind: "row", label: `param.eq4.${cutId}` as TextKey, checked: on, usable: true, run: set(cut.on, on ? 0 : 1) });
@@ -248,10 +265,8 @@
       class="hit"
       role="presentation"
       class:grabbing={drag !== null}
+      class:locked
       onpointerdown={ondown}
-      onpointermove={onmove}
-      onpointerup={onup}
-      onpointercancel={cancel}
       {onwheel}
       {ondblclick}
       {oncontextmenu}
@@ -311,6 +326,9 @@
   }
   .hit.grabbing {
     cursor: grabbing;
+  }
+  .hit.locked {
+    cursor: default;
   }
   .axis {
     position: relative;

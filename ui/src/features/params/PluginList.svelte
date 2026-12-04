@@ -17,6 +17,7 @@
   import { arrowToChosenRow } from "./rowKeys";
   import {
     foldedAtFirst,
+    chosenEntry,
     hiddenKnobs,
     matchCount,
     pluginEntries,
@@ -29,7 +30,9 @@
     type PluginEntry,
   } from "./pluginRows";
 
-  let { sel, plugin, usable }: { sel: SelectedPlugin; plugin: string; usable: boolean } = $props();
+  /** `locked`: the plugin is in a frozen track's baked sound; its rows and their marks are disabled. */
+  let { sel, plugin, usable: running, locked = false }: { sel: SelectedPlugin; plugin: string; usable: boolean; locked?: boolean } = $props();
+  const usable = $derived(running && !locked);
 
   let table = $state.raw<ParamTable | null>(null);
   /** Goes up each time values come (the rows read the values in the table again). */
@@ -105,7 +108,7 @@
 
   /** Keep the chosen row in view (on ↑ ↓). */
   function reveal(id: number): void {
-    const at = entries.findIndex((e) => e.kind === "row" && e.row.id === id);
+    const at = chosenEntry(entries, id);
     const v = viewport;
     if (!v || at < 0) return;
     const top = at * rowPx;
@@ -224,7 +227,7 @@
       {:else}
         <PluginParamRow
           slot={sel.slot}
-          table={sel.table!}
+          table={table!.table}
           {plugin}
           row={e.row}
           {tick}
@@ -232,7 +235,7 @@
           automated={automated.has(e.row.id) || laneParams.has(e.row.id)}
           {usable}
           onselect={() => pick(e.row.id)}
-          markUsable={markTrack !== null && !busy}
+          markUsable={markTrack !== null && !busy && !locked}
           add={() => addLane(e.row.id)}
         />
       {/if}

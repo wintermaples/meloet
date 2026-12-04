@@ -83,6 +83,8 @@ interface Region {
   /** The canvas lost its picture: draw even when the rectangles are the same. */
   mustDraw: boolean;
   drawn: Batch;
+  /** Where the next picture of the canvas is built: the region's own, so a large picture leaves the other regions' arrays small. */
+  spare: Batch;
   /** The profile's record of the context made for this region, until its first draw. */
   made: MadeRecord | null;
   /** When the canvas was last looked at for drawing (performance.now()), for a region drawn below 60 Hz. */
@@ -193,7 +195,8 @@ export class Engine {
   private eqSpectrum: Uint8Array | null = null;
   private scale: Scale = 100;
   private theme: ThemeId = colorTheme();
-  private trackNumbers: readonly number[] = [];
+  private trackCount = 0;
+  /** Where a tile's next picture is built (a region builds in its own `spare`). */
   private next = new Batch();
   /** The tiles `drawPart` drew and has yet to copy. */
   private readonly drawnTiles: Tile[] = [];
@@ -366,7 +369,7 @@ export class Engine {
   private open(host: HTMLElement, name: RegionName): Region | null {
     const gl = takeCanvas(REGIONS[name].opaque, name);
     if (!gl) return null;
-    const r: Region = { host, name, gl, slots: [], x0: 0, y0: 0, width: 0, height: 0, dirty: true, mustDraw: true, drawn: new Batch(), made: null, lastMs: -Infinity, urgent: true, tiles: [], parts: 1, homes: [], turn: 0, whole: true, aligned: false, originX: 0, originY: 0, runsWidth: 0, scrolledMs: -Infinity };
+    const r: Region = { host, name, gl, slots: [], x0: 0, y0: 0, width: 0, height: 0, dirty: true, mustDraw: true, drawn: new Batch(), spare: new Batch(), made: null, lastMs: -Infinity, urgent: true, tiles: [], parts: 1, homes: [], turn: 0, whole: true, aligned: false, originX: 0, originY: 0, runsWidth: 0, scrolledMs: -Infinity };
     if (gl.fresh && this.profile) {
       const m = gl.renderer.madeMs;
       r.made = { region: name, contextMs: m.context, programMs: m.program, firstDrawMs: null };
@@ -417,9 +420,14 @@ export class Engine {
     this.invalidate();
   }
 
-  /** Track numbers in the order of the song, which is the order of the telemetry's track levels. */
-  setTracks(numbers: readonly number[]): void {
-    this.trackNumbers = numbers;
+  /**
+   * `TrackView.id` of the song's tracks and `FolderView.id` of its folders, in their order, which is that of the telemetry's
+   * levels: a meter keeps the level of its track or folder when the order changes. Without `folders`, the folders' levels
+   * stay by place.
+   */
+  setTracks(tracks: readonly number[], folders: readonly number[] | null = null): void {
+    this.trackCount = tracks.length;
+    this.levels.setOwners(tracks, folders);
     this.touch("meter");
   }
 
@@ -880,8 +888,7 @@ export class Engine {
    * The rectangles of `slots`, in device pixels from (x0, y0), cut to a picture of width × height. `whole`: each slot is
    * drawn whole (a tile, which its home clips), else only where its `data-gl-clip` box shows it.
    */
-  private build(slots: readonly Slot[], x0: number, y0: number, width: number, height: number, nowMs: number, dpr: number, whole: boolean): Batch {
-    const out = this.next;
+  private build(slots: readonly Slot[], x0: number, y0: number, width: number, height: number, nowMs: number, dpr: number, whole: boolean, out = this.next): Batch {
     out.reset();
     const box = this.box;
     for (const s of slots) {
@@ -904,13 +911,13 @@ export class Engine {
   private draw(r: Region, nowMs: number, dpr: number, p: FrameRecord | null): boolean {
     if (r.gl.lost || r.width <= 0 || r.height <= 0) return false;
     const t0 = p ? performance.now() : 0;
-    const out = this.build(r.slots, r.x0, r.y0, r.width, r.height, nowMs, dpr, false);
+    const out = this.build(r.slots, r.x0, r.y0, r.width, r.height, nowMs, dpr, false, r.spare);
     const same = !r.mustDraw && out.sameAs(r.drawn);
     const t1 = p ? performance.now() : 0;
     if (p) p.paintMs += t1 - t0;
     if (same) return false;
     r.gl.renderer.draw(out, r.width, r.height);
-    [this.next, r.drawn] = [r.drawn, out];
+    [r.spare, r.drawn] = [r.drawn, out];
     r.mustDraw = false;
     this.stats.draws += 1;
     if (p) {
@@ -925,14 +932,14 @@ export class Engine {
     return true;
   }
 
-  /** The left channel of a meter's source; -1 for a track the song does not have (it reads as silence). */
+  /** The left channel of a meter's source (a track by `TrackView.number`); -1 for a track the song does not have (it reads as silence). */
   private meterChannel(source: MeterSource): number {
     if (source === "master") return MASTER_CHANNEL;
     if ("ret" in source) return this.levels.returnChannel(source.ret);
     if ("mic" in source) return this.levels.micChannel(source.mic);
     if ("folder" in source) return this.levels.folderChannel(source.folder);
-    const i = this.trackNumbers.indexOf(source.track);
-    return i < 0 ? -1 : trackChannel(i);
+    const i = source.track - 1;
+    return i >= 0 && i < this.trackCount ? trackChannel(i) : -1;
   }
 
   private paint(out: Batch, slot: GlSlot, box: Box, nowMs: number, dpr: number): void {

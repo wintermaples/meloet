@@ -716,6 +716,36 @@ fn the_cache_loses_its_oldest_files_over_the_limit_and_never_what_the_song_uses(
 }
 
 #[test]
+fn the_cache_leaves_a_file_being_written_and_takes_a_gone_writers_first() {
+    let cache = temp_dir("trim-new-files");
+    let now = SystemTime::now();
+    let hours = |h: u64| Duration::from_secs(3_600 * h);
+    let writing = format!(".meloet-{}-1.aa.peaks.tmp", std::process::id());
+    let left = ".meloet-4000000000-1.bb.peaks.tmp";
+    put(
+        &cache.join(CACHE_PEAKS).join(&writing),
+        5_000,
+        hours(9),
+        now,
+    );
+    put(&cache.join(CACHE_PEAKS).join(left), 5_000, hours(1), now);
+    put(
+        &cache.join(CACHE_PEAKS).join("cc.peaks"),
+        100,
+        hours(5),
+        now,
+    );
+    let there = |name: &str| cache.join(CACHE_PEAKS).join(name).is_file();
+    let used = |_: &str, _: &str| false;
+    // Only the file that is whole counts, and it is under the limit.
+    trim_cache(&cache, 100, &used, now);
+    assert!(there(&writing) && !there(left) && there("cc.peaks"));
+    assert_eq!(trim_cache(&cache, 0, &used, now), 100);
+    assert!(there(&writing) && !there("cc.peaks"));
+    let _ = fs::remove_dir_all(cache);
+}
+
+#[test]
 fn the_maker_keeps_the_cache_under_its_limit() {
     let mut rig = Rig::new("limit");
     let uid = rig.file(1, &clicks(4).0);
@@ -757,6 +787,52 @@ fn the_maker_keeps_the_cache_under_its_limit() {
     assert_eq!(rig.files(CACHE_MADE), [format!("{}.wav", hex(&second.key))]);
     assert_eq!(rig.files(CACHE_AUDIO), [own.as_str()]);
     assert!(WavPcm::open(&rig.store.made_path(&second.key).unwrap()).is_ok());
+}
+
+#[test]
+fn references_heard_before_go_from_the_cache_and_the_one_heard_now_stays() {
+    use crate::reference::CACHE_REFERENCE;
+    let mut rig = Rig::new("reference");
+    let uid = rig.file(1, &clicks(4).0);
+    let now = SystemTime::now();
+    let day = Duration::from_secs(86_400);
+    let heard = [9u8; 16];
+    let heard_wav = rig
+        .cache
+        .join(CACHE_REFERENCE)
+        .join(format!("{}-48000.wav", hex(&heard)));
+    put(&heard_wav, 50_000, day * 3, now);
+    put(&heard_wav.with_extension("json"), 100, day * 3, now);
+    put(
+        &rig.cache.join(CACHE_REFERENCE).join("aa-48000.wav"),
+        50_000,
+        day,
+        now,
+    );
+    put(
+        &rig.cache.join(CACHE_REFERENCE).join("aa-48000.json"),
+        100,
+        day,
+        now,
+    );
+    rig.store.set_reference(Some((heard, heard_wav.clone())));
+    rig.maker.set_cache_limit(60_000);
+    let first = plan(uid, 1, &steady(12_000), None, (0, BAR / 4), 1.0);
+    rig.want(&[&first]);
+    rig.until_ready(first.key);
+    rig.until("no work", |n| *n == MadeNews::Work(vec![]));
+    let mut stay = [
+        format!("{}-48000.json", hex(&heard)),
+        format!("{}-48000.wav", hex(&heard)),
+    ];
+    stay.sort();
+    assert_eq!(rig.files(CACHE_REFERENCE), stay);
+
+    // A reference cut off half made long ago goes at the start.
+    let part = rig.cache.join(CACHE_REFERENCE).join("bb-48000.wav.part");
+    put(&part, 10, Duration::from_secs(3_600), now);
+    remove_left_parts(&rig.cache, now);
+    assert!(!part.exists());
 }
 
 #[test]

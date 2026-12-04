@@ -12,11 +12,13 @@
   import { menuOpened } from "../../parts/menu/openMenu";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { presetName } from "./presetName";
+  import { charLimit } from "../../parts/charLimit";
 
-  let { sel, onclose }: { sel: SelectedInsert; onclose: () => void } = $props();
+  /** `locked`: the effect of a frozen track; no preset is used (one is still kept or deleted). */
+  let { sel, locked = false, onclose }: { sel: SelectedInsert; locked?: boolean; onclose: () => void } = $props();
 
   const app = $derived(current.state!);
-  const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
+  const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn" || locked);
   const factory = $derived(FACTORY_PRESETS[sel.effect]);
   const mine = $derived(app.presets.user.find((u) => u.effect === sel.effect)?.names ?? []);
 
@@ -96,7 +98,7 @@
   {/each}
   {#if naming}
     <div class="row">
-      <input class="name" type="text" maxlength={PRESET_NAME_MAX} bind:value={name} bind:this={box} data-test="preset-name" />
+      <input class="name" type="text" use:charLimit={PRESET_NAME_MAX} bind:value={name} bind:this={box} data-test="preset-name" />
     </div>
   {:else}
     <button class="m-plain row save m-focus-in" onclick={startNaming} data-test="preset-save">{t("preset.save")}</button>

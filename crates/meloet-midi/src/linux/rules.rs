@@ -101,6 +101,18 @@ pub(crate) fn convert(event: &Event<'_>) -> Option<MidiEvent> {
     }
 }
 
+/// A client's name as people see it, trailing blanks off. A name the sequencer cannot give as
+/// text (bytes that are not UTF-8, as when a long name is cut inside a character) is made from
+/// the client's number, so that the device is still found.
+pub(crate) fn client_name(name: Option<&str>, client: i32) -> String {
+    name.map_or_else(|| format!("MIDI {client}"), |n| n.trim_end().to_owned())
+}
+
+/// [`client_name`] for a port.
+pub(crate) fn port_name(name: Option<&str>, port: i32) -> String {
+    name.map_or_else(|| format!("port {port}"), |n| n.trim_end().to_owned())
+}
+
 /// The MIDI channel of a note, controller or bend event, 0..=15; 0 for other events.
 pub(crate) fn channel_of(event: &Event<'_>) -> u8 {
     let channel = match event.get_type() {
@@ -158,6 +170,27 @@ mod tests {
 
     fn keyboard_port(client_name: &str, ports: &[PortFacts], options: &MidiOptions) -> Option<i32> {
         keyboard_ports(client_name, ports, options).map(|k| k.keys)
+    }
+
+    #[test]
+    fn a_name_that_is_not_text_is_made_from_the_number() {
+        assert_eq!(
+            client_name(Some("Keystation 49 MK3 "), 24),
+            "Keystation 49 MK3"
+        );
+        assert_eq!(client_name(None, 24), "MIDI 24");
+        assert_eq!(
+            port_name(Some("Keystation 49 MK3 MIDI 1"), 0),
+            "Keystation 49 MK3 MIDI 1"
+        );
+        assert_eq!(port_name(None, 1), "port 1");
+        let made = client_name(None, 24);
+        let facts = [port(0, READ, HW)];
+        assert_eq!(
+            keyboard_port(&made, &facts, &NO),
+            Some(0),
+            "still a keyboard"
+        );
     }
 
     #[test]

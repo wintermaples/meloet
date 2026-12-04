@@ -7,7 +7,10 @@ import { about, closeAbout, openAbout } from "../../src/state/about.svelte";
 import { closeKeyList, keyList, openKeyList } from "../../src/features/help/keyList.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../src/shell/menu/menus";
 import { shelfUi } from "../../src/features/shelf/shelfUi.svelte";
-import { handleKeydown, type KeyDeps } from "../../src/commands/keydown";
+import { handleKeydown, runKeyAction, type KeyDeps } from "../../src/commands/keydown";
+import { DIALOGS, dialogInFront, openDialogs } from "../../src/commands/back";
+import { closePalette, palette } from "../../src/state/palette.svelte";
+import { FAKE_MIDI_ASK } from "../../scenes";
 
 const scene = (name: string) => fakeScene(name)!.state;
 const row = (entries: ListEntry[], label: string) => entries.find((e): e is ListRow => e.kind === "row" && e.label === label)!;
@@ -149,5 +152,94 @@ describe("keys while a dialog is in front", () => {
     ev.preventDefault();
     handleKeydown(ev, deps);
     expect(sent).toEqual([]);
+  });
+});
+
+describe("one list of the dialogs", () => {
+  let state: AppState;
+  let sent: Command[];
+  let deps: KeyDeps;
+  const press = (key: string, init: KeyboardEventInit = {}) => {
+    const ev = new KeyboardEvent("keydown", { key, cancelable: true, ...init });
+    handleKeydown(ev, deps);
+    return ev;
+  };
+  const withRecord = (s: AppState): AppState => ({ ...s, aiHelp: scene("r14N7").aiHelp });
+  const helpRows = (s: AppState) => topMenus(s, { ...deps, state: () => s }, "other")[6]!.entries;
+  const fileRows = (s: AppState) => topMenus(s, { ...deps, state: () => s }, "other")[0]!.entries;
+
+  beforeEach(() => {
+    state = fakeState();
+    sent = [];
+    deps = { state: () => state, send: (c) => void sent.push(c), nav: { platform: "Linux" } };
+  });
+  afterEach(() => {
+    closeAbout();
+    closeKeyList();
+    closePalette();
+    document.body.replaceChildren();
+  });
+
+  it("lists the open dialogs, the one that has the keys first", () => {
+    state = withRecord(scene("unaddAsk"));
+    state.workspace = { ...state.workspace, songDialog: { id: 1, kind: "unsaved", title: "曲", previous: false }, settings: { draftOutput: null, advancedOpen: false } };
+    openAbout();
+    expect(openDialogs(state)).toEqual(["about", "aiRecord", "unadd", "song", "settings"]);
+    expect(dialogInFront(state)).toBe("about");
+    expect(DIALOGS.indexOf("aiRecord")).toBe(DIALOGS.indexOf("keyList") + 1);
+  });
+
+  it("「AI の手伝いの記録」 holds the keys: Delete and M do nothing behind it, Enter closes it", () => {
+    const s = scene("r14N7");
+    const clip = s.song.tracks.flatMap((t) => t.clips)[0]!.id;
+    state = { ...s, arrange: { ...s.arrange, selectedClips: [clip], selectedClip: clip } };
+    expect(dialogInFront(state)).toBe("aiRecord");
+    press("Delete");
+    press("m", { code: "KeyM" });
+    press("P", { code: "KeyP", ctrlKey: true, shiftKey: true });
+    expect(sent).toEqual([]);
+    expect(palette.open).toBe(false);
+    press("Enter");
+    expect(sent).toEqual([{ type: "closeAiRecord" }]);
+  });
+
+  it("the palette does not open over a dialog, from the menu bar either", () => {
+    state.workspace = { ...state.workspace, settings: { draftOutput: null, advancedOpen: false } };
+    const view = topMenus(state, deps, "other")[2]!.entries;
+    const r = view.find((e) => e.kind === "row" && e.id === "menu.palette") as ListRow;
+    expect(r.usable).toBe(false);
+    expect(runKeyAction({ kind: "palette" }, deps)).toBe(false);
+    expect(palette.open).toBe(false);
+  });
+
+  it("the key list, About and the AI record do not open over any other dialog", () => {
+    const opens: [string, AppState][] = [
+      ["midiAsk", { ...state, workspace: { ...state.workspace, midiAsk: FAKE_MIDI_ASK } }],
+      ["unadd", scene("unaddAsk")],
+      ["aiRecord", withRecord(state)],
+    ];
+    for (const [name, s] of opens) {
+      const help = helpRows(s);
+      expect([row(help, "キーの一覧").usable, row(help, "meloet について").usable], name).toEqual([false, false]);
+      expect(row(fileRows(s), "AI の手伝いの記録…").usable, name).toBe(false);
+    }
+    expect(row(fileRows(state), "AI の手伝いの記録…").usable).toBe(true);
+  });
+
+  it("Enter on a focused button inside the dialog in front is left to the button", () => {
+    state.workspace = { ...state.workspace, songDialog: { id: 1, kind: "unsaved", title: "曲", previous: false } };
+    document.body.innerHTML =
+      '<button id="behind">x</button><div data-dialog="song"><button id="cancel">やめる</button><span id="box" role="checkbox" tabindex="0"></span><input id="name"></div>';
+    for (const id of ["cancel", "box"]) {
+      document.getElementById(id)!.focus();
+      expect(press("Enter").defaultPrevented, id).toBe(false);
+    }
+    expect(sent).toEqual([]);
+    // A focus left behind the dialog, or in a text box of it, does not count: the bright button.
+    for (const id of ["behind", "name"]) {
+      document.getElementById(id)!.focus();
+      expect(press("Enter").defaultPrevented, id).toBe(true);
+    }
+    expect(sent.map((c) => c.type)).toEqual(["answerSongDialog", "answerSongDialog"]);
   });
 });

@@ -9,7 +9,7 @@ import type { MenuEntry, MenuRow } from "../../parts/menu/contextMenu.svelte";
 import { trackDrums } from "../../model/drums";
 import { keepFavoriteRow } from "../plugins";
 import type { BoxAt } from "../../parts/place";
-import { armCommand, keysInRows } from "../../parts/keysIn";
+import { armCommand, armUsable, keysInRows } from "../../parts/keysIn";
 import { clashMenuRow } from "../arrange";
 import { startRename } from "../../state/trackEdit.svelte";
 import { openTemplateBox } from "./templates.svelte";
@@ -25,8 +25,12 @@ export interface TrackRows {
   remove: MenuRow;
 }
 
-/** Rename, color ▸, move up, move down, delete track. When track is null (no track), all are disabled. */
-export function trackRows(state: AppState, track: TrackView | null, send: (c: Command) => void): TrackRows {
+/**
+ * Rename, color ▸, move up, move down, delete track. When track is null (no track), all are disabled.
+ * `now`: the state when a row is pressed (a menu stays open while undo or the AI link moves tracks); up and down move the track
+ * from where it is then.
+ */
+export function trackRows(state: AppState, track: TrackView | null, send: (c: Command) => void, now: () => AppState = () => state): TrackRows {
   const can = track !== null && !songBusy(state);
   const at = track ? state.song.tracks.findIndex((x) => x.id === track.id) : -1;
   const last = state.song.tracks.length - 1;
@@ -38,6 +42,11 @@ export function trackRows(state: AppState, track: TrackView | null, send: (c: Co
     ...more,
   });
   const id = track?.id ?? -1;
+  const move = (by: number) => () => {
+    const from = now().song.tracks.findIndex((x) => x.id === id);
+    const to = from + by;
+    if (from >= 0 && to >= 0 && to < now().song.tracks.length) send({ type: "moveTrack", track: id, to });
+  };
   return {
     rename: row("menu.renameTrack", can, () => startRename(id), { key: t("key.renameTrack"), op: "menu.renameTrack" }),
     color: row("menu.trackColor", can, () => {}, {
@@ -50,8 +59,8 @@ export function trackRows(state: AppState, track: TrackView | null, send: (c: Co
         }),
       ),
     }),
-    up: row("menu.moveTrackUp", can && at > 0, () => send({ type: "moveTrack", track: id, to: at - 1 }), { op: "menu.moveTrackUp" }),
-    down: row("menu.moveTrackDown", can && at >= 0 && at < last, () => send({ type: "moveTrack", track: id, to: at + 1 }), { op: "menu.moveTrackDown" }),
+    up: row("menu.moveTrackUp", can && at > 0, move(-1), { op: "menu.moveTrackUp" }),
+    down: row("menu.moveTrackDown", can && at >= 0 && at < last, move(1), { op: "menu.moveTrackDown" }),
     remove: row("menu.deleteTrack", can, () => send({ type: "deleteTrack", track: id }), { op: "menu.deleteTrack" }),
   };
 }
@@ -61,6 +70,7 @@ export function trackRows(state: AppState, track: TrackView | null, send: (c: Co
  * 「このトラックを音にする」 /) rename, duplicate, color ▸, up, down / delete track.
  * selected: the arm mark (for a keyboard track, where playing sounds; for a vocal track, selected). The menu opens after selecting the track, so pass the state after selecting.
  * chosen: the tracks 「フォルダにまとめる」 takes, in their order; usable when none of them is in a folder and the song has fewer than 16.
+ * now: as for trackRows.
  */
 export function trackContextMenu(
   state: AppState,
@@ -70,8 +80,9 @@ export function trackContextMenu(
   shiftKey: (letter: string) => string,
   chosen: readonly number[] = [track.id],
   at: BoxAt | null = null,
+  now: () => AppState = () => state,
 ): MenuEntry[] {
-  const rows = trackRows(state, track, send);
+  const rows = trackRows(state, track, send, now);
   const folders = state.song.folders;
   const groupable =
     !songBusy(state) && folders.length < MAX_FOLDERS && chosen.length > 0 && !chosen.some((id) => folders.some((f) => f.tracks.includes(id)));
@@ -91,7 +102,7 @@ export function trackContextMenu(
     track.kind.kind === "vocal"
       ? // The ● of a vocal track is set and cleared on its own, even when not selected (spec 3 (24-C)). Selecting sets it.
         { kind: "row", label: "menu.arm", op: "menu.arm", usable: true, run: () => send({ type: "toggleVocalArm", track: track.id }), checked: track.kind.armed || selected }
-      : { kind: "row", label: "menu.arm", op: "menu.arm", usable: true, run: () => send(armCommand(state.song, track, false)), checked: selected },
+      : { kind: "row", label: "menu.arm", op: "menu.arm", usable: armUsable(track), run: () => send(armCommand(state.song, track, false)), checked: selected && armUsable(track) },
     // Keys tracks only.
     ...keysInRows(track, state.keyboards.list, songBusy(state), send),
     { kind: "separator" },
@@ -158,7 +169,7 @@ export function trackContextMenu(
 export function pluginKeepRows(track: TrackView, at: BoxAt | null): MenuEntry[] {
   if (at === null || track.sound.kind !== "plugin" || track.standIn) return [];
   const slot = { kind: "instrument", track: track.id } as const;
-  return [keepFavoriteRow(slot, track.sound.name, track.sound.state !== "missing", at), { kind: "separator" }];
+  return [keepFavoriteRow(slot, track.sound, track.sound.state !== "missing", at), { kind: "separator" }];
 }
 
 /**

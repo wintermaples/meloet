@@ -2,7 +2,7 @@ use meloet_model::{PluginPlace, StepKind, TrackId};
 use meloet_protocol::{Command, EffectsCommand, SongCommand};
 
 use super::*;
-use crate::ai::{AiAnswer, AiAsk};
+use crate::ai::{AiAnswer, AiAsk, AiFrozen};
 use crate::catalog::tests::SURGE_VST3;
 use crate::play::windows::tests::{FRESH, LEVEL, LOUD, Rig, state_of};
 use crate::state::added_tests::loads;
@@ -404,4 +404,65 @@ fn a_put_on_its_way_is_not_carried_into_a_plugin_loaded_again() {
     assert!(failed(&r, ticket).contains("loaded again"));
     assert_eq!(end(&mut r, ticket), AiPutEnd::Overtaken);
     assert_eq!(in_song(&r, place), first);
+}
+
+/// 「フリーズ」 of the track is asked for: it is frozen once its plugins said their states
+/// (`Rig::settle`). Returns what the AI link is told of the frozen track.
+fn freeze(r: &mut Rig, place: PluginPlace) -> AiFrozen {
+    let PluginPlace::Instrument(TrackId(track)) = place else {
+        panic!("an instrument")
+    };
+    r.cmd(meloet_protocol::ArrangeCommand::CreateClip { track, tick: 0 });
+    r.cmd(meloet_protocol::TracksCommand::SetFrozen { track, on: true });
+    let tracks = r.m.view().song.tracks;
+    let at = tracks.iter().position(|t| t.id == track).unwrap();
+    AiFrozen {
+        track: at as u32 + 1,
+        name: tracks[at].name.clone(),
+    }
+}
+
+#[test]
+fn a_state_for_the_plugin_of_a_frozen_track_is_refused_before_the_plugin_gets_it() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    r.settle();
+    let frozen = freeze(&mut r, place);
+    r.settle();
+    assert!(r.m.play().frozen_place(place).is_some());
+    let before = (r.undo_count(), r.host.plugins[&surge]);
+    let state = state_of([0.9, 0.5, 1.0]);
+    r.m.set_now(r.host.now_us, None);
+    let effects = (r.m).handle(Input::Ai(AiAsk::SetPluginState { place, state }));
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, Effect::AskPlugin { .. })),
+        "{effects:?}"
+    );
+    assert_eq!(
+        r.m.take_ai_answer(),
+        Some(AiAnswer::Refused(AiRefusal::Frozen(frozen)))
+    );
+    assert_eq!((r.undo_count(), r.host.plugins[&surge]), before);
+}
+
+#[test]
+fn a_state_whose_track_is_frozen_before_the_plugin_took_it_ends_as_frozen() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    r.settle();
+    let was = in_song(&r, place);
+    let frozen = freeze(&mut r, place);
+    // Taken on: the track is not frozen until its plugins said their states.
+    let ticket = put(&mut r, place, state_of([0.9, 0.5, 1.0]));
+    let steps = r.undo_count() + 1;
+    r.settle();
+    assert!(r.m.play().frozen_place(place).is_some());
+    assert_eq!(end(&mut r, ticket), AiPutEnd::Frozen(frozen));
+    assert!(failed(&r, ticket).contains("is frozen"));
+    assert_eq!(r.undo_count(), steps, "the step of the freeze only");
+    assert_eq!(in_song(&r, place), was);
+    // The plugin has the song's state again.
+    assert_eq!(r.host.plugins[&surge], FRESH);
 }

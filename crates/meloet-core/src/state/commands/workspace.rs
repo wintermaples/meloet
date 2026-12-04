@@ -164,7 +164,7 @@ impl Model {
                 return Some(node);
             }
             WorkspaceCommand::DismissHint => {
-                if !self.dismiss_recovery() {
+                if !self.dismiss_recovery(effects) {
                     if self.hint.take().is_some() {
                         self.hint_dismissed = true;
                     } else if self.empty_hint() {

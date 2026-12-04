@@ -90,6 +90,11 @@ impl Play {
             return;
         };
         let (ticket, title) = (plug.ticket, plug.plugin.name.to_string());
+        if let Some(slot) = slot
+            && self.frozen_plugin(Self::slot_place(slot))
+        {
+            return;
+        }
         let wins = &mut self.wins;
         let known = wins.open.iter().any(|w| w.ticket == ticket)
             || wins.opening.iter().any(|(t, _)| *t == ticket);
@@ -299,6 +304,33 @@ impl Play {
         self.start_visit(ticket, effects);
     }
 
+    /// The plugin of `old` is loaded again under `new` with the state it has: its visit goes
+    /// with it. The window is gone with the old one, so the visit ends once the new one is
+    /// there (`sync_windows`), and its step is made of what the new one says. An answer of
+    /// the old one that is still on its way finds no visit.
+    pub(super) fn visit_moved(&mut self, old: u64, new: u64) {
+        let wins = &mut self.wins;
+        // Without what the visit started from there is nothing to compare with.
+        wins.visits
+            .retain(|v| v.ticket != old || v.before.is_some());
+        let mut moved = false;
+        for visit in wins.visits.iter_mut().filter(|v| v.ticket == old) {
+            wins.next_visit += 1;
+            visit.ticket = new;
+            visit.serial = wins.next_visit;
+            (visit.left, visit.unanswered) = (false, false);
+            moved = true;
+        }
+        if moved {
+            self.touches_moved(old, new);
+        }
+    }
+
+    /// A visit to the plugin's window is under way or waits for its end.
+    pub(super) fn visit_waits(&self, ticket: u64) -> bool {
+        self.wins.visits.iter().any(|v| v.ticket == ticket)
+    }
+
     /// The plugin said its state for a visit.
     pub(super) fn visit_state(
         &mut self,
@@ -340,7 +372,7 @@ impl Play {
                     self.plugin_changed(ticket, after, PluginChange::Window, effects);
                 } else {
                     let rests = self.take_window_rests(ticket, effects);
-                    self.apply_resting(None, &rests, true, effects);
+                    let _made = self.apply_resting(None, &rests, true, effects);
                 }
             }
             StateAsk::Base
@@ -376,7 +408,31 @@ impl Play {
         for ticket in back {
             self.end_visit(ticket, effects);
         }
+        self.close_frozen_windows(effects);
         self.drop_gone_touches(effects);
+    }
+
+    /// A frozen track has no plugin window, however it came to be frozen (❄, a step done
+    /// again): the windows of its plugins close as with their ×, which ends a visit under
+    /// way. ❄ made what the plugin had a step before the freeze (`freeze_states_said`), so
+    /// that visit's answer finds the song's state; any other is refused and put back.
+    fn close_frozen_windows(&mut self, effects: &mut Vec<Effect>) {
+        let wins = &self.wins;
+        let frozen: Vec<u64> = (wins.open.iter().map(|w| w.ticket))
+            .chain(wins.opening.iter().map(|(t, _)| *t))
+            .filter(|t| {
+                (self.plugs.of(*t))
+                    .and_then(|plug| self.place_of(plug.spot))
+                    .is_some_and(|place| self.frozen_place(place).is_some())
+            })
+            .collect();
+        for ticket in frozen {
+            self.window_closed(ticket, effects);
+            effects.push(Effect::AskPlugin {
+                ticket,
+                ask: PluginAsk::CloseWindow,
+            });
+        }
     }
 
     /// The hands of the visit under way, or of the last one that waits for its state.

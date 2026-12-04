@@ -161,6 +161,17 @@ fn the_voice_of_a_clip_is_read_fixed_and_given_a_harmony() {
     let voice = ok(&mut c, "get_voice", json!({ "clip": clip }));
     let from = voice["blobs"][0]["from"].clone();
     let at = steps(&r);
+    // A blob the voice does not have, beside one it has: nothing is done, as outside a batch.
+    let text = refused(
+        &mut c,
+        "batch",
+        json!({ "operations": [
+            { "tool": "fix_pitch", "arguments": { "clip": clip, "blobs": [from, 987_654_321],
+                "change": { "kind": "move", "cents": 50 } } },
+        ] }),
+    );
+    assert!(text.contains("has no blob from 987654321"), "{text}");
+    assert_eq!(steps(&r), at, "{text}");
     let batch = ok(
         &mut c,
         "batch",

@@ -123,6 +123,12 @@ describe("song dialog", () => {
     ],
     [{ kind: "broken", title: "はじめての曲.meloet", previous: false }, "このファイルは読めませんでした。", ["やめる"], ["cancel"]],
     [
+      { kind: "tooNew", title: "はじめての曲.meloet", previous: false },
+      "このファイルは、新しい meloet で保存されています。この meloet ではひらけません。",
+      ["やめる"],
+      ["cancel"],
+    ],
+    [
       { kind: "deleteRecovery" },
       "なおすためのファイルも消しますか？ 消すと、meloet が急に止まったあとに、すてた変更は戻りません。",
       ["残す", "消す"],
@@ -138,6 +144,12 @@ describe("song dialog", () => {
     expect(app.sent).toEqual(answers.map((answer) => ({ type: "answerSongDialog", dialog: 7, answer })));
   });
 
+  it("status line: a song of a newer meloet is 「ひらけない曲」", async () => {
+    show(StatusLine, dialog({ kind: "tooNew", title: "はじめての曲.meloet" }));
+    await tick();
+    expect(text("footer.status")).toContain("「ひらけない曲」のダイアログをひらいています");
+  });
+
   it("Enter is the bright button at the right end, Esc is back", () => {
     let state = dialog({ kind: "unsaved" });
     const sent: Command[] = [];
@@ -149,11 +161,16 @@ describe("song dialog", () => {
     state = dialog({ kind: "deleteRecovery" });
     handleKeydown(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }), deps);
     handleKeydown(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }), deps);
+    state = dialog({ kind: "tooNew" });
+    handleKeydown(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }), deps);
+    handleKeydown(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }), deps);
     expect(sent).toEqual([
       { type: "answerSongDialog", dialog: 7, answer: "save" },
       { type: "answerSongDialog", dialog: 7, answer: "cancel" },
       { type: "back" },
       { type: "answerSongDialog", dialog: 7, answer: "delete" },
+      { type: "back" },
+      { type: "answerSongDialog", dialog: 7, answer: "cancel" },
       { type: "back" },
     ]);
   });

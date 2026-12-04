@@ -109,9 +109,24 @@ export function matchCount(table: ParamTable, query: string): number {
   return table.groups.reduce((n, g) => n + g.params.filter((r) => matches(r, q)).length, knobs);
 }
 
+const automatedCopy = (e: PluginEntry) => e.id.startsWith(`${AUTOMATED_GROUP}:`);
+
+/** The rows ↑ ↓ walk, one per parameter: a row of 「オートメーションに書いている」 is left out when its parameter is also shown in its own group. */
+function walkedRows(entries: readonly PluginEntry[]): Extract<PluginEntry, { kind: "row" }>[] {
+  const rows = entries.flatMap((e) => (e.kind === "row" ? [e] : []));
+  const own = new Set(rows.filter((e) => !automatedCopy(e)).map((e) => e.row.id));
+  return rows.filter((e) => !automatedCopy(e) || !own.has(e.row.id));
+}
+
+/** The place in `entries` of the chosen parameter's row that ↑ ↓ walk (-1 when not shown). */
+export function chosenEntry(entries: readonly PluginEntry[], id: number): number {
+  const row = walkedRows(entries).find((e) => e.row.id === id);
+  return row ? entries.indexOf(row) : -1;
+}
+
 /** The next row chosen with ↑ ↓ (among the rows in view; stops at the ends). */
 export function stepPluginRow(entries: readonly PluginEntry[], selected: number | null, delta: 1 | -1): number | null {
-  const rows = entries.flatMap((e) => (e.kind === "row" ? [e.row.id] : []));
+  const rows = walkedRows(entries).map((e) => e.row.id);
   if (rows.length === 0) return null;
   const at = selected === null ? -1 : rows.indexOf(selected);
   if (at < 0) return delta > 0 ? rows[0]! : rows.at(-1)!;

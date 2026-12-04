@@ -13,6 +13,7 @@ impl Model {
             TransportCommand::KeepPlayed => self.notice = self.play.keep_played(effects),
             TransportCommand::PlayStop => self.play.play_stop(can_play, effects),
             TransportCommand::Record => {
+                self.commit_keyboard(effects);
                 let input = self.open_input();
                 let setup = input.map(|i| (i, self.sound.record_format, self.latency_x_us()));
                 self.notice = self.play.record(can_play, setup, effects);

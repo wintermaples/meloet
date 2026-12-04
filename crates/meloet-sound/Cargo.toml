@@ -10,8 +10,9 @@ meloet-engine.workspace = true
 meloet-model.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# MPL-2.0: used as it is, never patched. wav, ogg and vorbis for the samples of SFZ files.
-symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "wav", "pcm", "ogg", "vorbis"] }
+# MPL-2.0: used as it is, never patched. wav, ogg, vorbis and mp3 for the samples of SFZ files
+# (mp3 as meloet-core reads it: layer 3 only).
+symphonia = { version = "=0.6.1", default-features = false, features = ["flac", "wav", "pcm", "ogg", "vorbis", "mp3"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # malloc_trim: the memory of samples let go goes back to the PC (src/linux/memory.rs).

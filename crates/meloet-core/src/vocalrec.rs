@@ -65,12 +65,8 @@ const HELD_BLOCKS: usize = 2;
 /// `<track name> <audio id>.wav`, with what a file name cannot hold taken out, and the track
 /// name cut to fit a file name.
 pub fn file_name(track_name: &str, id: u32) -> String {
-    let clean: String = track_name
-        .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
-        .collect();
-    let clean = meloet_os::fs::cut_name(clean.trim().trim_matches('.'));
-    let name = if clean.is_empty() { "歌" } else { clean };
+    let clean = meloet_os::fs::clean_name(track_name);
+    let name = if clean.is_empty() { "歌" } else { &clean };
     format!("{name} {id}.wav")
 }
 
@@ -1201,7 +1197,7 @@ pub fn write_note(state_dir: &Path, note: &RecNote) -> io::Result<()> {
     let dir = path.parent().expect("under work/");
     fs::create_dir_all(dir)?;
     let bytes = serde_json::to_vec(note).map_err(io::Error::other)?;
-    meloet_os::fs::write_whole_via(&path, &dir.join(".rec.json.new"), &bytes)
+    meloet_os::fs::write_whole(&path, &bytes)
 }
 
 pub fn remove_note(state_dir: &Path) {

@@ -137,7 +137,8 @@ fn noted_hash(path: &Path) -> Option<String> {
     (fits && same).then(|| hash.to_string())
 }
 
-/// Every SF2 file in `dir` that reads, in the order of their names.
+/// Every SF2 file in `dir` that reads, in the order of their names. A copy left half-way by
+/// a stop is cleared.
 pub fn list(dir: &Path) -> Vec<Sf2Info> {
     let mut files: Vec<Sf2Info> = std::fs::read_dir(dir)
         .into_iter()
@@ -146,6 +147,14 @@ pub fn list(dir: &Path) -> Vec<Sf2Info> {
         .filter_map(|entry| {
             let path = entry.path();
             let file = file_name(&path);
+            if file.starts_with('.') && file.ends_with(".tmp") {
+                // A copy cut short: one an older meloet named `.<name>.tmp`, or one whose
+                // meloet has ended.
+                if meloet_os::fs::is_left_new_file(&file) != Some(false) {
+                    let _ = std::fs::remove_file(&path);
+                }
+                return None;
+            }
             if !is_sf2_name(&file) || !path.is_file() {
                 return None;
             }
@@ -176,10 +185,9 @@ pub(crate) fn add(dir: &Path, source: &Path) -> Result<Sf2Info, Sf2Error> {
     let presets = describe(source)?;
     std::fs::create_dir_all(dir).map_err(io)?;
     let target = dir.join(&file);
-    let temporary = dir.join(format!(".{file}.tmp"));
     let copied = (|| {
         let mut from = std::fs::File::open(source)?;
-        let mut to = std::fs::File::create(&temporary)?;
+        let mut to = meloet_os::fs::NewFile::create(&target)?;
         let (mut hash, mut len) = (Sha256::new(), 0u64);
         let mut buffer = vec![0u8; 1 << 16];
         loop {
@@ -193,16 +201,14 @@ pub(crate) fn add(dir: &Path, source: &Path) -> Result<Sf2Info, Sf2Error> {
             to.write_all(&buffer[..n])?;
             len += n as u64;
         }
-        to.sync_all()?;
-        drop(to);
         let sha256: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
         // The note of a file this one takes the place of must not be read as this one's.
         let note = hash_note(&target);
         let _ = std::fs::remove_file(&note);
-        std::fs::rename(&temporary, &target)?;
+        to.put()?;
         // Without the note the hash is only not known at the next start.
         let _ = std::fs::write(&note, format!("{sha256} {len}\n"));
-        meloet_os::fs::sync_dir(dir)?;
+        let _ = meloet_os::fs::sync_dir(dir);
         Ok(sha256)
     })();
     match copied {
@@ -211,10 +217,7 @@ pub(crate) fn add(dir: &Path, source: &Path) -> Result<Sf2Info, Sf2Error> {
             sha256,
             presets,
         }),
-        Err(e) => {
-            let _ = std::fs::remove_file(&temporary);
-            Err(io(e))
-        }
+        Err(e) => Err(io(e)),
     }
 }
 
@@ -507,5 +510,24 @@ mod tests {
         // Gone already: nothing to do.
         remove(&dir, "A.sf2").unwrap();
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_copy_cut_short_by_a_stop_is_cleared_at_the_next_start() {
+        let dir = crate::test_help::temp_dir("sf2-cut-short");
+        let left = [".Big.sf2.tmp", ".meloet-4000000000-0.Big.sf2.tmp"];
+        // Still being copied, by this process.
+        let going = format!(".meloet-{}-3.Big.sf2.tmp", std::process::id());
+        for name in left.iter().chain([&going.as_str()]) {
+            std::fs::write(dir.join(name), b"half a copy").unwrap();
+        }
+        std::fs::write(dir.join("notes.txt"), b"the person's").unwrap();
+        assert!(list(&dir).is_empty());
+        let mut names: Vec<String> = (std::fs::read_dir(&dir).unwrap())
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, [going, "notes.txt".into()]);
     }
 }

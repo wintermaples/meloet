@@ -17,6 +17,7 @@ use std::sync::Arc;
 use crate::automation::{AutoTarget, LaneHome};
 use crate::edit::{Edit, EditError};
 use crate::history::StepKind;
+use crate::instrument::InstrumentRef;
 use crate::made::{Made, MadeBook, Thing};
 use crate::mixer::{Bus, InsertId, Inserts, StripId};
 use crate::song::{Clip, Doc, Track};
@@ -268,9 +269,62 @@ fn marks(base: &Doc, to: &Doc, doc: &Doc, picked: &dyn Fn(PartKey) -> bool) -> A
     }
 }
 
-/// The song with the parts `picked` says from `to` and the others from `base`. `picked` is
-/// asked for every part there could be; the answer for a part the two do not differ in
-/// changes nothing.
+/// Whether lanes of the parameters of one are lanes of the other's, as
+/// `edit::with_instrument` has it: the same plugin, or the same sound of meloet.
+fn same_sound(a: &InstrumentRef, b: &InstrumentRef) -> bool {
+    match (a, b) {
+        (InstrumentRef::Plugin(a), InstrumentRef::Plugin(b)) => a.key == b.key,
+        _ => a == b,
+    }
+}
+
+fn of_sound(lane: &Arc<Lane>) -> bool {
+    matches!(lane.target, AutoTarget::Instrument { .. })
+}
+
+/// What depends on a thing this mix of the two does not have goes with it, as in the step
+/// of the person that takes the thing away: the lanes of a sound's parameters when the
+/// track's sound is another one than the sound its lanes came with, the lanes of an insert
+/// the track does not hold, and the sends (with their lanes) to a return the song does not
+/// have, which are −∞. A track with none of these keeps its `Arc`.
+fn mend(doc: &mut Doc, base: &Doc, to: &Doc, picked: &dyn Fn(PartKey) -> bool) {
+    let gone: Vec<Bus> = (Bus::ALL.into_iter())
+        .filter(|bus| !doc.returns.has(*bus))
+        .collect();
+    for slot in &mut doc.tracks {
+        let id = slot.id;
+        let sides = (base.track(id), to.track(id));
+        let other_sound = match sides {
+            (Some(b), Some(p)) => {
+                let of_to = |kind| picked(PartKey::new(PartOf::Track(id), kind));
+                of_to(PartKind::Sound) != of_to(PartKind::Automation)
+                    && !same_sound(&b.instrument, &p.instrument)
+            }
+            _ => false,
+        };
+        let was = slot.clone();
+        let lost = |l: &Arc<Lane>| (other_sound && of_sound(l)) || !was.has_target(l.target);
+        if was.automation.iter().any(lost) {
+            Arc::make_mut(slot).automation.retain(|l| !lost(l));
+        }
+        for &bus in &gone {
+            crate::mixer::forget_send(slot, bus);
+        }
+        if !Arc::ptr_eq(&was, slot)
+            && let Some(same) = [sides.0, sides.1]
+                .into_iter()
+                .flatten()
+                .find(|t| ***t == **slot)
+        {
+            *slot = same.clone();
+        }
+    }
+}
+
+/// The song with the parts `picked` says from `to` and the others from `base`, and without
+/// what such a mix leaves that names a thing it does not have ([`mend`], `folders::tidy`,
+/// `mixer::drop_bad_keys`). `picked` is asked for every part there could be; the answer for
+/// a part the two do not differ in changes nothing.
 fn merged(base: &Doc, to: &Doc, picked: &dyn Fn(PartKey) -> bool) -> Doc {
     let song = |kind| picked(PartKey::new(PartOf::Song, kind));
     let other = song(PartKind::Other);
@@ -346,15 +400,17 @@ fn merged(base: &Doc, to: &Doc, picked: &dyn Fn(PartKey) -> bool) -> Doc {
 
     // What names a track or a folder that is not in this mix of the two.
     crate::folders::tidy(&mut doc);
-    let keyed = |t: &Arc<Track>| t.channel.inserts.iter().flatten().any(|i| i.key.is_some());
-    let known = |doc: &Doc, t: &Arc<Track>| {
+    // And the keys that name a track that is not there, or that go round between tracks
+    // whose effects came from different sides.
+    let listens = |doc: &Doc, t: &Arc<Track>| {
         (t.channel.inserts.iter().flatten())
             .filter_map(|i| i.key)
-            .all(|k| doc.track(k).is_some())
+            .all(|k| crate::mixer::can_listen(doc, t.id, k))
     };
-    if doc.tracks.iter().any(|t| keyed(t) && !known(&doc, t)) {
+    if !doc.tracks.iter().all(|t| listens(&doc, t)) {
         crate::mixer::drop_bad_keys(&mut doc);
     }
+    mend(&mut doc, base, to, picked);
     doc.made = marks(base, to, &doc, picked);
     doc
 }
@@ -621,11 +677,19 @@ pub fn parts(base: &Doc, to: &Doc) -> Vec<Part> {
             needs.entry(b).or_default().insert(a);
         }
     }
-    // A lane of an effect only the proposal has moves nothing without the effect.
+    // A lane of an effect only the proposal has moves nothing without the effect, and a
+    // lane of a parameter of the proposal's sound nothing of another sound.
     for p in &to.tracks {
         let Some(b) = base.track(p.id) else {
             continue;
         };
+        if p.automation.iter().any(of_sound) && !same_sound(&b.instrument, &p.instrument) {
+            let of = PartOf::Track(p.id);
+            (needs
+                .entry(PartKey::new(of, PartKind::Automation))
+                .or_default())
+            .insert(PartKey::new(of, PartKind::Sound));
+        }
         let has = |t: &Track, id| t.channel.inserts.iter().flatten().any(|i| i.id == id);
         let new_effect = p.automation.iter().any(|lane| match lane.target {
             AutoTarget::Insert { insert, .. } => has(p, insert) && !has(b, insert),
@@ -758,7 +822,19 @@ pub fn take(base: &Doc, to: &Doc, picked: &[PartKey]) -> Doc {
     merged(base, to, &|key| picked.contains(&key))
 }
 
-/// 「えらんだ分を曲に入れる」: one step. `Unchanged` with no part of the proposal picked.
+/// Whether the song with `picked` (and the parts they need) taken is the song as it is: no
+/// part picked, or parts all of whose changes name a thing that does not come with them
+/// ([`mend`]). So it is exactly when each of the picked parts brings nothing taken alone:
+/// what a part holds is let go of only for a thing of the song itself (which tracks,
+/// returns, folders, effects and sounds there are, and the keys of the tracks before it),
+/// and a part that brings nothing leaves all of those as they are for the others.
+pub fn brings_nothing(base: &Doc, to: &Doc, picked: &[PartKey]) -> bool {
+    parts(base, &take(base, to, picked)).is_empty()
+}
+
+/// 「えらんだ分を曲に入れる」: one step. `Unchanged` with no part of the proposal picked, and
+/// with parts that bring nothing ([`brings_nothing`]; the ids the proposal gave out and the
+/// files it lists are no change of the song).
 pub fn accept(base: &Doc, to: &Doc, picked: &[PartKey]) -> Result<Edit, EditError> {
     let all = parts(base, to);
     let picked = closed(&all, picked);
@@ -766,7 +842,7 @@ pub fn accept(base: &Doc, to: &Doc, picked: &[PartKey]) -> Result<Edit, EditErro
         return Err(EditError::Unchanged);
     }
     let doc = merged(base, to, &|key| picked.contains(&key));
-    if same(&doc, base) {
+    if parts(base, &doc).is_empty() {
         return Err(EditError::Unchanged);
     }
     Ok(Edit {

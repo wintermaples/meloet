@@ -22,6 +22,7 @@ use meloet_protocol::{
 
 use super::Play;
 use super::listen::Listening;
+use super::told::HeardBy;
 use crate::feed::EngineOp;
 use crate::state::Effect;
 
@@ -159,7 +160,7 @@ impl Play {
         }
         let edited = meloet_model::timeline::set_marker_color(self.doc(), MarkerId(marker), color);
         if let Ok(e) = edited {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -233,8 +234,7 @@ impl Play {
                 sections: order.len() as u32,
             },
         };
-        if let Some(track) = self.frozen_refuses(&as_step) {
-            self.note_refused(track);
+        if self.refuses(&as_step) {
             return None;
         }
         let placed = to.placed();
@@ -256,8 +256,8 @@ impl Play {
             ..as_step.doc
         });
 
-        // The engine is told from the song's clips.
-        self.end_take_hearing(effects);
+        // The engine is told from the song, or from another order that is heard already.
+        self.leave_heard(HeardBy::Sections, effects);
         if self.state == TransportState::Playing {
             self.stop(effects);
         }

@@ -141,6 +141,9 @@ export function gridTicks(grid: Grid, meter: Meter): number {
   return Math.max(1, Math.round(grid.triplet ? (plain * 2) / 3 : plain));
 }
 
+/** The lines are the bar lines (the 1-bar grid). With triplets one step is 2/3 of a bar, counted as the other steps are. */
+export const barGrid = (grid: Grid): boolean => grid.division === 0 && !grid.triplet;
+
 /**
  * Snaps to the grid (in songs with time signature changes, counted from the start of the time signature span; gridTick in time/bars.ts).
  * With floor, the start of the grid step at the pressed place. If not given, an even grid from 0 in steps of step.
@@ -300,7 +303,8 @@ export function resizeDelta(n: Shown, notes: readonly number[], grab: number, dx
 
 /**
  * The amount to move the start so the start of the grabbed note snaps to the grid (the end does not move; + makes it shorter).
- * No note gets shorter than 1 tick (when snapping, the grabbed note does not get shorter than one grid step), and none goes before the start of the song.
+ * No note gets shorter than 1 tick (when snapping, the grabbed note does not get shorter than one grid step), none goes before the start of the song,
+ * and none that starts inside the clip goes past its last tick.
  */
 export function resizeStartDelta(n: Shown, notes: readonly number[], grab: number, dxTicks: number, step: number | null, grid?: Snapper): number {
   const start = noteStart(n, grab);
@@ -310,11 +314,15 @@ export function resizeStartDelta(n: Shown, notes: readonly number[], grab: numbe
   if (step) ticks = Math.min(ticks, grabLength - Math.min(step, grabLength));
   let shortest = Infinity;
   let first = Infinity;
+  // As core: a start inside the clip stops at its last tick; one already outside is not held by this.
+  let room = Infinity;
   for (const i of notes) {
     shortest = Math.min(shortest, n.take.lengths[i]!);
-    first = Math.min(first, noteStart(n, i));
+    const s = noteStart(n, i);
+    first = Math.min(first, s);
+    if (s >= n.from && s < n.to) room = Math.min(room, n.to - 1 - s);
   }
-  ticks = Math.min(ticks, shortest - 1);
+  ticks = Math.min(ticks, shortest - 1, room);
   ticks = Math.max(ticks, -first);
   return ticks === 0 ? 0 : ticks;
 }

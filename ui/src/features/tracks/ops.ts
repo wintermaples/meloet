@@ -12,6 +12,7 @@ import { listEntries, type MenuRow } from "../../parts/menu/contextMenu.svelte";
 import { keyNames } from "../../parts/menu/list";
 import { openFavoriteBox } from "../plugins";
 import { openShelf } from "../shelf";
+import { frozen } from "../../model/params";
 import { belowMenuBar, openTemplateBox } from "./templates.svelte";
 import { trackContextMenu } from "./trackMenu";
 
@@ -75,10 +76,10 @@ defineOps("tracks", () => [
     id: "track.replaceSound",
     label: "track.replaceSound",
     where: "palette.whereTrack",
-    usable: (c) => target(c)?.kind.kind === "keys" && !busy(c),
+    usable: (c) => target(c)?.kind.kind === "keys" && !busy(c) && !frozen(target(c)),
     run: (c) => {
       const track = target(c);
-      if (track?.kind.kind === "keys" && !busy(c)) c.deps.send(openShelf({ kind: "replace", track: track.id }));
+      if (track?.kind.kind === "keys" && !busy(c) && !frozen(track)) c.deps.send(openShelf({ kind: "replace", track: track.id }));
     },
   },
   {
@@ -89,7 +90,7 @@ defineOps("tracks", () => [
     run: (c) => {
       const track = target(c);
       const plugin = keptPlugin(c);
-      if (track && plugin) openFavoriteBox({ kind: "keep", slot: { kind: "instrument", track: track.id }, plugin: plugin.name }, belowMenuBar());
+      if (track && plugin) openFavoriteBox({ kind: "keep", slot: { kind: "instrument", track: track.id }, plugin: plugin.name, key: plugin.key }, belowMenuBar());
     },
   },
 ]);

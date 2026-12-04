@@ -4,11 +4,12 @@
      It lives inside the ruler and takes its presses before the ruler does (the loop drag and the play line never see them). -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { current, send } from "../../state/app.svelte";
+  import { send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { tickToX, xToTick, type View } from "../../geom/lanes";
   import { metrics } from "../../state/metrics.svelte";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel } from "../../state/drag.svelte";
+  import { keptLook } from "../../parts/keptLook.svelte";
   import { punchDragRange, startPunchDrag, type PunchDrag, type Span } from "./punchGeom";
 
   interface Props {
@@ -26,15 +27,15 @@
 
   let layer = $state<HTMLElement>();
   let drag = $state.raw<{ d: PunchDrag; left: number; downX: number; to: Span | null; moved: boolean } | null>(null);
-  /** The look kept after release until the core's answer, so the bar does not jump back for a moment. */
-  let pending = $state.raw<Span | null>(null);
+  /** The look kept after release until the state of the core's answer, so the bar does not jump back for a moment. */
+  const pending = keptLook<Span>();
   $effect(() => {
     void [range?.start, range?.end, on];
-    untrack(() => (pending = null));
+    untrack(() => pending.drop());
   });
 
   const there = $derived(on ? range : null);
-  const shown = $derived((drag?.moved ? drag.to : null) ?? pending ?? there);
+  const shown = $derived((drag?.moved ? drag.to : null) ?? pending.now ?? there);
   const origin = $derived(drag?.moved ? there : null);
   const grab = $derived(metrics.px("part.clip.edge"));
   const box = (r: Span) => ({ left: tickToX(view, r.start), width: tickToX(view, r.end) - tickToX(view, r.start) });
@@ -54,9 +55,11 @@
     if (!d) return;
     e.stopPropagation();
     e.preventDefault();
-    ruler.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(ruler, e, { move, end: (how) => (how === "up" ? up() : cancel()) });
     drag = { d, left: rect.left, downX: x, to: null, moved: false };
   }
+  let letGo: (() => void) | null = null;
   function move(e: PointerEvent): void {
     if (!drag) return;
     const x = e.clientX - drag.left;
@@ -64,18 +67,17 @@
     drag = { ...drag, moved: true, to: punchDragRange(drag.d, tickAt(x, e.shiftKey)) };
   }
   function up(): void {
+    letGo?.();
+    letGo = null;
     if (!drag) return;
     const to = drag.moved ? drag.to : null;
     drag = null;
     if (!to || (there && to.start === there.start && to.end === there.end)) return;
-    pending = to;
-    const before = current.rev;
-    // If nothing changes, no diff comes, so the look is cleared by the rev of the reply.
-    void send({ type: "setPunchRange", start: to.start, end: to.end }).then((rev) => {
-      if (rev === before || rev === null) pending = null;
-    });
+    pending.keep(to, send({ type: "setPunchRange", start: to.start, end: to.end }));
   }
   function cancel(): boolean {
+    letGo?.();
+    letGo = null;
     if (!drag) return false;
     drag = null;
     return true;
@@ -83,18 +85,12 @@
 
   onMount(() => {
     const ruler = layer!.parentElement!;
-    const stop = () => void cancel();
     ruler.addEventListener("pointerdown", down, { capture: true });
-    ruler.addEventListener("pointermove", move);
-    ruler.addEventListener("pointerup", up);
-    ruler.addEventListener("pointercancel", stop);
     const off = onDragCancel(cancel);
     return () => {
       ruler.removeEventListener("pointerdown", down, { capture: true });
-      ruler.removeEventListener("pointermove", move);
-      ruler.removeEventListener("pointerup", up);
-      ruler.removeEventListener("pointercancel", stop);
       off();
+      letGo?.();
     };
   });
 </script>

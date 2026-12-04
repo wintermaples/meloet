@@ -574,7 +574,9 @@ pub fn rename_clip(doc: &Doc, clip: ClipId, name: &str) -> Result<Edit, EditErro
 /// Two or more keys clips of one track become one, from the start of the earliest to the end
 /// of the latest, with the id and the name of the earliest. Its one take (a new id) holds the
 /// notes and control points of each clip's shown take that are inside that clip; a note past
-/// its clip's end is cut there. The other takes are not kept.
+/// its clip's end is cut there. What each clip plays at its edges goes in as points too (a
+/// pedal or bend held into its start, a 0 at its end for one left on), so it sounds as before.
+/// The other takes are not kept.
 ///
 /// `NotKeys` with a vocal clip among them. `Unchanged` with fewer than two, clips of different
 /// tracks, or a clip not given lying between them. `NoSuchClip` for a clip that is not there.
@@ -605,14 +607,14 @@ pub fn join_clips(doc: &Doc, clips: &[ClipId]) -> Result<(Edit, ClipId), EditErr
                 });
             }
         }
-        for p in shown.take.controls.iter() {
-            if let Some(t) = inside(p.tick) {
-                controls.push(ControlPoint {
+        controls.extend(
+            (crate::playback::clip_controls(c, shown).into_iter())
+                .filter(|&(t, _)| t < end)
+                .map(|(t, value)| ControlPoint {
                     tick: t - start,
-                    ..*p
-                });
-            }
-        }
+                    value,
+                }),
+        );
     }
     notes.sort_by_key(|n| (n.start, n.key));
     controls.sort_by_key(|p| p.tick);

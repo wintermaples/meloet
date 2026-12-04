@@ -198,12 +198,10 @@ impl Play {
                     clip_made: before.clip_made,
                     count,
                 };
-                let was = self.doc().clone();
                 let controls = self.note_sel.controls.clone();
-                if !self.history.amend_step(&mut self.song.doc, w.edit) {
+                if !self.amend(w.edit, true, effects) {
                     return None;
                 }
-                self.after_change(&was, effects);
                 chord.keys |= 1 << key;
                 let picked = self.chord_indexes(before.clip, chord);
                 self.set_selection(picked, controls);
@@ -219,7 +217,9 @@ impl Play {
             }
             None => {
                 let pick = matches!(at, WriteAt::Track(_)).then(|| ClipPick::one(w.clip));
-                self.apply_selecting(w.edit, Some((w.selected, false)), pick, effects);
+                if !self.apply_selecting(w.edit, Some((w.selected, false)), pick, effects) {
+                    return None;
+                }
                 chord.keys = 1 << key;
                 chord.written = Some(Written {
                     clip: w.clip,

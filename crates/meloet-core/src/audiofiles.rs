@@ -496,6 +496,11 @@ impl AudioStore {
         self.lock().reference = reference;
         self.touch();
     }
+
+    /// The uid of [`AudioStore::set_reference`]'s audio.
+    pub fn reference_uid(&self) -> Option<[u8; 16]> {
+        self.lock().reference.as_ref().map(|(uid, _)| *uid)
+    }
 }
 
 impl PcmStore for AudioStore {

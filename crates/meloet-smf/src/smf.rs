@@ -6,6 +6,7 @@
 //! events so that the reader gives back what was written, but for a note that lies wholly
 //! inside another of its key: those two come back with their ends swapped.
 
+use std::collections::VecDeque;
 use std::fmt;
 
 use meloet_model::TICKS_PER_QUARTER;
@@ -65,6 +66,10 @@ pub enum SmfError {
         track: usize,
         at: usize,
     },
+    /// The file holds more than `max` notes ([`read_at_most`]).
+    TooManyNotes {
+        max: usize,
+    },
 }
 
 impl fmt::Display for SmfError {
@@ -88,6 +93,9 @@ impl fmt::Display for SmfError {
                 f,
                 "its track {track} is broken at byte {at} (not a MIDI event)"
             ),
+            SmfError::TooManyNotes { max } => {
+                write!(f, "it holds more than {max} notes")
+            }
         }
     }
 }
@@ -175,10 +183,23 @@ fn name_of(bytes: &[u8]) -> String {
         .to_owned()
 }
 
-fn read_track(r: &mut Reader) -> Result<SmfTrack, SmfError> {
+/// Notes that sound, by channel and key: the start and velocity of each, the earliest first.
+/// One for every track of a file, empty between tracks.
+struct Open {
+    by_key: Vec<VecDeque<(u64, u8)>>,
+    /// The keys that had a note sounding in this track.
+    touched: Vec<usize>,
+    count: usize,
+}
+
+/// `before` notes were read in the tracks before this one; at most `max` in all.
+fn read_track(
+    r: &mut Reader,
+    open: &mut Open,
+    before: usize,
+    max: usize,
+) -> Result<SmfTrack, SmfError> {
     let mut track = SmfTrack::default();
-    // Notes that sound, by channel and key: the start and velocity of each, the earliest first.
-    let mut open: Vec<Vec<(u64, u8)>> = vec![Vec::new(); 16 * 128];
     let mut tick = 0u64;
     let mut running = None;
     while r.at < r.end {
@@ -200,12 +221,23 @@ fn read_track(r: &mut Reader) -> Result<SmfTrack, SmfError> {
                     _ => r.data_byte()?,
                 };
                 let channel = status & 0x0F;
-                let sounding = &mut open[usize::from(channel) * 128 + usize::from(a)];
+                let index = usize::from(channel) * 128 + usize::from(a);
+                let sounding = &mut open.by_key[index];
                 match status & 0xF0 {
                     0xC0 => track.programs.push((tick, channel, a)),
-                    0x90 if b > 0 => sounding.push((tick, b)),
+                    0x90 if b > 0 => {
+                        if sounding.is_empty() {
+                            open.touched.push(index);
+                        }
+                        sounding.push_back((tick, b));
+                        open.count += 1;
+                        if before + track.notes.len() + open.count > max {
+                            return Err(SmfError::TooManyNotes { max });
+                        }
+                    }
                     0x80 | 0x90 if !sounding.is_empty() => {
-                        let (start, velocity) = sounding.remove(0);
+                        let (start, velocity) = sounding.pop_front().expect("not empty");
+                        open.count -= 1;
                         track.notes.push(SmfNote {
                             start,
                             end: tick,
@@ -243,8 +275,10 @@ fn read_track(r: &mut Reader) -> Result<SmfTrack, SmfError> {
         }
     }
     track.length = tick;
-    for (i, sounding) in open.iter().enumerate() {
-        for &(start, velocity) in sounding {
+    open.touched.sort_unstable();
+    open.touched.dedup();
+    for &i in &open.touched {
+        for (start, velocity) in open.by_key[i].drain(..) {
             track.hanging += 1;
             track.notes.push(SmfNote {
                 start,
@@ -255,6 +289,8 @@ fn read_track(r: &mut Reader) -> Result<SmfTrack, SmfError> {
             });
         }
     }
+    open.touched.clear();
+    open.count = 0;
     track.notes.sort_by_key(|n| (n.start, n.key));
     Ok(track)
 }
@@ -264,6 +300,12 @@ fn be32(b: &[u8]) -> usize {
 }
 
 pub fn read(data: &[u8]) -> Result<Smf, SmfError> {
+    read_at_most(data, usize::MAX)
+}
+
+/// [`read`], but a file of more than `max_notes` notes (those never ended too) is
+/// [`SmfError::TooManyNotes`], found as soon as they are read.
+pub fn read_at_most(data: &[u8], max_notes: usize) -> Result<Smf, SmfError> {
     if data.len() < 14 || &data[..4] != b"MThd" {
         return Err(SmfError::NotMidi);
     }
@@ -282,7 +324,13 @@ pub fn read(data: &[u8]) -> Result<Smf, SmfError> {
     if division == 0 {
         return Err(SmfError::NoDivision);
     }
-    let mut tracks = Vec::new();
+    let mut tracks: Vec<SmfTrack> = Vec::new();
+    let mut open = Open {
+        by_key: vec![VecDeque::new(); 16 * 128],
+        touched: Vec::new(),
+        count: 0,
+    };
+    let mut notes = 0;
     let mut at = 8 + header;
     // Chunks that are no tracks are passed over, as the standard asks.
     while data.len() - at >= 8 {
@@ -301,7 +349,9 @@ pub fn read(data: &[u8]) -> Result<Smf, SmfError> {
                 end: at + length,
                 track: tracks.len() + 1,
             };
-            tracks.push(read_track(&mut r)?);
+            let track = read_track(&mut r, &mut open, notes, max_notes)?;
+            notes += track.notes.len();
+            tracks.push(track);
         }
         at += length;
     }
@@ -560,6 +610,70 @@ mod tests {
         );
         // No end of track: the track ends at its last event.
         assert_eq!((read.tracks[0].length, read.tracks[0].hanging), (30, 0));
+    }
+
+    /// One track of `n` notes of one key, all started before the first ends (running status).
+    fn overlapping(n: usize) -> Vec<u8> {
+        let mut body = vec![0x00, 0x90, 60, 100];
+        for _ in 1..n {
+            body.extend([0x00, 60, 100]);
+        }
+        for _ in 0..n {
+            body.extend([0x00, 60, 0]);
+        }
+        body.extend(END);
+        file(0, 480, &[&body])
+    }
+
+    #[test]
+    fn a_file_of_eight_mib_of_overlapping_notes_reads_whole() {
+        let data = overlapping(1_398_000);
+        assert!(data.len() <= 8 << 20);
+        let read = read(&data).unwrap();
+        let notes = &read.tracks[0].notes;
+        assert_eq!(notes.len(), 1_398_000);
+        assert_eq!(
+            (notes[0], read.tracks[0].hanging),
+            (note(0, 0, 0, 60, 100), 0)
+        );
+    }
+
+    #[test]
+    fn reading_stops_once_the_notes_pass_the_most_asked_for() {
+        let data = overlapping(1_398_000);
+        assert_eq!(
+            read_at_most(&data, 200_000),
+            Err(SmfError::TooManyNotes { max: 200_000 })
+        );
+        // Ended and still sounding notes of every track count.
+        let two = |n: usize| {
+            let mut body = vec![0x00, 0x90, 60, 100, 0x00, 60, 0];
+            for _ in 1..n {
+                body.extend([0x00, 61, 100]);
+            }
+            body.extend(END);
+            body
+        };
+        let (a, b) = (two(3), two(2));
+        let data = file(1, 96, &[&a, &b]);
+        assert_eq!(read_at_most(&data, 5).unwrap().tracks.len(), 2);
+        assert_eq!(
+            read_at_most(&data, 4),
+            Err(SmfError::TooManyNotes { max: 4 })
+        );
+        assert!(
+            SmfError::TooManyNotes { max: 4 }
+                .to_string()
+                .contains("4 notes")
+        );
+    }
+
+    #[test]
+    fn many_empty_tracks_read_as_empty_tracks() {
+        let tracks: Vec<&[u8]> = vec![&[]; 100_000];
+        let read = read(&file(1, 96, &tracks)).unwrap();
+        assert_eq!(read.tracks.len(), 100_000);
+        assert!(read.tracks.iter().all(|t| *t == SmfTrack::default()));
     }
 
     #[test]

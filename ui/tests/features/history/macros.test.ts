@@ -7,7 +7,7 @@ import { MACRO_NAME_MAX, MACRO_STEPS_MAX } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import { fakeMacro, reduceMacros } from "../../../scenes";
 import HistoryHead from "../../../src/features/history/HistoryHead.svelte";
-import { endMacroPick, macroPick, pickedWith, startMacroPick, toggleMacroRow, type Picked } from "../../../src/state/macroPick.svelte";
+import { endMacroPick, isPicked, macroPick, pickedWith, startMacroPick, stillPicked, toggleMacroRow, type Picked } from "../../../src/state/macroPick.svelte";
 import { keepMacroCommand, macroDeleteRows, macroName, macroRunRows, noMacroText } from "../../../src/features/history/macros";
 import { stepNameText } from "../../../src/features/history/stepText";
 import { topMenus, type ListRow } from "../../../src/shell/menu/menus";
@@ -68,6 +68,23 @@ describe("picking rows", () => {
       { index: 3, step: 103 },
       { index: 7, step: 107 },
     ]);
+  });
+
+  it("a pick follows its step, not its row number: a new step in the same row is not picked, and a pick whose step is gone is dropped", () => {
+    const picked = pickedWith(pickedWith([], row(10)), row(11));
+    // Undo twice and a new step: row 11 now holds another step.
+    const now: HistoryRow = { ...row(11), step: 300 };
+    expect(isPicked(picked, now)).toBe(false);
+    expect(isPicked(picked, row(10))).toBe(true);
+    expect(pickedWith(picked, now).map((p) => p.step)).toEqual([110, 111, 300]);
+    const rows = new Map([
+      [10, row(10)],
+      [11, now],
+    ]);
+    expect(stillPicked(picked, 11, (i) => rows.get(i))).toEqual([{ index: 10, step: 110 }]);
+    // Rows not fetched are kept; rows past the end are gone.
+    expect(stillPicked(picked, 11, () => undefined)).toBe(picked);
+    expect(stillPicked(picked, 10, () => undefined)).toEqual([{ index: 10, step: 110 }]);
   });
 
   it("a row that cannot be part of a macro is not picked, and says why", () => {

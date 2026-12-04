@@ -77,7 +77,7 @@ impl Play {
         (self.plugin_tickets().into_iter())
             .find(|(p, _)| *p == place)
             .map(|(_, ticket)| ticket)
-            .ok_or(AiRefusal::PluginNotLoaded)
+            .ok_or_else(|| self.ai_not_loaded(place))
     }
 
     /// The AI link reads the whole state of the plugin at `place`: what the plugin said since
@@ -134,6 +134,7 @@ impl Play {
         asker: u64,
         effects: &mut Vec<Effect>,
     ) -> Result<(), AiRefusal> {
+        self.ai_plugin_door(place)?;
         let ticket = self.loaded_ticket(place)?;
         if (self.plugs.state_puts.putting.iter()).any(|p| p.ticket == ticket) {
             return Err(AiRefusal::PluginBusy);
@@ -200,6 +201,11 @@ impl Play {
                 "the plugin refused the state ({why}); it has the song's state again, and no \
                  step was made"
             )),
+            AiPutEnd::Frozen(frozen) => AiOutcome::Failed(format!(
+                "track {} ({}) is frozen; the plugin has the song's state again, and no step \
+                 was made",
+                frozen.track, frozen.name
+            )),
             AiPutEnd::Stopped => AiOutcome::Failed(
                 "the plugin's process stopped while it took the state (the state may be \
                  broken); it is loaded again with the state it had before the put (with the \
@@ -265,19 +271,25 @@ impl Play {
         let edit = self.plugin_state_edit(ticket, now, PluginChange::Window);
         let end = match edit {
             Some(edit) => {
+                if self.refuses(&edit) {
+                    self.put_song_state_back(ticket, effects);
+                    return match self.frozen_refusal() {
+                        Some(track) => AiPutEnd::Frozen(self.ai_frozen(track)),
+                        None => AiPutEnd::Overtaken,
+                    };
+                }
                 if let Some(place) = self.place_of(spot)
                     && let Some(now) = edit.doc.plugin(place).cloned()
                     && let Some(plug) = self.plugs.of_mut(ticket)
                 {
                     plug.plugin = now;
                 }
-                let steps = self.undo_count();
-                self.by(Author::Ai, |play| play.apply_own(edit, effects));
-                match self.undo_count() {
-                    now if now > steps => {
+                match self.by(Author::Ai, |play| play.apply_own(edit, effects)) {
+                    true => {
+                        let now = self.undo_count();
                         AiPutEnd::Step(self.history_rows(now, now).pop().map(Box::new))
                     }
-                    _ => AiPutEnd::Same,
+                    false => AiPutEnd::Same,
                 }
             }
             None if same => AiPutEnd::Same,
@@ -292,8 +304,9 @@ impl Play {
         end
     }
 
-    /// The plugin gets the song's state again: it may have taken part of one it refused.
-    fn put_song_state_back(&mut self, ticket: u64, effects: &mut Vec<Effect>) {
+    /// The plugin gets the song's state again: it may have taken part of one it refused, or
+    /// it holds a change the song did not take.
+    pub(in crate::play) fn put_song_state_back(&mut self, ticket: u64, effects: &mut Vec<Effect>) {
         let Some(plug) = self
             .plugs
             .of_mut(ticket)

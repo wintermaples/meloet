@@ -12,7 +12,7 @@ impl Model {
                 }
             }
             AiCommand::HearProposal { proposal, parts } => {
-                self.play.hear_proposal(proposal, &parts);
+                self.play.hear_proposal(proposal, &parts, effects);
             }
             AiCommand::HearProposalSong => self.play.hear_proposal_song(),
             AiCommand::EndHearProposal => {

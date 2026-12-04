@@ -70,7 +70,7 @@ impl Play {
             return;
         }
         if let Ok(e) = move_eq_band(self.doc(), strip, slot, band, at) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -85,13 +85,12 @@ impl Play {
             return;
         };
         let at = at.map(|[freq, gain]| (freq, gain));
-        if let Ok((e, band)) = add_eq_band(self.doc(), strip, slot, at) {
-            self.apply(e, effects);
-            if matches!(self.selected_pick(), Some(Picked::Effect(s, x, _)) if (*s, *x) == (strip, slot))
-                && let Some(rows) = eq4::band(band)
-            {
-                self.select_param(Some(rows.freq));
-            }
+        if let Ok((e, band)) = add_eq_band(self.doc(), strip, slot, at)
+            && self.apply(e, effects)
+            && matches!(self.selected_pick(), Some(Picked::Effect(s, x, _)) if (*s, *x) == (strip, slot))
+            && let Some(rows) = eq4::band(band)
+        {
+            self.select_param(Some(rows.freq));
         }
     }
 
@@ -101,7 +100,7 @@ impl Play {
             return;
         };
         if let Ok(e) = remove_eq_band(self.doc(), strip, slot, u32::from(band)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

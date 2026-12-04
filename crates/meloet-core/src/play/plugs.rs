@@ -287,6 +287,14 @@ impl Play {
             PluginChange::Window => self.take_window_rests(ticket, effects),
         };
         let edit = self.plugin_state_edit(ticket, state, change);
+        // Before the book takes the state for the song's: a frozen track's plugin gets the
+        // song's state again.
+        if let Some(edit) = &edit
+            && self.refuses(edit)
+        {
+            self.put_song_state_back(ticket, effects);
+            return;
+        }
         if let Some(edit) = &edit
             && let (Some(place), Some(plug)) = (self.plugin_place_of(ticket), self.plugs.of(ticket))
             && let Some(now) = edit.doc.plugin(place).filter(|p| p.key == plug.plugin.key)
@@ -300,9 +308,9 @@ impl Play {
             PluginChange::Param(param) => self.panel_param_name(ticket, param),
             PluginChange::Window => None,
         };
-        let steps = self.history.undo_count();
-        self.apply_resting(edit, &rests, true, effects);
-        if let (Some(name), true) = (name, self.history.undo_count() > steps) {
+        if self.apply_resting(edit, &rests, true, effects)
+            && let Some(name) = name
+        {
             self.note_param_step(name);
         }
     }
@@ -378,6 +386,10 @@ impl Play {
         let Some(now) = edit.doc.plugin(place).cloned() else {
             return;
         };
+        if self.refuses(&edit) {
+            self.put_song_state_back(ticket, effects);
+            return;
+        }
         // The plugin and its seat have the state already: nothing is put into the plugin, and
         // a trial on the seat is not taken for stale.
         if let Some(plug) = self.plugs.of_mut(ticket) {
@@ -386,10 +398,7 @@ impl Play {
         if let (Spot::Seat(seat), PluginPlace::Instrument(_)) = (spot, place) {
             self.seats.set_instrument(seat, InstrumentRef::Plugin(now));
         }
-        let before = self.doc().clone();
-        if self.history.amend(&mut self.song.doc, edit.doc) {
-            self.after_change(&before, effects);
-        }
+        let _made = self.amend(edit, false, effects);
     }
 
     pub(super) fn has_plugin(&self, key: &str) -> bool {
@@ -766,6 +775,10 @@ impl Play {
             effects.push(Effect::DropPlugin { ticket: old.ticket });
         }
         plugs.stopped.retain(|t| *t != old.ticket);
+        if matches!(state, PlugState::Of(_)) {
+            self.visit_moved(old.ticket, ticket);
+        }
+        let plugs = &mut self.plugs;
         let plug = &mut plugs.list[at];
         plug.ticket = ticket;
         plug.phase = Phase::Loading;

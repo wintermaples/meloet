@@ -158,8 +158,6 @@ pub fn running(name: &str) -> Running {
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
     wait_for("the socket", || socket.exists());
-    // The file is there a moment before the link listens on it, and a connection made in
-    // between is refused; the link says Waiting only once it listens.
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }
 }
@@ -205,4 +203,69 @@ pub fn one_step_each(c: &mut Client, r: &Running, calls: &[(&str, Value)]) {
         ok(c, tool, args.clone());
         assert_eq!(steps(r), before + 1, "{tool} {args} is one step");
     }
+}
+
+/// 「フリーズ」 of the track of this number (from 1), as the person asks for it; waits until
+/// the song has it frozen and its baked sound is made or given up. Returns how the link
+/// names the track in a refusal.
+pub fn freeze(r: &Running, number: usize) -> String {
+    let track = r.core.ai_song().unwrap().song.doc.tracks[number - 1].clone();
+    r.core.send(meloet_protocol::Command::Tracks(
+        meloet_protocol::TracksCommand::SetFrozen {
+            track: track.id.0,
+            on: true,
+        },
+    ));
+    wait_for("the track to be frozen", || {
+        let frozen = r.core.ai_song().unwrap().song.doc.is_frozen(track.id);
+        let state = r.core.snapshot().state.song.tracks[number - 1].freeze;
+        frozen && state.is_some_and(|f| f.state != meloet_protocol::FreezeState::Off)
+    });
+    format!("track {number} (\"{}\") is frozen", track.name)
+}
+
+/// The song as its file would hold it, and how long the undo history is.
+pub fn kept(r: &Running) -> (Vec<u8>, u32) {
+    let read = r.core.ai_song().unwrap();
+    (meloet_songfile::encode(&read.song), read.undo_count)
+}
+
+/// A call that a frozen track must refuse: the answer is an error that names the track
+/// (`frozen`, of [`freeze`]) and says no step was made, the song is byte for byte as it
+/// was, and the undo history has no new step.
+pub fn frozen_refuses(c: &mut Client, r: &Running, frozen: &str, tool: &str, args: Value) {
+    let before = kept(r);
+    frozen_says_so(c, frozen, tool, args.clone());
+    let after = kept(r);
+    assert_eq!(after.1, before.1, "{tool} {args} made a step");
+    assert_eq!(
+        String::from_utf8_lossy(&after.0),
+        String::from_utf8_lossy(&before.0),
+        "{tool} {args} changed the song"
+    );
+}
+
+/// [`frozen_refuses`] for a call whose other parts were made and are taken back: the song
+/// is as it was but for the next id it gives out (an id is never given twice).
+pub fn frozen_takes_back(c: &mut Client, r: &Running, frozen: &str, tool: &str, args: Value) {
+    let song = |r: &Running| {
+        let (bytes, steps) = kept(r);
+        let mut song: Value = serde_json::from_slice(&bytes).expect("the song is JSON");
+        let next = song["song"]
+            .as_object_mut()
+            .and_then(|s| s.remove("nextId"))
+            .or_else(|| song.as_object_mut().and_then(|s| s.remove("nextId")));
+        assert!(next.is_some(), "the song has a next id");
+        (song, steps)
+    };
+    let before = song(r);
+    frozen_says_so(c, frozen, tool, args.clone());
+    assert_eq!(song(r), before, "{tool} {args}");
+}
+
+fn frozen_says_so(c: &mut Client, frozen: &str, tool: &str, args: Value) {
+    let text = refused(c, tool, args.clone());
+    assert!(text.contains(frozen), "{tool} {args}: {text}");
+    assert!(text.contains("no step was made"), "{tool} {args}: {text}");
+    assert!(!text.contains("No change"), "{tool} {args}: {text}");
 }

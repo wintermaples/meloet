@@ -309,3 +309,27 @@ fn a_cancel_that_comes_once_the_files_are_in_place_takes_them_away() {
     };
     assert!(news(&mut m, other).is_empty());
 }
+
+#[test]
+fn a_cancel_that_comes_once_a_file_replaced_an_earlier_one_leaves_it() {
+    let root = temp_dir("export-replace-cancel-late");
+    let mut m = opened(&root);
+    let file = root.join("曲").join("テストの曲.wav");
+    std::fs::write(&file, b"earlier").unwrap();
+    open(&mut m);
+    // Asked about, and agreed to.
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
+    let job = goes(
+        &cmd(&mut m, Command::Export(ExportCommand::StartExport)),
+        &file,
+    );
+    cmd(&mut m, Command::Export(ExportCommand::CancelExport));
+    // The earlier file is gone by now: the new one in its place stays.
+    let finished = ExportNews::Finished {
+        job,
+        files: vec![file],
+        wave: Vec::new(),
+    };
+    assert!(news(&mut m, finished).is_empty());
+    assert_eq!(m.view().export.run, Some(ExportRunView::Cancelled));
+}

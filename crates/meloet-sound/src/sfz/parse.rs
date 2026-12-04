@@ -15,10 +15,20 @@ pub(super) enum Item {
 /// Reads an included file by the name the text gives it; `None` when it cannot be read.
 pub(super) trait Includes {
     fn read(&mut self, name: &str) -> Option<String>;
+
+    /// Whether the files included so far are more than an SFZ file may include.
+    fn too_much(&self) -> bool {
+        false
+    }
 }
 
 /// How deep `#include` may go: a file that includes itself stops here.
 const MAX_DEPTH: usize = 8;
+/// The longest `#define` value: real ones are a word, a number or a short path.
+const MAX_DEFINE_BYTES: usize = 64 << 10;
+/// The text `#define` names may put in, in all: four times the longest file, far more than
+/// `MAX_REGIONS` regions take.
+const MAX_PUT_IN_BYTES: usize = 4 * super::MAX_TEXT_BYTES as usize;
 
 pub(super) struct Parser<'a> {
     includes: &'a mut dyn Includes,
@@ -27,6 +37,10 @@ pub(super) struct Parser<'a> {
     pub items: Vec<Item>,
     /// Included files that could not be read, by the name the text gives.
     pub unread: Vec<String>,
+    /// The bytes of the lines `#define` names were put in.
+    grown: usize,
+    /// More text than an SFZ file may make: the reading stopped.
+    pub too_big: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -36,6 +50,8 @@ impl<'a> Parser<'a> {
             defines: Vec::new(),
             items: Vec::new(),
             unread: Vec::new(),
+            grown: 0,
+            too_big: false,
         }
     }
 
@@ -45,6 +61,9 @@ impl<'a> Parser<'a> {
 
     fn text_at(&mut self, text: &str, depth: usize) {
         for line in without_block_comments(text).lines() {
+            if self.too_big {
+                return;
+            }
             let line = match line.find("//") {
                 Some(at) => &line[..at],
                 None => line,
@@ -65,6 +84,7 @@ impl<'a> Parser<'a> {
                     .flatten()
                 {
                     Some(included) => self.text_at(&included, depth + 1),
+                    None if self.includes.too_much() => self.too_big = true,
                     None => self.unread.push(name),
                 }
                 continue;
@@ -85,6 +105,12 @@ impl<'a> Parser<'a> {
             return;
         }
         let value = self.put_in(value);
+        if value.len() > MAX_DEFINE_BYTES {
+            self.too_big = true;
+        }
+        if self.too_big {
+            return;
+        }
         self.defines.retain(|(n, _)| n != name);
         self.defines.push((name.to_owned(), value));
         self.defines.sort_by_key(|d| std::cmp::Reverse(d.0.len()));
@@ -92,11 +118,13 @@ impl<'a> Parser<'a> {
         self.line(&more);
     }
 
-    /// The text with every `$NAME` that was defined put in.
-    fn put_in(&self, text: &str) -> String {
+    /// The text with every `$NAME` that was defined put in; nothing, and the file too big, once
+    /// the text put in would pass `MAX_PUT_IN_BYTES`.
+    fn put_in(&mut self, text: &str) -> String {
         if !text.contains('$') {
             return text.to_owned();
         }
+        let left = MAX_PUT_IN_BYTES.saturating_sub(self.grown);
         let mut out = String::with_capacity(text.len());
         let mut rest = text;
         while let Some(at) = rest.find('$') {
@@ -108,6 +136,10 @@ impl<'a> Parser<'a> {
                 .find(|(n, _)| rest.starts_with(n.as_str()))
             {
                 Some((name, value)) => {
+                    if out.len() + value.len() > left {
+                        self.too_big = true;
+                        return String::new();
+                    }
                     out.push_str(value);
                     rest = &rest[name.len()..];
                 }
@@ -118,6 +150,7 @@ impl<'a> Parser<'a> {
             }
         }
         out.push_str(rest);
+        self.grown += out.len();
         out
     }
 
@@ -228,7 +261,7 @@ fn without_block_comments(text: &str) -> std::borrow::Cow<'_, str> {
 }
 
 /// A key as SFZ writes it: a number, or a note name with its octave (`c4` is 60, `c#4` and
-/// `db4` are 61).
+/// `db4` are 61). An octave far out stops at the ends of `i32`, out of every key's range.
 pub(super) fn key(value: &str) -> Option<i32> {
     let value = value.trim();
     if let Ok(n) = value.parse::<i32>() {
@@ -254,7 +287,12 @@ pub(super) fn key(value: &str) -> Option<i32> {
         (0, rest)
     };
     let octave: i32 = octave.parse().ok()?;
-    Some((octave + 1) * 12 + base + shift)
+    Some(
+        octave
+            .saturating_add(1)
+            .saturating_mul(12)
+            .saturating_add(base + shift),
+    )
 }
 
 #[cfg(test)]

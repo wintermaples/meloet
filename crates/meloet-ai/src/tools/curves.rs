@@ -128,7 +128,7 @@ impl Tools {
             ));
         }
         let count = lane.points.len() as u32;
-        if a.point + 1 >= count {
+        if a.point.saturating_add(1) >= count {
             return Ok(failed(format!(
                 "the lane has {count} points; a line goes from points 0 to {} to the next one",
                 count.saturating_sub(2)

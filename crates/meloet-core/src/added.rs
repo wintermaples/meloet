@@ -241,6 +241,9 @@ pub(crate) fn plugin_keys(doc: &Doc) -> Vec<&str> {
     for r in &doc.returns {
         keys.extend(of(&r.channel.inserts));
     }
+    for f in &doc.folders {
+        keys.extend(of(&f.channel.inserts));
+    }
     keys.extend(of(&doc.master.inserts));
     keys
 }
@@ -283,7 +286,7 @@ pub(crate) fn stand_in(
 
 /// What the song uses and the library does not have: SF2 files by their names first, in the
 /// order of the tracks, then plugins, instruments before the effects of the same track, the
-/// returns and the master, then SFZ files. Each once. An SF2 file that is there but lacks a
+/// returns, the folders and the master, then SFZ files. Each once. An SF2 file that is there but lacks a
 /// preset the song uses is not one of these: the file is found.
 pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> Vec<MissingView> {
     let mut files: Vec<(String, u32)> = Vec::new();
@@ -328,6 +331,9 @@ pub(crate) fn missing(doc: &Doc, library: &LibraryView, home: Option<&Path>) -> 
     }
     for r in &doc.returns {
         effects(&r.channel.inserts, &mut plugin);
+    }
+    for f in &doc.folders {
+        effects(&f.channel.inserts, &mut plugin);
     }
     effects(&doc.master.inserts, &mut plugin);
     (files.into_iter())

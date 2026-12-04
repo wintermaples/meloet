@@ -5,13 +5,17 @@
 //! socket, the recovery file.
 //!
 //! The lock decides who is first, so a socket left by a meloet that was killed is no
-//! question: the lock goes with the process. The folder is 0700 and the socket 0600, as for
+//! question: the lock goes with the process. A later meloet tries the lock and the socket in
+//! turn for a while, so it becomes the first when the first one ends meanwhile. The first one
+//! stops answering once it has decided to end. The folder is 0700 and the socket 0600, as for
 //! the AI socket; who connects is checked again by uid.
 
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use meloet_os::socket::SocketFile;
@@ -25,9 +29,11 @@ const HEAD: &[u8] = b"meloet-open 1\0";
 const ANSWER: &[u8] = b"ok";
 /// Longer than any path and token.
 const LONGEST: u64 = 64 * 1024;
-/// How long a later meloet tries to reach the first one, which may be between taking the lock
-/// and binding the socket.
-const REACH: Duration = Duration::from_secs(5);
+/// How long a later meloet tries to reach the first one or to take its place: the first may
+/// be between taking the lock and binding the socket, or ending (with plugins to close).
+const REACH: Duration = Duration::from_secs(10);
+/// The pause between two tries.
+const AGAIN: Duration = Duration::from_millis(50);
 /// How long either side waits for the other once connected.
 const TALK: Duration = Duration::from_secs(2);
 /// How long a later meloet waits for the answer: the first one starts listening only after
@@ -48,12 +54,9 @@ impl Handed {
     /// From the command line (`meloet /path/song.meloet`, the `%f` of the .desktop file) and
     /// the environment.
     pub fn from_start() -> Handed {
-        let token = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"]
-            .iter()
-            .find_map(|name| std::env::var(name).ok().filter(|t| !t.is_empty()));
         Handed {
             song: song_arg(std::env::args_os()).map(|p| full_path(&p)),
-            token,
+            token: crate::os::single::activation_token(),
         }
     }
 
@@ -107,50 +110,99 @@ pub enum Start {
     Handed,
     /// Another meloet holds the lock and did not answer.
     NoAnswer(io::Error),
-    /// There is no place for the lock: this one runs without the check.
-    Alone(String),
+    /// This one runs without the check: there is no place for the lock, or the socket could
+    /// not be made. A lock taken is in `lock`; keep it for as long as the process runs, so
+    /// that a later meloet does not start beside this one.
+    Alone { why: String, lock: Option<File> },
 }
 
 /// The lock, held until the process ends, and the socket.
 pub struct First {
     _lock: File,
-    pub listener: Listener,
+    listener: Listener,
     socket: SocketFile,
+    ending: Arc<AtomicBool>,
 }
 
 impl First {
-    /// Takes the socket's file away, unless another socket has its name now.
-    pub fn remove_socket(&self) {
+    /// This meloet has decided to end: a later one gets no answer from now on and finds no
+    /// socket, so it waits until the lock goes with this process and becomes the first. Safe
+    /// to call more than once.
+    pub fn end(&self) {
+        self.ending.store(true, Ordering::SeqCst);
         self.socket.remove();
+    }
+
+    /// Listens on a thread of its own for as long as the process runs. A connection from
+    /// another uid, one that does not say what it should in time, and any once this meloet
+    /// is ending are dropped without a word.
+    pub fn listen(
+        &self,
+        expect_uid: u32,
+        on_handed: impl Fn(Handed) + Send + 'static,
+    ) -> io::Result<()> {
+        let (listener, ending) = (self.listener.try_clone()?, self.ending.clone());
+        std::thread::Builder::new()
+            .name("meloet-single".into())
+            .spawn(move || {
+                for stream in listener.incoming() {
+                    match stream {
+                        Ok(stream) => {
+                            if let Some(handed) = take(stream, expect_uid, &ending) {
+                                on_handed(handed);
+                            }
+                        }
+                        Err(e) => {
+                            eprintln!("meloet: the socket for a second meloet: {e}");
+                            std::thread::sleep(Duration::from_millis(100));
+                        }
+                    }
+                }
+            })
+            .map(|_| ())
     }
 }
 
 /// Becomes the first meloet, or hands `handed` to the one there is.
 pub fn start(runtime: Option<&Path>, uid: u32, handed: &Handed) -> Start {
+    start_within(runtime, uid, handed, REACH)
+}
+
+/// [`start`], trying the lock and the socket in turn until `reach` has passed.
+fn start_within(runtime: Option<&Path>, uid: u32, handed: &Handed, reach: Duration) -> Start {
+    let alone = |why: String| Start::Alone { why, lock: None };
     let Some(runtime) = runtime else {
-        return Start::Alone("XDG_RUNTIME_DIR is not set".into());
+        return alone("XDG_RUNTIME_DIR is not set".into());
     };
     let dir = runtime.join(meloet_ai::DIR);
     if let Err(e) = prepare_dir(&dir, uid) {
-        return Start::Alone(format!("{}: {e}", dir.display()));
+        return alone(format!("{}: {e}", dir.display()));
     }
-    let lock = match crate::os::single::take_lock(&dir.join(LOCK)) {
-        Ok(Some(lock)) => lock,
-        Ok(None) => {
-            return match hand_over(&dir.join(SOCKET), handed) {
-                Ok(()) => Start::Handed,
-                Err(e) => Start::NoAnswer(e),
-            };
+    let (lock_path, socket_path) = (dir.join(LOCK), dir.join(SOCKET));
+    let began = Instant::now();
+    loop {
+        match crate::os::single::take_lock(&lock_path) {
+            Ok(Some(lock)) => {
+                return match bind(&socket_path) {
+                    Ok((listener, socket)) => Start::First(First {
+                        _lock: lock,
+                        listener,
+                        socket,
+                        ending: Arc::default(),
+                    }),
+                    Err(e) => Start::Alone {
+                        why: format!("{}: {e}", socket_path.display()),
+                        lock: Some(lock),
+                    },
+                };
+            }
+            Ok(None) => match hand_over(&socket_path, handed) {
+                Ok(()) => return Start::Handed,
+                Err(e) if began.elapsed() >= reach => return Start::NoAnswer(e),
+                Err(_) => std::thread::sleep(AGAIN),
+            },
+            Err(e) => return alone(format!("{}: {e}", lock_path.display())),
         }
-        Err(e) => return Start::Alone(format!("{}: {e}", dir.join(LOCK).display())),
-    };
-    match bind(&dir.join(SOCKET)) {
-        Ok((listener, socket)) => Start::First(First {
-            _lock: lock,
-            listener,
-            socket,
-        }),
-        Err(e) => Start::Alone(format!("{}: {e}", dir.join(SOCKET).display())),
     }
 }
 
@@ -173,15 +225,9 @@ fn bind(path: &Path) -> io::Result<(Listener, SocketFile)> {
     Ok((listener, SocketFile::of(path)?))
 }
 
+/// One try: connects, hands over, and waits for the answer.
 fn hand_over(path: &Path, handed: &Handed) -> io::Result<()> {
-    let began = Instant::now();
-    let mut stream = loop {
-        match crate::os::single::connect(path) {
-            Ok(stream) => break stream,
-            Err(e) if began.elapsed() >= REACH => return Err(e),
-            Err(_) => std::thread::sleep(Duration::from_millis(50)),
-        }
-    };
+    let mut stream = crate::os::single::connect(path)?;
     stream.set_write_timeout(Some(TALK))?;
     stream.set_read_timeout(Some(ANSWER_WAIT))?;
     stream.write_all(&handed.encode())?;
@@ -195,34 +241,7 @@ fn hand_over(path: &Path, handed: &Handed) -> io::Result<()> {
     }
 }
 
-/// Listens on a thread of its own for as long as the process runs. A connection from another
-/// uid, or one that does not say what it should in time, is dropped without a word.
-pub fn listen(
-    listener: Listener,
-    expect_uid: u32,
-    on_handed: impl Fn(Handed) + Send + 'static,
-) -> io::Result<()> {
-    std::thread::Builder::new()
-        .name("meloet-single".into())
-        .spawn(move || {
-            for stream in listener.incoming() {
-                match stream {
-                    Ok(stream) => {
-                        if let Some(handed) = take(stream, expect_uid) {
-                            on_handed(handed);
-                        }
-                    }
-                    Err(e) => {
-                        eprintln!("meloet: the socket for a second meloet: {e}");
-                        std::thread::sleep(Duration::from_millis(100));
-                    }
-                }
-            }
-        })
-        .map(|_| ())
-}
-
-fn take(mut stream: Stream, expect_uid: u32) -> Option<Handed> {
+fn take(mut stream: Stream, expect_uid: u32, ending: &AtomicBool) -> Option<Handed> {
     if crate::os::single::peer_uid(&stream).ok()? != expect_uid {
         return None;
     }
@@ -237,6 +256,10 @@ fn take(mut stream: Stream, expect_uid: u32) -> Option<Handed> {
         return None;
     }
     let handed = Handed::decode(&bytes)?;
+    // What is handed to a meloet that is ending would be dropped.
+    if ending.load(Ordering::SeqCst) {
+        return None;
+    }
     stream.write_all(ANSWER).ok()?;
     Some(handed)
 }
@@ -288,46 +311,61 @@ mod tests {
 #[cfg(all(test, target_os = "linux"))]
 mod linux_tests {
     use std::os::unix::fs::MetadataExt;
-    use std::sync::mpsc;
+    use std::os::unix::net::UnixListener;
+    use std::sync::{Barrier, mpsc};
 
     use super::tests::song;
     use super::*;
 
     use meloet_testkit::temp_dir as scratch;
 
+    /// Long enough for a few tries, short enough for a test that expects no answer.
+    const SHORT: Duration = Duration::from_secs(1);
+
     fn mode(path: &Path) -> u32 {
         fs::symlink_metadata(path).unwrap().mode() & 0o777
+    }
+
+    fn first_in(runtime: &Path) -> First {
+        match start(Some(runtime), my_uid(), &Handed::default()) {
+            Start::First(first) => first,
+            _ => panic!("the first"),
+        }
+    }
+
+    fn listening(first: &First) -> mpsc::Receiver<Handed> {
+        let (tx, rx) = mpsc::channel();
+        first
+            .listen(my_uid(), move |h| {
+                let _ = tx.send(h);
+            })
+            .unwrap();
+        rx
     }
 
     #[test]
     fn a_second_meloet_hands_its_song_to_the_first_and_ends() {
         let runtime = scratch("hand");
-        let Start::First(first) = start(Some(&runtime), my_uid(), &Handed::default()) else {
-            panic!("the first");
-        };
+        let first = first_in(&runtime);
         assert_eq!(mode(&runtime.join("meloet")), 0o700);
         assert_eq!(mode(&runtime.join("meloet").join(SOCKET)), 0o600);
         assert_eq!(mode(&runtime.join("meloet").join(LOCK)), 0o600);
-        let (tx, rx) = mpsc::channel();
-        listen(first.listener.try_clone().unwrap(), my_uid(), move |h| {
-            let _ = tx.send(h);
-        })
-        .unwrap();
+        let rx = listening(&first);
 
         let handed = song("/home/someone/ミュージック/曲/曲.meloet");
         assert!(matches!(
             start(Some(&runtime), my_uid(), &handed),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), handed);
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
         // Started from the list of apps: only the window comes to the front.
         assert!(matches!(
             start(Some(&runtime), my_uid(), &Handed::default()),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), Handed::default());
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), Handed::default());
 
-        first.remove_socket();
+        first.end();
         assert!(!runtime.join("meloet").join(SOCKET).exists());
         drop(first);
         let _ = fs::remove_dir_all(runtime);
@@ -336,35 +374,31 @@ mod linux_tests {
     #[test]
     fn a_second_meloet_waits_for_a_first_that_is_still_starting() {
         let runtime = scratch("slow");
-        let Start::First(first) = start(Some(&runtime), my_uid(), &Handed::default()) else {
-            panic!("the first");
-        };
+        let first = first_in(&runtime);
         let (tx, rx) = mpsc::channel();
-        let listener = first.listener.try_clone().unwrap();
         let starting = std::thread::spawn(move || {
             std::thread::sleep(TALK + Duration::from_secs(1));
-            listen(listener, my_uid(), move |h| {
-                let _ = tx.send(h);
-            })
-            .unwrap();
+            first
+                .listen(my_uid(), move |h| {
+                    let _ = tx.send(h);
+                })
+                .unwrap();
+            first
         });
         let handed = song("/a.meloet");
         assert!(matches!(
             start(Some(&runtime), my_uid(), &handed),
             Start::Handed
         ));
-        assert_eq!(rx.recv_timeout(TALK).unwrap(), handed);
-        starting.join().unwrap();
-        drop(first);
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
+        drop(starting.join().unwrap());
         let _ = fs::remove_dir_all(runtime);
     }
 
     #[test]
     fn once_the_first_is_gone_the_next_one_is_first() {
         let runtime = scratch("gone");
-        let Start::First(first) = start(Some(&runtime), my_uid(), &Handed::default()) else {
-            panic!("the first");
-        };
+        let first = first_in(&runtime);
         // Killed: the socket's file stays, the lock goes with the process.
         drop(first);
         assert!(runtime.join("meloet").join(SOCKET).exists());
@@ -377,22 +411,72 @@ mod linux_tests {
     }
 
     #[test]
+    fn a_lock_file_and_a_socket_nobody_listens_on_are_taken_over() {
+        let runtime = scratch("stale");
+        let dir = runtime.join("meloet");
+        assert!(meloet_os::fs::private_dir(&dir, my_uid()).unwrap());
+        fs::write(dir.join(LOCK), b"").unwrap();
+        drop(UnixListener::bind(dir.join(SOCKET)).unwrap());
+        assert!(crate::os::single::connect(&dir.join(SOCKET)).is_err());
+
+        let first = first_in(&runtime);
+        let rx = listening(&first);
+        let handed = song("/a.meloet");
+        assert!(matches!(
+            start(Some(&runtime), my_uid(), &handed),
+            Start::Handed
+        ));
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
+        drop(first);
+        let _ = fs::remove_dir_all(runtime);
+    }
+
+    #[test]
+    fn two_meloets_started_at_once_make_one_first() {
+        for round in 0..10 {
+            let runtime = scratch(&format!("race{round}"));
+            let both = Arc::new(Barrier::new(2));
+            let (tx, started) = mpsc::channel();
+            let racers: Vec<_> = ["/a.meloet", "/b.meloet"]
+                .into_iter()
+                .map(|path| {
+                    let (runtime, both, tx) = (runtime.clone(), both.clone(), tx.clone());
+                    std::thread::spawn(move || {
+                        let handed = song(path);
+                        both.wait();
+                        let _ = tx.send((handed.clone(), start(Some(&runtime), my_uid(), &handed)));
+                    })
+                })
+                .collect();
+            // The one that did not get the lock waits for an answer, so the first comes first.
+            let (_, Start::First(first)) = started.recv_timeout(REACH).unwrap() else {
+                panic!("round {round}: the first to come back is not the first");
+            };
+            let rx = listening(&first);
+            let (later, Start::Handed) = started.recv_timeout(REACH + ANSWER_WAIT).unwrap() else {
+                panic!("round {round}: the other one did not hand over");
+            };
+            assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), later);
+            for racer in racers {
+                racer.join().unwrap();
+            }
+            drop(first);
+            let _ = fs::remove_dir_all(runtime);
+        }
+    }
+
+    #[test]
     fn someone_else_is_dropped_without_a_word() {
         let runtime = scratch("uid");
-        let Start::First(first) = start(Some(&runtime), my_uid(), &Handed::default()) else {
-            panic!("the first");
-        };
+        let first = first_in(&runtime);
         let (tx, rx) = mpsc::channel();
-        listen(
-            first.listener.try_clone().unwrap(),
-            my_uid() + 1,
-            move |h| {
+        first
+            .listen(my_uid() + 1, move |h| {
                 let _ = tx.send(h);
-            },
-        )
-        .unwrap();
+            })
+            .unwrap();
         assert!(matches!(
-            start(Some(&runtime), my_uid(), &song("/a.meloet")),
+            start_within(Some(&runtime), my_uid(), &song("/a.meloet"), SHORT),
             Start::NoAnswer(_)
         ));
         assert!(rx.try_recv().is_err());
@@ -401,17 +485,72 @@ mod linux_tests {
     }
 
     #[test]
+    fn a_first_that_is_ending_answers_nobody() {
+        let runtime = scratch("ended");
+        let first = first_in(&runtime);
+        let rx = listening(&first);
+        let socket = runtime.join("meloet").join(SOCKET);
+        let kept = runtime.join("kept");
+        fs::hard_link(&socket, &kept).unwrap();
+        first.end();
+        assert!(!socket.exists());
+        // One that connected before the socket's file went is not answered either.
+        fs::hard_link(&kept, &socket).unwrap();
+        assert!(matches!(
+            start_within(Some(&runtime), my_uid(), &song("/a.meloet"), SHORT),
+            Start::NoAnswer(_)
+        ));
+        assert!(
+            rx.try_recv().is_err(),
+            "nothing is handed to an ending meloet"
+        );
+        drop(first);
+        let _ = fs::remove_dir_all(runtime);
+    }
+
+    #[test]
+    fn a_later_meloet_becomes_the_first_once_the_first_has_ended() {
+        let runtime = scratch("ending");
+        let first = first_in(&runtime);
+        let _rx = listening(&first);
+        first.end();
+        let later = {
+            let runtime = runtime.clone();
+            std::thread::spawn(move || start(Some(&runtime), my_uid(), &song("/a.meloet")))
+        };
+        std::thread::sleep(Duration::from_millis(300));
+        // The process ends: its lock goes.
+        drop(first);
+        assert!(matches!(later.join().unwrap(), Start::First(_)));
+        let _ = fs::remove_dir_all(runtime);
+    }
+
+    #[test]
+    fn a_first_that_cannot_make_its_socket_still_holds_the_lock() {
+        let runtime = scratch("nosocket");
+        fs::create_dir_all(runtime.join("meloet").join(SOCKET)).unwrap();
+        let alone = start(Some(&runtime), my_uid(), &Handed::default());
+        assert!(matches!(alone, Start::Alone { lock: Some(_), .. }));
+        assert!(matches!(
+            start_within(Some(&runtime), my_uid(), &song("/a.meloet"), SHORT),
+            Start::NoAnswer(_)
+        ));
+        drop(alone);
+        let _ = fs::remove_dir_all(runtime);
+    }
+
+    #[test]
     fn a_folder_that_is_not_ours_or_no_place_runs_alone() {
         assert!(matches!(
             start(None, my_uid(), &Handed::default()),
-            Start::Alone(_)
+            Start::Alone { lock: None, .. }
         ));
         let runtime = scratch("link");
         let elsewhere = scratch("link-elsewhere");
         std::os::unix::fs::symlink(&elsewhere, runtime.join("meloet")).unwrap();
         assert!(matches!(
             start(Some(&runtime), my_uid(), &Handed::default()),
-            Start::Alone(_)
+            Start::Alone { lock: None, .. }
         ));
         assert!(!elsewhere.join(LOCK).exists());
         let _ = (fs::remove_dir_all(runtime), fs::remove_dir_all(elsewhere));

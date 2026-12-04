@@ -69,6 +69,9 @@
     const state = current.state;
     if (!engine || !state) return;
     engine.setTheme(metrics.theme);
-    engine.setTracks(state.song.tracks.map((t) => t.number));
+    engine.setTracks(
+      state.song.tracks.map((t) => t.id),
+      state.song.folders.map((f) => f.id),
+    );
   });
 </script>

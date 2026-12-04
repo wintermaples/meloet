@@ -272,6 +272,136 @@ fn the_new_handshake() {
     the_stub_then_meloet_then_the_stub(true);
 }
 
+/// A line of `len` bytes or more: a call whose argument is `len` bytes of text, with the
+/// id before or after it.
+fn long_call(id: &Value, len: usize, id_last: bool) -> String {
+    let big = "A".repeat(len);
+    let params =
+        format!(r#""params":{{"name":"set_plugin_state","arguments":{{"base64":"{big}"}}}}"#);
+    match id_last {
+        false => format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/call",{params}}}"#),
+        true => format!(r#"{{"jsonrpc":"2.0","method":"tools/call",{params},"id":{id}}}"#),
+    }
+}
+
+#[test]
+fn a_message_longer_than_a_line_takes_is_answered_with_an_error() {
+    let runtime = runtime("long");
+    let mut b = Bridge::start(&runtime, false);
+    b.handshake();
+    for (id, id_last, answered) in [
+        (json!(7), false, json!(7)),
+        (json!("long"), false, json!("long")),
+        // The id is past the part kept of the line: JSON-RPC's null.
+        (json!(8), true, Value::Null),
+    ] {
+        let line = long_call(&id, 17 << 20, id_last);
+        let stdin = b.stdin.as_mut().unwrap();
+        writeln!(stdin, "{line}").unwrap();
+        stdin.flush().unwrap();
+        let answer = b.line();
+        assert_eq!(answer["id"], answered, "{answer}");
+        assert_eq!(answer["error"]["code"], -32600, "{answer}");
+        let said = answer["error"]["message"].as_str().unwrap();
+        assert!(said.contains("as a file"), "{said}");
+    }
+    // The next message is read as usual.
+    let (list, _) = b.request("tools/list", json!({}));
+    assert_eq!(list["result"]["tools"][0]["name"], "meloet_status");
+}
+
+/// An answer from meloet longer than a line takes cannot reach the AI app: its request is
+/// answered with an error, once.
+#[test]
+fn an_answer_longer_than_a_line_takes_is_answered_with_an_error_once() {
+    let runtime = runtime("long-answer");
+    let path = runtime.join("meloet").join("ai.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    let fake = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut out = stream.try_clone().unwrap();
+        for line in BufReader::new(stream).lines() {
+            let Ok(line) = line else { break };
+            let msg: Value = serde_json::from_str(&line).unwrap();
+            let Some(id) = msg.get("id") else { continue };
+            let answer = match msg["params"]["name"].as_str() {
+                Some("hang_up") => break,
+                Some("big") => {
+                    let big = "A".repeat(17 << 20);
+                    format!(
+                        r#"{{"jsonrpc":"2.0","id":{id},"result":{{"content":[{{"type":"text","text":"{big}"}}]}}}}"#
+                    )
+                }
+                _ => json!({"jsonrpc":"2.0","id":id,"result":{"protocolVersion":"2025-11-25",
+                           "capabilities":{"tools":{}},"serverInfo":{"name":"meloet","version":"fake"}}})
+                .to_string(),
+            };
+            writeln!(out, "{answer}").unwrap();
+        }
+        std::fs::remove_file(&path).unwrap();
+    });
+    let mut b = Bridge::start(&runtime, false);
+    b.handshake();
+    let (big, _) = call(&mut b, "big");
+    assert_eq!(big["error"]["code"], -32603, "{big}");
+    let said = big["error"]["message"].as_str().unwrap();
+    assert!(said.contains("16 MiB"), "{said}");
+    // meloet goes: what it left unanswered is answered, but not that request again.
+    let (cut, before) = call(&mut b, "hang_up");
+    assert_eq!(cut["result"]["isError"], true, "{cut}");
+    fake.join().unwrap();
+    let again = |m: &Value| m["id"] == big["id"];
+    assert!(!before.iter().any(again), "answered twice: {before:?}");
+    let late = b.lines.recv_timeout(Duration::from_secs(2));
+    assert!(late.is_err(), "answered twice: {late:?}");
+}
+
+/// meloet goes away while a long request is still being written to it: the request is
+/// answered once, whether the bridge or the socket's reader sees it first.
+#[test]
+fn a_request_meloet_hangs_up_on_is_answered_once() {
+    let runtime = runtime("cut");
+    let path = runtime.join("meloet").join("ai.sock");
+    let listener = UnixListener::bind(&path).unwrap();
+    let fake = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut out = stream.try_clone().unwrap();
+        let mut reader = BufReader::new(stream);
+        loop {
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            let msg: Value = serde_json::from_str(&line).unwrap();
+            if msg["method"] == "notifications/initialized" {
+                break;
+            }
+            let result = json!({"protocolVersion":"2025-11-25","capabilities":{"tools":{}},
+                                "serverInfo":{"name":"meloet","version":"fake"}});
+            let answer = json!({"jsonrpc":"2.0","id":msg["id"],"result":result});
+            writeln!(out, "{answer}").unwrap();
+        }
+        // A part of the next request, then gone: no file to connect to again.
+        let mut part = [0u8; 4096];
+        std::io::Read::read_exact(&mut reader, &mut part).unwrap();
+        std::fs::remove_file(&path).unwrap();
+    });
+    let mut b = Bridge::start(&runtime, false);
+    b.handshake();
+    let line = long_call(&json!(9), 4 << 20, false);
+    let stdin = b.stdin.as_mut().unwrap();
+    writeln!(stdin, "{line}").unwrap();
+    stdin.flush().unwrap();
+    let cut = b.line();
+    assert_eq!(cut["id"], 9, "{cut}");
+    assert_eq!(cut["result"]["isError"], true, "{cut}");
+    fake.join().unwrap();
+    let (off, before) = call(&mut b, "song_overview");
+    assert_eq!(off["result"]["isError"], true, "{off}");
+    let again = |m: &Value| m["id"] == json!(9);
+    assert!(!before.iter().any(again), "answered twice: {before:?}");
+    let late = b.lines.recv_timeout(Duration::from_secs(2));
+    assert!(late.is_err(), "answered twice: {late:?}");
+}
+
 #[test]
 fn meloet_there_from_the_start() {
     let runtime = runtime("there");

@@ -9,7 +9,7 @@ pub mod import;
 pub mod smf;
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use meloet_model::{
     Clip, ClipId, Doc, InstrumentGroup, TICKS_PER_QUARTER, TempoMap, Timeline, Track, TrackId,
@@ -154,11 +154,9 @@ pub fn midi_file(
 }
 
 /// Writes `bytes` beside `path` and moves them over it, so a failed write leaves the file
-/// that was there.
+/// that was there ([`meloet_os::fs::write_whole`]).
 pub fn write_beside(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut beside = path.as_os_str().to_owned();
-    beside.push(format!(".{}.tmp", std::process::id()));
-    meloet_os::fs::write_whole_via(path, &PathBuf::from(beside), bytes)
+    meloet_os::fs::write_whole(path, bytes)
 }
 
 fn is_drums(track: &Track) -> bool {

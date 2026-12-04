@@ -179,6 +179,11 @@ impl Play {
         commit: bool,
         effects: &mut Vec<Effect>,
     ) {
+        if self.table_row(slot, table, param).is_some()
+            && self.frozen_plugin(Self::slot_place(slot))
+        {
+            return;
+        }
         let Some((ticket, row)) = self.table_row(slot, table, param) else {
             return;
         };
@@ -226,7 +231,7 @@ impl Play {
         (self.plugin_tickets().into_iter())
             .find(|(p, _)| *p == place)
             .map(|(_, ticket)| ticket)
-            .ok_or(AiRefusal::PluginNotLoaded)
+            .ok_or_else(|| self.ai_not_loaded(place))
     }
 
     /// The AI link reads the parameters of the plugin at `place`: the list the plugin gave,
@@ -265,6 +270,7 @@ impl Play {
         value: f64,
         effects: &mut Vec<Effect>,
     ) -> Result<u64, AiRefusal> {
+        self.ai_plugin_door(place)?;
         let ticket = self.ai_ticket(place)?;
         let key = self.ticket_lane(ticket, param);
         if key.is_some_and(|key| self.lane_at(key).is_some()) {
@@ -282,12 +288,13 @@ impl Play {
         values: &[(u32, f64)],
         effects: &mut Vec<Effect>,
     ) -> Result<u64, AiRefusal> {
+        self.ai_plugin_door(place)?;
         let plugin = self.ai_ticket(place)?;
         let Some(&(first, _)) = values.first() else {
             return Err(AiRefusal::Unchanged);
         };
         if values.iter().any(|(_, value)| !value.is_finite()) {
-            return Err(AiRefusal::Unchanged);
+            return Err(AiRefusal::Cannot("the value is not a number".into()));
         }
         for &(param, _) in values {
             let key = self.ticket_lane(plugin, param);
@@ -420,7 +427,7 @@ impl Play {
         for &(param, value) in values {
             kind.param(param).ok_or(AiRefusal::NoSuchParam(param))?;
             if !value.is_finite() {
-                return Err(AiRefusal::Unchanged);
+                return Err(AiRefusal::Cannot("the value is not a number".into()));
             }
             if let Some((key, _)) = self.param_lane(strip, slot, kind, param, value)
                 && self.lane_at(key).is_some()
@@ -433,7 +440,7 @@ impl Play {
         let Some(edit) = edit else {
             return Ok(false);
         };
-        self.apply(edit, effects);
+        self.ai_step(edit, effects)?;
         Ok(true)
     }
 
@@ -523,10 +530,16 @@ impl Play {
 
     /// A step that puts into the song what the plugin has already. The drags of the panel
     /// go on over it.
-    pub(super) fn apply_own(&mut self, edit: meloet_model::Edit, effects: &mut Vec<Effect>) {
+    #[must_use = "a step a frozen track refuses is not made"]
+    pub(super) fn apply_own(
+        &mut self,
+        edit: meloet_model::Edit,
+        effects: &mut Vec<Effect>,
+    ) -> bool {
         self.panel.own_step = true;
-        self.apply(edit, effects);
+        let made = self.apply(edit, effects);
         self.panel.own_step = false;
+        made
     }
 
     /// The song changed: as for every preview, a drag is over and the plugin has its own
@@ -546,7 +559,9 @@ impl Play {
         text: &str,
         effects: &mut Vec<Effect>,
     ) {
-        if let Some((ticket, _)) = self.table_row(slot, table, param) {
+        if let Some((ticket, _)) = self.table_row(slot, table, param)
+            && !self.frozen_plugin(Self::slot_place(slot))
+        {
             let text = text.to_owned();
             let ask = PluginAsk::ReadText { param, text };
             effects.push(Effect::AskPlugin { ticket, ask });
@@ -942,12 +957,14 @@ impl Play {
                 }
                 if let Some(ai) = ai {
                     let now = self.undo_count();
-                    let end = match (placed, current) {
-                        (false, _) => AiSetEnd::Gone,
-                        (true, false) => AiSetEnd::Overtaken,
+                    let end = match (placed, current, self.frozen_refusal()) {
+                        (false, ..) => AiSetEnd::Gone,
+                        (true, false, _) => AiSetEnd::Overtaken,
                         _ if now > steps => {
                             AiSetEnd::Step(self.history_rows(now, now).pop().map(Box::new))
                         }
+                        // The step was refused: the plugin has the song's state again.
+                        (.., Some(track)) => AiSetEnd::Frozen(self.ai_frozen(track)),
                         _ => AiSetEnd::Same,
                     };
                     self.ai_set_ended(ai, end);

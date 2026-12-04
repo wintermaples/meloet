@@ -219,3 +219,89 @@ fn a_sound_of_the_songs_audio_becomes_the_sine_wave() {
     track.instrument = InstrumentRef::Sampler(Arc::new(sampler));
     assert_eq!(track_template(&track).instrument, InstrumentRef::SINE);
 }
+
+/// A vocal track with 「くっきり」 (its effects marked as the preset's), kept as a template.
+fn voiced() -> (Doc, Track) {
+    let (e, vocal) = edit::add_vocal_track(&Doc::new_default(), None, crate::Language::Ja).unwrap();
+    let doc = ok(crate::voice::set_voice_preset(
+        &e.doc,
+        vocal,
+        Some(crate::VoicePreset::Clear),
+    ));
+    let original = Track::clone(doc.track(vocal).unwrap());
+    assert!(!crate::voice::changed(&original));
+    (doc, original)
+}
+
+#[test]
+fn a_track_from_a_template_with_a_voice_preset_has_the_preset_as_it_was() {
+    let (doc, original) = voiced();
+    let (e, copy) = add_track_from_template(&doc, &original).unwrap();
+    let t = e.doc.track(copy).unwrap();
+    assert_eq!(t.voice, original.voice);
+    assert!(!crate::voice::changed(t), "shown as changed by hand");
+    // Choosing the preset again fits; 「なし」 takes its effects away.
+    let again = crate::voice::set_voice_preset(&e.doc, copy, Some(crate::VoicePreset::Clear));
+    assert!(!matches!(again, Err(EditError::SlotTaken)));
+    let none = ok(crate::voice::set_voice_preset(&e.doc, copy, None));
+    let left = none
+        .track(copy)
+        .unwrap()
+        .channel
+        .inserts
+        .iter()
+        .flatten()
+        .count();
+    assert_eq!(left, 0);
+}
+
+#[test]
+fn a_template_kept_with_no_marked_effects_brings_them_back_as_plain_effects() {
+    let (doc, mut original) = voiced();
+    for insert in original.channel.inserts.iter_mut().flatten() {
+        insert.voice = false;
+    }
+    let (e, copy) = add_track_from_template(&doc, &original).unwrap();
+    let t = e.doc.track(copy).unwrap();
+    assert_eq!(t.voice, None);
+    assert!(!crate::voice::changed(t));
+    let count = |t: &Track| t.channel.inserts.iter().flatten().count();
+    assert_eq!(count(t), count(&original));
+}
+
+#[test]
+fn a_chain_kept_of_a_voice_preset_is_owned_by_no_preset() {
+    let (doc, original) = voiced();
+    let chain = chain_of(&doc, StripId::Track(original.id)).unwrap();
+    assert!(!chain.is_empty());
+    assert!(chain.iter().all(|i| !i.voice));
+}
+
+#[test]
+fn a_song_template_keeps_no_mark_of_what_it_left_out() {
+    let mut doc = Doc::new_default();
+    let mut steps = crate::History::new();
+    let w = crate::notes::write_notes(
+        &doc,
+        crate::notes::WriteAt::Track(T1),
+        &[Note {
+            start: 0,
+            length: 240,
+            key: 60,
+            velocity: 90,
+            from: None,
+            made: crate::Made::New,
+        }],
+    )
+    .unwrap();
+    steps.set_author(crate::Author::Ai);
+    steps.apply(&mut doc, w.edit);
+    assert_eq!(doc.made.of(crate::Thing::Clip(w.clip)), crate::Made::Ai);
+    let kept = song_template(&doc);
+    assert!(kept.tracks.iter().all(|t| t.clips.is_empty()));
+    assert!(
+        kept.made.is_empty(),
+        "{:?}",
+        kept.made.iter().collect::<Vec<_>>()
+    );
+}

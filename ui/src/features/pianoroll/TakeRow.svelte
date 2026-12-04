@@ -64,7 +64,10 @@
   let left = $state<{ clip: number; numbers: number[] }>({ clip: 0, numbers: [] });
   const leftOut = $derived(clip && left.clip === clip.id ? left.numbers.filter((n) => n <= clip.takes) : []);
   const MAKE = 0;
-  const medianCommand = $derived(clip && !busy && pr.take === clip.takeId ? medianTakeCommand(clip.takeId, clip.takes, leftOut) : null);
+  // Names no index: made for the clip's take in the state, also while the take before is drawn.
+  const medianCommand = $derived(
+    shown.clip && !busy && app.pianoRoll.take === shown.clip.takeId ? medianTakeCommand(shown.clip.takeId, shown.clip.takes, leftOut) : null,
+  );
   const medianList = $derived.by(() => {
     if (!clip) return [];
     const rows = medianRows(clip.takes, leftOut);
@@ -148,7 +151,7 @@
     >
     <button
       class="m-btn"
-      aria-disabled={takeCommand ? undefined : "true"}
+      aria-disabled={takeCommand && live ? undefined : "true"}
       use:tip={takeCommand ? null : t("takes.takeTheseTip")}
       onclick={() => takeCommand && live && send(takeCommand)}
       data-test="pr-take-from">{t("takes.takeThese")}</button

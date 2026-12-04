@@ -8,15 +8,15 @@
      (it stays drawn until the next press), and the list of a right click has 「線の曲がり方」「形を入れる」「形の速さ」. -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { peekLanePoints, type LaneView } from "../../bridge";
+  import { paramTable, peekLanePoints, type LaneView, type ParamKind, type PluginSlotRef } from "../../bridge";
   import { everyGlFrame, glSlot } from "../../gl/slot";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import type { TempoMap } from "../../time/tempoMap";
   import { tickToX, type View } from "../../geom/lanes";
   import { metrics } from "../../state/metrics.svelte";
-  import { builtinOf } from "../../model/params";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { builtinOf, pluginOf } from "../../model/params";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { positionText as placeText, ticksPerBar, ticksPerBeat } from "../../time/position";
   import { pickLane } from "../../state/pick";
   import * as A from "./autoGeom";
@@ -26,7 +26,7 @@
   import { laneMenu } from "./laneMenu";
   import { bareText, handPosition, positionText } from "./laneValue";
   import { valueAt } from "../../model/curve";
-  import { hasLaneRef, isOnTrack, type LaneOwner } from "../../model/lanes";
+  import { hasLaneRef, isOnTrack, laneSteps, type LaneOwner } from "../../model/lanes";
 
   interface Props {
     track: LaneOwner;
@@ -80,6 +80,18 @@
     if (!sel || lane.target.kind !== "insert" || sel.insert.strip.kind !== "track" || sel.insert.strip.id !== track.id) return null;
     return track.slots[sel.insert.slot]?.id === lane.target.insert ? sel.values : null;
   });
+  /** The kind of a plugin's parameter while the params panel shows that plugin, the only time core knows its steps. */
+  function pluginKind(place: PluginSlotRef, param: number): ParamKind | undefined {
+    const sel = pluginOf(current.state!.params);
+    const same =
+      sel !== null &&
+      (sel.slot.kind === "instrument"
+        ? place.kind === "instrument" && place.track === sel.slot.track
+        : place.kind === "insert" && JSON.stringify(place.insert) === JSON.stringify(sel.slot.insert));
+    return same ? paramTable().row(param)?.kind : undefined;
+  }
+  /** How many values a dragged point is given (a lane of steps): it is drawn as core will put it. Read when used, as the plugin's table is not reactive. */
+  const steps = (): number | null => laneSteps(track, lane, pluginKind);
 
   // ---- Dragging ----
 
@@ -103,7 +115,7 @@
   const shownDrag = $derived((dragLane === lane.laneId ? drag : null) ?? kept?.drag ?? null);
   const shownBend = $derived((dragLane === lane.laneId ? bend : null) ?? kept?.bend ?? null);
   const shown = $derived.by(() => {
-    if (!shownBend?.moved) return A.draggedPoints(drawn, shownDrag);
+    if (!shownBend?.moved) return A.draggedPoints(drawn, shownDrag, shownDrag?.moved ? steps() : null);
     return { pts: C.bentPoints(drawn, shownBend), moving: drawn.map(() => false) };
   });
   const rects = $derived.by(() => {
@@ -141,7 +153,7 @@
       read({ text: t("lane.readScale", { value: percent(d.scale.factor) }), x: p.x, y: p.y });
       return;
     }
-    const to = Math.min(1, Math.max(0, grab.value + d.dValue));
+    const to = A.movedValue(grab.value, d.dValue, steps());
     const m = meterAt(grab.tick);
     const delta = A.deltaText(d.dTick, ticksPerBar(m), ticksPerBeat(m));
     const from = bareText(lane.name, grab.value);
@@ -156,13 +168,26 @@
     read({ text: value === null ? position : t("lane.readAdd", { position, value }), x: p.x, y: p.y });
   }
 
+  /** Lets go of the pointer held from a press until its release; meanwhile the lane's own moves are not hovers. */
+  let letGo: (() => void) | null = null;
+  /** Whether the last two presses hit a point: a double press deletes only when its first press did (else that press just added it). */
+  let hits = { before: false, last: false };
   function down(e: PointerEvent): void {
     if (e.button !== 0) return;
     e.stopPropagation();
     const p = at(e);
     const i = A.pointAt(view, pts, dims, p.x, p.y, dims.point);
+    hits = { before: hits.last, last: i >= 0 };
     pickLane();
-    node!.setPointerCapture?.(e.pointerId);
+    letGo?.();
+    letGo = holdPointer(node!, e, {
+      move,
+      end: (how, ev) => {
+        letGo = null;
+        if (how === "up" && ev) up(ev);
+        else cancel();
+      },
+    });
     stretch = null;
     const line = i < 0 && !busy ? A.lineAt(view, pts, lane.step, dims, p.x, p.y, dims.point) : -1;
     const held = line < 0 ? null : C.startCurveDrag(pts, line, p.y);
@@ -241,13 +266,14 @@
     if (d) {
       drag = null;
       if (dragLane !== lane.laneId || !d.moved) return;
+      const n = steps();
       if (d.scale) {
-        if (d.scale.factor === 1) return;
+        if (d.scale.factor === 1 || (n !== null && A.leavesAsIs(pts, d, n))) return;
         const scale = { type: "scaleAutoPoints" as const, lane: lane.laneId, points: d.points, pivot: d.scale.pivot, factor: d.scale.factor };
         keep({ drag: d, bend: null, laneId: lane.laneId, rev: null }, send(scale));
         return;
       }
-      if (d.dTick === 0 && d.dValue === 0) return;
+      if ((d.dTick === 0 && d.dValue === 0) || (n !== null && A.leavesAsIs(pts, d, n))) return;
       const move = { type: "moveAutoPoints" as const, lane: lane.laneId, points: d.points, dTick: d.dTick, dValue: d.dValue };
       keep({ drag: d, bend: null, laneId: lane.laneId, rev: null }, send(move));
       return;
@@ -264,6 +290,8 @@
   }
   function cancel(): boolean {
     if (!drag && !box && !bend) return false;
+    letGo?.();
+    letGo = null;
     drag = null;
     bend = null;
     box = null;
@@ -271,11 +299,14 @@
     return true;
   }
   onMount(() => onDragCancel(cancel));
-  onDestroy(() => read(null));
+  onDestroy(() => {
+    letGo?.();
+    read(null);
+  });
 
   function double(e: MouseEvent): void {
     e.stopPropagation();
-    if (busy) return;
+    if (busy || !hits.before) return;
     const p = at(e);
     const i = A.pointAt(view, pts, dims, p.x, p.y, dims.point);
     if (i >= 0) send({ type: "deleteAutoPoints", lane: lane.laneId, points: [i] });
@@ -334,9 +365,7 @@
   bind:this={node}
   use:glSlot={{ kind: "rects", rects }}
   onpointerdown={down}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={cancel}
+  onpointermove={(e) => letGo === null && move(e)}
   onpointerleave={() => {
     if (!drag) hovered = -1;
     if (!bend) hoveredLine = -1;

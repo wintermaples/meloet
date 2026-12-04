@@ -47,6 +47,14 @@ pub fn is_socket(_: &FileType) -> bool {
     false
 }
 
+/// Why [`places`] has none.
+pub const NO_PLACE: &str = "meloet opens no socket on this OS";
+
 pub fn places() -> Vec<Place> {
     Vec::new()
+}
+
+/// The variables the report names: those always shown, and those shown only when set.
+pub fn report_vars() -> (&'static [&'static str], &'static [&'static str]) {
+    (&["PATH"], &[])
 }

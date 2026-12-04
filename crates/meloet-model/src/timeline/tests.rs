@@ -138,7 +138,8 @@ fn tempo_points_are_added_set_moved_and_deleted() {
     let first = add_tempo_point(&head.doc, BAR, tempo(9_800)).unwrap().doc;
     assert_eq!(points(&first)[0], (BAR, 9_800, true));
 
-    // A move keeps the ramp, takes the place of a point it lands on, and passes others.
+    // A move keeps the ramp, takes the place of a point it lands on, and passes others; past
+    // the last one it has nothing to ramp to.
     let e = move_tempo_point(&inside, 4 * BAR, 6 * BAR, tempo(10_500)).unwrap();
     assert_eq!(
         e.step,
@@ -158,7 +159,7 @@ fn tempo_points_are_added_set_moved_and_deleted() {
         [
             (6 * BAR, 11_200, true),
             (8 * BAR, 12_000, false),
-            (10 * BAR, 10_400, true)
+            (10 * BAR, 10_400, false)
         ]
     );
     // In place: only the value. The head: only the value.
@@ -230,6 +231,97 @@ fn deleting_the_last_tempo_point_ends_the_ramp_into_it() {
     assert!(!now.timeline.tempo_points[0].ramp);
     history.undo(&mut now);
     assert_eq!(now.timeline, ramping.timeline);
+}
+
+/// Head 100, 120 at bar 2 ramping into 140 at bar 3.
+fn ramp_into_the_last() -> Doc {
+    let doc = Doc::new_default();
+    let doc = set_tempo(&doc, tempo(10_000)).unwrap().doc;
+    let doc = add_tempo_point(&doc, BAR, tempo(12_000)).unwrap().doc;
+    let doc = add_tempo_point(&doc, 2 * BAR, tempo(14_000)).unwrap().doc;
+    set_tempo_ramp(&doc, BAR, true).unwrap().doc
+}
+
+#[test]
+fn a_point_left_last_by_a_move_does_not_ramp_into_a_point_added_later() {
+    let doc = ramp_into_the_last();
+    let moved = move_tempo_point(&doc, 2 * BAR, BAR / 2, tempo(14_000)).unwrap();
+    assert_eq!(
+        points(&moved.doc),
+        [(BAR / 2, 14_000, false), (BAR, 12_000, false)]
+    );
+    let later = add_tempo_point(&moved.doc, 3 * BAR, tempo(9_000))
+        .unwrap()
+        .doc;
+    assert_eq!(
+        TempoMap::new(&later.timeline).tempo_at((2 * BAR) as f64),
+        120.0
+    );
+
+    // One step: undo brings the ramp back.
+    let mut history = History::new();
+    let mut now = doc.clone();
+    history.apply(&mut now, moved);
+    history.undo(&mut now);
+    assert_eq!(now.timeline, doc.timeline);
+}
+
+#[test]
+fn a_ramping_point_moved_past_the_last_one_does_not_ramp_into_a_point_added_later() {
+    let doc = ramp_into_the_last();
+    let doc = move_tempo_point(&doc, BAR, 3 * BAR, tempo(12_000))
+        .unwrap()
+        .doc;
+    assert_eq!(
+        points(&doc),
+        [(2 * BAR, 14_000, false), (3 * BAR, 12_000, false)]
+    );
+    let later = add_tempo_point(&doc, 5 * BAR, tempo(9_000)).unwrap().doc;
+    assert_eq!(
+        TempoMap::new(&later.timeline).tempo_at((4 * BAR) as f64),
+        120.0
+    );
+}
+
+#[test]
+fn a_ramping_point_moved_onto_the_last_one_is_the_last_and_does_not_ramp() {
+    let doc = ramp_into_the_last();
+    let doc = move_tempo_point(&doc, BAR, 2 * BAR, tempo(12_000))
+        .unwrap()
+        .doc;
+    assert_eq!(points(&doc), [(2 * BAR, 12_000, false)]);
+}
+
+#[test]
+fn the_last_point_ramps_by_choice_through_moves_of_the_last_and_of_others() {
+    let doc = ramp_into_the_last();
+    let doc = set_tempo_ramp(&doc, 2 * BAR, true).unwrap().doc;
+    let other = move_tempo_point(&doc, BAR, BAR / 2, tempo(12_000))
+        .unwrap()
+        .doc;
+    assert_eq!(
+        points(&other),
+        [(BAR / 2, 12_000, true), (2 * BAR, 14_000, true)]
+    );
+    let last = move_tempo_point(&doc, 2 * BAR, 4 * BAR, tempo(14_000))
+        .unwrap()
+        .doc;
+    assert_eq!(
+        points(&last),
+        [(BAR, 12_000, true), (4 * BAR, 14_000, true)]
+    );
+}
+
+#[test]
+fn a_song_whose_last_point_says_it_ramps_holds_its_tempo() {
+    let mut doc = ramp_into_the_last();
+    let mut t = Timeline::clone(&doc.timeline);
+    t.tempo_points[1].ramp = true;
+    assert_eq!(t.check(), Ok(()));
+    doc.timeline = std::sync::Arc::new(t);
+    let map = TempoMap::new(&doc.timeline);
+    assert_eq!(map.tempo_at((2 * BAR) as f64), 140.0);
+    assert_eq!(map.tempo_at((9 * BAR) as f64), 140.0);
 }
 
 #[test]

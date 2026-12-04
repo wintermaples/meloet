@@ -127,8 +127,9 @@ pub struct PluginSlot {
     /// Where the song is at the first frame of the block submitted next.
     told: Transport,
     reset: bool,
-    /// The length of the block asked for ahead of its `render` ([`Instrument::ask`]).
-    asked: Option<usize>,
+    /// The length of the block asked for ahead of its `render` ([`Instrument::ask`]), and the
+    /// deadline of the engine's block it was asked in: only a `render` in that block takes it.
+    asked: Option<(usize, u64)>,
     /// The deadline of the engine's block in which an answer was last missed.
     missed_at: u64,
     /// Every answer is waited for without a deadline.
@@ -181,11 +182,13 @@ impl PluginSlot {
         (slot, watch)
     }
 
-    fn param_at(&mut self, frame: u32, id: u32, value: f32) {
-        if value.is_finite() {
-            let value = f64::from(value.clamp(0.0, 1.0));
-            self.end.push_event(ToPlugin::Param { frame, id, value });
+    /// False when the ring to the plugin is full.
+    fn param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
+        if !value.is_finite() {
+            return true;
         }
+        let value = f64::from(value.clamp(0.0, 1.0));
+        self.end.push_event(ToPlugin::Param { frame, id, value })
     }
 
     fn midi(&mut self, data: [u8; 3]) {
@@ -235,12 +238,12 @@ impl PluginSlot {
     }
 
     /// Asks for a block without input now, to be waited for by the next `piece` of the same
-    /// length. Does nothing when the slot cannot be asked yet (the answer before is missing);
-    /// `piece` deals with that.
+    /// length in the same block of the engine. Does nothing when the slot cannot be asked yet
+    /// (the answer before is missing); `piece` deals with that.
     fn ask(&mut self, frames: usize) {
         if self.asked.is_none() && frames <= self.end.max_frames() && self.end.begin(frames) {
             self.submit();
-            self.asked = Some(frames);
+            self.asked = Some((frames, self.block.deadline_ns()));
         }
     }
 
@@ -248,7 +251,9 @@ impl PluginSlot {
     /// `right` hold the plugin's output; false leaves them as they were.
     fn piece(&mut self, input: bool, left: &mut [f32], right: &mut [f32]) -> bool {
         let deadline = self.block.deadline_ns();
-        let ahead = self.asked.take() == Some(left.len()) && !input && self.end.asked();
+        // An ask left from an earlier block of the engine was for another place of the song:
+        // its answer is thrown away as a late one is.
+        let ahead = self.asked.take() == Some((left.len(), deadline)) && !input && self.end.asked();
         if !ahead {
             // The answer to the block before may still be missing: this block waits for it
             // once more. If it comes, its sound is too late to use, and the slot goes on.
@@ -383,8 +388,8 @@ impl Instrument for PluginInstrument {
         self.0.watch.latency()
     }
 
-    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) {
-        self.0.param_at(frame, id, value);
+    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
+        self.0.param_at(frame, id, value)
     }
 }
 
@@ -405,8 +410,8 @@ impl Effect for PluginEffect {
         true
     }
 
-    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) {
-        self.0.param_at(frame, index, value);
+    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) -> bool {
+        self.0.param_at(frame, index, value)
     }
 
     fn process(&mut self, left: &mut [f32], right: &mut [f32], ctx: &EffectContext) {

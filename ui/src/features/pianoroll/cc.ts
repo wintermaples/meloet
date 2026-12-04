@@ -298,10 +298,17 @@ export class LaneMouse {
     }
     if (i.tool() === "draw") {
       if (!n || busy) return;
-      this.drag = { kind: "add", press, tick: this.snapped(x, mods), value: yToValue(c, i.box(), y) };
+      // Points live inside the clip (core refuses one outside); a press beside the clip does nothing.
+      const at = xToTick(i.geom(), x);
+      if (at < n.from || at >= n.to) return;
+      this.drag = { kind: "add", press, tick: this.inClip(n, this.snapped(x, mods)), value: yToValue(c, i.box(), y) };
       return;
     }
     this.drag = { kind: "box", press, x, y, add: mods.shift, hits: [] };
+  }
+
+  private inClip(n: Shown, tick: number): number {
+    return Math.min(n.to - 1, Math.max(n.from, tick));
   }
 
   private snapped(x: number, mods: Mods): number {
@@ -333,7 +340,7 @@ export class LaneMouse {
         return true;
       }
       case "add": {
-        const tick = this.snapped(x, mods);
+        const tick = n ? this.inClip(n, this.snapped(x, mods)) : this.snapped(x, mods);
         const value = yToValue(c, b, y);
         if (tick === d.tick && value === d.value) return false;
         d.tick = tick;
@@ -409,7 +416,7 @@ export class LaneMouse {
 }
 
 /**
- * How far to move sideways so the grabbed point snaps to the grid, and the change in value. It does not go before the start of the song.
+ * How far to move sideways so the grabbed point snaps to the grid, and the change in value. It does not go before the start of the song, nor out of the clip.
  * The value is clamped so all moved points stay in range. For on/off CCs, the change that snaps the grabbed point to 0 or 127.
  */
 export function moveAmount(
@@ -427,14 +434,18 @@ export function moveAmount(
   const target = start + dx / ppt;
   let ticks = (step ? (grid ? grid(target, false) : snapTick(target, step)) : Math.round(target)) - start;
   let first = Infinity;
+  let last = -Infinity;
   let low = Infinity;
   let high = -Infinity;
   for (const p of d.points) {
     first = Math.min(first, pointTick(n, p));
+    last = Math.max(last, pointTick(n, p));
     low = Math.min(low, n.take.controlValues[p]!);
     high = Math.max(high, n.take.controlValues[p]!);
   }
   ticks = Math.max(ticks, -first);
+  // As core moves them: together, stopping where the first would leave the clip; a point already outside only cannot go further out.
+  ticks = Math.min(Math.max(0, n.to - 1 - last), Math.max(Math.min(0, n.from - first), ticks));
   const grabbed = n.take.controlValues[d.grab]!;
   const raw = yToRawValue(c, b, y) - yToRawValue(c, b, d.press.y);
   let value: number;

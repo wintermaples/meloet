@@ -97,7 +97,9 @@ impl Play {
         let kept = (before - values.len()) as u32;
         if let Ok(Some(mut edit)) = self.effect_params_edit(strip, slot, kind, &values) {
             edit.step = StepKind::ApplyPreset { strip, slot, kind };
-            self.apply(edit, effects);
+            if !self.apply(edit, effects) {
+                return None;
+            }
         }
         (kept > 0).then_some(StatusMessage::PresetLanesKept { count: kept })
     }

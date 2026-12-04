@@ -58,6 +58,14 @@ describe("the operations of a track's menus on the selected track", () => {
     expect(run("track.replaceSound", stateOf((s) => (s.song.playTarget = null))).usable).toBe(false);
   });
 
+  it("「音源を入れかえる…」 cannot be used on a frozen track: core takes no new sound for it", () => {
+    const frozen = (state: "frozen" | "preparing" | "standIn") =>
+      stateOf((s) => (selected(s).freeze = { state, percent: null, standIn: state === "standIn" ? "overload" : null, blocked: null, packed: false }));
+    expect(run("track.replaceSound", frozen("frozen"))).toEqual({ usable: false, sent: [] });
+    expect(run("track.replaceSound", frozen("preparing")).usable).toBe(false);
+    expect(run("track.replaceSound", frozen("standIn")).usable).toBe(true);
+  });
+
   it("「設定ごとお気に入りに…」 keeps the selected track's plugin instrument; not a built-in sound or a plugin not found", () => {
     expect(run("favorite.keep", stateOf()).usable).toBe(false);
     const state = stateOf((s) => toPlugin(s));

@@ -91,11 +91,12 @@ impl Effect for Late {
     fn takes_points(&self) -> bool {
         true
     }
-    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) {
+    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) -> bool {
         if index == 0 && self.count < self.points.len() {
             self.points[self.count] = (frame, value);
             self.count += 1;
         }
+        true
     }
     fn process(&mut self, left: &mut [f32], right: &mut [f32], _ctx: &EffectContext) {
         for i in 0..left.len() {
@@ -151,11 +152,12 @@ impl Effect for Tape {
     fn takes_points(&self) -> bool {
         true
     }
-    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) {
+    fn set_param_at(&mut self, frame: u32, index: u32, value: f32) -> bool {
         if self.count < self.pending.len() {
             self.pending[self.count] = (frame, index, value);
             self.count += 1;
         }
+        true
     }
     fn process(&mut self, left: &mut [f32], _right: &mut [f32], _ctx: &EffectContext) {
         for &(frame, id, value) in &self.pending[..self.count] {
@@ -736,8 +738,9 @@ fn an_instrument_gets_its_points_ahead() {
         fn latency(&self) -> u32 {
             self.2.load(Relaxed)
         }
-        fn set_param_at(&mut self, frame: u32, id: u32, value: f32) {
+        fn set_param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
             let _ = self.0.push((self.1 + u64::from(frame), id, value));
+            true
         }
     }
     let (tx, mut rx) = RingBuffer::new(1 << 16);

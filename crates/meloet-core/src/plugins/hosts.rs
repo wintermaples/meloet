@@ -18,7 +18,10 @@
 //! then killed through its pidfd, so a process that hangs does not stay, its shared memory
 //! is marked as stopped, so the engine waits for none of its slots again, and every slot it
 //! had is told as stopped with [`HostNews::Stopped`]. [`Hosts::reload`] puts such a slot into
-//! a new process, with the state remembered for it.
+//! a new process, with the state remembered for it. While one process is asked something, the
+//! others are watched all the same: writing a request and waiting for its answer go in steps
+//! of [`WATCH_TICK`]. A process that takes nothing of a request in for [`ANSWER_WAIT`] is
+//! stopped as one that does not answer is.
 //!
 //! Windows and parameters (20-13): a plugin's window is a window of its process, on that
 //! process's main thread, which is not the thread its sound runs on. Every call here is
@@ -33,6 +36,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
+use std::io;
 use std::path::PathBuf;
 use std::process::Child;
 use std::sync::Arc;
@@ -49,7 +53,7 @@ pub use meloet_plugin::wire::{
 };
 use meloet_plugin::wire::{
     FromHost, LoadedPlugin, MAX_BLOB_LEN, Notice, OutputSetting as WireSetting, ParamInfo, Reply,
-    Request, ToHost, WIRE_VERSION, read_frame, write_frame,
+    Request, ToHost, WIRE_VERSION, frame_start, read_frame,
 };
 use meloet_plugin::{PluginKey, PluginRole};
 
@@ -58,7 +62,8 @@ use super::os::control;
 /// How often the processes are looked at. A plugin that stopped is told at most this long
 /// after the engine gave up on it.
 pub const WATCH_TICK: Duration = Duration::from_millis(10);
-/// A process that does not answer on its socket for this long is taken for stopped.
+/// A process that does not answer on its socket for this long, or takes nothing of a request
+/// in for this long, is taken for stopped.
 const ANSWER_WAIT: Duration = Duration::from_secs(5);
 /// Loading reads the plugin's files; big ones take seconds.
 const LOAD_WAIT: Duration = Duration::from_secs(30);
@@ -573,6 +578,12 @@ struct Proc {
     /// By place: the names a plugin gave its keys while it was being loaded there, before it
     /// had its id. They go with its `Loaded`.
     loading_names: HashMap<u32, Option<Vec<KeyName>>>,
+    /// meloet killed it: its socket broke, or it took too long. Nothing more is written to
+    /// the socket, which may hold half a frame.
+    given_up: bool,
+    /// Told as stopped while another process was asked; `watch` takes it off the list
+    /// without telling it again. Whether it had ended by itself before it was killed.
+    told: Option<bool>,
 }
 
 struct Slot {
@@ -784,6 +795,7 @@ impl Run {
             Ask::Processes(done) => done(Ok(self
                 .procs
                 .iter()
+                .filter(|p| p.told.is_none())
                 .map(|p| {
                     let slots: Vec<SlotId> = p.places.iter().flatten().copied().collect();
                     let watches = || slots.iter().filter_map(|id| self.slots.get(id));
@@ -839,15 +851,27 @@ impl Run {
         }
     }
 
-    /// Whether the process has ended or the engine gave up on one of its plugins.
+    /// Whether the process has ended, was given up or told as stopped, or the engine gave up
+    /// on one of its plugins.
     fn has_stopped(&self, at: usize) -> bool {
         let proc = &self.procs[at];
-        proc.pidfd.exited(Duration::ZERO)
+        proc.given_up
+            || proc.told.is_some()
+            || proc.pidfd.exited(Duration::ZERO)
             || proc
                 .places
                 .iter()
                 .flatten()
                 .any(|id| self.slots.get(id).is_some_and(|s| s.watch.stopped()))
+    }
+
+    /// A socket that breaks is of no more use (`read_frame`, half a frame written): the
+    /// process is killed, so that `watch` tells it as stopped and its plugins can be loaded
+    /// again.
+    fn give_up(&mut self, at: usize) {
+        let proc = &mut self.procs[at];
+        proc.given_up = true;
+        let _ = proc.pidfd.kill();
     }
 
     /// One request to a process and its answer, with the frame's blob. Notices that come in
@@ -861,25 +885,27 @@ impl Run {
         within: Duration,
     ) -> Result<(Reply, Vec<u8>), HostError> {
         let proc = &mut self.procs[at];
-        let id = proc.next_request;
-        proc.next_request += 1;
-        // A socket that breaks is of no more use (`write_frame`, `read_frame`): the process is
-        // killed, so that `watch` tells it as stopped and its plugins can be loaded again.
-        if write_frame(&mut proc.control, &ToHost { id, request }, blob).is_err() {
-            let _ = proc.pidfd.kill();
+        if proc.given_up || proc.told.is_some() {
             return Err(HostError::Gone);
         }
-        let until = Instant::now() + within;
+        let id = proc.next_request;
+        proc.next_request += 1;
+        self.send(at, &ToHost { id, request }, blob)?;
+        let mut until = Instant::now() + within;
         loop {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                let _ = self.procs[at].pidfd.kill();
+                self.give_up(at);
                 return Err(HostError::Gone);
             }
             if !launch::wait_readable(&self.procs[at].control, left.min(WATCH_TICK)) {
                 if self.has_stopped(at) {
                     return Err(HostError::Gone);
                 }
+                let looked = Instant::now();
+                self.look_at_others(at);
+                // A long look (another process sent half a notice) is not this one's time.
+                until += looked.elapsed().saturating_sub(WATCH_TICK);
                 continue;
             }
             let proc = &mut self.procs[at];
@@ -891,9 +917,87 @@ impl Run {
                 Ok((FromHost::Reply { .. }, _)) => {}
                 Ok((FromHost::Notice { notice }, _)) => self.heard(at, notice),
                 Err(_) => {
-                    let _ = self.procs[at].pidfd.kill();
+                    self.give_up(at);
                     return Err(HostError::Gone);
                 }
+            }
+        }
+    }
+
+    /// Writes one frame to the process, as fast as it takes it in. While it takes nothing,
+    /// the other processes are looked at every [`WATCH_TICK`]; after [`ANSWER_WAIT`] of
+    /// nothing, or when it stops, it is given up.
+    fn send(&mut self, at: usize, message: &ToHost, blob: &[u8]) -> Result<(), HostError> {
+        let Ok(start) = frame_start(message, blob.len()) else {
+            self.give_up(at);
+            return Err(HostError::Gone);
+        };
+        let mut moved = Instant::now();
+        for part in [&start[..], blob] {
+            let mut done = 0;
+            while done < part.len() {
+                let wrote = match self.procs[at].control.write_now(&part[done..]) {
+                    Ok(n) => n,
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => 0,
+                    Err(_) => {
+                        self.give_up(at);
+                        return Err(HostError::Gone);
+                    }
+                };
+                if wrote > 0 {
+                    done += wrote;
+                    moved = Instant::now();
+                    continue;
+                }
+                let left = ANSWER_WAIT.saturating_sub(moved.elapsed());
+                if left.is_zero() || self.has_stopped(at) {
+                    self.give_up(at);
+                    return Err(HostError::Gone);
+                }
+                launch::wait_writable(&self.procs[at].control, left.min(WATCH_TICK));
+                self.look_at_others(at);
+            }
+        }
+        Ok(())
+    }
+
+    /// While the process at `busy` is asked: what the others said by themselves, and whether
+    /// one stopped. One that stopped is told now and stays on the list, whose places are held
+    /// over several requests, until `watch` takes it off.
+    fn look_at_others(&mut self, busy: usize) {
+        for at in 0..self.procs.len() {
+            if at == busy || self.procs[at].told.is_some() {
+                continue;
+            }
+            self.listen_to(at);
+            if self.has_stopped(at) {
+                self.tell_stopped(at);
+            }
+        }
+    }
+
+    /// Marks the process stopped and kills it, and tells its plugins as stopped.
+    fn tell_stopped(&mut self, at: usize) {
+        let proc = &mut self.procs[at];
+        // The engine reads this at its next block and does not wait for an answer that
+        // cannot come.
+        proc.map.mark_stopped();
+        proc.told = Some(proc.pidfd.exited(Duration::ZERO));
+        let _ = proc.pidfd.kill();
+        let (key, home) = (proc.key.clone(), proc.id);
+        let slots: Vec<SlotId> = proc.places.iter().flatten().copied().collect();
+        self.leave_homes(home, &slots);
+        (self.news)(HostNews::Stopped { key, slots });
+    }
+
+    /// The plugins of `slots` are in the process `proc` no more.
+    fn leave_homes(&mut self, proc: u64, slots: &[SlotId]) {
+        for id in slots {
+            if let Some(slot) = self.slots.get_mut(id)
+                && slot.home.is_some_and(|(home, _)| home == proc)
+            {
+                slot.home = None;
             }
         }
     }
@@ -947,22 +1051,30 @@ impl Run {
         (self.news)(news);
     }
 
-    /// Takes what the processes said by themselves since the last look. A process that
-    /// starts a notice and does not finish it within the answer time is killed; `watch`
-    /// then finds it stopped.
+    /// Takes what the processes said by themselves since the last look.
     fn listen(&mut self) {
         for at in 0..self.procs.len() {
-            while launch::wait_readable(&self.procs[at].control, Duration::ZERO) {
-                let proc = &mut self.procs[at];
-                let _ = proc.control.set_read_timeout(Some(ANSWER_WAIT));
-                match read_frame::<FromHost>(&mut proc.control) {
-                    Ok((FromHost::Notice { notice }, _)) => self.heard(at, notice),
-                    // An answer nobody waits for any more.
-                    Ok((FromHost::Reply { .. }, _)) => {}
-                    Err(_) => {
-                        let _ = proc.pidfd.kill();
-                        break;
-                    }
+            self.listen_to(at);
+        }
+    }
+
+    /// Takes what the process said by itself since the last look. A process that starts a
+    /// notice and does not finish it within the answer time is given up; `watch` then finds
+    /// it stopped.
+    fn listen_to(&mut self, at: usize) {
+        if self.procs[at].given_up || self.procs[at].told.is_some() {
+            return;
+        }
+        while launch::wait_readable(&self.procs[at].control, Duration::ZERO) {
+            let proc = &mut self.procs[at];
+            let _ = proc.control.set_read_timeout(Some(ANSWER_WAIT));
+            match read_frame::<FromHost>(&mut proc.control) {
+                Ok((FromHost::Notice { notice }, _)) => self.heard(at, notice),
+                // An answer nobody waits for any more.
+                Ok((FromHost::Reply { .. }, _)) => {}
+                Err(_) => {
+                    self.give_up(at);
+                    break;
                 }
             }
         }
@@ -1078,6 +1190,8 @@ impl Run {
             places: vec![None; self.options.geometry.slots as usize],
             state_put: None,
             loading_names: HashMap::new(),
+            given_up: false,
+            told: None,
         });
         let at = self.procs.len() - 1;
         let hello = Request::Hello {
@@ -1109,7 +1223,12 @@ impl Run {
         params: &BTreeMap<u32, f64>,
         block: &Arc<PluginBlock>,
     ) -> Result<((u64, u32), PluginSlot, Arc<PluginWatch>, LoadedPlugin), HostError> {
-        let free = |p: &Proc| p.key == spec.key && p.places.iter().any(Option::is_none);
+        let free = |p: &Proc| {
+            p.key == spec.key
+                && !p.given_up
+                && p.told.is_none()
+                && p.places.iter().any(Option::is_none)
+        };
         let at = match self.procs.iter().position(free) {
             Some(at) => at,
             None => self.start_proc(&spec.key)?,
@@ -1239,7 +1358,7 @@ impl Run {
         // The engine reads this at its next block and does not wait for an answer that
         // cannot come.
         proc.map.mark_stopped();
-        let ended = proc.pidfd.exited(Duration::ZERO);
+        let ended = (proc.told).unwrap_or_else(|| proc.pidfd.exited(Duration::ZERO));
         let _ = proc.pidfd.kill();
         let status = proc.child.wait();
         // What the process died of, unless that was the SIGKILL just sent. A crash that
@@ -1250,18 +1369,16 @@ impl Run {
             eprintln!("meloet: the process of {} ended: {status}", proc.key);
         }
         let slots: Vec<SlotId> = proc.places.iter().flatten().copied().collect();
-        for id in &slots {
-            if let Some(slot) = self.slots.get_mut(id) {
-                slot.home = None;
-            }
-        }
+        self.leave_homes(proc.id, &slots);
         slots
     }
 
     fn watch(&mut self) {
         let mut at = 0;
         while at < self.procs.len() {
-            if self.has_stopped(at) {
+            if self.procs[at].told.is_some() {
+                self.bury(at);
+            } else if self.has_stopped(at) {
                 let key = self.procs[at].key.clone();
                 let slots = self.bury(at);
                 (self.news)(HostNews::Stopped { key, slots });
@@ -1298,7 +1415,13 @@ fn quit(mut proc: Proc) {
         id: proc.next_request,
         request: Request::Quit,
     };
-    let _ = write_frame(&mut proc.control, &quit, &[]);
+    // Without waiting for room: a process that takes nothing in is killed below all the same.
+    if !proc.given_up
+        && proc.told.is_none()
+        && let Ok(start) = frame_start(&quit, 0)
+    {
+        let _ = proc.control.write_now(&start);
+    }
     if !proc.pidfd.exited(QUIT_WAIT) {
         let _ = proc.pidfd.kill();
     }

@@ -135,6 +135,30 @@ fn a_template_that_does_not_read_is_left_out() {
 }
 
 #[test]
+fn a_template_this_meloet_does_not_read_is_written_back_as_it_was() {
+    let dir = temp_dir("templates-newer");
+    let mut value = to_value(&kept()).unwrap();
+    let list = value["templates"].as_array_mut().unwrap();
+    list[0]["song"]["version"] = serde_json::json!(99);
+    let newer = list[0].clone();
+    list.push(serde_json::json!({"name": "型", "kind": "patternOfLater", "song": {}}));
+    let later_kind = list.last().unwrap().clone();
+    std::fs::write(dir.join(FILE_NAME), value.to_string()).unwrap();
+    let mut read = load(&dir);
+    let names = |t: &Templates| t.list().iter().map(|t| t.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&read), ["並び", "バンド"]);
+    read.keep("足した".into(), TemplateKind::Song, song());
+    save(&dir, &read).unwrap();
+
+    let text = std::fs::read_to_string(dir.join(FILE_NAME)).unwrap();
+    let written: serde_json::Value = serde_json::from_str(&text).unwrap();
+    let list = written["templates"].as_array().unwrap();
+    assert!(list.contains(&newer) && list.contains(&later_kind));
+    assert_eq!(list.len(), 5);
+    assert_eq!(names(&load(&dir)), ["並び", "バンド", "足した"]);
+}
+
+#[test]
 fn the_settings_file_carries_them() {
     let t = kept();
     let text = crate::settings_file::to_text(

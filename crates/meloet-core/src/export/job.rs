@@ -173,16 +173,15 @@ fn run(
 ) {
     let id = setup.job.id;
     let work = setup.work.clone();
-    let mut made = Vec::new();
-    let last = match go(setup, targets, stop, tell, &mut made) {
+    let mut made = Placed::default();
+    let ended = go(setup, targets, stop, tell, &mut made);
+    if ended.is_err() {
+        // What is already where the person wanted it is not left there half done.
+        made.undo();
+    }
+    let last = match ended {
         Ok(last) => Some(last),
-        Err(Ended::Failed(reason)) => {
-            // What is already where the person wanted it is not left there half done.
-            for file in made {
-                let _ = fs::remove_file(file);
-            }
-            Some(ExportNews::Failed { job: id, reason })
-        }
+        Err(Ended::Failed(reason)) => Some(ExportNews::Failed { job: id, reason }),
         Err(Ended::Refused(refusal)) => Some(ExportNews::Measured {
             job: id,
             passes: Vec::new(),
@@ -226,7 +225,7 @@ fn go(
     targets: &Receiver<Finish>,
     stop: &AtomicBool,
     tell: &dyn Fn(ExportNews),
-    moved: &mut Vec<PathBuf>,
+    moved: &mut Placed,
 ) -> Result<ExportNews, Ended> {
     let job = &setup.job;
     fs::create_dir_all(&setup.work)?;
@@ -341,21 +340,65 @@ fn go(
         }
         ready.push((out, to));
     }
-    for (out, to) in ready {
-        if stop.load(Relaxed) {
-            for file in moved.drain(..) {
-                let _ = fs::remove_file(file);
-            }
-            return Err(Ended::Dropped);
-        }
-        move_to(&out, &to)?;
-        moved.push(to);
-    }
+    moved.put(ready, &|| stop.load(Relaxed))?;
     Ok(ExportNews::Finished {
         job: job.id,
-        files: std::mem::take(moved),
+        files: moved.keep(),
         wave,
     })
+}
+
+/// Files moved where the person wanted them, and the files they replaced, put aside beside
+/// them until the run ends well.
+#[derive(Default)]
+struct Placed {
+    files: Vec<PathBuf>,
+    /// Where a file was, and where it is put aside.
+    aside: Vec<(PathBuf, PathBuf)>,
+}
+
+impl Placed {
+    /// Moves each file of the work place to its place; a file there is put aside first.
+    /// `stop` is asked before each file.
+    fn put(
+        &mut self,
+        ready: Vec<(PathBuf, PathBuf)>,
+        stop: &dyn Fn() -> bool,
+    ) -> Result<(), Ended> {
+        for (out, to) in ready {
+            if stop() {
+                return Err(Ended::Dropped);
+            }
+            if fs::symlink_metadata(&to).is_ok_and(|m| !m.is_dir()) {
+                let mut aside = to.as_os_str().to_owned();
+                aside.push(format!(".old-{}", std::process::id()));
+                let aside = PathBuf::from(aside);
+                fs::rename(&to, &aside)?;
+                self.aside.push((to.clone(), aside));
+            }
+            move_to(&out, &to)?;
+            self.files.push(to);
+        }
+        Ok(())
+    }
+
+    /// The run did not end well: the new files go and the old ones are back.
+    fn undo(&mut self) {
+        for file in self.files.drain(..) {
+            let _ = fs::remove_file(file);
+        }
+        for (to, aside) in self.aside.drain(..).rev() {
+            let _ = fs::rename(aside, to);
+        }
+    }
+
+    /// The run ended well: the old files go; the new ones.
+    fn keep(&mut self) -> Vec<PathBuf> {
+        for (_, aside) in self.aside.drain(..) {
+            let _ = fs::remove_file(aside);
+        }
+        std::mem::take(&mut self.files)
+    }
 }
 
 /// 「書き出す」 of a job that goes into a folder: each rendering is brought
@@ -610,7 +653,12 @@ fn render(
     let mut rendered = Vec::new();
     let result: Result<(), Ended> = (|| {
         for (i, pass) in passes.into_iter().enumerate() {
-            if let Some((track, _)) = &pass {
+            // A bounce's song may hold the tracks its effects hear: they play unheard, as in
+            // a file of 「トラックごと」.
+            let bounced = (crate::state::is_alone_job(job.id))
+                .then(|| crate::play::bounce::in_the_file(doc))
+                .flatten();
+            if let Some(track) = &pass.as_ref().map(|(track, _)| *track).or(bounced) {
                 let unmuted;
                 let doc = match &job.measure {
                     Some(m) if m.ignore_mute => {

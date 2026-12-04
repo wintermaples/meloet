@@ -57,10 +57,22 @@ impl Channel {
         os::launch::set_read_timeout(&self.0, timeout)
     }
 
+    /// How long a write waits for room while the other end takes nothing; `None` waits for
+    /// ever. A write that runs out of time fails with what it wrote before still sent.
+    pub fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
+        os::launch::set_write_timeout(&self.0, timeout)
+    }
+
     /// Takes what has arrived, without waiting: 0 when the other end closed, an error of the
     /// kind [`io::ErrorKind::WouldBlock`] when nothing has arrived.
     pub fn read_now(&self, buf: &mut [u8]) -> io::Result<usize> {
         os::launch::read_now(&self.0, buf)
+    }
+
+    /// Sends what fits now, without waiting: how many bytes, or an error of the kind
+    /// [`io::ErrorKind::WouldBlock`] when nothing fits.
+    pub fn write_now(&self, buf: &[u8]) -> io::Result<usize> {
+        os::launch::write_now(&self.0, buf)
     }
 }
 
@@ -193,6 +205,12 @@ pub fn low_priority() {
 /// `timeout` passed first.
 pub fn wait_readable(channel: &Channel, timeout: Duration) -> bool {
     os::launch::wait_readable(&channel.0, timeout)
+}
+
+/// Waits until `channel` has room for more, or its other end closed. False when `timeout`
+/// passed first.
+pub fn wait_writable(channel: &Channel, timeout: Duration) -> bool {
+    os::launch::wait_writable(&channel.0, timeout)
 }
 
 /// A handle on a child process that stays the same process whatever happens to its pid.

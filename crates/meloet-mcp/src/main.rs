@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-use lines::{Line, MAX_LINE, read_line};
+use lines::{Line, MAX_LINE, MAX_LINE_MIB, read_line};
 use os::Stream;
 use place::Place;
 
@@ -66,15 +66,23 @@ impl Link {
         self.shared.alive.load(Ordering::SeqCst)
     }
 
-    /// Sends one line; a request is remembered until meloet answers it.
+    /// Sends one line; a request is remembered until meloet answers it. False when the line
+    /// was not sent and the request, if it is one, is still to be answered: the socket's
+    /// reader answers what is left in `pending` when meloet goes, so a request is answered
+    /// here only when it is taken out of `pending` here.
     fn send(&mut self, line: &str, msg: Option<&Value>) -> bool {
+        let mut id = None;
         if let Some(msg) = msg
-            && let (Some(id), Some(method)) = (msg.get("id"), msg["method"].as_str())
+            && let (Some(asked), Some(method)) = (msg.get("id"), msg["method"].as_str())
         {
             let call = (method == "tools/call").then(|| stub::is_new(msg));
-            lock(&self.shared.pending).insert(id.to_string(), call);
+            id = Some(asked.to_string());
+            lock(&self.shared.pending).insert(asked.to_string(), call);
         }
-        self.write(line).is_ok()
+        if self.write(line).is_ok() {
+            return true;
+        }
+        id.is_some_and(|id| lock(&self.shared.pending).remove(&id).is_none())
     }
 
     fn write(&mut self, line: &str) -> std::io::Result<()> {
@@ -95,6 +103,14 @@ fn pump(sock: &Stream, at: String, out: Out, shared: Arc<Shared>) -> std::io::Re
             let end = loop {
                 let line = match read_line(&mut reader, MAX_LINE) {
                     Ok(Line::Text(line)) => line,
+                    Ok(Line::TooLong(head)) => {
+                        eprintln!(
+                            "meloet-mcp: an answer of meloet was longer than {MAX_LINE_MIB} MiB; \
+                             dropped"
+                        );
+                        too_long_answer(&head, &out, &shared);
+                        continue;
+                    }
                     Ok(Line::Skipped) => continue,
                     Ok(Line::End) => break "meloet closed the connection".to_owned(),
                     Err(e) => break format!("reading failed ({:?}: {e})", e.kind()),
@@ -137,6 +153,23 @@ fn pump(sock: &Stream, at: String, out: Out, shared: Arc<Shared>) -> std::io::Re
     Ok(())
 }
 
+/// An answer too long to pass on: its request, when the head names one still waiting, is
+/// answered with an error in its place.
+fn too_long_answer(head: &[u8], out: &Out, shared: &Shared) {
+    let Some(id) = lines::id_in(head) else {
+        return;
+    };
+    if id.as_str() == Some(GREET_ID) {
+        shared.greeting.store(false, Ordering::SeqCst);
+        return;
+    }
+    if lock(&shared.pending).remove(&id.to_string()).is_none() {
+        return;
+    }
+    let why = format!("meloet's answer is longer than {MAX_LINE_MIB} MiB; ask for less at a time");
+    emit(out, &stub::error(&id, -32603, &why));
+}
+
 /// What the AI app said of the old handshake, to say it again to a meloet that comes later.
 #[derive(Default)]
 struct Greeting {
@@ -147,8 +180,10 @@ struct Greeting {
 /// Connects to the first place that answers; the error is the report of what was tried.
 fn connect(places: &[Place], out: &Out, greeting: &Greeting) -> Result<Link, String> {
     if places.is_empty() {
-        let none = "XDG_RUNTIME_DIR is not set and the user id could not be read".to_owned();
-        return Err(place::report("finding the socket", &[none]));
+        return Err(place::report(
+            "finding the socket",
+            &[os::NO_PLACE.to_owned()],
+        ));
     }
     let mut tried = Vec::new();
     for place in places {
@@ -207,8 +242,17 @@ fn main() {
     loop {
         let line = match read_line(&mut input, MAX_LINE) {
             Ok(Line::Text(line)) => line,
+            Ok(Line::TooLong(head)) => {
+                eprintln!("meloet-mcp: a message was longer than {MAX_LINE_MIB} MiB; refused");
+                let id = lines::id_in(&head).unwrap_or(Value::Null);
+                let why = format!(
+                    "the message is longer than {MAX_LINE_MIB} MiB; give large data as a file"
+                );
+                emit(&out, &stub::error(&id, -32600, &why));
+                continue;
+            }
             Ok(Line::Skipped) => {
-                eprintln!("meloet-mcp: a message was too long or not UTF-8; skipped");
+                eprintln!("meloet-mcp: a message was not UTF-8; skipped");
                 continue;
             }
             Ok(Line::End) | Err(_) => break,

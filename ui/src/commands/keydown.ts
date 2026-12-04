@@ -13,9 +13,9 @@ import {
 import type { Shown } from "../model/notes";
 import { shown } from "../state/shown.svelte";
 import { shownFor } from "../model/shownNotes";
-import { cancelDrag } from "../state/drag.svelte";
+import { cancelDrag, pointerHeld, watchPointer } from "../state/drag.svelte";
 import { prView, zoomArrangeBy, zoomBy } from "../state/view.svelte";
-import { selectedInsert } from "../model/params";
+import { selectedInsert, stripFrozen } from "../model/params";
 import { songDialogEnter } from "../model/songDialog";
 import { shelfConfirmCommand, shelfFavoriteCommand, shelfHasKeys, shelfHasPick, shelfSampleCommand, shelfStepCommand, shelfToggle, shelfUi } from "../features/shelf/shelfUi.svelte";
 import { startRename } from "../state/trackEdit.svelte";
@@ -31,7 +31,7 @@ import { pickTimeline } from "../state/pick";
 import { sectionOrderBack } from "../features/timeline/sectionOrder.svelte";
 import { knobEsc } from "../features/input/learnMenu";
 import { closeMenu, menuVisible } from "../parts/menu/openMenu";
-import { togglePalette } from "../state/palette.svelte";
+import { palette, togglePalette } from "../state/palette.svelte";
 import { hideTip, tipVisible } from "../parts/tip.svelte";
 import { current } from "../state/app.svelte";
 import { copied } from "../state/copied";
@@ -43,7 +43,7 @@ import {
   platformOf,
   type KeyAction,
 } from "./chords";
-import { dialogInFront, latencyCancel } from "./back";
+import { dialogInFront, latencyCancel, type FrontDialog } from "./back";
 import { paletteOperations, type Operation } from "./palette";
 import { opCtx } from "./registry";
 import { keyTable, shortcutFor } from "./shortcuts";
@@ -288,7 +288,7 @@ function command(action: KeyAction, state: AppState): Command | null {
     case "bypass": {
       const insert = selectedInsert(state.params);
       const seen = state.workspace.layout.lower.some((l) => l.band === "mixer") || state.workspace.layout.rightFront === "params";
-      return insert && seen ? { type: "toggleBypass", insert } : null;
+      return insert && seen && !stripFrozen(state.song, insert.strip) ? { type: "toggleBypass", insert } : null;
     }
     default:
       return null;
@@ -349,6 +349,7 @@ export function keyActionUsable(
   if (action.kind === "tool") return pianoRollOpen(state);
   if (action.kind === "renameTrack") return renameTarget(state) !== null;
   if (action.kind === "repeatClips") return repeatTarget(state) !== null;
+  if (action.kind === "palette") return palette.open || dialogInFront(state) === null;
   if (screenOnly(action)) return true;
   return keyCommand(action, state, deps, toPianoRoll) !== null;
 }
@@ -392,6 +393,8 @@ export function runKeyAction(
       switchTypedKeys(!state.keyboards.typedKeys, { ...typedDeps(deps), send: (c) => deps.send(c) });
       return true;
     case "palette":
+      // Not opened while a dialog is in front (spec 3, F1).
+      if (!palette.open && dialogInFront(state) !== null) return false;
       togglePalette();
       return true;
   }
@@ -443,12 +446,64 @@ function closeMenus(): boolean {
   return false;
 }
 
-/** Takes one keydown. Exported for tests. */
-export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
+/**
+ * What plain Enter does in the dialog in front: its bright button (null: nothing now). undefined: the dialog leaves Enter to
+ * its focused button or box (About, the key list, the latency dialog).
+ */
+function dialogEnter(front: FrontDialog, state: AppState): Command | null | undefined {
+  switch (front) {
+    // The bright button on the right, 「閉じる」 (the same rule as the save dialogs of spec 3).
+    case "scanStopped":
+      return { type: "closeScanStopped" };
+    // The bright button 「外す」.
+    case "unadd":
+      return state.shelf.unadd.ask ? { type: "confirmRemoveAddedFile", file: state.shelf.unadd.ask.file } : null;
+    // The bright button 「入れる」.
+    case "midiAsk":
+      return state.workspace.midiAsk ? { type: "answerMidiImport", ask: state.workspace.midiAsk.id, takeTimeline: true } : null;
+    case "song": {
+      const d = state.workspace.songDialog;
+      return d ? { type: "answerSongDialog", dialog: d.id, answer: songDialogEnter(d) } : null;
+    }
+    // The bright button on the right, 「書き出す」 (does nothing when it cannot be pressed).
+    case "export":
+      return state.export.dialog?.canExport ? { type: "startExport" } : null;
+    // 「書き出しました」: the bright button 「閉じる」.
+    case "exported":
+      return { type: "closeExport" };
+    // The bright button: 「これで決まり」 on the first page, 「閉じる」 on 「くわしい設定」.
+    case "settings":
+      return state.workspace.settings ? { type: state.workspace.settings.advancedOpen ? "settingsCancel" : "settingsApply" } : null;
+    // The bright button 「閉じる」.
+    case "aiRecord":
+      return { type: "closeAiRecord" };
+    case "about":
+    case "keyList":
+    case "latency":
+      return undefined;
+  }
+}
+
+/** What Enter presses by itself (the browser) when it has the focus. */
+const PRESSED_BY_ENTER = 'button, [role="button"], [role="checkbox"], [role="switch"], a[href], [aria-haspopup]';
+
+/** Whether the focus is on a button, check box, switch, link or ▾ inside the dialog in front (the owner's decision: Enter presses it). */
+function focusPressedInFront(doc: Document, front: FrontDialog): boolean {
+  const el = doc.activeElement;
+  return el instanceof Element && el.matches(PRESSED_BY_ENTER) && el.closest(`[data-dialog="${front}"]`) !== null;
+}
+
+/**
+ * Takes one keydown. Exported for tests. held: the key is held down (a repeat); a held key does only the actions that step
+ * (KeyUse.repeats), and is kept from the browser where its press is. While a mouse button is held (pointerHeld), only the
+ * PC keyboard's keys and the actions of KeyUse.whileHeld work; the others are kept from the browser the same way.
+ */
+export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps, held = ev.repeat): void {
   const doc = deps.doc ?? document;
   const state = deps.state();
   if (!state || ev.isComposing || MODIFIERS.has(ev.key)) return;
   const typing = isTyping(doc);
+  const holding = pointerHeld();
 
   // While 「キーで弾く」 is on, letters and digits are the PC keyboard's, before any shortcut. They are a
   // keyboard, so they leave the 「音が出ました」 hint.
@@ -482,7 +537,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
     );
     if (lane) {
       ev.preventDefault();
-      if (lane !== "none") deps.send(lane);
+      if (lane !== "none" && !held && !holding) deps.send(lane);
       return;
     }
     const tl = timelineKeyCommand(
@@ -496,6 +551,8 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
     );
     if (tl) {
       ev.preventDefault();
+      // Of these, only the steps between markers go on while held.
+      if (holding || (held && tl.type !== "stepMarker")) return;
       deps.send(tl);
       if (tl.type === "addMarker" || tl.type === "stepMarker") pickTimeline();
       return;
@@ -512,7 +569,7 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
   const set = shortcutFor(input, action, { typing, platform, dialog: front !== null }, keys, look);
   if (set) {
     ev.preventDefault();
-    set.run?.();
+    if ((!held || set.repeats) && (!holding || set.whileHeld)) set.run?.();
     return;
   }
 
@@ -522,53 +579,20 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
   }
 
   if (!action) {
-    const plainEnter =
-      ev.key === "Enter" &&
-      !ev.shiftKey &&
-      !ev.altKey &&
-      !ev.ctrlKey &&
-      !ev.metaKey;
-    // About, the key list and the latency dialog have no Enter of their own here (their focused button or box takes it).
-    if (plainEnter && front === "scanStopped") {
-      // The bright button on the right, 「閉じる」 (the same rule as the save dialogs of spec 3).
-      ev.preventDefault();
-      deps.send({ type: "closeScanStopped" });
-    } else if (plainEnter && front === "unadd" && state.shelf.unadd.ask) {
-      // The bright button 「外す」.
-      ev.preventDefault();
-      deps.send({ type: "confirmRemoveAddedFile", file: state.shelf.unadd.ask.file });
-    } else if (plainEnter && front === "midiAsk" && state.workspace.midiAsk) {
-      // The bright button 「入れる」.
-      ev.preventDefault();
-      deps.send({ type: "answerMidiImport", ask: state.workspace.midiAsk.id, takeTimeline: true });
-    } else if (plainEnter && front === "song" && state.workspace.songDialog) {
-      ev.preventDefault();
-      const d = state.workspace.songDialog;
-      deps.send({
-        type: "answerSongDialog",
-        dialog: d.id,
-        answer: songDialogEnter(d),
-      });
-    } else if (plainEnter && front === "export" && state.export.dialog) {
-      // The bright button on the right, 「書き出す」 (does nothing when it cannot be pressed).
-      ev.preventDefault();
-      if (state.export.dialog.canExport) deps.send({ type: "startExport" });
-    } else if (plainEnter && front === "exported") {
-      // 「書き出しました」: the bright button 「閉じる」.
-      ev.preventDefault();
-      deps.send({ type: "closeExport" });
-    } else if (plainEnter && front === "settings" && state.workspace.settings) {
-      // The bright button: 「これで決まり」 on the first page, 「閉じる」 on 「くわしい設定」.
-      ev.preventDefault();
-      deps.send({ type: state.workspace.settings.advancedOpen ? "settingsCancel" : "settingsApply" });
-    }
+    const plainEnter = ev.key === "Enter" && !ev.shiftKey && !ev.altKey && !ev.ctrlKey && !ev.metaKey;
+    if (!plainEnter || !front) return;
+    const bright = dialogEnter(front, state);
+    if (bright === undefined || focusPressedInFront(doc, front)) return;
+    ev.preventDefault();
+    if (bright && !held && !holding) deps.send(bright);
     return;
   }
 
   if (action.kind === "back") {
     ev.preventDefault();
     // Spec 4: Esc during a drag only goes back to before the move. Then spec 3: the box being typed in → term tips and menus → dialog → …
-    if (cancelDrag()) return;
+    // A held Esc goes back one place only.
+    if (cancelDrag() || held) return;
     // Esc while dragging in a file means the file is not dropped (spec 6: 「やめるには、窓の外で離すか Esc」).
     if (state.workspace.fileDrop) {
       deps.send({ type: "cancelFileDrop" });
@@ -595,6 +619,10 @@ export function handleKeydown(ev: KeyboardEvent, deps: KeyDeps): void {
   const use = KEY_USE[action.kind];
   if (front && !use.overDialogs) {
     if (use.keepFromBrowser) ev.preventDefault();
+    return;
+  }
+  if ((held && !use.repeats) || (holding && !use.whileHeld)) {
+    if (use.keepFromBrowser || use.taken || !typing || use.fromText) ev.preventDefault();
     return;
   }
 
@@ -653,22 +681,41 @@ export function handlePointerdown(
 export function attachKeys(deps: KeyDeps): () => void {
   const doc = deps.doc ?? document;
   const win = doc.defaultView;
-  const onKey = (ev: KeyboardEvent) => handleKeydown(ev, deps);
+  // The keys down, by code: WebKitGTK remembers one key for `repeat`, so a held key looks new again once another key was
+  // pressed and let go. The Mac sends no keyup for keys let go while Cmd is down, so with Meta only `repeat` counts.
+  const down = new Set<string>();
+  const onKey = (ev: KeyboardEvent) => {
+    const held = ev.repeat || (ev.code !== "" && !ev.metaKey && down.has(ev.code));
+    if (ev.code !== "") down.add(ev.code);
+    handleKeydown(ev, deps, held);
+  };
+  const onKeyupSeen = (ev: KeyboardEvent) => {
+    if (ev.key === "Meta") down.clear();
+    else down.delete(ev.code);
+  };
   const onKeyup = (ev: KeyboardEvent) => handleKeyup(ev, doc, deps);
   const onPointer = (ev: PointerEvent) => handlePointerdown(deps, ev.target);
   // The keyup of a held key may never come once the window is not in front: its notes are let go now.
-  const onLeave = () => letGoTyped(typedDeps(deps));
+  const onLeave = () => {
+    down.clear();
+    letGoTyped(typedDeps(deps));
+  };
   const onVisibility = () => {
     if (doc.visibilityState === "hidden") onLeave();
   };
   doc.addEventListener("keydown", onKey);
   doc.addEventListener("keyup", onKeyup);
+  // In the capture phase, so a part that stops a keyup cannot leave its key down here.
+  doc.addEventListener("keyup", onKeyupSeen, true);
   doc.addEventListener("pointerdown", onPointer, true);
   doc.addEventListener("visibilitychange", onVisibility);
   win?.addEventListener("blur", onLeave);
+  const stopWatching = watchPointer(doc);
   return () => {
+    stopWatching();
     doc.removeEventListener("keydown", onKey);
     doc.removeEventListener("keyup", onKeyup);
+    doc.removeEventListener("keyup", onKeyupSeen, true);
     doc.removeEventListener("pointerdown", onPointer, true);
     doc.removeEventListener("visibilitychange", onVisibility);
     win?.removeEventListener("blur", onLeave);

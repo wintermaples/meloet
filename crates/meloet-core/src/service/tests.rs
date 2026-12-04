@@ -324,6 +324,26 @@ fn the_chosen_theme_is_kept_and_read_at_the_next_start() {
 }
 
 #[test]
+fn the_loudness_of_a_play_is_told_anew_however_near_the_last_one_told() {
+    let start = Instant::now();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    let mut told = LoudnessTold::default();
+    assert_eq!(told.tell(TELEMETRY_NO_VALUE, at(0)), None);
+    assert_eq!(told.tell(-1200, at(100)), Some(-12.0));
+    // Within a play: by steps, now and then.
+    assert_eq!(told.tell(-1203, at(1_000)), None);
+    assert_eq!(told.tell(-1190, at(200)), None, "too soon");
+    assert_eq!(told.tell(-1190, at(1_000)), Some(-11.9));
+    // The play ends and its reading stays; another play starts (of this song or of one
+    // that took its place) and is measured anew: its first reading is told, though it is
+    // within a step of the last.
+    assert_eq!(told.tell(-1190, at(5_000)), None);
+    assert_eq!(told.tell(TELEMETRY_NO_VALUE, at(6_000)), None);
+    assert_eq!(told.tell(-1192, at(9_000)), Some(-11.92));
+    assert_eq!(told.tell(-1192, at(9_100)), None);
+}
+
+#[test]
 fn telemetry_goes_once_to_a_new_sink_then_stops_until_something_changes() {
     let core = Core::start(CoreOptions::offline());
     let (_messages, telemetry) = subscribe(&core);
@@ -428,9 +448,9 @@ fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
     let rec_note = RecNote::new(None, 48_000, RecordFormat::Bits24, files, marks);
     write_note(&dir, &rec_note).unwrap();
     let note = dir.join(crate::vocalrec::REC_NOTE);
-    // Where the recovery file's temporary file goes, a folder: the write fails.
-    let blocker = dir.join(format!(".{}.new", recovery::FILE_NAME));
-    std::fs::create_dir(&blocker).unwrap();
+    // The recovery file is a link into a folder that is not there: the write fails.
+    let blocker = dir.join(recovery::FILE_NAME);
+    std::os::unix::fs::symlink("not-there/recovery.json", &blocker).unwrap();
 
     let core = Core::start(CoreOptions {
         state_dir: Some(dir.clone()),
@@ -441,7 +461,7 @@ fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
     assert!(!dir.join(recovery::FILE_NAME).exists());
     assert!(note.exists(), "the recovery file was not written");
 
-    std::fs::remove_dir(&blocker).unwrap();
+    std::fs::remove_file(&blocker).unwrap();
     core.send(Command::Timeline(TimelineCommand::AddMarker {
         name: "m".into(),
         tick: Some(0),
@@ -854,14 +874,20 @@ fn the_fader_of_a_keyboard_is_one_step_when_it_rests_on_the_core_thread() {
     let level = |core: &Core| core.snapshot().state.song.tracks[0].gain_db;
     assert_eq!(level(&core), Some(0.0));
     // As the MIDI thread does it: the newest value, then the message.
+    let moved = Instant::now();
     core.shared.fader.store(102, Relaxed);
     core.tx.send(Msg::Fader).unwrap();
     // A round trip to the core thread: 102 has been read.
     core.history_rows(1, 1);
     core.shared.fader.store(90, Relaxed);
     core.tx.send(Msg::Fader).unwrap();
-    assert_eq!(core.snapshot().state.song.undo_count, 0);
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let undo_count = core.snapshot().state.song.undo_count;
+    // The fader rests half a second after its last move; a test thread stopped that long
+    // between the two moves rightly makes 102 a step of its own.
+    if moved.elapsed() < Duration::from_millis(400) {
+        assert_eq!(undo_count, 0);
+    }
+    let deadline = Instant::now() + Duration::from_secs(30);
     while core.snapshot().state.song.undo_count == 0 {
         assert!(Instant::now() < deadline, "no step after the fader rested");
         std::thread::sleep(Duration::from_millis(20));

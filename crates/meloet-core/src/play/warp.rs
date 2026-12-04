@@ -13,6 +13,7 @@ use meloet_model::{
 use meloet_protocol::{AudioClipState, OnsetsState, WarpMarkerView, WarpView};
 
 use super::Play;
+use super::voice_time::nearest_line;
 use crate::onsets::{OnsetAsk, OnsetKey, Onsets, OnsetsDone};
 use crate::state::Effect;
 
@@ -265,7 +266,7 @@ impl Play {
             after: after.unwrap_or(shown.first_frame + shown.frames),
         };
         if let Ok((e, _)) = move_warp_marker(self.doc(), ClipId(clip), TakeId(take), mv) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -285,7 +286,7 @@ impl Play {
             .filter(|&(&src, _)| from < src && src < to)
             .filter_map(|(&src, &strength)| {
                 let tick = clock.tick_at(&map, warp.at_of(src as f64));
-                let line = (tick / grid as f64).round() * grid as f64;
+                let line = nearest_line(|_| grid, &map, tick);
                 let at = clock.frame_at(&map, line).round();
                 (at >= 0.0).then_some(WarpTarget {
                     src,
@@ -296,7 +297,7 @@ impl Play {
             .collect();
         let snapped = snap_warp(self.doc(), ClipId(clip), TakeId(take), from, to, &targets);
         if let Ok((e, _)) = snapped {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -306,7 +307,7 @@ impl Play {
             return;
         }
         if let Ok((e, _)) = clear_warp(self.doc(), ClipId(clip), TakeId(take)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

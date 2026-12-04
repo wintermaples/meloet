@@ -800,7 +800,7 @@ impl Worker {
             return;
         }
         let _ = fs::create_dir_all(&state)
-            .and_then(|()| write_atomic(&stamp, now.to_string().as_bytes()));
+            .and_then(|()| meloet_os::fs::write_whole(&stamp, now.to_string().as_bytes()));
         let online = self.options.online.clone();
         let Ok(mut response) = self.call(&online, 0) else {
             return;
@@ -816,7 +816,8 @@ impl Worker {
         };
         match catalog::check(&text, &self.options.trust) {
             Ok(found) if found.newer_than(&self.catalog) => {
-                if let Err(e) = write_atomic(&disk.root.join(CATALOG_FILE), text.as_bytes()) {
+                let at = disk.root.join(CATALOG_FILE);
+                if let Err(e) = meloet_os::fs::write_whole(&at, text.as_bytes()) {
                     eprintln!("meloet: the new catalog of the sound pack was not kept: {e}");
                 }
                 self.catalog = found;
@@ -852,8 +853,4 @@ pub fn start_catalog(root: &Path, built_in: &str, trust: &Trust) -> Option<Catal
         (Some(b), _) => Some(b),
         (None, k) => k,
     }
-}
-
-fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    meloet_os::fs::write_whole_via(path, &path.with_extension("tmp"), bytes)
 }

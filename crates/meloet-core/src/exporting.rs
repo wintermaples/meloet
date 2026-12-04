@@ -301,6 +301,8 @@ pub struct Scene<'a> {
     pub doc: &'a Doc,
     /// `Play::serial`.
     pub serial: u32,
+    /// `Play::changes`: another number, another `doc`.
+    pub changes: u64,
     /// The song's file, once it has one.
     pub song_path: Option<&'a Path>,
     /// The rate of the open stream, or else the one asked for.
@@ -355,6 +357,8 @@ pub struct ExportDirs {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Asked {
     serial: u32,
+    /// `Scene::changes`: a job renders the song as it was when it was asked for.
+    changes: u64,
     span: TickSpan,
     per_track: bool,
     tail: ExportTail,
@@ -463,6 +467,11 @@ pub struct Exporting {
     /// came: they go with [`ExportAsk::Remove`].
     cancelled: Option<u64>,
     left: Vec<PathBuf>,
+    /// The files (or the folder with files) that were there when the last run began. A cancel
+    /// that comes after the job put its files in their place does not take those away: the
+    /// old ones are gone by then (the job itself puts the old ones back when it stops on the
+    /// way).
+    replaced: Vec<PathBuf>,
     /// 「入れるトラック」 of MIDI, and the text of its number field as last sent.
     midi_tracks: ExportMidiTracks,
     midi_numbers: String,
@@ -509,6 +518,7 @@ impl Exporting {
             agreed: None,
             cancelled: None,
             left: Vec::new(),
+            replaced: Vec::new(),
             midi_tracks: ExportMidiTracks::All,
             midi_numbers: String::new(),
             master: ExportMaster::Without,
@@ -780,6 +790,13 @@ impl Exporting {
                 picture: self.picture.clone().filter(|_| self.picture_usable()),
             },
         };
+        let into_folder = matches!(self.range, ExportRange::Handoff | ExportRange::Pack);
+        self.replaced = (self.files(scene).into_iter())
+            .filter(|f| match into_folder {
+                true => folder::there(f) == There::Files,
+                false => is_there(f),
+            })
+            .collect();
         let Some(job) = self.dialog.take().and_then(|d| d.job) else {
             return;
         };
@@ -1152,7 +1169,12 @@ impl Exporting {
                     .collect();
                 folders.sort();
                 folders.dedup();
-                self.left.extend(files);
+                let replaced = std::mem::take(&mut self.replaced);
+                self.left.extend(
+                    files
+                        .into_iter()
+                        .filter(|f| !replaced.iter().any(|r| f.starts_with(r))),
+                );
                 self.left.extend(folders.into_iter().rev());
             }
             ExportNews::Finished { job, files, .. } if matches!(&self.run, Some(Run::Writing { id, .. }) if *id == job) => {
@@ -1288,6 +1310,7 @@ impl Exporting {
             };
             return (span.end > span.start && scene.tracks() > 0).then(|| Asked {
                 serial: scene.serial,
+                changes: scene.changes,
                 span,
                 per_track,
                 tail: ExportTail::UntilSilent,
@@ -1299,6 +1322,7 @@ impl Exporting {
         let midi = self.format() == ExportFormat::Midi;
         (!midi && span.end > span.start && !(per_track && scene.tracks() == 0)).then_some(Asked {
             serial: scene.serial,
+            changes: scene.changes,
             span,
             per_track,
             tail: self.tail,
@@ -1357,8 +1381,11 @@ impl Exporting {
             return (self.pack_name.clone())
                 .unwrap_or_else(|| pack::folder_name(&scene.doc.name, scene.names));
         }
-        let name = self.name.as_deref().unwrap_or(&scene.doc.name);
-        format!("{name}.{}", self.format().extension())
+        let ending = self.format().extension();
+        match &self.name {
+            Some(typed) => format!("{typed}.{ending}"),
+            None => free_name(&scene.doc.name, ending, &[]),
+        }
     }
 
     /// The file, or for 「トラックごと」 the folder, for 「ほかのソフトへ渡す」 the folder
@@ -1455,7 +1482,10 @@ impl Exporting {
                 && !scene.busy;
         }
         let job = self.dialog.as_ref().and_then(|d| d.job.as_ref());
+        // Not a job of the song before a step made in this input: `settle` asks for the
+        // one of the song now.
         job.is_some_and(|j| j.counted && j.failed.is_none())
+            && job.map(|j| &j.asked) == self.asked(scene).as_ref()
             && self.folder_for(scene).is_some()
             && !scene.busy
     }
@@ -1604,17 +1634,15 @@ fn typed_name(typed: &str, format: ExportFormat) -> &str {
 }
 
 /// `<name>.<ending>`, with what a file name cannot hold taken out, and a number after it
-/// when a track before has the same name.
-pub(crate) fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
-    let clean: String = track
-        .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
-        .collect();
-    let clean = meloet_os::fs::cut_name(clean.trim().trim_matches('.'));
-    let clean = if clean.is_empty() { "_" } else { clean };
+/// when a track before has the same name, case not counted.
+pub fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
+    let clean = meloet_os::fs::clean_name(track);
+    let clean = if clean.is_empty() { "_" } else { &clean };
     let mut name = format!("{clean}.{ending}");
     let mut n = 1;
-    while taken.contains(&name) {
+    // A disk such as FAT or exFAT holds `Piano.wav` and `piano.wav` as one file.
+    let is_taken = |name: &str| (taken.iter()).any(|t| t.to_lowercase() == name.to_lowercase());
+    while is_taken(&name) {
         n += 1;
         name = format!("{clean} {n}.{ending}");
     }

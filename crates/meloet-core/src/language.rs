@@ -2,6 +2,15 @@
 
 use meloet_protocol::Language;
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as os;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as os;
+
 /// The language of the PC as the locale variables say it, in the order that decides the
 /// language of messages: `LC_ALL`, then `LC_MESSAGES`, then `LANG` (an empty one is passed
 /// over). Japanese when it starts with `ja`, English otherwise (also when none is set).
@@ -16,14 +25,9 @@ pub fn of_locale(lc_all: Option<&str>, lc_messages: Option<&str>, lang: Option<&
     }
 }
 
-/// [`of_locale`] of this process's environment.
+/// The language of this PC: [`of_locale`] of this process's locale variables.
 pub fn of_pc() -> Language {
-    let var = |name| std::env::var(name).ok();
-    of_locale(
-        var("LC_ALL").as_deref(),
-        var("LC_MESSAGES").as_deref(),
-        var("LANG").as_deref(),
-    )
+    os::of_pc()
 }
 
 /// The language the names of new songs and tracks are made in.

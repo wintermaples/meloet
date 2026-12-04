@@ -394,6 +394,124 @@ fn the_engine_does_not_wait_for_a_process_known_to_have_ended() {
     eprintln!("the first block after the process ended took {took:?}");
 }
 
+/// The pid of the process of a fake's key.
+fn pid_of(side: &Side, fake: &str) -> u32 {
+    let processes = side.hosts.processes();
+    let found = processes.iter().find(|p| p.key == key(fake));
+    found.unwrap_or_else(|| panic!("no process of {fake}")).pid
+}
+
+/// Every `Stopped` told within `within`: when, and its plugins.
+fn stops(side: &Side, count: usize, within: Duration) -> Vec<(Instant, Vec<SlotId>)> {
+    let until = Instant::now() + within;
+    let mut found = Vec::new();
+    while found.len() < count {
+        let left = until.saturating_duration_since(Instant::now());
+        match side.news.recv_timeout(left) {
+            Ok((at, HostNews::Stopped { slots, .. })) => found.push((at, slots)),
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    found
+}
+
+/// The fake `stall`'s parameter that stops its process's main thread for good.
+const STALL: u32 = 5;
+
+#[test]
+fn a_process_that_takes_nothing_in_is_given_up_and_the_others_are_watched_meanwhile() {
+    let rig = Rig::new(LONG);
+    let side = side();
+    let other = side.load(&rig, "sine").id;
+    let stuck = side.load(&rig, "stall").id;
+    let (other_pid, stuck_pid) = (pid_of(&side, "sine"), pid_of(&side, "stall"));
+    wait(|done| side.hosts.set_param(stuck, STALL, 1.0, done)).unwrap();
+
+    // A state far larger than the socket takes, to a process that reads nothing any more;
+    // meanwhile another process ends.
+    let killer = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        kill(other_pid);
+        Instant::now()
+    });
+    let (tx, rx) = mpsc::channel();
+    let asked = Instant::now();
+    side.hosts.set_state(
+        stuck,
+        vec![0; 16 << 20],
+        Box::new(move |answer| {
+            let _ = tx.send((Instant::now(), answer));
+        }),
+    );
+    let Ok((answered, answer)) = rx.recv_timeout(Duration::from_secs(30)) else {
+        // Let the plugin thread go, so that the test can end.
+        kill(stuck_pid);
+        panic!("the plugin thread still writes after 30 s");
+    };
+    let killed = killer.join().unwrap();
+    assert_eq!(answer, Err(HostError::Gone));
+    eprintln!("given up after {:?}", answered.duration_since(asked));
+
+    let told = stops(&side, 2, PATIENCE);
+    let when = |id: SlotId| {
+        let found = told.iter().find(|(_, slots)| *slots == [id]);
+        found
+            .unwrap_or_else(|| panic!("{id:?} was not told: {told:?}"))
+            .0
+    };
+    let (other_told, stuck_told) = (when(other), when(stuck));
+    assert!(
+        other_told < answered,
+        "the other process was told only after the write gave up"
+    );
+    assert!(
+        other_told.duration_since(killed) < Duration::from_secs(2),
+        "{:?}",
+        other_told.duration_since(killed)
+    );
+    assert!(stuck_told >= answered);
+    assert!(gone(&[other_pid, stuck_pid]));
+    assert!(side.hosts.processes().is_empty());
+    // The thread serves again.
+    side.load(&rig, "sine");
+}
+
+#[test]
+fn a_process_that_ends_while_another_loads_is_told_at_once_and_once() {
+    let rig = Rig::new(LONG);
+    let side = side();
+    let sine = side.load(&rig, "sine").id;
+    let pid = pid_of(&side, "sine");
+    let killer = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        kill(pid);
+        Instant::now()
+    });
+    // Its load takes 2.5 s.
+    let slow = side.load(&rig, "slowload");
+    let loaded = Instant::now();
+    let killed = killer.join().unwrap();
+    let told = stops(&side, 1, PATIENCE);
+    assert_eq!(told.len(), 1, "{told:?}");
+    let (at, slots) = &told[0];
+    assert_eq!(slots, &[sine]);
+    assert!(*at < loaded, "told only after the other load ended");
+    assert!(
+        at.duration_since(killed) < Duration::from_secs(1),
+        "{:?}",
+        at.duration_since(killed)
+    );
+    assert!(gone(&[pid]));
+
+    // The load went well, and the process that ended is not told again.
+    assert!((side.level(slow.id) - 0.5).abs() < 1e-9);
+    side.hosts.processes();
+    side.hosts.processes();
+    assert!(stops(&side, 1, Duration::from_millis(200)).is_empty());
+    assert_eq!(side.pids().len(), 1);
+}
+
 #[test]
 fn the_settings_of_the_output_sets_go_with_the_load_and_after_it() {
     let mut rig = Rig::new(LONG);

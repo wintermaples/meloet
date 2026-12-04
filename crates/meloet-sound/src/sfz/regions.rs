@@ -323,7 +323,7 @@ fn whole(value: &str) -> Option<i64> {
 }
 
 fn key_of(value: &str, offset: i32) -> Option<i32> {
-    key(value).map(|k| k + offset)
+    key(value).map(|k| k.saturating_add(offset))
 }
 
 fn to_key(k: i32) -> u8 {
@@ -391,7 +391,7 @@ fn region(
                 "key" => match key(value) {
                     Some(-1) => c.never = true,
                     Some(k) => {
-                        let k = k + key_offset;
+                        let k = k.saturating_add(key_offset);
                         (lokey, hikey, center) = (k, k, Root::Key(k));
                     }
                     None => bad = true,

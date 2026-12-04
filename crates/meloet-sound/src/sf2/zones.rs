@@ -142,6 +142,10 @@ const MAX_ZONES: usize = 16_384;
 /// The instrument zones looked at for one preset, all its preset zones together. Broken tables
 /// could also name an instrument of many zones again and again with none of them played.
 const MAX_LOOKED_AT: usize = 1 << 20;
+thread_local! {
+    /// The instrument zones the last [`zones`] on this thread looked at, for tests.
+    pub static LOOKED_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 /// The generators one zone of the file sets.
 #[derive(Clone, Copy)]
@@ -262,6 +266,7 @@ pub(super) fn zones(tables: &Tables, index: usize) -> Vec<Zone> {
         INSTRUMENT,
     );
     let mut looked_at = 0;
+    LOOKED_AT.set(0);
     for local in &preset_local {
         let pg = preset_global.map_or(*local, |global| global.under(local));
         let inst = usize::from(pg.amount[INSTRUMENT]);
@@ -270,6 +275,7 @@ pub(super) fn zones(tables: &Tables, index: usize) -> Vec<Zone> {
             continue;
         };
         looked_at += usize::from(next.bag).saturating_sub(usize::from(header.bag));
+        LOOKED_AT.set(looked_at);
         if looked_at > MAX_LOOKED_AT {
             return out;
         }

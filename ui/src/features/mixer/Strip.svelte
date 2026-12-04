@@ -13,7 +13,7 @@
   import ValueField from "../../parts/ValueField.svelte";
   import { AutoMark } from "../params";
   import { MASTER_HOME } from "../../model/lanes";
-  import { onDragCancel } from "../../state/drag.svelte";
+  import { holdPointer, onDragCancel, type HoldEnd } from "../../state/drag.svelte";
   import { moveSlot } from "../shelf";
   import WindowMark from "../../parts/WindowMark.svelte";
   import { send } from "../../state/app.svelte";
@@ -81,6 +81,8 @@
     /** 「声の音 ▾」 of a vocal track, and the rows every strip keeps for it above the inserts (0 to 2). */
     voice?: VoicePresetView | null;
     voiceRows?: number;
+    /** The inserts are in a frozen track's baked sound: none is added, removed, moved or bypassed (chosen still). */
+    locked?: boolean;
   }
   let {
     strip,
@@ -107,6 +109,7 @@
     arp = null,
     voice = null,
     voiceRows = 0,
+    locked = false,
   }: Props = $props();
   const moving = $derived(auto?.gain === "moving");
   // What lanes move (docs/architecture.md 7 "The Region collected during layout").
@@ -134,18 +137,22 @@
   // ---- Insert reorder ----
 
   let group = $state<HTMLElement>();
-  let press: { slot: number; y0: number; pointer: number; el: HTMLElement; pitch: number } | null = null;
+  /** `id`, `on`: the pressed effect and its strip; at release the effect is looked up by its id (undo or the AI link may move it). */
+  let press: { slot: number; id: number; on: StripRef; y0: number; pointer: number; el: HTMLElement; pitch: number; letGo: () => void } | null = null;
   let drag = $state<{ slot: number; dy: number; pitch: number } | null>(null);
   /** A click after a drag does not count as pressing the slot. */
   let dragged = false;
   const target = $derived(drag ? moveSlot(drag.slot, INSERT_SLOTS, (drag.slot + 0.5) * drag.pitch + drag.dy, drag.pitch) : null);
+  const slotEnd = (how: HoldEnd, e: PointerEvent | null) => (how === "up" && e ? slotUp(e) : endPress());
 
   function slotDown(e: PointerEvent, slot: number): void {
-    if (e.button !== 0 || drag) return;
+    const id = slots[slot]?.id;
+    if (e.button !== 0 || drag || id === undefined || locked) return;
     const boxes = [...(group?.querySelectorAll<HTMLElement>('[data-test="mixer-insert"]') ?? [])].map((el) => el.getBoundingClientRect());
     const pitch = boxes.length > 1 ? boxes[1]!.top - boxes[0]!.top : boxes[0]?.height ?? 1;
-    // Grab only once it starts moving (grabbing earlier keeps the slot's click from reaching the slot).
-    press = { slot, y0: e.clientY, pointer: e.pointerId, el: e.currentTarget as HTMLElement, pitch };
+    const el = e.currentTarget as HTMLElement;
+    // The capture is taken only once it starts moving (taking it earlier keeps the slot's click from reaching the slot).
+    press = { slot, id, on: strip, y0: e.clientY, pointer: e.pointerId, el, pitch, letGo: holdPointer(el, e, { move: slotMove, end: slotEnd }, { capture: false }) };
     dragged = false;
   }
   function slotMove(e: PointerEvent): void {
@@ -153,21 +160,25 @@
     const dy = e.clientY - press.y0;
     if (!drag) {
       if (Math.abs(dy) < metrics.px("space.1")) return;
-      press.el.setPointerCapture?.(press.pointer);
+      press.letGo();
+      press.letGo = holdPointer(press.el, e, { move: slotMove, end: slotEnd });
       drag = { slot: press.slot, dy, pitch: press.pitch };
-    } else drag = { ...drag, dy };
+    } else if (dy !== drag.dy) drag = { ...drag, dy };
   }
   function slotUp(e: PointerEvent): void {
     if (!press || e.pointerId !== press.pointer) return;
-    const d = drag;
-    const to = target?.to;
+    const { id, on } = press;
+    const line = target?.slot;
     endPress();
-    if (!d) return;
+    if (line === undefined) return;
     dragged = true;
-    if (to !== undefined && to !== d.slot) send({ type: "moveInsert", insert: { strip, slot: d.slot }, to });
+    const from = JSON.stringify(on) === JSON.stringify(strip) ? slots.findIndex((v) => v?.id === id) : -1;
+    if (from < 0) return;
+    const to = line > from ? line - 1 : line;
+    if (to !== from) send({ type: "moveInsert", insert: { strip: on, slot: from }, to });
   }
   function endPress(): void {
-    if (press?.el.hasPointerCapture?.(press.pointer)) press.el.releasePointerCapture(press.pointer);
+    press?.letGo();
     press = null;
     drag = null;
   }
@@ -177,13 +188,17 @@
     e.stopPropagation();
     e.preventDefault();
   }
-  onMount(() =>
-    onDragCancel(() => {
+  onMount(() => {
+    const off = onDragCancel(() => {
       if (!drag) return false;
       endPress();
       return true;
-    }),
-  );
+    });
+    return () => {
+      off();
+      press?.letGo();
+    };
+  });
   const lineOf = (slot: number): "above" | "below" | null => {
     if (!target || !drag || target.to === drag.slot) return null;
     if (target.slot === slot) return "above";
@@ -232,7 +247,7 @@
     <div class="frame" data-test="mixer-frame"><span class="cut">{frame.text}</span></div>
   {/if}
   <VoicePreset track={strip.kind === "track" ? strip.id : null} {voice} rows={voiceRows} />
-  <div class="group" bind:this={group} onclickcapture={swallowClick} onpointermove={slotMove} onpointerup={slotUp} onpointercancel={endPress} role="presentation">
+  <div class="group" bind:this={group} onclickcapture={swallowClick} role="presentation">
     <span class="m-lbl" use:term={"インサート"}>{t("mixer.inserts")}</span>
     {#each slots as view, slot (slot)}
       <InsertSlot
@@ -242,6 +257,7 @@
         windowOpen={windowSlots.includes(slot)}
         lift={drag?.slot === slot ? drag.dy : null}
         line={lineOf(slot)}
+        {locked}
         ondown={(e) => slotDown(e, slot)}
       />
     {/each}

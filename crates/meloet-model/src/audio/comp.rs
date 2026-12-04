@@ -63,16 +63,39 @@ pub(crate) fn comp_renumbered(comp: &[CompPiece], kept: &[Option<usize>]) -> Vec
         .unwrap_or_default()
 }
 
-/// The comp of the one clip that `clips` become (a recording went over them): it starts at
-/// `start` and has the takes of each in turn. A clip without a comp sounds as its shown
-/// take. None when none of them has a comp.
-pub(crate) fn comp_joined(clips: &[Arc<Clip>], start: u64) -> Vec<CompPiece> {
+/// The comp of the one clip that `clips` become (a recording went over them): it is
+/// `start..end` and has the takes of each in turn, then the new ones, `newest` the last. Inside
+/// each old clip what it played still plays (a clip without a comp, its shown take); where no
+/// old clip was (before the first, between two, after the last), `newest` plays. None when
+/// none of them has a comp.
+pub(crate) fn comp_joined(
+    clips: &[Arc<Clip>],
+    (start, end): (u64, u64),
+    newest: usize,
+) -> Vec<CompPiece> {
     if clips.iter().all(|c| c.comp.is_empty()) {
         return Vec::new();
     }
     let mut out: Vec<CompPiece> = Vec::new();
+    let mut push = |piece: CompPiece| {
+        // One that starts where the one before it does takes its place.
+        if out.last().is_some_and(|last| last.from == piece.from) {
+            out.pop();
+        }
+        if out.last().is_none_or(|last| last.take != piece.take) {
+            out.push(piece);
+        }
+    };
     let mut base = 0;
+    let mut covered = 0;
     for c in clips {
+        let at = c.start.saturating_sub(start);
+        if at > covered {
+            push(CompPiece {
+                from: covered,
+                take: newest,
+            });
+        }
         let whole = [CompPiece {
             from: 0,
             take: c.active,
@@ -83,18 +106,19 @@ pub(crate) fn comp_joined(clips: &[Arc<Clip>], start: u64) -> Vec<CompPiece> {
             &c.comp
         };
         for p in pieces {
-            let piece = CompPiece {
-                from: match out.is_empty() {
-                    true => 0,
-                    false => c.start.saturating_sub(start) + p.from,
-                },
+            push(CompPiece {
+                from: at + p.from,
                 take: base + p.take,
-            };
-            if out.last().is_none_or(|last| last.take != piece.take) {
-                out.push(piece);
-            }
+            });
         }
+        covered = c.end.saturating_sub(start);
         base += c.takes.len();
+    }
+    if covered < end.saturating_sub(start) {
+        push(CompPiece {
+            from: covered,
+            take: newest,
+        });
     }
     match out.windows(2).all(|w| w[0].from < w[1].from) {
         true => out,

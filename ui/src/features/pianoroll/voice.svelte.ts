@@ -9,22 +9,27 @@ import { current, send } from "../../state/app.svelte";
 import { mapOf } from "../../time/bars";
 import type { Marker } from "../../time/warpMap";
 import { shown } from "../../state/shown.svelte";
+import { keptLook } from "../../parts/keptLook.svelte";
 import { layoutVoice, type DragFix, type PlacedBlob, type VoiceLayout, type VoiceMoving } from "./voice";
 
 // $state.raw: the pitch is a large typed array.
 let data = $state.raw<Voice | null>(null);
 let selected = $state.raw<readonly number[]>([]);
-/** A fix that was sent and is not in the shown voice yet: drawn as if it were, so the blobs do not jump back. */
-let sent = $state.raw<{ take: number; froms: ReadonlySet<number>; change: DragFix } | null>(null);
+/**
+ * A fix that was sent and is not in the shown voice yet: drawn as if it were, so the blobs do not jump back. When the state
+ * of the answer names another take, until that take's voice is here.
+ */
+const sent = keptLook<{ take: number; froms: ReadonlySet<number>; change: DragFix }>((s) => current.state?.pianoRoll.voice?.take !== s.take);
 /** A move in time that was sent and is not in the song yet: the voice is placed with its markers, so the blobs do not jump back. */
-let sentTime = $state.raw<{ take: number; markers: readonly Marker[] } | null>(null);
+const sentTime = keptLook<{ take: number; markers: readonly Marker[] }>();
 
 const view = $derived(current.state?.pianoRoll.voice ?? null);
 const layout = $derived.by((): VoiceLayout | null => {
   const clip = shown.clip;
   const timeline = current.state?.timeline;
   if (!data || !view || !clip?.audio || !timeline || clip.id !== view.clip) return null;
-  return layoutVoice(data, clip, mapOf(timeline), sentTime?.take === clip.takeId ? sentTime.markers : clip.audio.warp);
+  const moved = sentTime.now;
+  return layoutVoice(data, clip, mapOf(timeline), moved?.take === clip.takeId ? moved.markers : clip.audio.warp);
 });
 
 export const voice = {
@@ -45,7 +50,8 @@ export const voice = {
   },
   /** The move that was sent and waits for its take. */
   get sent(): VoiceMoving | null {
-    return sent && layout?.take === sent.take ? sent : null;
+    const fix = sent.now;
+    return fix && layout?.take === fix.take ? fix : null;
   },
   /** The chosen blobs that are in the clip. */
   get chosen(): PlacedBlob[] {
@@ -59,20 +65,14 @@ export const voice = {
  */
 export function sendFix(command: Command, markers?: readonly Marker[]): void {
   if (command.type === "moveVoiceBlobs" || command.type === "snapVoiceBlobs" || command.type === "alignVoiceBlobs") {
-    const take = command.take;
-    if (markers) sentTime = { take, markers };
-    void send(command).then(() => {
-      if (sentTime?.take === take) sentTime = null;
-    });
+    const answer = send(command);
+    if (markers) sentTime.keep({ take: command.take, markers }, answer);
     return;
   }
   if (command.type !== "fixPitch") return;
-  const take = command.take;
   const change = command.change;
-  if (change.kind === "move" || change.kind === "toKey") sent = { take, froms: new Set(command.blobs), change };
-  void send(command).then(() => {
-    if (sent?.take === take && current.state?.pianoRoll.voice?.take === take) sent = null;
-  });
+  const answer = send(command);
+  if (change.kind === "move" || change.kind === "toKey") sent.keep({ take: command.take, froms: new Set(command.blobs), change }, answer);
 }
 
 /** Call once at the start of the part. Keeps `voice` in step each time the state changes. */
@@ -88,8 +88,8 @@ export function followVoice(): void {
         clip = v?.clip ?? null;
         selected = [];
         data = null;
-        sent = null;
-        sentTime = null;
+        sent.drop();
+        sentTime.drop();
       }
     });
     void serial;
@@ -102,7 +102,7 @@ export function followVoice(): void {
       (got) => {
         if (ticket !== asked) return;
         data = got;
-        if (sent && sent.take !== got.take) sent = null;
+        if (sent.now?.take !== got.take) sent.drop();
       },
       () => {
         // Refused (the take is gone by now): the state that follows asks again.

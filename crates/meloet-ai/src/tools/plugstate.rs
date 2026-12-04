@@ -23,12 +23,15 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::mixer::{BusArg, slot_of, strip_of};
-use super::{Tools, closing, done, done_value, failed, path_ok, refusal_text};
+use super::{Tools, closing, done, done_value, failed, frozen_text, path_ok, refusal_text};
 use crate::trackref::TrackRef;
 use readable::readable;
 
 /// The largest state read or put in, in bytes: samplers keep their sounds in their state.
 pub(super) const MAX_STATE: usize = 64 << 20;
+/// The longest `base64` text put in: what one message of the link (a line of at most 16 MiB)
+/// carries with room for the rest of the call. About 11 MiB of state.
+const MAX_BASE64: usize = 15 << 20;
 /// The longest base64 text an answer carries (`inline`).
 const MAX_INLINE: usize = 256 << 10;
 /// How long the plugin may take to say its state.
@@ -67,7 +70,8 @@ pub struct SetStateArgs {
     #[serde(default)]
     #[schemars(range(min = 1, max = 4))]
     pub slot: Option<u32>,
-    /// The state as base64, as get_plugin_state gives it. Give this or `file`.
+    /// The state as base64, as get_plugin_state gives it, at most 15 MiB of text (a state of
+    /// about 11 MiB). Give this or `file`; give a larger state as `file`.
     #[serde(default)]
     pub base64: Option<String>,
     /// A file holding the state: an absolute path, such as get_plugin_state writes. Give this
@@ -274,6 +278,10 @@ impl Tools {
                 "the plugin refused the state ({why}); it has the song's state again, and no \
                  step was made"
             ),
+            AiPutEnd::Frozen(frozen) => format!(
+                "{}; the plugin has the song's state again",
+                frozen_text(&frozen)
+            ),
             AiPutEnd::Stopped => "the plugin's process stopped while it took the state (the \
                  state may be broken); it is loaded again with the state it had before the put \
                  (with the song's state when an undo or a redo came meanwhile), and no step was \
@@ -398,9 +406,10 @@ impl Tools {
         Ok(done(lines.join("\n"), value))
     }
 
-    /// Puts a whole state into a plugin (as get_plugin_state gives it: base64 or a file), as
-    /// one undo step once the plugin has taken it. A state the plugin refuses, or that stops
-    /// it, changes nothing in the song: the plugin gets the song's state back.
+    /// Puts a whole state into a plugin (as get_plugin_state gives it: base64, or a file for
+    /// one over about 11 MiB), as one undo step once the plugin has taken it. A state the
+    /// plugin refuses, or that stops it, changes nothing in the song: the plugin gets the
+    /// song's state back.
     #[tool(annotations(
         title = "Set plugin state",
         read_only_hint = false,
@@ -415,8 +424,13 @@ impl Tools {
         check!(self.allowed());
         let bytes = match (a.base64, a.file) {
             (Some(text), None) => {
-                if text.len() > MAX_STATE.div_ceil(3) * 4 + MAX_STATE / 32 {
-                    return Ok(failed(too_large()));
+                if text.len() > MAX_BASE64 {
+                    return Ok(failed(format!(
+                        "`base64` is at most {} MiB of text (a state of about {} MiB); give a \
+                         larger state as `file`",
+                        MAX_BASE64 >> 20,
+                        (MAX_BASE64 / 4 * 3) >> 20
+                    )));
                 }
                 let decoded = check!(off_thread(move || base64::decode_loose(&text)).await);
                 check!(decoded.ok_or_else(|| failed("`base64` is not base64 text")))

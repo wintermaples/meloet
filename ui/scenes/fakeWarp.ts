@@ -5,7 +5,7 @@
 // frames are matched with the song's map for a clip that does not follow the tempo, and with the audio's own tempo at
 // its head for one that does.
 
-import { TempoMap } from "../src/time/tempoMap";
+import { gridTick, mapOf } from "../src/time/bars";
 import { TICKS_PER_QUARTER } from "../src/time/ticks";
 import { atOf, besideOnset, warpMoved, WARP_SPEED_MOST, type Marker } from "../src/time/warpMap";
 import type { AppState, AudioClipView, Change, ClipView, Command, SongView, WarpView } from "../src/bridge/types";
@@ -58,7 +58,7 @@ export function fakeWarpCommand(state: AppState, command: Command): Change[] | n
   const audio = clip.audio;
   const warp = selected?.kind === "clip" && selected.clip === clip.id ? selected.warp : null;
   // Tick of the song to the frame that would sound there with no warp, and back.
-  const song = new TempoMap(state.timeline);
+  const song = mapOf(state.timeline);
   const zero = clip.start + clip.takeOffset;
   const own = audio.sourceTempo;
   const ticksPerSecond = own === null ? 0 : (own.tempoBpm / 60) * TICKS_PER_QUARTER;
@@ -83,7 +83,7 @@ export function fakeWarpCommand(state: AppState, command: Command): Change[] | n
     for (const src of warp.onsets) {
       if (src <= first || src >= end.src) continue;
       const tick = tickAt(atOf(audio.warp, src));
-      const line = Math.round(tick / command.grid) * command.grid;
+      const line = gridTick(song, tick, command.grid);
       const next = { src, at: Math.round(frameAt(line)) };
       if (fits(kept[kept.length - 1]!, next) && fits(next, end)) kept.push(next);
     }

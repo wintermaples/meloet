@@ -219,6 +219,34 @@ describe("the box", () => {
     expect(app.sent).toEqual([]);
   });
 
+  it("a held Enter chooses once; held arrows go on moving", () => {
+    box();
+    key("Enter");
+    const sentAfterOne = app.sent.length;
+    expect(key("Enter", { repeat: true }).defaultPrevented).toBe(true);
+    expect(app.sent).toHaveLength(sentAfterOne);
+    key("ArrowRight", { repeat: true });
+    expect(app.sent).toHaveLength(sentAfterOne + 1);
+  });
+
+  it("a second Enter before the state of the first choice is here keeps the first choice; once that state is here it builds on the state", async () => {
+    box();
+    app.replyWith(1);
+    key("ArrowLeft");
+    key("Enter");
+    key("Enter");
+    const comps = () => app.sent.filter((c) => c.type === "setComp").map((c) => (c as Extract<Command, { type: "setComp" }>).pieces);
+    expect(comps()).toEqual([pieces([0, T1], [CUTS[1]!, T3], [CUTS[2]!, T1]), pieces([0, T1])]);
+    // The state of the answers' rev came, and core had taken neither (the clip plays what it did).
+    await Promise.resolve();
+    await Promise.resolve();
+    app.setRev(1);
+    flushSync();
+    key("ArrowUp");
+    key("Enter");
+    expect(comps().at(-1)).toEqual(pieces([0, T2], [CUTS[1]!, T1]));
+  });
+
   it("a double click chooses without going on", () => {
     box();
     all("take-cell")[3]!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));

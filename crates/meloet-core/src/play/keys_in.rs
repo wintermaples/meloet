@@ -79,14 +79,15 @@ impl Rec {
 
     /// The recording stopped at `tick` in pass `lap`: what each of the other keys tracks
     /// holds, on top of `edit` (or of `doc`), one after the other. Returns the clip of the
-    /// first that has notes.
+    /// first that has notes. A frozen track's notes are left out: `left_out` gets the first
+    /// such track.
     pub(super) fn also_finish(
         &mut self,
         doc: &Doc,
-        tick: i64,
-        lap: u32,
+        (tick, lap): (i64, u32),
         kits: &[TrackId],
         edit: &mut Option<Edit>,
+        left_out: &mut Option<TrackId>,
     ) -> Option<ClipId> {
         let window = self.window();
         let mut first = None;
@@ -99,6 +100,10 @@ impl Rec {
             let Some(recorded) = recorded else {
                 continue;
             };
+            if doc.is_frozen(a.track) {
+                left_out.get_or_insert(a.track);
+                continue;
+            }
             let base = edit.as_ref().map_or(doc, |e| &e.doc);
             let punch = self.punch.is_some();
             let replay = self.also_replay.then(|| kits.contains(&a.track));
@@ -144,12 +149,16 @@ impl Play {
         }
     }
 
-    /// The ● of a keys track, set by hand. Returns the notice to show.
+    /// The ● of a keys track, set by hand; a frozen track takes none. Returns the notice to
+    /// show.
     pub fn toggle_keys_arm(&mut self, track: u32) -> Option<StatusMessage> {
-        if self.busy() {
+        if self.busy() || self.doc().is_frozen(TrackId(track)) {
             return None;
         }
-        match self.song.toggle_keys_arm(TrackId(track)) {
+        let toggled = self.song.toggle_keys_arm(TrackId(track));
+        // The first ● set by hand keeps one for the keys target, which may be frozen.
+        self.drop_gone_keys();
+        match toggled {
             Err(KeysArmError::TooMany) => Some(StatusMessage::TooManyArmedKeys {
                 max: meloet_protocol::MAX_ARMED_KEYS,
             }),
@@ -169,10 +178,11 @@ impl Play {
         }
     }
 
-    /// The ● set by hand stay only on keys tracks that are in the song.
+    /// The ● set by hand stay only on keys tracks that are in the song and not frozen.
     pub(super) fn drop_gone_keys(&mut self) {
         let doc = self.song.doc.clone();
-        let keys = |t: &TrackId| doc.track(*t).is_some_and(|t| !t.kind.is_vocal());
+        let keys =
+            |t: &TrackId| !doc.is_frozen(*t) && doc.track(*t).is_some_and(|t| !t.kind.is_vocal());
         self.song.session.keys_in.armed.retain(keys);
     }
 
@@ -185,7 +195,8 @@ impl Play {
         }
         let from = self.song.keys_from(track).map(str::to_owned);
         Some(KeysInView {
-            armed: self.song.keys_armed_on(track),
+            // The keys target has the ● with none set by hand, but not while it is frozen.
+            armed: self.song.keys_armed_on(track) && !self.doc().is_frozen(track),
             by_hand: self.song.session.keys_in.armed.contains(&track),
             from_name: from.clone(),
             from_ready: from.is_none(),
@@ -201,7 +212,9 @@ impl Play {
         overdub: bool,
     ) -> Vec<AlsoKeys> {
         let doc = self.doc();
+        // The slots are the engine's, counted with the frozen tracks that are left out.
         (self.also_keys().into_iter().enumerate())
+            .filter(|(_, (track, _))| !doc.is_frozen(*track))
             .map(|(slot, (track, seat))| {
                 let span = joined.or_else(|| TickRange::new(from, from + 1));
                 let clip = (doc.track(track).zip(span))

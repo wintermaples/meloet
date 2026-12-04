@@ -201,7 +201,11 @@ impl Play {
             return None;
         }
         match ties::assign_knob(self.doc(), tie) {
-            Ok(e) => self.apply(e, effects),
+            Ok(e) => {
+                if !self.apply(e, effects) {
+                    return None;
+                }
+            }
             Err(EditError::Unchanged) => {}
             Err(_) => return None,
         }
@@ -215,7 +219,7 @@ impl Play {
             return;
         }
         if let Ok(e) = ties::remove_knob(self.doc(), channel, cc) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -317,6 +321,9 @@ impl Play {
         let Some(ticket) = ticket.filter(|&t| self.plugs.of(t).is_some_and(|p| p.sounds())) else {
             return;
         };
+        if self.frozen_plugin(place) {
+            return;
+        }
         let value = value.clamp(0.0, 1.0);
         if first {
             self.before_param(ticket, effects);

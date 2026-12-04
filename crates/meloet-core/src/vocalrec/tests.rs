@@ -545,7 +545,10 @@ fn the_note_is_written_whole_read_back_and_removed() {
     );
     write_note(&dir, &note).unwrap();
     assert!(dir.join("work/rec.json").exists());
-    assert!(!dir.join("work/.rec.json.new").exists());
+    assert_eq!(
+        crate::settings::new_files_in(&dir.join("work")),
+        Vec::<String>::new()
+    );
     assert_eq!(read_note(&dir), Some(note));
     remove_note(&dir);
     assert_eq!(read_note(&dir), None);

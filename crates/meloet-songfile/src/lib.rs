@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::OsString;
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -25,7 +25,7 @@ use meloet_model::{
     TempoPoint, TickRange, Timeline, Track, TrackColor, TrackId, TrackKind, VocalInput, mixer,
     mute_sets,
 };
-use meloet_os::fs::{sync_dir, write_synced};
+use meloet_os::fs::{NewFile, real_path};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -2436,8 +2436,10 @@ pub fn songs_dir() -> Option<PathBuf> {
     meloet_os::dirs::music_dir().or_else(|| meloet_os::dirs::home_dir().map(|h| h.join("Music")))
 }
 
-/// `<name>.meloet.prev`: the file as it was before the last save.
+/// `<name>.meloet.prev`: the file as it was before the last save, beside the file `path` is or
+/// points at.
 pub fn previous_path(path: &Path) -> PathBuf {
+    let path = &real_path(path).unwrap_or_else(|_| path.to_path_buf());
     let name = path.file_name().unwrap_or_default();
     if name.len() + ".prev".len() > FILE_NAME_BYTES {
         return path.with_file_name(fitted("", &name.to_string_lossy(), ".prev"));
@@ -2452,10 +2454,14 @@ pub fn read(path: &Path) -> Result<Song, ReadError> {
 }
 
 /// Writes the song over `path`. Before that, the file there (when it reads as a song and is
-/// not these same bytes) becomes `<name>.meloet.prev`. Every file is synced before it is
-/// renamed into place, and the folder after, so `path` is always one whole song: the one
-/// before or this one.
+/// not these same bytes) becomes `<name>.meloet.prev`; a song of a version this meloet does
+/// not read is copied to `<name>.meloet.v<version>` instead, and `.prev` stays. Every file is
+/// a [`NewFile`], synced before it is renamed into place, and the folder after, so `path` is
+/// always one whole song: the one before or this one. A link at `path` stays a link: the file
+/// it points at is replaced, and the copies go beside that file. They all keep the permissions
+/// of the song.
 pub fn save(path: &Path, song: &Song) -> io::Result<()> {
+    let path = &real_path(path)?;
     let bytes = encode(song);
     let dir = path.parent().filter(|d| !d.as_os_str().is_empty());
     let dir = dir.unwrap_or(Path::new("."));
@@ -2464,27 +2470,61 @@ pub fn save(path: &Path, song: &Song) -> io::Result<()> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?
         .to_string_lossy()
         .into_owned();
-    let fresh = dir.join(fitted(".", &name, ".new"));
-    let kept = dir.join(fitted(".", &name, ".prev.new"));
-    let result = (|| {
-        write_synced(&fresh, &bytes)?;
-        // A file that does not read as a song is not kept: it would push out a good copy. Nor
-        // is the song as it is written now: `.prev` stays the one before it.
-        if let Ok(old) = fs::read(path)
-            && old != bytes
-            && decode(&old).is_ok()
-        {
-            write_synced(&kept, &old)?;
-            fs::rename(&kept, previous_path(path))?;
+    let mut fresh = NewFile::create(path)?;
+    fresh.write_all(&bytes)?;
+    fresh.sync_all()?;
+    // A file that does not read as a song is not kept: it would push out a good copy. Nor is
+    // the song as it is written now: `.prev` stays the one before it.
+    if let Ok(old) = fs::read(path)
+        && old != bytes
+    {
+        match decode(&old) {
+            Ok(_) => keep_beside(&previous_path(path), &old, path)?,
+            Err(ReadError::TooNew { version } | ReadError::TooOld { version }) => {
+                keep_other_version(dir, &name, &old, version, path)?;
+            }
+            Err(_) => {}
         }
-        fs::rename(&fresh, path)?;
-        sync_dir(dir)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_file(&fresh);
-        let _ = fs::remove_file(&kept);
     }
-    result
+    fresh.put_synced()
+}
+
+/// `bytes` as the whole of `place`, with the permissions of the song at `song`.
+fn keep_beside(place: &Path, bytes: &[u8], song: &Path) -> io::Result<()> {
+    let mut copy = NewFile::create(place)?;
+    copy.keep_mode_of(song);
+    copy.write_all(bytes)?;
+    copy.put()
+}
+
+/// A song this meloet cannot read, of `version`, is copied to `<name>.v<version>` (then
+/// `<name>.v<version> 2`, … when that name holds other bytes) beside the song at `song`, so
+/// that a save never writes over it. Nothing is written when one of those names already holds
+/// these bytes.
+fn keep_other_version(
+    dir: &Path,
+    name: &str,
+    old: &[u8],
+    version: u32,
+    song: &Path,
+) -> io::Result<()> {
+    for n in 1u32.. {
+        let after = if n == 1 {
+            format!(".v{version}")
+        } else {
+            format!(".v{version} {n}")
+        };
+        let place = dir.join(fitted("", name, &after));
+        match fs::read(&place) {
+            Ok(there) if there == old => return Ok(()),
+            Ok(_) => continue,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return keep_beside(&place, old, song),
+            // A folder, or a file that does not open, of that name.
+            Err(_) if place.symlink_metadata().is_ok() => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    unreachable!("u32 names run out")
 }
 
 /// The bytes a file name holds.

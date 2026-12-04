@@ -192,26 +192,102 @@ fn decode_all(paths: &[PathBuf], threads: usize) -> Result<Vec<SampleData>, Load
     all.into_iter().map(|(_, decoded)| decoded).collect()
 }
 
-/// A file decoded whole, for `crate::sfz`: (frames a second, channels, the values
-/// interleaved). A file of more than `max_values` values is an error, found before or while
-/// decoding.
-pub(crate) fn decode_file(
-    path: &Path,
-    max_values: usize,
-) -> Result<(f32, usize, Vec<i16>), LoadError> {
-    let d = decode_at_most(path, max_values)?;
-    Ok((d.rate, d.channels, d.data))
+/// The values the threads of one load may hold together. Each takes the room of what it is
+/// about to hold first, so together they never hold more than `most`.
+pub(crate) struct Budget {
+    used: AtomicUsize,
+    most: usize,
+    over: AtomicBool,
 }
 
-/// What [`decode_file`] says of a file over its limit.
+impl Budget {
+    pub(crate) fn new(most: usize) -> Budget {
+        Budget {
+            used: AtomicUsize::new(0),
+            most,
+            over: AtomicBool::new(false),
+        }
+    }
+
+    /// Takes room for `values` more, or marks the budget as gone over.
+    fn take(&self, values: usize) -> bool {
+        let taken = (self.used)
+            .try_update(Relaxed, Relaxed, |used| {
+                used.checked_add(values).filter(|&now| now <= self.most)
+            })
+            .is_ok();
+        if !taken {
+            self.over.store(true, Relaxed);
+        }
+        taken
+    }
+
+    fn give_back(&self, values: usize) {
+        self.used.fetch_sub(values, Relaxed);
+    }
+
+    /// A file did not fit: the load is too big, and every thread stops.
+    pub(crate) fn over(&self) -> bool {
+        self.over.load(Relaxed)
+    }
+}
+
+/// How [`decode_file`] lays out the values of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Shape {
+    /// One vector, the channels interleaved.
+    Interleaved,
+    /// One vector for each channel.
+    PerChannel,
+}
+
+/// A file decoded whole.
+pub(crate) struct DecodedFile {
+    pub(crate) rate: f32,
+    pub(crate) channels: usize,
+    pub(crate) frames: usize,
+    /// As the [`Shape`] asked for.
+    pub(crate) data: Vec<Vec<i16>>,
+}
+
+/// Decodes the file at `path` whole, taking the room of its values from `budget` before
+/// they are held: the frames its header gives at once, more packet by packet past them. A
+/// file that does not fit, or a budget that another file went over, is [`TOO_LONG`]. What a
+/// file took and does not hold in the end goes back, all of it when the file fails.
+pub(crate) fn decode_file(
+    path: &Path,
+    budget: &Budget,
+    shape: Shape,
+) -> Result<DecodedFile, LoadError> {
+    let mut taken = 0;
+    let decoded = decode_within(path, budget, shape, &mut taken);
+    let held = decoded.as_ref().map_or(0, |d| d.frames * d.channels);
+    budget.give_back(taken - held);
+    decoded
+}
+
+/// What [`decode_file`] says of a file over the budget.
 pub(crate) const TOO_LONG: &str = "too long";
 
 fn decode(path: &Path) -> Result<SampleData, LoadError> {
-    decode_at_most(path, usize::MAX)
+    let mut file = decode_file(path, &Budget::new(usize::MAX), Shape::Interleaved)?;
+    Ok(SampleData {
+        rate: file.rate,
+        channels: file.channels,
+        frames: file.frames,
+        data: file.data.pop().unwrap_or_default(),
+    })
 }
 
-fn decode_at_most(path: &Path, max_values: usize) -> Result<SampleData, LoadError> {
+/// [`decode_file`]; `taken` is the room taken so far.
+fn decode_within(
+    path: &Path,
+    budget: &Budget,
+    shape: Shape,
+    taken: &mut usize,
+) -> Result<DecodedFile, LoadError> {
     let fail = |what: &str, e: &dyn fmt::Display| LoadError::new(path, format!("{what}: {e}"));
+    let too_long = || LoadError::new(path, TOO_LONG);
     let file = File::open(path).map_err(|e| LoadError::new(path, e))?;
     let stream = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -235,42 +311,73 @@ fn decode_at_most(path: &Path, max_values: usize) -> Result<SampleData, LoadErro
         .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(|e| fail("no decoder", &e))?;
 
-    let (mut rate, mut channels) = (0_u32, 0_usize);
-    let mut data: Vec<i16> = Vec::new();
+    let (mut rate, mut channels, mut frames) = (0_u32, 0_usize, 0_usize);
+    let mut data: Vec<Vec<i16>> = Vec::new();
     while let Some(packet) = format.next_packet().map_err(|e| fail("read", &e))? {
+        if budget.over() {
+            return Err(too_long());
+        }
         if packet.track_id != track_id {
             continue;
         }
         let buffer = decoder.decode(&packet).map_err(|e| fail("decode", &e))?;
         if channels == 0 {
             rate = buffer.spec().rate();
-            channels = buffer.spec().channels().count();
+            channels = buffer.num_planes();
             if !(1..=2).contains(&channels) {
                 let what = format!("{channels} channels; a sample is mono or stereo");
                 return Err(LoadError::new(path, what));
             }
-            if let Some(frames) = expected_frames {
-                if (frames as usize).saturating_mul(channels) > max_values {
-                    return Err(LoadError::new(path, TOO_LONG));
-                }
-                data.reserve_exact(frames as usize * channels);
+            let expected = expected_frames.map_or(0, |f| usize::try_from(f).unwrap_or(usize::MAX));
+            let values = expected.saturating_mul(channels);
+            if !budget.take(values) {
+                return Err(too_long());
             }
+            *taken = values;
+            data = match shape {
+                Shape::Interleaved => vec![Vec::with_capacity(values)],
+                Shape::PerChannel => (0..channels)
+                    .map(|_| Vec::with_capacity(expected))
+                    .collect(),
+            };
+        } else if buffer.num_planes() != channels {
+            return Err(LoadError::new(path, "the number of channels changes"));
         }
-        let at = data.len();
-        if at + buffer.samples_interleaved() > max_values {
-            return Err(LoadError::new(path, TOO_LONG));
+        let (at, to) = (frames, frames + buffer.frames());
+        if to * channels > *taken {
+            if !budget.take(to * channels - *taken) {
+                return Err(too_long());
+            }
+            *taken = to * channels;
         }
-        data.resize(at + buffer.samples_interleaved(), 0);
-        buffer.copy_to_slice_interleaved(&mut data[at..]);
+        match (shape, data.as_mut_slice()) {
+            (Shape::Interleaved, [all]) => {
+                all.resize(to * channels, 0);
+                buffer.copy_to_slice_interleaved(&mut all[at * channels..]);
+            }
+            (Shape::PerChannel, [mono]) => {
+                mono.resize(to, 0);
+                buffer.copy_to_slice_planar(&mut [&mut mono[at..]]);
+            }
+            (Shape::PerChannel, [left, right]) => {
+                left.resize(to, 0);
+                right.resize(to, 0);
+                buffer.copy_to_slice_planar(&mut [&mut left[at..], &mut right[at..]]);
+            }
+            _ => unreachable!("one vector, or one for each of one or two channels"),
+        }
+        frames = to;
     }
-    if data.is_empty() || rate == 0 {
+    if frames == 0 || rate == 0 {
         return Err(LoadError::new(path, "the file has no sound in it"));
     }
-    data.shrink_to_fit();
-    Ok(SampleData {
+    for values in data.iter_mut() {
+        values.shrink_to_fit();
+    }
+    Ok(DecodedFile {
         rate: rate as f32,
         channels,
-        frames: data.len() / channels,
+        frames,
         data,
     })
 }

@@ -53,7 +53,7 @@
   import { metrics } from "../../state/metrics.svelte";
   import { shownRows } from "../../shell/panes.svelte";
   import { arrangeView, DEFAULT_ARRANGE_BAR, prView, scrollToTick, visibleTicks, zoomArrangeBy } from "../../state/view.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel, pointerHeld } from "../../state/drag.svelte";
   import { shownTick, ticksPerBar, ticksPerBeat } from "../../time/position";
   import { eachLine, mapOf, nearestBarTick, nearestBeatTick, snapToStep } from "../../time/bars";
   import type { GridLine } from "../../gl/slot";
@@ -101,13 +101,10 @@
   let scrollTick = $state(0);
   /** Whether to page along with the playhead. Stops when moved sideways by hand, and follows again on the next play. */
   let follow = true;
-  /**
-   * A pointer is held down inside the arrange (a clip, box select, ruler, marker, tempo point, lane or comp band drag).
-   * No paging then: drags count px from the press, so what is held would land a page away from the pointer.
-   */
-  let held = false;
-  const holdDown = () => (held = true);
-  const holdUp = () => (held = false);
+  // A release over the rows lets go of the pressed row there, once the drags held in that row have ended.
+  const holdUp = (e: Event) => {
+    if (!(e.target instanceof Node && lanesBox?.contains(e.target))) pressedRow = null;
+  };
   onMount(() => {
     const opts = { capture: true };
     window.addEventListener("pointerup", holdUp, opts);
@@ -418,7 +415,7 @@
   let pendingRev = $state<number | null>(null);
   const shownDrag = $derived.by(() => {
     const d = clipDrag ?? clipPending;
-    return d && d.press.moved ? d : null;
+    return d && d.press.moved && CD.dragShown(d, rowTracks) ? d : null;
   });
   /**
    * The big face only looks at which clips, and whether the original place gets a border (unless copying). It is not redrawn for the move amount.
@@ -437,7 +434,7 @@
     const d = shownDrag;
     if (!d) return null;
     if (d.kind === "repeat") return `r${d.group.map((g) => g.clip.id).join(",")}:${d.count}`;
-    return d.kind === "trim" ? `t${d.clip.id}:${d.start}:${d.end}` : `m${dragKey}:${d.toRow - d.row}`;
+    return d.kind === "trim" ? `t${d.clip.id}:${d.start}:${d.end}` : `m${dragKey}:${d.rows}`;
   });
   const dragShift = $derived.by(() => {
     const d = shownDrag;
@@ -460,9 +457,9 @@
     const handles: GlRect[] = [];
     const labels: Label[] = [];
     void waveBook.version;
-    const notesOf = (row: number, clip: ClipView) => {
+    const notesOf = (track: number, clip: ClipView) => {
       const had = takeFor(clip);
-      return had ? G.takeShapes(had, had.take) : shapesOf(rowTracks[row]?.id ?? -1, clip);
+      return had ? G.takeShapes(had, had.take) : shapesOf(track, clip);
     };
     const labelOf = (clip: ClipView, box: Lanes.Box): Label => ({
       id: clip.id,
@@ -480,42 +477,45 @@
     if (d.kind === "move") {
       // Draw all the clips on the rows they land on, with the start of the front clip and the top one at 0 (including parts that come into view as it moves).
       // Rows differ in height and bands lie between them, so the picture is made again when the rows change; sideways it moves with transform.
-      const rows = d.toRow - d.row;
+      const rows = d.rows;
+      const from = d.group.map((g) => rowOf(g.track));
       const first = Math.min(...d.group.map((g) => g.clip.start));
       const last = Math.max(...d.group.map((g) => g.clip.end));
       const local: Lanes.View = { pxPerTick, scrollX: first * pxPerTick, width: Infinity };
-      const boxes = d.group.map((g) => Lanes.movedClipBox(local, dims, rowTracks.length, g.row, rows, g.clip.start, g.clip.end));
+      const boxes = d.group.map((g, i) => Lanes.movedClipBox(local, dims, rowTracks.length, from[i]!, rows, g.clip.start, g.clip.end));
       const top = Math.min(...boxes.map((b) => b.y0));
       const bottom = Math.max(...boxes.map((b) => b.y1));
-      d.group.forEach(({ clip, row }, i) => {
+      d.group.forEach(({ clip, track: id }, i) => {
+        const row = from[i]!;
         const inner = boxes[i]!;
         const track = rowTracks[row + rows] ?? rowTracks[row];
         const colors = G.clipColorsFor(G.CLIP_SELECTED, track?.muted ?? false);
         const moved = { ...inner, y0: inner.y0 - top, y1: inner.y1 - top };
         if (clip.audio && track) paintAudioClip(rects, waves, handles, local, moved, track, clip, G.CLIP_SELECTED, null);
-        else G.paintClip(rects, local, dims, moved, colors, notesOf(row, clip));
+        else G.paintClip(rects, local, dims, moved, colors, notesOf(id, clip));
         labels.push(labelOf(clip, Lanes.movedClipBox(view, dims, rowTracks.length, row, rows, clip.start, clip.end)));
       });
       for (const h of handles) rects.push(h);
       place = { left: Lanes.tickToX(view, first), top, width: (last - first) * pxPerTick, height: bottom - top };
     } else if (d.kind === "repeat") {
       // The frames of the copies, in a box the full width of the group's rows (only the rectangles change with the count).
-      const rowsOf = d.group.map((g) => g.row);
+      const rowsOf = d.group.map((g) => rowOf(g.track));
       const top = Lanes.clipBox(view, dims, Math.min(...rowsOf), 0, 0).y0;
       const bottom = Lanes.clipBox(view, dims, Math.max(...rowsOf), 0, 0).y1;
-      const places = d.group.map((g) => ({ row: g.row, start: g.clip.start, end: g.clip.end }));
-      G.paintRepeats(rects, view, dims, places, CD.repeatBlock(d.group).length, d.count, { row: d.row, start: d.clip.start, end: d.clip.end });
+      const places = d.group.map((g, i) => ({ row: rowsOf[i]!, start: g.clip.start, end: g.clip.end }));
+      G.paintRepeats(rects, view, dims, places, CD.repeatBlock(d.group).length, d.count, { row: rowOf(d.track), start: d.clip.start, end: d.clip.end });
       for (const q of rects) q.y -= top;
       place = { left: 0, top, width: view.width, height: bottom - top };
     } else {
       // A clip being trimmed gets a box the full width of the row. Tick 0 of the take does not move (the notes stay at the same place in the song).
       const had = takeFor(d.clip);
       const clip = { start: d.start, end: d.end, takeOffset: d.clip.start + d.clip.takeOffset - d.start };
-      const box = Lanes.clipBox(view, dims, d.row, d.start, d.end);
+      const row = rowOf(d.track);
+      const box = Lanes.clipBox(view, dims, row, d.start, d.end);
       const notes = had
         ? G.takeShapes({ ...clip, takeOffset: had.start + had.takeOffset - d.start }, had.take)
-        : notesOf(d.row, d.clip).filter((n) => n.start >= d.start && n.start < d.end);
-      const track = rowTracks[d.row];
+        : notesOf(d.track, d.clip).filter((n) => n.start >= d.start && n.start < d.end);
+      const track = rowTracks[row];
       if (d.clip.audio && track) paintAudioClip(rects, waves, handles, view, box, track, { ...d.clip, ...clip }, G.CLIP_SELECTED, null);
       else G.paintClip(rects, view, dims, box, G.clipColorsFor(G.CLIP_SELECTED, track?.muted ?? false), notes);
       for (const h of handles) rects.push(h);
@@ -861,7 +861,7 @@
   );
 
   // When the piano roll scrolls sideways and the frame goes outside the overview, page the overview to show the frame (not while the frame is dragged).
-  let frameDrag: { x: number; tick: number } | null = null;
+  let frameDrag: { x: number; tick: number; letGo: () => void } | null = null;
   $effect(() => {
     const r = prRange;
     const width = viewWidth;
@@ -880,25 +880,27 @@
     const x = e.clientX - overviewSlot.getBoundingClientRect().left;
     if (x < Lanes.tickToX(view, prRange.start) || x > Lanes.tickToX(view, prRange.end)) return;
     e.preventDefault();
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    frameDrag = { x: e.clientX, tick: prView.scrollTick };
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: frameMove, end: (how) => (how === "up" ? frameUp() : frameCancel()) });
+    frameDrag = { x: e.clientX, tick: prView.scrollTick, letGo };
   }
   function frameMove(e: PointerEvent): void {
     if (!frameDrag) return;
     scrollToTick(frameDrag.tick + (e.clientX - frameDrag.x) / pxPerTick);
   }
   function frameUp(): void {
+    frameDrag?.letGo();
     frameDrag = null;
   }
-  // Esc: cancel the frame drag and go back to where it was before (spec 4).
-  onMount(() =>
-    onDragCancel(() => {
-      if (!frameDrag) return false;
-      scrollToTick(frameDrag.tick);
-      frameDrag = null;
-      return true;
-    }),
-  );
+  /** Esc (and the overview gone during the drag): cancel the frame drag and go back to where it was before (spec 4). */
+  function frameCancel(): boolean {
+    if (!frameDrag) return false;
+    frameDrag.letGo();
+    scrollToTick(frameDrag.tick);
+    frameDrag = null;
+    return true;
+  }
+  onMount(() => onDragCancel(frameCancel));
+  onDestroy(() => frameDrag?.letGo());
 
   // ---- Moving things: the playhead line, paging, the tip of the recording clip ----
 
@@ -1135,7 +1137,8 @@
   function frame(): void {
     const tick = shownTick(transport, current.telemetry, offsetUs === null ? null : performance.now() * 1000 + offsetUs);
     let scrollX = scrollTick * pxPerTick;
-    if (follow && !held) {
+    // No paging while a mouse button is held: drags count px from the press, so what is held would land a page away from the pointer.
+    if (follow && !pointerHeld()) {
       const next = Lanes.followScroll(tick * pxPerTick, scrollX, viewWidth);
       if (next !== scrollX) {
         scrollX = next;
@@ -1209,9 +1212,13 @@
     scrollTick = Math.max(0, anchor - x / pxPerTick);
   }
 
-  /** The wheel. With Mod held, zoom in or out sideways around the cursor (spec 3). */
+  /** The wheel. With Mod held, zoom in or out sideways around the cursor (spec 3). Nothing while a mouse button is held: drags count px from the press, so what is held would slip from the pointer. */
   function wheelOn(area: () => HTMLElement | undefined) {
     return (e: WheelEvent): void => {
+      if (pointerHeld()) {
+        e.preventDefault();
+        return;
+      }
       if (mac ? e.metaKey : e.ctrlKey) {
         e.preventDefault();
         const z = G.wheelZoomSteps(zoomWheel, e.deltaY, e.deltaMode);
@@ -1359,16 +1366,17 @@
     });
   });
 
-  let drag: { d: Ruler.RulerDrag; downX: number; left: number } | null = null;
+  let drag: { d: Ruler.RulerDrag; downX: number; left: number; letGo: () => void } | null = null;
   const still = () => metrics.px("space.1");
 
   function rulerDown(e: PointerEvent): void {
     // While recording or counting in, core takes neither a loop range nor a move of the play position.
     if (e.button !== 0 || busy) return;
-    const left = (e.currentTarget as HTMLElement).getBoundingClientRect().left;
+    const ruler = e.currentTarget as HTMLElement;
+    const left = ruler.getBoundingClientRect().left;
     const x = e.clientX - left;
-    drag = { d: Ruler.startRulerDrag(view, x, map, songLoop, metrics.px("space.2")), downX: x, left };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    const letGo = holdPointer(ruler, e, { move: rulerMove, end: (how, ev) => (how === "up" && ev ? rulerUp(ev) : rulerCancel()) });
+    drag = { d: Ruler.startRulerDrag(view, x, map, songLoop, metrics.px("space.2")), downX: x, left, letGo };
   }
   function rulerMove(e: PointerEvent): void {
     if (!drag) return;
@@ -1377,6 +1385,7 @@
   }
   function rulerUp(e: PointerEvent): void {
     if (!drag) return;
+    drag.letGo();
     const step = e.shiftKey ? null : rulerLine;
     const command = Ruler.rulerCommand(drag.d, view, drag.downX, e.clientX - drag.left, map, still(), step);
     drag = null;
@@ -1397,12 +1406,14 @@
   }
   function rulerCancel(): boolean {
     if (!drag) return false;
+    drag.letGo();
     drag = null;
     preview = null;
     return true;
   }
   // Esc: cancel the loop range drag and go back to the old range (spec 4).
   onMount(() => onDragCancel(rulerCancel));
+  onDestroy(() => drag?.letGo());
 
   // Press a clip: choose it. Press and move: move (copy with Alt); on a left or right edge (part.clip.edge), the length. While recording and during count-in, only choose.
   const busy = $derived(transport.state === "recording" || transport.state === "countIn");
@@ -1438,6 +1449,7 @@
     view,
     dims,
     tracks: rowTracks,
+    all: song.tracks,
     step: shift ? null : perBar,
     snap: (tick: number) => nearestBarTick(map, tick),
     stillPx: still(),
@@ -1455,6 +1467,15 @@
   );
   /** Pressed one of several selected clips. If released without moving, select only that one. */
   let clickedOnly: number | null = null;
+  /** Lets go of the pointer held by a box select or a clip drag. */
+  let lanesLetGo: (() => void) | null = null;
+  function holdLanes(lanes: HTMLElement, e: PointerEvent): void {
+    lanesLetGo = holdPointer(lanes, e, { move: lanesMove, end: (how, ev) => (how === "up" && ev ? lanesUp(ev) : cancelClipDrag()) });
+  }
+  function letGoLanes(): void {
+    lanesLetGo?.();
+    lanesLetGo = null;
+  }
 
   function lanesDown(e: PointerEvent): void {
     if (e.button !== 0) return;
@@ -1465,7 +1486,7 @@
     const lanes = e.currentTarget as HTMLElement;
     if (!hit) {
       boxSel = { x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, add: e.shiftKey };
-      lanes.setPointerCapture?.(e.pointerId);
+      holdLanes(lanes, e);
       return;
     }
     const id = hit.clip.id;
@@ -1489,7 +1510,11 @@
     clipPending = null;
     clipDrag = CD.startClipDrag(hit, p.x, p.y, { shift: e.shiftKey, alt: e.altKey }, CD.groupOf(rowTracks, ids));
     laneCursor = CD.clipDragCursor(clipDrag);
-    lanes.setPointerCapture?.(e.pointerId);
+    holdLanes(lanes, e);
+  }
+  /** A move over the clip area while nothing is held there (a held drag hears its moves through holdLanes). */
+  function lanesHover(e: PointerEvent): void {
+    if (!boxSel && !clipDrag) lanesMove(e);
   }
   function lanesMove(e: PointerEvent): void {
     const p = lanePoint(e);
@@ -1516,6 +1541,7 @@
     readingAt = dragReading.text ? { x: e.clientX - r.left, y: e.clientY - r.top } : null;
   }
   function lanesUp(e: PointerEvent): void {
+    letGoLanes();
     const b = boxSel;
     if (b) {
       boxSel = null;
@@ -1536,13 +1562,14 @@
     readingAt = null;
     if (!d.press.moved && clickedOnly !== null) send({ type: "selectClip", clip: clickedOnly });
     clickedOnly = null;
-    const command = CD.clipDragCommand(d, rowTracks);
+    const command = CD.clipDragCommand(d, rowTracks, song.tracks);
     if (!command) return;
     clipPending = d;
     pendingRev = null;
     void send(command).then((rev) => (pendingRev = rev ?? -Infinity));
   }
   function cancelClipDrag(): boolean {
+    letGoLanes();
     if (boxSel) {
       boxSel = null;
       return true;
@@ -1558,6 +1585,9 @@
   }
   onMount(() => onDragCancel(cancelClipDrag));
   onDestroy(cancelClipDrag);
+  $effect(() => {
+    if (clipDrag && !CD.dragShown(clipDrag, rowTracks)) untrack(cancelClipDrag);
+  });
 
   /** Where the ⟳ shows: the handle under the pointer, or the one held. */
   const repeatMark = $derived.by(() => {
@@ -1583,7 +1613,7 @@
     const { last } = CD.repeatBlock(group);
     // The clip right-clicked, else the upper one of those that end last.
     const on = group.find((g) => g.clip.id === repeatBox.at) ?? group.find((g) => g.clip.end === last)!;
-    const box = Lanes.clipBox(view, dims, on.row, on.clip.start, on.clip.end);
+    const box = Lanes.clipBox(view, dims, rowOf(on.track), on.clip.start, on.clip.end);
     const x = Math.min(Math.max(Lanes.tickToX(view, last), 0), Math.max(0, view.width - repeatW));
     return { clips: group.map((g) => g.clip.id), x, y: box.y0 + dims.mark + dims.hair };
   });
@@ -1716,8 +1746,8 @@
       // No step, so usable while recording too.
       aiPointMenuRow(current.state!, menuAt, send),
       { kind: "separator" },
-      opMenuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1 }), t("key.take")),
-      opMenuRow("menu.prevTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: -1 }), shiftKey(t("key.take"))),
+      opMenuRow("menu.nextTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: 1, clip: clip.id }), t("key.take")),
+      opMenuRow("menu.prevTake", change && clip.takes > 1, () => send({ type: "stepTake", delta: -1, clip: clip.id }), shiftKey(t("key.take"))),
       { ...opMenuRow("menu.deleteTake", change && clip.takes > 1 && !comped, () => send({ type: "deleteTake", clip: clip.id })), hint: whileComp },
       { ...opMenuRow("menu.deleteOtherTakes", change && clip.takes > 1 && !comped, () => send({ type: "deleteOtherTakes", clip: clip.id })), hint: whileComp },
       ...compRows,
@@ -1826,9 +1856,6 @@
       bind:clientWidth={overviewWidth}
       bind:clientHeight={overviewHeight}
       onpointerdown={frameDown}
-      onpointermove={frameMove}
-      onpointerup={frameUp}
-      onpointercancel={frameUp}
     >
       <div class="fill" use:glSlot={{ kind: "rects", rects: overviewLines.rects, shiftX: view.scrollX - overviewLines.from }}></div>
       {#if prRange}<div class="fill" use:glSlot={{ kind: "rects", rects: rangeFrame }}></div>
@@ -1842,10 +1869,7 @@
   <section
     class="arrange"
     style:height="{height}px"
-    onpointerdowncapture={() => {
-      focusArrange();
-      holdDown();
-    }}
+    onpointerdowncapture={focusArrange}
   >
     <div class="head" onwheel={wheelHeads}>
       <div class="row title-row">
@@ -1920,9 +1944,6 @@
         class="ruler bars"
         role="presentation"
         onpointerdown={rulerDown}
-        onpointermove={rulerMove}
-        onpointerup={rulerUp}
-        onpointercancel={rulerCancel}
       >
         <div class="bar-strip" style:transform="translateX({-view.scrollX}px)">
           {#each barNumbers as b (b.n)}
@@ -1968,10 +1989,8 @@
         style:cursor={laneCursor}
         onpointerdown={lanesDown}
         onpointerdowncapture={pressRow}
-        onpointermove={lanesMove}
-        onpointerup={lanesUp}
+        onpointermove={lanesHover}
         onpointerupcapture={() => (pressedRow = null)}
-        onpointercancel={cancelClipDrag}
         onpointercancelcapture={() => (pressedRow = null)}
         onpointerleave={() => (repeatHover = clipDrag ? repeatHover : null)}
         oncontextmenu={lanesContext}

@@ -403,6 +403,17 @@ describe("the box of 「並べかえの試し聞き」", () => {
     expect(sectionCommands()).toEqual([{ type: "endHearSections" }, { type: "endHearSections" }]);
   });
 
+  it("「順番」 pressed again while an order is heard keeps showing that order", () => {
+    show(scene("r14K1Heard"));
+    expect(entries()).toEqual(["サビ", "Aメロ", "サビ"]);
+    app.setHeardEntry(2);
+    flushSync();
+    press(q('[data-test="sections-order"]'));
+    expect(text(button("hear"))).toBe("止める");
+    expect(entries()).toEqual(["サビ", "Aメロ", "サビ"]);
+    expect(qa('[data-test="section-order-entry"]').map((e) => e.classList.contains("sounding"))).toEqual([false, false, true]);
+  });
+
   it("「閉じる」 and Esc close it and end what is heard; a press outside does not", () => {
     show(scene("r14K1Heard"));
     document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));

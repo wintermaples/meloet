@@ -21,12 +21,15 @@ impl Play {
         let index = self.track_index(id)?;
         let said = self.track_ref(id)?;
         let e = edit::delete_track(self.doc(), id).ok()?;
+        if self.refuses(&e) {
+            return None;
+        }
         if self.song.session.play_target == Some(id) {
             let left = &e.doc.tracks;
             self.song.session.play_target = left.get(index).or_else(|| left.last()).map(|t| t.id);
             self.selected_track_changed(Some(id));
         }
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         Some(StatusMessage::TrackDeleted { track: said })
     }
 
@@ -44,7 +47,9 @@ impl Play {
                     return None;
                 }
                 let e = edit::remove_instrument(self.doc(), TrackId(track)).ok()?;
-                self.apply(e, effects);
+                if !self.apply(e, effects) {
+                    return None;
+                }
                 let track = self.track_ref(TrackId(track))?;
                 Some(StatusMessage::InstrumentPluginRemoved { track })
             }
@@ -62,10 +67,7 @@ impl Play {
             return false;
         }
         match mixer::remove_missing(self.doc(), missing) {
-            Ok(e) => {
-                self.apply(e, effects);
-                true
-            }
+            Ok(e) => self.apply(e, effects),
             Err(_) => false,
         }
     }
@@ -123,9 +125,12 @@ impl Play {
                 made.edit.doc = e.doc;
             }
         }
+        if self.refuses(&made.edit) {
+            return None;
+        }
         let folded = made.folded(&self.song.session.folded_lanes);
         let before = self.song.session.play_target.replace(made.track);
-        self.apply(made.edit, effects);
+        let _made = self.apply(made.edit, effects);
         self.song.session.folded_lanes.extend(folded);
         self.selected_track_changed(before);
         None
@@ -136,7 +141,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edit::rename_track(self.doc(), TrackId(track), name) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -146,7 +151,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edit::move_track(self.doc(), TrackId(track), to as usize) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -158,7 +163,7 @@ impl Play {
             return;
         };
         if let Ok(e) = edit::set_track_color(self.doc(), TrackId(track), color) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

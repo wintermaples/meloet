@@ -43,7 +43,7 @@ impl Play {
             };
             self.rest_with(key, edit, effects);
         } else if let Ok(e) = edit {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

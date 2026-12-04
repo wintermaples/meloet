@@ -1366,8 +1366,20 @@ impl Links {
             } => {
                 let source = numbers.of(&shared.held.sources, &keyboard);
                 if let MidiEvent::Control { controller, value } = event
-                    && let Some(tell) = shared.knobs.saw(channel, controller, value)
+                    && let release = hands.lets_go(&keyboard, controller, value)
+                    && let Some(tell) = shared.knobs.saw(channel, controller, value, release)
                 {
+                    // The instrument hears no more of this controller: what the keyboard
+                    // holds of it is let go first.
+                    if hands.holds(&keyboard, controller) {
+                        let rest = MidiEvent::Control {
+                            controller,
+                            value: 0,
+                        };
+                        hands.saw(&keyboard, rest);
+                        shared.held.sources.saw(source, rest);
+                        play_key(rest, t_us, source, &shared, &mut midi_in, &hub, &tx);
+                    }
                     if tell {
                         let _ = tx.send(Msg::Knobs);
                     }
@@ -1433,6 +1445,18 @@ impl Links {
                     last_played.clear();
                 }
                 let _ = tx.send(Msg::Input(Input::KeyboardRemoved { id }, None));
+            }
+            MidiMessage::Overrun => {
+                // A release may have been dropped: every keyboard lets go here, as one pulled
+                // out does, and stays.
+                let t_us = meloet_engine::monotonic_us();
+                for (keyboard, events) in hands.let_go_every() {
+                    let source = numbers.of(&shared.held.sources, &keyboard);
+                    for event in events {
+                        play_key(event, t_us, source, &shared, &mut midi_in, &hub, &tx);
+                    }
+                }
+                shared.held.sources.let_go_all();
             }
             MidiMessage::Ready => {
                 let _ = tx.send(Msg::Input(Input::MidiBack, None));
@@ -3750,9 +3774,23 @@ impl Worker {
                             }
                         }
                     }
-                    Effect::RemoveRecovery => {
+                    Effect::SetRecoveryAside => {
                         if let Some(writer) = &self.recovery {
-                            writer.remove();
+                            writer.set_aside();
+                        }
+                    }
+                    Effect::SwapRecovery => {
+                        if let Some(writer) = &self.recovery {
+                            writer.swap();
+                        }
+                    }
+                    Effect::RemoveRecovery | Effect::RemoveKeptRecovery => {
+                        if let Some(writer) = &self.recovery {
+                            if matches!(effect, Effect::RemoveRecovery) {
+                                writer.remove();
+                            } else {
+                                writer.remove_kept();
+                            }
                         }
                         // The song brought back was let go of, the kept recording with it.
                         if !matches!(self.input.kept_note, input::KeptNote::None) {
@@ -4064,15 +4102,18 @@ impl Worker {
                             inputs.push_back(Input::MidiPicked(None));
                         }
                     }
-                    Effect::ReadMidi { path, origin } => {
-                        let read = meloet_smf::import::read_path(&path);
-                        if let Err(why) = &read {
-                            eprintln!("meloet: {why}");
-                        }
+                    Effect::ReadMidi {
+                        path,
+                        origin,
+                        serial,
+                    } => {
+                        let (file, too_many) = read_midi(&path);
                         inputs.push_back(Input::MidiRead {
                             name: meloet_smf::import::file_name(&path),
                             origin,
-                            file: read.ok().map(Box::new),
+                            file,
+                            too_many,
+                            serial,
                         });
                     }
                     Effect::PickMaterialFolder => {
@@ -4492,14 +4533,38 @@ pub(crate) fn read_song(path: PathBuf, previous: bool) -> Input {
         },
         Err(e) => {
             eprintln!("meloet: cannot read {}: {e:?}", from.display());
-            let previous =
-                !previous && meloet_songfile::read(&meloet_songfile::previous_path(&path)).is_ok();
-            Input::SongUnreadable { path, previous }
+            let newer = match e {
+                meloet_songfile::ReadError::TooNew { version } => Some(version),
+                _ => None,
+            };
+            // A newer song is not "broken": its copy before is not offered in its place.
+            let previous = !previous
+                && newer.is_none()
+                && meloet_songfile::read(&meloet_songfile::previous_path(&path)).is_ok();
+            Input::SongUnreadable {
+                path,
+                previous,
+                newer,
+            }
         }
     }
 }
 
-/// Reads the recovery file in `dir`, and the song's file it names.
+/// The MIDI file at `path`, and whether it was refused for holding more notes than a read
+/// takes.
+pub(crate) fn read_midi(path: &Path) -> (Option<Box<meloet_smf::smf::Smf>>, bool) {
+    use meloet_smf::import::ReadError;
+    match meloet_smf::import::read_path(path) {
+        Ok(file) => (Some(Box::new(file)), false),
+        Err(why) => {
+            eprintln!("meloet: {why}");
+            (None, matches!(why, ReadError::TooManyNotes { .. }))
+        }
+    }
+}
+
+/// Reads the recovery file in `dir` and the kept one beside it, and the song's file each
+/// names.
 pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Option<RecoveryStart> {
     let read_saved = |path: &Path| {
         meloet_songfile::read(path)
@@ -4507,12 +4572,37 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
             .ok()
             .map(Box::new)
     };
-    let found = recovery::find(dir);
+    let mut found = recovery::find(dir);
+    let mut kept = recovery::find_kept(dir);
+    // With no recovery file, a kept file that does not read is told of as one.
+    if found.is_none() && matches!(kept, Some(recovery::Found::Unreadable { .. })) {
+        found = kept.take();
+    }
     // A recording of the input that was going on when meloet ended (docs/architecture.md
     // 22-7). With a recovery file that does not read, the note waits for the next start.
     let note = match found {
         Some(recovery::Found::Unreadable { .. }) => None,
         _ => crate::vocalrec::read_note(dir),
+    };
+    // Only the kept file was left: it is the recovery file from here on. (With a note, the
+    // recording was made over the song as saved, and the kept file stays beside that.)
+    if found.is_none() && note.is_none() && kept.is_some() {
+        if let Err(e) = recovery::bring_kept(dir) {
+            eprintln!("meloet: cannot rename the kept recovery file: {e}");
+        }
+        found = kept.take();
+    }
+    let kept_read = match kept {
+        Some(recovery::Found::Read(r)) => Some(Box::new(RecoveryStart::Read {
+            saved: r.path.as_deref().and_then(read_saved),
+            song: Box::new(r.song),
+            path: r.path,
+            cause: crate::state::cause_view(r.cause),
+            written_ms: r.written_ms,
+            vocals: None,
+            kept: None,
+        })),
+        _ => None,
     };
     let found = match (found, &note) {
         (Some(found), _) => found,
@@ -4549,6 +4639,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
                 cause: crate::state::cause_view(r.cause),
                 written_ms: r.written_ms,
                 vocals,
+                kept: kept_read,
             }
         }
         recovery::Found::Unreadable { kept, unread } => {
@@ -4561,6 +4652,7 @@ pub(crate) fn recovery_start(dir: &Path, names: meloet_model::Language) -> Optio
                 saved: unread
                     .path
                     .and_then(|p| read_saved(&p).map(|song| (p, song))),
+                behind: kept_read,
             }
         }
     })
@@ -4659,6 +4751,31 @@ fn key_to_sound_ms(record: LatencyRecord) -> Option<f32> {
     (us < LATENCY_SANE_US).then(|| us as f32 / 1000.0)
 }
 
+/// What the telemetry thread told the rules of the song's loudness last, and when.
+#[derive(Default)]
+struct LoudnessTold(Option<(i16, Instant)>);
+
+impl LoudnessTold {
+    /// The loudness to tell the rules for the reading `lufs` (`Readings::song_lufs`), if
+    /// any: one that moved by a step, now and then. A reading of no value is a play that is
+    /// measured anew, of this song or of one that took its place (which has no loudness
+    /// yet): its first value is told however near it is to the last one told.
+    fn tell(&mut self, lufs: i16, now: Instant) -> Option<f32> {
+        if lufs == TELEMETRY_NO_VALUE {
+            self.0 = None;
+            return None;
+        }
+        let far = |(told, at): (i16, Instant)| {
+            told.abs_diff(lufs) >= SONG_LUFS_STEP && now.duration_since(at) >= SONG_LUFS_EVERY
+        };
+        if !self.0.is_none_or(far) {
+            return None;
+        }
+        self.0 = Some((lufs, now));
+        Some(f32::from(lufs) / 100.0)
+    }
+}
+
 /// 60 Hz: sends the readings unless they repeat what was sent last, and tells the core thread
 /// what it sees of the stream.
 fn telemetry_loop(
@@ -4680,7 +4797,7 @@ fn telemetry_loop(
     let started = Instant::now();
     let mut too_loud = tooloud::Watch::default();
     let mut callbacks_seen = meters.callbacks();
-    let mut song_lufs_told = None;
+    let mut song_lufs_told = LoudnessTold::default();
     let mut compare_told = None;
     let mut crew_log = crewlog::CrewLog::default();
 
@@ -4814,15 +4931,8 @@ fn telemetry_loop(
             eq_spectrum: readings.eq_spectrum(),
         };
         // What a reference is made as loud as, now and then.
-        let lufs = readings.song_lufs();
-        if lufs != TELEMETRY_NO_VALUE
-            && song_lufs_told.is_none_or(|(told, at): (i16, Instant)| {
-                told.abs_diff(lufs) >= SONG_LUFS_STEP && at.elapsed() >= SONG_LUFS_EVERY
-            })
-        {
-            song_lufs_told = Some((lufs, Instant::now()));
-            let said = Input::SongLoudness(f32::from(lufs) / 100.0);
-            let _ = tx.send(Msg::Input(said, None));
+        if let Some(lufs) = song_lufs_told.tell(readings.song_lufs(), Instant::now()) {
+            let _ = tx.send(Msg::Input(Input::SongLoudness(lufs), None));
         }
         // How much louder the compared insert makes the sound, as it settles.
         if let Some((serial, louder)) = readings.compare()

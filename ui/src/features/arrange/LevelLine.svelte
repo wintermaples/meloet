@@ -17,7 +17,7 @@
   import { clipBox, rowHeight, rowTop, xToTick, type LaneDims, type View } from "../../geom/lanes";
   import { dbNumber, signedDb } from "../../model/format";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel, type HoldEnd } from "../../state/drag.svelte";
   import { audioDrag } from "./audioDrag.svelte";
   import { gainAtY, gainLineY, waveArea, type WaveArea } from "./audioClipGeom";
   import { hasLevel, levelMarks, levelPointAt, movedLine, onLevelLine, pointOnLine, shownLevel, type LevelMark } from "./level";
@@ -28,7 +28,7 @@
     clip: ClipView;
     row: number;
     pointer: number;
-    el: HTMLElement;
+    letGo: () => void;
     downX: number;
     downY: number;
     moved: boolean;
@@ -131,20 +131,20 @@
   const mine = (e: PointerEvent) => drag !== null && e.pointerId === drag.pointer;
 
   function lanesDown(e: PointerEvent): void {
-    if (e.button !== 0 || busy || drag || over(e) || !root) return;
+    // One press starts one drag: a press another listener of the clip area took comes here marked, and one taken here goes no further.
+    if (e.defaultPrevented || e.button !== 0 || busy || drag || over(e) || !root) return;
     const p = point(e);
     const hit = hitAt(p, e.altKey);
     if (!hit) return;
-    e.stopPropagation();
+    e.stopImmediatePropagation();
     e.preventDefault();
     if (hit.kind === "line" && e.altKey) {
       const at = pointOnLine(view, hit.clip, p.x);
       void send({ type: "addLevelPoint", clip: hit.clip.id, tick: at.tick, db: at.db });
       return;
     }
-    const el = e.currentTarget as HTMLElement;
-    el.setPointerCapture?.(e.pointerId);
-    const base = { clip: hit.clip, row: hit.row, pointer: e.pointerId, el, downX: p.x, downY: p.y, moved: false };
+    const letGo = holdPointer(e.currentTarget as HTMLElement, e, { move: dragMove, end });
+    const base = { clip: hit.clip, row: hit.row, pointer: e.pointerId, letGo, downX: p.x, downY: p.y, moved: false };
     if (hit.kind === "point") {
       drag = { ...base, kind: "point", index: hit.mark.index, from: hit.clip.audio!.level, grabX: p.x - hit.mark.x, grabY: p.y - hit.mark.y, now: null };
       return;
@@ -159,15 +159,19 @@
   const shiftOf = (from: number, to: number) => Math.round((to - from) * 100) / 100;
 
   function lanesMove(e: PointerEvent): void {
-    const d = drag;
-    if (!d || !mine(e)) {
-      if (drag || e.buttons !== 0 || !root) return;
-      const p = point(e);
-      const hit = busy || over(e) ? null : hitAt(p, false);
-      hover = hit === null ? null : hit.kind === "point" ? { kind: "point", x: hit.mark.x, y: hit.mark.y } : { kind: "line", x: p.x, y: p.y };
+    if (drag) {
+      if (mine(e)) e.stopPropagation();
       return;
     }
-    e.stopPropagation();
+    if (e.buttons !== 0 || !root) return;
+    const p = point(e);
+    const hit = busy || over(e) ? null : hitAt(p, false);
+    hover = hit === null ? null : hit.kind === "point" ? { kind: "point", x: hit.mark.x, y: hit.mark.y } : { kind: "line", x: p.x, y: p.y };
+  }
+
+  function dragMove(e: PointerEvent): void {
+    const d = drag;
+    if (!d) return;
     const p = point(e);
     if (!d.moved && Math.hypot(p.x - d.downX, p.y - d.downY) < still()) return;
     const area = waveArea(dims, clipBox(view, dims, d.row, d.clip.start, d.clip.end));
@@ -190,16 +194,15 @@
   }
 
   function release(d: PointDrag | GainDrag): void {
-    if (d.el.hasPointerCapture?.(d.pointer)) d.el.releasePointerCapture(d.pointer);
+    d.letGo();
     drag = null;
     dragReading.text = null;
     reading = null;
   }
 
-  function lanesUp(e: PointerEvent): void {
+  function dragUp(): void {
     const d = drag;
-    if (!d || !mine(e)) return;
-    e.stopPropagation();
+    if (!d) return;
     release(d);
     let sent: Promise<number | null> | null = null;
     if (d.kind === "point" && d.now) {
@@ -229,10 +232,15 @@
   onMount(() => onDragCancel(cancel));
   onDestroy(cancel);
 
-  function lanesCancel(e: PointerEvent): void {
-    if (!mine(e)) return;
-    e.stopPropagation();
-    cancel();
+  /** The event that ended the drag: the clip area does not get it either. */
+  let endedBy: Event | null = null;
+  function end(how: HoldEnd, e: PointerEvent | null): void {
+    endedBy = e;
+    if (how === "up") dragUp();
+    else cancel();
+  }
+  function lanesEnd(e: PointerEvent): void {
+    if (e === endedBy) e.stopPropagation();
   }
 
   /** Twice on a point: it goes. Twice on the line of a clip with points: its volume is 0.0 dB, as the plain line's. */
@@ -254,7 +262,7 @@
       lanes.addEventListener(type, f, { capture: true });
       return () => lanes.removeEventListener(type, f, { capture: true });
     };
-    const off = [on("pointerdown", lanesDown), on("pointermove", lanesMove), on("pointerup", lanesUp), on("pointercancel", lanesCancel), on("dblclick", lanesDouble)];
+    const off = [on("pointerdown", lanesDown), on("pointermove", lanesMove), on("pointerup", lanesEnd), on("pointercancel", lanesEnd), on("dblclick", lanesDouble)];
     lanes.addEventListener("pointerleave", leave);
     return () => {
       off.forEach((f) => f());

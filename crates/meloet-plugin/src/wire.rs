@@ -495,24 +495,31 @@ impl From<std::io::Error> for WireError {
 }
 
 /// Writes one frame. A partly written frame cannot be told from a good one by the reader, so
-/// the socket is of no more use after an error.
+/// the socket is of no more use after an error of the kind `Io`; a `Malformed` one wrote
+/// nothing.
 pub fn write_frame<T: Serialize>(
     to: &mut impl Write,
     message: &T,
     blob: &[u8],
 ) -> Result<(), WireError> {
-    let text = serde_json::to_vec(message).map_err(|e| WireError::Malformed(e.to_string()))?;
-    if text.len() > MAX_TEXT_LEN || blob.len() > MAX_BLOB_LEN {
-        return Err(WireError::Malformed("too long".into()));
-    }
-    let mut head = [0u8; 8];
-    head[..4].copy_from_slice(&(text.len() as u32).to_le_bytes());
-    head[4..].copy_from_slice(&(blob.len() as u32).to_le_bytes());
-    to.write_all(&head)?;
-    to.write_all(&text)?;
+    let start = frame_start(message, blob.len())?;
+    to.write_all(&start)?;
     to.write_all(blob)?;
     to.flush()?;
     Ok(())
+}
+
+/// The bytes of a frame that come before its blob of `blob_len` bytes: the head and the text.
+pub fn frame_start<T: Serialize>(message: &T, blob_len: usize) -> Result<Vec<u8>, WireError> {
+    let text = serde_json::to_vec(message).map_err(|e| WireError::Malformed(e.to_string()))?;
+    if text.len() > MAX_TEXT_LEN || blob_len > MAX_BLOB_LEN {
+        return Err(WireError::Malformed("too long".into()));
+    }
+    let mut start = Vec::with_capacity(8 + text.len());
+    start.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    start.extend_from_slice(&(blob_len as u32).to_le_bytes());
+    start.extend_from_slice(&text);
+    Ok(start)
 }
 
 /// Reads one frame: the message and its blob.

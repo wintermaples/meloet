@@ -63,3 +63,48 @@ fn a_track_brought_down_by_the_drums_is_so_in_its_own_file_and_the_files_add_up_
     let differ = (alone.iter().zip(&tracks[0])).fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
     assert!(differ > 0.01, "the key changed nothing: {differ}");
 }
+
+#[test]
+fn a_bounce_hears_the_key_of_its_effects_and_only_its_track_is_in_the_file() {
+    use crate::play::bounce::bounce_doc;
+    let place = Place::new("bounce-keys");
+    let (doc, parts) = song();
+    let lead = StripId::Track(parts.lead);
+    let kind = EffectKind::Compressor;
+    let doc = mixer::add_effect(&doc, lead, 1, kind).unwrap().doc;
+    let values = presets::find(kind, "kickDuck").unwrap().values_of(kind);
+    let mut own = doc.clone();
+    for (param, value) in values.into_iter().enumerate() {
+        own = (mixer::set_param(&own, lead, 1, kind, param as u32, value))
+            .map_or(own.clone(), |e| e.doc);
+    }
+    let keyed = (mixer::set_key(&own, parts.lead, 1, Some(parts.drums)).unwrap()).doc;
+    place.files_of(&keyed);
+    let span = (0, 2 * BAR);
+    let render = |id: u64, doc: &meloet_model::Doc, per_track: bool| {
+        let mut job = place.job(id, doc, span, ExportTail::Off);
+        job.per_track = per_track;
+        let run = place.start(place.setup(job));
+        run.rendered();
+        run.pass(0)
+    };
+    let most = |a: &[f32], b: &[f32]| {
+        assert_eq!(a.len(), b.len());
+        (a.iter().zip(b)).fold(0.0f32, |m, (a, b)| m.max((a - b).abs()))
+    };
+    let bounce = crate::state::BOUNCE_JOBS;
+    let song = bounce_doc(&keyed, parts.lead).unwrap();
+    let with_key = render(bounce + 1, &song, false);
+    let without = render(bounce + 2, &bounce_doc(&own, parts.lead).unwrap(), false);
+    assert!(
+        with_key.iter().any(|s| s.abs() > 0.01),
+        "the bounce is silent"
+    );
+    let differ = most(&with_key, &without);
+    assert!(differ > 0.01, "the bounce did not hear its key: {differ}");
+
+    // The drums are not in the file: it is the lead's own file of 「トラックごと」 of that song.
+    let alone = render(3, &song, true);
+    let off = most(&with_key, &alone);
+    assert!(off < 1e-6, "more than the track is in the file: {off}");
+}

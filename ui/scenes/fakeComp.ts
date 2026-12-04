@@ -59,7 +59,7 @@ export function fakeShowTake(clip: ClipView, number: number, files: ReadonlyMap<
 export function reduceComp(state: FakeState, command: Command, files: ReadonlyMap<number, FakeAudio>): Change[] | null {
   const deleting = command.type === "deleteTake" || command.type === "deleteOtherTakes";
   if (command.type !== "setComp" && command.type !== "clearComp" && command.type !== "stepTake" && !deleting) return null;
-  const id = command.type === "stepTake" ? state.arrange.selectedClip : command.clip;
+  const id = command.type === "stepTake" ? (command.clip ?? state.arrange.selectedClip) : command.clip;
   const found = state.song.tracks.flatMap((t) => t.clips).find((c) => c.id === id);
   const listed = (found?.audio?.takes.length ?? 0) >= 2;
   if (command.type === "stepTake" && !listed) return null;

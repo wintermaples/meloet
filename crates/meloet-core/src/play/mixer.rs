@@ -247,7 +247,7 @@ impl Play {
         match let_go {
             LetGo::Free => {
                 if let Ok(e) = edit(self) {
-                    self.apply(e, effects);
+                    let _made = self.apply(e, effects);
                 }
             }
             LetGo::Rest(key) => {
@@ -396,13 +396,13 @@ impl Play {
     /// track changes or `db` is not above 0.
     pub fn lower_all_tracks(&mut self, db: f32, effects: &mut Vec<Effect>) {
         if let Ok(e) = mixer::lower_all_tracks(self.doc(), f64::from(db)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
     pub fn toggle_return_mute(&mut self, bus: SendBus, effects: &mut Vec<Effect>) {
         if let Ok(e) = mixer::toggle_return_mute(self.doc(), bus_of(bus)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -416,7 +416,9 @@ impl Play {
         let effect = effect_name(self.doc().insert(strip, slot)?);
         let e = mixer::remove_effect(self.doc(), strip, slot).ok()?;
         let lanes = self.lane_count();
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         Some(StatusMessage::EffectRemoved {
             insert: insert_ref(strip, slot),
             effect,
@@ -439,7 +441,9 @@ impl Play {
         let effect = effect_name(held);
         let e = mixer::toggle_bypass(self.doc(), strip, slot).ok()?;
         let bypassed = matches!(e.step, StepKind::Bypass { bypassed: true, .. });
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         Some(StatusMessage::EffectBypassed {
             insert: insert_ref(strip, slot),
             effect,
@@ -456,7 +460,9 @@ impl Play {
     ) -> Option<StatusMessage> {
         let (strip, slot) = (strip_id(insert.strip), usize::from(insert.slot));
         let e = mixer::move_insert(self.doc(), strip, slot, usize::from(to)).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         let inserts = &self.doc().channel(strip)?.inserts;
         Some(StatusMessage::InsertsReordered {
             strip: strip_ref(strip),
@@ -533,9 +539,11 @@ impl Play {
         let Ok(e) = mixer::add_effect(self.doc(), strip, slot, kind) else {
             return false;
         };
-        self.apply(e, effects);
-        self.pick(PluginPlace::Insert(strip, slot));
-        true
+        let made = self.apply(e, effects);
+        if made {
+            self.pick(PluginPlace::Insert(strip, slot));
+        }
+        made
     }
 
     /// Puts a plugin, as the shelf has it, into an empty slot and selects it. Returns
@@ -551,9 +559,11 @@ impl Play {
         let Ok(e) = mixer::add_plugin_effect(self.doc(), strip, slot, plugin) else {
             return false;
         };
-        self.apply(e, effects);
-        self.pick(PluginPlace::Insert(strip, slot));
-        true
+        let made = self.apply(e, effects);
+        if made {
+            self.pick(PluginPlace::Insert(strip, slot));
+        }
+        made
     }
 
     /// Puts `with` in place of what the slot holds, and selects it. Returns whether it did.
@@ -574,9 +584,11 @@ impl Play {
         let Ok(e) = edit else {
             return false;
         };
-        self.apply(e, effects);
-        self.pick(PluginPlace::Insert(strip, slot));
-        true
+        let made = self.apply(e, effects);
+        if made {
+            self.pick(PluginPlace::Insert(strip, slot));
+        }
+        made
     }
 
     /// What is at `place` now, as the panel can show it.

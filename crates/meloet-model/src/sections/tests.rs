@@ -1650,4 +1650,43 @@ fn every_section_of_every_song_splices_and_comes_back() {
     }
 }
 
+#[test]
+fn a_copy_after_a_last_point_that_only_says_it_ramps_is_not_ramped_into() {
+    let doc = plain(10_000, false, &[point(BAR, 12_000, true)]);
+    let new = duplicate_range(&doc, 0, 2 * BAR).unwrap();
+    assert_eq!(
+        tempos(&new),
+        [
+            (0, 10_000, false),
+            (BAR, 12_000, false),
+            (2 * BAR, 10_000, false),
+            (3 * BAR, 12_000, true)
+        ]
+    );
+    let map = TempoMap::new(&new.timeline);
+    assert_eq!(map.tempo_at((BAR + BAR / 2) as f64), 120.0);
+}
+
+#[test]
+fn bars_taken_out_after_a_ramp_leave_a_last_point_a_later_point_is_not_ramped_into() {
+    let doc = plain(
+        10_000,
+        false,
+        &[point(BAR, 12_000, true), point(3 * BAR, 14_000, false)],
+    );
+    for (from, to) in [(3 * BAR, 5 * BAR), (2 * BAR, 5 * BAR), (BAR, 5 * BAR)] {
+        let new = remove_time(&doc, from, to).unwrap();
+        assert!(!tempos(&new).last().unwrap().2, "{from}..{to}");
+        let later = crate::timeline::add_tempo_point(&new, 8 * BAR, tempo(9_000))
+            .unwrap()
+            .doc;
+        let map = TempoMap::new(&later.timeline);
+        assert_eq!(
+            map.tempo_at((7 * BAR) as f64),
+            map.tempo_at(from as f64),
+            "{from}..{to}"
+        );
+    }
+}
+
 mod arranged;

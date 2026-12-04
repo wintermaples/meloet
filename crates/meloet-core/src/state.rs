@@ -36,7 +36,7 @@ mod vocal;
 #[cfg(test)]
 pub(crate) use bounce::BOUNCE_JOBS;
 pub use bounce::BounceAsk;
-pub(crate) use bounce::is_bake_job;
+pub(crate) use bounce::{is_alone_job, is_bake_job};
 #[cfg(test)]
 pub(crate) use level::LEVEL_JOBS;
 pub use materials::MaterialTrialNews;
@@ -219,9 +219,11 @@ pub enum Input {
         from_previous: bool,
     },
     /// The other answer to [`Effect::ReadSong`]. `previous`: the copy kept beside it reads.
+    /// `newer`: the file is a song of that version, written by a newer meloet.
     SongUnreadable {
         path: PathBuf,
         previous: bool,
+        newer: Option<u32>,
     },
     /// At the start: the recovery folder had a file.
     RecoveryFound(Box<RecoveryStart>),
@@ -413,11 +415,15 @@ pub enum Input {
     /// The answer to [`Effect::PickMidi`]; `None` when the window was put away.
     MidiPicked(Option<PathBuf>),
     /// The answer to [`Effect::ReadMidi`]: the file's `name` (without its folder), and the
-    /// file, `None` when it is no MIDI file meloet reads.
+    /// file, `None` when it is no MIDI file meloet reads; `too_many` when that is because it
+    /// holds more notes than a read takes (`meloet_smf::import::MAX_READ_NOTES`).
+    /// `serial`: as [`Effect::ReadMidi`] gave it.
     MidiRead {
         name: String,
         origin: u64,
         file: Option<Box<meloet_smf::smf::Smf>>,
+        too_many: bool,
+        serial: u32,
     },
     /// From the telemetry thread: the insert compared under `serial` makes the sound this many
     /// dB louder (`meloet_analysis::live::Readings::compare`).
@@ -678,7 +684,15 @@ pub enum Effect {
         cause: RecoveryCause,
         ending: bool,
     },
+    /// Remove the recovery file and the kept one.
     RemoveRecovery,
+    /// The recovery file becomes the kept file ("戻さない"): what it holds stays as it is,
+    /// and the next write makes a new recovery file beside it.
+    SetRecoveryAside,
+    /// The recovery file and the kept file change places.
+    SwapRecovery,
+    /// Remove the kept file only ("消す").
+    RemoveKeptRecovery,
     /// The PC is ending and there is nothing to write.
     EndingReady,
     /// Show the file in the PC's file manager.
@@ -910,9 +924,11 @@ pub enum Effect {
     PickMidi,
     /// Read the MIDI file at `path` (`meloet_smf::import::read_path`), to go in at `origin`.
     /// Answer with [`Input::MidiRead`].
+    /// `serial`: `Play::serial` of the song the file is read for.
     ReadMidi {
         path: PathBuf,
         origin: u64,
+        serial: u32,
     },
     /// The PC's folder window for a folder of materials. Answer with
     /// [`Input::MaterialFolderPicked`].
@@ -1233,7 +1249,7 @@ impl Model {
             fader: buttons::Fader::default(),
             knobs: ties::Knobs::default(),
             favorites: settings.favorites,
-            plugins: Plugins::new(|name| std::env::var_os(name), settings.plugin_places),
+            plugins: Plugins::new(crate::plugvars::var, settings.plugin_places),
             catalog: Catalog::new(settings.shelf),
             rows_seen: 0,
             file_drop: None,
@@ -1366,11 +1382,15 @@ impl Model {
     pub fn handle(&mut self, input: Input) -> Vec<Effect> {
         let mut effects = Vec::new();
         let mut tone_on = None;
+        #[cfg(test)]
+        let went_round = matches!(input, Input::Held(_));
         // What waits for a batch of the AI link is handled later; only time passes now.
         let input = match input {
             Input::Held(held) => *held,
             input => (self.hold_for_batch(input, &mut effects)).unwrap_or(Input::Tick),
         };
+        #[cfg(test)]
+        let passed_batch = !went_round && !matches!(input, Input::Ai(_));
         match input {
             Input::Command(command) => tone_on = self.command(command, &mut effects),
             Input::KeyboardAdded(keyboard) => {
@@ -1804,6 +1824,8 @@ impl Model {
             Input::BounceBusy { job } => self.bounce_refused(job),
             Input::Pack(news) => self.pack_news(news, &mut effects),
             Input::ScreenUp => {
+                // The page that held a drag is gone: its release never comes.
+                self.play.cancel_mix_preview(&mut effects);
                 self.pack_screen_up(&mut effects);
                 self.songs_screen_up(&mut effects);
                 self.updates_screen_up(&mut effects);
@@ -1812,7 +1834,12 @@ impl Model {
             Input::NewVersion(version) => self.new_version_found(version),
             Input::OpenGiven(path) => self.open_given(path, &mut effects),
             Input::AiPort(port) => self.ai.port_said(port),
-            Input::Ai(ask) => self.ai_ask(ask, &mut effects),
+            Input::Ai(ask) => {
+                // The AI link reads and writes the song as it is heard, and a batch that
+                // begins is marked after the keyboard's values are steps.
+                self.commit_keyboard(&mut effects);
+                self.ai_ask(ask, &mut effects);
+            }
             // A batch of the AI link is one step: what is played meanwhile writes nothing.
             Input::StepKey { down: true, .. } if self.batch_open() => {}
             Input::StepKey {
@@ -1840,8 +1867,17 @@ impl Model {
             Input::SettingsImportPicked(path) => self.settings_import_picked(path, &mut effects),
             Input::SettingsFileRead(file) => self.settings_file_read(file, &mut effects),
             Input::MidiPicked(path) => self.midi_picked(path, &mut effects),
-            Input::MidiRead { name, origin, file } => {
-                self.midi_read(name, origin, file, &mut effects);
+            Input::MidiRead {
+                name,
+                origin,
+                file,
+                too_many,
+                serial,
+            } => {
+                // Read for a song that is not there any more.
+                if serial == self.play.serial() {
+                    self.midi_read(name, origin, file, too_many, &mut effects);
+                }
             }
             Input::MaterialFolderPicked(path) => self.material_folder_picked(path, &mut effects),
             Input::MaterialsScan(news) => self.materials_scan_news(news),
@@ -1931,6 +1967,12 @@ impl Model {
         self.play.sync_pieces(&mut effects);
         self.midi_follow();
         self.bounce_follow(&mut effects);
+        // A sound whose piece was read while a recording ran is a step: it waits for the
+        // batch too.
+        if !self.batch_open() {
+            let (said, made) = self.play.sampler_follow(&mut effects);
+            self.sampler_answer(said, made, &mut effects);
+        }
         // A baked sound that was just made is heard at once.
         self.play.sync_freeze(&mut effects);
         self.freeze_said();
@@ -1938,7 +1980,10 @@ impl Model {
         self.play.follow_retake(&mut effects);
         self.play.follow_take_table(&mut effects);
         self.play.want_onsets(&mut effects);
-        self.play.groove_follow(&mut effects);
+        // A groove that waited for its onsets is a step: it waits for the batch too.
+        if !self.batch_open() {
+            self.play.groove_follow(&mut effects);
+        }
         if let Some(n) = self.play.take_groove_notice() {
             self.notice = Some(n);
         }
@@ -1949,6 +1994,11 @@ impl Model {
         if !self.batch_open() {
             self.recovery_tick(&mut effects);
         }
+        #[cfg(test)]
+        assert!(
+            !passed_batch || self.batch_in_place(),
+            "an input that did not wait for the open batch made a step"
+        );
         if effects.iter().any(|e| matches!(e, Effect::AllNotesOff)) {
             self.play.step_keys_lost();
         }

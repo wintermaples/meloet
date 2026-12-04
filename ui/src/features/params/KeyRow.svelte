@@ -8,8 +8,10 @@
   import { t } from "../../text";
   import Button from "../../parts/Button.svelte";
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenu.svelte";
+  import { stripSlots } from "../../model/mix";
 
-  let { sel, choices }: { sel: SelectedInsert; choices: readonly KeyChoice[] } = $props();
+  /** `locked`: the effect of a frozen track; nothing is chosen. */
+  let { sel, choices, locked = false }: { sel: SelectedInsert; choices: readonly KeyChoice[]; locked?: boolean } = $props();
 
   const app = $derived(current.state!);
   const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
@@ -26,12 +28,15 @@
 
   let box = $state<HTMLElement>();
 
-  function choose(source: number | null): void {
-    if (source !== key) send({ type: "setKey", insert: sel.insert, source });
-  }
-
   function open(): void {
     const r = box?.getBoundingClientRect();
+    // The rows act on the effect the list was opened for, as long as it is still in that slot.
+    const insert = sel.insert;
+    const id = stripSlots(app.song, insert.strip)?.[insert.slot]?.id;
+    const choose = (source: number | null) => {
+      const now = stripSlots(current.state!.song, insert.strip)?.[insert.slot];
+      if (now && now.id === id && source !== now.key) send({ type: "setKey", insert, source });
+    };
     const entries: MenuEntry[] = [
       { kind: "row", label: "params.keyOwn", checked: key === null, usable: true, run: () => choose(null) },
       { kind: "separator" },
@@ -54,7 +59,7 @@
 <div class="row" data-test="param-key">
   <span class="name">{t("params.key")}</span>
   <div class="control" bind:this={box}>
-    <Button on={key !== null} disabled={busy} onclick={open} test="param-key-button">
+    <Button on={key !== null} disabled={busy || locked} onclick={open} test="param-key-button">
       <span class="choice">{t("params.keyChoice", { name: shown })}</span>
     </Button>
   </div>

@@ -39,6 +39,28 @@ type Core = Arc<dyn CoreHandle>;
 /// after SIGTERM (systemd's `TimeoutStopSec` for app scopes); this leaves time to end.
 const ENDING_WAIT: Duration = Duration::from_secs(3);
 
+/// Ends meloet without asking about unsaved changes, as when the PC ends: the recovery file
+/// is written (waiting for it no longer than `ENDING_WAIT`, off the calling thread), then
+/// meloet ends the usual way. A second call meanwhile changes nothing.
+pub(crate) fn end_without_asking(app: &AppHandle, core: Arc<dyn CoreHandle>) {
+    static ENDING: AtomicBool = AtomicBool::new(false);
+    if ENDING.swap(true, Relaxed) {
+        return;
+    }
+    let waiting = app.clone();
+    let waited = std::thread::Builder::new()
+        .name("meloet-ending".into())
+        .spawn(move || {
+            if !core.pc_ending(ENDING_WAIT) {
+                eprintln!("meloet: the recovery file was not written in time");
+            }
+            waiting.exit(0);
+        });
+    if waited.is_err() {
+        app.exit(0);
+    }
+}
+
 /// Takes the mp3 encoder's tuning knobs out of the environment, so that an exported mp3 is
 /// the same whatever the person's environment holds.
 fn clear_mp3_tuning() {
@@ -293,10 +315,14 @@ fn shell_request(
     app: &AppHandle,
     window: &WebviewWindow,
     core: &Weak<dyn CoreHandle>,
+    first: Option<&single::First>,
     request: ShellRequest,
 ) {
     let (pick, folder) = match request {
         ShellRequest::Exit => {
+            if let Some(first) = first {
+                first.end();
+            }
             app.exit(0);
             return;
         }
@@ -401,21 +427,30 @@ fn start_ai_link(core: &Arc<meloet_core::Core>) {
     }
 }
 
+/// What `first_or_hand_over` keeps for as long as meloet runs.
+enum Only {
+    First(Arc<single::First>),
+    /// Running without the check; the lock, when one was taken, keeps a later meloet out.
+    Alone {
+        _lock: Option<std::fs::File>,
+    },
+}
+
 /// Becomes the only meloet of this user, or hands the song file to the one that runs and ends
 /// here, before anything two would fight over is started.
-fn first_or_hand_over() -> (Option<single::First>, Option<std::path::PathBuf>) {
+fn first_or_hand_over() -> (Only, Option<std::path::PathBuf>) {
     let handed = single::Handed::from_start();
     let runtime = meloet_ai::Options::from_env().runtime_dir;
     match single::start(runtime.as_deref(), single::my_uid(), &handed) {
-        single::Start::First(first) => (Some(first), handed.song),
+        single::Start::First(first) => (Only::First(Arc::new(first)), handed.song),
         single::Start::Handed => std::process::exit(0),
         single::Start::NoAnswer(e) => {
             eprintln!("meloet: another meloet is running and does not answer: {e}");
             std::process::exit(1);
         }
-        single::Start::Alone(why) => {
+        single::Start::Alone { why, lock } => {
             eprintln!("meloet: cannot check for another meloet: {why}");
-            (None, handed.song)
+            (Only::Alone { _lock: lock }, handed.song)
         }
     }
 }
@@ -426,14 +461,7 @@ fn listen_for_later(
     core: Weak<dyn CoreHandle>,
     window: Arc<OnceLock<WebviewWindow>>,
 ) {
-    let listener = match first.listener.try_clone() {
-        Ok(listener) => listener,
-        Err(e) => {
-            eprintln!("meloet: the socket for a second meloet: {e}");
-            return;
-        }
-    };
-    let listened = single::listen(listener, single::my_uid(), move |handed| {
+    let listened = first.listen(single::my_uid(), move |handed| {
         if let (Some(song), Some(core)) = (handed.song, core.upgrade()) {
             core.open_given(song);
         }
@@ -451,7 +479,11 @@ fn main() {
     clear_mp3_tuning();
     #[cfg(feature = "dev-hooks")]
     devhooks::read_env();
-    let (first, song) = first_or_hand_over();
+    let (only, song) = first_or_hand_over();
+    let first = match &only {
+        Only::First(first) => Some(first.clone()),
+        Only::Alone { .. } => None,
+    };
     let core = Arc::new(meloet_core::Core::start(
         meloet_core::CoreOptions::from_env(),
     ));
@@ -506,16 +538,28 @@ fn main() {
                 os::webprocess::watch(&window);
                 let (app_handle, shell_window) = (app.handle().clone(), window.clone());
                 let weak = Arc::downgrade(&window_side);
+                let ending = first.clone();
                 window_side.set_shell(Box::new(move |request| {
-                    shell_request(&app_handle, &shell_window, &weak, request);
+                    shell_request(
+                        &app_handle,
+                        &shell_window,
+                        &weak,
+                        ending.as_deref(),
+                        request,
+                    );
                 }));
                 // The core decides when meloet ends (after asking about unsaved changes), and
                 // ends it through `ShellRequest::Exit`; the web process is stopped only then.
-                let closing = window_side.clone();
+                // With no page to ask on, the changes go to the recovery file instead.
+                let (closing, ending_app) = (window_side.clone(), app.handle().clone());
                 window.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
-                        closing.close_requested();
+                        if os::webprocess::gone() {
+                            end_without_asking(&ending_app, closing.clone());
+                        } else {
+                            closing.close_requested();
+                        }
                     }
                 });
                 // Files held over the window and let go of there (an SF2 file to add, audio
@@ -562,11 +606,11 @@ fn main() {
         .expect("failed to run meloet")
         .run(move |_app, event| {
             if let RunEvent::Exit = event {
+                if let Only::First(first) = &only {
+                    first.end();
+                }
                 os::webprocess::end();
                 core.stop();
-                if let Some(first) = &first {
-                    first.remove_socket();
-                }
             }
         });
 }

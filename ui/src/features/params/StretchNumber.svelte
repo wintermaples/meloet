@@ -5,7 +5,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import { metrics } from "../../state/metrics.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { dragSteps } from "../../model/clipFields";
 
   interface Props {
@@ -47,10 +47,11 @@
     });
   });
 
+  let letGo: (() => void) | null = null;
   function ondown(e: PointerEvent): void {
     if (e.button !== 0 || disabled) return;
     e.preventDefault();
-    node?.setPointerCapture?.(e.pointerId);
+    letGo = holdPointer(node!, e, { move: onmove, end: (how) => (how === "up" ? onup() : cancel()) });
     fromY = e.clientY;
     dragging = true;
     held = value;
@@ -63,6 +64,8 @@
     dragReading.text = held === value ? null : reading(held).status;
   }
   function stop(): void {
+    letGo?.();
+    letGo = null;
     dragging = false;
     pointerAt = null;
     if (reading) dragReading.text = null;
@@ -99,9 +102,6 @@
   aria-valuenow={shown}
   data-test={test}
   onpointerdown={ondown}
-  onpointermove={onmove}
-  onpointerup={onup}
-  onpointercancel={cancel}
   ondblclick={() => {
     if (!disabled) ontype();
   }}>{text(shown)}</span

@@ -19,7 +19,7 @@ use meloet_model::edit::{Edit, EditError};
 use meloet_model::effects::{EffectKind as ModelEffect, ParamShape};
 use meloet_model::{
     Bus, Gain, InstrumentRef, LaneHome as Home, Pan, PluginPlace, SoundKnob, StepKind, StripId,
-    TrackId, knob_usable,
+    TickRange, TrackId, knob_usable,
 };
 use meloet_protocol::{
     AutoCurve, AutoSelection, AutoShape, AutoTarget, AutomationView, CurveKind, LaneCurve,
@@ -65,10 +65,13 @@ impl LaneNames {
 /// A lane as core names it: where it lives (a track, or the master) and what it moves.
 pub(super) type LaneKey = (Home, ModelTarget);
 
-/// What one hand writes: the values it sounded, in each pass of the loop.
+/// What one hand writes: the values it sounded, pass by pass.
 #[derive(Debug, Clone, Default)]
 struct Writing {
-    /// By lap, the oldest first.
+    /// The oldest first, each with the lap of the recording it was heard in. Inside a pass
+    /// the place heard never goes back: the loop turning, with or without a recording that
+    /// counts its laps, and a locate back each start the next pass. So a later pass is
+    /// written over an earlier one, and the values of two never mix.
     passes: Vec<(u32, Vec<AutoPoint>)>,
 }
 
@@ -76,18 +79,36 @@ impl Writing {
     fn add(&mut self, lap: u32, tick: u64, value: f32) {
         let point = AutoPoint::new(tick, value);
         match self.passes.last_mut() {
-            Some((l, points)) if *l == lap => points.push(point),
+            Some((l, points)) if *l == lap && points.last().is_none_or(|p| p.tick <= tick) => {
+                points.push(point);
+            }
             _ => self.passes.push((lap, vec![point])),
         }
     }
 
-    fn first_tick(&self) -> Option<u64> {
-        self.passes.first()?.1.first().map(|p| p.tick)
-    }
-
-    /// Whether it went on into a later pass of the loop.
-    fn looped(&self) -> bool {
-        self.passes.len() > 1
+    /// Where the frame of what is written starts: the earliest place a pass began at, and
+    /// the loop's head when that is earlier and the hand went on into a later turn of the
+    /// loop. A pass that began before the one before it, both inside the loop, is taken as
+    /// a turn.
+    fn frame_start(&self, loop_range: Option<TickRange>) -> Option<u64> {
+        let heads = || {
+            self.passes
+                .iter()
+                .filter_map(|(lap, p)| Some((*lap, p.first()?.tick)))
+        };
+        let first = heads().map(|(_, tick)| tick).min()?;
+        let inside = |range: TickRange, tick: u64| range.start() <= tick && tick < range.end();
+        let turned = |range: TickRange| {
+            heads()
+                .zip(heads().skip(1))
+                .any(|((lap, was), (next, now))| {
+                    lap != next || (now < was && inside(range, now) && inside(range, was))
+                })
+        };
+        match loop_range {
+            Some(range) if turned(range) => Some(first.min(range.start())),
+            _ => Some(first),
+        }
     }
 }
 
@@ -514,7 +535,7 @@ impl Play {
         }
         let step = self.steps_of(home, target);
         if let Ok((e, _)) = auto::add_lane(self.doc(), home, target, step) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -558,6 +579,96 @@ impl Play {
         row.is_some_and(|row| !matches!(row.shape, Shape::Continuous))
     }
 
+    /// How many values the parameter of a plugin takes that a lane of steps moves, while
+    /// the parameters panel shows that plugin; the song does not know it
+    /// (`auto::step_count`), and with another plugin shown nobody does.
+    fn plugin_step_count(&self, key: LaneKey) -> Option<u32> {
+        use meloet_plugin::wire::ParamShape as Shape;
+        self.lane_at(key).filter(|l| l.step)?;
+        let (place, param) = self.plugin_of_lane(key.0.track()?, key.1)?;
+        match self.shown_param(place, param)?.shape {
+            Shape::Continuous => None,
+            Shape::Stepped { steps } => Some(steps),
+            Shape::Toggle => Some(2),
+        }
+    }
+
+    /// A value a point of the lane `key` is given, on a step of a plugin's parameter.
+    fn on_plugin_step(&self, key: LaneKey, value: f32) -> f32 {
+        (self.plugin_step_count(key)).map_or(value, |steps| auto::on_step(value, steps))
+    }
+
+    /// `e`, which gave the points at `places` of its lane `id` their values, with those on
+    /// the steps of a plugin's parameter. `None` when nothing is left to change.
+    fn on_plugin_steps(&self, e: Edit, id: LaneId, places: &[usize]) -> Option<(Edit, LaneId)> {
+        let key = e.doc.lane(id).map(|(home, l)| (home, l.target));
+        match key.and_then(|key| self.plugin_step_count(key)) {
+            Some(steps) => auto::put_on_steps(self.doc(), e, id, places, steps).ok(),
+            None => Some((e, id)),
+        }
+    }
+
+    /// `edit`, made by a rule that knows the song alone, with the points it wrote or moved
+    /// in a lane of steps of a plugin's parameter on those steps, as far as they are known
+    /// here ([`Play::plugin_step_count`]); points the edit left as they were stay so.
+    /// `Unchanged` when that leaves the song as it is.
+    pub(super) fn rule_on_plugin_steps(&self, mut edit: Edit) -> Result<Edit, EditError> {
+        let before = self.doc();
+        let mut lanes = Vec::new();
+        for (was, now) in before.tracks.iter().zip(&edit.doc.tracks) {
+            if Arc::ptr_eq(was, now) || was.id != now.id {
+                continue;
+            }
+            for lane in now.automation.iter().filter(|l| l.step) {
+                let key = (Home::Track(now.id), lane.target);
+                let Some(steps) = self.plugin_step_count(key) else {
+                    continue;
+                };
+                let old = self.lane_at(key).map(|l| l.points.to_vec());
+                let old = old.unwrap_or_default();
+                let kept = |p: &AutoPoint| {
+                    (old.binary_search_by_key(&p.tick, |o| o.tick)).is_ok_and(|at| old[at] == *p)
+                };
+                let places: Vec<usize> = (lane.points.to_vec().iter().enumerate())
+                    .filter(|(_, p)| !kept(p))
+                    .map(|(i, _)| i)
+                    .collect();
+                if !places.is_empty() {
+                    lanes.push((key, lane.id, places, steps));
+                }
+            }
+        }
+        for (key, id, places, steps) in lanes {
+            match auto::put_on_steps(before, edit.clone(), id, &places, steps) {
+                Ok((on_steps, _)) => edit = on_steps,
+                // On its steps the lane is what it was: the edit is the rest of itself.
+                Err(EditError::Unchanged) => {
+                    let (Some(was), Home::Track(track)) = (before.lane_of(key.0, key.1), key.0)
+                    else {
+                        continue;
+                    };
+                    let tracks = &mut edit.doc.tracks;
+                    if let Some(t) = tracks.iter_mut().find(|t| t.id == track)
+                        && let Some(l) =
+                            (Arc::make_mut(t).automation.iter_mut()).find(|l| l.target == key.1)
+                    {
+                        *l = was.clone();
+                    }
+                    // But for the id the lane would have taken.
+                    let rest = meloet_model::Doc {
+                        next_id: before.next_id,
+                        ..edit.doc.clone()
+                    };
+                    if rest == *before {
+                        return Err(EditError::Unchanged);
+                    }
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(edit)
+    }
+
     /// `DeleteLane`. A lane that moved its target leaves it at the value of the line at the
     /// play line, so that the sound does not jump. A plugin keeps what
     /// the lane last gave it.
@@ -573,7 +684,7 @@ impl Play {
         {
             settle(&mut e, key, value);
         }
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
     }
 
     /// `FoldLane`. Not a step.
@@ -595,7 +706,9 @@ impl Play {
             return;
         };
         let flat = self.hand_place((home, l.target));
-        if let Ok((e, id, at)) = auto::add_point(self.doc(), LaneId(lane), tick, value, flat) {
+        if let Ok((e, id, at)) = auto::add_point(self.doc(), LaneId(lane), tick, value, flat)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &[at])
+        {
             self.apply_points(e, id, vec![at as u32], effects);
         }
     }
@@ -611,6 +724,7 @@ impl Play {
         let picked: Vec<usize> = points.iter().map(|&i| i as usize).collect();
         if let Ok((e, id, at)) =
             auto::move_points(self.doc(), LaneId(lane), &picked, d_tick, d_value)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &at)
         {
             let at = at.into_iter().map(|i| i as u32).collect();
             self.apply_points(e, id, at, effects);
@@ -668,6 +782,7 @@ impl Play {
         let lane = LaneId(lane);
         if let Ok((e, id, at)) =
             auto::insert_shape(self.doc(), lane, shape, start, end, rate, values, flat)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &at)
         {
             let at = at.into_iter().map(|i| i as u32).collect();
             self.apply_points(e, id, at, effects);
@@ -684,7 +799,9 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) {
         let picked: Vec<usize> = points.iter().map(|&i| i as usize).collect();
-        if let Ok((e, id)) = auto::scale_points(self.doc(), LaneId(lane), &picked, pivot, factor) {
+        if let Ok((e, id)) = auto::scale_points(self.doc(), LaneId(lane), &picked, pivot, factor)
+            && let Some((e, id)) = self.on_plugin_steps(e, id, &picked)
+        {
             let mut at = points.to_vec();
             at.sort_unstable();
             at.dedup();
@@ -708,7 +825,9 @@ impl Play {
         selected: Vec<u32>,
         effects: &mut Vec<Effect>,
     ) {
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return;
+        }
         self.auto.selected = (!selected.is_empty()).then_some(PointSel {
             lane,
             points: selected,
@@ -760,7 +879,9 @@ impl Play {
     ) -> Option<StatusMessage> {
         let key = (model_home(home), model_target(target));
         let e = auto::restore_lane(self.doc(), key.0, key.1).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         let Home::Track(track) = key.0 else {
             return Some(StatusMessage::MasterAutomationRestored);
         };
@@ -847,10 +968,11 @@ impl Play {
             return (LetGo::Free, false);
         };
         if !typed && lane.step && self.armed(key) && self.can_write() {
+            let place = self.on_plugin_step(key, place);
             if let Some((_, tick)) = heard
                 && let Ok((e, _)) = auto::write_press(self.doc(), key.0, key.1, tick, place)
             {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
             }
             return (LetGo::Written, false);
         }
@@ -881,22 +1003,27 @@ impl Play {
 
     /// The step of what a hand wrote.
     fn write_down(&mut self, key: LaneKey, w: &Writing, effects: &mut Vec<Effect>) {
-        let passes: Vec<Vec<AutoPoint>> = w.passes.iter().map(|(_, p)| p.clone()).collect();
-        let flat = self.hand_place(key);
+        let fit = |value| self.on_plugin_step(key, value);
+        let passes: Vec<Vec<AutoPoint>> = (w.passes.iter())
+            .map(|(_, pass)| (pass.iter().map(|p| AutoPoint::new(p.tick, fit(p.value)))).collect())
+            .collect();
+        let flat = fit(self.hand_place(key));
         if let Ok((e, _)) = auto::write(self.doc(), key.0, key.1, &passes, flat) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
     /// Puts `edit` into the song with the lanes of `rests` at rest, as one step; with no
     /// edit (the value was the song's already), the rest alone. The status line says so.
+    /// Returns whether a step was made.
+    #[must_use = "a step a frozen track refuses is not made"]
     pub(super) fn apply_resting(
         &mut self,
         edit: Option<Edit>,
         rests: &[LaneKey],
         own: bool,
         effects: &mut Vec<Effect>,
-    ) {
+    ) -> bool {
         let edit = match edit {
             Some(mut e) => {
                 for &(track, target) in rests {
@@ -916,16 +1043,17 @@ impl Play {
             }
         };
         let Some(e) = edit else {
-            return;
+            return false;
         };
-        if own {
-            self.apply_own(e, effects);
+        let made = if own {
+            self.apply_own(e, effects)
         } else {
-            self.apply(e, effects);
-        }
-        if let Some(&key) = rests.first() {
+            self.apply(e, effects)
+        };
+        if made && let Some(&key) = rests.first() {
             self.rested_notice(key);
         }
+        made
     }
 
     /// A mixer value was let go with its lane to rest: the value and the rest are one step.
@@ -935,7 +1063,7 @@ impl Play {
         edit: Result<Edit, EditError>,
         effects: &mut Vec<Effect>,
     ) {
-        self.apply_resting(edit.ok(), &[key], false, effects);
+        let _made = self.apply_resting(edit.ok(), &[key], false, effects);
     }
 
     /// The parameters panel set a plugin's parameter whose lane is to rest: the rest comes
@@ -996,7 +1124,7 @@ impl Play {
         let muted = lane.value_at(tick).unwrap_or(self.hand_place(key)) >= 0.5;
         let value = if muted { 0.0 } else { 1.0 };
         if let Ok((e, _)) = auto::write_press(self.doc(), track, ModelTarget::Mute, tick, value) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
         true
     }
@@ -1165,12 +1293,31 @@ impl Play {
         }
     }
 
-    /// The plugins whose window holds lanes went away: those lanes move again.
+    /// The plugin of `old` is loaded again under `new` and its visit went with it
+    /// (`visit_moved`): so do the lanes held from its window, which rest with that visit's
+    /// step. The window is gone, so no hand is on a parameter; one that writes ends with
+    /// the old plugin.
+    pub(super) fn touches_moved(&mut self, old: u64, new: u64) {
+        let rests = |t: &&mut Touch| t.ticket == old && matches!(t.hand, Hand::Rest);
+        for touch in self.auto.touches.iter_mut().filter(rests) {
+            (touch.ticket, touch.down) = (new, false);
+        }
+    }
+
+    /// The plugins whose window holds lanes went away: those lanes move again. A lane that
+    /// rests with the step of a visit stays held while the visit waits for its plugin (it
+    /// is loaded again, or its process is started again).
     pub(super) fn drop_gone_touches(&mut self, effects: &mut Vec<Effect>) {
         let plugs = &self.plugs;
+        let waits: Vec<u64> = (self.auto.touches.iter())
+            .filter(|t| matches!(t.hand, Hand::Rest) && plugs.of(t.ticket).is_some())
+            .map(|t| t.ticket)
+            .filter(|t| self.visit_waits(*t))
+            .collect();
         let mut gone = Vec::new();
         self.auto.touches.retain(|t| {
-            let keep = plugs.of(t.ticket).is_some_and(|p| p.sounds());
+            let keep = plugs.of(t.ticket).is_some_and(|p| p.sounds())
+                || (matches!(t.hand, Hand::Rest) && waits.contains(&t.ticket));
             if !keep {
                 gone.push(t.lane);
             }
@@ -1226,13 +1373,9 @@ impl Play {
                 let Hand::Write(w) = hand else {
                     return None;
                 };
-                let from_tick = match (w.looped(), self.doc().loop_range) {
-                    (true, Some(range)) => range.start(),
-                    _ => w.first_tick()?,
-                };
                 Some(WritingLane {
                     lane: lane_ref(key),
-                    from_tick,
+                    from_tick: w.frame_start(self.doc().loop_range)?,
                 })
             })
             .collect();
@@ -1316,7 +1459,7 @@ impl Play {
         }
         match auto::add_fade_out(self.doc(), bars) {
             Ok(e) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::NoTakes) => Some(StatusMessage::FadeOutNoClips),

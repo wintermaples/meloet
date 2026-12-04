@@ -74,7 +74,7 @@ impl Play {
             }
         }
         if let Ok(e) = normalize_clips(self.doc(), &gains) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
         match (failed, silent, limited) {
             (0, 0, 0) => None,
@@ -112,7 +112,9 @@ impl Play {
             return failed;
         };
         let count = done.follow_off;
-        self.apply(done.edit, effects);
+        if !self.apply(done.edit, effects) {
+            return failed;
+        }
         failed.or((count > 0).then_some(StatusMessage::ReverseFollowOff { count }))
     }
 }

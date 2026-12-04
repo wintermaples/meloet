@@ -37,7 +37,7 @@ impl Play {
             return;
         };
         if let Ok(e) = set_comp(self.doc(), ClipId(clip), (span.start, span.end), &named) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -47,7 +47,7 @@ impl Play {
             return;
         }
         if let Ok(e) = clear_comp(self.doc(), ClipId(clip)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

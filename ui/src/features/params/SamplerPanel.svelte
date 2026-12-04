@@ -9,19 +9,24 @@
   import { t } from "../../text";
   import { SAMPLER_LAYOUTS } from "../../model/sampler";
   import Button from "../../parts/Button.svelte";
+  import { keptLook } from "../../parts/keptLook.svelte";
   import SamplerRow from "./SamplerRow.svelte";
   import { keysOf, keysRows, pieceText, withField, type KeysField } from "./samplerRows";
 
-  let { track, view }: { track: number; view: SamplerView } = $props();
+  /** `locked`: the track is frozen; nothing here changes. */
+  let { track, view, locked = false }: { track: number; view: SamplerView; locked?: boolean } = $props();
 
-  const busy = $derived(current.state!.transport.state === "recording" || current.state!.transport.state === "countIn");
+  const busy = $derived(current.state!.transport.state === "recording" || current.state!.transport.state === "countIn" || locked);
   const layout = $derived<SamplerLayout>(view.form.kind === "keys" ? "keys" : view.form.by);
-  const keys = $derived<SamplerKeysView | null>(keysOf(view.form));
+  /** The intent carries every value: a change made before the state of the one before is here is built on what was sent. */
+  const sent = keptLook<SamplerKeysView>();
+  const keys = $derived<SamplerKeysView | null>(keysOf(view.form) && (sent.now ?? keysOf(view.form)));
   const rows = $derived(keys ? keysRows(view, keys) : []);
 
   function set(field: KeysField, v: number): void {
     if (!keys || busy) return;
-    send({ type: "setSamplerKeys", track, keys: withField(keys, field, v) });
+    const next = withField(keys, field, v);
+    sent.keep(next, send({ type: "setSamplerKeys", track, keys: next }));
   }
 </script>
 

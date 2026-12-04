@@ -2,6 +2,7 @@
 
 import { VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX, type VoicePresetView } from "../../bridge";
 import { t } from "../../text";
+import { tidy } from "../../model/valueClamp";
 
 /** The name on the button, before the mark ▾: 「声の音」, 「くっきり」 or 「くっきり（変えてあります）」. */
 export function voiceLabel(voice: VoicePresetView): string {
@@ -29,7 +30,7 @@ export const STRENGTH_HOME = VOICE_STRENGTH_DEFAULT;
 
 /** A typed 「強さ」 (「70」「70 %」「７０％」), brought into 0–100. undefined if it cannot be read. */
 export function parseStrength(text: string): number | undefined {
-  const s = text.normalize("NFKC").trim().replace(/\s*%$/, "");
+  const s = tidy(text).replace(/\s*%$/, "");
   if (!/^\d+(\.\d*)?$/.test(s)) return undefined;
   return clampStrength(Number(s));
 }

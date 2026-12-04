@@ -599,6 +599,8 @@ pub enum AiPutEnd {
     Same,
     /// The plugin refused it; the text is for the log.
     Refused(String),
+    /// The plugin's track was frozen meanwhile: the plugin has the song's state again.
+    Frozen(AiFrozen),
     /// The plugin's process stopped while it took it (the state may be broken): it is loaded
     /// again with the state it had before (with the song's state when an undo or a redo came
     /// meanwhile).
@@ -639,6 +641,8 @@ pub enum AiSetEnd {
     Step(Option<Box<HistoryRow>>),
     /// The plugin's state is the one the song has: no step.
     Same,
+    /// The plugin's track was frozen meanwhile: the plugin has the song's state again.
+    Frozen(AiFrozen),
     /// The plugin did not say its state (it stopped, or did not answer).
     NoState,
     /// The song's state was put back into the plugin before it said its state (undo, redo):
@@ -716,6 +720,13 @@ pub enum ProposalEnd {
     SongChanged,
 }
 
+/// A frozen track, as the AI link is told of it: its number from 1 and its name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiFrozen {
+    pub track: u32,
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum AiRefusal {
     Busy(AiBusy),
@@ -744,6 +755,8 @@ pub enum AiRefusal {
     BadTempo,
     /// The song is so already: nothing was to do. Not a failure.
     Unchanged,
+    /// It would change what this frozen track sounds like: no step was made.
+    Frozen(AiFrozen),
     /// It cannot be done; the text says why, for the AI.
     Cannot(String),
     /// A batch is open (another call's): no other write until it is closed.
@@ -767,6 +780,8 @@ pub enum AiRefusal {
     NoSuchPlugin,
     /// The plugin is not loaded (yet), or it stopped.
     PluginNotLoaded,
+    /// The plugin is not loaded because its track is frozen and sounds baked.
+    PluginFrozen(AiFrozen),
     /// The plugin is still taking a state the AI link gave it.
     PluginBusy,
     /// The parameter has an automation lane: write the lane.

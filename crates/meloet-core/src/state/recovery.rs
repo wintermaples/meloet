@@ -28,12 +28,18 @@ pub enum RecoveryStart {
         /// Vocals that were being recorded when meloet ended: they are clips of `song` now,
         /// which the recovery file does not hold yet.
         vocals: Option<KeptVocals>,
+        /// The kept file beside this one (changes dropped with "戻さない" before), read the
+        /// same way: a `Read` with no kept one of its own. "戻さない" brings it back.
+        kept: Option<Box<RecoveryStart>>,
     },
     Unreadable {
         /// Where the file that did not read was kept.
         kept: PathBuf,
         /// The song last saved, from the file the recovery file named, when that reads.
         saved: Option<(PathBuf, Box<Song>)>,
+        /// The kept file beside it, read as a `Read` with no kept one of its own: closing
+        /// the hint brings it back.
+        behind: Option<Box<RecoveryStart>>,
     },
 }
 
@@ -64,6 +70,8 @@ pub(super) struct Recovery {
     view: Option<RecoveryView>,
     /// What "戻さない" puts back.
     saved: Option<Doc>,
+    /// The kept file of the start, not brought back yet ("戻さない" or "閉じる" brings it).
+    second: Option<Box<RecoveryStart>>,
     /// The file that did not read.
     kept: Option<PathBuf>,
     /// The PC is ending: write once the song is free (a recording stopped and in the song).
@@ -92,7 +100,9 @@ impl Model {
                 written_ms,
                 saved,
                 vocals,
+                kept,
             } => {
+                self.recovery.second = kept;
                 let takes = song
                     .doc
                     .tracks
@@ -135,7 +145,11 @@ impl Model {
                     }
                 }
             }
-            RecoveryStart::Unreadable { kept, saved } => {
+            RecoveryStart::Unreadable {
+                kept,
+                saved,
+                behind,
+            } => {
                 let song = saved.map(|(path, song)| {
                     let name = song.doc.name.clone();
                     self.files.path = Some(path);
@@ -147,6 +161,7 @@ impl Model {
                 });
                 self.recovery.view = Some(RecoveryView::Unreadable { song });
                 self.recovery.kept = Some(kept);
+                self.recovery.second = behind;
                 self.recovery.seen = self.play.changes();
             }
         }
@@ -164,17 +179,29 @@ impl Model {
         let Some(saved) = self.recovery.saved.take() else {
             return;
         };
+        // The kept file of the start comes back in place of the question. The two files
+        // change places: the one let go of now is the kept one from here on. Its song has
+        // ids of its own, so it starts over the song as saved, as at the start.
+        if let Some(second) = self.recovery.second.take() {
+            self.recovery.changed_at_us = None;
+            effects.push(Effect::SwapRecovery);
+            self.recovery_start(*second, effects);
+            return;
+        }
         self.play.discard_recovered(saved, effects);
         self.recovery.view = None;
+        // What the file holds is kept as it is; a change from here on makes a new file.
+        self.recovery.written = None;
+        effects.push(Effect::SetRecoveryAside);
         self.notice = Some(StatusMessage::RecoveryDiscarded);
         self.ask_delete_recovery();
     }
 
-    /// "消す", asked right after "戻さない". The song stays as it is: undo still brings the
-    /// changes back, and they are written again as any other change.
+    /// "消す", asked right after "戻さない": the kept file goes, not a file written since.
+    /// The song stays as it is: undo still brings the changes back, and they are written
+    /// again as any other change.
     pub(super) fn delete_recovery(&mut self, effects: &mut Vec<Effect>) {
-        self.recovery.written = None;
-        effects.push(Effect::RemoveRecovery);
+        effects.push(Effect::RemoveKeptRecovery);
     }
 
     /// "ファイルの場所をひらく".
@@ -187,12 +214,24 @@ impl Model {
     }
 
     /// "閉じる". Returns whether a recovery hint took it; the one about a song brought back
-    /// has no "閉じる" and stays.
-    pub(super) fn dismiss_recovery(&mut self) -> bool {
+    /// has no "閉じる" and stays. Closing the one about a file that did not read brings back
+    /// the kept file found beside it, as a start with only that file does.
+    pub(super) fn dismiss_recovery(&mut self, effects: &mut Vec<Effect>) -> bool {
         match self.recovery.view {
             Some(RecoveryView::Unreadable { .. }) => {
+                if self.recovery.second.is_some() && (self.play.busy() || !self.song_free()) {
+                    return true;
+                }
                 self.recovery.view = None;
                 self.recovery.kept = None;
+                if let Some(second) = self.recovery.second.take() {
+                    // The song let go of is written first, to be the kept file once the
+                    // two change places.
+                    self.write_recovery(RecoveryCause::Sudden, effects);
+                    self.recovery.changed_at_us = None;
+                    effects.push(Effect::SwapRecovery);
+                    self.recovery_start(*second, effects);
+                }
                 true
             }
             Some(RecoveryView::Recovered { .. }) => true,
@@ -204,6 +243,7 @@ impl Model {
     pub(super) fn recovery_done(&mut self, effects: &mut Vec<Effect>) {
         self.recovery.view = None;
         self.recovery.saved = None;
+        self.recovery.second = None;
         self.recovery.kept = None;
         self.recovery.written = None;
         effects.push(Effect::RemoveRecovery);
@@ -219,6 +259,7 @@ impl Model {
 
     /// The PC is ending: the song is written as soon as it is free.
     pub(super) fn pc_ending(&mut self, effects: &mut Vec<Effect>) {
+        self.commit_keyboard(effects);
         self.recovery.ending = true;
         self.play.stop_recording(effects);
     }
@@ -245,6 +286,11 @@ impl Model {
         if self.recovery.ending {
             self.recovery.ending = false;
             self.recovery.changed_at_us = None;
+            // Ending the usual way already: what was not saved was let go of on purpose.
+            if self.files.exiting() {
+                effects.push(Effect::EndingReady);
+                return;
+            }
             if !self.write_recovery(RecoveryCause::PcEnding, effects) {
                 effects.push(Effect::EndingReady);
             }

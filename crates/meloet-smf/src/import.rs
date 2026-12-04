@@ -3,8 +3,9 @@
 //! link's `import_midi` puts notes into a track it names. Both read the file with
 //! [`read_path`] and place its notes with [`placed`].
 
+use std::fmt;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use meloet_model::song::Note;
 use meloet_model::{
@@ -19,22 +20,50 @@ use super::smf::{self, Smf, SmfNote};
 pub(crate) const MAX_FILE: u64 = 8 << 20;
 /// Notes one import brings in (one step).
 pub const MAX_IMPORT_NOTES: usize = 50_000;
+/// Notes a file read may hold. More than one import takes, as the AI link brings in a part
+/// of a file; a file of more is not read on.
+pub const MAX_READ_NOTES: usize = 4 * MAX_IMPORT_NOTES;
 /// What a file with no tempo event plays at (the standard's default).
 const FILE_TEMPO_US: u32 = 500_000;
 
-/// Reads the file at `path`; the error says why in English, naming the file.
-pub fn read_path(path: &Path) -> Result<Smf, String> {
-    let cannot = |e: &dyn std::fmt::Display| format!("{} cannot be read ({e})", path.display());
+/// Why [`read_path`] did not read a file. Its text says why in English, naming the file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadError {
+    /// The file holds more notes than a read takes (`max`, [`MAX_READ_NOTES`]).
+    TooManyNotes { path: PathBuf, max: usize },
+    /// Any other reason, as its text.
+    Other(String),
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadError::TooManyNotes { path, max } => {
+                let why = smf::SmfError::TooManyNotes { max: *max };
+                write!(f, "{} cannot be read: {why}", path.display())
+            }
+            ReadError::Other(text) => f.write_str(text),
+        }
+    }
+}
+
+/// Reads the file at `path`.
+pub fn read_path(path: &Path) -> Result<Smf, ReadError> {
+    let cannot =
+        |e: &dyn fmt::Display| ReadError::Other(format!("{} cannot be read ({e})", path.display()));
     let meta = std::fs::metadata(path).map_err(|e| cannot(&e))?;
     if !meta.is_file() {
-        return Err(format!("{} is not a file", path.display()));
+        return Err(ReadError::Other(format!(
+            "{} is not a file",
+            path.display()
+        )));
     }
     let too_large = || {
-        format!(
+        ReadError::Other(format!(
             "{} is larger than {} MiB; that is no MIDI file meloet reads",
             path.display(),
             MAX_FILE >> 20
-        )
+        ))
     };
     if meta.len() > MAX_FILE {
         return Err(too_large());
@@ -45,7 +74,13 @@ pub fn read_path(path: &Path) -> Result<Smf, String> {
     if bytes.len() as u64 > MAX_FILE {
         return Err(too_large());
     }
-    smf::read(&bytes).map_err(|e| format!("{} cannot be read: {e}", path.display()))
+    smf::read_at_most(&bytes, MAX_READ_NOTES).map_err(|e| match e {
+        smf::SmfError::TooManyNotes { max } => ReadError::TooManyNotes {
+            path: path.to_path_buf(),
+            max,
+        },
+        e => ReadError::Other(format!("{} cannot be read: {e}", path.display())),
+    })
 }
 
 /// The file's name without its folder.
@@ -87,6 +122,14 @@ pub(crate) struct MidiPart {
 /// order of their first note. Tracks with no notes give none.
 pub(crate) fn parts(file: &Smf) -> Vec<MidiPart> {
     let mut parts = Vec::new();
+    let mut anywhere = [None; 16];
+    for track in &file.tracks {
+        for &(_, channel, program) in &track.programs {
+            if let Some(first) = anywhere.get_mut(usize::from(channel)) {
+                first.get_or_insert(program);
+            }
+        }
+    }
     for (index, track) in file.tracks.iter().enumerate() {
         let mut channels: Vec<u8> = Vec::new();
         for n in &track.notes {
@@ -104,7 +147,8 @@ pub(crate) fn parts(file: &Smf) -> Vec<MidiPart> {
                 track: index,
                 channel,
                 name: track.name.clone().filter(|n| !n.is_empty()),
-                program: program_of(file, index, channel, first),
+                program: program_of(file, index, channel, first)
+                    .or_else(|| anywhere.get(usize::from(channel)).copied().flatten()),
                 notes,
             });
         }
@@ -113,13 +157,12 @@ pub(crate) fn parts(file: &Smf) -> Vec<MidiPart> {
 }
 
 /// The last program change of `channel` at or before `first` in track `index`; else its
-/// first one there; else the first one of the channel in another track (a conductor track).
+/// first one there. ([`parts`] then takes the first one of the channel in any track: a
+/// conductor track.)
 fn program_of(file: &Smf, index: usize, channel: u8, first: u64) -> Option<u8> {
-    let of = |t: usize| (file.tracks[t].programs.iter()).filter(move |&&(_, ch, _)| ch == channel);
-    of(index)
-        .rfind(|&&(tick, _, _)| tick <= first)
-        .or_else(|| of(index).next())
-        .or_else(|| (0..file.tracks.len()).find_map(|t| of(t).next()))
+    let of = || (file.tracks[index].programs.iter()).filter(move |&&(_, ch, _)| ch == channel);
+    of().rfind(|&&(tick, _, _)| tick <= first)
+        .or_else(|| of().next())
         .map(|&(_, _, program)| program)
 }
 
@@ -353,11 +396,11 @@ pub fn import_edit(
     language: Language,
     max_tracks: usize,
 ) -> Result<Imported, ImportRefused> {
-    let parts = parts(file);
-    let count: usize = parts.iter().map(|p| p.notes.len()).sum();
+    let count: usize = file.tracks.iter().map(|t| t.notes.len()).sum();
     if count > MAX_IMPORT_NOTES {
         return Err(ImportRefused::TooManyNotes);
     }
+    let parts = parts(file);
     let mut new = doc.clone();
     if take_timeline {
         let timeline = timeline_taken(&doc.timeline, &file_timeline(file), origin, file.division);

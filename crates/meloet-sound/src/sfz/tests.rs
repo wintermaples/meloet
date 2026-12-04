@@ -1,7 +1,9 @@
 //! SFZ files and WAV samples made in a folder of their own, read and played.
 
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use meloet_engine::{Instrument, InstrumentEvent};
 
@@ -471,4 +473,344 @@ fn the_envelope_in_the_players_units() {
     });
     assert_eq!(e.sustain, 1.0);
     assert!((e.decay_s - 96.0 / 78.17).abs() < 1e-4);
+}
+
+#[test]
+fn defines_that_grow_past_their_budget_make_the_file_too_big() {
+    let f = Folder::new("defines");
+    f.write("x.wav", &mono_sine(262.0, 0.1, 0.5));
+    let mut doubling = String::from("#define $A x\n");
+    for _ in 0..24 {
+        doubling.push_str("#define $A $A$A\n");
+    }
+    doubling.push_str("<region> sample=$A.wav\n");
+    let sfz = f.sfz("doubling.sfz", &doubling);
+    assert_eq!(SfzFile::open(&sfz).err(), Some(SfzError::TooBig));
+    // One long value named many times on one line.
+    let mut many = format!(
+        "#define $B {}\n<region> sample=x.wav key=",
+        "y".repeat(60_000)
+    );
+    many.push_str(&"$B".repeat(300));
+    let sfz = f.sfz("many.sfz", &many);
+    assert_eq!(SfzFile::open(&sfz).err(), Some(SfzError::TooBig));
+}
+
+#[test]
+fn an_include_read_again_and_again_makes_the_file_too_big() {
+    let f = Folder::new("fan");
+    f.write("s.wav", &mono_sine(262.0, 0.1, 0.5));
+    f.sfz("inc.sfzh", &"#include \"inc.sfzh\"\n".repeat(4));
+    let top = f.sfz("top.sfz", "<region> sample=s.wav\n#include \"inc.sfzh\"\n");
+    assert_eq!(SfzFile::open(&top).err(), Some(SfzError::TooBig));
+    // Every read counts, of the same file again too.
+    let dir = std::path::absolute(&f.0).unwrap();
+    let mut finder = Finder::new(dir.clone());
+    let mut includes = IncludeFiles {
+        dir: &dir,
+        finder: &mut finder,
+        read: Vec::new(),
+        reads: 0,
+        bytes: 0,
+        too_much: false,
+    };
+    let mut parser = Parser::new(&mut includes);
+    parser.text("#include \"inc.sfzh\"");
+    assert!(parser.too_big);
+    drop(parser);
+    assert_eq!(
+        (includes.reads, includes.read.len()),
+        (MAX_INCLUDE_READS, 1)
+    );
+}
+
+#[test]
+fn a_library_that_includes_one_file_many_times_with_other_defines_still_loads() {
+    let f = Folder::new("real");
+    for key in 21..=108 {
+        f.write(&format!("Samples/n{key}.wav"), &mono_sine(440.0, 0.05, 0.5));
+    }
+    f.sfz(
+        "Programs/note.sfzh",
+        "<region> sample=n$KEY.wav key=$KEY lovel=$LO hivel=$HI\n",
+    );
+    let mut text = String::from("<control> default_path=..\\Samples\\\n");
+    for (lo, hi) in [(1, 63), (64, 127)] {
+        text.push_str(&format!("#define $LO {lo}\n#define $HI {hi}\n"));
+        for key in 21..=108 {
+            text.push_str(&format!("#define $KEY {key}\n#include \"note.sfzh\"\n"));
+        }
+    }
+    let file = SfzFile::open(&f.sfz("Programs/piano.sfz", &text)).unwrap();
+    assert_eq!(file.regions(), 2 * 88);
+    assert!(file.missing().is_empty(), "{:?}", file.missing());
+    assert_eq!(
+        file.load(2).unwrap().keys(),
+        (21..=108).collect::<Vec<u8>>()
+    );
+}
+
+#[test]
+fn names_climb_at_most_three_folders_and_never_into_hidden_ones() {
+    let f = Folder::new("climb");
+    let tone = mono_sine(262.0, 0.1, 0.5);
+    for name in [
+        "secret.wav",
+        "secret2.wav",
+        "secret3.wav",
+        "a/near.wav",
+        "a/.hidden/x.wav",
+        "a/b/c/lib/.dot.wav",
+    ] {
+        f.write(name, &tone);
+    }
+    f.sfz("secret.sfzh", "<region> sample=a/near.wav key=9");
+    let sfz = f.sfz(
+        "a/b/c/lib/x.sfz",
+        "<region> sample=../../../near.wav key=1\n\
+         <region> sample=../../../../secret.wav key=2\n\
+         <region> sample=..\\..\\..\\..\\secret2.wav key=3\n\
+         <region> sample=../../../../a/near.wav key=4\n\
+         <region> sample=../../../.hidden/x.wav key=5\n\
+         <region> sample=.dot.wav key=6\n\
+         #include \"../../../../secret.sfzh\"\n\
+         <control> default_path=..\\..\\..\\\n<region> sample=near.wav key=7\n\
+         <control> default_path=..\\..\\..\\..\\\n<region> sample=secret3.wav key=8\n",
+    );
+    let file = SfzFile::open(&sfz).unwrap();
+    assert_eq!(file.regions(), 2);
+    assert_eq!(
+        file.missing(),
+        [
+            "../../../../secret.wav",
+            "../../../../secret2.wav",
+            "../../../../a/near.wav",
+            "../../../.hidden/x.wav",
+            ".dot.wav",
+            "../../../../secret3.wav",
+        ]
+    );
+    assert_eq!(
+        file.skipped(),
+        [("#include \"../../../../secret.sfzh\"".to_string(), 1)]
+    );
+    let top = std::path::absolute(f.0.join("a")).unwrap();
+    assert!(
+        file.files().iter().all(|p| p.starts_with(&top)),
+        "{:?}",
+        file.files()
+    );
+    assert_eq!(file.root(), top);
+}
+
+#[test]
+fn only_sfz_texts_are_included() {
+    let f = Folder::new("includes");
+    f.write("a/b/lib/k.wav", &mono_sine(262.0, 0.1, 0.5));
+    f.sfz("a/b/notes.txt", "<region> sample=k.wav key=1");
+    f.sfz("etc/passwd", "<region> sample=k.wav key=2");
+    f.sfz("a/b/lib/Parts.SFZH", "<region> sample=k.wav key=3");
+    f.sfz("a/b/lib/more.sfz", "<region> sample=k.wav key=4");
+    let sfz = f.sfz(
+        "a/b/lib/x.sfz",
+        "<region> sample=k.wav key=5\n#include \"../notes.txt\"\n\
+         #include \"../../../etc/passwd\"\n#include \"Parts.SFZH\"\n#include \"more.sfz\"\n",
+    );
+    let file = SfzFile::open(&sfz).unwrap();
+    assert_eq!(file.keys(), [3, 4, 5]);
+    assert_eq!(
+        file.skipped(),
+        [
+            ("#include \"../../../etc/passwd\"".to_string(), 1),
+            ("#include \"../notes.txt\"".to_string(), 1),
+        ]
+    );
+    let lib = std::path::absolute(f.0.join("a/b/lib")).unwrap();
+    let texts: Vec<_> = (file.texts().iter())
+        .map(|p| p.strip_prefix(&lib).unwrap().to_path_buf())
+        .collect();
+    assert_eq!(
+        texts,
+        ["x.sfz", "Parts.SFZH", "more.sfz"].map(PathBuf::from)
+    );
+    assert!(file.files().iter().all(|p| p.starts_with(&lib)));
+}
+
+#[test]
+fn names_from_a_root_or_a_drive_are_not_followed() {
+    let f = Folder::new("roots");
+    f.write("a.wav", &mono_sine(262.0, 0.1, 0.5));
+    let sfz = f.sfz(
+        "r.sfz",
+        "<region> sample=a.wav key=1\n\
+         <region> sample=/etc/hostname key=2\n\
+         <region> sample=\\etc\\hostname key=3\n\
+         <region> sample=C:\\Windows\\a.wav key=4\n\
+         <region> sample=\\\\server\\share\\a.wav key=5\n\
+         <control> default_path=/etc/\n<region> sample=hostname key=6\n",
+    );
+    let file = SfzFile::open(&sfz).unwrap();
+    assert_eq!(file.regions(), 1);
+    assert_eq!(
+        file.missing(),
+        ["/etc/hostname", "C:/Windows/a.wav", "//server/share/a.wav"]
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn links_inside_the_folder_are_not_followed() {
+    use std::os::unix::fs::symlink;
+    let f = Folder::new("links");
+    let tone = mono_sine(262.0, 0.1, 0.5);
+    f.write("outside/a.wav", &tone);
+    f.write("outside/a.sfzh", b"<region> sample=real.wav key=9");
+    f.write("lib/real.wav", &tone);
+    let lib = f.0.join("lib");
+    let outside = f.0.join("outside");
+    symlink(&outside, lib.join("samples")).unwrap();
+    symlink(&outside, lib.join("Other")).unwrap();
+    symlink(outside.join("a.wav"), lib.join("one.wav")).unwrap();
+    symlink(outside.join("a.sfzh"), lib.join("in.sfzh")).unwrap();
+    let sfz = f.sfz(
+        "lib/l.sfz",
+        "<region> sample=samples/a.wav key=1\n<region> sample=other/a.wav key=2\n\
+         <region> sample=one.wav key=3\n<region> sample=real.wav key=4\n#include \"in.sfzh\"\n",
+    );
+    let file = SfzFile::open(&sfz).unwrap();
+    assert_eq!(file.regions(), 1);
+    assert_eq!(file.missing(), ["samples/a.wav", "other/a.wav", "one.wav"]);
+    assert_eq!(file.skipped(), [("#include \"in.sfzh\"".to_string(), 1)]);
+    let outside = std::path::absolute(outside).unwrap();
+    assert!(file.files().iter().all(|p| !p.starts_with(&outside)));
+}
+
+/// Whatever opens a pipe for reading waits for a writer: the work runs on a thread, and when it
+/// is not back in time the pipes get a writer, so that it ends, and the test fails.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_pipe_is_never_opened() {
+    use std::os::unix::fs::OpenOptionsExt;
+    let f = Folder::new("pipe");
+    f.write("a.wav", &mono_sine(262.0, 0.1, 0.5));
+    let pipes: Vec<PathBuf> = ["pipe.wav", "pipe.sfzh", "pipe.sfz"]
+        .iter()
+        .map(|n| f.0.join(n))
+        .collect();
+    for pipe in &pipes {
+        let made = std::process::Command::new("mkfifo").arg(pipe).status();
+        assert!(made.unwrap().success());
+    }
+    let sfz = f.sfz(
+        "p.sfz",
+        "<region> sample=pipe.wav key=1\n#include \"pipe.sfzh\"\n<region> sample=a.wav key=2",
+    );
+    let itself = pipes[2].clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let named = SfzFile::open(&sfz).map(|s| (s.missing().to_vec(), s.load(1).is_ok()));
+        let _ = tx.send((named, SfzFile::open(&itself).err()));
+    });
+    let Ok((named, itself)) = rx.recv_timeout(std::time::Duration::from_secs(20)) else {
+        for pipe in &pipes {
+            let _ = std::fs::OpenOptions::new()
+                .write(true)
+                .custom_flags(libc::O_NONBLOCK)
+                .open(pipe);
+        }
+        panic!("a pipe was opened");
+    };
+    assert_eq!(named, Ok((vec!["pipe.wav".to_string()], true)));
+    assert!(matches!(itself, Some(SfzError::Io(_))), "{itself:?}");
+}
+
+/// Frames of each file of the memory test: a prime, so that no other test of this binary
+/// makes a block of a whole number of its channels.
+const HELD_FRAMES: usize = 1_000_003;
+/// One channel of such a file in memory, at 16 bits.
+const CHANNEL_BYTES: usize = HELD_FRAMES * 2;
+
+/// Bytes in blocks of a whole number of [`CHANNEL_BYTES`]: now, and the most since it was
+/// last set.
+static HELD: AtomicUsize = AtomicUsize::new(0);
+static MOST_HELD: AtomicUsize = AtomicUsize::new(0);
+
+fn took(bytes: usize) {
+    if bytes.is_multiple_of(CHANNEL_BYTES) {
+        let now = HELD.fetch_add(bytes, Relaxed) + bytes;
+        MOST_HELD.fetch_max(now, Relaxed);
+    }
+}
+
+fn gave(bytes: usize) {
+    if bytes.is_multiple_of(CHANNEL_BYTES) {
+        HELD.fetch_sub(bytes, Relaxed);
+    }
+}
+
+struct Counting;
+
+// SAFETY: every call is passed on to `System` unchanged.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let ptr = unsafe { System.alloc(layout) };
+        if !ptr.is_null() {
+            took(layout.size());
+        }
+        ptr
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        let ptr = unsafe { System.alloc_zeroed(layout) };
+        if !ptr.is_null() {
+            took(layout.size());
+        }
+        ptr
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        gave(layout.size());
+        unsafe { System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+        let moved = unsafe { System.realloc(ptr, layout, size) };
+        if !moved.is_null() {
+            took(size);
+            gave(layout.size());
+        }
+        moved
+    }
+}
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
+
+#[test]
+fn the_decoding_threads_together_hold_no_more_than_the_budget() {
+    let f = Folder::new("held");
+    let wave: Vec<f32> = (0..HELD_FRAMES).map(|i| (i % 97) as f32 / 200.0).collect();
+    let mut text = String::new();
+    for key in 60..64 {
+        f.write(&format!("{key}.wav"), &wav(&[&wave, &wave], None));
+        text += &format!("<region> sample={key}.wav key={key}\n");
+    }
+    drop(wave);
+    let file = SfzFile::open(&f.sfz("held.sfz", &text)).unwrap();
+    // Four stereo files, eight channels: four threads with room for four, then for eight.
+    for (room, fits) in [(4, false), (8, true)] {
+        let before = HELD.load(Relaxed);
+        MOST_HELD.store(before, Relaxed);
+        let loaded = file.load_within(4, (room * CHANNEL_BYTES) as u64);
+        let most = MOST_HELD.load(Relaxed) - before;
+        match fits {
+            true => assert!(loaded.is_ok(), "{:?}", loaded.err()),
+            false => assert_eq!(loaded.err(), Some(SfzError::TooBig)),
+        }
+        assert!(
+            most <= room * CHANNEL_BYTES,
+            "{:.2} channels held at once, with room for {room}",
+            most as f64 / CHANNEL_BYTES as f64
+        );
+    }
 }

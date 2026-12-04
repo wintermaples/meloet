@@ -1121,6 +1121,44 @@ fn the_export_writes_over_a_file_only_when_asked() {
     assert_eq!(steps(&r), steps_before, "exporting is no step");
 }
 
+/// With no `name`, the file is named by the song as meloet's own export names it: a song's
+/// name that is no plain file name gives "_".
+#[test]
+fn the_export_names_its_file_by_the_song_as_meloet_does() {
+    let r = running("export-names");
+    let mut c = Client::start(&r.socket);
+    let dir = scratch("export-names-out");
+    ok(&mut c, "add_track", json!({ "sound": "sine" }));
+    ok(
+        &mut c,
+        "write_notes",
+        json!({ "track": 2, "notes": [note("1.1.0", 69)] }),
+    );
+    ok(
+        &mut c,
+        "save_song_as",
+        json!({ "folder": dir, "name": "first" }),
+    );
+    for (name, label) in [("..", "dots"), ("", "empty")] {
+        let mut song = r.core.ai_song().unwrap().song;
+        song.doc.name = name.into();
+        let file = dir.join(format!("{label}.meloet"));
+        std::fs::write(&file, meloet_songfile::encode(&song)).unwrap();
+        ok(&mut c, "open_song", json!({ "path": file }));
+        assert_eq!(r.core.ai_song().unwrap().song.doc.name, name);
+        let out = dir.join(label);
+        std::fs::create_dir(&out).unwrap();
+        let wrote = ok(
+            &mut c,
+            "export_song",
+            json!({ "folder": out, "tail": false }),
+        );
+        let file = out.join("_.wav");
+        assert_eq!(wrote["files"][0], file.display().to_string(), "{wrote}");
+        assert!(file.is_file());
+    }
+}
+
 /// Two asks for the same state that both read the switch before either reached meloet:
 /// the first flips it, the second changes nothing.
 #[test]

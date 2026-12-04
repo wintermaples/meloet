@@ -55,8 +55,7 @@ impl Play {
         let Ok((e, clip)) = join_audio(self.doc(), join, audio) else {
             return false;
         };
-        self.apply_selecting(e, None, Some(ClipPick::one(clip)), effects);
-        true
+        self.apply_selecting(e, None, Some(ClipPick::one(clip)), effects)
     }
 }
 

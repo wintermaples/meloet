@@ -7,7 +7,7 @@ import type { BandSize, LayoutView, LowerBandView } from "../bridge";
 import { size } from "../design/tokens";
 import { current, send } from "../state/app.svelte";
 import { metrics } from "../state/metrics.svelte";
-import { onDragCancel } from "../state/drag.svelte";
+import { holdPointer, onDragCancel } from "../state/drag.svelte";
 
 /** 0: under the arrange; 1: between the two lower bands; "right": the left border of the right panel. */
 export type Border = 0 | 1 | "right";
@@ -83,7 +83,7 @@ interface Look {
 }
 
 let look = $state.raw<Look | null>(null);
-let held: { border: Border; pointer: number; x: number; y: number; lastX: number; lastY: number; frame: number | null } | null = null;
+let held: { border: Border; pointer: number; x: number; y: number; lastX: number; lastY: number; frame: number | null; letGo: () => void } | null = null;
 
 function lookFor(layout: LayoutView): Look | null {
   const l = look;
@@ -126,22 +126,24 @@ export function beginPaneDrag(border: Border, e: PointerEvent): void {
   const layout = current.state?.workspace.layout;
   if (e.button !== 0 || held || !layout) return;
   e.preventDefault();
-  (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId);
-  held = { border, pointer: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, frame: null };
+  // A pointer taken away (pointercancel) or a border gone ends as Esc.
+  const letGo = holdPointer(e.currentTarget as Element, e, { move: movePaneDrag, end: (how, ev) => (how === "up" && ev ? endPaneDrag(ev) : cancel()) });
+  held = { border, pointer: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, frame: null, letGo };
   look = { border, start: layout };
 }
 
-export function movePaneDrag(e: PointerEvent): void {
+function movePaneDrag(e: PointerEvent): void {
   if (!held || e.pointerId !== held.pointer) return;
   held.lastX = e.clientX;
   held.lastY = e.clientY;
   held.frame ??= requestAnimationFrame(apply);
 }
 
-export function endPaneDrag(e: PointerEvent): void {
+function endPaneDrag(e: PointerEvent): void {
   if (!held || e.pointerId !== held.pointer) return;
   held.lastX = e.clientX;
   held.lastY = e.clientY;
+  held.letGo();
   if (held.frame !== null) cancelAnimationFrame(held.frame);
   apply();
   const l = look;
@@ -165,14 +167,10 @@ export function resetPaneSize(border: Border): void {
   if (sizes.length > 0) void send({ type: "setBandSizes", sizes });
 }
 
-/** The pointer was taken away (pointercancel): as Esc. */
-export function dropPaneDrag(e: PointerEvent): void {
-  if (held && e.pointerId === held.pointer) cancel();
-}
-
 function cancel(): boolean {
   if (!held) return false;
   if (held.frame !== null) cancelAnimationFrame(held.frame);
+  held.letGo();
   held = null;
   look = null;
   return true;

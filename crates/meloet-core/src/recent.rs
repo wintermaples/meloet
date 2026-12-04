@@ -17,24 +17,23 @@ struct OnDisk {
     songs: Vec<PathBuf>,
 }
 
-/// A missing, unreadable or broken file is an empty list. Files that are gone are left out.
+/// A missing, unreadable or broken file is an empty list. A file there that does not read is
+/// copied beside it first ([`meloet_os::fs::read_or_keep`]). Files that are gone are left out.
 pub fn load(dir: &Path) -> Vec<PathBuf> {
-    let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
+    let read = meloet_os::fs::read_or_keep(&dir.join(FILE_NAME), |text| {
+        (serde_json::from_str::<OnDisk>(text).ok()).filter(|disk| disk.version == VERSION)
+    });
+    let Some(disk) = read else {
         return Vec::new();
     };
-    match serde_json::from_str::<OnDisk>(&text) {
-        Ok(disk) if disk.version == VERSION => {
-            let mut songs = Vec::new();
-            for song in disk.songs {
-                if song.is_absolute() && !songs.contains(&song) && song.is_file() {
-                    songs.push(song);
-                }
-            }
-            songs.truncate(MOST);
-            songs
+    let mut songs = Vec::new();
+    for song in disk.songs {
+        if song.is_absolute() && !songs.contains(&song) && song.is_file() {
+            songs.push(song);
         }
-        _ => Vec::new(),
     }
+    songs.truncate(MOST);
+    songs
 }
 
 /// `songs` with `song` first. A path JSON cannot hold (not UTF-8) is not kept.
@@ -58,7 +57,7 @@ pub fn save(dir: &Path, songs: &[PathBuf]) -> std::io::Result<()> {
     let mut text = serde_json::to_string_pretty(&disk).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
+    meloet_os::fs::write_back(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 #[cfg(test)]
@@ -87,7 +86,7 @@ mod tests {
         assert_eq!(noted(&list, Path::new("relative.meloet")), list);
 
         save(&dir, &list).unwrap();
-        assert!(!dir.join("recent-songs.json.tmp").exists());
+        assert_eq!(crate::settings::new_files_in(&dir), Vec::<String>::new());
         assert_eq!(load(&dir), list);
         std::fs::remove_file(dir.join("24.meloet")).unwrap();
         let back = load(&dir);

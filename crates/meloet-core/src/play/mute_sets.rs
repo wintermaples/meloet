@@ -40,6 +40,8 @@ impl Play {
             .collect()
     }
 
+    // The steps below change only mutes, their resting lanes and the sets, none of which is in
+    // a baked sound: a frozen track never refuses them, so `_made` is always true.
     fn keep_mute_set(
         &mut self,
         name: &str,
@@ -48,7 +50,7 @@ impl Play {
     ) -> Result<(), MuteSetError> {
         let soloed = &self.song.session.soloed;
         let e = mute_sets::save_mute_set(self.doc(), soloed, name, overwrite)?;
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         Ok(())
     }
 
@@ -61,7 +63,7 @@ impl Play {
         let soloed = &self.song.session.soloed;
         let recall = mute_sets::recall_mute_set(self.doc(), soloed, name)?;
         if let Some(e) = recall.edit {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
         self.song.session.soloed = recall.soloed;
         Ok(())
@@ -69,7 +71,7 @@ impl Play {
 
     fn drop_mute_set(&mut self, name: &str, effects: &mut Vec<Effect>) -> Result<(), MuteSetError> {
         let e = mute_sets::delete_mute_set(self.doc(), name)?;
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         Ok(())
     }
 
@@ -80,7 +82,7 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) -> Result<(), MuteSetError> {
         let e = mute_sets::rename_mute_set(self.doc(), name, to)?;
-        self.apply(e, effects);
+        let _made = self.apply(e, effects);
         Ok(())
     }
 

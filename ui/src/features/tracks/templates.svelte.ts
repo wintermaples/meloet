@@ -94,7 +94,7 @@ function chainStart(state: AppState, strip: StripRef): string {
 
 /**
  * The rows of an insert slot's menu for chains: 「エフェクトの並びを残す…」 (when the strip has an effect) and 「残した並びを入れる ▸」
- * (each chain usable when the strip has as many free slots as it has effects).
+ * (a chain that does not fit is still pressed: core changes nothing and the status line says why, spec 3).
  */
 export function chainRows(state: AppState, insert: InsertRef, send: (c: Command) => void, at: BoxAt): MenuEntry[] {
   const strip = insert.strip;
@@ -107,7 +107,7 @@ export function chainRows(state: AppState, insert: InsertRef, send: (c: Command)
           kind: "row",
           label: "insert.putChain",
           text: x.name,
-          usable: free >= x.effects,
+          usable: true,
           run: () => send({ type: "putEffectChain", id: x.id, strip }),
         }));
   const rows: MenuEntry[] = [];

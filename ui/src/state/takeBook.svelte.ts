@@ -35,6 +35,10 @@ type Place = Pick<ClipView, "id" | "takeId" | "start" | "end" | "takeOffset">;
 export function takeNotesBook() {
   let takeVersion = $state(0);
   const asked = new Set<number>();
+  /** Takes Rust refused for the song section `refusedOf` (its answer is made from the song): not asked again until it changes. */
+  const refused = new Set<number>();
+  let refusedOf: unknown = null;
+  const songNow = () => untrack(() => current.state?.song ?? null);
   /** What each clip (by id) drew last. Only an entry that waits holds a take the song no longer uses, and it ends by HOLD_MS. */
   const drawn = new Map<number, Drawn>();
   let serial: number | null = null;
@@ -44,6 +48,12 @@ export function takeNotesBook() {
   function takeOf(id: number): TakeNotes | undefined {
     const had = peekTakeNotes(id);
     if (had || asked.has(id)) return had;
+    const song = songNow();
+    if (song !== refusedOf) {
+      refused.clear();
+      refusedOf = song;
+    }
+    if (refused.has(id)) return undefined;
     asked.add(id);
     try {
       // Remove from asked when it arrives (so it can be fetched again if it is cleaned up later and needed).
@@ -54,6 +64,7 @@ export function takeNotesBook() {
         },
         () => {
           asked.delete(id);
+          if (songNow() === song && refusedOf === song) refused.add(id);
           // Refused: the clips that waited for it show nothing rather than the take before.
           let dropped = false;
           for (const [clip, d] of drawn) if (d.want === id) dropped = drawn.delete(clip) || dropped;

@@ -48,10 +48,13 @@ fn file(bpm: Option<u32>) -> Box<Smf> {
 }
 
 fn read(m: &mut Model, origin: u64, file: Option<Box<Smf>>) -> Vec<Effect> {
+    let serial = m.play().serial();
     m.handle(Input::MidiRead {
         name: "song.mid".into(),
         origin,
         file,
+        too_many: false,
+        serial,
     })
 }
 
@@ -66,8 +69,43 @@ fn the_menu_opens_the_window_and_the_file_chosen_is_read_for_bar_1() {
     let path = PathBuf::from("/home/me/song.mid");
     assert_eq!(
         m.handle(Input::MidiPicked(Some(path.clone()))),
-        [Effect::ReadMidi { path, origin: 0 }]
+        [Effect::ReadMidi {
+            path,
+            origin: 0,
+            serial: m.play().serial()
+        }]
     );
+}
+
+#[test]
+fn a_file_read_for_the_song_before_does_not_go_into_this_one() {
+    let mut m = Model::new(Settings::default());
+    let path = PathBuf::from("/home/me/song.mid");
+    let effects = m.handle(Input::MidiPicked(Some(path)));
+    let [Effect::ReadMidi { origin, serial, .. }] = effects[..] else {
+        panic!("{effects:?}")
+    };
+    (m.play_mut()).replace_song(meloet_model::Song::new_default(), false, &mut Vec::new());
+    m.handle(Input::MidiRead {
+        name: "song.mid".into(),
+        origin,
+        file: Some(file(Some(96))),
+        too_many: false,
+        serial,
+    });
+    assert_eq!(m.view().song.tracks.len(), 1);
+    assert_eq!(m.play().undo_count(), 0);
+    assert_eq!(m.view().workspace.midi_ask, None);
+    // One that does not read says nothing in a song it was not read for.
+    let status = m.view().status.message;
+    m.handle(Input::MidiRead {
+        name: "song.mid".into(),
+        origin,
+        file: None,
+        too_many: false,
+        serial,
+    });
+    assert_eq!(m.view().status.message, status);
 }
 
 #[test]
@@ -183,6 +221,79 @@ fn a_file_that_does_not_read_or_has_no_notes_says_so() {
     );
 }
 
+/// A file of `notes` notes in one part, 480 a quarter note, at the new song's 96 bpm.
+fn file_of(notes: usize) -> Vec<u8> {
+    use meloet_smf::smf::{OutFile, OutNote, OutTrack};
+    meloet_smf::smf::write(&OutFile {
+        division: 480,
+        name: String::new(),
+        tempos: vec![(0, 625_000)],
+        meters: Vec::new(),
+        length: 0,
+        tracks: vec![OutTrack {
+            name: String::new(),
+            channel: 0,
+            notes: (0..notes as u64)
+                .map(|start| OutNote {
+                    start,
+                    length: 1,
+                    key: 60,
+                    velocity: 90,
+                })
+                .collect(),
+        }],
+    })
+}
+
+/// A file read as the core thread reads it, and its answer handed to `m`.
+fn read_from_disk(m: &mut Model, path: &std::path::Path) {
+    let (file, too_many) = crate::service::read_midi(path);
+    let serial = m.play().serial();
+    m.handle(Input::MidiRead {
+        name: meloet_smf::import::file_name(path),
+        origin: 0,
+        file,
+        too_many,
+        serial,
+    });
+}
+
+#[test]
+fn a_file_over_what_a_read_takes_says_too_many_notes_as_one_over_an_import() {
+    use meloet_smf::import::{MAX_IMPORT_NOTES, MAX_READ_NOTES};
+    let dir = crate::settings::temp_dir("midi-too-many");
+    let too_many = |file: &str| {
+        Some(StatusMessage::MidiTooManyNotes {
+            file: file.into(),
+            max: MAX_IMPORT_NOTES as u32,
+        })
+    };
+    let mut m = Model::new(Settings::default());
+    let over_import = dir.join("over-import.mid");
+    std::fs::write(&over_import, file_of(MAX_IMPORT_NOTES + 1)).unwrap();
+    read_from_disk(&mut m, &over_import);
+    assert_eq!(m.view().status.message, too_many("over-import.mid"));
+
+    let mut m = Model::new(Settings::default());
+    let over_read = dir.join("over-read.mid");
+    std::fs::write(&over_read, file_of(MAX_READ_NOTES + 1)).unwrap();
+    read_from_disk(&mut m, &over_read);
+    assert_eq!(m.view().status.message, too_many("over-read.mid"));
+    assert_eq!(m.view().song.tracks.len(), 1);
+
+    let mut m = Model::new(Settings::default());
+    let broken = dir.join("broken.mid");
+    std::fs::write(&broken, b"MThd broken").unwrap();
+    read_from_disk(&mut m, &broken);
+    assert_eq!(
+        m.view().status.message,
+        Some(StatusMessage::MidiUnreadable {
+            file: "broken.mid".into()
+        })
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn a_midi_file_dropped_goes_in_at_the_head_of_the_bar() {
     let mut m = Model::new(Settings::default());
@@ -216,7 +327,8 @@ fn a_midi_file_dropped_goes_in_at_the_head_of_the_bar() {
         effects,
         [Effect::ReadMidi {
             path: held[1].clone(),
-            origin: 2 * BAR
+            origin: 2 * BAR,
+            serial: m.play().serial()
         }]
     );
 }

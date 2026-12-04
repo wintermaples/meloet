@@ -24,10 +24,10 @@
   import { soundRefName, soundViewName, standInTip } from "../../model/sounds";
   import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
   import { keepFavoriteRow } from "../plugins";
-  import { selectedInsert, windowOf } from "../../model/params";
+  import { frozen, selectedInsert, windowOf } from "../../model/params";
   import { openShelf } from "../shelf";
   import { vocalInputRows } from "../tracks";
-  import { armCommand, armOn } from "../../parts/keysIn";
+  import { armCommand, armOn, armUsable } from "../../parts/keysIn";
   import Strip from "./Strip.svelte";
   import FinishMeters from "./FinishMeters.svelte";
   import { mixerLivePosition, shownMuted, shownPosition } from "../../state/autoState.svelte";
@@ -162,6 +162,8 @@
     const trial = shelf.mode.kind === "replace" && shelf.mode.track === track.id ? shelf.selectedSound : null;
     const name = trial ? soundRefName(trial, app.library, app.shelf.samplers, app.audio.midiOuts) : track.standIn ? t("track.standIn") : soundViewName(track.sound);
     const replace = () => send(openShelf({ kind: "replace", track: track.id }));
+    // A frozen track takes no new sound (core refuses it).
+    const replaceable = !busy && !frozen(track);
     if (trial === null && track.sound.kind === "plugin" && !track.standIn) {
       const slot: PluginSlotRef = { kind: "instrument", track: track.id };
       return {
@@ -173,8 +175,8 @@
         context: (e: MouseEvent) => {
           e.preventDefault();
           const plugin = track.sound.kind === "plugin" ? track.sound : null;
-          const keep = plugin ? [keepFavoriteRow(slot, plugin.name, plugin.state !== "missing", { x: e.clientX, y: e.clientY })] : [];
-          openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy, run: replace }, ...keep]);
+          const keep = plugin ? [keepFavoriteRow(slot, plugin, plugin.state !== "missing", { x: e.clientX, y: e.clientY })] : [];
+          openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: replaceable, run: replace }, ...keep]);
         },
       };
     }
@@ -184,11 +186,11 @@
       dim: trial === null && track.standIn !== null,
       tip: trial === null && track.standIn ? standInTip(track.standIn, track.sound) : null,
       stopped: trial === null && !track.standIn && track.sound.kind === "plugin" && track.sound.state === "stopped",
-      usable: !busy,
+      usable: replaceable,
       run: replace,
       context: (e: MouseEvent) => {
         e.preventDefault();
-        openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: !busy, run: replace }]);
+        openContextMenu(e.clientX, e.clientY, [{ kind: "row", label: "track.replaceSound", op: "track.replaceSound", usable: replaceable, run: replace }]);
       },
     };
   }
@@ -272,6 +274,11 @@
   let held = $state<string | null>(null);
   let focused = $state<string | null>(null);
   const stripOf = (target: EventTarget | null) => (target instanceof Element ? (target.closest("[data-strip]")?.getAttribute("data-strip") ?? null) : null);
+  let row = $state<HTMLDivElement>();
+  /** A release over the strips lets go of the held strip there, once the drags held in that strip have ended. */
+  function letGoOutside(e: Event): void {
+    if (!(e.target instanceof Node && row?.contains(e.target))) held = null;
+  }
   const entries = new WeakMap<Lined, Run<Lined>>();
   const built = $derived.by(() => {
     // A view with no width is not laid out (tests): the page cannot tell which strips show, so every one is built up to MANY_TRACKS.
@@ -281,11 +288,14 @@
   });
 </script>
 
+<svelte:window onpointerupcapture={letGoOutside} onpointercancelcapture={letGoOutside} onblur={letGoOutside} />
+
 <div class="mixer">
   <div class="view" bind:this={view} onscroll={onScroll} use:glRegion={"mixerMeters"} data-test="mixer-view">
     <div
       class="row"
       role="presentation"
+      bind:this={row}
       onpointerdowncapture={(e) => (held = stripOf(e.target))}
       onpointerup={() => (held = null)}
       onpointercancel={() => (held = null)}
@@ -321,10 +331,11 @@
                 {auto}
                 live={liveValues(track, auto)}
                 solo={{ on: track.soloed, usable: true, run: () => send({ type: "toggleSolo", track: track.id }) }}
-                arm={{ on: armOn(song, track), usable: true, run: () => send(armCommand(song, track, false)) }}
+                arm={{ on: armOn(song, track), usable: armUsable(track), run: () => send(armCommand(song, track, false)) }}
                 arp={{ on: track.arp.on, usable: !busy, run: () => send({ type: "setArp", track: track.id, arp: { ...track.arp, on: false } }) }}
                 voice={track.voice}
                 {voiceRows}
+                locked={frozen(track)}
               />
             {:else}
               {@const folder = b.item.folder}

@@ -718,11 +718,15 @@ impl Play {
         }
         // The engine names the other keys tracks by their place in what it was last told.
         self.sync_key_routes(effects);
-        let track = self.song.keys_armed().target;
+        let armed = self.song.keys_armed();
         let any_armed = !self.song.session.armed_vocals.is_empty();
-        if track.is_none() && !any_armed && self.song.keys_armed().also.is_empty() {
+        if armed.target.is_none() && !any_armed && armed.also.is_empty() {
             return Some(StatusMessage::NoArmedTrack);
         }
+        // A frozen keys track takes no recording: the others record without it.
+        let doc = self.doc();
+        let track = armed.target.filter(|t| !doc.is_frozen(*t));
+        let frozen = (armed.target.into_iter().chain(armed.also)).find(|t| doc.is_frozen(*t));
         let keys_seat = match track {
             Some(track) => Some(self.seats.of(track)?),
             None => None,
@@ -749,6 +753,10 @@ impl Play {
         let also_overdub = layered && punch.is_none();
         let also = self.also_to_record(from, joined, also_overdub);
         if track.is_none() && vocals.is_empty() && also.is_empty() {
+            // Said only when nothing else was to record.
+            if let Some(frozen) = frozen.filter(|_| notice.is_none()) {
+                self.note_frozen(frozen);
+            }
             return notice;
         }
         // A recording with 「パンチ」 replaces what its range holds: nothing goes on top.
@@ -937,7 +945,11 @@ impl Play {
     fn put_loop(&mut self, range: Option<TickRange>, effects: &mut Vec<Effect>) {
         match range.map(|r| timeline_edit::set_loop(self.doc(), r)) {
             // The engine hears of the new range with the step.
-            Some(Ok(e)) => self.apply(e, effects),
+            Some(Ok(e)) => {
+                if !self.apply(e, effects) {
+                    self.send_loop(effects);
+                }
+            }
             _ => self.send_loop(effects),
         }
     }
@@ -1076,7 +1088,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edit::delete_clips(self.doc(), &self.clips_sel, false) {
-            self.apply_selecting(e, None, Some(ClipPick::none()), effects);
+            let _made = self.apply_selecting(e, None, Some(ClipPick::none()), effects);
         }
     }
 
@@ -1152,7 +1164,6 @@ impl Play {
         };
         let there: Vec<ClipId> = kept.iter().map(|k| k.clip.id).collect();
         if let Ok(e) = edit::delete_clips(self.doc(), &there, true) {
-            self.clip_board = kept;
             let pick = ClipPick {
                 clips: self
                     .clips_sel
@@ -1163,7 +1174,9 @@ impl Play {
                 clicked: self.selected.filter(|c| !there.contains(c)),
                 shown: None,
             };
-            self.apply_selecting(e, None, Some(pick), effects);
+            if self.apply_selecting(e, None, Some(pick), effects) {
+                self.clip_board = kept;
+            }
         }
     }
 
@@ -1216,7 +1229,7 @@ impl Play {
             clicked,
             shown: clicked,
         };
-        self.apply_selecting(e.edit, None, Some(pick), effects);
+        let _made = self.apply_selecting(e.edit, None, Some(pick), effects);
         None
     }
 
@@ -1229,16 +1242,31 @@ impl Play {
             ClipEdge::End => arrange::ClipEdge::End,
         };
         if let Ok(e) = arrange::trim_clip(self.doc(), ClipId(clip), edge, ticks) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
     /// Returns the notice to show.
     pub fn step_take(&mut self, delta: i32, effects: &mut Vec<Effect>) -> Option<StatusMessage> {
+        self.step_take_of(None, delta, effects)
+    }
+
+    /// `ArrangeCommand::StepTake`: of `clip`, or of the selected clip when none is named.
+    /// Returns the notice to show.
+    pub fn step_take_of(
+        &mut self,
+        clip: Option<u32>,
+        delta: i32,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
         if self.busy() || delta == 0 {
             return None;
         }
-        let (track, clip) = self.doc().clip(self.selected?)?;
+        let of = match clip {
+            Some(clip) => ClipId(clip),
+            None => self.selected?,
+        };
+        let (track, clip) = self.doc().clip(of)?;
         let (track, clip) = (track.clone(), clip.clone());
         let n = clip.takes.len() as i64;
         if n < 2 {
@@ -1246,7 +1274,9 @@ impl Play {
         }
         let to = (clip.active as i64 + i64::from(delta)).rem_euclid(n) as usize;
         let e = edit::switch_take(self.doc(), clip.id, to).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         Some(StatusMessage::TakeSwitched {
             track: self.track_ref(track.id)?,
             clip: clip.name.clone(),
@@ -1260,7 +1290,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edit::delete_take(self.doc(), ClipId(clip)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -1269,7 +1299,7 @@ impl Play {
             return;
         }
         if let Ok(e) = edit::delete_other_takes(self.doc(), ClipId(clip)) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -1294,23 +1324,26 @@ impl Play {
         self.drop_gone_clips(effects);
     }
 
-    fn apply(&mut self, e: Edit, effects: &mut Vec<Effect>) {
-        self.apply_selecting(e, None, None, effects);
+    /// Makes `e` one step. `false`, and nothing has changed, when a frozen track refuses it.
+    #[must_use = "a step a frozen track refuses is not made"]
+    fn apply(&mut self, e: Edit, effects: &mut Vec<Effect>) -> bool {
+        self.apply_selecting(e, None, None, effects)
     }
 
     /// `selected`: the notes of the shown take to select afterwards, or its control points
     /// with `true`. The other kind stays selected: an edit of one leaves the other in order.
     /// `clips`: the clips to select afterwards; `None` keeps them.
+    /// Returns whether the step was made: a frozen track refuses it before anything changes.
+    #[must_use = "a step a frozen track refuses is not made"]
     fn apply_selecting(
         &mut self,
         e: Edit,
         selected: Option<(Vec<usize>, bool)>,
         clips: Option<ClipPick>,
         effects: &mut Vec<Effect>,
-    ) {
-        if let Some(track) = self.frozen_refuses(&e) {
-            self.note_refused(track);
-            return;
+    ) -> bool {
+        if self.refuses(&e) {
+            return false;
         }
         let sel_before = self.sel();
         let before = self.doc().clone();
@@ -1338,11 +1371,38 @@ impl Play {
         }
         self.sel_undo.push((sel_before, self.sel()));
         self.sel_redo.clear();
+        true
     }
 
-    fn apply_notes(&mut self, edited: Result<NotesEdited, EditError>, effects: &mut Vec<Effect>) {
-        if let Ok(n) = edited {
-            self.apply_selecting(n.edit, Some((n.selected, n.of_controls)), None, effects);
+    /// Puts `edit.doc` in place of what the step before made, when there is such a step and
+    /// no frozen track refuses the edit; with `step`, the step is `edit.step` from then on.
+    /// The only way to change the step before. `false`, and nothing has changed, otherwise.
+    #[must_use = "the step before may not take the change"]
+    fn amend(&mut self, edit: Edit, step: bool, effects: &mut Vec<Effect>) -> bool {
+        if self.refuses(&edit) {
+            return false;
+        }
+        let before = self.doc().clone();
+        let made = if step {
+            self.history.amend_step(&mut self.song.doc, edit)
+        } else {
+            self.history.amend(&mut self.song.doc, edit.doc)
+        };
+        if made {
+            self.after_change(&before, effects);
+        }
+        made
+    }
+
+    #[must_use = "a step a frozen track refuses is not made"]
+    fn apply_notes(
+        &mut self,
+        edited: Result<NotesEdited, EditError>,
+        effects: &mut Vec<Effect>,
+    ) -> bool {
+        match edited {
+            Ok(n) => self.apply_selecting(n.edit, Some((n.selected, n.of_controls)), None, effects),
+            Err(_) => false,
         }
     }
 
@@ -1668,20 +1728,25 @@ impl Play {
         // the keys on top of them. The step is the keys' when there are keys.
         let mut unused = unused;
         let (mut edit, mut pick, mut shown) = (None, None, None);
-        let sung_on = vocals.first().map(|v| v.track);
+        let mut sung_on = None;
+        // A part a frozen track would refuse is left out, so that the rest is kept.
+        let mut left_out = None;
+        let mut sung = Vec::new();
         if !vocals.is_empty() {
+            let on = vocals.first().map(|v| v.track);
             let files: Vec<String> = vocals.iter().map(|v| v.audio.file.clone()).collect();
             let added = match rec.window() {
                 Some(w) => meloet_model::add_punch_vocal_recordings(self.doc(), vocals, w.end()),
                 None => meloet_model::add_vocal_recordings(self.doc(), vocals, None),
             };
             match added {
-                Ok((e, added)) => {
+                Ok((e, added)) if !self.refuses(&e) => {
                     pick = added.first().map(|a| a.clip);
                     edit = Some(e);
-                    self.retake_after_recording(sung_on);
+                    sung_on = on;
+                    sung = files;
                 }
-                Err(_) => unused.extend(files),
+                Ok(_) | Err(_) => unused.extend(files),
             }
         }
         if !unused.is_empty() {
@@ -1694,22 +1759,40 @@ impl Play {
         } else {
             Vec::new()
         };
-        let also = rec.also_finish(self.doc(), tick.round() as i64, lap, &kits, &mut edit);
+        let doc = self.doc();
+        let ends = (tick.round() as i64, lap);
+        let also = rec.also_finish(doc, ends, &kits, &mut edit, &mut left_out);
         pick = also.or(pick);
         if let Some((track, recorded)) = rec.track.zip(recorded) {
-            let base = edit.as_ref().map_or(self.doc(), |e| &e.doc);
-            // With 「重ねる」: what is left of the passes, as one step.
-            let punch = rec.punch.is_some();
-            let replay = rec.replay.then(|| self.is_kit(track));
-            let added = keys_in::add_keys(base, track, recorded, rec.overdub, replay, punch);
-            if let Ok((e, added)) = added {
-                pick = Some(added.clip);
-                shown = Some(added.active as u32 + 1);
-                edit = Some(e);
+            if doc.is_frozen(track) {
+                left_out.get_or_insert(track);
+            } else {
+                let base = edit.as_ref().map_or(self.doc(), |e| &e.doc);
+                // With 「重ねる」: what is left of the passes, as one step.
+                let punch = rec.punch.is_some();
+                let replay = rec.replay.then(|| self.is_kit(track));
+                let added = keys_in::add_keys(base, track, recorded, rec.overdub, replay, punch);
+                if let Ok((e, added)) = added {
+                    pick = Some(added.clip);
+                    shown = Some(added.active as u32 + 1);
+                    edit = Some(e);
+                }
             }
         }
+        if let Some(track) = left_out {
+            self.note_frozen(track);
+        }
         let (e, pick) = edit.zip(pick)?;
-        self.apply_selecting(e, None, Some(ClipPick::one(pick)), effects);
+        let made = self.apply_selecting(e, None, Some(ClipPick::one(pick)), effects);
+        debug_assert!(made, "the parts a frozen track refuses were left out");
+        if !made {
+            // Nothing points at the files then.
+            if !sung.is_empty() {
+                effects.push(Effect::DropVocalFiles(sung));
+            }
+            return None;
+        }
+        self.retake_after_recording(sung_on);
         shown
     }
 
@@ -1889,7 +1972,9 @@ impl Play {
     }
 
     fn apply_pass(&mut self, e: Edit, added: RecordingAdded, effects: &mut Vec<Effect>) {
-        self.apply_selecting(e, None, Some(ClipPick::one(added.clip)), effects);
+        if !self.apply_selecting(e, None, Some(ClipPick::one(added.clip)), effects) {
+            return;
+        }
         if let Some(rec) = &mut self.rec {
             rec.clip = Some(added.clip);
             rec.take = added.active as u32 + 1;
@@ -2117,7 +2202,8 @@ impl Play {
     /// The song brought back from the recovery file, as the first step over the song as
     /// saved, which is how the history starts (and what counts as saved).
     pub fn recovered(&mut self, doc: Doc, effects: &mut Vec<Effect>) {
-        self.apply(
+        // No frozen track refuses this step, nor the one that discards it.
+        let _made = self.apply(
             Edit {
                 doc,
                 step: StepKind::Recovered,
@@ -2135,7 +2221,7 @@ impl Play {
         }
         self.unsaved_anyway = false;
         self.serial += 1;
-        self.apply(
+        let _made = self.apply(
             Edit {
                 doc: saved,
                 step: StepKind::DiscardRecovered,
@@ -2582,7 +2668,8 @@ impl Play {
         };
         let on_track = matches!(at, WriteAt::Track(_));
         let pick = on_track.then(|| ClipPick::one(written.clip));
-        self.apply_selecting(written.edit, Some((written.selected, false)), pick, effects);
+        let _made =
+            self.apply_selecting(written.edit, Some((written.selected, false)), pick, effects);
         None
     }
 
@@ -2634,7 +2721,7 @@ impl Play {
         if edited == Err(EditError::Overlap) {
             return Some(overlap);
         }
-        self.apply_notes(edited, effects);
+        let _made = self.apply_notes(edited, effects);
         None
     }
 
@@ -2661,7 +2748,10 @@ impl Play {
         if count == 0 || !matches!(r, Ok(_) | Err(EditError::Unchanged)) {
             return None;
         }
-        self.apply_notes(r, effects);
+        // Said of notes already at the value too, not of a step that was not taken.
+        if r.is_ok() && !self.apply_notes(r, effects) {
+            return None;
+        }
         Some(StatusMessage::VelocityMatched {
             count: count as u32,
             value,
@@ -2691,7 +2781,9 @@ impl Play {
         if count == 0 || !matches!(r, Ok(_) | Err(EditError::Unchanged)) {
             return None;
         }
-        self.apply_notes(r, effects);
+        if r.is_ok() && !self.apply_notes(r, effects) {
+            return None;
+        }
         Some(StatusMessage::LengthMatched {
             count: count as u32,
             value,
@@ -2701,7 +2793,7 @@ impl Play {
     pub fn delete_notes(&mut self, take: u32, picked: &[u32], effects: &mut Vec<Effect>) {
         if let Some(clip) = self.aimed(take) {
             let r = notes::delete_notes(self.doc(), clip, &indexes(picked), false);
-            self.apply_notes(r, effects);
+            let _made = self.apply_notes(r, effects);
         }
     }
 
@@ -2714,7 +2806,7 @@ impl Play {
     ) {
         if let Some(clip) = self.aimed(take) {
             let r = notes::change_velocity(self.doc(), clip, &indexes(picked), delta);
-            self.apply_notes(r, effects);
+            let _made = self.apply_notes(r, effects);
         }
     }
 
@@ -2741,8 +2833,9 @@ impl Play {
         ) else {
             return;
         };
-        self.clipboard = kept;
-        self.apply_notes(Ok(edited), effects);
+        if self.apply_notes(Ok(edited), effects) {
+            self.clipboard = kept;
+        }
     }
 
     /// Out of the shown clip, the clip grows by bars. Returns the notice to show.
@@ -2758,7 +2851,7 @@ impl Play {
     pub fn unquantize(&mut self, take: u32, picked: &[u32], effects: &mut Vec<Effect>) {
         if let Some(clip) = self.aimed(take) {
             let r = quantize::unquantize(self.doc(), clip, &indexes(picked));
-            self.apply_notes(r, effects);
+            let _made = self.apply_notes(r, effects);
         }
     }
 
@@ -2778,7 +2871,7 @@ impl Play {
         };
         if let Some(clip) = self.aimed(take) {
             let r = notes::set_notes_field(self.doc(), clip, &indexes(picked), field, value);
-            self.apply_notes(r, effects);
+            let _made = self.apply_notes(r, effects);
         }
     }
 
@@ -2796,7 +2889,7 @@ impl Play {
         };
         if let Some(clip) = self.aimed(take) {
             let r = controls::add_control(self.doc(), clip, tick, kind, i64::from(value));
-            self.apply_notes(r, effects);
+            let _made = self.apply_notes(r, effects);
         }
     }
 
@@ -2816,14 +2909,14 @@ impl Play {
                 ticks,
                 i64::from(value),
             );
-            self.apply_notes(r, effects);
+            let _made = self.apply_notes(r, effects);
         }
     }
 
     pub fn delete_controls(&mut self, take: u32, points: &[u32], effects: &mut Vec<Effect>) {
         if let Some(clip) = self.aimed(take) {
             let r = controls::delete_controls(self.doc(), clip, &indexes(points));
-            self.apply_notes(r, effects);
+            let _made = self.apply_notes(r, effects);
         }
     }
 
@@ -3030,6 +3123,7 @@ mod taketable;
 mod templates;
 pub(crate) mod ties;
 mod timeline;
+mod told;
 mod tracks;
 pub(crate) mod vocal;
 mod voice;

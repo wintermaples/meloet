@@ -9,6 +9,7 @@ import {
   parseNoteLength,
   parseNotePosition,
   parseVelocity,
+  readField,
   rejectCommand,
   stepField,
 } from "../../src/model/noteFields";
@@ -198,6 +199,34 @@ describe("↑ ↓ and intents sent", () => {
     expect(rejectCommand(p, "3.1.0000")).toEqual({ type: "rejectValue", field: "position", kept: "3.1.0000", range: "1.1.0000〜4.4.0480" });
     const v = noteFieldSpec("velocity", notes, clip, [0, 1, 2], M44)!;
     expect(rejectCommand(v, "77 – 83")).toEqual({ type: "rejectValue", field: "velocity", kept: "77 – 83", range: null });
+  });
+});
+
+describe("a note that hangs past the clip's end (the clip's end was trimmed)", () => {
+  const short = { start: 0, end: 4 * BAR, takeOffset: 0 };
+  const hanging = take([[3 * BAR + 2 * TPQ, BAR, 60]], 12);
+
+  it("position: the opened text decided sends nothing and says nothing was rounded; ↑ ↓ start from its own place", () => {
+    const s = noteFieldSpec("position", hanging, short, [0], M44)!;
+    const r = readField(s, s.initial)!;
+    expect(r).toEqual({ value: at(4, 3, 0), clamped: null });
+    expect(commitCommand(s, r.value, 12, [0])).toBeNull();
+    // Later would take it further out, which Rust does not do: it stays.
+    expect(s.format(stepField(s, r.value, 1))).toBe("4.3.0000");
+    expect(s.format(stepField(s, r.value, -1))).toBe("4.2.1919");
+  });
+
+  it("length: the opened text decided sends nothing and says nothing was rounded", () => {
+    const s = noteFieldSpec("length", hanging, short, [0], M44)!;
+    const r = readField(s, s.initial)!;
+    expect(r).toEqual({ value: BAR, clamped: null });
+    expect(commitCommand(s, r.value, 12, [0])).toBeNull();
+  });
+
+  it("a typed value past the note's own place is still brought in", () => {
+    const s = noteFieldSpec("position", hanging, short, [0], M44)!;
+    expect(readField(s, "4.4.0000")?.value).toBe(at(4, 3, 0));
+    expect(readField(s, "4.4.0000")?.clamped).not.toBeNull();
   });
 });
 

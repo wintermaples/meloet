@@ -71,15 +71,16 @@ impl Default for KnobWatch {
 impl KnobWatch {
     /// On the MIDI thread, for a control change. `None`: not the knobs', it goes on as
     /// before. `Some(tell)`: the knobs keep it, and with `tell` the core thread is to get a
-    /// `Msg::Knobs`.
-    pub(super) fn saw(&self, channel: u8, cc: u8, value: u8) -> Option<bool> {
+    /// `Msg::Knobs`. `release`: it lets go of a pedal or the wheel its keyboard holds; that is
+    /// no knob turned for a tie, and goes on to the instrument.
+    pub(super) fn saw(&self, channel: u8, cc: u8, value: u8, release: bool) -> Option<bool> {
         if cc > MAX_KNOB_CC {
             return None;
         }
         let i = knob_index(channel, cc);
         if self.tied[i / 64].load(Relaxed) & (1 << (i % 64)) != 0 {
             self.values[i].store(value.min(127) + 1, Release);
-        } else if self.learning.load(Relaxed) {
+        } else if self.learning.load(Relaxed) && !release {
             let _ = (self.learned).compare_exchange(NO_KNOB, i as u16, Release, Relaxed);
         } else {
             return None;
@@ -124,13 +125,21 @@ mod tests {
     #[test]
     fn a_tied_knob_is_kept_and_its_newest_value_read_once() {
         let watch = KnobWatch::default();
-        assert_eq!(watch.saw(0, 21, 10), None, "nothing is tied yet");
+        assert_eq!(watch.saw(0, 21, 10, false), None, "nothing is tied yet");
         watch.publish(false, &tied_bits([(0, 21), (15, 119)]));
-        assert_eq!(watch.saw(0, 21, 10), Some(true), "the first tells the core");
-        assert_eq!(watch.saw(0, 21, 30), Some(false), "the next waits for it");
-        assert_eq!(watch.saw(15, 119, 127), Some(false));
-        assert_eq!(watch.saw(1, 21, 5), None, "another channel");
-        assert_eq!(watch.saw(0, 123, 0), None, "never a knob");
+        assert_eq!(
+            watch.saw(0, 21, 10, false),
+            Some(true),
+            "the first tells the core"
+        );
+        assert_eq!(
+            watch.saw(0, 21, 30, false),
+            Some(false),
+            "the next waits for it"
+        );
+        assert_eq!(watch.saw(15, 119, 127, false), Some(false));
+        assert_eq!(watch.saw(1, 21, 5, false), None, "another channel");
+        assert_eq!(watch.saw(0, 123, 0, false), None, "never a knob");
         assert_eq!(
             watch.take(),
             Turned {
@@ -139,7 +148,11 @@ mod tests {
             }
         );
         assert_eq!(watch.take(), Turned::default());
-        assert_eq!(watch.saw(0, 21, 0), Some(true), "told again after a read");
+        assert_eq!(
+            watch.saw(0, 21, 0, false),
+            Some(true),
+            "told again after a read"
+        );
         assert_eq!(watch.take().moved, [(0, 21, 0)]);
     }
 
@@ -147,14 +160,18 @@ mod tests {
     fn while_learning_the_first_knob_turned_is_kept() {
         let watch = KnobWatch::default();
         watch.publish(true, &[0; WORDS]);
-        assert_eq!(watch.saw(3, 74, 64), Some(true));
-        assert_eq!(watch.saw(0, 1, 2), Some(false), "kept from the instrument");
-        assert_eq!(watch.saw(0, 120, 0), None);
+        assert_eq!(watch.saw(3, 74, 64, false), Some(true));
+        assert_eq!(
+            watch.saw(0, 1, 2, false),
+            Some(false),
+            "kept from the instrument"
+        );
+        assert_eq!(watch.saw(0, 120, 0, false), None);
         let turned = watch.take();
         assert_eq!(turned.learned, Some((3, 74)));
         assert!(turned.moved.is_empty(), "the knob that ties moves nothing");
         watch.publish(false, &tied_bits([(3, 74)]));
-        assert_eq!(watch.saw(0, 1, 2), None);
-        assert_eq!(watch.saw(3, 74, 70), Some(true));
+        assert_eq!(watch.saw(0, 1, 2, false), None);
+        assert_eq!(watch.saw(3, 74, 70, false), Some(true));
     }
 }

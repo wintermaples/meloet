@@ -70,7 +70,7 @@ impl Play {
         };
         let (mine, theirs) = (indexes(mine), indexes(theirs));
         let edited = notes::take_from(self.doc(), clip, TakeId(other), &mine, &theirs);
-        self.apply_notes(edited, effects);
+        let _made = self.apply_notes(edited, effects);
     }
 
     /// `NotesCommand::MedianTake`.
@@ -91,7 +91,7 @@ impl Play {
             return;
         };
         if let Ok(e) = notes::median_take(self.doc(), clip, &ids) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

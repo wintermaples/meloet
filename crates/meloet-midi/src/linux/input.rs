@@ -10,13 +10,18 @@ use alsa::seq::{Addr, ClientIter, EventType, PortCap, PortIter, PortSubscribe, P
 
 use super::alsa_error;
 use super::output::out_ports_of;
-use super::rules::{PortFacts, channel_of, convert, keyboard_ports};
+use super::rules::{PortFacts, channel_of, client_name, convert, keyboard_ports, port_name};
 use crate::keyclock::{KeyClock, SAMPLE_EVERY_MS, Stamp};
 use crate::rules::{button_of, keyboard_id};
 use crate::{
     Keyboard, MidiError, MidiEvent, MidiMessage, MidiOptions, MidiSink, OWN_CLIENT_NAME, OutPort,
     monotonic_us,
 };
+
+/// The events the kernel keeps for the MIDI thread while it is busy: the most a client may ask
+/// for (`SNDRV_SEQ_MAX_CLIENT_EVENTS`). The kernel's default, 200, is a second or two of a
+/// wheel or of aftertouch.
+const INPUT_POOL: u32 = 2000;
 
 /// The MIDI thread of [`crate::MidiInput`]. Dropping it stops the thread.
 pub(crate) struct Listening {
@@ -64,6 +69,9 @@ impl Listening {
         let own = std::ffi::CString::new(OWN_CLIENT_NAME).expect("no NUL in the name");
         seq.set_client_name(&own)
             .map_err(alsa_error("name the sequencer client"))?;
+        // Events wait here while the thread is busy; past the pool the kernel drops them all.
+        // A smaller pool (the kernel's default) is no reason not to listen.
+        let _ = seq.set_client_pool_input(INPUT_POOL);
         let me = seq
             .client_id()
             .map_err(alsa_error("read the sequencer client id"))?;
@@ -229,7 +237,7 @@ fn find_keyboard(
         return None;
     }
     let info = seq.get_any_client_info(client).ok()?;
-    let name = info.get_name().ok()?.trim_end();
+    let name = client_name(info.get_name().ok(), client);
     let ports: Vec<_> = PortIter::new(seq, client).collect();
     let facts: Vec<_> = ports
         .iter()
@@ -239,20 +247,16 @@ fn find_keyboard(
             kind: p.get_type(),
         })
         .collect();
-    let found = keyboard_ports(name, &facts, options)?;
+    let found = keyboard_ports(&name, &facts, options)?;
     let port = found.keys;
-    let port_name = ports
-        .iter()
-        .find(|p| p.get_port() == port)?
-        .get_name()
-        .ok()?
-        .trim_end();
-    let id = keyboard_id(name, port_name, |id| others.iter().any(|k| k.id == id));
+    let port_info = ports.iter().find(|p| p.get_port() == port)?;
+    let port_name = port_name(port_info.get_name().ok(), port);
+    let id = keyboard_id(&name, &port_name, |id| others.iter().any(|k| k.id == id));
     Some(Active {
         keyboard: Keyboard {
             id,
-            name: name.to_string(),
-            port_name: port_name.to_string(),
+            name,
+            port_name,
             address: format!("{client}:{port}"),
         },
         keys: Addr { client, port },
@@ -370,9 +374,11 @@ impl<S: FnMut(MidiMessage)> Listener<S> {
                     }
                     Ok(Incoming::Other) => {}
                     Err(e) if e.errno() == libc::EAGAIN => break,
-                    // The kernel dropped events because our queue was full. A plug or unplug may
-                    // be among them, so count everything again.
+                    // The kernel dropped events because our queue was full. A release, a plug or
+                    // an unplug may be among them, so the keys are let go and everything is
+                    // counted again.
                     Err(e) if e.errno() == libc::ENOSPC => {
+                        (self.sink)(MidiMessage::Overrun);
                         self.sync_all();
                         self.report_outputs();
                     }

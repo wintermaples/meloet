@@ -1512,7 +1512,8 @@ impl Track {
     }
 
     /// The automation of a stretch of `frames` that comes before the instrument is asked for
-    /// it: the points of its parameters.
+    /// it: the points of its parameters. None while only the baked sound is heard: the
+    /// instrument is not rendered then, and a plugin's would wait in its ring for the thaw.
     fn automate(&mut self, now: Now, frames: usize) {
         let Some(set) = self.auto.as_deref_mut() else {
             return;
@@ -1521,6 +1522,7 @@ impl Track {
         // own are not its.
         if set.has_instrument()
             && self.aside.is_none()
+            && !self.frozen.full()
             && let Some(instrument) = self.instrument.as_deref_mut()
         {
             set.instrument_points(&now, u64::from(self.lookahead), frames, instrument);
@@ -2603,7 +2605,7 @@ impl Engine {
         self.sample_rate = sample_rate.max(1) as f32;
         self.meters.sample_rate.store(sample_rate.max(1), Relaxed);
         self.analysis.set_sample_rate(sample_rate.max(1));
-        self.listen.delay.forget();
+        self.listen.delay.forget(fade_frames(self.sample_rate));
         for track in self.tracks.iter_mut() {
             for instrument in track.instrument.iter_mut().chain(track.aside.iter_mut()) {
                 instrument.prepare(self.sample_rate, self.max_frames);
@@ -3013,7 +3015,9 @@ impl Engine {
                     {
                         let (fade, ramp) = if smooth { (fade, ramp) } else { (0, 0) };
                         if strip.set_listen(Some(slot), listen, fade, ramp) {
-                            self.listen.delay.forget();
+                            // The whole fade even for a strip that is silent now: the blend
+                            // comes later, when it may sound.
+                            self.listen.delay.forget(fade_frames(self.sample_rate));
                         }
                         self.listen_strip = Some(named);
                     }

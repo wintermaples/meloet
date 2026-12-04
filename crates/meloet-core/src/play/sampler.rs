@@ -200,7 +200,12 @@ impl Play {
         };
         let (mut notice, mut made) = (None, None);
         for m in now {
-            if m.serial != self.serial() || self.busy() {
+            if m.serial != self.serial() {
+                continue;
+            }
+            if self.busy() {
+                // Made when the recording is over (`Play::sampler_follow`).
+                self.sampler.making.push(m);
                 continue;
             }
             if self.doc().tracks.len() >= MAX_TRACKS {
@@ -230,12 +235,35 @@ impl Play {
             let Ok((e, track)) = make_sampler(&doc, below, sound, self.names) else {
                 continue;
             };
-            self.apply(e, effects);
+            if !self.apply(e, effects) {
+                continue;
+            }
             let before = self.song.session.play_target.replace(track);
             self.selected_track_changed(before);
             self.sync_target(effects);
             notice = said.or(notice);
             made = Some(track);
+        }
+        (notice, made)
+    }
+
+    /// After every input the song may change at: the sounds whose piece was read while a
+    /// recording ran are made.
+    pub fn sampler_follow(&mut self, effects: &mut Vec<Effect>) -> Made {
+        if self.sampler.making.is_empty() || self.busy() {
+            return (None, None);
+        }
+        let mut keys: Vec<PieceKey> = Vec::new();
+        for m in &self.sampler.making {
+            if !keys.contains(&m.key) && self.sounds.piece_facts(&m.key).is_some() {
+                keys.push(m.key.clone());
+            }
+        }
+        let (mut notice, mut made) = (None, None);
+        for key in keys {
+            let (said, track) = self.made_when_read(&key, effects);
+            notice = said.or(notice);
+            made = track.or(made);
         }
         (notice, made)
     }
@@ -275,7 +303,9 @@ impl Play {
         let frames = sound.frames.min(facts.frames);
         let (form, notice) = form_of(layout, &facts, frames, bpm);
         let e = set_sampler(self.doc(), TrackId(track), form).ok()?;
-        self.apply(e, effects);
+        if !self.apply(e, effects) {
+            return None;
+        }
         notice
     }
 
@@ -297,7 +327,7 @@ impl Play {
         }
         let form = SamplerForm::Keys(keys_of(keys).tidied(sound.frames));
         if let Ok(e) = set_sampler(self.doc(), TrackId(track), form) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

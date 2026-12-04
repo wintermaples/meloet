@@ -22,7 +22,7 @@
   import { pedalMarks } from "./pedal";
   import { pedalFix } from "./pedalFix.svelte";
   import { ccLanes, type LaneTag } from "./band.svelte";
-  import { dragReading, onDragCancel } from "../../state/drag.svelte";
+  import { dragReading, holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { prView } from "../../state/view.svelte";
   import { shown } from "../../state/shown.svelte";
 
@@ -103,7 +103,7 @@
     geom: () => g,
     box: () => boxOf(active),
     step: () => step,
-    grid: () => (tick: number, floor: boolean) => gridTick(map, tick, step, floor, pr.grid.division === 0),
+    grid: () => (tick: number, floor: boolean) => gridTick(map, tick, step, floor, G.barGrid(pr.grid)),
     meter: () => map,
     tool: () => prView.tool,
     selected: () => sentRanges,
@@ -160,6 +160,8 @@
     return prView.tool === "draw" && take ? "pencil" : "default";
   }
 
+  /** Lets go of the pointer a drag holds; meanwhile the lanes' own moves are not hovers. */
+  let letGo: (() => void) | null = null;
   function down(e: PointerEvent, tag: LaneTag): void {
     if (e.button !== 0) return;
     prView.focus = "pianoRoll";
@@ -169,7 +171,17 @@
     const p = at(e, tag);
     mouse.down(p.x, p.y, modsOf(e));
     eraseHover = -1;
-    if (mouse.drag) (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    if (mouse.drag) {
+      letGo?.();
+      letGo = holdPointer(e.currentTarget as HTMLElement, e, {
+        move: (ev) => move(ev, tag),
+        end: (how) => {
+          letGo = null;
+          if (how === "up") up();
+          else if (mouse.cancel()) changed(null);
+        },
+      });
+    }
     cursor = cursorAt(p);
     changed(e);
   }
@@ -208,11 +220,14 @@
   onMount(() =>
     onDragCancel(() => {
       if (!mouse.cancel()) return false;
+      letGo?.();
+      letGo = null;
       changed(null);
       return true;
     }),
   );
   onDestroy(() => {
+    letGo?.();
     if (mouse.cancel()) {
       dragReading.text = null;
       onreading?.(null);
@@ -270,7 +285,7 @@
       meter,
       step,
       map: mapOf(current.state!.timeline),
-      barStep: pr.grid.division === 0,
+      barStep: G.barGrid(pr.grid),
       control: laneControl(tag, ccLanes.other),
       shown: take,
       lane: boxOf(tag),
@@ -356,9 +371,7 @@
       bind:clientHeight={heights[tag]}
       style:cursor={tag === active ? cursorStyle : null}
       onpointerdown={(e) => down(e, tag)}
-      onpointermove={(e) => move(e, tag)}
-      onpointerup={up}
-      onpointercancel={() => mouse.cancel() && changed(null)}
+      onpointermove={(e) => letGo === null && move(e, tag)}
       onpointerleave={leave}
       use:laneSlot={tag}
     >

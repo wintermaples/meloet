@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 
 use meloet_protocol::SfzProblem;
 use meloet_sound::sampler::SampleBank;
-use meloet_sound::sfz::{MAX_SAMPLE_BYTES, SfzError, SfzFile};
+use meloet_sound::sfz::{MAX_SAMPLE_BYTES, SfzError, SfzFile, has_sample_ending};
 use sha2::{Digest, Sha256};
 
 use crate::sf2store::Sf2Key;
@@ -31,6 +31,8 @@ const DISK_MARGIN: u64 = 256 << 20;
 /// Beside the copied files: where the SFZ file is among them, the hash of its text and the
 /// bytes of the copy.
 const NOTE: &str = "meloet-sfz.json";
+/// The longest note read: one is a few short lines, and a pack's comes from outside.
+const MAX_NOTE_BYTES: u64 = 64 << 10;
 
 /// An added SFZ file, as the shelf, the tracks and the status line need it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,12 +93,22 @@ struct Note {
 }
 
 fn read_note(folder: &Path) -> Option<Note> {
-    let text = std::fs::read_to_string(folder.join(NOTE)).ok()?;
+    let path = folder.join(NOTE);
+    let facts = std::fs::symlink_metadata(&path).ok()?;
+    if !facts.file_type().is_file() || facts.len() > MAX_NOTE_BYTES {
+        return None;
+    }
+    let text = std::fs::read_to_string(path).ok()?;
     let note: Note = serde_json::from_str(&text).ok()?;
     let inside = Path::new(&note.sfz)
         .components()
         .all(|c| matches!(c, std::path::Component::Normal(_)));
-    inside.then_some(note)
+    // A copy's folder is named after its SFZ file: a note that names another file could add a
+    // box's sound in the place of one this PC has.
+    let named = Path::new(&note.sfz).file_name();
+    let own =
+        named.is_some_and(|n| Some(n) == folder.file_name() && is_sfz_name(&file_name(folder)));
+    (inside && own).then_some(note)
 }
 
 /// The SFZ file of the copy in `folder`, by the note beside it (a pack holds
@@ -107,10 +119,16 @@ pub fn sfz_of_copy(folder: &Path) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+/// The folder of the copy whose SFZ file `source` is, when it is one (meloet's, or one in a
+/// pack): the nearest folder above it whose note names it.
+fn copy_holding(source: &Path) -> Option<&Path> {
+    (source.ancestors().skip(1)).find(|folder| sfz_of_copy(folder).is_some_and(|f| f == source))
+}
+
 /// What the copy in `folder` holds; `None` when it is not a copy that reads.
 fn describe(folder: &Path) -> Option<SfzInfo> {
     let note = read_note(folder)?;
-    let sfz = SfzFile::open(&folder.join(&note.sfz)).ok()?;
+    let sfz = SfzFile::open_copy(&folder.join(&note.sfz), folder).ok()?;
     Some(info_of(file_name(folder), &sfz, note.sha256, note.bytes))
 }
 
@@ -182,21 +200,29 @@ fn problem_of(e: &SfzError) -> SfzProblem {
 /// tells what it holds. The text is read first: a file with no region whose sample is there
 /// is not copied. Whenever this stops, `dir` holds the copy of that name as it was before, or
 /// the new one whole: the new one is made beside it and put in its place.
+///
+/// Only the files [`SfzFile`] finds are copied, each once, and of the samples only those whose
+/// ending the decoder reads. The SFZ file of a copy (a pack's) reaches nothing above its copy.
 pub(crate) fn add(dir: &Path, source: &Path) -> Result<SfzInfo, SfzProblem> {
     add_with(dir, source, meloet_os::fs::free_bytes(dir))
 }
 
 fn add_with(dir: &Path, source: &Path, free: Option<u64>) -> Result<SfzInfo, SfzProblem> {
     let file = file_name(source);
-    let sfz = SfzFile::open(source).map_err(|e| problem_of(&e))?;
+    let source_abs = std::path::absolute(source).map_err(|_| SfzProblem::NotSfz)?;
+    let sfz = match copy_holding(&source_abs) {
+        Some(folder) => SfzFile::open_copy(&source_abs, folder),
+        None => SfzFile::open(&source_abs),
+    }
+    .map_err(|e| problem_of(&e))?;
     if sfz.regions() == 0 {
         return Err(SfzProblem::NoSamples);
     }
     let root = sfz.root();
-    let files = sfz.files();
+    let files = to_copy(&sfz);
     let mut bytes = 0u64;
     for f in &files {
-        bytes += std::fs::metadata(f).map_err(|_| SfzProblem::NotSfz)?.len();
+        bytes += plain_len(f, *f == source_abs).ok_or(SfzProblem::NotSfz)?;
     }
     if bytes > MAX_COPY_BYTES {
         return Err(SfzProblem::TooBig {
@@ -219,7 +245,6 @@ fn add_with(dir: &Path, source: &Path, free: Option<u64>) -> Result<SfzInfo, Sfz
     let temporary = dir.join(format!(".{file}.tmp"));
     let aside = dir.join(format!(".{file}.old"));
     let _ = std::fs::remove_dir_all(&temporary);
-    let source_abs = std::path::absolute(source).map_err(not_copied)?;
     let copied = (|| {
         let mut sha256 = String::new();
         for from in &files {
@@ -230,7 +255,7 @@ fn add_with(dir: &Path, source: &Path, free: Option<u64>) -> Result<SfzInfo, Sfz
             if let Some(parent) = to.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            let hash = copy(from, &to)?;
+            let hash = copy(from, &to, *from == source_abs)?;
             if *from == source_abs {
                 sha256 = hash;
             }
@@ -259,8 +284,59 @@ fn add_with(dir: &Path, source: &Path, free: Option<u64>) -> Result<SfzInfo, Sfz
     describe(&target).ok_or(SfzProblem::NotSfz)
 }
 
-/// Copies one file, synced; the hash of what was copied.
-fn copy(from: &Path, to: &Path) -> std::io::Result<String> {
+/// What a copy of `sfz` takes: the SFZ file, what it includes, and the samples whose ending the
+/// decoder reads, each once.
+fn to_copy(sfz: &SfzFile) -> Vec<PathBuf> {
+    (sfz.files().into_iter())
+        .filter(|f| sfz.texts().contains(f) || has_sample_ending(f))
+        .collect()
+}
+
+/// The files of the copy in `folder` that a pack takes, as places in it with `/`, in order:
+/// what its SFZ file uses, as a copy takes it, and the note. Nothing for a copy that does not
+/// read: what else a copy holds (hidden files, files a copy made before took from outside)
+/// never travels.
+pub fn files_of_copy(folder: &Path) -> Vec<(String, PathBuf)> {
+    let Some(note) = read_note(folder) else {
+        return Vec::new();
+    };
+    let Ok(sfz) = SfzFile::open_copy(&folder.join(&note.sfz), folder) else {
+        return Vec::new();
+    };
+    let Ok(folder) = std::path::absolute(folder) else {
+        return Vec::new();
+    };
+    let note = folder.join(NOTE);
+    let mut found: Vec<(String, PathBuf)> = (to_copy(&sfz).into_iter().chain([note]))
+        .filter_map(|file| {
+            let parts: Vec<String> = (file.strip_prefix(&folder).ok()?.components())
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect();
+            Some((parts.join("/"), file))
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// The bytes of a plain file, looked at just before it is opened: the SFZ file itself may be a
+/// link (the person's pick); the files it names were found without links.
+fn plain_len(path: &Path, the_sfz: bool) -> Option<u64> {
+    let facts = if the_sfz {
+        std::fs::metadata(path)
+    } else {
+        std::fs::symlink_metadata(path)
+    };
+    (facts.ok())
+        .filter(|f| f.file_type().is_file())
+        .map(|f| f.len())
+}
+
+/// Copies one plain file, synced; the hash of what was copied.
+fn copy(from: &Path, to: &Path, the_sfz: bool) -> std::io::Result<String> {
+    if plain_len(from, the_sfz).is_none() {
+        return Err(std::io::Error::other("not a plain file"));
+    }
     let mut reader = std::fs::File::open(from)?;
     let mut writer = std::fs::File::create(to)?;
     let mut hash = Sha256::new();
@@ -298,7 +374,7 @@ pub(crate) fn remove(dir: &Path, file: &str) -> std::io::Result<()> {
 pub(crate) fn load(dir: &Path, file: &str, threads: usize) -> Result<SampleBank, SfzProblem> {
     let folder = dir.join(file);
     let note = read_note(&folder).ok_or(SfzProblem::NotSfz)?;
-    let sfz = SfzFile::open(&folder.join(&note.sfz)).map_err(|e| problem_of(&e))?;
+    let sfz = SfzFile::open_copy(&folder.join(&note.sfz), &folder).map_err(|e| problem_of(&e))?;
     sfz.load(threads).map_err(|e| problem_of(&e))
 }
 

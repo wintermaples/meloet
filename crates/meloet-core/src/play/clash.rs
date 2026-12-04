@@ -231,9 +231,7 @@ impl Play {
             Ok(made) => made,
             Err(fixed) => return fixed,
         };
-        let version = self.song_version();
-        self.apply(edit, effects);
-        if self.song_version() == version {
+        if !self.apply(edit, effects) {
             return ClashFixed::Not;
         }
         ClashFixed::Made {

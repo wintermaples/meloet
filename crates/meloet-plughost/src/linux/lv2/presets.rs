@@ -190,22 +190,19 @@ pub(super) fn place_ok(dir: &Path, file: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Writes `state`, made from the instance, as the preset `label` of `plugin_uri`: the file
+/// Has `write` write a state made from the instance of `plugin_uri` as a preset: the file
 /// `file` in the bundle folder `dir`, and its line in the bundle's manifest. The preset as
 /// [`list`] gives it from now on. (lilv 0.26.2 stops the process when it writes a state made
 /// from a text.)
 pub(super) fn save(
     world: &World,
     plugin_uri: &str,
-    mut state: State,
     dir: &Path,
     file: &str,
-    label: &str,
+    write: impl FnOnce() -> Result<(), String>,
 ) -> Result<PresetInfo, String> {
     place_ok(dir, file)?;
-    applies(&state, plugin_uri)?;
-    state.set_label(label);
-    (state.save(dir, file, None)).map_err(|e| format!("the preset was not written ({e:?})"))?;
+    write()?;
     // Read again, so that it is listed from now on.
     let uri = bundle_uri(dir)?;
     world.world.raw().load_bundle(&world.uri(&uri));

@@ -35,6 +35,7 @@ pub mod peaks;
 pub mod play;
 pub mod plugin_favorites;
 pub mod plugins;
+mod plugvars;
 pub mod presets;
 pub mod readahead;
 pub mod recent;

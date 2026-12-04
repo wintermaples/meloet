@@ -3,10 +3,11 @@
      Stacking order: the parts of the screen (WebGL surfaces inside their own boxes) < hints and the output chooser (20)
      < dialogs (30) < lists (menu bar, context menu; 40) < term tips. -->
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { AboutDialog, KeyListDialog, keyList } from "../features/help";
+  import { onMount, type Component } from "svelte";
+  import type { AppState } from "../bridge";
+  import { openDialogs, type FrontDialog } from "../commands/back";
+  import { AboutDialog, KeyListDialog } from "../features/help";
   import { AiRecordBox, ProposalBox, AiPointBox } from "../features/ai";
-  import { about } from "../state/about.svelte";
   import { Palette } from "../features/palette";
   import { palette } from "../state/palette.svelte";
   import { Arrange, FileDropNotice } from "../features/arrange";
@@ -42,6 +43,25 @@
   import { t } from "../text";
 
   const state = $derived(current.state);
+
+  const DIALOG_PARTS: Record<Exclude<FrontDialog, "exported">, Component> = {
+    about: AboutDialog,
+    keyList: KeyListDialog,
+    aiRecord: AiRecordBox,
+    scanStopped: ScanStoppedDialog,
+    unadd: UnaddDialog,
+    midiAsk: MidiAskDialog,
+    song: SongDialog,
+    export: ExportDialog,
+    latency: LatencyDialog,
+    settings: SettingsDialog,
+  };
+
+  /** The open dialogs from the bottom up. */
+  function paintedDialogs(s: AppState): FrontDialog[] {
+    const open = openDialogs(s);
+    return open.filter((d) => !(d === "settings" && open.includes("latency"))).reverse();
+  }
 
   // Derived first, so the variables are written again only when one of these changes, not with every state.
   const scale = $derived(metrics.scale);
@@ -95,62 +115,19 @@
     <StatusLine />
   </div>
   <AutoClock />
-  {#if state.workspace.songDialog}
-    <div class="dialog">
-      <SongDialog />
+  <!-- The open dialogs, the one that has the keys last (on top). The latency dialog takes the place of the sound settings
+       (in mock F7-Latency the sound settings are not seen). -->
+  {#each paintedDialogs(state) as d (d)}
+    <div class="dialog" data-dialog={d}>
+      {#if d === "exported"}
+        {@const run = exportedOpen(state)}
+        {#if run}<ExportedDialog {run} />{/if}
+      {:else}
+        {@const Part = DIALOG_PARTS[d]}
+        <Part />
+      {/if}
     </div>
-  {/if}
-  {#if state.workspace.midiAsk}
-    <div class="dialog">
-      <MidiAskDialog />
-    </div>
-  {/if}
-  {#if state.shelf.unadd.ask}
-    <div class="dialog">
-      <UnaddDialog />
-    </div>
-  {/if}
-  {#if state.workspace.latencyDialog}
-    <!-- The latency dialog goes over the sound settings (in mock F7-Latency the sound settings are not seen). -->
-    <div class="dialog">
-      <LatencyDialog />
-    </div>
-  {:else if state.workspace.settings}
-    <div class="dialog">
-      <SettingsDialog />
-    </div>
-  {/if}
-  {#if state.export.dialog}
-    <div class="dialog">
-      <ExportDialog />
-    </div>
-  {/if}
-  {#if exportedOpen(state)}
-    {@const run = exportedOpen(state)!}
-    <div class="dialog">
-      <ExportedDialog {run} />
-    </div>
-  {/if}
-  {#if about.open}
-    <div class="dialog">
-      <AboutDialog />
-    </div>
-  {/if}
-  {#if keyList.open}
-    <div class="dialog">
-      <KeyListDialog />
-    </div>
-  {/if}
-  {#if state.aiHelp.record}
-    <div class="dialog">
-      <AiRecordBox />
-    </div>
-  {/if}
-  {#if state.plugins.stoppedOpen}
-    <div class="dialog">
-      <ScanStoppedDialog />
-    </div>
-  {/if}
+  {/each}
   {#if state.workspace.fileDrop}<FileDropNotice drop={state.workspace.fileDrop} />{/if}
 {:else if current.failure}
   <!-- The core cannot be reached: the window's row alone, so the window can still be moved and closed (closing ends meloet). -->

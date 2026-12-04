@@ -6,7 +6,7 @@ use meloet_model::{PluginPlace, StepKind, StripId, TrackId};
 use meloet_protocol::{AutoTarget, AutomationCommand, Command, SongCommand};
 
 use super::*;
-use crate::ai::{AiAnswer, AiAsk, AiEffect, AiParamNow};
+use crate::ai::{AiAnswer, AiAsk, AiEffect, AiFrozen, AiParamNow};
 use crate::play::windows::tests::{FRESH, LEVEL, LOUD, MODE, Rig, state_of};
 use crate::state::Input;
 
@@ -250,6 +250,14 @@ fn values_of_a_built_in_effect_are_one_step() {
     );
     let insert = r.m.play().song().doc.insert(strip, 1).unwrap().clone();
     assert_eq!(insert.value(3), Some(95.0));
+    // What is not a number is not "the song is so already".
+    let endless = AiAsk::SetEffectParams {
+        strip,
+        slot: 1,
+        values: vec![(3, f32::INFINITY)],
+    };
+    let not_a_number = AiRefusal::Cannot("the value is not a number".into());
+    assert_eq!(ask(&mut r, endless), AiAnswer::Refused(not_a_number));
     // A parameter it does not have, or one a lane moves: nothing is set.
     let id = insert.id;
     let bad = AiAsk::SetEffectParams {
@@ -322,4 +330,63 @@ fn a_list_of_parameters_nobody_takes_within_a_second_is_not_given() {
     }));
     r.settle();
     assert_eq!(level(list(&mut r)), Some(0.25));
+}
+
+/// 「フリーズ」 of the track is asked for: it is frozen once its plugins said their states
+/// (`Rig::settle`). Returns what the AI link is told of the frozen track.
+fn freeze(r: &mut Rig, track: u32) -> AiFrozen {
+    r.cmd(meloet_protocol::ArrangeCommand::CreateClip { track, tick: 0 });
+    r.cmd(meloet_protocol::TracksCommand::SetFrozen { track, on: true });
+    let tracks = r.m.view().song.tracks;
+    let at = tracks.iter().position(|t| t.id == track).unwrap();
+    AiFrozen {
+        track: at as u32 + 1,
+        name: tracks[at].name.clone(),
+    }
+}
+
+#[test]
+fn a_set_for_the_plugin_of_a_frozen_track_is_refused_before_the_plugin_is_asked() {
+    let mut r = Rig::new();
+    let (surge, track, place) = surge(&mut r);
+    let frozen = freeze(&mut r, track);
+    r.settle();
+    assert!(r.m.play().song().doc.is_frozen(TrackId(track)));
+    let before = (r.undo_count(), r.host.plugins[&surge]);
+    let values = vec![(LEVEL, 0.9)];
+    r.m.set_now(r.host.now_us, None);
+    let effects = (r.m).handle(Input::Ai(AiAsk::SetPluginParams { place, values }));
+    assert!(
+        !effects
+            .iter()
+            .any(|e| matches!(e, Effect::AskPlugin { .. })),
+        "{effects:?}"
+    );
+    let refused = AiAnswer::Refused(AiRefusal::Frozen(frozen));
+    assert_eq!(r.m.take_ai_answer(), Some(refused.clone()));
+    let one = AiAsk::SetPluginParam {
+        place,
+        param: LEVEL,
+        value: 0.9,
+    };
+    assert_eq!(ask(&mut r, one), refused);
+    r.settle();
+    assert_eq!((r.undo_count(), r.host.plugins[&surge]), before);
+}
+
+#[test]
+fn a_set_whose_track_is_frozen_before_the_plugin_says_its_state_ends_as_frozen() {
+    let mut r = Rig::new();
+    let (surge, track, place) = surge(&mut r);
+    let frozen = freeze(&mut r, track);
+    // Taken on: the track is not frozen until its plugins said their states.
+    let ticket = set(&mut r, place, &[(LEVEL, 0.9)]);
+    let steps = r.undo_count() + 1;
+    r.settle();
+    assert!(r.m.play().song().doc.is_frozen(TrackId(track)));
+    let set = ended(&mut r, ticket);
+    assert_eq!(set.end, AiSetEnd::Frozen(frozen));
+    assert_eq!(r.undo_count(), steps, "the step of the freeze only");
+    // The plugin has the song's state again.
+    assert_eq!(r.host.plugins[&surge], FRESH);
 }

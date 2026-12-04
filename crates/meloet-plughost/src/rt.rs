@@ -396,12 +396,28 @@ impl Handle {
     /// Takes the plugin back from the audio threads and drops it here.
     pub fn remove(&mut self, slot: u32) -> Result<(), String> {
         let run = self.seat(slot)?.run().take();
+        self.let_go(run);
+        Ok(())
+    }
+
+    /// As `remove`, without waiting: false when an audio thread is at the seat now.
+    pub fn try_remove(&mut self, slot: u32) -> bool {
+        let Some(mut seat) = self.shared.seats.get(slot as usize).and_then(Seat::take) else {
+            return false;
+        };
+        let run = seat.run().take();
+        drop(seat);
+        self.let_go(run);
+        true
+    }
+
+    /// A plugin taken out of its seat: dropped here, after the seat was left.
+    fn let_go(&mut self, run: Option<Box<SlotRun>>) {
         self.bell.ring();
         if run.is_some() {
             self.loaded = self.loaded.saturating_sub(1);
         }
         drop(run);
-        Ok(())
     }
 
     pub fn set_param(&mut self, slot: u32, id: u32, value: f64) -> Result<(), String> {

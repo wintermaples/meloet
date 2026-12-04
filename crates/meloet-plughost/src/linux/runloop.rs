@@ -23,9 +23,16 @@ struct Timer {
     handler: ComPtr<ITimerHandler>,
 }
 
+/// A descriptor that `poll` found hung up or not open, with nothing to read, is left out of
+/// [`watched`] for this long after its handler was called: else every `poll` would come back
+/// at once for as long as the plugin keeps it.
+const REST: Duration = Duration::from_secs(1);
+
 #[derive(Default)]
 struct Loop {
     watched: Vec<(FileDescriptor, ComPtr<IEventHandler>)>,
+    /// Descriptors left out of `poll` until then ([`REST`]).
+    resting: Vec<(FileDescriptor, Instant)>,
     timers: Vec<Timer>,
 }
 
@@ -40,7 +47,10 @@ pub unsafe fn watch(handler: *mut IEventHandler, fd: FileDescriptor) -> tresult 
     let Some(handler) = (unsafe { ComRef::from_raw(handler) }) else {
         return kInvalidArgument;
     };
-    LOOP.with_borrow_mut(|l| l.watched.push((fd, handler.to_com_ptr())));
+    LOOP.with_borrow_mut(|l| {
+        l.watched.push((fd, handler.to_com_ptr()));
+        l.resting.retain(|(at, _)| *at != fd);
+    });
     kResultOk
 }
 
@@ -55,6 +65,8 @@ pub fn unwatch(handler: *mut IEventHandler) -> tresult {
                 at += 1;
             }
         }
+        l.resting
+            .retain(|(fd, _)| !gone.iter().any(|(at, _)| at == fd));
         gone
     });
     // Let go of outside the borrow: the plugin may come back in here from its release.
@@ -101,8 +113,12 @@ pub fn stop_timer(handler: *mut ITimerHandler) -> tresult {
 
 /// Adds the descriptors the plugins want watched, for `poll`.
 pub fn watched(polled: &mut Vec<libc::pollfd>) {
-    LOOP.with_borrow(|l| {
-        polled.extend(l.watched.iter().map(|(fd, _)| libc::pollfd {
+    let now = Instant::now();
+    LOOP.with_borrow_mut(|l| {
+        l.resting.retain(|(_, until)| *until > now);
+        let resting = &l.resting;
+        let awake = (l.watched.iter()).filter(|(fd, _)| resting.iter().all(|(at, _)| at != fd));
+        polled.extend(awake.map(|(fd, _)| libc::pollfd {
             fd: *fd,
             events: libc::POLLIN,
             revents: 0,
@@ -128,19 +144,31 @@ pub fn turn(polled: &[libc::pollfd]) {
     }
     // The handlers are taken out before any is called: a plugin registers and unregisters
     // from inside its handlers.
-    let ready: Vec<(FileDescriptor, ComPtr<IEventHandler>)> = LOOP.with_borrow(|l| {
-        (l.watched.iter())
-            .filter(|(fd, _)| polled.iter().any(|p| p.fd == *fd && p.revents != 0))
-            .cloned()
-            .collect()
-    });
-    for (fd, handler) in ready {
+    let ready: Vec<(FileDescriptor, ComPtr<IEventHandler>, libc::c_short)> =
+        LOOP.with_borrow(|l| {
+            (l.watched.iter())
+                .filter_map(|(fd, handler)| {
+                    let found = polled.iter().filter(|p| p.fd == *fd);
+                    let revents = found.fold(0, |all, p| all | p.revents);
+                    (revents != 0).then(|| (*fd, handler.clone(), revents))
+                })
+                .collect()
+        });
+    for (fd, handler, revents) in ready {
         let still = LOOP.with_borrow(|l| {
             (l.watched.iter()).any(|(at, h)| *at == fd && h.as_ptr() == handler.as_ptr())
         });
         if still {
             // SAFETY: a handler the plugin registered and has not taken back.
             unsafe { handler.onFDIsSet(fd) };
+            if revents & libc::POLLIN == 0 {
+                LOOP.with_borrow_mut(|l| {
+                    let kept = l.watched.iter().any(|(at, _)| *at == fd);
+                    if kept && l.resting.iter().all(|(at, _)| *at != fd) {
+                        l.resting.push((fd, Instant::now() + REST));
+                    }
+                });
+            }
         }
     }
     let now = Instant::now();
@@ -160,5 +188,75 @@ pub fn turn(polled: &[libc::pollfd]) {
             // SAFETY: as above.
             unsafe { handler.onTimer() };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::os::fd::AsRawFd;
+
+    use vst3::{Class, ComWrapper};
+
+    use super::*;
+
+    /// Counts the times it is called.
+    struct Counted(Cell<u32>);
+
+    impl Class for Counted {
+        type Interfaces = (IEventHandler,);
+    }
+
+    impl IEventHandlerTrait for Counted {
+        unsafe fn onFDIsSet(&self, _fd: FileDescriptor) {
+            self.0.set(self.0.get() + 1);
+        }
+    }
+
+    /// The descriptors `watched` lists, after a `poll` of them that does not wait.
+    fn polled() -> Vec<libc::pollfd> {
+        let mut polled = Vec::new();
+        watched(&mut polled);
+        // SAFETY: `polled` holds that many valid pollfds.
+        unsafe { libc::poll(polled.as_mut_ptr(), polled.len() as libc::nfds_t, 0) };
+        polled
+    }
+
+    #[test]
+    fn a_descriptor_that_only_says_it_hung_up_is_left_out_of_the_poll_for_a_while() {
+        let (read, write) = std::io::pipe().unwrap();
+        let fd = read.as_raw_fd();
+        let counted = ComWrapper::new(Counted(Cell::new(0)));
+        let handler = counted.to_com_ptr::<IEventHandler>().unwrap();
+        // SAFETY: a handler of this test, alive until its end.
+        assert_eq!(unsafe { watch(handler.as_ptr(), fd) }, kResultOk);
+        drop(write);
+
+        let first = polled();
+        assert!(
+            first
+                .iter()
+                .any(|p| p.fd == fd && p.revents & libc::POLLHUP != 0)
+        );
+        turn(&first);
+        assert_eq!(counted.0.get(), 1);
+        let next = polled();
+        assert!(next.iter().all(|p| p.fd != fd), "{} polled again", fd);
+        turn(&next);
+        assert_eq!(counted.0.get(), 1);
+
+        // Watched again by the plugin: in the poll at once.
+        assert_eq!(unwatch(handler.as_ptr()), kResultOk);
+        // SAFETY: as above.
+        assert_eq!(unsafe { watch(handler.as_ptr(), fd) }, kResultOk);
+        let again = polled();
+        assert!(again.iter().any(|p| p.fd == fd));
+        turn(&again);
+        assert_eq!(counted.0.get(), 2);
+
+        // And after the rest.
+        std::thread::sleep(Duration::from_millis(1200));
+        assert!(polled().iter().any(|p| p.fd == fd));
+        assert_eq!(unwatch(handler.as_ptr()), kResultOk);
     }
 }

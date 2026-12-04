@@ -103,6 +103,9 @@ export class ProtocolVersionError extends Error {
   }
 }
 
+const RESYNC_WAIT_MS = 1000;
+const RESYNC_TRIES = 3;
+
 export interface SessionOptions {
   /** Milliseconds, like performance.now. */
   now?: () => number;
@@ -162,6 +165,22 @@ export async function connectWith(
     }
   }
 
+  // A re-sync that failed is tried again after a wait, a few times, so a lost patch does not leave the screen behind until the next one.
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  function resync(left: number): void {
+    if (retry !== null) clearTimeout(retry);
+    retry = null;
+    sync().catch((error) => {
+      handlers.onError?.(error);
+      if (left > 1 && !fetching) {
+        retry = setTimeout(() => {
+          retry = null;
+          resync(left - 1);
+        }, RESYNC_WAIT_MS);
+      }
+    });
+  }
+
   function onPatch(patch: Patch): void {
     if (fetching || !current) {
       waiting.push(patch);
@@ -173,7 +192,7 @@ export async function connectWith(
       handlers.onState(current.state, current.rev);
       return;
     }
-    sync().catch((error) => handlers.onError?.(error));
+    resync(RESYNC_TRIES);
   }
 
   function onMessage(message: ServerMessage): void {

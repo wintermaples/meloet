@@ -517,15 +517,15 @@ fn read_map(
     serde_json::from_value(serde_json::Value::Object(fields))
 }
 
-/// A missing, unreadable or broken file, or one of another version, gives the defaults.
+/// A missing, unreadable or broken file, or one of another version, gives the defaults. A file
+/// there that does not read is copied beside it first ([`meloet_os::fs::read_or_keep`]).
 pub fn load(dir: &Path) -> Settings {
-    let Ok(text) = std::fs::read_to_string(dir.join(FILE_NAME)) else {
-        return Settings::default();
-    };
-    match read_fields(&text) {
-        Ok(disk) if disk.version == VERSION => from_disk(disk),
-        _ => Settings::default(),
-    }
+    meloet_os::fs::read_or_keep(&dir.join(FILE_NAME), |text| {
+        (read_fields(text).ok())
+            .filter(|disk| disk.version == VERSION)
+            .map(from_disk)
+    })
+    .unwrap_or_default()
 }
 
 /// The fields as the file has them, `version` among them. `None` for another version.
@@ -620,7 +620,7 @@ pub fn save(dir: &Path, settings: &Settings) -> std::io::Result<()> {
         serde_json::to_string_pretty(&to_disk(settings)).map_err(std::io::Error::other)?;
     text.push('\n');
     std::fs::create_dir_all(dir)?;
-    meloet_os::fs::write_whole(&dir.join(FILE_NAME), text.as_bytes())
+    meloet_os::fs::write_back(&dir.join(FILE_NAME), text.as_bytes())
 }
 
 /// The fields as the file has them, `version` among them.
@@ -631,6 +631,15 @@ pub(crate) fn to_map(
         serde_json::Value::Object(fields) => Ok(fields),
         _ => Ok(serde_json::Map::new()),
     }
+}
+
+/// The paths JSON can hold (UTF-8): one that is not would fail the whole file.
+fn json_paths(paths: &[PathBuf]) -> Vec<PathBuf> {
+    paths
+        .iter()
+        .filter(|p| p.to_str().is_some())
+        .cloned()
+        .collect()
 }
 
 fn to_disk(settings: &Settings) -> OnDisk {
@@ -664,7 +673,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
                 .map(|b| b.name().to_owned())
                 .collect(),
         ),
-        plugin_places: settings.plugin_places.clone(),
+        plugin_places: json_paths(&settings.plugin_places),
         favorite_sf2: (shelf.favorite_sounds.iter())
             .filter_map(|s| match s {
                 SoundRef::Sf2 {
@@ -713,8 +722,8 @@ fn to_disk(settings: &Settings) -> OnDisk {
         pane_sizes: settings.panes,
         chords_lane: settings.chords_lane,
         shortcuts: settings.shortcuts.to_disk(),
-        material_folders: settings.materials.folders.clone(),
-        material_stars: settings.materials.stars.clone(),
+        material_folders: json_paths(&settings.materials.folders),
+        material_stars: json_paths(&settings.materials.stars),
         eq_spectrum: settings.eq_spectrum,
         favorite_sfz: (shelf.favorite_sounds.iter())
             .filter_map(|s| match s {
@@ -734,9 +743,45 @@ mod panes_tests;
 #[cfg(test)]
 pub(crate) use meloet_testkit::temp_dir;
 
+/// The names in `dir` of files written whole ([`meloet_os::fs::NewFile`]) not put in place.
+#[cfg(test)]
+pub(crate) fn new_files_in(dir: &Path) -> Vec<String> {
+    (std::fs::read_dir(dir).unwrap().flatten())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|name| meloet_os::fs::is_left_new_file(name).is_some())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_path_json_cannot_hold_is_left_out_and_the_rest_is_saved() {
+        use std::os::unix::ffi::OsStringExt;
+        let dir = temp_dir("settings-bytes");
+        let bytes = |b: &[u8]| PathBuf::from(std::ffi::OsString::from_vec(b.to_vec()));
+        let mut s = Settings {
+            metronome: true,
+            ..Settings::default()
+        };
+        save(&dir, &s).unwrap();
+        s.materials.stars = vec![
+            bytes(b"/home/u/\x83T\x83E\x83\x93\x83h.wav"),
+            "/home/u/kick.wav".into(),
+        ];
+        s.materials.folders = vec![bytes(b"/home/u/\x83T"), "/home/u/loops".into()];
+        s.plugin_places = vec![bytes(b"/opt/\xff"), "/opt/plugins".into()];
+        s.metronome = false;
+        save(&dir, &s).unwrap();
+        let read = load(&dir);
+        assert!(!read.metronome);
+        assert_eq!(read.materials.stars, [PathBuf::from("/home/u/kick.wav")]);
+        assert_eq!(read.materials.folders, [PathBuf::from("/home/u/loops")]);
+        assert_eq!(read.plugin_places, [PathBuf::from("/opt/plugins")]);
+        assert!(to_map(&s).is_ok());
+    }
 
     #[test]
     fn written_settings_read_back() {
@@ -847,7 +892,7 @@ mod tests {
         assert_eq!(again.measured_for(output, input, 44_100), None);
         save(&dir, &settings).unwrap();
         assert_eq!(load(&dir), settings);
-        assert!(!dir.join("settings.json.tmp").exists());
+        assert_eq!(new_files_in(&dir), Vec::<String>::new());
 
         let json: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(dir.join("settings.json")).unwrap())

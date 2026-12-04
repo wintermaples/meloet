@@ -8,6 +8,7 @@ import { signed4 } from "../../model/meterFormat";
 import type { Bars } from "../../time/position";
 import { isOnOff, MODULATION_CC, settle, SUSTAIN_CC, switchText, valueRange, valueText } from "./cc";
 import { readNotePositionLoose, type FieldSpec, type LooseValue } from "../../model/noteFields";
+import { tidy } from "../../model/valueClamp";
 
 export type CcFieldName = "position" | "value";
 /** Order from left to right (the Tab order). */
@@ -111,11 +112,7 @@ export function neighborPoint(lines: Int32Array, line: number, dir: -1 | 1): num
 
 /** A value. Also reads signs (+ − -) and decimals; decimals are rounded. */
 export function readControlValueLoose(s: string): LooseValue | null {
-  const m = s
-    .normalize("NFKC")
-    .trim()
-    .replaceAll("−", "-")
-    .match(/^([+-]?)(\d{1,6}(?:\.\d+)?|\.\d+)$/);
+  const m = tidy(s).match(/^([+-]?)(\d{1,6}(?:\.\d+)?|\.\d+)$/);
   if (!m) return null;
   const v = Math.round(Number(m[2]));
   return { value: m[1] === "-" ? -v : v, unit: null };

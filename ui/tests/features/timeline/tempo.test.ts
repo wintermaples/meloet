@@ -165,6 +165,33 @@ describe("tempo band shape", () => {
     ]);
   });
 
+  it("drag: a point between two beats moved only up or down stays where it is, as core keeps a point that is not moved", () => {
+    // A time signature change put in before it can leave a point between beats (core's move_tempo_point does not snap it then).
+    const pts = T.tempoPoints(tl);
+    const s = T.tempoScale(pts, 48, 12, 1);
+    const v = { pxPerTick: 64 / BAR, scrollX: 0, width: 1000 };
+    const between = 4 * BAR + 300;
+    const start: T.PointDrag = { tick: between, fromBpm: 104, toTick: between, bpm: 104, downX: 300, downY: 12, moved: false };
+    const up = T.dragPoint(start, v, s, map, 300 + 1, 12 - 6, 4);
+    expect(up).toMatchObject({ moved: true, toTick: between, bpm: 110 });
+    // Moved sideways as far as a drag begins: on the nearest beat start.
+    expect(T.dragPoint(up, v, s, map, 300 + 4, 12 - 6, 4).toTick).toBe(4 * BAR);
+    expect(T.dragPoint(up, v, s, map, 300 + 17, 12 - 6, 4).toTick).toBe(4 * BAR + TPQ);
+    // Back near where it was taken: where it was.
+    expect(T.dragPoint(up, v, s, map, 300 - 2, 12, 4).toTick).toBe(between);
+  });
+
+  it("drag: a point taken nearer the song start than the second beat goes to the second beat, as core puts it", () => {
+    const pts = T.tempoPoints(tl);
+    const s = T.tempoScale(pts, 48, 12, 1);
+    const v = { pxPerTick: 64 / BAR, scrollX: 0, width: 1000 };
+    const start: T.PointDrag = { tick: 4 * BAR, fromBpm: 104, toTick: 4 * BAR, bpm: 104, downX: 256, downY: 12, moved: false };
+    const d = T.dragPoint(start, v, s, map, 256 - 4 * 64 + 2, 12, 4);
+    expect(d.toTick).toBe(map.nextBeat(1).tick);
+    expect(d.toTick).toBe(TPQ);
+    expect(T.dragPoint(start, v, s, map, 256 - 6 * 64, 12, 4).toTick).toBe(TPQ);
+  });
+
   it("double press: the lower half gives that beat start and the tempo on the line; the upper half gives that bar", () => {
     const v = { pxPerTick: 64 / BAR, scrollX: 0, width: 1000 };
     expect(T.addAt(v, map, 6 * 64 + 1, "tempo")).toEqual({ tick: 6 * BAR, bpm: 112 });
@@ -320,6 +347,43 @@ describe("the arrange row「テンポ ・ 拍子の変更」(mock F6-Tempo, F6-A
     expect(app.sent.at(-1)).toEqual({ type: "setTempoRamp", tick: 4 * BAR, on: false });
   });
 
+  /** The scene tempo with the point at `tick` changed (as undo or the AI link can do while it is held), or taken away. */
+  function pointChanged(tick: number, change: ((p: AppState["timeline"]["tempoPoints"][number]) => void) | null): AppState {
+    const s = structuredClone(scene("tempo"));
+    const i = s.timeline.tempoPoints.findIndex((p) => p.tick === tick);
+    if (change) change(s.timeline.tempoPoints[i]!);
+    else s.timeline.tempoPoints.splice(i, 1);
+    return s;
+  }
+
+  it("a point whose tempo changed while it was dragged is not put back to the old tempo: the release sends nothing", () => {
+    show(scene("tempo"));
+    const row = q('[data-test="tempo-row"]')!;
+    pointer(row, "pointerdown", 512, 12);
+    pointer(row, "pointermove", 512 + 17, 6);
+    app.setState(pointChanged(THREE_FOUR, (p) => (p.tempoBpm += 10)));
+    flushSync();
+    pointer(document.body, "pointerup", 512 + 17, 6);
+    expect(app.sent.filter((c) => c.type === "moveTempoPoint")).toEqual([]);
+  });
+
+  it("「次の点まで、だんだん」 turns the point as it is when the row is pressed; nothing once the point is gone", () => {
+    show(scene("tempo"));
+    const row = q('[data-test="tempo-row"]')!;
+    row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 256, clientY: 32 }));
+    flushSync();
+    const ramp = contextMenu.open!.entries.find((e): e is MenuRow => e.kind === "row" && e.label === "menu.tempoRamp")!;
+    app.setState(pointChanged(4 * BAR, (p) => (p.ramp = false)));
+    flushSync();
+    ramp.run();
+    expect(app.sent.at(-1)).toEqual({ type: "setTempoRamp", tick: 4 * BAR, on: true });
+    const before = app.sent.length;
+    app.setState(pointChanged(4 * BAR, null));
+    flushSync();
+    ramp.run();
+    expect(app.sent).toHaveLength(before);
+  });
+
   it("moving a flag snaps to the bar start; a double press on empty space adds a flag", () => {
     show(scene("tempo"));
     const flag = qa('[data-test="meter-flag"]')[1]!;
@@ -457,8 +521,7 @@ describe("dragging markers, tempo points and time signature flags", () => {
     pointer(markers, "pointermove", 256 + 66);
     pointer(markers, "pointerup", 256 + 66);
     expect(tagLeft("Aメロ")).toBe("320px");
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
     flushSync();
     expect(tagLeft("Aメロ")).toBe("256px");
   });

@@ -583,6 +583,10 @@ fn the_reference_comes_first_and_is_heard_as_loud_as_the_toggle_hears_it() {
 #[test]
 fn the_reference_measured_anew_is_made_again_at_its_new_gain() {
     let mut m = song();
+    // A loudness is the song's own once it has played.
+    for _ in 0..2 {
+        cmd(&mut m, Command::Transport(TransportCommand::PlayStop));
+    }
     cmd(
         &mut m,
         Command::Transport(TransportCommand::SetLoop {

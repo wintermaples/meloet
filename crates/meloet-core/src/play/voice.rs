@@ -233,7 +233,12 @@ impl Play {
             transpose: f32::from(shape.semitones) + f32::from(shape.cents) / 100.0,
         };
         let transpose = f64::from(shape.semitones) + f64::from(shape.cents) / 100.0;
-        let fixes: Vec<BlobFix> = (voice.shown(&shown.take.fixes).into_iter())
+        let now = voice.shown(&shown.take.fixes);
+        // A blob the voice does not have is an old id: nothing is done.
+        if (blobs.iter()).any(|from| !now.iter().any(|b| b.from == *from)) {
+            return;
+        }
+        let fixes: Vec<BlobFix> = (now.into_iter())
             .map(|b| match blobs.contains(&b.from) {
                 true => changed(b, change, &to_scale, transpose),
                 false => b,
@@ -247,7 +252,7 @@ impl Play {
             })
             .collect();
         if let Ok((e, _)) = fix_pitch(self.doc(), ClipId(clip), TakeId(take), fixes) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 
@@ -261,7 +266,7 @@ impl Play {
             PitchMethod::Stretch => meloet_model::PitchMethod::Stretch,
         };
         if let Ok(e) = set_clip_pitch_method(self.doc(), ClipId(clip), method) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 }

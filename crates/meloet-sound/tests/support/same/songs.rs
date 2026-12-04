@@ -385,8 +385,8 @@ impl Instrument for LateSound {
     fn latency(&self) -> u32 {
         self.delay as u32
     }
-    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) {
-        self.inner.set_param_at(frame, id, value);
+    fn set_param_at(&mut self, frame: u32, id: u32, value: f32) -> bool {
+        self.inner.set_param_at(frame, id, value)
     }
     fn set_knob(&mut self, knob: u32, place: f32) {
         self.inner.set_knob(knob, place);

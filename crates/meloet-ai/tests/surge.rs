@@ -185,6 +185,12 @@ fn surge_tools_refuse_other_plugins_and_say_what_they_are() {
     assert!(text.contains("there is no source"), "{text}");
     let text = refused(
         &mut c,
+        "surge_set_modulation",
+        json!({ "track": 2, "target": "a_pitch", "source": "LFO 1", "depth": 1e300 }),
+    );
+    assert!(text.contains("32-bit"), "{text}");
+    let text = refused(
+        &mut c,
         "surge_set_patch_params",
         json!({ "track": 2, "params": [{ "name": "fx1_type", "value": 2 }] }),
     );

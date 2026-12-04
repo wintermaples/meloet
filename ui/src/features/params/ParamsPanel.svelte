@@ -33,7 +33,7 @@
   import SamplerPanel from "./SamplerPanel.svelte";
   import OutsidePanel from "./OutsidePanel.svelte";
   import SoundKnobList from "./SoundKnobList.svelte";
-  import { builtinOf, pluginAt, pluginOf, selectedInsert, windowOf } from "../../model/params";
+  import { builtinOf, pluginAt, pluginOf, samplerFrozen, selectedInsert, selectionFrozen, windowOf } from "../../model/params";
 
   let { onfold }: { onfold: () => void } = $props();
 
@@ -61,6 +61,8 @@
   });
   const clip = $derived(app.params.selected?.kind === "clip" ? app.params.selected : null);
   const busy = $derived(app.transport.state === "recording" || app.transport.state === "countIn");
+  /** In a frozen track's baked sound: what would change it (its rows, 「とばす」, its plugin's window, its knobs' ties, 「音源を入れかえる…」) is shown disabled. */
+  const locked = $derived(selectionFrozen(app.params, app.song));
 
   function slotView(song: SongView, at: InsertRef): InsertView | null {
     const { strip, slot } = at;
@@ -76,6 +78,11 @@
       paramUi.query = "";
       stopTyping();
     });
+  });
+  // A value typed for a sound's knob is not sent to the next track's sound.
+  $effect(() => {
+    void sound?.track;
+    untrack(stopTyping);
   });
 
   const name = $derived(builtin ? t(`effect.${builtin.effect}`) : (pluginView?.name ?? ""));
@@ -123,12 +130,12 @@
         {/if}
         <span class="m-spacer"></span>
         {#if insert}
-          <Button on={held?.bypassed === true} disabled={!canBypass} onclick={() => send({ type: "toggleBypass", insert: insert! })} test="params-bypass"
+          <Button on={held?.bypassed === true} disabled={!canBypass || locked} onclick={() => send({ type: "toggleBypass", insert: insert! })} test="params-bypass"
             >{t(held?.bypassed ? "params.bypassing" : "params.bypass")} <span class="m-num m-lbl">{t("key.bypass")}</span></Button
           >
         {/if}
         {#if plugin?.window === "opens"}
-          <Button disabled={!ready} onclick={() => send({ type: "openPluginWindow", slot: plugin!.slot })} test="params-window"
+          <Button disabled={!ready || locked} onclick={() => send({ type: "openPluginWindow", slot: plugin!.slot })} test="params-window"
             >{#if open}<WindowMark />{t("button.raiseWindow")}{:else}{t("button.openWindow")}{/if}</Button
           >
         {/if}
@@ -151,16 +158,22 @@
       </label>
     {/if}
     {#if builtin}
-      <BuiltinList sel={builtin} />
+      {#key selKey}
+        <BuiltinList sel={builtin} {locked} />
+      {/key}
     {:else if plugin && plugin.table !== null}
       {#key selKey}
-        <PluginList sel={plugin} plugin={name} usable={pluginView?.state !== "stopped"} />
+        <PluginList sel={plugin} plugin={name} usable={pluginView?.state !== "stopped"} {locked} />
       {/key}
     {/if}
   {:else if app.params.clips}
-    <ClipsPanel sel={app.params.clips} />
+    {#key app.params.clips.clips.join(" ")}
+      <ClipsPanel sel={app.params.clips} />
+    {/key}
   {:else if clip}
-    <ClipPanel sel={clip} />
+    {#key clip.clip}
+      <ClipPanel sel={clip} />
+    {/key}
   {:else if sound}
     <div class="who">
       <div class="line">
@@ -181,13 +194,15 @@
         >{t("params.whereInstrument", { strip: stripName(app.song, { kind: "track", id: sound.track }, app.library) })}</span
       >
     </div>
-    {#if sound.knobs}
-      <SoundKnobList sel={sound} knobs={sound.knobs} />
-    {:else if sampler}
-      <SamplerPanel track={sound.track} view={sampler} />
-    {:else if outside}
-      <OutsidePanel track={sound.track} view={outside} />
-    {/if}
+    {#key sound.track}
+      {#if sound.knobs}
+        <SoundKnobList sel={sound} knobs={sound.knobs} {locked} />
+      {:else if sampler}
+        <SamplerPanel track={sound.track} view={sampler} locked={locked || samplerFrozen(app.song, sound.track)} />
+      {:else if outside}
+        <OutsidePanel track={sound.track} view={outside} />
+      {/if}
+    {/key}
     <div class="nothing" data-test={sound.knobs || sampler || outside ? "params-sound-replace" : "params-no-sound-params"}>
       {#if !sound.knobs && !sampler && !outside}
         <span>{t("params.noSoundParams")}</span>
@@ -195,7 +210,7 @@
         {#if sfzSkipped}<span class="m-lbl" data-test="params-sfz-skipped">{sfzSkipped}</span>{/if}
       {/if}
       <span
-        ><Button test="params-replace-sound" disabled={busy} onclick={() => send(openShelf({ kind: "replace", track: sound.track }))}
+        ><Button test="params-replace-sound" disabled={busy || locked} onclick={() => send(openShelf({ kind: "replace", track: sound.track }))}
           >{t("button.replaceSound")}</Button
         ></span
       >

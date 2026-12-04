@@ -306,6 +306,25 @@ fn nothing_goes_in_past_the_track_limit_with_no_notes_or_too_many() {
 }
 
 #[test]
+fn a_file_of_as_many_tracks_as_notes_is_refused_for_its_tracks() {
+    let doc = Doc::new_default();
+    let file = Smf {
+        format: 1,
+        division: 96,
+        tracks: (0..MAX_IMPORT_NOTES as u64)
+            .map(|i| SmfTrack {
+                notes: vec![note(i, i + 1, 0, 60)],
+                ..SmfTrack::default()
+            })
+            .collect(),
+    };
+    assert_eq!(
+        import_edit(&doc, &file, 0, false, Language::Ja, 1024).err(),
+        Some(ImportRefused::TooManyTracks)
+    );
+}
+
+#[test]
 fn a_name_the_song_has_gets_a_number() {
     let doc = Doc::new_default();
     let mut file = band();
@@ -344,7 +363,50 @@ fn a_file_on_disk_is_read_and_one_that_is_not_midi_says_why() {
     assert_eq!(parts(&read).len(), 1);
     let bad = dir.join("notes.mid");
     std::fs::write(&bad, b"not a midi file").unwrap();
-    assert!(read_path(&bad).unwrap_err().contains("notes.mid"));
+    let not_midi = read_path(&bad).unwrap_err();
+    assert!(matches!(not_midi, ReadError::Other(_)), "{not_midi:?}");
+    assert_eq!(
+        not_midi.to_string(),
+        format!(
+            "{} cannot be read: it is not a standard MIDI file (no MThd header)",
+            bad.display()
+        )
+    );
+    let large = dir.join("large.mid");
+    std::fs::write(&large, vec![0u8; (MAX_FILE + 1) as usize]).unwrap();
+    assert!(matches!(read_path(&large), Err(ReadError::Other(_))));
+    let full = dir.join("full.mid");
+    let notes = (0..=MAX_READ_NOTES as u64)
+        .map(|i| smf::OutNote {
+            start: i,
+            length: 1,
+            key: 60,
+            velocity: 90,
+        })
+        .collect();
+    let many = smf::OutFile {
+        tracks: vec![smf::OutTrack {
+            notes,
+            ..out.tracks[0].clone()
+        }],
+        ..out
+    };
+    std::fs::write(&full, smf::write(&many)).unwrap();
+    let why = read_path(&full).unwrap_err();
+    assert_eq!(
+        why,
+        ReadError::TooManyNotes {
+            path: full.clone(),
+            max: MAX_READ_NOTES
+        }
+    );
+    assert_eq!(
+        why.to_string(),
+        format!(
+            "{} cannot be read: it holds more than {MAX_READ_NOTES} notes",
+            full.display()
+        )
+    );
     assert!(!looks_like_midi(&dir.join("a.wav")));
     std::fs::remove_dir_all(&dir).unwrap();
 }

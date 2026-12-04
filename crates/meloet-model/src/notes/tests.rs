@@ -358,6 +358,30 @@ fn the_start_edge_moves_the_start_and_keeps_the_end() {
 }
 
 #[test]
+fn a_start_moved_later_stops_at_the_clip_end() {
+    let (doc, clip) = record(
+        &Doc::new_default(),
+        vec![NewTake {
+            origin: 0,
+            length: 2 * BAR,
+            notes: vec![note(BAR - 100, 2000, 60)],
+            controls: Vec::new(),
+        }],
+    );
+    let doc = crate::arrange::trim_clip(&doc, clip, ClipEdge::End, -(BAR as i64))
+        .unwrap()
+        .doc;
+    let e = resize_notes(&doc, clip, &[0], ClipEdge::Start, 300).unwrap();
+    assert_eq!(notes_of(&e.edit.doc, clip), [(BAR - 1, 1901, 60)]);
+    assert_eq!(range(&e.edit.doc, clip), (0, BAR));
+    let ons = crate::playback::track_events(&e.edit.doc, T1)
+        .iter()
+        .filter(|ev| matches!(ev.kind, crate::playback::PlayKind::NoteOn { .. }))
+        .count();
+    assert_eq!(ons, 1, "the note still sounds");
+}
+
+#[test]
 fn velocity_stops_at_1_and_127() {
     let (doc, clip) = one_clip(vec![note(0, 100, 60), note(Q, 10, 64)]);
     let e = change_velocity(&doc, clip, &[0, 1], 1000).unwrap();

@@ -106,7 +106,9 @@ impl Play {
         if count == 0 || !matches!(r, Ok(_) | Err(EditError::Unchanged)) {
             return None;
         }
-        self.apply_notes(r, effects);
+        if r.is_ok() && !self.apply_notes(r, effects) {
+            return None;
+        }
         Some(count as u32)
     }
 }

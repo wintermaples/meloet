@@ -54,7 +54,7 @@ impl Play {
         let preset = preset.map(model_preset);
         match voice::set_voice_preset(self.doc(), track, preset) {
             Ok(e) => {
-                self.apply(e, effects);
+                let _made = self.apply(e, effects);
                 None
             }
             Err(EditError::SlotTaken) => {
@@ -99,7 +99,7 @@ impl Play {
             return;
         }
         if let Ok(e) = voice::set_voice_strength(self.doc(), track, strength) {
-            self.apply(e, effects);
+            let _made = self.apply(e, effects);
         }
     }
 

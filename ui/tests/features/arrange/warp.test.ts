@@ -147,17 +147,38 @@ describe("where a warped clip's audio and onsets are", () => {
   });
 
   it("a tick is on the grid within a hundredth of a quarter note, and sticks to a line that is near", () => {
-    expect(onGrid(960 + 19, 960)).toBe(true);
-    expect(onGrid(960 + 20, 960)).toBe(false);
-    expect(onGrid(1920 - 5, 480)).toBe(true);
-    expect(magnet(1000, 960, 50)).toBe(960);
-    expect(magnet(1011, 960, 50)).toBe(1011);
-    expect(magnet(1900, 960, 50)).toBe(1920);
+    const map = mapOf({ tempoBpm: 120, meterNum: 4, meterDen: 4, headRamp: false, tempoPoints: [], meterChanges: [] });
+    expect(onGrid(map, 960 + 19, 960)).toBe(true);
+    expect(onGrid(map, 960 + 20, 960)).toBe(false);
+    expect(onGrid(map, 1920 - 5, 480)).toBe(true);
+    expect(magnet(map, 1000, 960, 50)).toBe(960);
+    expect(magnet(map, 1011, 960, 50)).toBe(1011);
+    expect(magnet(map, 1900, 960, 50)).toBe(1920);
     expect(SNAP_GRIDS.map((g) => [g.division, g.ticks])).toEqual([
       [4, 1920],
       [8, 960],
       [16, 480],
     ]);
+  });
+
+  it("the grid's lines are those the piano roll draws: counted again from the head of each time signature, as core snaps onsets", () => {
+    // One bar of 2/4, then 4/4; a grid of a 4/4 bar. Lines: 0, the 4/4 head 2·TPQ, then every 4·TPQ from it.
+    const twoThenFour = mapOf({ tempoBpm: 120, meterNum: 2, meterDen: 4, headRamp: false, tempoPoints: [], meterChanges: [{ bar: 1, meterNum: 4, meterDen: 4 }] });
+    expect(onGrid(twoThenFour, 2 * TPQ, BAR)).toBe(true);
+    expect(onGrid(twoThenFour, 2 * TPQ + BAR, BAR)).toBe(true);
+    expect(onGrid(twoThenFour, BAR, BAR)).toBe(false);
+    expect(onGrid(twoThenFour, 2 * BAR, BAR)).toBe(false);
+    expect(magnet(twoThenFour, BAR + 2 * TPQ - 40, BAR, 50)).toBe(BAR + 2 * TPQ);
+    expect(magnet(twoThenFour, BAR + 30, BAR, 50)).toBe(BAR + 30);
+    // One bar of 3/8, then 4/4, a grid of a quarter: the quarters of the 4/4 begin at 3/8 of a whole.
+    const threeEighths = mapOf({ tempoBpm: 120, meterNum: 3, meterDen: 8, headRamp: false, tempoPoints: [], meterChanges: [{ bar: 1, meterNum: 4, meterDen: 4 }] });
+    const head = (3 * TPQ) / 2;
+    expect(onGrid(threeEighths, head + TPQ, TPQ)).toBe(true);
+    expect(onGrid(threeEighths, 2 * TPQ, TPQ)).toBe(false);
+    expect(magnet(threeEighths, 2 * TPQ + 10, TPQ, 50)).toBe(2 * TPQ + 10);
+    expect(magnet(threeEighths, head + TPQ + 10, TPQ, 50)).toBe(head + TPQ);
+    // Between the last quarter of the 3/8 bar and the 4/4 head, which is nearer.
+    expect(magnet(threeEighths, head - 30, TPQ, 50)).toBe(head);
   });
 
   it("the wave reads the file through the markers and is cut at each of them", () => {
@@ -230,13 +251,32 @@ describe("the fake", () => {
     const map = mapOf(state.timeline);
     const t = timingOf(clipOf());
     for (const onset of warp.onsets.slice(1, -1)) {
-      expect(onGrid(warpedTickOf(map, t.source, t, clipOf().audio!.warp, onset), TPQ / 2), `${onset}`).toBe(true);
+      expect(onGrid(map, warpedTickOf(map, t.source, t, clipOf().audio!.warp, onset), TPQ / 2), `${onset}`).toBe(true);
     }
     fake.send({ type: "clearWarp", clip: clipOf().id, take: clipOf().takeId });
     expect(clipOf().audio!.warp).toEqual([]);
     expect(state.song.undoCount).toBe(steps + 3);
     fake.send({ type: "showWarp", on: false });
     expect(selectedWarp(state)).toBeNull();
+  });
+
+  it("「頭を拍に寄せる」 puts the onsets on the screen's lines, counted again from the head of each time signature", () => {
+    // One bar of 3/8 before the 4/4: the quarters of the 4/4 begin at 3/8 of a whole, not at the song's head.
+    let state = structuredClone(fakeScene("stretchNoTempo")!.state);
+    state.timeline.meterNum = 3;
+    state.timeline.meterDen = 8;
+    state.timeline.meterChanges = [{ bar: 1, meterNum: 4, meterDen: 4 }];
+    const send = (command: Command) => {
+      for (const c of fakeWarpCommand(state, command) ?? []) state = { ...state, [c.section]: c.value };
+    };
+    const clipOf = () => state.song.tracks.flatMap((t) => t.clips).find((c) => c.audio !== null)!;
+    send({ type: "showWarp", on: true });
+    send({ type: "snapOnsets", clip: clipOf().id, take: clipOf().takeId, grid: TPQ });
+    const map = mapOf(state.timeline);
+    const t = timingOf(clipOf());
+    const inner = clipOf().audio!.warp.slice(1, -1);
+    expect(inner.length).toBeGreaterThan(2);
+    for (const m of inner) expect(onGrid(map, warpedTickOf(map, t.source, t, clipOf().audio!.warp, m.src), TPQ), `${m.src}`).toBe(true);
   });
 
   it("the scenes: found, still looked for, and snapped", () => {

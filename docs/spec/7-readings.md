@@ -563,6 +563,7 @@ The scale colors are in "Piano roll and top band" at the end.
 | A take whose tempo changes, on a clip that does not follow | Its backwards take has no tempo (「—」). | the developers' decision |
 | Files that cannot be read or written | The rows are not disabled for a clip whose file is missing (Rust passes it over). A file that cannot be read, or a reverse that cannot be written, leaves that clip as it is and the status line says so (`clipWorkFailed`), before the silent / limited / tempo lines; the other clips of the same press are done. A clip that changed meanwhile is not counted. A reverse also fails (and is counted) for a clip that plays only silence past the file's end, or a decoded file whose rate is not the song's. | user; the details the developers' decision |
 | mp3, ogg, flac | Reversed into a 32-bit float wav; a wav keeps its own kind of samples. | the developers' decision |
+| aiff | As mp3, ogg and flac: decoded, so reversed into a 32-bit float wav. | the developers' decision |
 | With a comp | Both rows are disabled with a reason, and Rust passes such a clip by (see A8). | the developers' decision (A8) |
 | Wording (status line) | 「{count} つのクリップは、いちばん大きい音を −1.0 dB にできませんでした（クリップの音量は −60 〜 +12 dB まで）。」, 「{count} つのクリップは音がないので、そのままにしました。」, 「{count} つのクリップは、もとの音のテンポが途中で変わるので、「曲のテンポについていく」をオフにしました。」 | builder |
 | Wording (status line) | 「{count} つのクリップは、音のファイルを読めないか書けないので、そのままにしました。」 (`msg.clipWorkFailed`; one sentence for both, as the shape is one; English "The audio file of {count} clip could not be read or written, so it was left as it is." / "The audio files of {count} clips …"). | builder (the owner left the wording to the developers) |
@@ -1876,7 +1877,7 @@ The card: 「SF2 に加えて、SFZ（テキストとサンプルのフォルダ
 | Notes and roots | A note name as sfizz reads it (c4 is 60); `pitch_keycenter=sample` takes the key of the WAV file's `smpl` chunk, 60 when it has none (sfzformat.com says 0). `release` and `release_key` regions play to their end. | sfizz `Opcode.cpp`, `Synth.cpp` (A); the developers' decision for 60 |
 | Wording (to ask) | 「SFZ を足す…」 (`button.addSfz`), 「SFZ」 (`shelf.sfzHeading`, `shelf.sfzMark`), 「キット」 (`shelf.sfzKit`), 「読めない書き方 {count}」 (`shelf.sfzSkipped`), 「この SFZ には、meloet が読まない書き方があります：{names}。そのぶん、ほかのプレーヤーとは音がちがうかもしれません。」 (`sfz.skippedTip`), 「{names} ほか {count}」 (`sfz.skippedMore`), 「鳴らさないリージョン {count}（キースイッチやペダルで切りかわる物、見つからない音のファイル）」 (`sfz.leftOutTip`), 「{file} を足しました。リージョン {regions}」 (`sfz.added`), 「{file} を足しました。リージョン {regions} ・ 読めない書き方 {skipped}」 (`sfz.addedSkipped`), 「{file} は読めませんでした。ファイルがこわれているか、SFZ ではないかもしれません。」 (`sfz.notSfz`), 「{file} の音のファイルが見つかりませんでした。SFZ のファイルといっしょの場所にあるか確かめてください。」 (`sfz.noSamples`), 「{file} は大きすぎるので足せません（音は {mb} MB まで）。」 (`sfz.tooBig`), 「ディスクがいっぱいで、{file} をうつせません（あと {mb} MB 要ります）。」 (`sfz.diskFull`), 「{file} の音を読みこめなかったので、サイン波で鳴らしています。」 (`sfz.unplayable`), 「{file} は大きすぎて読みこめないので、サイン波で鳴らしています（音は {mb} MB まで）。」 (`sfz.unplayableTooBig`), 「曲で使っている {file} が見つかりません。{count} 本のトラックはサイン波で鳴らしています。」 (`sfz.missing`), 「SFZ のファイルを持ってきています」 (`sfz.dragging`), 「ここに落とすと、棚に SFZ を足します。音のファイルもいっしょに meloet の中にうつします。」 (`sfz.dropHere`), 「{files} つのファイル ・ SFZ は {sfz} つ」 (`sfz.manyFiles`). The forms of the SF2 ones of spec 6. | builder |
 | Looks | The heading 「SFZ」 is a shelf heading with a Button on its right; the row's note is `m-lbl`; the mark 「SFZ」 of the parameters panel is the SF2 mark's. No new color or size. | the developers' decision |
-| Not done | Filters (`cutoff`, `fil_*`), LFOs and the pitch and filter envelopes, velocity curves (`amp_velcurve_N`), crossfades (`xf*`), key switches and controllers while playing, `trigger=legato`, `polyphony`, `<effect>`, `<curve>`, the waves `*sine` and others, aiff and other kinds of sound files, the bend range of a file; several SFZ files of one library share no copy of their samples (each has its own). | the developers' note |
+| Not done | Filters (`cutoff`, `fil_*`), LFOs and the pitch and filter envelopes, velocity curves (`amp_velcurve_N`), crossfades (`xf*`), key switches and controllers while playing, `trigger=legato`, `polyphony`, `<effect>`, `<curve>`, the waves `*sine` and others, kinds of sound files other than wav, aiff, flac, ogg and mp3 (an aiff's own loop and key, in its `INST` and `MARK` chunks, are not read), the bend range of a file; several SFZ files of one library share no copy of their samples (each has its own). | the developers' note |
 
 
 ### E11 A quantize that keeps your habit
@@ -2164,6 +2165,17 @@ The owner's answers (user): meloet draws its own title bar, in the menu bar's ro
 | Closing | 「閉じる」 is the desktop's close: unsaved changes are asked about. | user |
 | Cannot connect | The screen shown when the page cannot reach the core has the same row at its top: the title 「meloet」 (no song), no menu names, the three buttons. Its 「閉じる」 ends meloet at once (there is no song on the screen to ask about). | user; the developers' reading |
 | Not done | The desktop's double-press setting (always maximize); right press for the window menu. | — |
+
+### AIFF files
+
+Nothing of it is in the spec or the mocks.
+
+| What | Reading | Source |
+|---|---|---|
+| Which files | The endings `.aif` and `.aiff`, in either case: AIFF, and AIFF-C of the kinds symphonia 0.6.1 reads (uncompressed: `NONE`, `twos`, `sowt`, `in24`, `in32`, `23ni`, `fl32`, `fl64`, `raw `; also `alaw`, `ulaw`). A compressed kind (`ima4`, `MAC3` …) is a broken file, as any file of an ending meloet reads that does not read. The ending `.aifc` is not taken. | the developers' decision |
+| Where | Everywhere a wav is read: audio files brought in (the window, let go of over the window, the AI link), the reference, the materials of the shelf, the samples of an SFZ file. An aiff is decoded and made ready as a flac is; only a wav is ever played from where it is. | the developers' decision |
+| The file row | The bits the file says (16, 24, 32); a float AIFF-C says 32, as a float wav. | the developers' decision |
+| Words on the screen | Not changed: 「読めるのは wav ・ mp3 ・ flac ・ ogg」 (`msg.audioUnreadable`, spec 6) and 「できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg」 (`msg.referenceUnreadable`) still name four kinds. | the developers' decision (to ask) |
 
 ## A-34 Fitting in 1280×720 (layout A)
 

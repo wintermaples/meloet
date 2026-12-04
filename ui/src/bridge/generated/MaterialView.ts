@@ -2,7 +2,7 @@
 import type { MaterialKey } from "./MaterialKey";
 
 /**
- * A material: a wav, flac, mp3 or ogg file in a folder or under it.
+ * A material: an audio file (`AUDIO_EXTENSIONS`) in a folder or under it.
  */
 export type MaterialView = { 
 /**

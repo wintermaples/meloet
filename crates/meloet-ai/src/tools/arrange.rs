@@ -82,7 +82,7 @@ pub struct TakeArgs {
 
 #[derive(Debug, Clone, Deserialize, schemars::JsonSchema)]
 pub struct ImportArgs {
-    /// The audio file (WAV, FLAC, MP3, OGG …), an absolute path.
+    /// The audio file (WAV, AIFF, FLAC, MP3, OGG), an absolute path.
     #[schemars(length(min = 2, max = 4096))]
     pub path: String,
     /// A vocal track (number or id); leave out for a new vocal track.

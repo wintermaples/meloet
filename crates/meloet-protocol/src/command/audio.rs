@@ -28,10 +28,10 @@ pub enum AudioCommand {
         value: f64,
     },
     /// 「音のファイルを入れる…」 of the menu 「ファイル」 (`track: None`) and of the right click
-    /// on a vocal track (its id): Rust shows the PC's window for choosing files (wav, mp3,
-    /// flac, ogg; more than one may be chosen). They go in at the play line: on `track`, or
-    /// for `None` on the selected track when that is a vocal track, else on a new vocal
-    /// track. More than one go one after the other in the order of their names
+    /// on a vocal track (its id): Rust shows the PC's window for choosing files
+    /// (`AUDIO_EXTENSIONS`; more than one may be chosen). They go in at the play line: on
+    /// `track`, or for `None` on the selected track when that is a vocal track, else on a new
+    /// vocal track. More than one go one after the other in the order of their names
     /// (`DropMode::InRow`). One step for all of them (`StatusMessage::AudioImported`); a
     /// file that does not read is left out (`StatusMessage::AudioUnreadable`). A file that
     /// would overlap a clip of the track goes to a new vocal track. Not while counting in

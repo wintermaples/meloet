@@ -20,7 +20,7 @@ addable: boolean,
  */
 files: number, sf2: number, 
 /**
- * How many of them are audio files (by their ending: wav, mp3, flac, ogg). Above 0 the
+ * How many of them are audio files (by their ending, `AUDIO_EXTENSIONS`). Above 0 the
  * pointer's place comes as `Event::FileDrag`, the screen draws the gray.7 frame where
  * they would go, and `name` is the first audio file ("ドラム キック.wav ほか 7"). 2 or
  * more: the box is the two halves of 30-C. With `sf2` above 0 as well the box says

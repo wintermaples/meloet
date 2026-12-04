@@ -46,7 +46,7 @@ pub struct MaterialFolderView {
     pub missing: bool,
 }
 
-/// A material: a wav, flac, mp3 or ogg file in a folder or under it.
+/// A material: an audio file (`AUDIO_EXTENSIONS`) in a folder or under it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]

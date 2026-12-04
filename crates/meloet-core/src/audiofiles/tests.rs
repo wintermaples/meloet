@@ -226,6 +226,289 @@ fn a_wav_is_read_a_stretch_at_a_time_in_every_kind_of_sample() {
     assert!(WavPcm::open(&fixture("click.flac")).is_err());
 }
 
+/// Eight samples (four stereo frames) that integers of `bits` bits and f32 both hold
+/// exactly: full scale both ways, the smallest step, halves and quarters.
+fn exact_values(bits: u32) -> [f32; 8] {
+    let tiny = 2f32.powi(1 - bits.min(24) as i32);
+    [0.5, -1.0, tiny, 1.0 - tiny, -0.25, 0.0, 0.125, -tiny]
+}
+
+/// Samples as integers of `bits` bits, each at the top of `container` bits, little- or
+/// big-endian.
+fn int_bytes(values: &[f32], bits: u32, container: u32, big_endian: bool) -> Vec<u8> {
+    let bytes = (container / 8) as usize;
+    let top = 1i64 << (bits - 1);
+    let mut out = Vec::new();
+    for &v in values {
+        let n = ((f64::from(v) * top as f64) as i64).clamp(-top, top - 1);
+        let mut sample = (n << (container - bits)).to_le_bytes()[..bytes].to_vec();
+        if big_endian {
+            sample.reverse();
+        }
+        out.extend(sample);
+    }
+    out
+}
+
+/// A wav of `data` as the file has it: the plain head (`valid` `None`) of `tag` 1 (integers)
+/// or 3 (float), or a `WAVE_FORMAT_EXTENSIBLE` one whose sub-format is `tag`.
+fn wav_of(
+    path: &Path,
+    rate: u32,
+    channels: u16,
+    container: u16,
+    tag: u16,
+    valid: Option<u16>,
+    data: &[u8],
+) {
+    let block = channels * container / 8;
+    let mut fmt = Vec::new();
+    fmt.extend((if valid.is_some() { 0xFFFE } else { tag }).to_le_bytes());
+    fmt.extend(channels.to_le_bytes());
+    fmt.extend(rate.to_le_bytes());
+    fmt.extend((rate * u32::from(block)).to_le_bytes());
+    fmt.extend(block.to_le_bytes());
+    fmt.extend(container.to_le_bytes());
+    if let Some(valid) = valid {
+        fmt.extend(22u16.to_le_bytes());
+        fmt.extend(valid.to_le_bytes());
+        fmt.extend((if channels == 1 { 4u32 } else { 3 }).to_le_bytes());
+        fmt.extend(tag.to_le_bytes());
+        fmt.extend([
+            0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71,
+        ]);
+    }
+    let mut out = b"RIFF".to_vec();
+    out.extend((4 + 8 + fmt.len() as u32 + 8 + data.len() as u32).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend((fmt.len() as u32).to_le_bytes());
+    out.extend(fmt);
+    out.extend(b"data");
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(data);
+    std::fs::write(path, out).unwrap();
+}
+
+/// A whole number of Hz as the 80-bit float of an AIFF head.
+fn extended(rate: u32) -> [u8; 10] {
+    let e = 31 - rate.leading_zeros();
+    let mut out = [0u8; 10];
+    out[..2].copy_from_slice(&(16_383 + e as u16).to_be_bytes());
+    out[2..].copy_from_slice(&(u64::from(rate) << (63 - e)).to_be_bytes());
+    out
+}
+
+/// An AIFF file of `data` as the file has it; `compression` `Some` makes it an AIFF-C of
+/// that kind.
+pub(crate) fn aiff_of(
+    path: &Path,
+    rate: u32,
+    channels: u16,
+    bits: u16,
+    compression: Option<&[u8; 4]>,
+    data: &[u8],
+) {
+    let frames = data.len() as u32 / (u32::from(channels) * u32::from(bits.div_ceil(8)));
+    let mut comm = Vec::new();
+    comm.extend(channels.to_be_bytes());
+    comm.extend(frames.to_be_bytes());
+    comm.extend(bits.to_be_bytes());
+    comm.extend(extended(rate));
+    let mut chunks = Vec::new();
+    if let Some(kind) = compression {
+        // The version chunk every AIFF-C has, and the kind's name as an empty string.
+        chunks.extend(b"FVER");
+        chunks.extend(4u32.to_be_bytes());
+        chunks.extend(0xA280_5140u32.to_be_bytes());
+        comm.extend(kind);
+        comm.extend([0, 0]);
+    }
+    chunks.extend(b"COMM");
+    chunks.extend((comm.len() as u32).to_be_bytes());
+    chunks.extend(comm);
+    chunks.extend(b"SSND");
+    chunks.extend((8 + data.len() as u32).to_be_bytes());
+    chunks.extend([0; 8]);
+    chunks.extend(data);
+    if data.len() % 2 == 1 {
+        chunks.push(0);
+    }
+    let mut out = b"FORM".to_vec();
+    out.extend((4 + chunks.len() as u32).to_be_bytes());
+    out.extend(if compression.is_some() {
+        b"AIFC"
+    } else {
+        b"AIFF"
+    });
+    out.extend(chunks);
+    std::fs::write(path, out).unwrap();
+}
+
+#[test]
+fn wavs_of_24_and_32_bits_and_with_the_extensible_head_read_sample_for_sample() {
+    let dir = temp_dir("audio-wav-kinds");
+    let floats = [0.25f32, -0.75, 1.5, 0.001, -1.0, 0.0, 0.5, -0.125];
+    let float_bytes: Vec<u8> = floats.iter().flat_map(|v| v.to_le_bytes()).collect();
+    // (name, the bits of a sample in the file, tag, valid bits of the extensible head)
+    let cases = [
+        (
+            "int32",
+            32,
+            1,
+            None,
+            int_bytes(&exact_values(32), 32, 32, false),
+            exact_values(32),
+        ),
+        ("float32", 32, 3, None, float_bytes.clone(), floats),
+        (
+            "ext24",
+            24,
+            1,
+            Some(24),
+            int_bytes(&exact_values(24), 24, 24, false),
+            exact_values(24),
+        ),
+        (
+            "ext24in32",
+            32,
+            1,
+            Some(24),
+            int_bytes(&exact_values(24), 24, 32, false),
+            exact_values(24),
+        ),
+        (
+            "ext32",
+            32,
+            1,
+            Some(32),
+            int_bytes(&exact_values(32), 32, 32, false),
+            exact_values(32),
+        ),
+        ("extfloat32", 32, 3, Some(32), float_bytes, floats),
+    ];
+    for (name, container, tag, valid, data, want) in cases {
+        let path = dir.join(format!("{name}.wav"));
+        wav_of(&path, 48_000, 2, container, tag, valid, &data);
+        let mut wav = WavPcm::open(&path).expect(name);
+        assert_eq!(
+            (wav.channels(), wav.frames(), wav.sample_rate(), wav.bits()),
+            (2, 4, 48_000, container as u8),
+            "{name}"
+        );
+        let mut out = [9.0f32; 8];
+        assert_eq!(wav.read(0, &mut out).unwrap(), 4, "{name}");
+        assert_eq!(out, want, "{name}");
+        let mut later = [9.0f32; 4];
+        assert_eq!(wav.read(2, &mut later).unwrap(), 2, "{name}");
+        assert_eq!(later, want[4..], "{name}");
+        assert_eq!(
+            facts(&path).unwrap(),
+            Facts {
+                frames: 4,
+                sample_rate: 48_000,
+                channels: 2,
+                bits: Some(container as u8)
+            },
+            "{name}"
+        );
+        // symphonia reads them the same, for when a wav is decoded (a reference, a sample).
+        let (rate, channels, all) = decode_all(&path);
+        assert_eq!((rate, channels), (48_000, 2), "{name}");
+        assert_eq!(all, want, "{name}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_aiff_reads_as_a_wav_does() {
+    let dir = temp_dir("audio-aiff");
+    for name in ["a.aif", "B.AIFF", "/tmp/x/声.Aif"] {
+        assert!(looks_like_audio(Path::new(name)), "{name}");
+    }
+    let floats = [0.25f32, -0.75, 1.5, 0.001, -1.0, 0.0, 0.5, -0.125];
+    let float_bytes: Vec<u8> = floats.iter().flat_map(|v| v.to_be_bytes()).collect();
+    let sowt = int_bytes(&exact_values(16), 16, 16, false);
+    // (name, rate, bits, AIFF-C kind, the samples as the file has them, what they read as)
+    let cases = [
+        (
+            "16.aif",
+            44_100,
+            16,
+            None,
+            int_bytes(&exact_values(16), 16, 16, true),
+            exact_values(16),
+        ),
+        (
+            "24.aiff",
+            48_000,
+            24,
+            None,
+            int_bytes(&exact_values(24), 24, 24, true),
+            exact_values(24),
+        ),
+        (
+            "32.aif",
+            96_000,
+            32,
+            None,
+            int_bytes(&exact_values(32), 32, 32, true),
+            exact_values(32),
+        ),
+        (
+            "c-none-24.aif",
+            44_100,
+            24,
+            Some(b"NONE"),
+            int_bytes(&exact_values(24), 24, 24, true),
+            exact_values(24),
+        ),
+        (
+            "c-sowt-16.aif",
+            22_050,
+            16,
+            Some(b"sowt"),
+            sowt,
+            exact_values(16),
+        ),
+        ("c-fl32.aif", 48_000, 32, Some(b"fl32"), float_bytes, floats),
+    ];
+    for (name, rate, bits, kind, data, want) in cases {
+        let path = dir.join(name);
+        aiff_of(&path, rate, 2, bits, kind, &data);
+        assert!(WavPcm::open(&path).is_err(), "{name}");
+        assert_eq!(
+            facts(&path).unwrap(),
+            Facts {
+                frames: 4,
+                sample_rate: rate,
+                channels: 2,
+                bits: Some(bits as u8)
+            },
+            "{name}"
+        );
+        let (got_rate, channels, all) = decode_all(&path);
+        assert_eq!((got_rate, channels), (rate, 2), "{name}");
+        assert_eq!(all, want, "{name}");
+    }
+    // A mono one.
+    let mono = dir.join("mono.aif");
+    aiff_of(
+        &mono,
+        44_100,
+        1,
+        16,
+        None,
+        &int_bytes(&exact_values(16), 16, 16, true),
+    );
+    assert_eq!(facts(&mono).unwrap().frames, 8);
+    assert_eq!(decode_all(&mono).2, exact_values(16));
+    // A compressed kind is not read; by its ending it is a kind meloet reads.
+    let ima = dir.join("ima4.aif");
+    aiff_of(&ima, 44_100, 2, 16, Some(b"ima4"), &[0; 68]);
+    assert_eq!(facts(&ima).unwrap_err().why, Unread::Broken);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 fn store(root: &Path) -> AudioStore {
     AudioStore::new(Some(root.join("state"))).with_cache(Some(root.join("cache")))
 }

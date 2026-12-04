@@ -221,7 +221,7 @@ pub enum ShellRequest {
     /// The PC's open window for an SF2 file, starting in `folder`. Answer with
     /// [`Core::sf2_picked`].
     PickSf2 { folder: Option<PathBuf> },
-    /// The PC's open window for audio files (wav, mp3, flac, ogg), starting in `folder`.
+    /// The PC's open window for audio files (`AUDIO_EXTENSIONS`), starting in `folder`.
     /// `many`: more than one may be chosen. Answer with [`Core::audio_picked`].
     PickAudio { folder: Option<PathBuf>, many: bool },
     /// Where an export goes: the PC's save window, starting in `folder` with `name` filled
@@ -239,7 +239,7 @@ pub enum ShellRequest {
     OpenUrl { url: String },
     /// Open this file with the PC's own app for it (「PC のプレーヤーで聞く」).
     OpenFile { path: PathBuf },
-    /// The PC's open window for the reference (wav, flac, mp3, ogg), starting in `folder`.
+    /// The PC's open window for the reference (`AUDIO_EXTENSIONS`), starting in `folder`.
     /// Answer with [`Core::reference_picked`].
     PickReference { folder: Option<PathBuf> },
     /// The PC's save window for a settings file, starting in `folder` with `name` filled in

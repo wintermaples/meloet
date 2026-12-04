@@ -1,4 +1,4 @@
-# The same checks as on a developer's PC: scripts/check-all.sh with no flags.
+# The same checks as on a developer's PC: scripts/check-all.sh with no flags, on Linux and on Windows.
 # Tests that need a keyboard, PipeWire or an output are #[ignore] and do not run here.
 name: CI
 
@@ -84,27 +84,51 @@ jobs:
       - name: scripts/check-all.sh
         run: scripts/check-all.sh
 
-  # Every crate builds for Windows.
-  windows-check:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  # The same on Windows: scripts/check-all.sh in Git Bash, meloet-app included (the page runs in
+  # the WebView2 Runtime the runner brings). What still waits there is listed at the top of
+  # scripts/check-all.sh.
+  check-all-windows:
+    runs-on: windows-2025
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
     steps:
+      # Worktrees and node_modules make long paths; text files stay LF (.gitattributes).
+      - name: git settings
+        run: git config --global core.longpaths true
+
       - uses: actions/checkout@v7
 
       - name: Rust
         run: |
-          rustup toolchain install "$RUST_VERSION" --profile minimal --target x86_64-pc-windows-msvc
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
           rustup default "$RUST_VERSION"
           rustc --version
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: cargo check
-        # A type check: nothing runs, so WebView2 is not needed. meloet-app carries ui/dist, and an
-        # empty folder is enough here; its manifest and icon go in through the SDK's resource compiler.
+      - name: cargo-deny (used by licenses/check.mjs)
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: npm ci
+        working-directory: ui
+        run: npm ci
+
+      - name: cargo fetch
         run: |
-          mkdir -p ui/dist
-          cargo check --locked --target x86_64-pc-windows-msvc --workspace
+          cargo fetch --locked
+          mkdir -p "$RUNNER_TEMP/spdx/src" && touch "$RUNNER_TEMP/spdx/src/lib.rs"
+          printf '[package]\nname = "spdx-texts"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nspdx = "=0.13.4"\n[workspace]\n' > "$RUNNER_TEMP/spdx/Cargo.toml"
+          cargo fetch --manifest-path "$RUNNER_TEMP/spdx/Cargo.toml"
+
+      - name: scripts/check-all.sh
+        run: scripts/check-all.sh

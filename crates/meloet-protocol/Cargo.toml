@@ -12,4 +12,6 @@ serde_json = { workspace = true }
 [dev-dependencies]
 # Only for writing the effects' parameter table for the screen.
 meloet-model = { workspace = true }
+# Writing the EQ curve table for the screen.
+meloet-testkit = { workspace = true }
 ts-rs = { workspace = true }

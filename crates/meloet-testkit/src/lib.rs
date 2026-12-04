@@ -6,6 +6,10 @@ use std::sync::Once;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
+mod table;
+
+pub use table::write_table;
+
 const TEMP_PREFIX: &str = "meloet-test-";
 
 /// An empty folder of its own under the system's temporary folder, removed when the calling

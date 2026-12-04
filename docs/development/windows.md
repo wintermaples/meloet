@@ -13,6 +13,13 @@ Only the C++ build tools need administrator rights; the rest installs for one us
 winget install --id Microsoft.VisualStudio.2022.BuildTools -e --source winget --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 ```
 
+When winget cannot open its source there (`0x8a15000f`), take the installer from Microsoft and give it the same arguments:
+
+```powershell
+Invoke-WebRequest https://aka.ms/vs/17/release/vs_BuildTools.exe -OutFile "$env:TEMP\vs_BuildTools.exe"
+& "$env:TEMP\vs_BuildTools.exe" --passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended
+```
+
 ```powershell
 # As the developer.
 winget install --id Rustlang.Rustup -e --source winget
@@ -50,7 +57,18 @@ The versions are those of `.github/workflows/ci.yml` (Rust 1.100.0, Node.js 26.1
 scripts/check-all.sh
 ```
 
-On Windows it leaves `meloet-app` out of clippy and the Rust tests (`--workspace --exclude meloet-app`) and runs everything else as on Linux.
+On Windows it runs the screen's checks, formatting, the layers and the licenses as on Linux and clippy on every crate but `meloet-app`, and leaves out of the Rust tests the crates that wait for their Windows code. The lists are at the top of `scripts/check-all.sh` and only shrink; a crate comes off a list in the change that makes it pass.
+
+| Crate | Left out of | What it waits for |
+|---|---|---|
+| `meloet-app` | everything | the Windows shell (WebView2) |
+| `meloet-core` | tests, and clippy on its tests | its tests do not compile there: `std::os::unix`, a test-only method that is not built on Windows, imports only the Linux tests use |
+| `meloet-engine` | tests | shared memory and the plugin host (`meloet-plugin`'s `windows/` answers "not supported") |
+| `meloet-os` | tests | the free room of a disk |
+| `meloet-export` | tests | folders put in place the safe way |
+| `meloet-songfile` | tests | the safe way of writing (a write killed in the middle), paths kept in a song |
+| `meloet-sound` | tests | memory counts, file names found in another case |
+| `meloet-soundfiles` | tests | copying SFZ files |
 
 Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`.
 

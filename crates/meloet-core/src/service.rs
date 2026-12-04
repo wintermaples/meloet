@@ -3330,7 +3330,7 @@ impl Worker {
         // Waits for the recovery file asked for so far.
         drop(self.recovery.take());
         drop(self.midi.take());
-        drop(self.devices.take());
+        self.devices = None;
         self.audio.close(&self.shared.stream);
         self.exports.end();
         drop(self.plugins.take());

@@ -56,7 +56,8 @@ walk(join(root, "ui", "node_modules"));
 const seen = new Map();
 for (const r of npmRows) seen.set(`${r.name}@${r.version}`, r);
 const npmList = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
-writeFileSync(join(here, "npm-inventory.json"), JSON.stringify(npmList, null, 1) + "\n");
+// The file names the packages of a Linux install (other OSes bring their own compiled packages); it is written only there.
+if (process.platform === "linux") writeFileSync(join(here, "npm-inventory.json"), JSON.stringify(npmList, null, 1) + "\n");
 for (const r of npmList) if (!spdxOk(r.license)) fail(`npm ${r.name}@${r.version}: ${r.license}`);
 console.log(`OK  npm packages checked: ${npmList.length}`);
 

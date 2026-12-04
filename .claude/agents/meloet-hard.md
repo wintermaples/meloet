@@ -30,7 +30,8 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 - Plugins run in `meloet-plughost`; follow `docs/architecture.md` chapter 20.
 - Do not write from memory. For fast-moving parts (Tauri, cpal, alsa, pipewire, Svelte, rmcp …) read the installed version's source (`~/.cargo/registry/src/`, `ui/node_modules/`) or docs first, and say what you read in the report.
 - Comments only where the intent is hard to see, in English. Do not write why something changed or its history.
-- No sudo. If it is needed, write the command and the reason in the report and stop.
+- No sudo (on Windows: nothing that asks for administrator rights). If it is needed, write the command and the reason in the report and stop.
+- Commands are bash on every OS (on Windows: Git Bash, the Bash tool). Run `source scripts/env.sh` first: it puts cargo, node, npm, python3 and claude on PATH. On Windows read "Things to know on Windows" in `CLAUDE.md` before you run anything.
 - Do not commit. The lead checks and commits.
 - Do not use a background wait (a loop like `until ! pgrep -f …; do sleep …`). Do not leave processes running when you report.
 

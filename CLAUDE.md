@@ -20,12 +20,12 @@ You are not the first one here, and you will not be the last. Leave things so th
 - Helpers do not know what was said before. When you ask, write everything: which files, under which rules, and how to check. When several work at the same time, give each a separate directory, and use `CARGO_TARGET_DIR=target/<name>` and `cargo -p` so builds do not clash. One `target/<name>` grows to 4 to 9 GB. After you merge a helper's work, delete its target (keep `debug/` and `release/`). Check after a merge in the real working tree's `target/` (no `CARGO_TARGET_DIR`). Do not reuse a helper's `target/<name>` (even with a different path, the same crate is taken as the same thing, and things built on the helper's old base are used as if new).
 - Do not work on `main`, and do not merge into `main` yourself. Before starting a piece of work, make a branch from `main` and switch to it (`git switch -c <name>`); the name starts with the kind of work (the owner): `fea/...` adds a feature, `fix/...` fixes a feature, `doc/...` changes only documents, `refactor/...` is refactoring, `chore/...` is anything else. Commit on that branch. When the work is ready, push the branch and open a pull request (`gh pr create`, following `.github/pull_request_template.md`); the checks on GitHub (`.github/workflows/ci.yml`, the same as `scripts/check-all.sh`) must pass. Only the owner merges pull requests (the owner). Release only when the owner asks.
 - `main` holds only the product and what is needed to build, test, measure and document it ([`CONTRIBUTING.md`](CONTRIBUTING.md) has the list). Working notes, bug reports of a sweep (`docs/bugs/`), measurement logs, research notes, screenshots for checking, prototypes and scratch programs may live on a work branch while the work goes on; remove them before the pull request is ready (the owner).
-- When several work at the same time, put each helper in its own worktree (the Agent tool's `isolation: "worktree"`). Worktrees are made **from main**, so write `git reset -q --hard <the work branch's head now>` at the start of the request. Have the helper make a symlink for `ui/node_modules`, and do not let helpers commit. When they finish, the lead checks in the helper's worktree, commits, and merges into the work branch.
+- When several work at the same time, put each helper in its own worktree (the Agent tool's `isolation: "worktree"`). Worktrees are made **from main**, so write `git reset -q --hard <the work branch's head now>` at the start of the request. Have the helper link `ui/node_modules` to the main checkout's (`scripts/link-dir.sh <main checkout>/ui/node_modules ui/node_modules`: a symlink, on Windows a junction), and do not let helpers commit. When they finish, the lead checks in the helper's worktree, commits, and merges into the work branch.
 - After a merge, look over the whole thing, not only the places that clashed. git sometimes puts an arm added at the end of an enum into a different enum next to it. `scripts/check-all.sh` does not read the Python tools (`tools/`), so if you touched them, also run `python3 -c "import ast; ast.parse(open('<file>').read())"`.
 - When two screen helpers build at the same time, the lead first puts the seam in place, small, and commits it, before asking (the seam: a state module both read, or a part where one makes the container and the other makes the content; for example `ui/src/state/view.svelte.ts`, `shown.svelte.ts`, an empty `NoteListPanel.svelte`, and so on).
 - Check what you get from helpers yourself (build, test, run). Do not take "done" as it is.
-- In requests to helpers, write: "do not use a background wait (a loop like `until ! pgrep -f …; do sleep …`)". `pgrep -f "<text>"` also matches the line of the `bash -c` that runs the loop itself, so it never ends. The helper stops there, waiting. When a helper does not come back, or after it ends, look with `ps -u "$USER" -o pid,ppid,etime,args | grep -E "sleep|until"` and stop any loops left (do not stop the parent `claude`).
-- When several work at the same time, half-written changes get mixed in the same files. Write in each request which files that helper may touch ("read it again first, and add to it", too). When they get mixed, make a scratch worktree with `git worktree add --detach <dir> HEAD`, copy in only that helper's files, check there, commit there, then `git update-ref refs/heads/<the work branch> <commit>` and `git reset -q` (do not touch the other helpers' half-written files). A symlink for `ui/node_modules` is enough.
+- In requests to helpers, write: "do not use a background wait (a loop like `until ! pgrep -f …; do sleep …`)". `pgrep -f "<text>"` also matches the line of the `bash -c` that runs the loop itself, so it never ends. The helper stops there, waiting. When a helper does not come back, or after it ends, look with `ps -u "$USER" -o pid,ppid,etime,args | grep -E "sleep|until"` (on Windows, in Git Bash: `ps -ef | grep -E "sleep|until"`) and stop any loops left (do not stop the parent `claude`).
+- When several work at the same time, half-written changes get mixed in the same files. Write in each request which files that helper may touch ("read it again first, and add to it", too). When they get mixed, make a scratch worktree with `git worktree add --detach <dir> HEAD`, copy in only that helper's files, check there, commit there, then `git update-ref refs/heads/<the work branch> <commit>` and `git reset -q` (do not touch the other helpers' half-written files). A link for `ui/node_modules` (`scripts/link-dir.sh`) is enough.
 - Ask for large work that changes the promise in two passes: first, have one helper make only the shape of the promise, the TS types and the fake scenes, and commit; second, ask core and the screen of two different helpers at the same time.
 - When you measure speed, make the PC quiet (stop other helpers' builds and apps, and check that no other meloet is running). Write down numbers taken in unclean conditions together with the conditions. The memory trend (RSS) can be read even if a little unclean.
 - To measure things that move only on the screen (scrolling, zoom, drag) in the real app, use `MELOET_UI_SCRIPT` (an automatic helper inside the page that runs only when measuring) and `MELOET_OPEN_SONG` (start with a song open) (`tools/measure/ui-script.sh`).
@@ -69,7 +69,7 @@ You are not the first one here, and you will not be the last. Leave things so th
 - Comments only where the intent is hard to see. Do not write why something changed or its history. Commits small and often.
 - Do not record when something was decided, in documents, comments or source marks; write only the decision and, where it helps, who made it. git keeps the dates (the owner).
 - Documents and code comments are written in English (the owner). Use the words of `docs/spec/glossary.md`.
-- When sudo is needed, show the command and ask.
+- When sudo is needed (on Windows: administrator rights, a UAC prompt), show the command and ask.
 
 ## Structure (at a glance)
 
@@ -132,8 +132,10 @@ vendor/livi/       livi 0.9.0 with one function added (instantiate_with_features
 
 ## Common commands
 
+The commands are bash on every OS (on Windows: Git Bash, the Bash tool; "Things to know on Windows" below says what does not run there yet).
+
 ```bash
-source ~/.cargo/env; export PATH=$HOME/.local/node/bin:$PATH
+source scripts/env.sh            # cargo, node, npm, python3 and claude on PATH, on every OS
 scripts/check-all.sh             # fmt, clippy, Rust tests, type check, screen tests, license watcher
 scripts/check-all.sh --devices   # plus tests that need a keyboard or PipeWire
 scripts/check-all.sh --release   # plus: no development hooks and no fake scenes left in the shipped form (scripts/check-release.sh. Heavy)
@@ -174,11 +176,21 @@ python3 -I tools/measure/stretch_app.py position|prepare|load|kept|splice ...   
 python3 -I tools/measure/export_app.py same|speed|flow ...                              # export (same as the output's sound, speed, the check flow)
 python3 -I tools/measure/arrange_parts.py ...                                           # arrange frames part by part (--how task draws every frame)
 python3 -I tools/sounds/build.py --out target/sounds/dev    # build the sound pack (material in ~/.cache/meloet/sounds-src, sources in sources.json)
-ln -sfn ../sounds/dev target/debug/sounds                   # the development build finds the pack (release too)
+scripts/link-dir.sh target/sounds/dev target/debug/sounds   # the development build finds the pack (release too)
 python3 -I tools/sounds/split.py target/sounds/dev --out <dir> --pack <version> [--previous <previous catalog>] [--catalog tools/sounds/catalog.json]  # the shipped form: a tar per sound and the catalog (architecture 23-1, 23-9)
 ```
 
-How to set up and run it: [`docs/development/`](docs/development/README.md) (per OS: [`ubuntu.md`](docs/development/ubuntu.md)). The READMEs for users: [`README.md`](README.md) (English) and [`README.ja.md`](README.ja.md) (Japanese); keep the two in step.
+How to set up and run it: [`docs/development/`](docs/development/README.md) (per OS: [`ubuntu.md`](docs/development/ubuntu.md), [`windows.md`](docs/development/windows.md)). The READMEs for users: [`README.md`](README.md) (English) and [`README.ja.md`](README.ja.md) (Japanese); keep the two in step.
+
+## Things to know on Windows
+
+- meloet itself does not run on Windows yet: `meloet-app` is not built there, and the `windows/` folders answer "not supported" until they are written. `scripts/check-all.sh` leaves `meloet-app` out on Windows and checks every other crate and the screen.
+- The shell is Git Bash (the Bash tool). Write commands in bash as on Linux; `source scripts/env.sh` first. A tool installed while the session was open is not on PATH until `scripts/env.sh` is sourced again (or the app is started again).
+- Text files are LF in every checkout (`.gitattributes`). Do not turn that off: a bash script with CRLF does not run, and the files Rust's tests write for the screen would differ from what git holds.
+- `ln -s` in Git Bash copies the folder instead of linking it. Use `scripts/link-dir.sh` (a junction; no administrator rights). `rm -rf` and `git worktree remove` take away a junction and leave what it points at.
+- `python3` is `python` on Windows; `scripts/env.sh` gives the name `python3` to bash. From PowerShell, write `python -I …`.
+- There is no `pgrep`, `strings`, gdb or `/proc`, and `ps` in Git Bash lists only the programs started from Git Bash. The measuring tools (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/check-release.sh`, `scripts/build-deb.sh`, `scripts/make-apt-repo.sh` and the tests marked Linux-only run on Linux only.
+- Paths: `~` is `C:\Users\<name>` (`$HOME` in Git Bash), so `~/.cargo/registry/src/` is the same place as on Linux. Give `cygpath -w <path>` to a Windows program that does not take `/c/...`. Worktrees make long paths: `git config core.longpaths true` once per checkout.
 
 ## Things to know on Linux
 

@@ -17,6 +17,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -326,7 +327,7 @@ function readTexts(dir, extra) {
 
 /** SPDX standard texts, from the spdx crate in the cargo registry (the crate cargo-deny uses). */
 function spdxTexts() {
-  const home = process.env.CARGO_HOME ?? join(process.env.HOME ?? "", ".cargo");
+  const home = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
   const src = join(home, "registry", "src");
   const found = [];
   if (existsSync(src))

@@ -21,7 +21,8 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 ## What you do not do
 
 - No design, no decisions, no new screen wording, no changes to the audio thread, unsafe code, the promise between Rust and the screen, or data shapes.
-- No commits, no pushes, no sudo, no changes to PC-wide settings.
+- No commits, no pushes, no sudo (on Windows: nothing that asks for administrator rights), no changes to PC-wide settings.
+- Commands are bash on every OS (on Windows: Git Bash, the Bash tool). Run `source scripts/env.sh` first: it puts cargo, node, npm, python3 and claude on PATH. On Windows read "Things to know on Windows" in `CLAUDE.md` before you run anything.
 - Do not use a background wait (a loop like `until ! pgrep -f …; do sleep …`). Do not leave processes running when you report.
 
 ## When you are stuck

@@ -30,7 +30,8 @@ Reply in Japanese, in plain words (the owner reads Japanese).
 - Large faces (piano roll, clips, meters) are WebGL. No Canvas 2D for large faces. Text and small parts are plain HTML.
 - Do not write from memory. For fast-moving parts (Tauri, Svelte, Vite …) read the docs or the source of the installed version (`ui/node_modules/`, `~/.cargo/registry/src/`) first, and say what you read in the report.
 - Comments only where the intent is hard to see, in English. Do not write why something changed or its history.
-- No sudo. If it is needed, write the command and the reason in the report and stop.
+- No sudo (on Windows: nothing that asks for administrator rights). If it is needed, write the command and the reason in the report and stop.
+- Commands are bash on every OS (on Windows: Git Bash, the Bash tool). Run `source scripts/env.sh` first: it puts cargo, node, npm, python3 and claude on PATH. On Windows read "Things to know on Windows" in `CLAUDE.md` before you run anything.
 - Do not change PC-wide settings (such as PipeWire's quantum).
 - Do not commit. The lead checks and commits.
 - Do not use a background wait (a loop like `until ! pgrep -f …; do sleep …`). Do not leave processes running when you report.

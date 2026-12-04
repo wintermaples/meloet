@@ -20,18 +20,15 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 . scripts/env.sh
 
 # On Windows meloet-app waits for its Windows shell (WebView2): `built` is every other crate, and
-# clippy looks at all of them. `tests` leaves out the crates whose tests wait for their Windows code,
-# `test_lint` those whose tests do not compile there yet. The lists only shrink
-# (docs/development/windows.md).
+# clippy looks at all of them. `tests` leaves out the crates whose tests wait for their Windows
+# code. The list only shrinks (docs/development/windows.md).
 built=()
-test_lint=()
 tests=()
 case "$(uname -s)" in
   MINGW* | MSYS*)
     built=(--workspace --exclude meloet-app)
-    test_lint=("${built[@]}" --exclude meloet-core)
-    tests=("${test_lint[@]}" --exclude meloet-engine --exclude meloet-export --exclude meloet-os
-      --exclude meloet-songfile --exclude meloet-sound --exclude meloet-soundfiles)
+    tests=("${built[@]}" --exclude meloet-core --exclude meloet-engine --exclude meloet-export
+      --exclude meloet-os --exclude meloet-songfile --exclude meloet-sound --exclude meloet-soundfiles)
     ;;
 esac
 
@@ -66,7 +63,7 @@ step node tools/arch/ui_graph.mjs --check
 step node tools/arch/ui_graph.mjs --self-test
 # The tests reach the development hooks (docs/architecture.md 23-11); the second clippy looks at
 # the programs as they are handed out, without them.
-step cargo clippy "${test_lint[@]}" --all-targets --features dev-hooks -- -D warnings
+step cargo clippy "${built[@]}" --all-targets --features dev-hooks -- -D warnings
 step cargo clippy "${built[@]}" -- -D warnings
 step cargo test "${tests[@]}" --features dev-hooks
 if [ "$devices" = 1 ]; then

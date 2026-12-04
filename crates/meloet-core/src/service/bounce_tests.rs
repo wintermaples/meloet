@@ -9,8 +9,6 @@ use super::*;
 use crate::settings::temp_dir;
 use meloet_protocol::ArrangeCommand;
 use meloet_protocol::AudioCommand;
-use meloet_protocol::NotesCommand;
-use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
 
 fn wait(core: &Core, what: &str, done: impl Fn(&AppState) -> bool) -> AppState {
@@ -97,6 +95,7 @@ fn a_track_turned_into_audio_goes_into_the_song_and_a_cancel_leaves_no_file() {
 
 /// How often the left channel crosses zero upwards, a second at a time, over the first
 /// `seconds`, and how loud it is.
+#[cfg(target_os = "linux")]
 fn pitch_and_level(samples: &[f32], rate: u32, seconds: usize) -> (f32, f32) {
     let left: Vec<f32> = samples.iter().step_by(2).copied().collect();
     let part = &left[..(seconds * rate as usize).min(left.len())];
@@ -115,6 +114,7 @@ fn pitch_and_level(samples: &[f32], rate: u32, seconds: usize) -> (f32, f32) {
 fn surge_xt_a_track_turned_into_audio_sounds_as_it_plays_now() {
     use super::plug_tests::{SURGE_BUNDLE, plughost, plugin_of, state_when};
     use crate::plugins::hosts::wait as answer;
+    use meloet_protocol::{NotesCommand, ShelfCommand};
     use meloet_protocol::{PluginState, ShelfMode, SoundRef};
 
     assert!(Path::new(SURGE_BUNDLE).is_dir(), "no {SURGE_BUNDLE}");

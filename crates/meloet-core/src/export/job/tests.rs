@@ -7,9 +7,11 @@ use meloet_model::{InstrumentRef, PluginRef, StripId, TempoMap, edit, mixer};
 use meloet_protocol::{ExportFormat, PluginSlotRef, PluginWindowKind, RecordFormat};
 
 use super::*;
+#[cfg(target_os = "linux")]
 use crate::ai::{AiAnalysis, AiBandLayout};
 use crate::audiofiles::decode::Decoder;
 use crate::export::fixture::{BAR, BLOCK, Place, RATE, Run, loud, read_wav, song};
+#[cfg(target_os = "linux")]
 use crate::exporting::Measuring;
 use crate::plugins::hosts::DEFAULT_GEOMETRY;
 
@@ -621,6 +623,7 @@ fn a_plugin_that_does_not_load_fails_the_export_by_its_name() {
 }
 
 /// What a job that measures answered.
+#[cfg(target_os = "linux")]
 fn measured(run: &Run) -> (Vec<PassLevels>, Option<Box<AiAnalysis>>) {
     let seen = run.until("measured", |n| {
         matches!(n, ExportNews::Measured { .. } | ExportNews::Failed { .. })
@@ -633,6 +636,7 @@ fn measured(run: &Run) -> (Vec<PassLevels>, Option<Box<AiAnalysis>>) {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn measuring(alone: Vec<TrackId>, ignore_mute: bool) -> Measuring {
     Measuring {
         alone,

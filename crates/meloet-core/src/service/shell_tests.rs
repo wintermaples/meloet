@@ -4,7 +4,6 @@
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-use meloet_model::Song;
 use meloet_protocol::{SongAnswer, SongDialogKind};
 
 use super::*;
@@ -14,6 +13,7 @@ use meloet_protocol::SongCommand;
 #[test]
 fn the_shells_own_listening_is_not_the_screens_greeting() {
     use super::plug_tests::{options, state_when};
+    use meloet_model::Song;
 
     let root = meloet_testkit::temp_dir("shell-listen");
     let given = root.join("曲.meloet");

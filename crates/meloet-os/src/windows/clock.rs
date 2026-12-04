@@ -1,9 +1,5 @@
 // The performance counter: the same for every process of the PC.
-#[link(name = "kernel32")]
-unsafe extern "system" {
-    fn QueryPerformanceCounter(count: *mut i64) -> i32;
-    fn QueryPerformanceFrequency(frequency: *mut i64) -> i32;
-}
+use windows_sys::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 
 #[inline]
 pub(crate) fn monotonic_ns() -> u64 {

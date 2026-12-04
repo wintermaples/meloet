@@ -3,8 +3,10 @@
 //! `~/.local/share/meloet`), `$XDG_CACHE_HOME/meloet` (else `~/.cache/meloet`),
 //! `$XDG_STATE_HOME/meloet` (else `~/.local/state/meloet`). A variable that is not an
 //! absolute path is passed over, and a folder is never a relative path: it would move with
-//! the current folder. `None`: this PC gives no such folder (no home folder, or an OS that is
-//! not supported yet).
+//! the current folder. On Windows they are in the known folders of the user: `meloet` in
+//! roaming app data for the settings; `meloet` in local app data for the data, with the
+//! folders `cache` and `state` in it; local app data is also the runtime folder. `None`: this
+//! PC gives no such folder (no home folder, or an OS that is not supported yet).
 
 use std::path::PathBuf;
 

@@ -62,11 +62,10 @@ On Windows it runs the screen's checks, formatting, the layers and the licenses 
 | Crate | Left out of | What it waits for |
 |---|---|---|
 | `meloet-app` | everything | the Windows shell (WebView2) |
-| `meloet-core` | tests | 29 tests: paths shown with `\` after `~/`, `sync_all` on files opened for reading (also in `meloet-export`), characters of a track name a Windows file name cannot hold, tests that write Unix paths where the rules ask for an absolute one, and what waits for `meloet-midi`, `meloet-os` and `meloet-plugin` |
+| `meloet-core` | tests | 29 tests: paths shown with `\` after `~/`, `sync_all` on files opened for reading (also in `meloet-export`), characters of a track name a Windows file name cannot hold, tests that write Unix paths where the rules ask for an absolute one, and what waits for `meloet-midi` and `meloet-plugin` |
 | `meloet-engine` | tests | shared memory and the plugin host (`meloet-plugin`'s `windows/` answers "not supported") |
-| `meloet-os` | tests | the free room of a disk |
-| `meloet-export` | tests | folders put in place the safe way |
-| `meloet-songfile` | tests | the safe way of writing (a write killed in the middle), paths kept in a song |
+| `meloet-export` | tests | folders put in place the safe way (2 tests) |
+| `meloet-songfile` | tests | paths kept in a song (1 test) |
 | `meloet-sound` | tests | memory counts, file names found in another case |
 | `meloet-soundfiles` | tests | copying SFZ files |
 

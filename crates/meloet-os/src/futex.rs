@@ -1,8 +1,10 @@
 //! Sleeping on a word of memory until another thread or process changes it.
 //!
 //! The futex is shared (no `FUTEX_PRIVATE_FLAG`): the word may be in memory two processes
-//! share. Every sleep has a time limit, as a futex does not say that the other side died.
-//! Nothing here takes memory; the waits are the only calls that sleep.
+//! share. On Windows (`WaitOnAddress`) a wake reaches only the sleepers of the same process; a
+//! sleeper in another process wakes at its time limit. Every sleep has a time limit, as a
+//! futex does not say that the other side died. Nothing here takes memory; the waits are the
+//! only calls that sleep.
 
 use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
 
@@ -26,7 +28,8 @@ pub fn wait(word: &AtomicU32, expected: u32, timeout_ns: u64) -> Wait {
     crate::imp::futex::wait(word, expected, timeout_ns)
 }
 
-/// Wakes up to `count` sleepers on the word; how many were woken.
+/// Wakes up to `count` sleepers on the word; how many were woken (0 on Windows, which does
+/// not say; there a large `count` may wake them all).
 #[inline]
 pub fn wake(word: &AtomicU32, count: u32) -> usize {
     crate::imp::futex::wake(word, count)

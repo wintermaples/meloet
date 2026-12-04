@@ -35,7 +35,9 @@
         "process handle SIGUSR1 --stop false --notify false --pass true",
         "process handle SIGCHLD --stop false --notify false --pass true"
       ],
-      "preLaunchTask": "UI: vite (dev server)"
+      "preLaunchTask": "UI: vite (dev server)",
+      // Stops that vite when the session ends, so it does not stay behind on port 1420.
+      "postDebugTask": "UI: stop vite"
     },
     {
       // The bridge an AI app starts (crates/meloet-mcp). It speaks MCP on stdin and stdout: type or paste one
@@ -61,7 +63,9 @@
       "request": "launch",
       "url": "http://localhost:1420/scenes.html?scene=${input:scene}&scale=${input:scale}",
       "webRoot": "${workspaceFolder}/ui",
-      "preLaunchTask": "UI: vite (dev server)"
+      "preLaunchTask": "UI: vite (dev server)",
+      // Stops that vite when the session ends, so it does not stay behind on port 1420.
+      "postDebugTask": "UI: stop vite"
     },
     {
       // Builds the deb to hand out in an Ubuntu 24.04 container (docker) and puts it in target/deb/.

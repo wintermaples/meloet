@@ -20,6 +20,14 @@
       }
     },
     {
+      // Ends the task above by its label (the input below asks VS Code to end it); nothing is shown.
+      "label": "UI: stop vite",
+      "type": "shell",
+      "command": "echo ${input:stopVite}",
+      "presentation": { "reveal": "never", "echo": false, "close": true, "showReuseMessage": false },
+      "problemMatcher": []
+    },
+    {
       "label": "UI: build (ui/dist)",
       "type": "shell",
       "command": "npm run build",
@@ -84,6 +92,14 @@
       "command": "cargo test",
       "group": "test",
       "problemMatcher": ["$rustc"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "stopVite",
+      "type": "command",
+      "command": "workbench.action.tasks.terminate",
+      "args": "UI: vite (dev server)"
     }
   ]
 }

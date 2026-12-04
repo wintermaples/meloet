@@ -5,10 +5,48 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::{Acquire, Relaxed, SeqCst};
 
 use meloet_os::clock::monotonic_ns;
-use meloet_os::futex;
 
 use super::ring::{Place, Reader, Writer};
-use super::{FromPlugin, Mapping, RawEvent, ToPlugin, Transport};
+use super::{FromPlugin, Mapping, RawEvent, SlotWords, ToPlugin, Transport};
+
+/// Sleeps until `ready(done)` of the slot or the deadline ([`monotonic_ns`]); false at the
+/// deadline. One thread at a slot at a time.
+///
+/// `engine_waiting` tells the plugin's end that a wake is needed, so it can leave the system
+/// call out when nobody sleeps. The order matters on both sides: the sleeper raises
+/// `engine_waiting` and then looks at `done` again; the waker ([`answer`]) stores `done` and
+/// then looks at `engine_waiting`. One of the two always sees the other.
+fn await_answer(
+    map: &Mapping,
+    slot: u32,
+    words: &SlotWords,
+    deadline_ns: u64,
+    mut ready: impl FnMut(u32) -> bool,
+) -> bool {
+    loop {
+        let seen = words.done.load(SeqCst);
+        if ready(seen) {
+            return true;
+        }
+        let now = monotonic_ns();
+        if now >= deadline_ns {
+            return false;
+        }
+        words.engine_waiting.store(1, SeqCst);
+        if words.done.load(SeqCst) == seen {
+            (map.wakes).wait_done(slot, &words.done, seen, deadline_ns - now);
+        }
+        words.engine_waiting.store(0, SeqCst);
+    }
+}
+
+/// The other half of [`await_answer`].
+fn answer(map: &Mapping, slot: u32, words: &SlotWords, done: u32) {
+    words.done.store(done, SeqCst);
+    if words.engine_waiting.load(SeqCst) != 0 {
+        map.wakes.wake_done(slot, &words.done);
+    }
+}
 
 fn to_plugin_place(map: &Mapping, base: usize) -> Place<'_> {
     let words = map.slot_words(base);
@@ -82,7 +120,8 @@ const LOOK_MS: u32 = 50;
 
 /// The engine's end of a slot. Made on the control side before the plugin is loaded into the
 /// slot; everything else here is for the audio thread and neither allocates nor locks. The one
-/// call that sleeps is [`EngineEnd::wait`], on a futex, up to the deadline it is given.
+/// call that sleeps is [`EngineEnd::wait`], on the slot's `done`, up to the deadline it is
+/// given.
 /// The thread may be another from block to block (`&mut self`: never two at once); the ends
 /// of other slots of the mapping may be used on other threads at the same time.
 ///
@@ -222,9 +261,7 @@ impl EngineEnd {
         let answered = if long {
             words.done.load(Acquire) == seq
         } else {
-            futex::wait_until(&words.done, &words.engine_waiting, deadline_ns, |done| {
-                done == seq
-            })
+            await_answer(&self.map, self.slot, words, deadline_ns, |done| done == seq)
         };
         if answered {
             self.pending = false;
@@ -297,7 +334,7 @@ impl EngineEnd {
         let header = self.map.header();
         header.bell.fetch_add(1, SeqCst);
         if header.plugin_waiting.load(SeqCst) != 0 {
-            futex::wake(&header.bell, 1);
+            self.map.wakes.wake_bell(&header.bell);
         }
     }
 
@@ -309,9 +346,7 @@ impl EngineEnd {
         }
         let words = self.map.slot_words(self.base);
         let seq = self.seq;
-        let answered = futex::wait_until(&words.done, &words.engine_waiting, deadline_ns, |done| {
-            done == seq
-        });
+        let answered = await_answer(&self.map, self.slot, words, deadline_ns, |done| done == seq);
         if answered {
             self.pending = false;
         } else {
@@ -337,7 +372,7 @@ impl EngineEnd {
         loop {
             let now = monotonic_ns();
             let look = now + u64::from(LOOK_MS) * 1_000_000;
-            if futex::wait_until(&words.done, &words.engine_waiting, look, |done| done == seq) {
+            if await_answer(&self.map, self.slot, words, look, |done| done == seq) {
                 self.pending = false;
                 return true;
             }
@@ -528,7 +563,7 @@ impl PluginEnd {
         self.answered = self.current;
         let words = self.map.slot_words(self.base);
         self.map.header().progress.fetch_add(1, SeqCst);
-        futex::store_and_wake(&words.done, self.answered, &words.engine_waiting);
+        answer(&self.map, self.slot, words, self.answered);
     }
 }
 
@@ -555,11 +590,11 @@ impl Bell {
         if header.bell.load(SeqCst) != seen {
             return;
         }
-        // As `futex::wait_until`, with a count of sleepers in place of its flag: raised
+        // As `await_answer`, with a count of sleepers in place of its flag: raised
         // before the word is looked at again, so a ring in between is not missed.
         header.plugin_waiting.fetch_add(1, SeqCst);
         if header.bell.load(SeqCst) == seen {
-            futex::wait(&header.bell, seen, timeout_ns);
+            (self.map.wakes).wait_bell(&header.bell, seen, timeout_ns);
         }
         header.plugin_waiting.fetch_sub(1, SeqCst);
     }
@@ -569,14 +604,14 @@ impl Bell {
     pub fn ring(&self) {
         let header = self.map.header();
         header.bell.fetch_add(1, SeqCst);
-        if header.plugin_waiting.load(SeqCst) != 0 {
-            futex::wake(&header.bell, u32::MAX);
+        let sleeping = header.plugin_waiting.load(SeqCst);
+        if sleeping != 0 {
+            self.map.wakes.wake_bell_all(&header.bell, sleeping);
         }
     }
 }
 
-// The ends meet in shared memory, which only Linux has here.
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::super::tests::geometry;
     use super::super::{MAX_LATENCY_FRAMES, block_flags};

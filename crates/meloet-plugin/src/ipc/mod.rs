@@ -1,15 +1,16 @@
 //! The shared memory the sound crosses in (docs/architecture.md 20-2).
 //!
-//! meloet makes one memfd for each plugin host process and both map it. It holds a header and
-//! a row of slots, one for each plugin instance the process runs:
+//! meloet makes one piece of memory for each plugin host process (a memfd on Linux, a
+//! section on Windows) and both map it. It holds a header and a row of slots, one for each
+//! plugin instance the process runs:
 //!
 //! ```text
 //! header (64 bytes, all u32)
 //!    0 magic   4 version   8 max_frames  12 channels  16 slots
 //!   20 to_plugin_events   24 from_plugin_events   28 slot_stride
-//!   32 bell (futex)       36 plugin_waiting     40 stopped     44 progress
+//!   32 bell (slept on)    36 plugin_waiting     40 stopped     44 progress
 //! slot (slot_stride bytes each, the first at 64)
-//!    0 request (futex)    4 done (futex)    8 engine_waiting   12 frames   16 flags
+//!    0 request            4 done (slept on) 8 engine_waiting   12 frames   16 flags
 //!   20 to_plugin head    24 to_plugin tail  28 from_plugin head  32 from_plugin tail
 //!   36 taken             40 taken_ms
 //!   64 Transport (64 bytes)
@@ -31,7 +32,7 @@
 //! block after it waits for that answer once more. Whether a slot whose answer is still missing
 //! then is stopped depends on what the host process shows of itself. Its audio threads write
 //! the request they take into the slot's `taken`, with the time (`taken_ms`, the low bits of
-//! CLOCK_MONOTONIC in milliseconds), and count every request taken or answered in the header's
+//! `meloet_os::clock` in milliseconds), and count every request taken or answered in the header's
 //! `progress`. A request that a thread has held for [`HANG_MS`] is a plugin that hangs;
 //! one held for less is a plugin with slow work in its block, and once that has lasted a block
 //! and a half the engine no longer sleeps for the answer. A request nobody took
@@ -58,6 +59,12 @@
 //! the bell is rung, and no thread of the host sleeps on a bell that was rung after it began
 //! to look at the slots.
 //!
+//! A thread that sleeps on a word says so first (`engine_waiting`, `plugin_waiting`) and
+//! then looks at the word once more; a thread that changes a word changes it first and then
+//! looks whether anyone sleeps on it. So one of the two always sees the other. What the
+//! sleep and the wake themselves are belongs to the OS (`Wakes`): a futex on the word on
+//! Linux, a semaphore beside the word on Windows, where the rest of the argument is written.
+//!
 //! The engine trusts nothing the host process writes: it keeps the geometry and its own ring
 //! positions in its own memory, and every length and position read from the shared memory is
 //! brought into range before it is used. The sound and the transport are copied in and out
@@ -71,6 +78,7 @@ use std::sync::atomic::{AtomicU32, Ordering::Acquire, Ordering::Relaxed};
 
 use crate::launch::Handle;
 use crate::os::shm::{self, Memory};
+use crate::os::wake::Wakes;
 
 pub use ends::{Bell, Block, EngineEnd, HANG_MS, PluginEnd};
 pub use ring::{RAW_EVENT_LEN, RawEvent};
@@ -210,13 +218,15 @@ struct SlotWords {
 }
 const _: () = assert!(std::mem::size_of::<SlotWords>() == SLOT_WORDS_LEN);
 
-/// The memfd, mapped. Shared by the ends of its slots through an `Arc`; unmapped when the last
-/// one goes (never on the audio thread: the engine hands retired things back to the control
-/// side).
+/// The shared memory, mapped. Shared by the ends of its slots through an `Arc`; unmapped when
+/// the last one goes (never on the audio thread: the engine hands retired things back to the
+/// control side).
 pub struct Mapping {
     ptr: *mut u8,
     len: usize,
     memory: Memory,
+    /// What a thread that sleeps on a word of the mapping is woken through.
+    wakes: Wakes,
     /// This process's own copy. Never read back from the shared memory after `attach`.
     geometry: Geometry,
 }
@@ -227,13 +237,14 @@ unsafe impl Send for Mapping {}
 unsafe impl Sync for Mapping {}
 
 impl Mapping {
-    /// Makes the memfd, sealed against shrinking and growing, maps it and writes the header.
+    /// Makes the memory, of a size that cannot change, maps it and writes the header.
     /// Every page is touched here, so the audio thread never meets a page for the first time.
     pub fn create(geometry: Geometry) -> Result<Mapping, IpcError> {
         geometry.validate()?;
         let len = geometry.total_len();
         let memory = Memory::create(len)?;
-        let mapping = Mapping::map(memory, len, geometry)?;
+        let mut mapping = Mapping::map(memory, len, geometry)?;
+        mapping.wakes = Wakes::make(&mapping.memory, geometry.slots)?;
         let header = mapping.header();
         header.version.store(IPC_VERSION, Relaxed);
         header.max_frames.store(geometry.max_frames, Relaxed);
@@ -252,7 +263,7 @@ impl Mapping {
         Ok(mapping)
     }
 
-    /// Maps a memfd made by [`Mapping::create`] in another process, and reads the geometry
+    /// Maps memory made by [`Mapping::create`] in another process, and reads the geometry
     /// from its header. Refuses anything whose header and size do not agree.
     pub fn attach(memory: Handle) -> Result<Mapping, IpcError> {
         let memory = Memory::from_handle(memory.0);
@@ -289,6 +300,7 @@ impl Mapping {
         if geometry.total_len() != len {
             return Err(IpcError::Header("size"));
         }
+        mapping.wakes = Wakes::open(&mapping.memory, geometry.slots)?;
         mapping.geometry = geometry;
         Ok(mapping)
     }
@@ -299,6 +311,7 @@ impl Mapping {
             ptr,
             len,
             memory,
+            wakes: Wakes::none(),
             geometry,
         })
     }
@@ -318,7 +331,7 @@ impl Mapping {
         self.header().stopped.load(Relaxed) != 0
     }
 
-    /// A copy of the memfd for the host process's standard output (`crate::launch`).
+    /// A copy of the memory's handle for the host process's standard output (`crate::launch`).
     pub(crate) fn hand(&self) -> std::io::Result<std::process::Stdio> {
         self.memory.hand()
     }
@@ -654,8 +667,7 @@ mod tests {
     }
 }
 
-/// What needs memory shared the way only Linux shares it here.
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod shared_tests {
     use super::tests::geometry;
     use super::*;
@@ -686,6 +698,7 @@ mod shared_tests {
             Ok(_) => panic!("attached"),
         };
         assert_eq!(refused(test_memory::memfd(16, true)), "too small");
+        #[cfg(target_os = "linux")]
         assert_eq!(refused(test_memory::memfd(4096, false)), "not sealed");
         assert_eq!(refused(test_memory::memfd(4096, true)), "magic");
 

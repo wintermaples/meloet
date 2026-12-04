@@ -5,7 +5,8 @@
 //! nothing meant for meloet is written to standard output or standard error.
 //!
 //! What the operating system does is in `linux/` or `windows/`; only the one of the OS being
-//! built is compiled. On Windows nothing is handed over yet, so the process ends at once.
+//! built is compiled. On Windows the process starts, takes what it is handed and answers on
+//! the control channel; its plugin formats and windows are not written yet.
 
 // The stubs of `windows/` make none of the windows, events and plugins the rest acts on.
 #![cfg_attr(windows, allow(dead_code))]

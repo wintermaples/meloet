@@ -1643,8 +1643,9 @@ fn another_thread_reads_the_position_while_the_engine_runs() {
     let (map, map_gen) = rig.parts.handle.tempo_map();
     let map = map.clone();
     let done = Arc::new(AtomicBool::new(false));
+    let read = Arc::new(AtomicBool::new(false));
     let reader = {
-        let done = done.clone();
+        let (done, read) = (done.clone(), read.clone());
         let base = rig.base_us;
         std::thread::spawn(move || {
             let mut reads = 0u64;
@@ -1656,6 +1657,7 @@ fn another_thread_reads_the_position_while_the_engine_runs() {
                         let want = (t - base) as f64 * (2 * Q) as f64 / 1e6;
                         assert!((h.tick - want).abs() < 0.1, "torn read: {h:?} at {t}");
                         reads += 1;
+                        read.store(true, Relaxed);
                     }
                 }
                 t = base + (t - base + 777) % 2_000_000;
@@ -1663,8 +1665,11 @@ fn another_thread_reads_the_position_while_the_engine_runs() {
             reads
         })
     };
-    for _ in 0..200 {
+    // On a busy PC the reader may start late: the engine runs on until it has read once.
+    let mut runs = 0;
+    while runs < 200 || (!read.load(Relaxed) && runs < 20_000) {
         rig.run(RATE / 10);
+        runs += 1;
     }
     done.store(true, Relaxed);
     assert!(reader.join().unwrap() > 0);

@@ -10,7 +10,7 @@ This folder is for people who build and change meloet. For people who use it, se
 | Windows 11 (x64) | The development setup and the checks; meloet starts there but is not ready for use (no keyboards, no file windows yet) | [`windows.md`](windows.md) |
 | Mac | Not yet | — |
 
-The guide for each OS covers the setup, running meloet, the browser-only screen, VS Code and building the deb. The rest of this page is the same on every OS.
+The guide for each OS covers the setup, running meloet, the browser-only screen, VS Code and building what is handed out: the deb on Ubuntu (`scripts/build-deb.sh`), the installer on Windows (`scripts/build-windows-installer.sh`). The rest of this page is the same on every OS.
 
 ## Checks
 

@@ -134,7 +134,7 @@ export function followShownTake(): void {
       origin = null;
       return;
     }
-    // Cannot fetch before connecting (the bridge throws). Once connected, this $effect runs again.
+    // Asked once connected: this $effect runs again then.
     // The take shown now is only read (setting it to null here does not run this $effect again).
     const now = untrack(() => take);
     if ((now?.id === id && takeSerial === serial) || !current.connected) {

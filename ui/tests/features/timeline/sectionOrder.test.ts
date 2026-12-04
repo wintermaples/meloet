@@ -403,6 +403,17 @@ describe("the box of 「並べかえの試し聞き」", () => {
     expect(sectionCommands()).toEqual([{ type: "endHearSections" }, { type: "endHearSections" }]);
   });
 
+  it("while recording, 「順番」 shows the disabled look and a press opens nothing", () => {
+    const s = structuredClone(scene());
+    s.transport = { ...s.transport, state: "recording" };
+    show(s);
+    const order = q('[data-test="sections-order"]') as HTMLButtonElement;
+    expect(order.disabled).toBe(false);
+    expect(order.getAttribute("aria-disabled")).toBe("true");
+    press(order);
+    expect(q('[data-test="section-order"]')).toBeNull();
+  });
+
   it("「順番」 pressed again while an order is heard keeps showing that order", () => {
     show(scene("r14K1Heard"));
     expect(entries()).toEqual(["サビ", "Aメロ", "サビ"]);

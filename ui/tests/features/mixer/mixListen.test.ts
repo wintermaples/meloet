@@ -154,8 +154,15 @@ describe("the box", () => {
     const s = scene("r14M10Listen");
     s.workspace.mixListen = { ...s.workspace.mixListen!, strips: 0 };
     show(MixListenBox, s);
-    expect(q("mix-listen-match")!.disabled).toBe(true);
-    expect(q("mix-listen-range")!.disabled).toBe(true);
+    expect(q("mix-listen-match")!.classList.contains("on")).toBe(false);
+    for (const id of ["mix-listen-match", "mix-listen-range", "mix-listen-apply"]) {
+      expect(q(id)!.disabled).toBe(false);
+      expect(q(id)!.getAttribute("aria-disabled")).toBe("true");
+      q(id)!.click();
+    }
+    flushSync();
+    expect(app.sent).toEqual([]);
+    expect(document.querySelector('[data-test="mix-listen-range-menu"]')).toBeNull();
     expect(q("mix-listen-level")).toBeNull();
   });
 });

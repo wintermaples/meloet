@@ -151,11 +151,17 @@ export function pageLanguage(): Promise<Language> {
   return languageOf(pickTransport());
 }
 
-const takes = new TakeStore((id) => connected().takeNotes(id));
-const voices = new VoiceStore((take) => connected().voicePitch(take));
-const lanes = new LaneStore((id) => connected().lane(id));
-const peakStore = new PeakStore((audio, level, first, count) => connected().peaks(audio, level, first, count));
-const historyBook = new HistoryRowStore(async (from, to) => connected().historyRows(from, to));
+// The first state reaches the page before connect() has handed back the connection, and the bands ask on it: those
+// asks go out once the connection is there.
+let arrived: (c: Connection) => void = () => {};
+const ready = new Promise<Connection>((resolve) => (arrived = resolve));
+const once = () => (connection ? Promise.resolve(connection) : ready);
+
+const takes = new TakeStore((id) => once().then((c) => c.takeNotes(id)));
+const voices = new VoiceStore((take) => once().then((c) => c.voicePitch(take)));
+const lanes = new LaneStore((id) => once().then((c) => c.lane(id)));
+const peakStore = new PeakStore((audio, level, first, count) => once().then((c) => c.peaks(audio, level, first, count)));
+const historyBook = new HistoryRowStore((from, to) => once().then((c) => c.historyRows(from, to)));
 let book: LiveNotesBook | null = null;
 const going = new ReplayGoingBook();
 let params: ParamTableBook | null = null;
@@ -166,11 +172,8 @@ export async function connect(handlers: Handlers): Promise<Connection> {
     () => connected().liveNotes(),
     (error) => handlers.onError?.(error),
   );
-  // The first state comes before connectWith has finished: the table it names is fetched once the connection is there.
-  let ready: (c: Connection) => void = () => {};
-  const made = new Promise<Connection>((resolve) => (ready = resolve));
   const table = new ParamTableBook(
-    (id) => (connection ? Promise.resolve(connection) : made).then((c) => c.pluginParams(id)),
+    (id) => once().then((c) => c.pluginParams(id)),
     (error) => handlers.onError?.(error),
   );
   params = table;
@@ -229,7 +232,7 @@ export async function connect(handlers: Handlers): Promise<Connection> {
       going.receive(message);
     },
   });
-  ready(connection);
+  arrived(connection);
   book = live;
   live.start();
   return connection;

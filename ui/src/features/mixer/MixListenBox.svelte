@@ -93,11 +93,11 @@
       <span class="apart"></span>
       <button
         class="m-btn"
-        class:on={listen.level.matched}
+        class:on={listen.level.matched && differs}
         aria-pressed={listen.level.matched}
-        disabled={!differs}
+        aria-disabled={!differs}
         data-test="mix-listen-match"
-        onclick={() => send({ type: "setListenMixMatch", on: !listen.level.matched })}>{t("compare.match")}</button
+        onclick={() => differs && send({ type: "setListenMixMatch", on: !listen.level.matched })}>{t("compare.match")}</button
       >
     </div>
     <div class="row">
@@ -107,10 +107,10 @@
         class:open
         aria-haspopup="menu"
         aria-expanded={open}
-        disabled={!differs}
+        aria-disabled={!differs}
         data-test="mix-listen-range"
         bind:this={stub}
-        onclick={() => (open = !open)}>{range} ▾</button
+        onclick={() => differs && (open = !open)}>{range} ▾</button
       >
     </div>
     {#if line}
@@ -134,7 +134,7 @@
     {/each}
     <div class="row">
       {#each buttons as b (b.test)}
-        <button class="m-btn" disabled={!b.usable} data-test={b.test} onclick={() => send(b.command)}>{t(b.label)}</button>
+        <button class="m-btn" aria-disabled={!b.usable} data-test={b.test} onclick={() => b.usable && send(b.command)}>{t(b.label)}</button>
       {/each}
     </div>
   </div>

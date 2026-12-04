@@ -176,7 +176,11 @@ describe("the head of the strip", () => {
     expect(app.sent).toEqual([{ type: "closeClash" }, { type: "showClash", track: stale.clash!.track }]);
     show(ClashHead, s, { clash: { ...s.clash!, state: { kind: "failed" } }, busy: true });
     expect(target.querySelector("[data-test=clash-said]")!.textContent).toBe("はかれませんでした");
-    expect((target.querySelector("[data-test=clash-again]") as HTMLButtonElement).disabled).toBe(true);
+    const again = target.querySelector("[data-test=clash-again]") as HTMLButtonElement;
+    expect(again.disabled).toBe(false);
+    expect(again.getAttribute("aria-disabled")).toBe("true");
+    again.click();
+    expect(app.sent).toHaveLength(2);
     const measuring = scene("r14M12Measuring");
     show(ClashHead, measuring, { clash: measuring.clash, busy: false });
     expect(target.querySelector("[data-test=clash-said]")!.textContent).toBe("はかっています 40 %");

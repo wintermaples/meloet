@@ -22,10 +22,10 @@
   {#if again}
     <button
       class="m-btn m-focus-in again"
-      disabled={busy}
+      aria-disabled={busy}
       data-test="clash-again"
       use:tip={clash.stale ? headText(clash) : null}
-      onclick={() => send({ type: "showClash", track: clash.track })}>{t("clash.again")}</button
+      onclick={() => !busy && send({ type: "showClash", track: clash.track })}>{t("clash.again")}</button
     >
   {/if}
 </div>

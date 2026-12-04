@@ -126,6 +126,7 @@ The contract is **version 44** (`PROTOCOL_VERSION` in `crates/meloet-protocol/sr
 1. **Hello**: when the screen starts, it calls `hello(protocolVersion)`. If the versions differ, it stops.
 2. **Listen first**: `subscribe(messages, telemetry)` hands over two Channels. From here on, no change is missed.
 3. **Fetch the whole state**: `snapshot()` returns `{ rev, state }`. Of the changes that came after step 2, those with `rev` ≤ the snapshot's are dropped; the rest are applied in order.
+   - **Asks on the first state**: the first state reaches the page before `connect()` has handed back the connection. What the bands ask of the bridge on it (take notes, voices, lane points, peaks, history rows, a plugin's table) waits in the bridge and goes out once the connection is there, after step 3; nothing waits for a second state.
 4. **Changes**: `{ rev, changes }`. `rev` goes up by 1. If a change comes whose `rev` is not the screen's `rev` + 1, the screen fetches `snapshot()` again.
 5. **Screen → Rust is intents only**: `send(command)`. Rust checks it, changes the state and sends the changes. The screen does not decide state itself (only text being typed and the look during a drag may move first).
 6. **Things told at once**: key on/off, pedals, bend and modulation are sent on the messages Channel the moment they arrive.

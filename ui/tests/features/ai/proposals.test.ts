@@ -51,6 +51,19 @@ const scene = (name: string) => structuredClone(fakeScene(name)!.state as FakeSt
 const q = (id: string) => document.querySelector<HTMLButtonElement>(`[data-test="${id}"]`);
 const all = (id: string) => [...document.querySelectorAll<HTMLButtonElement>(`[data-test="${id}"]`)];
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, " ").trim() ?? null;
+/** The disabled look of `.m-btn` (common.css) hangs on aria-disabled; the button stays in the keyboard's order, as the others. */
+const shownDisabled = (b: HTMLButtonElement) => {
+  expect(b.disabled).toBe(false);
+  return b.getAttribute("aria-disabled") === "true";
+};
+/** A press, and Enter on the focused button (which the browser turns into a click). */
+function pressAndEnter(b: HTMLButtonElement): void {
+  b.click();
+  b.focus();
+  b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  b.click();
+  flushSync();
+}
 
 const part = (change: Partial<ProposalPartView> = {}): ProposalPartView => ({
   strip: { kind: "track", id: 2 },
@@ -250,8 +263,12 @@ describe("the box", () => {
   it("stale proposals are neither heard nor taken, and can be dropped", () => {
     show(ProposalBox, scene("r14AI3Stale"));
     expect(text(q("proposal-stale"))).toBe("曲が変わったので、今は使えません。取り消して元に戻すと、また使えます");
-    expect(all("proposal-hear").every((b) => b.disabled)).toBe(true);
-    expect(q("proposal-accept")!.disabled).toBe(true);
+    expect(all("proposal-hear").every(shownDisabled)).toBe(true);
+    // No lit or shown look over the disabled one.
+    expect(all("proposal-hear").map((b) => b.classList.contains("on") || b.classList.contains("shown"))).toEqual([false, false]);
+    expect(shownDisabled(q("proposal-accept")!)).toBe(true);
+    for (const b of [...all("proposal-hear"), q("proposal-accept")!]) pressAndEnter(b);
+    expect(app.sent).toEqual([]);
     q("proposal-drop-one")!.click();
     q("proposal-drop-all")!.click();
     expect(app.sent).toEqual([
@@ -274,20 +291,20 @@ describe("the box, with parts that bring nothing alone", () => {
 
   it("「曲に入れる」 is disabled while only such parts are chosen, and usable once the part they wait for is chosen too", () => {
     show(ProposalBox, withHollow());
-    expect(q("proposal-accept")!.disabled).toBe(false);
+    expect(shownDisabled(q("proposal-accept")!)).toBe(false);
     // Leave out the two parts that bring something.
     all("proposal-part-take")[2]!.click();
     all("proposal-part-take")[3]!.click();
     flushSync();
     expect(all("proposal-part").map(text)).toEqual(["もらう ベース ・ ミックス", "もらう 歌 ・ オートメーション", "いらない 歌 ・ ミックス 1 か所変わる", "いらない 曲 ・ そのほか（並び順など）"]);
-    expect(q("proposal-accept")!.disabled).toBe(true);
+    expect(shownDisabled(q("proposal-accept")!)).toBe(true);
     expect(text(q("proposal-accept"))).toBe("えらんだ 2 つを曲に入れる");
-    q("proposal-accept")!.click();
+    pressAndEnter(q("proposal-accept")!);
     expect(app.sent).toEqual([]);
     // The part with the return.
     all("proposal-part-take")[3]!.click();
     flushSync();
-    expect(q("proposal-accept")!.disabled).toBe(false);
+    expect(shownDisabled(q("proposal-accept")!)).toBe(false);
     q("proposal-accept")!.click();
     expect(app.sent).toEqual([{ type: "acceptProposal", proposal: 9, parts: [0, 1, 3] }]);
   });
@@ -296,11 +313,11 @@ describe("the box, with parts that bring nothing alone", () => {
     show(ProposalBox, withHollow());
     for (const index of [2, 3]) all("proposal-part-take")[index]!.click();
     flushSync();
-    const only = { classes: q("proposal-accept")!.className, disabled: q("proposal-accept")!.disabled };
+    const only = { classes: q("proposal-accept")!.className, disabled: shownDisabled(q("proposal-accept")!) };
     for (const index of [0, 1]) all("proposal-part-take")[index]!.click();
     flushSync();
     expect(text(q("proposal-accept"))).toBe("えらんだ 0 つを曲に入れる");
-    expect({ classes: q("proposal-accept")!.className, disabled: q("proposal-accept")!.disabled }).toEqual(only);
+    expect({ classes: q("proposal-accept")!.className, disabled: shownDisabled(q("proposal-accept")!) }).toEqual(only);
     expect(only.disabled).toBe(true);
   });
 

@@ -16,7 +16,7 @@
   import { forgetHand, noteHand } from "../../state/handValue";
   import { term } from "../../parts/tip.svelte";
   import { current, send } from "../../state/app.svelte";
-  import { findTerm, t } from "../../text";
+  import { findTerm } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
   import { holdPointer, onDragCancel } from "../../state/drag.svelte";
   import { fractionOf, keyStep, typedText, unitText, valueAt, valueText } from "../../model/params";

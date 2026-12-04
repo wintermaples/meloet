@@ -8,7 +8,7 @@
      Numbers in fields out of range are set to the nearest end and decided.
      On a drum track, the note is the drum piece name, and the scale is 「—」 with lock 「使えない」 (spec 3, the scene drumRoll). -->
 <script lang="ts">
-  import { mapOf, meterAtOf } from "../../time/bars";
+  import { mapOf } from "../../time/bars";
   import type { Command, NoteShape, QuantizeAlign, QuantizeSettings, ScaleMode } from "../../bridge";
   import { songBusy } from "../../commands/keydown";
   import { menuOpened } from "../../parts/menu/openMenu";

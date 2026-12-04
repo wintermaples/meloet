@@ -11,7 +11,6 @@ import { laneMoves, laneOf, masterOwner, targetKey, type LaneOwner } from "../mo
 import { valueAt } from "../model/curve";
 
 let version = $state(0);
-const RETRY_MS = 100;
 const asking = new Set<number>();
 
 /** The lane's points. If not here yet, they are fetched, and on arrival the places that read this redraw. */
@@ -20,19 +19,13 @@ export function pointsOf(laneId: number): LanePoints | undefined {
   const had = peekLanePoints(laneId);
   if (had || asking.has(laneId)) return had;
   asking.add(laneId);
-  try {
-    lanePoints(laneId).then(
-      () => {
-        asking.delete(laneId);
-        version += 1;
-      },
-      () => asking.delete(laneId),
-    );
-  } catch {
-    // Before connecting (the first state comes a little before the connection is complete). A little later, the readers are made to fetch again.
-    asking.delete(laneId);
-    setTimeout(() => (version += 1), RETRY_MS);
-  }
+  lanePoints(laneId).then(
+    () => {
+      asking.delete(laneId);
+      version += 1;
+    },
+    () => asking.delete(laneId),
+  );
   return undefined;
 }
 

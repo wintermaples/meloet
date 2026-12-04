@@ -4,7 +4,7 @@
      Pressing a row selects that point (Shift adds; selectControls). Pressing a field twice, or Enter on a row, turns that field into an 「入力の枠」 (the same typing as the note list).
      Only position and value can be typed. Deciding sends one moveControls. -->
 <script lang="ts">
-  import { mapOf, meterAtOf } from "../../time/bars";
+  import { mapOf } from "../../time/bars";
   import { tick, untrack } from "svelte";
   import ScrollArea from "../../parts/ScrollArea.svelte";
   import { songBusy } from "../../commands/keydown";

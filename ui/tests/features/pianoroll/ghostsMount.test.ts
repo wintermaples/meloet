@@ -4,7 +4,7 @@
 // The note area (Roll) fetches the shown takes of the clips in a window three widths wide and draws their notes in gray.6.
 import { flushSync, mount, unmount, type Component } from "svelte";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppState, TakeNotes } from "../../../src/bridge";
+import type { AppState } from "../../../src/bridge";
 import { createFakeTransport, fakeScene } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import Roll from "../../../src/features/pianoroll/Roll.svelte";

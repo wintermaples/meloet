@@ -5,7 +5,7 @@
 //! ```text
 //! PIPEWIRE_RUNTIME_DIR=/run/user/1000 PIPEWIRE_REMOTE=/run/user/1000/pipewire-0 \
 //! MELOET_SURGE_OUTPUT=<an id of state.outputs.list> \
-//! cargo test -p meloet-ai --test conditions -- --ignored --nocapture --test-threads 1
+//! cargo test -p meloet-ai --test conditions -- --ignored --nocapture
 //! ```
 //!
 //! Requirement 3 (notes in and out) is `tests/notes_io.rs`, which is not ignored.
@@ -37,6 +37,12 @@ fn waiting<T>(what: &str, most: Duration, mut look: impl FnMut() -> Option<T>) -
         assert!(Instant::now() < until, "waited too long for {what}");
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// Surge XT's patch folders are one per process (`presets::set_roots`): one test at a time.
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    ONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn patiently<T>(what: &str, look: impl FnMut() -> Option<T>) -> T {
@@ -184,6 +190,7 @@ fn names(list: &Value) -> Vec<String> {
 #[test]
 #[ignore = "needs Surge XT and a real output (silent: no key is played)"]
 fn requirement_1_factory_patches_listed_loaded_saved_and_kept() {
+    let _alone = alone();
     let (r, mut c, vst3, lv2) = live_core("conditions-1");
     let songs = scratch("conditions-1-songs");
     let mut kept = Vec::new();
@@ -369,6 +376,7 @@ fn plugin_bytes(c: &mut Client, at: &Value) -> Vec<u8> {
 #[test]
 #[ignore = "needs Surge XT and a real output (silent: no key is played)"]
 fn states_put_while_the_sound_runs_are_what_the_song_keeps() {
+    let _alone = alone();
     let (r, mut c, vst3, lv2) = live_core("conditions-puts");
     let file = scratch("conditions-puts-state").join("state.bin");
     for (key, format) in [(&vst3, "VST3"), (&lv2, "LV2")] {
@@ -495,6 +503,7 @@ fn measure(c: &mut Client, track: usize, what: &str) -> ((f64, f64, f64), (f64, 
 #[test]
 #[ignore = "needs Surge XT and a real output (silent: no key is played)"]
 fn requirement_2_a_delayed_vibrato_on_lfo_1_with_the_sound_running() {
+    let _alone = alone();
     let (r, mut c, vst3, lv2) = live_core("conditions-2");
     for (key, format) in [(&vst3, "VST3"), (&lv2, "LV2")] {
         let added = ok(&mut c, "add_track", json!({ "plugin": key }));

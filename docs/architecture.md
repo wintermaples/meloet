@@ -1690,7 +1690,7 @@ pub struct AudioShape {
 
 | Item | Version |
 |---|---|
-| Protocol (`PROTOCOL_VERSION`) | 42 |
+| Protocol (`PROTOCOL_VERSION`) | 44 |
 | Telemetry binary (`TELEMETRY_VERSION`) | 6 (the mic meters: 22-15, 26-1) |
 | Take binary (`TAKE_VERSION`) | 2 (22-1) |
 | Lane point binary (`LANE_VERSION`) | 2; 1 (`LANE_VERSION_STRAIGHT`, points with no curves) still reads |
@@ -2233,7 +2233,7 @@ The plugin part of 22-11.
   - `ExportSeats::pids()` for tests and logs.
   - Errors: process does not start → `Start`; plugin not loadable, state refused, or crash during load → `Load { place, name }`; children started so far are ended.
   - `ExportWant::max_frames` is unused; plugins are prepared with the playing `HostOptions::geometry.max_frames` (1024, VST3 `maxSamplesPerBlock`); longer blocks are cut by the seat, as in play.
-- **`WIRE_VERSION` 5** (`crates/meloet-plugin/src/wire.rs`, `launch.rs`; now 9, 24-16 E)
+- **`WIRE_VERSION` 5** (`crates/meloet-plugin/src/wire.rs`, `launch.rs`; now 10, 24-16 E)
   - The export flag is **the command line `--offline`** (`launch::host_command(.., offline)`). The hello answer `Reply::Hello { version, offline }` lets the child say "I am an export child"; a mismatch means the child is not used.
   - **Why not in the hello**: the child's audio threads start before the hello and ask for real-time priority there; the flag must be known at process start.
   - `LoadedPlugin::live` (LV2 `lv2:isLive`; VST3 always false).

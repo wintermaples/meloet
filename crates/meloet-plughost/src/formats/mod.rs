@@ -50,8 +50,8 @@ pub struct Activation {
 
 /// Keeps the audio thread and the main thread out of a plugin at the same time, for the calls
 /// a format does not allow together with `run` (LV2 `restore`, VST3 `setActive`), and for
-/// putting a state back ([`Door`]). The audio thread never waits here: while the main thread
-/// is inside, its block goes without the plugin.
+/// putting a state back. The main thread comes in through a [`Door`]. The audio thread never
+/// waits here: while the main thread is inside, its block goes without the plugin.
 #[derive(Default)]
 pub struct Gate(AtomicU8);
 
@@ -70,21 +70,6 @@ impl Gate {
 
     pub fn leave(&self) {
         self.0.store(GATE_FREE, SeqCst);
-    }
-
-    /// On the main thread: waits for the audio thread to come out of the plugin, for `within`
-    /// at most (it may be stuck inside a plugin that hangs).
-    pub fn claim(&self, within: Duration) -> Option<Claim<'_>> {
-        let until = Instant::now() + within;
-        loop {
-            if let Some(claim) = self.try_claim() {
-                return Some(claim);
-            }
-            if Instant::now() > until {
-                return None;
-            }
-            std::thread::sleep(Duration::from_micros(100));
-        }
     }
 
     /// On the main thread: inside at once, or `None`.

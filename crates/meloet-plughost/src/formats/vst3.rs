@@ -2,11 +2,11 @@
 //!
 //! A plugin is one [`Instance`] (its component, its controller and what connects them) that
 //! both halves hold. The processor half calls `process` and nothing else that the main thread
-//! also calls; the controller half does everything else. The one call that needs the audio
-//! thread out of the plugin, switching it off and on again after `kLatencyChanged`, goes
-//! through the gate of the instance's [`Door`]. Putting a state back goes through it
-//! politely ([`Door::hold`]): VST3 lets `setState` run beside `process`, but the sound would
-//! jump.
+//! also calls; the controller half does everything else. The calls that need the audio thread
+//! out of the plugin (switching it off and on again, after `kLatencyChanged` or for its output
+//! buses), and putting a state back, go through the instance's [`Door`] politely
+//! ([`Door::hold`]): the sound fades out first. VST3 lets `setState` run beside `process`, but
+//! the sound would jump.
 //!
 //! A module (the bundle's shared library) is loaded once and stays loaded until the process
 //! ends: unloading a plugin's library is where hosts crash, and this process ends when its
@@ -49,8 +49,8 @@ use vst3::{ComPtr, ComWrapper, Interface};
 use self::com::{EventList, Frame, Handler, HostApp, MemStream, ParamChanges};
 use super::outputs::{Outputs, Ports, SetShape, Side, is_on};
 use super::{
-    Activation, Candidate, Controller, Door, Fade, GATE_WAIT, Loaded, Opened, ProcessBlock,
-    Processor, Read, Said, judge_typed,
+    Activation, Candidate, Controller, Door, Fade, Loaded, Opened, ProcessBlock, Processor, Read,
+    Said, judge_typed,
 };
 use crate::{os, rtcheck};
 
@@ -1285,16 +1285,17 @@ impl Vst3Controller {
     /// Makes the output buses of `on` (a bit each) the active ones. A bus is switched on or
     /// off only while the plugin is set up but not active (`activateBus` is "[UI-thread & Setup
     /// Done]" in the SDK's `ivstcomponent.h`), so the plugin is switched off and on again
-    /// around it; the audio thread passes the plugin by meanwhile.
+    /// around it; the audio thread fades the plugin out and passes it by meanwhile
+    /// ([`Door::hold`]).
     fn switch_buses(&mut self, on: u64) -> Result<(), String> {
         let instance = self.instance.clone();
         let before = instance.buses_on.load(Relaxed);
-        let claim = (instance.door.gate.claim(GATE_WAIT)).ok_or("the plugin is not let go of")?;
+        let hold = (instance.door.hold()).ok_or("the plugin is not let go of")?;
         let (audio, output) = (
             MediaTypes_::kAudio as int32,
             BusDirections_::kOutput as int32,
         );
-        // SAFETY: the audio thread is out of the plugin for as long as the claim is held; the
+        // SAFETY: the audio thread is out of the plugin for as long as the hold is kept; the
         // calls leave the processing state and come back to it in the order VST3 gives.
         unsafe {
             instance.processor.setProcessing(0);
@@ -1312,7 +1313,7 @@ impl Vst3Controller {
             instance.processor.setProcessing(1);
         }
         instance.buses_on.store(on, Relaxed);
-        drop(claim);
+        drop(hold);
         // A plugin that asked to be switched off and on again has just been.
         if let Ok(mut told) = instance.handler.told.lock() {
             told.restart &= !(RestartFlags_::kLatencyChanged | RestartFlags_::kReloadComponent);
@@ -1324,11 +1325,12 @@ impl Vst3Controller {
         Ok(())
     }
 
-    /// After `kLatencyChanged`: off and on again, as VST3 asks, then the new delay.
+    /// After `kLatencyChanged`: off and on again, as VST3 asks, then the new delay. The
+    /// audio thread fades the plugin out first ([`Door::hold`]).
     fn reactivate(&mut self) -> Option<u32> {
         let instance = &self.instance;
-        let _claim = instance.door.gate.claim(GATE_WAIT)?;
-        // SAFETY: the audio thread is out of the plugin for as long as the claim is held.
+        let _hold = instance.door.hold()?;
+        // SAFETY: the audio thread is out of the plugin for as long as the hold is kept.
         unsafe {
             instance.processor.setProcessing(0);
             instance.component.setActive(0);
@@ -1706,6 +1708,7 @@ const STATE_HEAD: usize = 12;
 
 #[cfg(test)]
 mod tests {
+    use super::super::GATE_WAIT;
     use super::*;
 
     #[test]
@@ -2557,11 +2560,13 @@ mod tests {
 
     /// A component whose sound is a level, its whole state (an `f64`, 8 bytes), taken at
     /// once by `setState`: as an effect its input times the level, as an instrument the level
-    /// while a key is held.
+    /// while a key is held. Being switched off takes it a few blocks.
     struct Leveled {
         instrument: bool,
         level: AtomicU64,
         held: AtomicBool,
+        /// The times it was switched on.
+        on: AtomicU32,
     }
 
     impl Leveled {
@@ -2570,6 +2575,7 @@ mod tests {
                 instrument,
                 level: AtomicU64::new(level.to_bits()),
                 held: AtomicBool::new(false),
+                on: AtomicU32::new(0),
             }
         }
     }
@@ -2631,7 +2637,12 @@ mod tests {
         ) -> vst3::Steinberg::tresult {
             kResultOk
         }
-        unsafe fn setActive(&self, _state: vst3::Steinberg::TBool) -> vst3::Steinberg::tresult {
+        unsafe fn setActive(&self, state: vst3::Steinberg::TBool) -> vst3::Steinberg::tresult {
+            if state == 0 {
+                std::thread::sleep(Duration::from_millis(5));
+            } else {
+                self.on.fetch_add(1, Relaxed);
+            }
             kResultOk
         }
         unsafe fn setState(&self, state: *mut IBStream) -> vst3::Steinberg::tresult {
@@ -2852,55 +2863,74 @@ mod tests {
     /// The plugin's sound goes to that of a block passed round it (an effect's input, an
     /// instrument's silence, with a key held through it) before the state is put, and comes
     /// back after: never at once. Nothing of meloet allocates on the way.
+    /// What an effect's or an instrument's block passed round the plugin gives, and what the
+    /// plugin's level is multiplied by.
+    fn passed_and_scale(instrument: bool) -> (f32, f32) {
+        if instrument {
+            (0.0, 1.0)
+        } else {
+            (INPUT, INPUT)
+        }
+    }
+
+    /// Blocks of [`FRAMES`] on an audio thread of their own, as the plugin host runs them (an
+    /// instrument's key held from the first), from 50 ms before `meanwhile` to 100 ms after
+    /// it: the left output, and what meloet allocated on that thread.
+    fn played(
+        mut processor: Vst3Processor,
+        instrument: bool,
+        meanwhile: impl FnOnce(),
+    ) -> (Vec<f32>, u64) {
+        let stop = Arc::new(AtomicBool::new(false));
+        let audio = std::thread::spawn({
+            let stop = stop.clone();
+            move || {
+                let input = [if instrument { 0.0 } else { INPUT }; FRAMES];
+                let (mut left, mut right) = ([0.0f32; FRAMES], [0.0f32; FRAMES]);
+                let mut sink = super::super::EventSink::with_capacity(16);
+                let mut heard = Vec::with_capacity(FRAMES * 4096);
+                let allocated = crate::rtcheck::count();
+                let mut first = true;
+                while !stop.load(Relaxed) && heard.len() + FRAMES <= heard.capacity() {
+                    {
+                        let _audio = crate::rtcheck::enter();
+                        let events = if std::mem::take(&mut first) && instrument {
+                            std::slice::from_ref(&KEY)
+                        } else {
+                            &[]
+                        };
+                        processor.process(&mut ProcessBlock {
+                            inputs: [&input, &input],
+                            outputs: [&mut left, &mut right],
+                            events,
+                            transport: &Transport::default(),
+                            sink: &mut sink,
+                        });
+                    }
+                    heard.extend_from_slice(&left);
+                    // A block of 64 frames at 48 kHz.
+                    std::thread::sleep(Duration::from_micros(1_300));
+                }
+                (heard, crate::rtcheck::count() - allocated)
+            }
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        meanwhile();
+        std::thread::sleep(Duration::from_millis(100));
+        stop.store(true, Relaxed);
+        audio.join().unwrap()
+    }
+
     #[test]
     fn putting_a_state_back_fades_the_sound_out_and_in() {
         for instrument in [false, true] {
             let (before, after) = (0.2, 0.8);
             let leveled = ComWrapper::new(Leveled::new(instrument, before));
-            let (mut processor, mut controller) = halves(&leveled, instrument);
-            let stop = Arc::new(AtomicBool::new(false));
-            let audio = std::thread::spawn({
-                let stop = stop.clone();
-                move || {
-                    let input = [if instrument { 0.0 } else { INPUT }; FRAMES];
-                    let (mut left, mut right) = ([0.0f32; FRAMES], [0.0f32; FRAMES]);
-                    let mut sink = super::super::EventSink::with_capacity(16);
-                    let mut heard = Vec::with_capacity(FRAMES * 4096);
-                    let allocated = crate::rtcheck::count();
-                    let mut first = true;
-                    while !stop.load(Relaxed) && heard.len() + FRAMES <= heard.capacity() {
-                        {
-                            let _audio = crate::rtcheck::enter();
-                            let events = if std::mem::take(&mut first) && instrument {
-                                std::slice::from_ref(&KEY)
-                            } else {
-                                &[]
-                            };
-                            processor.process(&mut ProcessBlock {
-                                inputs: [&input, &input],
-                                outputs: [&mut left, &mut right],
-                                events,
-                                transport: &Transport::default(),
-                                sink: &mut sink,
-                            });
-                        }
-                        heard.extend_from_slice(&left);
-                        // A block of 64 frames at 48 kHz.
-                        std::thread::sleep(Duration::from_micros(1_300));
-                    }
-                    (heard, crate::rtcheck::count() - allocated)
-                }
+            let (processor, mut controller) = halves(&leveled, instrument);
+            let (heard, allocated) = played(processor, instrument, || {
+                controller.load_state(&level_state(after)).unwrap();
             });
-            std::thread::sleep(Duration::from_millis(50));
-            controller.load_state(&level_state(after)).unwrap();
-            std::thread::sleep(Duration::from_millis(100));
-            stop.store(true, Relaxed);
-            let (heard, allocated) = audio.join().unwrap();
-            let (passed, scale) = if instrument {
-                (0.0, 1.0)
-            } else {
-                (INPUT, INPUT)
-            };
+            let (passed, scale) = passed_and_scale(instrument);
             let (from, to) = (before as f32 * scale, after as f32 * scale);
             assert_eq!(heard[0], from, "instrument {instrument}");
             assert!(
@@ -2917,6 +2947,63 @@ mod tests {
             assert!(heard.contains(&passed), "the plugin was never left out");
             assert_eq!(allocated, 0, "allocated on the audio thread");
         }
+    }
+
+    /// Switched off and on again, after `kLatencyChanged` or for its output buses, the plugin
+    /// is not cut: its sound goes to that of a block passed round it first, and comes back
+    /// after.
+    #[test]
+    fn switching_the_plugin_off_and_on_fades_the_sound_out_and_in() {
+        for instrument in [false, true] {
+            for buses in [false, true] {
+                let level = 0.2;
+                let leveled = ComWrapper::new(Leveled::new(instrument, level));
+                let (processor, mut controller) = halves(&leveled, instrument);
+                let (heard, allocated) = played(processor, instrument, || {
+                    if buses {
+                        controller.switch_buses(1).unwrap();
+                    } else {
+                        let latency_changed = RestartFlags_::kLatencyChanged;
+                        controller.instance.handler.told.lock().unwrap().restart = latency_changed;
+                        controller.poll(&mut Vec::new());
+                    }
+                });
+                let case = format!("instrument {instrument}, buses {buses}");
+                assert_eq!(leveled.on.load(Relaxed), 1, "{case}: switched on again");
+                let (passed, scale) = passed_and_scale(instrument);
+                let sound = level as f32 * scale;
+                assert_eq!(heard[0], sound, "{case}");
+                assert_eq!(heard[heard.len() - 1], sound, "{case}");
+                assert!(
+                    heard.contains(&passed),
+                    "{case}: the plugin was never left out"
+                );
+                let ramp = (sound - passed).abs() / FADE_FRAMES;
+                let jump = (heard.windows(2)).fold(0.0f32, |most, w| most.max((w[1] - w[0]).abs()));
+                assert!(
+                    jump <= ramp * 1.01,
+                    "{case}: a jump of {jump} against {ramp}"
+                );
+                assert_eq!(allocated, 0, "{case}: allocated on the audio thread");
+            }
+        }
+    }
+
+    /// The audio thread stays inside the plugin: its output buses stay as they were, and the
+    /// person is told (the settings of the output sets are refused).
+    #[test]
+    fn the_output_buses_are_not_switched_while_the_audio_thread_stays_in_the_plugin() {
+        let leveled = ComWrapper::new(Leveled::new(true, 0.2));
+        let (mut processor, mut controller) = halves(&leveled, true);
+        block(&mut processor, true, &[KEY]);
+        assert!(controller.instance.door.gate.enter());
+        let began = Instant::now();
+        assert!(controller.switch_buses(3).is_err());
+        assert!(began.elapsed() >= GATE_WAIT);
+        controller.instance.door.gate.leave();
+        assert_eq!(leveled.on.load(Relaxed), 0);
+        assert_eq!(controller.instance.buses_on.load(Relaxed), 1);
+        assert_eq!(block(&mut processor, true, &[]), [0.2; FRAMES]);
     }
 
     #[test]

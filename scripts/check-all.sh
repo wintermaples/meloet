@@ -19,14 +19,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # shellcheck source=scripts/env.sh
 . scripts/env.sh
 
-# On Windows meloet-app waits for its Windows shell (WebView2): `built` is every other crate, and
-# clippy looks at all of them. `tests` leaves out the crates whose tests wait for their Windows
-# code. The list only shrinks (docs/development/windows.md).
+# On Windows `built` is every crate, and clippy looks at all of them. `tests` leaves out the crates
+# whose tests wait for their Windows code. The list only shrinks (docs/development/windows.md).
 built=()
 tests=()
 case "$(uname -s)" in
   MINGW* | MSYS*)
-    built=(--workspace --exclude meloet-app)
+    built=(--workspace)
     tests=("${built[@]}" --exclude meloet-core)
     ;;
 esac

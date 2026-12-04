@@ -1,5 +1,9 @@
 //! The Tauri shell: hands commands and Channels across, and owns no state.
 
+// A program of the desktop on Windows, which opens no console beside the window; what it writes to
+// stderr reaches a caller that hands it a pipe or a file. The tests stay console programs.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
 mod core_handle;
 #[cfg(feature = "dev-hooks")]
 mod devhooks;
@@ -36,7 +40,8 @@ use crate::core_handle::CoreHandle;
 type Core = Arc<dyn CoreHandle>;
 
 /// How long the PC's ending waits for the recovery file. The session ends the programs 5 s
-/// after SIGTERM (systemd's `TimeoutStopSec` for app scopes); this leaves time to end.
+/// after SIGTERM (systemd's `TimeoutStopSec` for app scopes); this leaves time to end. Windows
+/// waits as long for each window's answer before it asks the person.
 const ENDING_WAIT: Duration = Duration::from_secs(3);
 
 /// Ends meloet without asking about unsaved changes, as when the PC ends: the recovery file
@@ -536,6 +541,7 @@ fn main() {
                 #[cfg(feature = "dev-hooks")]
                 devhooks::apply_window_size(&window);
                 os::webprocess::watch(&window);
+                os::logind::watch(&window, Arc::downgrade(&window_side));
                 let (app_handle, shell_window) = (app.handle().clone(), window.clone());
                 let weak = Arc::downgrade(&window_side);
                 let ending = first.clone();
@@ -592,7 +598,6 @@ fn main() {
                 });
             }
             os::webprocess::exit_on_signals(app.handle(), window_side.clone());
-            os::logind::watch(Arc::downgrade(&window_side));
             Ok(())
         })
         .on_page_load(|_webview, payload| {

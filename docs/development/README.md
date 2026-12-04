@@ -7,7 +7,7 @@ This folder is for people who build and change meloet. For people who use it, se
 | OS | State | Guide |
 |---|---|---|
 | Ubuntu 24.04 or later (amd64) | Supported | [`ubuntu.md`](ubuntu.md) |
-| Windows 11 (x64) | The development setup and the checks only; meloet itself does not run there yet | [`windows.md`](windows.md) |
+| Windows 11 (x64) | The development setup and the checks; meloet starts there but is not ready for use (no keyboards, no file windows yet) | [`windows.md`](windows.md) |
 | Mac | Not yet | — |
 
 The guide for each OS covers the setup, running meloet, the browser-only screen, VS Code and building the deb. The rest of this page is the same on every OS.
@@ -24,14 +24,15 @@ scripts/check-all.sh --release   # also scripts/check-release.sh: no development
 
 The fake scenes (`ui/scenes/`: a transport with no Rust behind it, and the named scenes the screen is looked at with in a browser and tested with) are a page of their own, `ui/scenes.html`, built by `npm run build:scenes` into `ui/dist-scenes`. The product page (`npm run build`, `ui/dist`) never holds them: `scripts/check-all.sh` runs `scripts/check-no-scenes.sh ui/dist` after building it.
 
-Every crate but `meloet-app` must also build for Windows (OS-specific code lives in `linux/` and `windows/` folders, `docs/architecture.md` chapter 1). CI checks it on Windows:
+Every crate must also build for Windows (OS-specific code lives in `linux/` and `windows/` folders, `docs/architecture.md` chapter 1). CI checks it on Windows (`meloet-app` carries `ui/dist`; an empty folder is enough for the check):
 
 ```bash
 rustup target add x86_64-pc-windows-msvc
-cargo check --target x86_64-pc-windows-msvc --workspace --exclude meloet-app
+mkdir -p ui/dist
+cargo check --target x86_64-pc-windows-msvc --workspace
 ```
 
-On Linux only part of this runs: crates with C or C++ build steps (`meloet-stretch`, and `ring` under `meloet-core`) need a Windows compiler. CI runs all of it.
+On Linux only part of this runs: crates with C or C++ build steps (`meloet-stretch`, and `ring` under `meloet-core`) need a Windows compiler, and `meloet-app` Windows' resource compiler. CI runs all of it.
 
 ## Licenses of the parts
 
@@ -82,6 +83,7 @@ The `MELOET_*` variables below exist **only in development builds** (`cargo buil
 | `MELOET_INPUT_SINK_MONITOR=sink` | For measuring: uses the monitor of that output as the input |
 | `MELOET_PCWINDOW_SHOT=out.png` | 1.5 s after the PC file dialog opens, draws it to a PNG |
 | `MELOET_DEBUG_SCREEN=1` | Prints the work area, window and inner size to stderr each time they are measured |
+| `MELOET_PAGE_LOG=1` | Windows only: prints what the page writes to its console, and what it throws that nobody catches, to stderr |
 | `MELOET_ENGINE_RT=off\|rtkit` | For tests: how the audio thread and the render workers ask for real-time priority. `off` asks nothing; `rtkit` asks rtkit even when the limits would allow it directly |
 | `MELOET_ENGINE_WORKERS=N` | The number of render workers beside the audio thread (0 to 63; 0 = the audio thread alone), in place of the settings file's `render_threads` |
 | `MELOET_ENGINE_SHARE=always` | The engine shares the tracks' work with the workers in every block, also when the work is small |

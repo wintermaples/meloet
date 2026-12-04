@@ -1,8 +1,16 @@
+use std::io;
+use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
+use std::ptr::null_mut;
 use std::sync::OnceLock;
 
-use windows_sys::Win32::Foundation::CloseHandle;
+use windows_sys::Win32::Foundation::LocalFree;
+use windows_sys::Win32::Security::Authorization::{
+    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo,
+    SDDL_REVISION_1, SE_KERNEL_OBJECT,
+};
 use windows_sys::Win32::Security::{
-    GetLengthSid, GetTokenInformation, IsValidSid, PSID, TOKEN_QUERY, TOKEN_USER, TokenUser,
+    GetLengthSid, GetTokenInformation, IsValidSid, OWNER_SECURITY_INFORMATION,
+    PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
 };
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
@@ -15,6 +23,137 @@ pub(crate) fn id() -> u32 {
 pub(crate) fn sid() -> Option<&'static [u8]> {
     static SID: OnceLock<Option<Vec<u8>>> = OnceLock::new();
     SID.get_or_init(read_sid).as_deref()
+}
+
+/// `S-1-5-21-…` of this user's SID.
+pub(crate) fn sid_text() -> Option<&'static str> {
+    static TEXT: OnceLock<Option<String>> = OnceLock::new();
+    TEXT.get_or_init(|| text_of(sid()?).ok()).as_deref()
+}
+
+/// The text of a whole SID.
+fn text_of(sid: &[u8]) -> io::Result<String> {
+    let mut text = null_mut();
+    // SAFETY: `sid` is a whole SID (from `bytes_of`); `text` is writable and freed below.
+    if unsafe { ConvertSidToStringSidW(sid.as_ptr() as PSID, &mut text) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: on success `text` is a NUL-terminated wide string made by LocalAlloc, read
+    // before it is freed once.
+    unsafe {
+        let len = (0..).take_while(|&i| *text.add(i) != 0).count();
+        let made = String::from_utf16_lossy(std::slice::from_raw_parts(text, len));
+        LocalFree(text.cast());
+        Ok(made)
+    }
+}
+
+/// The SID of a token's user, as bytes.
+pub(crate) fn token_sid(token: BorrowedHandle<'_>) -> io::Result<Vec<u8>> {
+    let token = token.as_raw_handle();
+    let mut len = 0u32;
+    // SAFETY: a size query: no buffer, `len` is writable. It fails, saying the size.
+    unsafe { GetTokenInformation(token, TokenUser, null_mut(), 0, &mut len) };
+    // u64s: TOKEN_USER holds a pointer, so the buffer is aligned for one.
+    let mut buffer = vec![0u64; (len as usize).div_ceil(8).max(1)];
+    // SAFETY: `buffer` holds at least `len` writable bytes.
+    let read =
+        unsafe { GetTokenInformation(token, TokenUser, buffer.as_mut_ptr().cast(), len, &mut len) };
+    if read == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: on success the buffer starts with a TOKEN_USER whose SID is in the buffer.
+    unsafe {
+        let user = &*(buffer.as_ptr() as *const TOKEN_USER);
+        bytes_of(user.User.Sid)
+            .map(<[u8]>::to_vec)
+            .ok_or_else(|| io::Error::other("the token has no valid user SID"))
+    }
+}
+
+/// The SID of the owner of a kernel object (a pipe, an event …), as bytes.
+pub(crate) fn owner_of(object: BorrowedHandle<'_>) -> io::Result<Vec<u8>> {
+    let (mut owner, mut descriptor): (PSID, PSECURITY_DESCRIPTOR) = (null_mut(), null_mut());
+    // SAFETY: a live handle; the pointers are writable, and the owner points into
+    // `descriptor`, freed below.
+    let failed = unsafe {
+        GetSecurityInfo(
+            object.as_raw_handle(),
+            SE_KERNEL_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            &mut owner,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut descriptor,
+        )
+    };
+    if failed != 0 {
+        return Err(io::Error::from_raw_os_error(failed as i32));
+    }
+    // SAFETY: on success `owner` points into `descriptor`, freed once after it is read.
+    unsafe {
+        let bytes = bytes_of(owner).map(<[u8]>::to_vec);
+        LocalFree(descriptor);
+        bytes.ok_or_else(|| io::Error::other("the object has no valid owner"))
+    }
+}
+
+/// A descriptor made once for the process and never freed.
+struct Descriptor(PSECURITY_DESCRIPTOR);
+
+// SAFETY: the descriptor's memory is never written or freed after it is made.
+unsafe impl Send for Descriptor {}
+unsafe impl Sync for Descriptor {}
+
+/// The attributes to make a named object with that only this user may open: this user owns
+/// it and is the only one let in, with every right (`O:<SID>D:P(A;;GA;;;<SID>)`), and no child
+/// inherits the handle. They point at a descriptor that lives as long as the process.
+pub(crate) fn only_this_user() -> io::Result<SECURITY_ATTRIBUTES> {
+    static MADE: OnceLock<Result<Descriptor, i32>> = OnceLock::new();
+    let made =
+        MADE.get_or_init(|| only_this_user_descriptor().map_err(|e| e.raw_os_error().unwrap_or(0)));
+    match made {
+        Ok(descriptor) => Ok(SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: descriptor.0,
+            bInheritHandle: 0,
+        }),
+        Err(0) => Err(io::Error::other("this user's SID cannot be read")),
+        Err(code) => Err(io::Error::from_raw_os_error(*code)),
+    }
+}
+
+fn only_this_user_descriptor() -> io::Result<Descriptor> {
+    let user = sid_text().ok_or_else(|| io::Error::other("this user's SID cannot be read"))?;
+    let sddl: Vec<u16> = (format!("O:{user}D:P(A;;GA;;;{user})").encode_utf16())
+        .chain([0])
+        .collect();
+    let mut descriptor = null_mut();
+    // SAFETY: `sddl` is NUL-terminated and `descriptor` is writable.
+    let made = unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            null_mut(),
+        )
+    };
+    if made == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(Descriptor(descriptor))
+}
+
+/// Opens the token of this process for reading.
+fn process_token() -> io::Result<OwnedHandle> {
+    let mut token = null_mut();
+    // SAFETY: the pseudo handle of this process needs no closing; `token` is writable.
+    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: a handle just opened, owned by nothing else.
+    Ok(unsafe { OwnedHandle::from_raw_handle(token) })
 }
 
 /// A SID as a number: FNV-1a over its bytes, never `u32::MAX`. The same in every process and
@@ -45,30 +184,7 @@ pub(crate) unsafe fn bytes_of<'a>(sid: PSID) -> Option<&'a [u8]> {
 }
 
 fn read_sid() -> Option<Vec<u8>> {
-    let mut token = std::ptr::null_mut();
-    // SAFETY: the pseudo handle of this process needs no closing; `token` is writable.
-    if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
-        return None;
-    }
-    let mut len = 0u32;
-    // SAFETY: a size query: no buffer, `len` is writable. It fails, saying the size.
-    unsafe { GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut len) };
-    // u64s: TOKEN_USER holds a pointer, so the buffer is aligned for one.
-    let mut buffer = vec![0u64; (len as usize).div_ceil(8).max(1)];
-    // SAFETY: `buffer` holds at least `len` writable bytes.
-    let read =
-        unsafe { GetTokenInformation(token, TokenUser, buffer.as_mut_ptr().cast(), len, &mut len) }
-            != 0;
-    // SAFETY: the token opened above, closed once.
-    unsafe { CloseHandle(token) };
-    if !read {
-        return None;
-    }
-    // SAFETY: on success the buffer starts with a TOKEN_USER whose SID is in the buffer.
-    unsafe {
-        let user = &*(buffer.as_ptr() as *const TOKEN_USER);
-        bytes_of(user.User.Sid).map(<[u8]>::to_vec)
-    }
+    token_sid(process_token().ok()?.as_handle()).ok()
 }
 
 #[cfg(test)]
@@ -101,5 +217,84 @@ mod tests {
         );
         // SAFETY: null is allowed.
         assert_eq!(unsafe { bytes_of(std::ptr::null_mut()) }, None);
+    }
+
+    #[test]
+    fn the_text_of_the_sid_reads_back_as_the_sid() {
+        use windows_sys::Win32::Security::Authorization::ConvertStringSidToSidW;
+
+        let text = sid_text().expect("no SID text");
+        assert!(text.starts_with("S-1-"), "{text}");
+        let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+        let mut back = null_mut();
+        // SAFETY: `wide` is NUL-terminated; `back` is writable and freed below.
+        assert_ne!(
+            unsafe { ConvertStringSidToSidW(wide.as_ptr(), &mut back) },
+            0
+        );
+        // SAFETY: `back` is the SID just made, read and then freed once.
+        unsafe {
+            assert_eq!(bytes_of(back), sid());
+            LocalFree(back);
+        }
+        assert_eq!(
+            token_sid(process_token().unwrap().as_handle()).unwrap(),
+            sid().unwrap()
+        );
+    }
+
+    /// An object made with the attributes is this user's, with one entry in its list: this user.
+    #[test]
+    fn an_object_made_only_for_this_user_lets_only_this_user_in() {
+        use windows_sys::Win32::Security::{
+            ACL, ACL_SIZE_INFORMATION, AclSizeInformation, DACL_SECURITY_INFORMATION,
+            GetAclInformation,
+        };
+        use windows_sys::Win32::System::Threading::CreateEventW;
+
+        let attributes = only_this_user().unwrap();
+        assert_eq!(attributes.bInheritHandle, 0);
+        let name: Vec<u16> = (format!(r"Local\oscrate-only-{}", std::process::id()).encode_utf16())
+            .chain([0])
+            .collect();
+        // SAFETY: the attributes point at a live descriptor; `name` is NUL-terminated.
+        let event = unsafe { CreateEventW(&attributes, 1, 0, name.as_ptr()) };
+        assert!(!event.is_null(), "{}", io::Error::last_os_error());
+        // SAFETY: a handle just made, owned by nothing else.
+        let event = unsafe { OwnedHandle::from_raw_handle(event) };
+        let (mut owner, mut dacl, mut descriptor): (PSID, *mut ACL, _) =
+            (null_mut(), null_mut(), null_mut());
+        // SAFETY: a live handle this process made, which may read its own security; the
+        // pointers are writable and point into `descriptor`, freed below.
+        let failed = unsafe {
+            GetSecurityInfo(
+                event.as_raw_handle(),
+                SE_KERNEL_OBJECT,
+                OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                &mut owner,
+                null_mut(),
+                &mut dacl,
+                null_mut(),
+                &mut descriptor,
+            )
+        };
+        assert_eq!(failed, 0);
+        let mut size = ACL_SIZE_INFORMATION::default();
+        // SAFETY: `dacl` points into the live descriptor; `size` is writable.
+        unsafe {
+            assert_eq!(bytes_of(owner), sid());
+            assert_ne!(
+                GetAclInformation(
+                    dacl,
+                    (&mut size as *mut ACL_SIZE_INFORMATION).cast(),
+                    size_of::<ACL_SIZE_INFORMATION>() as u32,
+                    AclSizeInformation,
+                ),
+                0
+            );
+            LocalFree(descriptor);
+        }
+        assert_eq!(size.AceCount, 1);
+        assert_eq!(owner_of(event.as_handle()).ok().as_deref(), sid());
     }
 }

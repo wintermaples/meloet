@@ -636,10 +636,38 @@ fn the_snowflake_of_a_track_that_stands_in_brings_its_plugins_back_for_good() {
 
 #[test]
 fn the_plugins_of_a_frozen_track_are_let_go_of_once_it_sounds_baked_and_come_back_as_they_were() {
+    use crate::state::{PluginAsk, PluginSaid, StateAsk};
     let (mut m, ticket) = with_plugin();
     let now = 50 * SECOND;
     m.set_now(now, None);
     let track = second(&m);
+    // A person is in the plugin's window, which started from another state.
+    let slot = Some(meloet_protocol::PluginSlotRef::Instrument { track });
+    let open = meloet_protocol::PluginsCommand::OpenPluginWindow { slot };
+    cmd(&mut m, Command::Plugins(open));
+    let opened = PluginSaid::WindowOpened {
+        width: 912,
+        height: 569,
+        larger_than_screen: false,
+    };
+    m.handle(Input::PluginSaid {
+        ticket,
+        said: opened,
+    });
+    let said = PluginSaid::WindowEntered;
+    let effects = m.handle(Input::PluginSaid { ticket, said });
+    let entered = effects.iter().find_map(|e| match e {
+        Effect::AskPlugin {
+            ask: PluginAsk::State(ask @ StateAsk::Entered(_)),
+            ..
+        } => Some(*ask),
+        _ => None,
+    });
+    let said = PluginSaid::State {
+        ask: entered.expect("the visit asks for the state it starts from"),
+        state: Some(std::sync::Arc::from(&b"as it started"[..])),
+    };
+    m.handle(Input::PluginSaid { ticket, said });
     let before = steps(&m);
     let effects = cmd(
         &mut m,
@@ -654,7 +682,7 @@ fn the_plugins_of_a_frozen_track_are_let_go_of_once_it_sounds_baked_and_come_bac
     let state: std::sync::Arc<[u8]> = std::sync::Arc::from(&b"as it sounds now"[..]);
     let ask = effects.iter().find_map(|e| match e {
         Effect::AskPlugin {
-            ask: crate::state::PluginAsk::State(ask),
+            ask: PluginAsk::State(ask @ StateAsk::Copy(_)),
             ..
         } => Some(*ask),
         _ => None,
@@ -666,8 +694,8 @@ fn the_plugins_of_a_frozen_track_are_let_go_of_once_it_sounds_baked_and_come_bac
             state: Some(state.clone()),
         },
     });
-    // The state the song did not have yet is a step of its own before the freeze, as at
-    // the end of a visit to the plugin's window; nothing is put back into the plugin.
+    // What the visit changed is a step of its own before the freeze, as at the end of the
+    // visit; nothing is put back into the plugin.
     assert_eq!(newest(&m), StepName::Freeze);
     assert_eq!(steps(&m), before + 2);
     let doc = m.play().song().doc.clone();

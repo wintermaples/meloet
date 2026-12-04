@@ -7,9 +7,16 @@ use std::sync::Arc;
 
 use meloet_model::{PluginPlace, StripId, TrackId};
 
+use meloet_protocol::StatusMessage;
+
 use super::{Phase, Play};
 use crate::feed::{Spot, StripSeat};
 use crate::state::{Effect, PluginAsk, StateAsk};
+
+/// A plugin that has not said its state this long after it was asked counts as one that
+/// cannot say it. Longer than a plugin host waits for an answer (5 s), which says so itself
+/// first; this is the floor under it, for an answer that never comes at all.
+const COPY_WAIT_US: u64 = 6_000_000;
 
 #[derive(Debug, Default)]
 pub(in crate::play) struct Copying {
@@ -22,6 +29,8 @@ struct Waiting {
     serial: u64,
     track: TrackId,
     asks: Vec<CopyAsk>,
+    /// When the plugins were asked, on the clock of `Play::set_now`.
+    asked_us: u64,
 }
 
 #[derive(Debug)]
@@ -89,6 +98,7 @@ impl Play {
             serial,
             track,
             asks,
+            asked_us: self.now_us,
         });
         true
     }
@@ -96,6 +106,42 @@ impl Play {
     /// A duplicate waits for the states of its plugins.
     pub(in crate::play) fn copy_waits(&self) -> bool {
         self.plugs.copying.waiting.is_some()
+    }
+
+    /// The track whose plugins are asked for their states.
+    pub(in crate::play) fn copy_waits_for(&self) -> Option<TrackId> {
+        self.plugs.copying.waiting.as_ref().map(|w| w.track)
+    }
+
+    /// When the plugins that have not answered count as ones that cannot.
+    pub(in crate::play) fn copy_due_us(&self) -> Option<u64> {
+        let waiting = self.plugs.copying.waiting.as_ref()?;
+        Some(waiting.asked_us.saturating_add(COPY_WAIT_US))
+    }
+
+    /// The wait is over, whoever has answered: the step is made now, with the song's state
+    /// for a plugin that said nothing, as for one that could not say its state. Returns the
+    /// notice to show.
+    pub(crate) fn end_copy_wait(&mut self, effects: &mut Vec<Effect>) -> Option<StatusMessage> {
+        for ask in &mut self.plugs.copying.waiting.as_mut()?.asks {
+            ask.said.get_or_insert(None);
+        }
+        let (track, states) = self.copy_answered()?;
+        self.copy_states_said(track, states, effects)
+    }
+
+    /// Every plugin of `track` said its state: the step that waited for them is made.
+    /// Returns the notice to show.
+    pub(in crate::play) fn copy_states_said(
+        &mut self,
+        track: TrackId,
+        states: CopyStates,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
+        if self.freeze_states_said(track, &states, effects) {
+            return None;
+        }
+        self.make_copy(track, states, effects)
     }
 
     /// The duplicate that waits is not made: the song is another one, or a step was taken back
@@ -126,10 +172,13 @@ impl Play {
         let state = state.filter(|state| !as_it_starts(state));
         let waiting = self.plugs.copying.waiting.as_mut()?;
         waiting.asks[at].said = Some(state);
-        if waiting.asks.iter().any(|a| a.said.is_none()) {
-            return None;
-        }
-        let waiting = self.plugs.copying.waiting.take()?;
+        self.copy_answered()
+    }
+
+    /// Once every plugin answered: the track, and what its plugins said.
+    fn copy_answered(&mut self) -> Option<(TrackId, CopyStates)> {
+        let all = |w: &mut Waiting| w.asks.iter().all(|a| a.said.is_some());
+        let waiting = self.plugs.copying.waiting.take_if(all)?;
         // A state is only for the plugin that said it: one moved or replaced meanwhile gives
         // the copy the song's state.
         let said = (waiting.asks.into_iter()).map(|a| {

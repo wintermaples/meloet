@@ -1,8 +1,15 @@
 //! A batch of steps that become one step or are taken back (`crate::play::batch`), and the
 //! inputs that wait while one is open (docs/architecture.md 24-16 A). The AI link opens and
 //! closes them (`AiAsk::Begin`, `Commit`, `Rollback`, `Propose`; `state/ai.rs`).
+//!
+//! The same queue holds what comes while a 「フリーズ」 waits for the states of the track's
+//! plugins (`Play::freeze_waits`): its step is made when they have answered, and what a
+//! person did after asking for it comes after it in the history.
 
 use std::collections::VecDeque;
+
+use meloet_midi::Button;
+use meloet_protocol::{Command, TransportCommand};
 
 use super::{Effect, Input, Model, PluginSaid, StateAsk};
 use crate::exporting::ExportNews;
@@ -31,14 +38,23 @@ pub(super) struct Batch {
 /// The jobs of 「大きさをそろえる」 (`state/level.rs`), whose measurement ends in a step.
 const LEVEL_JOB_IDS: std::ops::Range<u64> = super::level::LEVEL_JOBS..super::bounce::BOUNCE_JOBS;
 
-/// What an input does while a batch is open.
+/// What an input does while a batch is open, or while a 「フリーズ」 waits for the states of
+/// plugins.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Hold {
     /// It neither changes the song or its history nor depends on one that waits.
     Pass,
-    /// It may change the song or its history: it waits for the batch to be closed.
+    /// It may change the song or its history: it waits for the batch to be closed, and for
+    /// the step of the freeze that waits for states.
     Wait,
-    /// meloet is asked to end: the batch is taken back, then it is served after what waits.
+    /// It waits for a batch only. A wait for states lets it through: it is the answer that
+    /// wait is for, a step of what was done in a plugin before, or the transport's stop,
+    /// which never waits for a plugin.
+    Batch,
+    /// It waits for states only. Under a batch its handler passes it over.
+    States,
+    /// meloet is asked to end: the batch is taken back and the wait for states is over,
+    /// then it is served after what waits.
     End,
 }
 
@@ -46,6 +62,9 @@ enum Hold {
 /// handler, or what follows every input after it, can make a step.
 fn hold_of(input: &Input) -> Hold {
     match input {
+        // Play and stop: no step of their own.
+        Input::Command(Command::Transport(TransportCommand::PlayStop))
+        | Input::KeyboardButton(Button::Play | Button::Stop) => Hold::Batch,
         Input::Command(_)
         | Input::KeyboardButton(_)
         | Input::KeyboardFader { .. }
@@ -61,7 +80,7 @@ fn hold_of(input: &Input) -> Hold {
         Input::SettingsFileRead(_) => Hold::Wait,
         Input::PluginSaid { said, .. } => match answers_only(said) {
             true => Hold::Pass,
-            false => Hold::Wait,
+            false => Hold::Batch,
         },
         // What the leveling waits for. How far its job is comes many times and passes.
         Input::Export(ExportNews::Measured { job, .. }) => match LEVEL_JOB_IDS.contains(job) {
@@ -86,7 +105,9 @@ fn hold_of(input: &Input) -> Hold {
         | Input::SongUnreadable { .. }
         | Input::RecoveryFound(_) => Hold::Pass,
         // Their steps wait in their handlers.
-        Input::Tick | Input::StepKey { .. } | Input::Export(_) => Hold::Pass,
+        Input::Tick | Input::Export(_) => Hold::Pass,
+        // A key of the step input writes a note, or is passed over under a batch.
+        Input::StepKey { .. } => Hold::States,
         // They ask for a file or keep one; the step is made by an input that waits.
         Input::FilesOver(_)
         | Input::FilesLeft
@@ -188,11 +209,15 @@ fn answers_only(said: &PluginSaid) -> bool {
 #[derive(Debug, Default)]
 pub(super) struct BatchSide {
     pub(super) open: Option<Batch>,
-    /// The inputs that wait for the open batch, in the order they came.
-    held: VecDeque<Input>,
-    /// How many inputs ever waited, and how many of them were taken to be served.
+    /// The inputs that wait, in the order they came, each with its number: how many had
+    /// ever waited when it came, itself counted.
+    held: VecDeque<(u64, Input)>,
+    /// How many inputs ever waited, and the number up to which all of them were taken to be
+    /// served.
     held_in: u64,
     held_out: u64,
+    /// The numbers past `held_out` that were served ahead of one that still waits.
+    ahead: Vec<u64>,
     /// The last batch meloet closed by itself and took back.
     pub(super) taken_back: Option<u64>,
 }
@@ -216,11 +241,32 @@ impl Model {
         }
     }
 
+    /// When the plugins a 「フリーズ」 waits for count as ones that cannot say their states.
+    /// Under an open batch the wait goes on: the step is not one of the batch's.
+    pub(super) fn states_due_us(&self) -> Option<u64> {
+        (self.play.freeze_due_us()).filter(|_| self.batch.open.is_none())
+    }
+
+    /// The freeze that waits for the states of plugins is made now, with what they have
+    /// said.
+    fn end_states_wait(&mut self, effects: &mut Vec<Effect>) {
+        if self.play.freeze_waits()
+            && let Some(notice) = self.play.end_copy_wait(effects)
+        {
+            self.notice = Some(notice);
+        }
+    }
+
     /// Before every input: `input` when it is to be handled now. While a batch is open,
     /// what may change the song or its history waits instead, so that the batch can still
     /// become one step or be taken back; it is served in the order it came once the batch
     /// is closed ([`Model::take_held`]). A batch left open, one that more waits for than
     /// can, and one open when meloet is asked to end are closed and taken back here.
+    ///
+    /// While a 「フリーズ」 waits for the states of plugins, what may change the song or its
+    /// history waits the same way, to come after its step. A wait the plugins did not
+    /// answer in time, one that more waits for than can, and one under way when meloet is
+    /// asked to end are over here: the step is made with what was said.
     pub(super) fn hold_for_batch(
         &mut self,
         input: Input,
@@ -229,16 +275,28 @@ impl Model {
         if self.batch_due_us().is_some_and(|at| at <= self.now_us) {
             self.end_batch(effects);
         }
+        if self.states_due_us().is_some_and(|at| at <= self.now_us) {
+            self.end_states_wait(effects);
+        }
         let hold = hold_of(&input);
+        let (batch, states) = (self.batch.open.is_some(), self.play.freeze_waits());
         // What waits already goes first.
-        if hold == Hold::Pass || (self.batch.open.is_none() && self.batch.held.is_empty()) {
+        let behind = !self.batch.held.is_empty();
+        let waits = match hold {
+            Hold::Pass => false,
+            Hold::Wait | Hold::End => batch || states || behind,
+            Hold::Batch => batch || (behind && !states),
+            Hold::States => !batch && (states || behind),
+        };
+        if !waits {
             return Some(input);
         }
         if hold == Hold::End || self.batch.held.len() >= HELD {
             self.end_batch(effects);
+            self.end_states_wait(effects);
         }
-        self.batch.held.push_back(input);
         self.batch.held_in += 1;
+        self.batch.held.push_back((self.batch.held_in, input));
         None
     }
 
@@ -249,18 +307,35 @@ impl Model {
         (self.batch.open.as_ref()).is_none_or(|b| b.place == self.play.song_place())
     }
 
-    /// The next input that waited for a batch, once none is open, as an [`Input::Held`] to
-    /// handle now.
+    /// The next input that waited, once no batch is open, as an [`Input::Held`] to handle
+    /// now. While a 「フリーズ」 waits for the states of plugins, only what that wait lets through:
+    /// a batch that was open meanwhile held the plugins' answers back too, and they are
+    /// served ahead of what waits for the step they end in.
     pub fn take_held(&mut self) -> Option<Input> {
         if self.batch.open.is_some() {
             return None;
         }
-        let held = self.batch.held.pop_front()?;
-        self.batch.held_out += 1;
+        let side = &mut self.batch;
+        let at = match self.play.freeze_waits() {
+            true => (side.held.iter())
+                .position(|(_, input)| matches!(hold_of(input), Hold::Pass | Hold::Batch))?,
+            false => 0,
+        };
+        let (number, held) = side.held.remove(at)?;
+        if at > 0 {
+            side.ahead.push(number);
+        } else {
+            // Every number before it was served, in its turn or ahead.
+            side.held_out = number;
+            while let Some(next) = side.ahead.iter().position(|n| *n == side.held_out + 1) {
+                side.ahead.swap_remove(next);
+                side.held_out += 1;
+            }
+        }
         Some(Input::Held(Box::new(held)))
     }
 
-    /// How many inputs ever waited for a batch, and how many of them were taken to be
+    /// How many inputs ever waited, and the number up to which all of them were taken to be
     /// served: the input that made the first number `n` is served once the second is `n`.
     pub fn held_counts(&self) -> (u64, u64) {
         (self.batch.held_in, self.batch.held_out)

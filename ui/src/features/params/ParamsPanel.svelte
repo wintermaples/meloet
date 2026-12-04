@@ -28,7 +28,7 @@
   import ClipPanel from "./ClipPanel.svelte";
   import ClipsPanel from "./ClipsPanel.svelte";
   import { allRows, rowCount } from "../../model/params";
-  import { paramUi, stopTyping } from "../../state/paramUi.svelte";
+  import { paramUi, placeSearchBox, stopTyping } from "../../state/paramUi.svelte";
   import PluginList from "./PluginList.svelte";
   import SamplerPanel from "./SamplerPanel.svelte";
   import OutsidePanel from "./OutsidePanel.svelte";
@@ -96,6 +96,9 @@
   /** Whether it can be bypassed (a stopped plugin cannot). */
   const canBypass = $derived(insert !== null && held !== null && !(held.effect.kind === "plugin" && held.effect.state === "stopped"));
 
+  let searchBox = $state<HTMLInputElement>();
+  $effect(() => (searchBox ? placeSearchBox(searchBox) : undefined));
+
   /** Esc while searching empties the search box (mock F-ParamSearch: 「さがす枠を空にすると、グループの一覧に戻ります Esc」). */
   function searchKey(e: KeyboardEvent): void {
     if (e.key !== "Escape" || e.isComposing || paramUi.query === "") return;
@@ -151,7 +154,7 @@
     {#if builtin || plugin?.table !== null}
       <label class="bar">
         <span class="m-lbl">{t("params.search")}</span>
-        <input class="search" type="text" placeholder={t("params.searchLabel")} bind:value={paramUi.query} onkeydown={searchKey} data-test="params-search" />
+        <input class="search" type="text" placeholder={t("params.searchLabel")} bind:this={searchBox} bind:value={paramUi.query} onkeydown={searchKey} data-test="params-search" />
         <span class="m-num m-lbl" data-test="params-count"
           >{t("params.count", { shown: paramUi.matches, total: builtin ? rowCount(allRows(builtin.effect, builtin.values)) : plugin!.count })}</span
         >

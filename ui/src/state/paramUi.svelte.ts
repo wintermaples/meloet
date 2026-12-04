@@ -17,3 +17,22 @@ export function stopTyping(): boolean {
   paramUi.typing = null;
   return true;
 }
+
+/** The search box of the params panel while it is on the page (ParamsPanel places it). */
+let searchBox: HTMLInputElement | null = null;
+
+/** Places the search box; returns the function that takes it away. */
+export function placeSearchBox(box: HTMLInputElement): () => void {
+  searchBox = box;
+  return () => {
+    if (searchBox === box) searchBox = null;
+  };
+}
+
+/** Mod F (spec 4): the focus to the search box, its text chosen. false when there is no search box on the page. */
+export function focusSearchBox(): boolean {
+  if (!searchBox?.isConnected) return false;
+  searchBox.focus();
+  searchBox.select();
+  return true;
+}

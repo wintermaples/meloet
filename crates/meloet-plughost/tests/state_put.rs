@@ -272,6 +272,93 @@ fn real_lv2_states_for_no_plugin_are_refused() {
     }
 }
 
+/// A sine of 220 Hz at 0.25 through ZamComp as an insert, blocks on the clock, while states
+/// with another makeup gain are put back: the level moves by fades, never inside one frame.
+/// Prints the largest step between two frames against the sine's own largest one.
+#[test]
+#[ignore = "needs ZamComp"]
+fn real_states_are_put_back_without_a_jump() {
+    const HZ: f64 = 220.0;
+    for (name, key, bundle) in [REAL[2], REAL[3]] {
+        if !Path::new(bundle).exists() {
+            eprintln!("{bundle} is not installed; nothing tested");
+            continue;
+        }
+        let mut host = Host::start_with(GEOMETRY, &[]);
+        let key: PluginKey = key.parse().unwrap();
+        let (mut engine, _) = host.load_plugin(0, &key, bundle).unwrap();
+        let Reply::Params { params } = host.ask(Request::Params { slot: 0 }) else {
+            panic!("a list")
+        };
+        let names: Vec<&str> = params.iter().map(|p| p.name.as_str()).collect();
+        let makeup = (params.iter())
+            .find(|p| p.name.to_lowercase().contains("makeup"))
+            .unwrap_or_else(|| panic!("{name}: no makeup gain in {names:?}"))
+            .id;
+        let (stop, keep) = (
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicBool::new(false)),
+        );
+        let thread = std::thread::spawn({
+            let (stop, keep) = (stop.clone(), keep.clone());
+            move || {
+                let mut heard = Vec::new();
+                let (mut next, mut frame) = (Instant::now(), 0u64);
+                while !stop.load(SeqCst) {
+                    let input: Vec<f32> = (frame..frame + 256)
+                        .map(|f| {
+                            (0.25 * (std::f64::consts::TAU * HZ * f as f64 / 48_000.0).sin()) as f32
+                        })
+                        .collect();
+                    frame += 256;
+                    let (left, _) = block(&mut engine, &input, &[]);
+                    if keep.load(SeqCst) {
+                        heard.extend(left);
+                    }
+                    next += BLOCK;
+                    std::thread::sleep(next.saturating_duration_since(Instant::now()));
+                }
+                (engine, heard)
+            }
+        });
+        std::thread::sleep(Duration::from_millis(100));
+        let a = host.state(0);
+        let value = host.value(0, makeup).unwrap_or(0.0);
+        let value = if value > 0.5 { 0.0 } else { 1.0 };
+        host.ask(Request::SetParam {
+            slot: 0,
+            id: makeup,
+            value,
+        });
+        std::thread::sleep(Duration::from_millis(100));
+        let b = host.state(0);
+        assert_ne!(
+            body(&a),
+            body(&b),
+            "{name}: the makeup gain is in the state"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+        keep.store(true, SeqCst);
+        for n in 0..6 {
+            put(&mut host, 0, if n % 2 == 0 { &a } else { &b });
+            std::thread::sleep(Duration::from_millis(150));
+        }
+        stop.store(true, SeqCst);
+        let (engine, heard) = thread.join().unwrap();
+        drop(engine);
+        let loudest = common::peak(&heard);
+        let sine = loudest * (std::f64::consts::TAU * HZ / 48_000.0) as f32;
+        // A sine at the loudest level, and a ramp of 10 ms across twice that.
+        let allowed = sine + 2.0 * loudest / 480.0;
+        let jump = (heard.windows(2)).fold(0.0f32, |most, w| most.max((w[1] - w[0]).abs()));
+        eprintln!(
+            "{name}: loudest {loudest}; the largest step {jump}, {:.2} times the sine's own",
+            jump / sine
+        );
+        assert!(jump <= allowed * 1.05, "{name}: {jump} against {allowed}");
+    }
+}
+
 fn level_state(level: f64) -> Vec<u8> {
     level.to_le_bytes().to_vec()
 }

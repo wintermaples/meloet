@@ -129,6 +129,7 @@ pub fn uri_of(id: &str) -> Option<&str> {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "linux")]
     fn temp(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("k11presets-lv2-{}-{name}", std::process::id()));

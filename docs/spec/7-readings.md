@@ -1200,7 +1200,7 @@ The rules are in spec 3, "Singing, step input, folders and plugin favorites"; ho
 | Where | Rule | Basis |
 |---|---|---|
 | A knob | Channel 1–16 and CC 0–119 (the mode messages are not knobs). One to one both ways: tying a knob to a new target unties the old one in the same step. The control change that ties does not move the value. | the developers' decision |
-| What a tied CC reaches | Tied CCs, and every CC while learning, stop at the MIDI thread: not the instrument, a recording or the pedal display. A tie wins over CC 7, 64 and 1. | the developers' decision |
+| What a tied CC reaches | Tied CCs, and every CC while learning but one that lets go of a held sustain pedal or modulation wheel (that one goes on as before and ties nothing), stop at the MIDI thread: not the instrument, a recording or the pedal display; what the keyboard held of that controller is let go first. A tie wins over CC 7, 64 and 1. | the developers' decision |
 | Learning | Not while counting in or recording. The status line while learning wins over other notices. Untying says nothing. | the developers' decision |
 | Value mapping | Faders and sends: v/127 on the fader's scale (0 is −∞, 127 is +6 dB). Pan: 64 is C, 0 L100, 127 R100. Built-in parameters as their panel bar (log for Hz). Sound knobs: v/127 × 100 %. Plugins: v/127 normalized. Values jump. | the developers' decision |
 | Steps | One 300 ms timer for all knobs; one step per knob that moved. Undo, redo and 「ここまで戻す」 keep the waiting values first; a replaced song drops them. Lanes as the mixer's drag. A new instrument unties its parameters. Ties that are unknown, doubled or gone are skipped on read. | the developers' decision |

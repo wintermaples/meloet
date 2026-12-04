@@ -38,6 +38,7 @@ jobs:
       - name: Nothing left that does not belong in main
         run: scripts/check-main-clean.sh
 
+      # swh-lv2: amp-swh, the LV2 plugin the LV2 tests of meloet-plughost load.
       - name: System packages
         run: |
           sudo apt-get update
@@ -45,7 +46,7 @@ jobs:
             build-essential pkg-config curl \
             libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev \
             libasound2-dev libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev libudev-dev \
-            liblilv-dev libdbus-1-dev
+            liblilv-dev libdbus-1-dev swh-lv2
 
       - name: Rust
         run: |

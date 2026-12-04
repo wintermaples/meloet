@@ -1635,7 +1635,7 @@ fn the_heard_position_follows_the_loop_and_the_count_in() {
 #[test]
 fn another_thread_reads_the_position_while_the_engine_runs() {
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
     let mut rig = Rig::new(64, 0);
     rig.send(EngineCommand::Play { from: 0 });
@@ -1644,13 +1644,16 @@ fn another_thread_reads_the_position_while_the_engine_runs() {
     let map = map.clone();
     let done = Arc::new(AtomicBool::new(false));
     let read = Arc::new(AtomicBool::new(false));
+    // The time the engine has rendered up to: the clock keeps only the moments shortly before it.
+    let now = Arc::new(AtomicU64::new(rig.base_us));
     let reader = {
-        let (done, read) = (done.clone(), read.clone());
+        let (done, read, now) = (done.clone(), read.clone(), now.clone());
         let base = rig.base_us;
         std::thread::spawn(move || {
             let mut reads = 0u64;
-            let mut t = base;
+            let mut back = 0u64;
             while !done.load(Relaxed) {
+                let t = now.load(Relaxed).saturating_sub(back).max(base);
                 if let Some(h) = clock.heard_at(t, &map, map_gen) {
                     // Playing from 0 at 120 bpm: two quarter notes a second, from the base time on.
                     if h.state == TransportState::Playing {
@@ -1660,7 +1663,7 @@ fn another_thread_reads_the_position_while_the_engine_runs() {
                         read.store(true, Relaxed);
                     }
                 }
-                t = base + (t - base + 777) % 2_000_000;
+                back = (back + 777) % 300_000;
             }
             reads
         })
@@ -1669,6 +1672,7 @@ fn another_thread_reads_the_position_while_the_engine_runs() {
     let mut runs = 0;
     while runs < 200 || (!read.load(Relaxed) && runs < 20_000) {
         rig.run(RATE / 10);
+        now.store(rig.dac_us(rig.frames) as u64, Relaxed);
         runs += 1;
     }
     done.store(true, Relaxed);

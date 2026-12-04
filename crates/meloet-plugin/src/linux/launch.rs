@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::os::unix::net::UnixStream;
-use std::process::Stdio;
+use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use crate::launch::Handed;
@@ -97,6 +97,10 @@ pub(crate) fn channel_from(handle: Handle) -> Channel {
 
 pub(crate) fn file_from(handle: Handle) -> File {
     File::from(handle)
+}
+
+pub(crate) fn spawn(command: &mut Command) -> io::Result<Child> {
+    command.spawn()
 }
 
 pub(crate) fn low_priority() {

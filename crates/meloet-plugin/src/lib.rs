@@ -4,9 +4,9 @@
 //! - [`key`]: the exact key of a plugin and the key the shelf merges rows by (20-5).
 //! - [`category`]: the kinds of the shelf, from what a plugin says about itself (spec 3, 14-A).
 //! - [`scan`]: what a scan found, and the file it is kept in (20-4).
-//! - [`ipc`]: the shared memory the sound crosses in, its futex and its rings (20-2).
+//! - [`ipc`]: the shared memory the sound crosses in, its wakes and its rings (20-2).
 //! - [`wire`]: the messages of the control socket; everything that is not sound.
-//! - [`launch`]: starting the host process with its file descriptors.
+//! - [`launch`]: starting the host process with what it is handed.
 //! - [`presets`]: where a plugin's presets are and how VST3 and LV2 preset files are read
 //!   and written.
 //! - [`surge`]: Surge XT's patch inside a plugin state, its patch files and its modulation.

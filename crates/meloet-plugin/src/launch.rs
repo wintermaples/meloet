@@ -5,17 +5,21 @@
 //! meloet-plughost scan <vst3|lv2> <bundle> [--skip <id>]... --parent <pid> [--log]
 //! ```
 //!
-//! The process gets its descriptors as its standard ones: `host` the control socket as
+//! The process gets what it is handed as its standard ones: `host` the control socket as
 //! standard input and the shared memory as standard output, `scan` the socket it writes to as
 //! standard output, and both, with `--log`, the log as standard error. The first thing the
 //! process does is to move them away and to put `/dev/null` (or the log) in their place
-//! ([`take_stdio`]), because plugins print to the standard ones.
+//! ([`take_stdio`]), because plugins print to the standard ones. A "socket" here is a Unix
+//! socket on Linux and a named pipe of this user on Windows; the shared memory is a memfd or
+//! a section.
 //!
-//! Nothing here runs between fork and exec (no `pre_exec`), so that `Command::spawn` uses
+//! On Linux nothing here runs between fork and exec (no `pre_exec`), so that `Command::spawn` uses
 //! `posix_spawn`, which shares meloet's memory with the child until the exec. A fork would
 //! copy the page tables of all of meloet's memory and make every page of it copy-on-write,
 //! also the ones the audio thread writes to. What had to happen in between is done by the
-//! child itself: [`die_with_parent`], [`low_priority`].
+//! child itself: [`die_with_parent`], [`low_priority`]. On Windows the child gets no console
+//! window and is put in a job that ends with meloet, and [`die_with_parent`] watches the
+//! parent besides.
 //!
 //! A `scan` and a `host --offline` run at a low priority ([`low_priority`]).
 //!
@@ -38,7 +42,8 @@ use crate::os;
 /// The argument of `host` that makes the process one for an export.
 pub const OFFLINE: &str = "--offline";
 
-/// What this process was handed by its parent ([`take_stdio`]); on Linux a file descriptor.
+/// What this process was handed by its parent ([`take_stdio`]): a file descriptor on Linux,
+/// a handle on Windows.
 pub struct Handle(pub(crate) os::launch::Handle);
 
 /// A socket between meloet and a host process: the control socket, or the one a scan
@@ -183,7 +188,7 @@ pub fn scan_command(
 pub fn spawn(command: &mut Command) -> io::Result<Child> {
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    command.spawn()
+    os::launch::spawn(command)
 }
 
 /// In a scanning child, in a host process for an export, and on meloet's thread of an
@@ -196,7 +201,8 @@ pub fn spawn(command: &mut Command) -> io::Result<Child> {
 ///
 /// On Linux the nice value is a thread's (setpriority(2), BUGS): this is for the calling
 /// thread, and for the threads and processes it starts from now on. A process calls it before
-/// it starts a thread.
+/// it starts a thread. On Windows it is the calling thread's priority only (a low one
+/// of its class), and nothing started later takes it over.
 pub fn low_priority() {
     os::launch::low_priority()
 }
@@ -227,7 +233,8 @@ impl PidFd {
         self.0.exited(timeout)
     }
 
-    /// SIGKILL. An error when the process is gone already.
+    /// Ends the process at once (SIGKILL, `TerminateProcess`). An error when it is gone
+    /// already.
     pub fn kill(&self) -> io::Result<()> {
         self.0.kill()
     }
@@ -239,8 +246,8 @@ pub struct Handed {
     pub output: Option<Handle>,
 }
 
-/// In the child, first of all: takes the descriptors the parent handed over as the standard
-/// ones, and puts `/dev/null` in their place: standard input, and standard output and
+/// In the child, first of all: takes what the parent handed over as the standard ones, and
+/// puts `/dev/null` (`NUL`) in their place: standard input, and standard output and
 /// standard error unless `log`, which sends both to what came as standard error. Whatever a
 /// plugin prints ends up there and nowhere else.
 pub fn take_stdio(log: bool) -> Handed {
@@ -252,9 +259,9 @@ pub fn is_socket(handle: &Handle) -> bool {
     os::launch::is_socket(&handle.0)
 }
 
-/// In the child: be killed when the thread that started this process ends, so no host process
-/// is left behind by a meloet that crashed. Ends the process at once if the parent is already
-/// gone (it went before this call).
+/// In the child: be killed when the thread that started this process ends (on Windows: when
+/// the process `parent` ends), so no host process is left behind by a meloet that crashed.
+/// Ends the process at once if the parent is already gone (it went before this call).
 pub fn die_with_parent(parent: Option<u32>) {
     os::launch::die_with_parent(parent)
 }

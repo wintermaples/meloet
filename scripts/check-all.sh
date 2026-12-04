@@ -27,7 +27,7 @@ tests=()
 case "$(uname -s)" in
   MINGW* | MSYS*)
     built=(--workspace --exclude meloet-app)
-    tests=("${built[@]}" --exclude meloet-core --exclude meloet-engine)
+    tests=("${built[@]}" --exclude meloet-core)
     ;;
 esac
 

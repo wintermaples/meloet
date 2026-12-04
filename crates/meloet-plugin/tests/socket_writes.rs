@@ -1,5 +1,4 @@
 //! Writes on the control socket to an other end that takes nothing in.
-#![cfg(target_os = "linux")]
 
 use std::sync::mpsc;
 use std::time::{Duration, Instant};

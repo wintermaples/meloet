@@ -2,7 +2,6 @@
 //! allocator watches the threads that mark themselves as audio threads. The same kind of watch
 //! as in meloet-engine and meloet-sound, which this crate cannot use (they are above it).
 //! One test only, so nothing else allocates on a marked thread.
-#![cfg(target_os = "linux")]
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;

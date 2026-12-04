@@ -1,8 +1,9 @@
-//! Not supported yet: no control socket can be made here, so `crate::control` never runs.
+//! What the main thread sleeps on in `host` mode (`crate::control`): the control channel
+//! only, for now. No window is made here yet and no plugin asks to have anything watched.
 
 use std::time::Duration;
 
-use meloet_plugin::launch::Channel;
+use meloet_plugin::launch::{self, Channel};
 
 use crate::window::Display;
 
@@ -10,8 +11,10 @@ use crate::window::Display;
 pub struct MainLoop {}
 
 impl MainLoop {
-    pub fn sleep(&mut self, _: &Channel, _: Option<&Display>, _: Option<Duration>) -> bool {
-        false
+    /// Sleeps until the channel has something, or for `nap` at most (`None`: no limit).
+    /// Whether the channel has something (or closed).
+    pub fn sleep(&mut self, channel: &Channel, _: Option<&Display>, nap: Option<Duration>) -> bool {
+        launch::wait_readable(channel, nap.unwrap_or(Duration::MAX))
     }
 
     pub fn turn(&self) {}

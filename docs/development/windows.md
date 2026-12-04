@@ -63,8 +63,6 @@ On Windows it runs the screen's checks, formatting, the layers and the licenses 
 |---|---|---|
 | `meloet-app` | everything | the Windows shell (WebView2) |
 | `meloet-core` | tests | 12 tests: paths shown with `\` after `~/` (9), and what waits for `meloet-midi` (2) and `meloet-plugin` (1) |
-| `meloet-engine` | tests | shared memory and the plugin host (`meloet-plugin`'s `windows/` answers "not supported") |
-
 Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`.
 
 ## The screen in a browser

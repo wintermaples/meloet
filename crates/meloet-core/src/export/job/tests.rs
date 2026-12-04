@@ -371,7 +371,13 @@ fn each_track_gets_a_file_and_together_they_are_the_song() {
     let names: Vec<String> = (files.iter())
         .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(names, ["リード.wav", "ドラムキック?.wav", "リード 2.wav"]);
+    // A Windows file name holds no `?`.
+    let drums = if cfg!(windows) {
+        "ドラムキック.wav"
+    } else {
+        "ドラムキック?.wav"
+    };
+    assert_eq!(names, ["リード.wav", drums, "リード 2.wav"]);
     for (file, track) in files.iter().zip(&tracks) {
         assert_eq!(file.parent(), Some(folder.as_path()));
         assert!(read_wav(file) == *track);

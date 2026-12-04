@@ -10,9 +10,15 @@ use crate::plugins::ScanWhat;
 use meloet_protocol::ArrangeCommand;
 use meloet_protocol::PluginsCommand;
 use meloet_protocol::WorkspaceCommand;
+use meloet_testkit::absolute;
 
 fn usual() -> Vec<PathBuf> {
     vec!["/p/lv2".into(), "/p/vst3".into()]
+}
+
+/// A place the person adds (absolute on this OS), as the screen gets it.
+fn at(unix: &str) -> String {
+    absolute(unix).display().to_string()
 }
 
 fn plugin(id: &str) -> PluginInfo {
@@ -296,7 +302,7 @@ fn scan_again_looks_at_everything_and_one_scan_runs_at_a_time() {
     );
     // A place added meanwhile waits for its turn.
     cmd(&mut m, Command::Plugins(PluginsCommand::AddPluginPlace));
-    let effects = m.handle(Input::PluginPlacePicked(Some("/home/me/Plugins".into())));
+    let effects = m.handle(Input::PluginPlacePicked(Some(absolute("/home/me/Plugins"))));
     assert!(jobs(&effects).is_empty());
     counted(&mut m, again, 2);
     assert_eq!(scan_view(&m), ScanView::Running { done: 0, total: 2 });
@@ -308,7 +314,7 @@ fn scan_again_looks_at_everything_and_one_scan_runs_at_a_time() {
     };
     assert_eq!(status(&m), Some(said));
     let next = jobs(&effects);
-    let places = vec![PathBuf::from("/home/me/Plugins")];
+    let places = vec![absolute("/home/me/Plugins")];
     assert_eq!(next[0].what, ScanWhat::Places { places, all: false });
     assert_eq!(
         next[0].known.plugins().count(),
@@ -327,7 +333,7 @@ fn scan_again_looks_at_everything_and_one_scan_runs_at_a_time() {
     bundle(
         &mut m,
         next[0].id,
-        record("/home/me/Plugins/x.vst3", &["urn:x"], &[]),
+        record(&at("/home/me/Plugins/x.vst3"), &["urn:x"], &[]),
     );
     news(&mut m, ScanNews::Done { job: next[0].id });
     assert_eq!(status(&m), Some(StatusMessage::PluginsFound { count: 1 }));
@@ -417,8 +423,8 @@ fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
     let usual_place = Some(PathBuf::from("/p/lv2"));
     assert!(m.handle(Input::PluginPlacePicked(usual_place)).is_empty());
 
-    let effects = m.handle(Input::PluginPlacePicked(Some("/home/me/Plugins".into())));
-    let places = vec![PathBuf::from("/home/me/Plugins")];
+    let effects = m.handle(Input::PluginPlacePicked(Some(absolute("/home/me/Plugins"))));
+    let places = vec![absolute("/home/me/Plugins")];
     assert!(
         effects
             .iter()
@@ -429,16 +435,16 @@ fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
     let shown = m.view().plugins.places;
     assert_eq!(shown.len(), 3);
     assert!(!shown[0].added && !shown[1].added);
-    assert_eq!(shown[2].path, "/home/me/Plugins");
+    assert_eq!(shown[2].path, at("/home/me/Plugins"));
     assert!(shown[2].added);
-    let same = Some(PathBuf::from("/home/me/Plugins"));
+    let same = Some(absolute("/home/me/Plugins"));
     assert!(m.handle(Input::PluginPlacePicked(same)).is_empty());
 
     counted(&mut m, asked[0].id, 1);
     bundle(
         &mut m,
         asked[0].id,
-        record("/home/me/Plugins/x.vst3", &["urn:x"], &[]),
+        record(&at("/home/me/Plugins/x.vst3"), &["urn:x"], &[]),
     );
     news(&mut m, ScanNews::Done { job: asked[0].id });
     assert_eq!(m.plugins.cache().plugins().count(), 5);
@@ -448,7 +454,7 @@ fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
     });
     assert!(cmd(&mut m, usual_place).is_empty(), "a usual place stays");
     let remove = Command::Plugins(PluginsCommand::RemovePluginPlace {
-        path: "/home/me/Plugins".into(),
+        path: at("/home/me/Plugins"),
     });
     let effects = cmd(&mut m, remove);
     assert!(
@@ -461,7 +467,7 @@ fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
 
     // The places come back with the settings.
     let settings = Settings {
-        plugin_places: vec!["/home/me/Plugins".into()],
+        plugin_places: vec![absolute("/home/me/Plugins")],
         ..Settings::default()
     };
     let m = Model::new(settings);
@@ -469,7 +475,7 @@ fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
     assert_eq!(
         last,
         Some(PluginPlaceView {
-            path: "/home/me/Plugins".into(),
+            path: at("/home/me/Plugins"),
             shown_path: m.view().plugins.places.last().unwrap().shown_path.clone(),
             added: true,
         })
@@ -479,14 +485,14 @@ fn a_place_is_added_scanned_alone_and_removed_with_its_plugins() {
 #[test]
 fn a_bundle_of_a_place_removed_during_its_scan_is_left_out() {
     let (mut m, _) = scanned();
-    let effects = m.handle(Input::PluginPlacePicked(Some("/x".into())));
+    let effects = m.handle(Input::PluginPlacePicked(Some(absolute("/x"))));
     let job = jobs(&effects)[0].id;
     counted(&mut m, job, 1);
     cmd(
         &mut m,
-        Command::Plugins(PluginsCommand::RemovePluginPlace { path: "/x".into() }),
+        Command::Plugins(PluginsCommand::RemovePluginPlace { path: at("/x") }),
     );
-    bundle(&mut m, job, record("/x/y.lv2", &["urn:y"], &[]));
+    bundle(&mut m, job, record(&at("/x/y.lv2"), &["urn:y"], &[]));
     news(&mut m, ScanNews::Done { job });
     assert_eq!(m.plugins.cache().plugins().count(), 4);
     assert_ne!(status(&m), Some(StatusMessage::PluginsFound { count: 1 }));

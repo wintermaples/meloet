@@ -1296,3 +1296,60 @@ fn a_file_brought_in_never_takes_the_place_of_one_that_has_its_name() {
     assert!(link.file_type().is_symlink());
     assert_eq!(names(&work), ["ドラム 2.wav", "ドラム.wav"]);
 }
+
+/// A file deep in folders of Japanese names with spaces, past the 260 UTF-16 units of a path
+/// in the old Win32 calls, with meloet's own folders and the song's as deep: it is brought in,
+/// made ready at another rate, and moved into the song's folder.
+#[cfg(windows)]
+#[test]
+fn a_file_deep_in_folders_of_japanese_names_is_brought_in_made_ready_and_saved() {
+    use std::os::windows::ffi::OsStrExt;
+    let root = temp_dir("audio-deep");
+    let deep = |top: &str| {
+        let mut dir = root.join(top);
+        while dir.as_os_str().encode_wide().count() < 300 {
+            dir.push("とても長い名前のフォルダ 0123456789");
+        }
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    };
+    let file = deep("音 の 素材").join("ドラム ループ.wav");
+    write_click_wav(&file);
+    let store = Arc::new(store(&deep("meloet の 場所")));
+    let (keeper, rx) = keeper(&store);
+    keeper.bring(1, vec![file.clone()], Vec::new());
+    let AudioNews::Brought { ticket: 1, files } = next(&rx) else {
+        panic!("not the answer to the bring");
+    };
+    let [Brought::In(brought)] = &files[..] else {
+        panic!("{files:?}");
+    };
+    assert_eq!(brought.audio.file, "ドラム ループ.wav");
+    assert_eq!(brought.sha256, sha256_of(&file).unwrap());
+    let sources = vec![source(1, brought)];
+    store.set_sources(vec![(brought.audio.uid, brought.audio.file.clone())]);
+    keeper.watch(2, sources.clone(), Some(48_000));
+    loop {
+        match next(&rx) {
+            AudioNews::Done { ok, .. } => break assert!(ok),
+            AudioNews::States { .. } | AudioNews::Peaks { .. } | AudioNews::Progress { .. } => {}
+            other => panic!("{other:?}"),
+        }
+    }
+    let mut pcm = store.open(&brought.audio.uid, 48_000).unwrap();
+    let mut all = vec![0.0f32; 48_000 * 2];
+    assert_eq!(pcm.read(0, &mut all).unwrap(), 48_000);
+    assert_eq!(loudest(&all, 2), 24_000);
+    assert!(read_peaks_head(&store.peaks_path(&brought.audio.uid).unwrap()).is_ok());
+
+    let song = deep("曲 の フォルダ").join("はじめて の 曲");
+    std::fs::create_dir_all(&song).unwrap();
+    let names = [brought.audio.file.clone()];
+    store.settle(&song, &names, &mut |_| {}).unwrap();
+    store.song_moved(song.clone());
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap();
+    let kept = store.find(&names[0]).unwrap();
+    assert_eq!(real(&kept), real(&song.join(SONG_AUDIO).join(&names[0])));
+    assert_eq!(std::fs::read(&kept).unwrap(), std::fs::read(&file).unwrap());
+    assert_eq!(decode_all(&kept), decode_all(&file));
+}

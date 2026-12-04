@@ -2,6 +2,7 @@ use meloet_protocol::{
     Command, HistoryRow, MixerCommand, SendBus, SongCommand, StepName, StepPlace, StepWhat,
     TransportCommand,
 };
+use meloet_testkit::absolute;
 
 use crate::ai::{AiAnswer, AiAsk, AiDone, AiRefusal};
 use crate::feed::EngineOp;
@@ -158,7 +159,7 @@ fn a_song_opened_or_saved_heads_the_recent_list() {
     let m = &mut ready();
     assert!(m.ai_song().recent.is_empty());
     let effects = three_tracks(m);
-    let path = std::path::PathBuf::from("/nowhere/曲/曲.meloet");
+    let path = absolute("/nowhere/曲/曲.meloet");
     let kept = |effects: &[Effect]| {
         effects.iter().find_map(|e| match e {
             Effect::SaveRecentSongs(songs) => Some(songs.clone()),
@@ -170,8 +171,8 @@ fn a_song_opened_or_saved_heads_the_recent_list() {
 
     // Saved as another song: it comes first.
     cmd(m, Command::Song(SongCommand::SaveSongAs));
-    let other = std::path::PathBuf::from("/nowhere/別/別.meloet");
-    m.handle(Input::SaveAsPicked(Some("/nowhere/別".into())));
+    let other = absolute("/nowhere/別/別.meloet");
+    m.handle(Input::SaveAsPicked(Some(absolute("/nowhere/別"))));
     let effects = m.handle(Input::SongSaved {
         path: other.clone(),
         name: "別".into(),

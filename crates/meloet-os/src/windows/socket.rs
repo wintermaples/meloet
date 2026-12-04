@@ -6,7 +6,7 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_ID_INFO, FILE_READ_ATTRIBUTES, FileIdInfo, GetFileInformationByHandleEx,
 };
 
-use super::fs::{info, open_no_follow, wide};
+use super::fs::{info, open_no_follow, verbatim};
 
 /// The volume and the file's id on it. An AF_UNIX socket's file is a reparse point, opened
 /// itself; NTFS does not give a file's id to another file while a name still has it, and a
@@ -14,7 +14,7 @@ use super::fs::{info, open_no_follow, wide};
 pub(crate) type FileId = (u64, u128);
 
 pub(crate) fn file_id(path: &Path) -> io::Result<FileId> {
-    let handle = open_no_follow(&wide(path)?, FILE_READ_ATTRIBUTES)?;
+    let handle = open_no_follow(&verbatim(path)?, FILE_READ_ATTRIBUTES)?;
     let mut id = FILE_ID_INFO::default();
     // SAFETY: a live handle and a writable struct of the size given.
     let read = unsafe {

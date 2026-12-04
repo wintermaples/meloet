@@ -18,6 +18,15 @@ symphonia = { version = "=0.6.1", default-features = false, features = ["flac", 
 # malloc_trim: the memory of samples let go goes back to the PC (src/linux/memory.rs).
 libc.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# The heap's counts and the working set (src/windows/memory.rs).
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
 [dev-dependencies]
 meloet-engine = { path = "../meloet-engine", features = ["rt-check"] }
 # The tests build their little packs from WAV files.

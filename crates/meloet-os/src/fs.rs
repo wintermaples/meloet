@@ -291,21 +291,45 @@ pub fn cut_name(name: &str) -> &str {
 }
 
 /// `name` (a song's or a track's, perhaps from a file made elsewhere) as one plain part of a
-/// file name: `/`, `\`, NUL and control characters taken out, no space at either end, no
-/// dot at the start or the end, cut by [`cut_name`]. It can be empty: the caller puts its own
+/// file name: `/`, `\`, NUL and control characters taken out (on Windows also `<>:"|?*`), no
+/// space at either end, no dot at the start or the end, cut by [`cut_name`]; on Windows a
+/// device name (`CON`, `nul.x`) gets `_` after it. It can be empty: the caller puts its own
 /// name in then.
 pub fn clean_name(name: &str) -> String {
     let kept: String = name
         .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
+        .filter(|&c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
+        .filter(|&c| crate::imp::fs::may_hold(c))
         .collect();
-    cut_name(kept.trim().trim_matches('.')).to_owned()
+    not_a_device(cut_name(kept.trim().trim_matches('.')))
 }
 
-/// `name` is one part of a path that stays in its folder: not empty, not `.` or `..`, and
-/// with no `/`, `\` or NUL.
+/// `name`, with `_` after it where Windows would take it for a device (`CON`, `nul.txt`:
+/// `CON_`, `nul_.txt`); as it is on Linux.
+pub fn not_a_device(name: &str) -> String {
+    let mut name = name.to_owned();
+    if let Some(end) = crate::imp::fs::device_name(&name) {
+        name.insert(end, '_');
+    }
+    name
+}
+
+/// `name` is one part of a path that stays in its folder and names what it says: not empty,
+/// not `.` or `..`, and with no `/`, `\` or NUL; on Windows also none of `<>:"|?*` (`C:x`
+/// would leave the folder), no space or dot at its end, and no device name.
 pub fn is_plain_name(name: &str) -> bool {
-    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains(['/', '\\', '\0'])
+        && crate::imp::fs::is_plain_here(name)
+}
+
+/// Whether the file `meta` is of (from `std::fs::metadata` or a folder's entry) has its bytes
+/// elsewhere until it is read: a OneDrive file that is "online only" on Windows. Reading it
+/// waits while Windows fetches it, or fails without a network. Always `false` on Linux.
+pub fn online_only(meta: &std::fs::Metadata) -> bool {
+    crate::imp::fs::online_only(meta)
 }
 
 /// The file at `path` as `read` takes its text. A file that is there but does not read (not
@@ -773,15 +797,47 @@ mod tests {
             ("AC/DC", "ACDC"),
             ("a/../b", "a..b"),
             ("/etc/passwd", "etcpasswd"),
-            ("C:\\x", "C:x"),
             ("..", ""),
             (".", ""),
             ("....", ""),
             ("", ""),
             (".hidden.", "hidden"),
             ("a\0b\nc\td", "abcd"),
+            ("曲？", "曲？"),
+            ("CONSOLE", "CONSOLE"),
+            ("COM10", "COM10"),
         ] {
             assert_eq!(clean_name(name), clean, "{name:?}");
+        }
+        #[cfg(target_os = "linux")]
+        let here = [
+            ("C:\\x", "C:x"),
+            ("a?b <c>", "a?b <c>"),
+            ("CON", "CON"),
+            ("nul.mix", "nul.mix"),
+        ];
+        #[cfg(windows)]
+        let here = [
+            ("C:\\x", "Cx"),
+            ("a?b <c>", "ab c"),
+            ("  \"Lead\": 2|3*  ", "Lead 23"),
+            ("?", ""),
+            ("CON", "CON_"),
+            ("con .", "con_"),
+            ("nul.mix", "nul_.mix"),
+            ("Aux.tar.gz", "Aux_.tar.gz"),
+            ("COM1", "COM1_"),
+            ("lpt²", "lpt²_"),
+            ("prn ", "prn_"),
+            ("CON 2", "CON 2"),
+        ];
+        for (name, clean) in here {
+            assert_eq!(clean_name(name), clean, "{name:?}");
+        }
+        for name in [
+            "Piano", "AC/DC", "a/../b", "C:\\x", ".hidden.", "a?b <c>", "CON", "nul.mix", "COM1 ",
+            "con .", "曲？", "",
+        ] {
             let clean = clean_name(name);
             assert!(clean.is_empty() || is_plain_name(&clean), "{name:?}");
         }
@@ -856,11 +912,44 @@ mod tests {
 
     #[test]
     fn a_plain_name_stays_in_its_folder() {
-        for name in ["a", "a..b", "...", " x", "曲.wav"] {
+        for name in ["a", "a..b", " x", "曲.wav", "CONSOLE.wav", "COM0"] {
             assert!(is_plain_name(name), "{name:?}");
         }
         for name in ["", ".", "..", "a/b", "/x", "a\\b", "a\0b"] {
             assert!(!is_plain_name(name), "{name:?}");
         }
+        // What Windows reads as another name, a drive, a stream or a device.
+        let elsewhere = [
+            "...",
+            ".. ",
+            "a.",
+            "a ",
+            "C:x.wav",
+            "a.wav:s",
+            "a?",
+            "a*",
+            "<a>",
+            "a|b",
+            "\"a\"",
+            "CON",
+            "nul.wav",
+            "Com3.tar.gz",
+            "LPT¹",
+            "aux .wav",
+        ];
+        for name in elsewhere {
+            assert_eq!(is_plain_name(name), cfg!(target_os = "linux"), "{name:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_here_is_not_online_only() {
+        let dir = temp_dir("online");
+        let path = dir.join("a.wav");
+        std::fs::write(&path, b"x").unwrap();
+        assert!(!online_only(&std::fs::metadata(&path).unwrap()));
+        let entry = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap();
+        assert!(!online_only(&entry.metadata().unwrap()));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

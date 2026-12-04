@@ -52,7 +52,10 @@ step cargo clippy --all-targets --features dev-hooks -- -D warnings
 step cargo clippy -- -D warnings
 step cargo test --features dev-hooks
 if [ "$devices" = 1 ]; then
-  step cargo test --features dev-hooks -- --ignored
+  # One test at a time: tests of our own PipeWire and of real plugins clash side by side.
+  # The page inside the program is written only by scripts/check-release.sh (MELOET_ASSETS_OUT).
+  step cargo test --features dev-hooks -- --ignored --test-threads 1 \
+    --skip embedded_page::write_the_embedded_page
 fi
 step node licenses/check.mjs
 if [ "$release" = 1 ]; then

@@ -9,7 +9,7 @@ import { paintRoll, paintRollKeys, type RollPicture } from "../../src/features/p
 import { THEME_IDS, palettes, type ThemeId } from "../../src/design/themes";
 import { colors, type ColorName } from "../../src/design/tokens";
 import { Batch } from "../../src/gl/batch";
-import { hexToRgb, rgb, setColorTheme } from "../../src/gl/color";
+import { hexToRgb, setColorTheme } from "../../src/gl/color";
 import { paintKeyboard, paintMeter } from "../../src/gl/paint";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";
 import { GEOM, take } from "../support/pianoroll-fixture";

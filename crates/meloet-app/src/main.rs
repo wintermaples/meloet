@@ -168,18 +168,49 @@ fn ui_script() -> Option<String> {
 }
 
 /// Where a drag over the window is, in px of the page from the top left corner of the
-/// window's inside.
+/// window's inside. `units`: how many of the position's units make a px of the page
+/// ([`drag_units`]).
 ///
-/// On Linux the numbers are the `x` and `y` of GTK's `drag-motion` and `drag-drop` signals
-/// on the WebView (wry 0.57.2 `src/webkitgtk/drag_drop.rs`): the widget's own coordinates,
-/// which GTK counts in logical px whatever the screen's scale factor. tauri-runtime-wry
-/// 2.12.3 (`src/lib.rs`, `with_drag_drop_handler`) wraps them in a `PhysicalPosition`
-/// without scaling them, so they are not physical px here. meloet zooms with CSS variables
-/// and never the WebView's own zoom, so a logical px of the widget is a px of the page.
-/// The place `Enter` gives is the last motion before the files were known, (0, 0) when
-/// there was none; the next motion comes as an `Over`.
-fn page_px(position: &tauri::PhysicalPosition<f64>) -> (i32, i32) {
-    (position.x.round() as i32, position.y.round() as i32)
+/// tauri-runtime-wry 2.12.3 (`src/lib.rs`, `with_drag_drop_handler`) wraps the numbers wry
+/// 0.57.2 gives in a `PhysicalPosition` without scaling them, whatever they are.
+///
+/// On Linux they are the `x` and `y` of GTK's `drag-motion` and `drag-drop` signals on the
+/// WebView (wry `src/webkitgtk/drag_drop.rs`): the widget's own coordinates, which GTK counts
+/// in logical px whatever the screen's scale factor, so they are not physical px here. The
+/// place `Enter` gives is the last motion before the files were known, (0, 0) when there was
+/// none; the next motion comes as an `Over`.
+///
+/// On Windows they are the place OLE gives the drop target (`DragEnter`, `DragOver`, `Drop`),
+/// in px of the screen, turned by `ScreenToClient` into the client area of the WebView2 window
+/// wry registered the target on (wry `src/webview2/drag_drop.rs`): physical px from the top
+/// left corner of the page, as the WebView fills the window's inside (no decorations) and
+/// meloet is aware of each monitor's DPI (its manifest). `Enter` has the place of its own.
+/// `units` is what WebView2 makes of a px of the page there: its rasterization scale, which
+/// Microsoft's docs call the monitor's scale combined with the text size the person set, times
+/// its zoom.
+///
+/// meloet zooms with CSS variables and never the WebView's own zoom, so on Linux a logical px
+/// of the widget is a px of the page, and on Windows the zoom is 1.
+fn page_px(position: &tauri::PhysicalPosition<f64>, units: f64) -> (i32, i32) {
+    (
+        (position.x / units).round() as i32,
+        (position.y / units).round() as i32,
+    )
+}
+
+/// The `units` of [`page_px`] for drags over `window`: 1 on Linux; on Windows the page's scale,
+/// else the window's scale factor. Only on the main thread.
+fn drag_units(window: &WebviewWindow) -> f64 {
+    #[cfg(windows)]
+    let units = (os::pcwindow::page_scale(window))
+        .or_else(|| window.scale_factor().ok())
+        .filter(|units| units.is_finite() && *units > 0.0);
+    #[cfg(not(windows))]
+    let units = {
+        let _ = window;
+        None
+    };
+    units.unwrap_or(1.0)
 }
 
 /// The inside of the window in logical px. Only on the main thread: a getter waits for it.
@@ -572,21 +603,21 @@ fn main() {
                 // files to bring in). The core decides what they are and keeps their paths;
                 // the screen shows what the core says, and for audio files works out from the
                 // pointer's place where in the song they go.
-                let dropping = window_side.clone();
+                let (dropping, dragged) = (window_side.clone(), window.clone());
                 window.on_window_event(move |event| {
                     if let WindowEvent::DragDrop(drag) = event {
                         match drag {
                             DragDropEvent::Enter { paths, position } => {
                                 dropping.files_over(paths.clone());
-                                let (x, y) = page_px(position);
+                                let (x, y) = page_px(position, drag_units(&dragged));
                                 dropping.files_at(x, y);
                             }
                             DragDropEvent::Over { position } => {
-                                let (x, y) = page_px(position);
+                                let (x, y) = page_px(position, drag_units(&dragged));
                                 dropping.files_at(x, y);
                             }
                             DragDropEvent::Drop { paths, position } => {
-                                let (x, y) = page_px(position);
+                                let (x, y) = page_px(position, drag_units(&dragged));
                                 dropping.files_at(x, y);
                                 dropping.files_dropped(paths.clone());
                             }
@@ -618,6 +649,29 @@ fn main() {
                 core.stop();
             }
         });
+}
+
+#[cfg(test)]
+mod drops {
+    use tauri::PhysicalPosition;
+
+    use super::page_px;
+
+    #[test]
+    fn a_drag_in_px_of_the_page() {
+        let at = |x, y, units| page_px(&PhysicalPosition::new(x, y), units);
+        // Linux, and Windows at 100 %.
+        assert_eq!(at(0.0, 0.0, 1.0), (0, 0));
+        assert_eq!(at(640.0, 399.6, 1.0), (640, 400));
+        // Windows at 125 % and 150 %: the same place of the page, in more physical px.
+        assert_eq!(at(800.0, 500.0, 1.25), (640, 400));
+        assert_eq!(at(960.0, 600.0, 1.5), (640, 400));
+        assert_eq!(at(1919.0, 1199.0, 1.5), (1279, 799));
+        // 150 % with the text size at 125 %.
+        assert_eq!(at(1200.0, 750.0, 1.875), (640, 400));
+        // A place left of or above the page, as OLE may give at its edge.
+        assert_eq!(at(-3.0, -1.0, 1.5), (-2, -1));
+    }
 }
 
 #[cfg(test)]

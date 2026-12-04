@@ -1,8 +1,9 @@
 //! The development hooks that need WebView2: the page's picture (`MELOET_SNAPSHOT`, by
 //! `CapturePreview`) and the page's console on stderr (`MELOET_PAGE_LOG=1`, by the DevTools
-//! protocol).
+//! protocol). And the picture of the PC's window (`MELOET_PCWINDOW_SHOT`, by `PrintWindow`).
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::Value;
 use tauri::webview::PlatformWebview;
@@ -14,10 +15,26 @@ use webview2_com::{
     CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler,
     DevToolsProtocolEventReceivedEventHandler, take_pwstr,
 };
+use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Gdi::{
+    CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, HPALETTE, ReleaseDC,
+    SelectObject,
+};
+use windows::Win32::Graphics::Imaging::{
+    CLSID_WICImagingFactory, GUID_ContainerFormatPng, IWICImagingFactory, WICBitmapEncoderNoCache,
+    WICBitmapIgnoreAlpha,
+};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
-use windows::Win32::System::Com::{STGM_CREATE, STGM_WRITE};
+use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, CoCreateInstance, STGM_CREATE, STGM_WRITE,
+};
 use windows::Win32::UI::Shell::SHCreateStreamOnFileEx;
-use windows::core::{HSTRING, PWSTR};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+    PW_RENDERFULLCONTENT,
+};
+use windows::core::{BOOL, HSTRING, PWSTR};
 
 /// Writes the PNG of the page, and with `exit` ends the app after it. On the main thread.
 pub fn snapshot(platform: PlatformWebview, path: PathBuf, exit: Option<AppHandle>) {
@@ -69,6 +86,125 @@ fn capture(
             &stream,
             &handler,
         )
+    }
+}
+
+/// Main thread only, right after the PC's window titled `title` was asked for. 1.5 s later,
+/// prints how many windows of meloet are up with that title and draws the first into the PNG
+/// `MELOET_PCWINDOW_SHOT` names (with the edges Windows keeps around a window for resizing).
+pub fn after_pc_window(title: &'static str) {
+    let Some(path) = std::env::var_os("MELOET_PCWINDOW_SHOT").map(PathBuf::from) else {
+        return;
+    };
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        let shown = windows_titled(title);
+        eprintln!(
+            "MELOET_PCWINDOW_SHOT: {} window(s) titled {title:?}",
+            shown.len()
+        );
+        let Some(&window) = shown.first() else {
+            return;
+        };
+        match draw(HWND(window as *mut core::ffi::c_void), &path) {
+            Ok((width, height)) => {
+                eprintln!("MELOET_PCWINDOW_SHOT: {width}x{height}");
+                eprintln!("MELOET_PCWINDOW_SHOT: wrote {}", path.display());
+            }
+            Err(e) => eprintln!("MELOET_PCWINDOW_SHOT: {e}"),
+        }
+    });
+}
+
+/// The windows of this process that are on the screen with this title.
+fn windows_titled(title: &str) -> Vec<isize> {
+    struct Looking {
+        title: Vec<u16>,
+        process: u32,
+        found: Vec<isize>,
+    }
+    unsafe extern "system" fn each(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        // SAFETY: `lparam` is the `Looking` `EnumWindows` was given, alive through the call;
+        // the window is one the system just named, and the buffer is this function's.
+        unsafe {
+            let looking = &mut *(lparam.0 as *mut Looking);
+            let mut process = 0;
+            GetWindowThreadProcessId(hwnd, Some(&mut process));
+            if process == looking.process && IsWindowVisible(hwnd).as_bool() {
+                let mut text = [0u16; 256];
+                let length = usize::try_from(GetWindowTextW(hwnd, &mut text)).unwrap_or(0);
+                if text[..length] == looking.title[..] {
+                    looking.found.push(hwnd.0 as isize);
+                }
+            }
+        }
+        true.into()
+    }
+    let mut looking = Looking {
+        title: title.encode_utf16().collect(),
+        process: std::process::id(),
+        found: Vec::new(),
+    };
+    // SAFETY: the callback reads windows and writes into `looking`, which outlives the call.
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&raw mut looking as isize)) };
+    looking.found
+}
+
+/// Draws `window` as it is now into a PNG at `path`. Its size, in px of the screen.
+fn draw(window: HWND, path: &Path) -> windows::core::Result<(i32, i32)> {
+    let _com = super::pcwindow::Com::enter()?;
+    // SAFETY: the device contexts and the bitmap made here are given back and deleted here,
+    // the bitmap after it is out of its device context; COM was entered on this thread.
+    unsafe {
+        let mut rect = RECT::default();
+        GetWindowRect(window, &mut rect)?;
+        let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
+        let screen = GetDC(None);
+        let dc = CreateCompatibleDC(Some(screen));
+        let bitmap = CreateCompatibleBitmap(screen, width, height);
+        let before = SelectObject(dc, bitmap.into());
+        let printed = PrintWindow(window, dc, PRINT_WINDOW_FLAGS(PW_RENDERFULLCONTENT)).as_bool();
+        SelectObject(dc, before);
+        let _ = DeleteDC(dc);
+        ReleaseDC(None, screen);
+        let written = if printed {
+            png(bitmap, path)
+        } else {
+            Err(E_FAIL.into())
+        };
+        let _ = DeleteObject(bitmap.into());
+        written.map(|()| (width, height))
+    }
+}
+
+/// # Safety
+/// On a thread that entered COM; `bitmap` is in no device context.
+unsafe fn png(
+    bitmap: windows::Win32::Graphics::Gdi::HBITMAP,
+    path: &Path,
+) -> windows::core::Result<()> {
+    // SAFETY: as the caller says; the stream lives until the encoder is done with it.
+    unsafe {
+        let factory: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let source =
+            factory.CreateBitmapFromHBITMAP(bitmap, HPALETTE::default(), WICBitmapIgnoreAlpha)?;
+        let stream = SHCreateStreamOnFileEx(
+            &HSTRING::from(path),
+            (STGM_CREATE | STGM_WRITE).0,
+            FILE_ATTRIBUTE_NORMAL.0,
+            true,
+            None,
+        )?;
+        let encoder = factory.CreateEncoder(&GUID_ContainerFormatPng, std::ptr::null())?;
+        encoder.Initialize(&stream, WICBitmapEncoderNoCache)?;
+        let mut frame = None;
+        encoder.CreateNewFrame(&mut frame, std::ptr::null_mut())?;
+        let frame = frame.ok_or(windows::core::Error::from(E_FAIL))?;
+        frame.Initialize(None)?;
+        frame.WriteSource(&source, std::ptr::null())?;
+        frame.Commit()?;
+        encoder.Commit()
     }
 }
 

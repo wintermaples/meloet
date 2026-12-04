@@ -482,6 +482,13 @@ fn every_input_that_can_end_in_a_step_waits() {
         down: true,
     };
     assert_eq!(hold_of(&key), Hold::States);
+    // An ask of the AI link that can end in a step, or begins a batch, waits for the states
+    // too; one that reads does not.
+    for ask in [crate::ai::AiAsk::Undo, crate::ai::AiAsk::Begin { batch: 1 }] {
+        assert_eq!(hold_of(&Input::Ai(ask.clone())), Hold::States, "{ask:?}");
+    }
+    let read = Input::Ai(crate::ai::AiAsk::Proposals);
+    assert_eq!(hold_of(&read), Hold::Pass);
     for input in [Input::CloseRequested, Input::PcEnding] {
         assert_eq!(hold_of(&input), Hold::End, "{input:?}");
     }

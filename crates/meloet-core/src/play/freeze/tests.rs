@@ -658,26 +658,34 @@ fn what_waits_for_a_freeze_is_let_in_when_its_plugin_never_answers() {
 }
 
 #[test]
-fn a_freeze_that_waits_across_a_batch_is_made_before_what_came_after_it() {
+fn an_ask_of_the_ai_link_that_can_end_in_a_step_waits_for_the_freeze_and_a_read_does_not() {
     use crate::ai::{AiAnswer, AiAsk};
     use meloet_model::StepKind;
     let mut r = Rig::new();
     let (_, track, other) = surge_and_another(&mut r);
     let steps = r.undo_count() as usize;
-    let ask = |r: &mut Rig, ask: AiAsk| {
-        r.go(Input::Ai(ask));
-        let answer = r.m.take_ai_answer();
-        assert!(matches!(answer, Some(AiAnswer::Done(_))), "{answer:?}");
-    };
 
     r.cmd(freeze_cmd(track));
-    r.cmd(mute_cmd(other));
-    // The batch holds Surge XT's answer back too, behind the mute.
-    ask(&mut r, AiAsk::Begin { batch: 1 });
-    r.settle();
+    r.go(Input::Ai(AiAsk::Screen(mute_cmd(other))));
+    assert_eq!(r.m.take_ai_answer(), None, "answered when it is served");
+    r.go(Input::Ai(AiAsk::Begin { batch: 1 }));
+    assert_eq!(r.m.take_ai_answer(), None, "no batch begins over the wait");
     assert_eq!(r.undo_count() as usize, steps);
+    r.go(Input::Ai(AiAsk::Proposals));
+    let read = r.m.take_ai_answer();
+    assert!(matches!(read, Some(AiAnswer::Proposals(_))), "{read:?}");
     assert_eq!(r.m.held_counts(), (2, 0));
-    ask(&mut r, AiAsk::Rollback { batch: 1 });
+
+    // Surge XT answers: the freeze, then the mute with its answer, then the batch.
+    let answer = r.host.answers.pop_front().expect("Surge XT's state");
+    r.m.handle(answer);
+    assert_eq!(r.m.take_ai_answer(), None);
+    let mute = r.m.take_held().expect("the mute waits");
+    r.m.handle(mute);
+    let AiAnswer::Done(done) = r.m.take_ai_answer().expect("the answer to the mute") else {
+        panic!("the mute was not done")
+    };
+    assert!(done.step.is_some());
     assert_eq!(
         r.m.play().steps()[steps..],
         [
@@ -690,5 +698,28 @@ fn a_freeze_that_waits_across_a_batch_is_made_before_what_came_after_it() {
             }
         ]
     );
+    let begin = r.m.take_held().expect("the batch waits");
+    r.m.handle(begin);
+    let begun = r.m.take_ai_answer();
+    assert!(matches!(begun, Some(AiAnswer::Done(_))), "{begun:?}");
     assert_eq!(r.m.held_counts(), (2, 2));
+}
+
+#[test]
+fn a_wait_for_states_that_was_forgotten_does_not_make_the_next_duplicate_a_freeze() {
+    let mut r = Rig::new();
+    let (_, track, _) = surge_and_another(&mut r);
+    r.cmd(freeze_cmd(track));
+    // A step taken back past the wait: the freeze is given up.
+    let undo = Input::Command(Command::Song(SongCommand::Undo));
+    r.go(Input::Held(Box::new(undo)));
+    r.settle();
+    let id = TrackId(track);
+    assert!(!r.m.play().song().doc.is_frozen(id));
+    let tracks = r.m.view().song.tracks.len();
+
+    r.cmd(Command::Tracks(TracksCommand::DuplicateTrack { track }));
+    r.settle();
+    assert!(!r.m.play().song().doc.is_frozen(id), "it was to be copied");
+    assert_eq!(r.m.view().song.tracks.len(), tracks + 1);
 }

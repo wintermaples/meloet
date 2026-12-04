@@ -379,9 +379,13 @@ fn a_set_whose_track_is_frozen_before_the_plugin_says_its_state_ends_as_frozen()
     let mut r = Rig::new();
     let (surge, track, place) = surge(&mut r);
     let frozen = freeze(&mut r, track);
-    // Taken on: the track is not frozen until its plugins said their states.
+    r.settle();
+    r.cmd(Command::Song(SongCommand::Undo));
+    // Taken on: the track is not frozen. The freeze is done again before the plugin says
+    // its state.
     let ticket = set(&mut r, place, &[(LEVEL, 0.9)]);
-    let steps = r.undo_count() + 1;
+    r.cmd(Command::Song(SongCommand::Redo));
+    let steps = r.undo_count();
     r.settle();
     assert!(r.m.play().song().doc.is_frozen(TrackId(track)));
     let set = ended(&mut r, ticket);

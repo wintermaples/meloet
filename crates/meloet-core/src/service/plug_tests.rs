@@ -651,3 +651,45 @@ fn surge_xt_a_duplicated_track_sounds_the_same() {
     drop(core);
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// An ask of the AI link that comes while a copy waits for the states of its plugins is
+/// served after the copy, and answered then.
+#[test]
+fn an_ask_of_the_ai_link_while_a_copy_waits_for_its_plugin_is_answered_after_the_copy() {
+    use crate::ai::{AiAnswer, AiAsk};
+    use meloet_protocol::{MixerCommand, StepName};
+    let root = meloet_testkit::temp_dir("plug-duplicate-ai");
+    let core = Core::start(options(&root));
+    state_when(&core, "the scan", |s| s.library.plugins.len() == 2);
+    let sine = SoundRef::Plugin { key: SINE.into() };
+    core.send(Command::Shelf(ShelfCommand::OpenShelf {
+        mode: ShelfMode::NewTrack,
+    }));
+    core.send(Command::Shelf(ShelfCommand::ShelfSelectSound {
+        sound: Some(sine.clone()),
+    }));
+    state_when(&core, "the sine is read", |s| {
+        s.shelf.selected_sound == Some(sine.clone()) && s.shelf.loading_sound.is_none()
+    });
+    core.send(Command::Shelf(ShelfCommand::ShelfConfirm));
+    let track = core.snapshot().state.song.tracks[1].id;
+    let steps = core.snapshot().state.song.undo_count;
+
+    // Both are with the core thread before the plugin can have answered.
+    core.send(Command::Tracks(TracksCommand::DuplicateTrack { track }));
+    let mute = Command::Mixer(MixerCommand::ToggleMute { track });
+    let AiAnswer::Done(done) = core.ai(AiAsk::Screen(mute)) else {
+        panic!("the mute was not done")
+    };
+    assert_eq!(done.step.map(|row| row.name), Some(StepName::Mute));
+    assert_eq!(done.undo_count, steps + 2);
+    let rows = core.history_rows(steps + 1, steps + 2);
+    let names: Vec<StepName> = rows.into_iter().map(|row| row.name).collect();
+    assert_eq!(names, [StepName::DuplicateTrack, StepName::Mute]);
+    let state = core.snapshot().state;
+    assert_eq!(state.song.tracks.len(), 3);
+    assert!(state.song.tracks[1].muted);
+    assert!(!state.song.tracks[2].muted, "copied before it was muted");
+    drop(core);
+    let _ = std::fs::remove_dir_all(root);
+}

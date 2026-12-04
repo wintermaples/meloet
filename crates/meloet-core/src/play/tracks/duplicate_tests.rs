@@ -252,13 +252,6 @@ fn the_plugins_of_the_copy_start_from_the_ones_that_sound() {
     let serial = asks[0].1;
     assert_eq!(asks, [(surge, serial), (comp, serial)]);
     assert_eq!(ids(&m), [1, 2]);
-    assert!(
-        copy_asks(&cmd(
-            &mut m,
-            Command::Tracks(TracksCommand::DuplicateTrack { track: 2 })
-        ))
-        .is_empty()
-    );
     assert!(said(&mut m, surge, serial, Some(&[9, 9])).is_empty());
     assert_eq!(ids(&m), [1, 2], "until every one has answered");
 
@@ -317,6 +310,20 @@ fn the_plugins_of_the_copy_start_from_the_ones_that_sound() {
 }
 
 /// The asks for the states of a track to copy: ticket and the number of the duplicate.
+/// An intent that did not wait for the copy whose states are asked for.
+fn past(m: &mut Model, command: Command) {
+    m.handle(Input::Held(Box::new(Input::Command(command))));
+}
+
+/// What the core thread does after every input: serves what waited.
+fn serve(m: &mut Model) -> Vec<Effect> {
+    let mut effects = Vec::new();
+    while let Some(held) = m.take_held() {
+        effects.extend(m.handle(held));
+    }
+    effects
+}
+
 fn copy_asks(effects: &[Effect]) -> Vec<(u64, u64)> {
     (effects.iter())
         .filter_map(|e| match e {
@@ -444,7 +451,8 @@ fn a_step_taken_back_while_the_states_are_asked_for_leaves_no_copy() {
         Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
     ))[0]
         .1;
-    cmd(&mut m, Command::Song(SongCommand::Undo));
+    // Past the wait that keeps an intent behind the copy.
+    past(&mut m, Command::Song(SongCommand::Undo));
     assert!(said(&mut m, surge, serial, Some(&[9])).is_empty());
     assert_eq!(ids(&m), [1, 2]);
     assert_eq!(
@@ -458,7 +466,7 @@ fn a_step_taken_back_while_the_states_are_asked_for_leaves_no_copy() {
         Command::Tracks(TracksCommand::DuplicateTrack { track: 2 }),
     ))[0]
         .1;
-    cmd(&mut m, Command::Song(SongCommand::NewSong));
+    past(&mut m, Command::Song(SongCommand::NewSong));
     assert!(said(&mut m, surge, serial, Some(&[9])).is_empty());
     assert_eq!(m.view().song.tracks.len(), 1);
     assert_eq!(m.view().song.undo_count, 0);
@@ -592,4 +600,81 @@ fn nothing_is_copied_while_recording() {
     );
     assert_eq!(ids(m), [1]);
     assert_eq!(m.view().song.undo_count, 0);
+}
+
+#[test]
+fn what_is_done_while_a_copy_waits_for_its_plugins_comes_after_it_in_the_history() {
+    use meloet_model::StepKind;
+    let mut m = rigged();
+    let surge = surge_loaded(&mut m);
+    let duplicate = || Command::Tracks(TracksCommand::DuplicateTrack { track: 2 });
+    let serial = copy_asks(&cmd(&mut m, duplicate()))[0].1;
+    // An undo, a second copy and a freeze of the track: each waits for its turn.
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ToggleMute { track: 1 }),
+    );
+    cmd(&mut m, Command::Song(SongCommand::Undo));
+    assert!(copy_asks(&cmd(&mut m, duplicate())).is_empty());
+    let clip = meloet_protocol::ArrangeCommand::CreateClip { track: 2, tick: 0 };
+    cmd(&mut m, Command::Arrange(clip));
+    cmd(
+        &mut m,
+        Command::Tracks(TracksCommand::SetFrozen { track: 2, on: true }),
+    );
+    assert_eq!(m.view().song.undo_count, 0);
+    assert_eq!(ids(&m), [1, 2]);
+    assert_eq!(m.held_counts(), (5, 0));
+
+    // The copy, then the mute and its undo, then the second copy asks Surge XT again.
+    said(&mut m, surge, serial, Some(&[9]));
+    let second = copy_asks(&serve(&mut m));
+    assert_eq!(second.len(), 1, "{second:?}");
+    assert_eq!(ids(&m).len(), 3);
+    assert_eq!(m.view().song.undo_count, 1, "the mute was taken back");
+    assert_eq!(m.held_counts(), (5, 3));
+    said(&mut m, surge, second[0].1, Some(&[9]));
+    // The second copy, the clip, and then the freeze asks.
+    let third = copy_asks(&serve(&mut m));
+    assert_eq!(third.len(), 1, "{third:?}");
+    assert_eq!(ids(&m).len(), 4);
+    said(&mut m, surge, third[0].1, Some(&[9]));
+    assert!(serve(&mut m).is_empty());
+    assert!(m.play().song().doc.is_frozen(TrackId(2)));
+    let kinds = m.play().steps();
+    assert!(
+        matches!(
+            kinds[..],
+            [
+                StepKind::DuplicateTrack { .. },
+                StepKind::DuplicateTrack { .. },
+                StepKind::CreateClip { .. },
+                StepKind::Freeze { .. }
+            ]
+        ),
+        "{kinds:?}"
+    );
+}
+
+#[test]
+fn what_waits_for_a_copy_is_let_in_when_its_plugin_never_answers() {
+    let mut m = rigged();
+    surge_loaded(&mut m);
+    let duplicate = Command::Tracks(TracksCommand::DuplicateTrack { track: 2 });
+    assert_eq!(copy_asks(&cmd(&mut m, duplicate)).len(), 1);
+    cmd(
+        &mut m,
+        Command::Mixer(MixerCommand::ToggleMute { track: 1 }),
+    );
+    assert_eq!(m.view().song.undo_count, 0);
+    let due = m.wake_at_us().expect("the wait has an end");
+    m.set_now(due, None);
+    let loads_of_the_copy = loads(&m.handle(Input::Tick));
+    // The copy has the state the song has, as when a plugin cannot say its state.
+    let states: Vec<PlugState> = loads_of_the_copy.into_iter().map(|l| l.2).collect();
+    assert_eq!(states, [PlugState::Bytes(Arc::from([1u8, 2, 3]))]);
+    assert_eq!(m.view().song.undo_count, 1);
+    serve(&mut m);
+    assert_eq!(m.view().song.undo_count, 2);
+    assert!(m.view().song.tracks[0].muted);
 }

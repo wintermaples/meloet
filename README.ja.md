@@ -129,7 +129,7 @@ cargo run --release -p meloet-app
 scripts/check-all.sh
 ```
 
-準備、確かめかた、deb の作りかた、開発用の道具は、[`docs/development/`](docs/development/README.md)（英語。OS ごとの案内は [Ubuntu](docs/development/ubuntu.md)）にあります。
+準備、確かめかた、deb の作りかた、開発用の道具は、[`docs/development/`](docs/development/README.md)（英語。OS ごとの案内は [Ubuntu](docs/development/ubuntu.md)、[Windows](docs/development/windows.md)）にあります。
 
 ## ライセンス
 

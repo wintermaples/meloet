@@ -8,7 +8,7 @@ import { fakeScene, FAKE_TABLES, fakeParamTable } from "../../../scenes";
 import { ParamTableBook } from "../../../src/bridge/paramTable";
 import { EFFECT_PARAMS } from "../../../src/bridge/types";
 import ParamsPanel from "../../../src/features/params/ParamsPanel.svelte";
-import { contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu } from "../../../src/parts/menu/contextMenuState.svelte";
 import { paramUi } from "../../../src/state/paramUi.svelte";
 import * as app from "../../support/fake-app.svelte";
 

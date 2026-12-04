@@ -16,6 +16,24 @@ for arg in "$@"; do
 done
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=scripts/env.sh
+. scripts/env.sh
+
+# On Windows meloet-app waits for its Windows shell (WebView2): `built` is every other crate, and
+# clippy looks at all of them. `tests` leaves out the crates whose tests wait for their Windows code,
+# `test_lint` those whose tests do not compile there yet. The lists only shrink
+# (docs/development/windows.md).
+built=()
+test_lint=()
+tests=()
+case "$(uname -s)" in
+  MINGW* | MSYS*)
+    built=(--workspace --exclude meloet-app)
+    test_lint=("${built[@]}" --exclude meloet-core)
+    tests=("${test_lint[@]}" --exclude meloet-engine --exclude meloet-export --exclude meloet-os
+      --exclude meloet-songfile --exclude meloet-sound --exclude meloet-soundfiles)
+    ;;
+esac
 
 step() {
   printf '\n== %s\n' "$*"
@@ -48,13 +66,13 @@ step node tools/arch/ui_graph.mjs --check
 step node tools/arch/ui_graph.mjs --self-test
 # The tests reach the development hooks (docs/architecture.md 23-11); the second clippy looks at
 # the programs as they are handed out, without them.
-step cargo clippy --all-targets --features dev-hooks -- -D warnings
-step cargo clippy -- -D warnings
-step cargo test --features dev-hooks
+step cargo clippy "${test_lint[@]}" --all-targets --features dev-hooks -- -D warnings
+step cargo clippy "${built[@]}" -- -D warnings
+step cargo test "${tests[@]}" --features dev-hooks
 if [ "$devices" = 1 ]; then
   # One test at a time: tests of our own PipeWire and of real plugins clash side by side.
   # The page inside the program is written only by scripts/check-release.sh (MELOET_ASSETS_OUT).
-  step cargo test --features dev-hooks -- --ignored --test-threads 1 \
+  step cargo test "${tests[@]}" --features dev-hooks -- --ignored --test-threads 1 \
     --skip embedded_page::write_the_embedded_page
 fi
 step node licenses/check.mjs

@@ -9,7 +9,7 @@ import type { GlRect } from "../../gl/slot";
 import { BRACKET_CLOSE, BRACKET_OPEN, RANGE_MARK, STATUS_JOIN, t } from "../../text";
 import type { TempoMap } from "../../time/tempoMap";
 import { tickToX, xToTick, type View } from "../../geom/lanes";
-import type { MenuEntry, MenuRow } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry, MenuRow } from "../../parts/menu/contextMenuState.svelte";
 import { freqText } from "../../model/eq";
 
 export type ClashLook = "clear" | "some" | "strong";

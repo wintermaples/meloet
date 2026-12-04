@@ -5,7 +5,7 @@
 <script lang="ts">
   import { t } from "../text";
   import type { BoxAt } from "./place";
-  import { tip } from "./tip.svelte";
+  import { tip } from "./tipState.svelte";
   import { menuOpened } from "./menu/openMenu";
   import MenuList from "./menu/MenuList.svelte";
   import type { ListEntry, ListRow } from "./menu/list";

@@ -6,7 +6,7 @@ import type { AppState, Change, Command, UnaddAskView } from "../../../src/bridg
 import { fakeScene, type FakeState } from "../../../scenes";
 import { FLUID } from "../../../scenes";
 import { reduceUnadd } from "../../../scenes";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import Shelf from "../../../src/features/shelf/Shelf.svelte";
 import { SFZ_HEADING } from "../../../src/features/shelf/shelfList";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";

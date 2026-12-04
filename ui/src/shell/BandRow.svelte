@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Band } from "../bridge";
   import { space } from "../design/tokens";
-  import { term } from "../parts/tip.svelte";
+  import { term } from "../parts/tipState.svelte";
   import { current, send } from "../state/app.svelte";
   import { t } from "../text";
   import { bandCountsShown, bandTabWidth, textWidth } from "../parts/fit";

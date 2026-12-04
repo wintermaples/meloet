@@ -5,7 +5,7 @@ import type { AppState } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import InputMeter from "../../../src/features/input/InputMeter.svelte";
-import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { colors } from "../../../src/design/tokens";
 import { Batch } from "../../../src/gl/batch";

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Command, CompareView, InsertRef, InsertView } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import { reduceCompare } from "../../../scenes";
-import type { MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import type { MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import CompareBox from "../../../src/features/mixer/CompareBox.svelte";
 import { compareLine, compareNote, comparable, sameInsert, slotListenText } from "../../../src/features/mixer/compare";
 import InsertSlot from "../../../src/features/mixer/InsertSlot.svelte";

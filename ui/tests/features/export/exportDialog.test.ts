@@ -7,7 +7,7 @@ import { fakeScene, type FakeState } from "../../../scenes";
 import ExportDialog from "../../../src/features/export/ExportDialog.svelte";
 import { isCut } from "../../../src/features/export/cutHead";
 import { detailsSummary, leftText, lengthText, peakNumber, spanText } from "../../../src/features/export/exportText";
-import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { handleKeydown } from "../../../src/commands/keydown";
 import { SHOW_EVERY_MS } from "../../../src/state/audioWork.svelte";

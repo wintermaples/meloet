@@ -6,3 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+
+[dev-dependencies]
+# Writing the tables for the screen.
+meloet-testkit = { workspace = true }

@@ -14,7 +14,7 @@ import * as G from "../../../src/features/pianoroll/geom";
 import PianoRoll from "../../../src/features/pianoroll/PianoRoll.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { Batch } from "../../../src/gl/batch";
-import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenuState.svelte";
 import { runFrameCallbacks, watchSlots, type GlSlot } from "../../../src/gl/slot";
 import { DEFAULT_ROW_PX, prView, pxPerTick, rowHeight } from "../../../src/state/view.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";

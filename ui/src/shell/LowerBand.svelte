@@ -2,7 +2,7 @@
      The mixer is the tool row (the signal flow text and the meter unit; the scene mixer; 「ミュートのセット ▾」 and 「残したミックス ▾」, which go into the overflow part when the row has no room, mock LA-Mix720) and the strips (mixer/MixerStrips.svelte). The undo history is history/HistoryHead.svelte and history/HistoryList.svelte. The heading row is the top row of the band in and F-History. Pressing 「▾ 名前」 folds the band. -->
 <script lang="ts">
   import type { Band } from "../bridge";
-  import { term, tipWhenCut } from "../parts/tip.svelte";
+  import { term, tipWhenCut } from "../parts/tipState.svelte";
   import { current, send } from "../state/app.svelte";
   import { t, type TextKey } from "../text";
   import { HistoryHead, HistoryList } from "../features/history";
@@ -12,7 +12,7 @@
   import Button from "../parts/Button.svelte";
   import Overflow from "../parts/Overflow.svelte";
   import { fold, type Folded, type FoldStep } from "../parts/fit";
-  import { listEntries } from "../parts/menu/contextMenu.svelte";
+  import { listEntries } from "../parts/menu/contextMenuState.svelte";
   import type { ListEntry } from "../parts/menu/list";
   import type { BoxAt } from "../parts/place";
 
@@ -145,7 +145,7 @@
     border-bottom: var(--line-hair) solid var(--color-gray-6);
     white-space: nowrap;
   }
-  /* The sentence is the part cut with 「…」 (its whole text shows on hover, parts/tip.svelte.ts); the unit stays. */
+  /* The sentence is the part cut with 「…」 (its whole text shows on hover, parts/tipState.svelte.ts); the unit stays. */
   .flow {
     min-width: 0;
     overflow: hidden;

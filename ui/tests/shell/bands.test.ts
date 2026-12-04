@@ -15,7 +15,7 @@ import RightRail from "../../src/shell/RightRail.svelte";
 import Transport from "../../src/features/transport/Transport.svelte";
 import { tokensAt, type Scale } from "../../src/design/tokens";
 import { closeMenu, menuVisible } from "../../src/parts/menu/openMenu";
-import { hideTip, tipView } from "../../src/parts/tip.svelte";
+import { hideTip, tipView } from "../../src/parts/tipState.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";
 import * as app from "../support/fake-app.svelte";
 import { take } from "../support/pianoroll-fixture";

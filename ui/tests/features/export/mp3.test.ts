@@ -7,7 +7,7 @@ import { fakeScene, reduceExport, type FakeState } from "../../../scenes";
 import ExportDialog from "../../../src/features/export/ExportDialog.svelte";
 import { exportedDetails, exportedOpen } from "../../../src/features/export/exported";
 import { detailsSummary, runShown } from "../../../src/features/export/exportText";
-import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { exportShown } from "../../../src/state/exportShown.svelte";
 import * as app from "../../support/fake-app.svelte";
 

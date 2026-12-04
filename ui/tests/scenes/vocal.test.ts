@@ -1,5 +1,6 @@
 // Protocol 23: vocal tracks, inputs, monitor, the deep part of the sound settings, measuring latency, the mic meter,
 // the rest of 92 (19-A, 92-3, 92-19). The shapes, the fake scenes, and the (what) texts. The screen parts come in the second step.
+import { filePath } from "../support/here";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, Command, SelectedParams, StatusMessage, StepName, StepWhat, TrackView } from "../../src/bridge";
@@ -139,7 +140,7 @@ describe("fake scenes (F7-VocalTrack, F7-VocalRec, F7-TwoRec, F7-Latency, F7-Set
   ];
 
   it("the names of these scenes each appear only once (they do not overwrite earlier scenes)", () => {
-    const here = decodeURIComponent(new URL(import.meta.url).pathname);
+    const here = filePath(import.meta.url);
     const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../../scenes/fake.ts`));
     const start = source.indexOf("export const SCENES");
     const end = source.indexOf("\n};", start);

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { windowFrame, type AppState, type ClipView, type Command } from "../../../src/bridge";
 import { fakeScene, fakeState } from "../../../scenes";
 import ContextMenu from "../../../src/parts/menu/ContextMenu.svelte";
-import { closeContextMenu, contextMenu, openContextMenu } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, openContextMenu } from "../../../src/parts/menu/contextMenuState.svelte";
 import MenuBar from "../../../src/shell/menu/MenuBar.svelte";
 import { closeMenuBar, menuBar } from "../../../src/state/menuBar.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../../src/shell/menu/menus";

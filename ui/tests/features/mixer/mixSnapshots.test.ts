@@ -8,7 +8,7 @@ import { reduceMixListen, reduceMixSnapshots } from "../../../scenes";
 import { MIX_SNAPSHOT_NAME_MAX, MIX_SNAPSHOTS_MAX, mixSnapshotName } from "../../../src/bridge/mixSnapshots";
 import { stepNameText } from "../../../src/features/history/stepText";
 import LowerBand from "../../../src/shell/LowerBand.svelte";
-import { closeContextMenu, contextMenu, listEntries, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, listEntries, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { topMenus, type ListRow } from "../../../src/shell/menu/menus";
 import MixListenBox from "../../../src/features/mixer/MixListenBox.svelte";
 import { heardHere, listenStepCommand, mixListenButtons, mixListenNotes, mixListenTitle, sameMix } from "../../../src/features/mixer/mixListen";

@@ -4,7 +4,7 @@
 import type { Command, KeyboardView, KeysRecordingView, SongView, TrackView, VocalRecordingView } from "../bridge";
 import { frozen } from "../model/params";
 import { BRACKET_CLOSE, BRACKET_OPEN, t } from "../text";
-import type { MenuEntry } from "./menu/contextMenu.svelte";
+import type { MenuEntry } from "./menu/contextMenuState.svelte";
 
 type Tracks = Pick<SongView, "tracks" | "keysTarget">;
 

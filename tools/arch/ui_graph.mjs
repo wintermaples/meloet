@@ -18,6 +18,8 @@
 // `tests`. Imports are read with TypeScript's preProcessFile from the installed `typescript` (no
 // new dependency): `import`, `export ... from`, `import()`, and in `.svelte` files the `<script>`
 // blocks. Only relative imports are files of the graph; package imports are checked by "packages".
+// --check also fails when two files of one folder differ only in case once a last ".ts", ".js" or
+// ".mjs" is dropped (`Tip.svelte` and `tip.svelte.ts`).
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -84,6 +86,7 @@ class Graph {
       if (extra !== this.tests) all.push(...walk(join(this.root, extra)));
     }
     this.known = new Set(all.map((f) => posix(relative(this.root, f))));
+    this.readCaseClashes();
     for (const abs of all) {
       const file = posix(relative(this.root, abs));
       if (!CODE.test(file) || file.endsWith(".d.ts")) continue;
@@ -95,6 +98,22 @@ class Graph {
       if (file.startsWith(this.tests + "/") && code.includes("vi.")) this.readMocks(file, code);
     }
     return this;
+  }
+
+  // On a disk that ignores case, `./tip.svelte` may open `Tip.svelte` instead of `tip.svelte.ts`.
+  readCaseClashes() {
+    this.caseClashes = [];
+    const seen = new Map();
+    for (const file of this.known) {
+      const slash = file.lastIndexOf("/");
+      const name = file.slice(slash + 1).replace(/\.(ts|js|mjs)$/, "");
+      const key = `${file.slice(0, slash)}/${name.toLowerCase()}`;
+      if (!seen.has(key)) seen.set(key, []);
+      seen.get(key).push(file);
+    }
+    for (const files of seen.values()) {
+      for (let i = 1; i < files.length; i++) this.caseClashes.push([files[0], files[i]]);
+    }
   }
 
   resolveFrom(file, spec) {
@@ -320,6 +339,9 @@ function check(graph) {
     }
   }
   problems.push(...pureProblems(graph), ...sharedProblems(graph));
+  for (const [a, b] of graph.caseClashes) {
+    problems.push(`${a} and ${b} differ only in case once ".ts", ".js" or ".mjs" is dropped: a disk that ignores case (Windows) may open one for the other; rename one`);
+  }
   problems.push(...graph.missing, ...graph.runes);
   for (const m of graph.mocks) {
     if (m.to === null) problems.push(`${m.file}:${m.line}: vi.${m.call}("${m.spec}") names no file (vitest would mock nothing, and say nothing)`);
@@ -535,6 +557,10 @@ function selfTest() {
     ["a feature that reaches past another's face fails", () => put("ui/src/features/y/b.ts", 'import { s } from "../x/index";\nexport const u = s;\n'), 1, "features/y -> features/x is not a listed edge between features"],
     ["an outside page that imports its start statically fails", () => put("ui/scenes/main.ts", 'import "../src/shell/main";\n'), 1, "scenes may import only design, and start shell/main.ts by import()"],
     ["something in src that imports an outside group fails", () => put("ui/src/state/door.ts", 'export { start } from "../../scenes/main";\n'), 1, "nothing in ui/src imports scenes"],
+    ["two names that differ only in case in one folder fail", () => {
+      put("ui/src/state/Tip.svelte", "<p>tip</p>\n");
+      put("ui/src/state/tip.svelte.ts", "export const tip = $state({ on: false });\n");
+    }, 1, "ui/src/state/Tip.svelte and ui/src/state/tip.svelte.ts differ only in case"],
   ];
   let failed = 0;
   for (const [name, change, code, want] of cases) {

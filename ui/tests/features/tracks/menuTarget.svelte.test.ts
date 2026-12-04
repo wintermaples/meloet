@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AppState, TrackView } from "../../../src/bridge";
 import { fakeScene } from "../../../scenes";
 import TrackHeads from "../../../src/features/tracks/TrackHeads.svelte";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { trackEdit } from "../../../src/state/trackEdit.svelte";
 import * as app from "../../support/fake-app.svelte";
 

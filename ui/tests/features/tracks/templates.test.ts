@@ -6,7 +6,7 @@ import type { AppState, InsertRef } from "../../../src/bridge";
 import { TEMPLATE_NAME_MAX } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import { fakeTemplate, reduceTemplates } from "../../../scenes";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import type { ListRow } from "../../../src/shell/menu/menus";
 import { insertMenu } from "../../../src/features/mixer/insertMenu";
 import TemplateBox from "../../../src/features/tracks/TemplateBox.svelte";

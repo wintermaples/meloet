@@ -16,7 +16,7 @@
   import type { Scale } from "../../design/tokens";
   import { keyboardLayout } from "../../gl/keyboard";
   import { glRegion, glSlot } from "../../gl/slot";
-  import { term, tip, tipOf } from "../../parts/tip.svelte";
+  import { term, tip, tipOf } from "../../parts/tipState.svelte";
   import { current, onEvent, post, send } from "../../state/app.svelte";
   import { OCTAVE_HIGHEST, OCTAVE_LOWEST, octaveNote, switchTypedKeys } from "./typed.svelte";
   import { keyboardName } from "../../model/keyboardName";

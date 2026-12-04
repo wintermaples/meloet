@@ -11,7 +11,7 @@
   import type { ListEntry } from "../../parts/menu/list";
   import { CC_ORDER, allShown, sameFit, type CcRowPart, type RowFit } from "./toolbarFit";
   import { menuOpened } from "../../parts/menu/openMenu";
-  import { term } from "../../parts/tip.svelte";
+  import { term } from "../../parts/tipState.svelte";
   import { termParts } from "../../model/format";
   import { metrics } from "../../state/metrics.svelte";
   import * as G from "./geom";

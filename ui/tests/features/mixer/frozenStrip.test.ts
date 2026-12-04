@@ -9,7 +9,7 @@ import { fakeScene } from "../../../scenes";
 import { handleKeydown, type KeyDeps } from "../../../src/commands/keydown";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { insertMenu } from "../../../src/features/mixer/insertMenu";
-import { contextMenu, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { t } from "../../../src/text";
 import * as app from "../../support/fake-app.svelte";
 

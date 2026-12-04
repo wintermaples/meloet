@@ -7,7 +7,7 @@
   import { chordText, shortcutMap } from "../../commands/shortcuts";
   import { glRegion, glSlot, type GlSlot } from "../../gl/slot";
   import { menuOpened } from "../../parts/menu/openMenu";
-  import { term, tip } from "../../parts/tip.svelte";
+  import { term, tip } from "../../parts/tipState.svelte";
   import { current, onTelemetry, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";

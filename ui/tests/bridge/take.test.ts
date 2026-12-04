@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { filePath } from "../support/here";
 import { describe, expect, it } from "vitest";
 import { encodeTake } from "../../scenes";
 import { CONTROL_CC, NO_FROM, TakeStore, decodeTake } from "../../src/bridge/take";
@@ -7,7 +8,7 @@ import { TICKS_PER_QUARTER as TPQ } from "../../src/time/ticks";
 import expected from "../fixtures/take-v2.json";
 
 function fixtureBytes(): Uint8Array {
-  const here = decodeURIComponent(new URL(import.meta.url).pathname);
+  const here = filePath(import.meta.url);
   const dir = here.slice(0, here.lastIndexOf("/"));
   return new Uint8Array(readFileSync(`${dir}/../fixtures/take-v2.bin`));
 }

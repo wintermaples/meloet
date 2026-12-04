@@ -13,7 +13,7 @@ import { keyListGroups } from "../../src/commands/keyList";
 import { checkChord, chordText } from "../../src/commands/shortcuts";
 import { mixSnapshotBox } from "../../src/features/mixer/mixSnapshots.svelte";
 import { trackContextMenu } from "../../src/features/tracks/trackMenu";
-import { listEntries } from "../../src/parts/menu/contextMenu.svelte";
+import { listEntries } from "../../src/parts/menu/contextMenuState.svelte";
 import { t } from "../../src/text";
 import * as app from "../support/fake-app.svelte";
 

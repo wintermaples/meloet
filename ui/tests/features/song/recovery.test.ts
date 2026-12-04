@@ -6,7 +6,7 @@ import { fakeScene } from "../../../scenes";
 import RecoveryHint from "../../../src/features/song/RecoveryHint.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { dayAndTime, termParts } from "../../../src/model/format";
-import { TIP_DELAY_MS, tipView } from "../../../src/parts/tip.svelte";
+import { TIP_DELAY_MS, tipView } from "../../../src/parts/tipState.svelte";
 import * as app from "../../support/fake-app.svelte";
 
 vi.mock("../../../src/state/app.svelte", () => import("../../support/fake-app.svelte"));

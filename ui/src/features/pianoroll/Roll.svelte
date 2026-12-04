@@ -26,12 +26,12 @@
   import { everyGlFrame, glRegion, glSlot, type GlSlot } from "../../gl/slot";
   import { platformOf } from "../../commands/chords";
   import HScrollbar from "../../parts/HScrollbar.svelte";
-  import { term, tipAround } from "../../parts/tip.svelte";
+  import { term, tipAround } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { termParts, textParts } from "../../model/format";
   import { aiPointMenuRow } from "../ai";
-  import { closeContextMenu, openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { closeContextMenu, openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import * as AG from "../../geom/lanes";
   import * as TimeBars from "../../time/bars";
   import * as Ruler from "../../geom/ruler";

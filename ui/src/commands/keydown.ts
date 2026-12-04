@@ -4,7 +4,7 @@ import { clockOffsetUs, historyRowBook, type AppState, type Command } from "../b
 import { aboutBack } from "../state/about.svelte";
 import { aiRecordBack } from "../features/ai/aiRecord";
 import { keyListBack } from "../features/help/keyList.svelte";
-import { closeContextMenu } from "../parts/menu/contextMenu.svelte";
+import { closeContextMenu } from "../parts/menu/contextMenuState.svelte";
 import { closeMenuBar, openMenuBar } from "../state/menuBar.svelte";
 import {
   pianoRollCommand,
@@ -32,7 +32,7 @@ import { sectionOrderBack } from "../features/timeline/sectionOrder.svelte";
 import { knobEsc } from "../features/input/learnMenu";
 import { closeMenu, menuVisible } from "../parts/menu/openMenu";
 import { palette, togglePalette } from "../state/palette.svelte";
-import { hideTip, tipVisible } from "../parts/tip.svelte";
+import { hideTip, tipVisible } from "../parts/tipState.svelte";
 import { current } from "../state/app.svelte";
 import { copied } from "../state/copied";
 import {

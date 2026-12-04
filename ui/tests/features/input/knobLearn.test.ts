@@ -7,7 +7,7 @@ import { createFakeTransport, fakeScene } from "../../../scenes";
 import { knobTieText } from "../../../src/features/history/stepText";
 import KnobTies from "../../../src/features/input/KnobTies.svelte";
 import { insertKnob, knobEsc, learnRow, openLearnMenu, pluginKnob } from "../../../src/features/input/learnMenu";
-import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { closeMenu, menuVisible } from "../../../src/parts/menu/openMenu";
 import { t } from "../../../src/text";
 import { enTexts } from "../../../src/text/en";

@@ -1,5 +1,6 @@
 // Protocol 24: audio clips, putting in and dragging in sound files, missing sounds, the 160 row, peaks.
 // The shapes, the fake scenes, and the status line and history texts. The screen parts come in the second step.
+import { filePath } from "../support/here";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, AudioClipView, Command, Event, SelectedParams, StatusMessage, StepName, StepWhat, TrackView } from "../../src/bridge";
@@ -187,7 +188,7 @@ describe("fake scenes (F7-AudioEdit, F7-AudioDrop, F7-AudioMissing, R11-Audio)",
   });
 
   it("each scene name appears once (apart from the older paramMany6, no name is defined twice)", () => {
-    const here = decodeURIComponent(new URL(import.meta.url).pathname);
+    const here = filePath(import.meta.url);
     const source = new TextDecoder().decode(readFileSync(`${here.slice(0, here.lastIndexOf("/"))}/../../scenes/fake.ts`));
     const names = [...source.matchAll(/^SCENES\.(\w+) = /gm)].map((m) => m[1]!);
     const twice = [...new Set(names.filter((n, i) => names.indexOf(n) !== i))].sort();

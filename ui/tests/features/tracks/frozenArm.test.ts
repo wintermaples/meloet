@@ -7,7 +7,7 @@ import type { AppState, Command } from "../../../src/bridge";
 import { fakeScene, type FakeState } from "../../../scenes";
 import { handleKeydown, type KeyDeps } from "../../../src/commands/keydown";
 import { keysInRows } from "../../../src/parts/keysIn";
-import { contextMenu, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuEntry, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { topMenus, type ListEntry, type ListRow } from "../../../src/shell/menu/menus";
 import TrackHeads from "../../../src/features/tracks/TrackHeads.svelte";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";

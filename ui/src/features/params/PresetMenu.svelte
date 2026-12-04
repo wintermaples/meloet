@@ -10,7 +10,7 @@
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import { menuOpened } from "../../parts/menu/openMenu";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { presetName } from "./presetName";
   import { charLimit } from "../../parts/charLimit";
 

@@ -4,11 +4,11 @@
 <script lang="ts">
   import type { ClashView, TrackView } from "../../bridge";
   import { glSlot } from "../../gl/slot";
-  import { tipOf } from "../../parts/tip.svelte";
+  import { tipOf } from "../../parts/tipState.svelte";
   import { send } from "../../state/app.svelte";
   import type { TempoMap } from "../../time/tempoMap";
   import type { View } from "../../geom/lanes";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { metrics } from "../../state/metrics.svelte";
   import * as C from "./clash";
 

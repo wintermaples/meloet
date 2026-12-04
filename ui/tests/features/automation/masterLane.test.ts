@@ -16,7 +16,7 @@ import { forgetHand, handAt, noteHand } from "../../../src/state/handValue";
 import { MASTER_HOME, hasLaneRef, isOnMaster, isOnTrack, laneMoves, masterHome, masterOwner, trackHome } from "../../../src/model/lanes";
 import { handPosition } from "../../../src/features/automation/laneValue";
 import { historyRowText, stepPlaceText } from "../../../src/features/history/stepText";
-import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { topMenus } from "../../../src/shell/menu/menus";
 import MixerStrips from "../../../src/features/mixer/MixerStrips.svelte";
 import { dragReading } from "../../../src/state/drag.svelte";

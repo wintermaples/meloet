@@ -5,7 +5,7 @@ import { VOCAL_INPUTS, type AppState, type Command, type TrackView, type VocalIn
 import { MAX_FOLDERS } from "../../bridge/types";
 import { songBusy } from "../../commands/keydown";
 import { t } from "../../text";
-import type { MenuEntry, MenuRow } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry, MenuRow } from "../../parts/menu/contextMenuState.svelte";
 import { trackDrums } from "../../model/drums";
 import { keepFavoriteRow } from "../plugins";
 import type { BoxAt } from "../../parts/place";

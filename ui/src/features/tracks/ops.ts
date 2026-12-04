@@ -8,7 +8,7 @@ import { busy, target } from "../../commands/keyOps";
 import { defineOps, once } from "../../commands/registry";
 import type { Ctx, Op } from "../../commands/types";
 import type { TextKey } from "../../text";
-import { listEntries, type MenuRow } from "../../parts/menu/contextMenu.svelte";
+import { listEntries, type MenuRow } from "../../parts/menu/contextMenuState.svelte";
 import { keyNames } from "../../parts/menu/list";
 import { openFavoriteBox } from "../plugins";
 import { openShelf } from "../shelf";

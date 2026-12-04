@@ -258,7 +258,7 @@ mod tests {
         let mut text =
             serde_json::to_string(&json!({ "freqs": freqs, "settings": table })).unwrap();
         text.push('\n');
-        std::fs::write(root.join("tests/fixtures/eq-curve-table.json"), text).unwrap();
+        meloet_testkit::write_table(&root.join("tests/fixtures/eq-curve-table.json"), &text);
         assert_eq!(EffectKind::ALL[0], EffectKind::Eq4);
     }
 }

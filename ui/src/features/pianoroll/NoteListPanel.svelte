@@ -10,7 +10,7 @@
   import { mapOf, meterAtOf } from "../../time/bars";
   import { tick, untrack } from "svelte";
   import ScrollArea from "../../parts/ScrollArea.svelte";
-  import { tipWhenCut } from "../../parts/tip.svelte";
+  import { tipWhenCut } from "../../parts/tipState.svelte";
   import { songBusy } from "../../commands/keydown";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";

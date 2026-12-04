@@ -129,7 +129,7 @@ cargo run --release -p meloet-app
 scripts/check-all.sh
 ```
 
-The setup, the checks, building the deb and the development tools are in [`docs/development/`](docs/development/README.md) ([Ubuntu](docs/development/ubuntu.md)).
+The setup, the checks, building the deb and the development tools are in [`docs/development/`](docs/development/README.md) ([Ubuntu](docs/development/ubuntu.md), [Windows](docs/development/windows.md)).
 
 ## License
 

@@ -3,7 +3,7 @@
      Keys (spec 3 (86-7)): ← → by 1, by 10 with Shift, Home for C, Enter to type. -->
 <script lang="ts">
   import type { StripRef } from "../../bridge";
-  import { term } from "../../parts/tip.svelte";
+  import { term } from "../../parts/tipState.svelte";
   import { t } from "../../text";
   import { metrics } from "../../state/metrics.svelte";
   import { mixControl } from "./control.svelte";

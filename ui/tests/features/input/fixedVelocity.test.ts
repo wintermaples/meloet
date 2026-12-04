@@ -5,7 +5,7 @@ import type { AppState } from "../../../src/bridge";
 import InputMeter from "../../../src/features/input/InputMeter.svelte";
 import { cancelDrag } from "../../../src/state/drag.svelte";
 import HScrollbar from "../../../src/parts/HScrollbar.svelte";
-import { tipView } from "../../../src/parts/tip.svelte";
+import { tipView } from "../../../src/parts/tipState.svelte";
 import { t } from "../../../src/text";
 import * as app from "../../support/fake-app.svelte";
 

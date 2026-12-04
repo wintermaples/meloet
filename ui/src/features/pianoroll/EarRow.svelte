@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { EarSource } from "../../bridge";
   import { menuOpened } from "../../parts/menu/openMenu";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { t } from "../../text";
   import ChoiceMenu from "../../parts/ChoiceMenu.svelte";

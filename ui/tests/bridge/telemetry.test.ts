@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
+import { filePath } from "../support/here";
 import { describe, expect, it } from "vitest";
 import { decodeTelemetry, keyIsDown, positionAt } from "../../src/bridge/telemetry";
 // Both files are written by `cargo test -p meloet-protocol` from the Rust encoder.
 import expected from "../fixtures/telemetry-v6.json";
 
 function fixtureBytes(): Uint8Array {
-  const here = decodeURIComponent(new URL(import.meta.url).pathname);
+  const here = filePath(import.meta.url);
   const dir = here.slice(0, here.lastIndexOf("/"));
   return new Uint8Array(readFileSync(`${dir}/../fixtures/telemetry-v6.bin`));
 }

@@ -12,10 +12,10 @@
      (data-compared). -->
 <script lang="ts">
   import type { InsertRef, InsertView } from "../../bridge";
-  import { tipOf } from "../../parts/tip.svelte";
+  import { tipOf } from "../../parts/tipState.svelte";
   import { current, send } from "../../state/app.svelte";
   import { BRACKET_CLOSE, BRACKET_OPEN, t } from "../../text";
-  import { openContextMenu } from "../../parts/menu/contextMenu.svelte";
+  import { openContextMenu } from "../../parts/menu/contextMenuState.svelte";
   import { insertName } from "../../model/sounds";
   import { openShelf } from "../shelf";
   import WindowMark from "../../parts/WindowMark.svelte";

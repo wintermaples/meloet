@@ -244,10 +244,7 @@ fn write_the_table_for_the_screen() {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../ui/src/features/arrange/follow.table.json");
     let table = table_json();
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(table.as_str()) {
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(&path, &table).unwrap();
-    }
+    meloet_testkit::write_table(&path, &table);
     assert!(!table.contains("NaN") && !table.contains("inf"));
 }
 

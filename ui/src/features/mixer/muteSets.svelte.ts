@@ -5,7 +5,7 @@
 import { MUTE_SET_NAME_MAX, MUTE_SETS_MAX, type AppState, type Command } from "../../bridge";
 import { songBusy } from "../../commands/keydown";
 import { t, type TextKey } from "../../text";
-import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenuState.svelte";
 
 /** `draft` as a set keeps it (the spaces at its ends taken off), or null when it is no name (Rust: `mute_sets::name_of`). */
 export function muteSetName(draft: string): string | null {

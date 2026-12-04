@@ -6,7 +6,7 @@ import type { AppState, TakeNotes } from "../../../src/bridge";
 import { createFakeTransport, fakeScene } from "../../../scenes";
 import { decodeTake } from "../../../src/bridge/take";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
-import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenu.svelte";
+import { closeContextMenu, contextMenu } from "../../../src/parts/menu/contextMenuState.svelte";
 import * as G from "../../../src/features/pianoroll/geom";
 import NoteInspector from "../../../src/features/pianoroll/NoteInspector.svelte";
 import Roll from "../../../src/features/pianoroll/Roll.svelte";

@@ -5,7 +5,7 @@
   import { onMount, tick } from "svelte";
   import type { MusicalScale } from "../../bridge";
   import ScrollArea from "../../parts/ScrollArea.svelte";
-  import { tip } from "../../parts/tip.svelte";
+  import { tip } from "../../parts/tipState.svelte";
   import { t } from "../../text";
   import Button from "../../parts/Button.svelte";
   import { PROGRESSIONS, progressionModel, progressionText, stepRow, type Progression, type ProgressionGroup, type Voicing } from "./chords";

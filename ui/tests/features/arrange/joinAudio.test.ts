@@ -7,7 +7,7 @@ import type { AppState, ClipView, TrackView } from "../../../src/bridge";
 import { fakeAudioClip, fakeVocalClip } from "../../../scenes";
 import Arrange from "../../../src/features/arrange/Arrange.svelte";
 import { joinable, joinTarget } from "../../../src/model/clipEdits";
-import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenu.svelte";
+import { contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import { handleKeydown, keyActionUsable, type KeyDeps } from "../../../src/commands/keydown";
 import { t } from "../../../src/text";

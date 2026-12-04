@@ -8,7 +8,7 @@ import SoundHint from "../../../src/features/settings/SoundHint.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
 import Transport from "../../../src/features/transport/Transport.svelte";
 import { closeMenu, menuVisible } from "../../../src/parts/menu/openMenu";
-import { tipView } from "../../../src/parts/tip.svelte";
+import { tipView } from "../../../src/parts/tipState.svelte";
 import { TICKS_PER_QUARTER as TPQ } from "../../../src/time/ticks";
 import * as app from "../../support/fake-app.svelte";
 

@@ -4,7 +4,7 @@
 
 import { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX, type Command, type PluginFavoriteView, type PluginFavoritesView, type PluginSlotRef } from "../../bridge";
 import { t } from "../../text";
-import type { MenuEntry } from "../../parts/menu/contextMenu.svelte";
+import type { MenuEntry } from "../../parts/menu/contextMenuState.svelte";
 import type { BoxAt } from "../../parts/place";
 
 /** As Rust's `plugin_favorites::name_of`: the spaces at the ends taken off, at most `max` characters; null when nothing is left. */

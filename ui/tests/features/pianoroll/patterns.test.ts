@@ -9,7 +9,7 @@ import { decodeTake } from "../../../src/bridge/take";
 import { patternModel, patternName, patternStart, patternUi, placeCommand, stepPattern } from "../../../src/features/pianoroll/patterns";
 import Toolbar from "../../../src/features/pianoroll/Toolbar.svelte";
 import { closeMenu } from "../../../src/parts/menu/openMenu";
-import { TIP_DELAY_MS, tipView } from "../../../src/parts/tip.svelte";
+import { TIP_DELAY_MS, tipView } from "../../../src/parts/tipState.svelte";
 import { useLanguage, t } from "../../../src/text";
 import { TempoMap } from "../../../src/time/tempoMap";
 import * as app from "../../support/fake-app.svelte";

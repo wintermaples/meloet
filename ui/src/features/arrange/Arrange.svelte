@@ -2260,9 +2260,11 @@
   .layer > :global(*) {
     pointer-events: auto;
   }
+  /* Only where WebGL draws. It lies over the rows that take their own presses (automation lanes, the comping band, the clash strip), so presses go through it. */
   .fill {
     position: absolute;
     inset: 0;
+    pointer-events: none;
   }
 
   .overview {

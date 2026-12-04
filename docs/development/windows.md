@@ -1,6 +1,6 @@
 # Developing on Windows
 
-Windows 11 (x64). **meloet starts on Windows, but is not ready for use there**: `meloet-app` builds, its window shows the page through WebView2 (greeting, state, Channels and the binary telemetry as on Linux), one meloet runs per user (a later start hands its song to the first one), a song given on the command line opens, the recovery file is written before the session ends, a page whose process ends is loaded again, the page follows the person's display language, and the PC's open, save and folder windows, File Explorer and the browser are reached as on Linux. The `windows/` folders of the crates that are not written yet still answer "not supported": keyboards (`meloet-midi`) and what the table under [Checks](#checks) lists. The sound output was not tried yet. The development setup works in full: every check, the screen's checks and build, the fake scenes in a browser, and the helpers of `CLAUDE.md`. What is the same on every OS (checks, development hooks, documents) is in [`README.md`](README.md).
+Windows 11 (x64). **meloet starts on Windows, but is not ready for use there**: `meloet-app` builds, its window shows the page through WebView2 (greeting, state, Channels and the binary telemetry as on Linux), one meloet runs per user (a later start hands its song to the first one), a song given on the command line opens, the recovery file is written before the session ends, a page whose process ends is loaded again, the page follows the person's display language, and the PC's open, save and folder windows, File Explorer and the browser are reached as on Linux. Keyboards are heard (see [Keyboards](#keyboards)). The `windows/` folders of the crates that are not written yet still answer "not supported": sending to MIDI ports and the virtual keyboard and synth (`meloet-midi`), and what the table under [Checks](#checks) lists. The sound output was not tried yet. The development setup works in full: every check, the screen's checks and build, the fake scenes in a browser, and the helpers of `CLAUDE.md`. What is the same on every OS (checks, development hooks, documents) is in [`README.md`](README.md).
 
 ## Setup
 
@@ -61,7 +61,7 @@ On Windows it runs the screen's checks, formatting, the layers, clippy on every 
 
 | Crate | Left out of | What it waits for |
 |---|---|---|
-| `meloet-core` | tests | 3 tests: what waits for `meloet-midi` (2, `service::outside`: the virtual synth) and `meloet-plugin` (1, `state::plugins`: the usual plugin places) |
+| `meloet-core` | tests | 3 tests: what waits for `meloet-midi`'s sending (2, `service::outside`: the virtual synth) and `meloet-plugin` (1, `state::plugins`: the usual plugin places) |
 
 Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`. Its Windows twin is [`scripts/build-windows-installer.sh`](#build-the-installer).
 
@@ -85,6 +85,23 @@ target/debug/meloet.exe [song.meloet] 2>meloet.log
 - **When a WebView2 process ends.** The page's renderer is loaded again at once, and the page takes the whole state again; after a fourth end within 30 s it is loaded again only 30 s later, and until then closing the window writes the recovery file and ends meloet without asking. The GPU process comes back by itself. When the browser process ends, the web view is gone for good: meloet writes the recovery file and ends (exit code 0), once WebView2 says so, which after an end by force can take seconds. Each end is a line on stderr (`meloet: the page's process ended (terminated, exit code 1)`), and so is a page that does not answer. The runs and their numbers: [`docs/architecture.md`](../architecture.md) chapter 7, "When a WebView2 process ends".
 - **The language.** Until one is chosen in the settings, the page follows the first of the person's Windows display languages (Settings → Time & language → Language & region): Japanese when it starts with `ja`, English otherwise. Only when Windows gives none does the user's regional format decide the same way. Tried on a PC whose display language and regional format are `ja-JP`: the page came up in Japanese.
 - **Started as an administrator.** A meloet started with "Run as administrator" makes its private folders (the lock's, the AI link's and its scratch folder) owned by the Administrators group, as Windows does for an administrator. A meloet started later the usual way takes such a folder as its own only while its list lets in no one but this user, SYSTEM and the administrators; any other folder someone else owns is refused, as before (architecture chapter 10, "A private folder of the administrators, on Windows"). Tried with made-up SIDs only: this PC's account is no administrator.
+
+### Keyboards
+
+meloet hears keyboards through WinRT's `Windows.Devices.Midi` ([`architecture.md`](../architecture.md) 5): a keyboard plugged in or pulled out shows on the screen as on Linux, its keys and its button port (MCU transport buttons) are heard, and two of the same model are told apart as on Linux. Nothing needs installing; with Windows MIDI Services (`sc query midisrv`) several programs can open one keyboard.
+
+Tried here (Windows 11 build 26300, Windows MIDI Services running, an M-Audio Keystation 49 MK3): its two ports (「Keystation 49 MK3」 and 「MIDIIN2 (Keystation 49 MK3)」, one container) make one keyboard 「Keystation 49 MK3」, found and opened in about 40 ms; the MIDI thread started and stopped hundreds of times without a hang or a thread or handler left behind; the messages Windows makes (notes, controllers, the bend, a clock, system exclusive) are read as Linux reads them. About one opening in 100 never ended on its own; it is asked for again after 1 s, and the second try opened the port every time.
+
+Not written yet: sending to MIDI ports (outside synths, the clock out; the list of ports to send to is always empty), the virtual keyboard and synth (`meloet-vkeys` answers "not supported": the WinRT MIDI API makes no port, so one would need something installed). So the tests that play through a virtual keyboard stay Linux only, and `MELOET_ACCEPT_VIRTUAL` finds nothing.
+
+By hand, with a keyboard (not tried yet, as nobody could press keys):
+
+1. Start meloet with no keyboard, then plug one in: 「鍵盤をさがしている」 goes, the keyboard's name shows in the input meter, and the output chooser opens when no output is chosen yet.
+2. Play: the notes sound and show in the input meter at once; the sustain pedal, the bend and the modulation wheel move the meter's readings; record a few bars and see the notes where they were played; the transport buttons (play, stop, record, the cursor) act as on Linux.
+3. Hold a chord (and the pedal) and pull the cable out while holding: the sound stops, nothing stays lit, meloet keeps running and says the keyboard went; nothing hangs, also when meloet is closed right after. A keyboard with two ports (the Keystation's second is 「MIDIIN2 (…)」) goes once: no keyboard named after its second port shows for a moment.
+4. Plug it in again: the same name comes back, and the keys sound again without a restart; here too no keyboard named after its second port shows first.
+5. With meloet running, open the keyboard in another program too (a DAW, a browser page with Web MIDI): both hear the keys. Then start meloet while the other program has it open: the keyboard shows in meloet too. Where Windows lets one program alone open a port (without Windows MIDI Services), meloet does not show a keyboard another program holds until Windows tells of it again (plugged in again).
+6. Two keyboards of the same model: both show (the second with 「（address）」 after its name), and both are heard.
 
 ### Places of its own
 

@@ -1,4 +1,5 @@
-//! Keyboard input and hot-plug for meloet. On Linux this is the ALSA sequencer.
+//! Keyboard input and hot-plug for meloet. On Linux this is the ALSA sequencer, on Windows
+//! WinRT's `Windows.Devices.Midi` (input only so far).
 //!
 //! [`MidiInput::start`] owns one thread. Everything it learns goes to the sink as a
 //! [`MidiMessage`], in the order it happened.
@@ -27,12 +28,18 @@ mod windows;
 #[cfg(windows)]
 use windows as imp;
 
+// Pure, but only the Windows part uses them.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod book;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod gate;
 mod input;
-// Pure, but only the Linux part uses them so far.
+// Pure, but only the Linux part uses it.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod keyclock;
 mod output;
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(windows), allow(dead_code))]
+mod raw;
 mod rules;
 pub mod vkeys;
 

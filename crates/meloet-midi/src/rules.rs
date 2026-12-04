@@ -1,6 +1,7 @@
-//! The rules that hold for every OS: how ids are made, what a button press means.
+//! The rules that hold for every OS: how ids are made, what a button press means, what a note
+//! with velocity 0 is, which virtual clients count.
 
-use crate::{Button, MidiEvent};
+use crate::{Button, MidiEvent, MidiOptions, VKEYS_CLIENT_NAME};
 
 /// What a message from a button port means: only presses of known MCU buttons count.
 pub(crate) fn button_of(event: MidiEvent) -> Option<Button> {
@@ -8,6 +9,23 @@ pub(crate) fn button_of(event: MidiEvent) -> Option<Button> {
         MidiEvent::NoteOn { note, .. } => Button::from_mcu_note(note),
         _ => None,
     }
+}
+
+pub(crate) fn note(on: bool, note: u8, velocity: u8) -> MidiEvent {
+    let (note, velocity) = (note.min(127), velocity.min(127));
+    // A note-on with velocity 0 is how many keyboards say "released".
+    if on && velocity > 0 {
+        MidiEvent::NoteOn { note, velocity }
+    } else {
+        MidiEvent::NoteOff { note, velocity }
+    }
+}
+
+/// Whether `name` is a virtual test client ([`VKEYS_CLIENT_NAME`]) that `options` take.
+pub(crate) fn virtual_wanted(name: &str, options: &MidiOptions) -> bool {
+    (options.accept_virtual || options.only_virtual)
+        && name.starts_with(VKEYS_CLIENT_NAME)
+        && (options.virtual_names.is_empty() || options.virtual_names.iter().any(|n| n == name))
 }
 
 pub(crate) fn keyboard_id<'a>(
@@ -64,6 +82,50 @@ mod tests {
             }),
             None
         );
+    }
+
+    #[test]
+    fn velocity_zero_is_a_release() {
+        assert_eq!(
+            note(true, 60, 90),
+            MidiEvent::NoteOn {
+                note: 60,
+                velocity: 90
+            }
+        );
+        assert_eq!(
+            note(true, 60, 0),
+            MidiEvent::NoteOff {
+                note: 60,
+                velocity: 0
+            }
+        );
+        assert_eq!(
+            note(false, 200, 200),
+            MidiEvent::NoteOff {
+                note: 127,
+                velocity: 127
+            }
+        );
+    }
+
+    #[test]
+    fn virtual_clients_count_only_when_asked_and_named() {
+        let yes = MidiOptions {
+            accept_virtual: true,
+            ..MidiOptions::default()
+        };
+        assert!(!virtual_wanted("meloet-vkeys", &MidiOptions::default()));
+        assert!(virtual_wanted("meloet-vkeys", &yes));
+        assert!(virtual_wanted("meloet-vkeys-a", &yes));
+        assert!(!virtual_wanted("other", &yes));
+        let only = MidiOptions {
+            only_virtual: true,
+            virtual_names: vec!["meloet-vkeys-a".into()],
+            ..MidiOptions::default()
+        };
+        assert!(virtual_wanted("meloet-vkeys-a", &only));
+        assert!(!virtual_wanted("meloet-vkeys-b", &only));
     }
 
     #[test]

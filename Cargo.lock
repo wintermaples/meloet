@@ -2486,6 +2486,10 @@ dependencies = [
  "alsa",
  "libc",
  "meloet-os",
+ "windows",
+ "windows-collections",
+ "windows-future",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

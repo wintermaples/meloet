@@ -25,6 +25,11 @@
 //!   script of mouse input once the piano roll shows notes (`ui/src/dev/script.ts`).
 //! - `MELOET_DEBUG_SCREEN=1`: print the work area, the window and its inside to stderr each time
 //!   the shell works out the screen space (read in `main.rs`).
+//! - `MELOET_PAGE_LOG=1` (Windows): print what the page writes to its console, and what it
+//!   throws that nobody catches, to stderr (`windows/devhooks.rs`).
+//!
+//! On Windows `MELOET_PCWINDOW_SHOT` does nothing (the PC's windows are not written there yet),
+//! and `MELOET_PIPE` has not been tried (a pipe there is a `\\.\pipe\…` its driver makes).
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

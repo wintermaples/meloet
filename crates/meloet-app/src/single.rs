@@ -1,14 +1,16 @@
-//! One meloet per user. The first one holds a lock in `$XDG_RUNTIME_DIR/meloet/` for as long as
-//! it runs, and listens on a socket beside it. One started later hands it the song file it was
-//! given (and the desktop's activation token, so that the window may come to the front) and
-//! ends before it starts anything two would fight over: the sound output, the keyboards, the AI
-//! socket, the recovery file.
+//! One meloet per user. The first one holds a lock in `$XDG_RUNTIME_DIR/meloet/` (on Windows
+//! `<local app data>\meloet\`) for as long as it runs, and listens on a socket beside it (on
+//! Windows a named pipe, which the file in the socket's place stands for: `windows/single.rs`).
+//! One started later hands it the song file it was given (and the desktop's activation token,
+//! so that the window may come to the front) and ends before it starts anything two would fight
+//! over: the sound output, the keyboards, the AI socket, the recovery file.
 //!
 //! The lock decides who is first, so a socket left by a meloet that was killed is no
 //! question: the lock goes with the process. A later meloet tries the lock and the socket in
 //! turn for a while, so it becomes the first when the first one ends meanwhile. The first one
 //! stops answering once it has decided to end. The folder is 0700 and the socket 0600, as for
-//! the AI socket; who connects is checked again by uid.
+//! the AI socket (on Windows the folder and the pipe are this user's alone); who connects is
+//! checked again by uid.
 
 use std::ffi::OsString;
 use std::fs::{self, File};
@@ -55,7 +57,7 @@ impl Handed {
     /// the environment.
     pub fn from_start() -> Handed {
         Handed {
-            song: song_arg(std::env::args_os()).map(|p| full_path(&p)),
+            song: song_arg(std::env::args_os()).map(|p| crate::os::single::full_path(&p)),
             token: crate::os::single::activation_token(),
         }
     }
@@ -94,13 +96,6 @@ fn song_arg(args: impl Iterator<Item = OsString>) -> Option<PathBuf> {
     args.skip(1)
         .find(|a| !a.is_empty() && !a.as_encoded_bytes().starts_with(b"-"))
         .map(PathBuf::from)
-}
-
-/// The first meloet runs somewhere else: the path is made whole here.
-fn full_path(path: &Path) -> PathBuf {
-    fs::canonicalize(path)
-        .or_else(|_| std::path::absolute(path))
-        .unwrap_or_else(|_| path.to_path_buf())
 }
 
 pub enum Start {
@@ -304,7 +299,7 @@ mod tests {
             song_arg(args(&["meloet", "--x", "a.meloet"]).into_iter()),
             Some(PathBuf::from("a.meloet"))
         );
-        assert!(full_path(Path::new("a.meloet")).is_absolute());
+        assert!(crate::os::single::full_path(Path::new("a.meloet")).is_absolute());
     }
 }
 
@@ -554,5 +549,285 @@ mod linux_tests {
         ));
         assert!(!elsewhere.join(LOCK).exists());
         let _ = (fs::remove_dir_all(runtime), fs::remove_dir_all(elsewhere));
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use std::sync::{Barrier, mpsc};
+
+    use super::tests::song;
+    use super::*;
+
+    use meloet_testkit::temp_dir as scratch;
+
+    /// Long enough for a few tries, short enough for a test that expects no answer.
+    const SHORT: Duration = Duration::from_secs(1);
+
+    fn first_in(runtime: &Path) -> First {
+        match start(Some(runtime), my_uid(), &Handed::default()) {
+            Start::First(first) => first,
+            _ => panic!("the first"),
+        }
+    }
+
+    fn listening(first: &First) -> mpsc::Receiver<Handed> {
+        let (tx, rx) = mpsc::channel();
+        first
+            .listen(my_uid(), move |h| {
+                let _ = tx.send(h);
+            })
+            .unwrap();
+        rx
+    }
+
+    #[test]
+    fn a_second_meloet_hands_its_song_to_the_first_and_ends() {
+        let runtime = scratch("hand");
+        let first = first_in(&runtime);
+        let socket = runtime.join("meloet").join(SOCKET);
+        assert!(socket.is_file());
+        let rx = listening(&first);
+
+        let handed = song(r"C:\Users\someone\Music\曲\曲 1.meloet");
+        assert!(matches!(
+            start(Some(&runtime), my_uid(), &handed),
+            Start::Handed
+        ));
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
+        // Started from the list of apps: only the window comes to the front.
+        assert!(matches!(
+            start(Some(&runtime), my_uid(), &Handed::default()),
+            Start::Handed
+        ));
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), Handed::default());
+
+        first.end();
+        assert!(!socket.exists());
+        drop(first);
+    }
+
+    /// Longer than one read of the first one's: the message comes in pieces.
+    #[test]
+    fn a_long_path_is_handed_whole() {
+        let runtime = scratch("long");
+        let first = first_in(&runtime);
+        let rx = listening(&first);
+        let long = format!(r"C:\{}\曲.meloet", "とても長いフォルダの名前".repeat(200));
+        assert!(long.len() > 5000);
+        let handed = song(&long);
+        assert!(matches!(
+            start(Some(&runtime), my_uid(), &handed),
+            Start::Handed
+        ));
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
+        drop(first);
+    }
+
+    #[test]
+    fn a_second_meloet_waits_for_a_first_that_is_still_starting() {
+        let runtime = scratch("slow");
+        let first = first_in(&runtime);
+        let (tx, rx) = mpsc::channel();
+        let starting = std::thread::spawn(move || {
+            std::thread::sleep(TALK + Duration::from_secs(1));
+            first
+                .listen(my_uid(), move |h| {
+                    let _ = tx.send(h);
+                })
+                .unwrap();
+            first
+        });
+        let handed = song(r"C:\a.meloet");
+        assert!(matches!(
+            start(Some(&runtime), my_uid(), &handed),
+            Start::Handed
+        ));
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
+        drop(starting.join().unwrap());
+    }
+
+    /// Songs opened at once from the file window: each later meloet finds an instance of its
+    /// own while the first one is still starting.
+    #[test]
+    fn several_later_meloets_wait_for_a_first_that_is_still_starting() {
+        let runtime = scratch("many");
+        let first = first_in(&runtime);
+        let later: Vec<_> = (0..5)
+            .map(|i| {
+                let runtime = runtime.clone();
+                std::thread::spawn(move || {
+                    let handed = song(&format!(r"C:\{i}.meloet"));
+                    (handed.clone(), start(Some(&runtime), my_uid(), &handed))
+                })
+            })
+            .collect();
+        std::thread::sleep(TALK);
+        let rx = listening(&first);
+        let mut sent = Vec::new();
+        for one in later {
+            let (handed, started) = one.join().unwrap();
+            assert!(matches!(started, Start::Handed), "{handed:?}");
+            sent.push(handed);
+        }
+        let mut got: Vec<_> = (0..5)
+            .map(|_| rx.recv_timeout(10 * TALK).unwrap())
+            .collect();
+        let by_song = |h: &Handed| h.song.clone();
+        sent.sort_by_key(by_song);
+        got.sort_by_key(by_song);
+        assert_eq!(got, sent);
+        drop(first);
+    }
+
+    #[test]
+    fn once_the_first_is_gone_the_next_one_is_first() {
+        let runtime = scratch("gone");
+        let first = first_in(&runtime);
+        // Killed: the socket's file stays, the lock goes with the process.
+        drop(first);
+        assert!(runtime.join("meloet").join(SOCKET).exists());
+        let Start::First(again) = start(Some(&runtime), my_uid(), &song(r"C:\a.meloet")) else {
+            panic!("first again");
+        };
+        let rx = listening(&again);
+        let handed = song(r"C:\b.meloet");
+        assert!(matches!(
+            start(Some(&runtime), my_uid(), &handed),
+            Start::Handed
+        ));
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), handed);
+        drop(again);
+    }
+
+    #[test]
+    fn two_meloets_started_at_once_make_one_first() {
+        for round in 0..10 {
+            let runtime = scratch(&format!("race{round}"));
+            let both = Arc::new(Barrier::new(2));
+            let (tx, started) = mpsc::channel();
+            let racers: Vec<_> = [r"C:\a.meloet", r"C:\b.meloet"]
+                .into_iter()
+                .map(|path| {
+                    let (runtime, both, tx) = (runtime.clone(), both.clone(), tx.clone());
+                    std::thread::spawn(move || {
+                        let handed = song(path);
+                        both.wait();
+                        let _ = tx.send((handed.clone(), start(Some(&runtime), my_uid(), &handed)));
+                    })
+                })
+                .collect();
+            // The one that did not get the lock waits for an answer, so the first comes first.
+            let (_, Start::First(first)) = started.recv_timeout(REACH).unwrap() else {
+                panic!("round {round}: the first to come back is not the first");
+            };
+            let rx = listening(&first);
+            let (later, Start::Handed) = started.recv_timeout(REACH + ANSWER_WAIT).unwrap() else {
+                panic!("round {round}: the other one did not hand over");
+            };
+            assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), later);
+            for racer in racers {
+                racer.join().unwrap();
+            }
+            drop(first);
+        }
+    }
+
+    #[test]
+    fn someone_else_is_dropped_without_a_word() {
+        let runtime = scratch("uid");
+        let first = first_in(&runtime);
+        let (tx, rx) = mpsc::channel();
+        first
+            .listen(my_uid() + 1, move |h| {
+                let _ = tx.send(h);
+            })
+            .unwrap();
+        assert!(matches!(
+            start_within(Some(&runtime), my_uid(), &song(r"C:\a.meloet"), SHORT),
+            Start::NoAnswer(_)
+        ));
+        assert!(rx.try_recv().is_err());
+        drop(first);
+    }
+
+    #[test]
+    fn a_first_that_is_ending_answers_nobody() {
+        let runtime = scratch("ended");
+        let first = first_in(&runtime);
+        let rx = listening(&first);
+        let socket = runtime.join("meloet").join(SOCKET);
+        first.end();
+        assert!(!socket.exists());
+        assert!(matches!(
+            start_within(Some(&runtime), my_uid(), &song(r"C:\a.meloet"), SHORT),
+            Start::NoAnswer(_)
+        ));
+        // One that found the file before it went is not answered either.
+        fs::write(&socket, b"").unwrap();
+        assert!(matches!(
+            start_within(Some(&runtime), my_uid(), &song(r"C:\a.meloet"), SHORT),
+            Start::NoAnswer(_)
+        ));
+        assert!(
+            rx.try_recv().is_err(),
+            "nothing is handed to an ending meloet"
+        );
+        drop(first);
+    }
+
+    #[test]
+    fn a_later_meloet_becomes_the_first_once_the_first_has_ended() {
+        let runtime = scratch("ending");
+        let first = first_in(&runtime);
+        let _rx = listening(&first);
+        first.end();
+        let later = {
+            let runtime = runtime.clone();
+            std::thread::spawn(move || start(Some(&runtime), my_uid(), &song(r"C:\a.meloet")))
+        };
+        std::thread::sleep(Duration::from_millis(300));
+        // The process ends: its lock and its pipe go.
+        drop(first);
+        assert!(matches!(later.join().unwrap(), Start::First(_)));
+    }
+
+    #[test]
+    fn a_first_that_cannot_make_its_socket_still_holds_the_lock() {
+        let runtime = scratch("nosocket");
+        fs::create_dir_all(runtime.join("meloet").join(SOCKET)).unwrap();
+        let alone = start(Some(&runtime), my_uid(), &Handed::default());
+        assert!(matches!(alone, Start::Alone { lock: Some(_), .. }));
+        assert!(matches!(
+            start_within(Some(&runtime), my_uid(), &song(r"C:\a.meloet"), SHORT),
+            Start::NoAnswer(_)
+        ));
+        drop(alone);
+    }
+
+    /// A pipe of the name made before the first one (here by this test, as another program
+    /// would): the first one runs alone with the lock.
+    #[test]
+    fn a_pipe_made_before_the_first_is_never_used() {
+        let runtime = scratch("taken");
+        let dir = runtime.join("meloet");
+        assert!(meloet_os::fs::private_dir(&dir, my_uid()).unwrap());
+        let socket = dir.join(SOCKET);
+        let squatter = crate::os::single::bind(&socket).unwrap();
+        fs::remove_file(&socket).unwrap();
+        let alone = start(Some(&runtime), my_uid(), &Handed::default());
+        assert!(matches!(alone, Start::Alone { lock: Some(_), .. }));
+        drop((alone, squatter));
+    }
+
+    #[test]
+    fn no_place_runs_alone_and_a_song_keeps_its_plain_path() {
+        assert!(matches!(
+            start(None, my_uid(), &Handed::default()),
+            Start::Alone { lock: None, .. }
+        ));
+        let whole = crate::os::single::full_path(Path::new("a.meloet"));
+        assert!(whole.is_absolute());
+        assert!(!whole.to_string_lossy().starts_with(r"\\?\"), "{whole:?}");
     }
 }

@@ -21,8 +21,8 @@ const MANAGER: &str = "org.freedesktop.login1.Manager";
 const CALL_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Takes the lock on a thread of its own. Without logind (or the system bus) meloet goes on
-/// without it.
-pub fn watch(core: Weak<dyn CoreHandle>) {
+/// without it. The window is Windows' way.
+pub fn watch(_: &tauri::WebviewWindow, core: Weak<dyn CoreHandle>) {
     let started = std::thread::Builder::new()
         .name("meloet-logind".into())
         .spawn(move || {

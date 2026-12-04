@@ -1,6 +1,6 @@
 # Developing on Windows
 
-Windows 11 (x64). **meloet itself does not run on Windows yet**: `meloet-app` is not built there, and the `windows/` folders of the crates answer "not supported" until they are written. What works today is the development setup: the checks of every crate but `meloet-app`, the screen's checks and build, the fake scenes in a browser, and the helpers of `CLAUDE.md`. What is the same on every OS (checks, development hooks, documents) is in [`README.md`](README.md).
+Windows 11 (x64). **meloet starts on Windows, but is not ready for use there**: `meloet-app` builds, its window shows the page through WebView2 (greeting, state, Channels and the binary telemetry as on Linux), one meloet runs per user (a later start hands its song to the first one), a song given on the command line opens, and the recovery file is written before the session ends. The `windows/` folders of the crates that are not written yet still answer "not supported": keyboards (`meloet-midi`), the PC's open and save windows (`pcwindow`, answered as if cancelled), the watch over the web view's processes, and what the table under [Checks](#checks) lists. The sound output was not tried yet. The development setup works in full: every check, the screen's checks and build, the fake scenes in a browser, and the helpers of `CLAUDE.md`. What is the same on every OS (checks, development hooks, documents) is in [`README.md`](README.md).
 
 ## Setup
 
@@ -57,13 +57,44 @@ The versions are those of `.github/workflows/ci.yml` (Rust 1.100.0, Node.js 26.1
 scripts/check-all.sh
 ```
 
-On Windows it runs the screen's checks, formatting, the layers and the licenses as on Linux and clippy on every crate but `meloet-app`, and leaves out of the Rust tests the crates that wait for their Windows code. The list is at the top of `scripts/check-all.sh` and only shrinks; a crate comes off it in the change that makes its tests pass.
+On Windows it runs the screen's checks, formatting, the layers, clippy on every crate and the licenses as on Linux, and leaves out of the Rust tests the crates that wait for their Windows code. The list is at the top of `scripts/check-all.sh` and only shrinks; a crate comes off it in the change that makes its tests pass.
 
 | Crate | Left out of | What it waits for |
 |---|---|---|
-| `meloet-app` | everything | the Windows shell (WebView2) |
 | `meloet-core` | tests | 12 tests: paths shown with `\` after `~/` (9), and what waits for `meloet-midi` (2) and `meloet-plugin` (1) |
+
 Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`.
+
+## Running meloet
+
+The page is built first, as on Linux (the program carries `ui/dist` inside):
+
+```bash
+(cd ui && npm run build)
+cargo build -p meloet-app --features dev-hooks
+target/debug/meloet.exe [song.meloet] 2>meloet.log
+```
+
+- **WebView2.** The page runs in the WebView2 Runtime that Windows 11 brings (Evergreen, kept new by Windows; tried with 158.0.4370.45). Nothing is set for it yet: no flags, and the GPU is used as WebView2 decides (WebGL 2 through ANGLE on Direct3D 11).
+- **No console.** `meloet.exe` is a program of the desktop (`windows_subsystem = "windows"`): started from the Start menu or the file window it opens no console. What it writes to stderr reaches a file or a pipe the caller gives it, as above; the tests stay console programs.
+- **The manifest** (`crates/meloet-app/build.rs`) says per-monitor DPI awareness (v2) and `longPathAware`. Paths longer than 260 characters work only where the PC's `LongPathsEnabled` is on (a machine-wide setting under HKLM that meloet never changes).
+- **One meloet per user.** The first one holds a lock on `%LOCALAPPDATA%\meloet\app.lock` and listens on the named pipe `\\.\pipe\meloet-app-<SID>-<hash>`; an empty `app.sock` beside the lock says that it listens. A later meloet hands its song over and ends. It lets the first one bring its window to the front, which Windows allows when the person started the later one (a double click, the Start menu; not tried by hand yet). One started by a program in the background cannot: the first one's window then stays behind and asks for attention in the taskbar.
+- **When the session ends** (power off, restart, sign out, an installer's Restart Manager), meloet writes the recovery file while Windows waits for its answer to `WM_QUERYENDSESSION` (at most 3 s of the 5 s Windows gives), then ends on `WM_ENDSESSION`. Without unsaved changes nothing is written.
+
+### Places of its own
+
+The development hooks of the core keep a run away from the person's songs and settings: `MELOET_CONFIG_DIR`, `MELOET_STATE_DIR` (the recovery file, the songs opened lately), `MELOET_SONGS_DIR`, `MELOET_SOUNDS_DIR`, `MELOET_MEASURE_DIR`. WebView2's own `WEBVIEW2_USER_DATA_FOLDER` moves the page's data (`EBWebView`). Not moved yet: the lock and the pipe's file (`%LOCALAPPDATA%\meloet\`, the person's own meloet's place), the empty folder Tauri makes for the web view (`%LOCALAPPDATA%\dev.meloet.app`), and what meloet keeps under `%LOCALAPPDATA%\meloet\` when it is used (the plugin scan, SF2 and SFZ files).
+
+### Development hooks
+
+The hooks of [`README.md`](README.md) work as on Linux, with these differences:
+
+- `MELOET_SNAPSHOT` writes the page as WebView2 draws it (`CapturePreview`), without the window around it.
+- `MELOET_PAGE_LOG=1` (Windows only) writes what the page says on its console, and what it throws that nobody catches, to stderr: `page <kind>: <text> (<url>:<line>)`.
+- `MELOET_PCWINDOW_SHOT` does nothing: the PC's windows are not written for Windows yet.
+- `MELOET_PIPE` has not been tried: a pipe there is a `\\.\pipe\…` that its driver (`tools/measure/remote.py`) would have to make.
+
+A Windows twin of `scripts/check-release.sh` needs: building `meloet.exe` (it builds now), `meloet-plughost.exe` and `meloet-mcp.exe` with and without `dev-hooks` the way they are handed out, looking for the hooks' names in the `.exe` files (the Linux script uses `strings`, which Git Bash does not have; `grep -a` or a few lines of Python do), writing the page out of the program (`MELOET_ASSETS_OUT`, the ignored test `embedded_page`), and how meloet is handed out on Windows (an installer, and whether it brings WebView2 or relies on the one in Windows), which is not decided.
 
 ## The screen in a browser
 

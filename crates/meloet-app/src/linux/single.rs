@@ -69,6 +69,13 @@ pub fn peer_uid(stream: &Stream) -> io::Result<u32> {
     }
 }
 
+/// The first meloet runs somewhere else: the path is made whole here.
+pub fn full_path(path: &Path) -> PathBuf {
+    fs::canonicalize(path)
+        .or_else(|_| std::path::absolute(path))
+        .unwrap_or_else(|_| path.to_path_buf())
+}
+
 /// A path from the bytes [`std::ffi::OsStr::as_encoded_bytes`] gave.
 pub fn path_of(bytes: Vec<u8>) -> Option<PathBuf> {
     Some(PathBuf::from(OsString::from_vec(bytes)))

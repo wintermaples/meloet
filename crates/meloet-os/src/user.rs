@@ -7,6 +7,40 @@ pub fn id() -> u32 {
     crate::imp::user::id()
 }
 
+/// Windows: the SID of the user this process runs as, as bytes; `None` when it cannot be read.
+#[cfg(windows)]
+pub fn sid() -> Option<&'static [u8]> {
+    crate::imp::user::sid()
+}
+
+/// Windows: the text of this user's SID (`S-1-5-21-…`), for the names of objects that are this
+/// user's; `None` when it cannot be read.
+#[cfg(windows)]
+pub fn sid_text() -> Option<&'static str> {
+    crate::imp::user::sid_text()
+}
+
+/// Windows: the SID of a token's user, as bytes (a token opened with `TOKEN_QUERY`).
+#[cfg(windows)]
+pub fn token_sid(token: std::os::windows::io::BorrowedHandle<'_>) -> std::io::Result<Vec<u8>> {
+    crate::imp::user::token_sid(token)
+}
+
+/// Windows: the SID of the owner of a kernel object (a pipe, an event …), as bytes; the handle
+/// must have the right to read its owner.
+#[cfg(windows)]
+pub fn owner_of(object: std::os::windows::io::BorrowedHandle<'_>) -> std::io::Result<Vec<u8>> {
+    crate::imp::user::owner_of(object)
+}
+
+/// Windows: the attributes to make a named object with that only this user may open (this
+/// user owns it and is the only one let in, with every right; no child inherits the handle).
+/// They point at a descriptor that lives as long as the process.
+#[cfg(windows)]
+pub fn only_this_user() -> std::io::Result<windows_sys::Win32::Security::SECURITY_ATTRIBUTES> {
+    crate::imp::user::only_this_user()
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     #[test]

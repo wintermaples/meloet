@@ -18,7 +18,12 @@ custom-protocol = ["tauri/custom-protocol"]
 # The development and measuring hooks (devhooks.rs, the measure_* and ui_script commands, the
 # MELOET_* places). Not in the build that is handed out: build that with
 # `cargo build --release -p meloet-app` alone (docs/architecture.md 23-11).
-dev-hooks = ["meloet-core/dev-hooks", "dep:cairo-rs"]
+dev-hooks = [
+    "meloet-core/dev-hooks",
+    "dep:cairo-rs",
+    "dep:webview2-com",
+    "dep:windows",
+]
 
 [dependencies]
 meloet-ai = { workspace = true }
@@ -41,6 +46,28 @@ gtk = "0.18"
 # The lock of one meloet per user (flock), the peer of its socket, the signals of the PC's ending.
 libc = { workspace = true }
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }
+
+[target.'cfg(windows)'.dependencies]
+# The lock and the named pipe of one meloet per user, the window coming to the front, and the
+# messages of the session's end (a subclass of the main window).
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Only for the development hooks: the page's picture and its console, through WebView2's own
+# interfaces (the versions tauri 2.12.5 links).
+webview2-com = { version = "0.39.1", optional = true }
+windows = { version = "0.62.2", optional = true, features = [
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+] }
 
 [dev-dependencies]
 # The test helpers several crates share.

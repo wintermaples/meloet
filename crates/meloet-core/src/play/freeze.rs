@@ -534,6 +534,17 @@ impl Play {
         None
     }
 
+    /// A 「フリーズ」 waits for the states of the track's plugins. Meanwhile the inputs that
+    /// can end in a step wait too (`state/batch.rs`), so that its step comes before theirs.
+    pub(crate) fn freeze_waits(&self) -> bool {
+        self.freeze.asked.is_some() && self.freeze.asked == self.copy_waits_for()
+    }
+
+    /// When the plugins a 「フリーズ」 waits for count as ones that cannot say their states.
+    pub(crate) fn freeze_due_us(&self) -> Option<u64> {
+        self.copy_due_us().filter(|_| self.freeze_waits())
+    }
+
     /// The plugins of a track said their states for a 「フリーズ」 that waited for them.
     /// `false`: they were asked for a duplicate.
     pub(super) fn freeze_states_said(
@@ -548,14 +559,17 @@ impl Play {
         if self.busy() || can_freeze(self.doc(), track).is_err() {
             return true;
         }
-        // A state the song does not have yet (a visit to a plugin's window that has not
-        // ended) becomes the step it would have become, before the step of the freeze: undo
-        // of the freeze then brings the plugin back as it was heard.
+        // What a visit to a plugin's window changed and the song does not have yet becomes
+        // the step it would have become, before the step of the freeze: undo of the freeze
+        // then brings the plugin back as it was heard. A plugin nobody visits has nothing
+        // the song lacks, whatever bytes it says.
         for (place, state) in states {
             let ticket = (self.spot_of(*place))
                 .and_then(|spot| self.plug_ticket(spot))
                 .zip(state.clone());
-            if let Some((ticket, state)) = ticket {
+            if let Some((ticket, state)) = ticket
+                && self.visit_changed(ticket, &state)
+            {
                 self.plugin_changed(ticket, state, PluginChange::Window, effects);
             }
         }

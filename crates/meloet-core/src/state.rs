@@ -2526,10 +2526,14 @@ impl Model {
     pub fn wake_at_us(&self) -> Option<u64> {
         let waits = match self.batch_due_us() {
             Some(due) => Some(due),
-            None => [self.fader_wake_us(), self.knob_wake_us()]
-                .into_iter()
-                .flatten()
-                .min(),
+            None => [
+                self.fader_wake_us(),
+                self.knob_wake_us(),
+                self.states_due_us(),
+            ]
+            .into_iter()
+            .flatten()
+            .min(),
         };
         [self.play.wake_at_us(), waits, self.material_wake_us()]
             .into_iter()

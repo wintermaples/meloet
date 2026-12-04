@@ -245,10 +245,16 @@ impl Rig {
         }
     }
 
+    /// One input, and after it what waited and is let in now, as the core thread serves it.
     pub fn go(&mut self, input: Input) -> Vec<Effect> {
         self.m.set_now(self.host.now_us, None);
-        let effects = self.m.handle(input);
+        let mut effects = self.m.handle(input);
         self.host.take(&effects);
+        while let Some(held) = self.m.take_held() {
+            let more = self.m.handle(held);
+            self.host.take(&more);
+            effects.extend(more);
+        }
         effects
     }
 

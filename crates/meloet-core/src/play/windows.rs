@@ -331,6 +331,19 @@ impl Play {
         self.wins.visits.iter().any(|v| v.ticket == ticket)
     }
 
+    /// Whether `state`, what the plugin says now, holds something a hand changed in its
+    /// window that the song does not have yet: a visit that has not become its step (under
+    /// way, or waiting for its last answer) started from another state. With no visit there
+    /// is nothing of the kind: other bytes are then what a lane moved, or the same sound said
+    /// another way. The hands are counted as at a visit's end; one under way has not heard
+    /// its count, and the bytes alone decide.
+    pub(super) fn visit_changed(&self, ticket: u64, state: &Arc<[u8]>) -> bool {
+        (self.wins.visits.iter().filter(|v| v.ticket == ticket)).any(|v| {
+            v.before.as_ref().is_some_and(|before| before != state)
+                && v.hands.is_none_or(|hands| hands > v.wrote)
+        })
+    }
+
     /// The plugin said its state for a visit.
     pub(super) fn visit_state(
         &mut self,

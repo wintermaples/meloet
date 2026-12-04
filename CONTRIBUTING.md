@@ -2,7 +2,7 @@
 
 ## Setup and checks
 
-How to set up a development PC and run meloet: [`docs/development/README.md`](docs/development/README.md) (for Ubuntu: [`docs/development/ubuntu.md`](docs/development/ubuntu.md)).
+How to set up a development PC and run meloet: [`docs/development/README.md`](docs/development/README.md) (for Ubuntu: [`docs/development/ubuntu.md`](docs/development/ubuntu.md); for Windows: [`docs/development/windows.md`](docs/development/windows.md)).
 
 Run every check before you open a pull request:
 

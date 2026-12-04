@@ -57,12 +57,12 @@ The versions are those of `.github/workflows/ci.yml` (Rust 1.100.0, Node.js 26.1
 scripts/check-all.sh
 ```
 
-On Windows it runs the screen's checks, formatting, the layers and the licenses as on Linux and clippy on every crate but `meloet-app`, and leaves out of the Rust tests the crates that wait for their Windows code. The lists are at the top of `scripts/check-all.sh` and only shrink; a crate comes off a list in the change that makes it pass.
+On Windows it runs the screen's checks, formatting, the layers and the licenses as on Linux and clippy on every crate but `meloet-app`, and leaves out of the Rust tests the crates that wait for their Windows code. The list is at the top of `scripts/check-all.sh` and only shrinks; a crate comes off it in the change that makes its tests pass.
 
 | Crate | Left out of | What it waits for |
 |---|---|---|
 | `meloet-app` | everything | the Windows shell (WebView2) |
-| `meloet-core` | tests, and clippy on its tests | its tests do not compile there: `std::os::unix`, a test-only method that is not built on Windows, imports only the Linux tests use |
+| `meloet-core` | tests | 29 tests: paths shown with `\` after `~/`, `sync_all` on files opened for reading (also in `meloet-export`), characters of a track name a Windows file name cannot hold, tests that write Unix paths where the rules ask for an absolute one, and what waits for `meloet-midi`, `meloet-os` and `meloet-plugin` |
 | `meloet-engine` | tests | shared memory and the plugin host (`meloet-plugin`'s `windows/` answers "not supported") |
 | `meloet-os` | tests | the free room of a disk |
 | `meloet-export` | tests | folders put in place the safe way |

@@ -211,7 +211,7 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
     pick.lock().unwrap().place = Some(out.join("できた.wav"));
     core.send(Command::Export(ExportCommand::ChooseExportPlace));
     state_when(&core, "the place is chosen", |s| {
-        (s.export.dialog.as_ref()).is_some_and(|d| d.place.ends_with("out/できた.wav"))
+        (s.export.dialog.as_ref()).is_some_and(|d| Path::new(&d.place).ends_with("out/できた.wav"))
     });
     {
         let windows = pick.lock().unwrap();

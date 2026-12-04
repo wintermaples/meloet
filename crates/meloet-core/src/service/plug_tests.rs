@@ -68,19 +68,6 @@ fn master_plugin(state: &AppState) -> Option<PluginState> {
 }
 
 impl Core {
-    /// Runs `look` on the core thread and gives what it gives.
-    pub(super) fn peek<T: Send + 'static>(
-        &self,
-        look: impl FnOnce(&mut Worker) -> T + Send + 'static,
-    ) -> T {
-        let (tx, rx) = mpsc::channel();
-        let look = Box::new(move |worker: &mut Worker| {
-            let _ = tx.send(look(worker));
-        });
-        self.tx.send(Msg::Peek(look)).expect("the core runs");
-        rx.recv().expect("the core answers")
-    }
-
     pub(super) fn processes(&self) -> Vec<ProcessInfo> {
         self.peek(|w| w.plugins.as_ref().unwrap().hosts.processes())
     }

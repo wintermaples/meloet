@@ -14,7 +14,6 @@ use meloet_protocol::KeysCommand;
 use meloet_protocol::MixerCommand;
 use meloet_protocol::ShelfCommand;
 use meloet_protocol::SongCommand;
-use meloet_protocol::TimelineCommand;
 use meloet_protocol::TracksCommand;
 use meloet_protocol::TransportCommand;
 use meloet_protocol::WorkspaceCommand;
@@ -36,6 +35,21 @@ fn subscribe(core: &Core) -> (Receiver<ServerMessage>, Receiver<Vec<u8>>) {
         Box::new(move |b| ttx.send(b.to_vec()).is_ok()),
     );
     (mrx, trx)
+}
+
+impl Core {
+    /// Runs `look` on the core thread and gives what it gives.
+    pub(super) fn peek<T: Send + 'static>(
+        &self,
+        look: impl FnOnce(&mut Worker) -> T + Send + 'static,
+    ) -> T {
+        let (tx, rx) = mpsc::channel();
+        let look = Box::new(move |worker: &mut Worker| {
+            let _ = tx.send(look(worker));
+        });
+        self.tx.send(Msg::Peek(look)).expect("the core runs");
+        rx.recv().expect("the core answers")
+    }
 }
 
 fn patches(messages: &Receiver<ServerMessage>) -> Vec<meloet_protocol::Patch> {
@@ -419,11 +433,13 @@ fn letting_go_of_everything_lets_go_of_bend_and_modulation_too() {
 
 /// The note of a recording a start brought back stays until a recovery file that holds its
 /// clip is written, not only asked for.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_kept_recording_note_waits_for_a_recovery_file_that_was_written() {
     use crate::audiofiles::work_audio_dir;
     use crate::vocalrec::{Marks, NoteFile, RecNote, WavFile, write_note};
     use meloet_protocol::RecordFormat;
+    use meloet_protocol::TimelineCommand;
     let dir = crate::settings::temp_dir("core-kept-note");
     let audio = work_audio_dir(&dir);
     std::fs::create_dir_all(&audio).unwrap();
@@ -647,6 +663,7 @@ fn the_remembered_headphones_open_and_silence_sends_no_telemetry() {
 }
 
 /// Runs against the real ALSA sequencer; where it cannot be opened, nothing is checked.
+#[cfg(target_os = "linux")]
 #[test]
 fn the_keyboard_played_last_becomes_the_active_one() {
     use meloet_midi::vkeys::VirtualKeyboard;
@@ -738,6 +755,7 @@ fn the_keyboard_played_last_becomes_the_active_one() {
 
 /// Runs against the real ALSA sequencer; where it cannot be opened, nothing is checked. The
 /// MIDI thread is made to fail after two key events, again after every start.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_stopped_keyboard_input_releases_the_keys_and_starts_again() {
     use meloet_midi::vkeys::VirtualKeyboard;

@@ -13,8 +13,15 @@ fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
 }
 
+/// An absolute path on every OS.
+const FOLDER: &str = if cfg!(windows) {
+    "C:/home/someone/音の素材/ドラム"
+} else {
+    "/home/someone/音の素材/ドラム"
+};
+
 fn folder() -> PathBuf {
-    PathBuf::from("/home/someone/音の素材/ドラム")
+    PathBuf::from(FOLDER)
 }
 
 fn found(rel: &str, seconds: f64) -> Found {
@@ -114,7 +121,7 @@ fn the_list_is_in_the_order_of_places_with_what_the_names_say() {
     let view = m.view().materials;
     assert!(!view.scanning && !view.cut);
     assert_eq!(view.folders.len(), 1);
-    assert_eq!(view.folders[0].shown_path, "/home/someone/音の素材/ドラム");
+    assert_eq!(view.folders[0].shown_path, FOLDER);
     let rels: Vec<&str> = view.items.iter().map(|i| i.path.as_str()).collect();
     assert_eq!(
         rels,

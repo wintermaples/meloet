@@ -1,0 +1,17 @@
+# Text is LF in the repository and in every checkout: the bash scripts, the files Rust's tests
+# write for the screen and rustfmt read the same bytes on every OS.
+* text=auto eol=lf
+
+# Third-party material kept byte for byte.
+licenses/sounds/** -text
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary
+*.bin binary
+*.mp3 binary
+*.flac binary
+*.ogg binary
+*.wav binary
+*.sf2 binary

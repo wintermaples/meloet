@@ -105,10 +105,10 @@
       {#each view.list as proposal, index (proposal.id)}
         <button
           class="m-btn"
-          class:on={now === proposal.id}
-          class:shown={now !== proposal.id && shown.id === proposal.id}
+          class:on={now === proposal.id && !view.stale}
+          class:shown={now !== proposal.id && shown.id === proposal.id && !view.stale}
           aria-pressed={now === proposal.id}
-          disabled={view.stale}
+          aria-disabled={view.stale}
           data-test="proposal-hear"
           onclick={() => hear(index)}>{t("proposal.name", { number: index + 1 })}</button
         >
@@ -177,7 +177,7 @@
       {/each}
     </div>
     <div class="row">
-      <button class="m-btn" disabled={accept === null} data-test="proposal-accept" onclick={() => accept && send(accept)}
+      <button class="m-btn" aria-disabled={accept === null} data-test="proposal-accept" onclick={() => accept && send(accept)}
         >{t("proposal.accept", { count: picked.length })}</button
       >
       {#if view.list.length > 1}

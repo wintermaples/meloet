@@ -906,10 +906,7 @@ impl Play {
                 state,
             } => {
                 let (track, states) = self.copy_state_said(ticket, serial, state)?;
-                if self.freeze_states_said(track, &states, effects) {
-                    return None;
-                }
-                return self.make_copy(track, states, effects);
+                return self.copy_states_said(track, states, effects);
             }
             PluginSaid::State {
                 ask: StateAsk::Favorite(serial),

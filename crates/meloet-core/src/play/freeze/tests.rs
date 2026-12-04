@@ -499,3 +499,227 @@ fn freezing_a_track_closes_the_windows_of_its_plugins_after_the_step_of_the_visi
     let opens = |a: &PluginAsk| matches!(a, PluginAsk::OpenWindow { .. });
     assert!(!asked(&effects).iter().any(opens));
 }
+
+/// The track with Surge XT and a clip, and a second keys track with a clip. Returns Surge
+/// XT's ticket and the two tracks.
+fn surge_and_another(r: &mut Rig) -> (u64, u32, u32) {
+    use crate::state::added_tests::sf2;
+    use meloet_protocol::{ShelfCommand, ShelfMode};
+    let (surge, track, _) = r.surge();
+    r.settle();
+    let mode = ShelfMode::NewTrack;
+    r.cmd(Command::Shelf(ShelfCommand::OpenShelf { mode }));
+    let sound = Some(sf2(0, 0));
+    r.cmd(Command::Shelf(ShelfCommand::ShelfSelectSound { sound }));
+    r.cmd(Command::Shelf(ShelfCommand::ShelfConfirm));
+    let other = r.m.view().song.tracks[1].id;
+    for track in [track, other] {
+        r.cmd(Command::Arrange(ArrangeCommand::CreateClip {
+            track,
+            tick: 0,
+        }));
+    }
+    (surge, track, other)
+}
+
+fn freeze_cmd(track: u32) -> Command {
+    Command::Tracks(TracksCommand::SetFrozen { track, on: true })
+}
+
+fn mute_cmd(track: u32) -> Command {
+    Command::Mixer(meloet_protocol::MixerCommand::ToggleMute { track })
+}
+
+#[test]
+fn a_plugin_that_says_other_bytes_with_no_hand_in_it_is_no_step_before_the_freeze() {
+    use meloet_model::StepKind;
+    let mut r = Rig::new();
+    let (surge, track, _) = surge_and_another(&mut r);
+    // Its state reads otherwise than the song's, and nobody was in its window.
+    let _unsaid = r.host.turn(surge, LEVEL, 0.9);
+    let steps = r.undo_count() as usize;
+    let id = TrackId(track);
+    let place = PluginPlace::Instrument(id);
+    let song = r.m.play().song().doc.plugin(place).cloned();
+
+    r.cmd(freeze_cmd(track));
+    r.settle();
+    assert_eq!(
+        r.m.play().steps()[steps..],
+        [StepKind::Freeze { track: id }]
+    );
+    assert!(r.m.play().song().doc.is_frozen(id));
+    let now = r.m.play().song().doc.plugin(place).cloned();
+    assert_eq!(
+        now, song,
+        "the song's state of the plugin is the one it had"
+    );
+    r.cmd(Command::Song(SongCommand::Undo));
+    assert_eq!(r.undo_count() as usize, steps);
+    assert!(!r.m.play().song().doc.is_frozen(id));
+}
+
+#[test]
+fn a_second_freeze_asked_while_the_first_waits_for_its_plugins_is_made_after_it() {
+    use meloet_model::StepKind;
+    let mut r = Rig::new();
+    let (_, track, other) = surge_and_another(&mut r);
+    let steps = r.undo_count() as usize;
+
+    r.cmd(freeze_cmd(track));
+    assert_eq!(r.undo_count() as usize, steps, "it waits for Surge XT");
+    r.cmd(freeze_cmd(other));
+    assert_eq!(
+        r.undo_count() as usize,
+        steps,
+        "the second waits for the first"
+    );
+    r.settle();
+    let (first, second) = (TrackId(track), TrackId(other));
+    assert_eq!(
+        r.m.play().steps()[steps..],
+        [
+            StepKind::Freeze { track: first },
+            StepKind::Freeze { track: second }
+        ]
+    );
+    let doc = &r.m.play().song().doc;
+    assert!(doc.is_frozen(first) && doc.is_frozen(second));
+}
+
+#[test]
+fn what_is_done_while_a_freeze_waits_for_its_plugins_comes_after_it_in_the_history() {
+    use meloet_model::StepKind;
+    let mut r = Rig::new();
+    let (_, track, other) = surge_and_another(&mut r);
+    let steps = r.undo_count() as usize;
+    let (first, second) = (TrackId(track), TrackId(other));
+
+    r.cmd(freeze_cmd(track));
+    r.cmd(mute_cmd(other));
+    assert_eq!(r.undo_count() as usize, steps);
+    assert!(
+        !r.m.view().song.tracks[1].muted,
+        "not muted before its turn"
+    );
+    r.settle();
+    assert_eq!(
+        r.m.play().steps()[steps..],
+        [
+            StepKind::Freeze { track: first },
+            StepKind::Mute {
+                track: second,
+                muted: true
+            }
+        ]
+    );
+
+    // Starting and stopping the song do not wait for a plugin.
+    r.cmd(Command::Song(SongCommand::Undo));
+    r.cmd(Command::Song(SongCommand::Undo));
+    r.cmd(freeze_cmd(track));
+    r.cmd(Command::Transport(TransportCommand::PlayStop));
+    assert_ne!(r.m.view().transport.state, TransportState::Stopped);
+    r.settle();
+    assert!(r.m.play().song().doc.is_frozen(first));
+}
+
+#[test]
+fn what_waits_for_a_freeze_is_let_in_when_its_plugin_never_answers() {
+    use meloet_model::StepKind;
+    let mut r = Rig::new();
+    let (_, track, other) = surge_and_another(&mut r);
+    let steps = r.undo_count() as usize;
+
+    r.cmd(freeze_cmd(track));
+    r.host.answers.clear();
+    r.cmd(mute_cmd(other));
+    let limit = r.m.wake_at_us().expect("the wait has an end") - r.host.now_us;
+    assert!(
+        limit >= 5_000_000,
+        "longer than a plugin host waits for an answer"
+    );
+    r.pass(limit - 1);
+    assert_eq!(r.undo_count() as usize, steps, "still waiting");
+    r.pass(1);
+    assert_eq!(
+        r.m.play().steps()[steps..],
+        [
+            StepKind::Freeze {
+                track: TrackId(track)
+            },
+            StepKind::Mute {
+                track: TrackId(other),
+                muted: true
+            }
+        ],
+        "frozen with the state the song has, as when a plugin cannot say its state"
+    );
+}
+
+#[test]
+fn an_ask_of_the_ai_link_that_can_end_in_a_step_waits_for_the_freeze_and_a_read_does_not() {
+    use crate::ai::{AiAnswer, AiAsk};
+    use meloet_model::StepKind;
+    let mut r = Rig::new();
+    let (_, track, other) = surge_and_another(&mut r);
+    let steps = r.undo_count() as usize;
+
+    r.cmd(freeze_cmd(track));
+    r.go(Input::Ai(AiAsk::Screen(mute_cmd(other))));
+    assert_eq!(r.m.take_ai_answer(), None, "answered when it is served");
+    r.go(Input::Ai(AiAsk::Begin { batch: 1 }));
+    assert_eq!(r.m.take_ai_answer(), None, "no batch begins over the wait");
+    assert_eq!(r.undo_count() as usize, steps);
+    r.go(Input::Ai(AiAsk::Proposals));
+    let read = r.m.take_ai_answer();
+    assert!(matches!(read, Some(AiAnswer::Proposals(_))), "{read:?}");
+    assert_eq!(r.m.held_counts(), (2, 0));
+
+    // Surge XT answers: the freeze, then the mute with its answer, then the batch.
+    let answer = r.host.answers.pop_front().expect("Surge XT's state");
+    r.m.handle(answer);
+    assert_eq!(r.m.take_ai_answer(), None);
+    let mute = r.m.take_held().expect("the mute waits");
+    r.m.handle(mute);
+    let AiAnswer::Done(done) = r.m.take_ai_answer().expect("the answer to the mute") else {
+        panic!("the mute was not done")
+    };
+    assert!(done.step.is_some());
+    assert_eq!(
+        r.m.play().steps()[steps..],
+        [
+            StepKind::Freeze {
+                track: TrackId(track)
+            },
+            StepKind::Mute {
+                track: TrackId(other),
+                muted: true
+            }
+        ]
+    );
+    let begin = r.m.take_held().expect("the batch waits");
+    r.m.handle(begin);
+    let begun = r.m.take_ai_answer();
+    assert!(matches!(begun, Some(AiAnswer::Done(_))), "{begun:?}");
+    assert_eq!(r.m.held_counts(), (2, 2));
+}
+
+#[test]
+fn a_wait_for_states_that_was_forgotten_does_not_make_the_next_duplicate_a_freeze() {
+    let mut r = Rig::new();
+    let (_, track, _) = surge_and_another(&mut r);
+    r.cmd(freeze_cmd(track));
+    // A step taken back past the wait: the freeze is given up.
+    let undo = Input::Command(Command::Song(SongCommand::Undo));
+    r.go(Input::Held(Box::new(undo)));
+    r.settle();
+    let id = TrackId(track);
+    assert!(!r.m.play().song().doc.is_frozen(id));
+    let tracks = r.m.view().song.tracks.len();
+
+    r.cmd(Command::Tracks(TracksCommand::DuplicateTrack { track }));
+    r.settle();
+    assert!(!r.m.play().song().doc.is_frozen(id), "it was to be copied");
+    assert_eq!(r.m.view().song.tracks.len(), tracks + 1);
+}

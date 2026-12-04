@@ -55,26 +55,21 @@ export function takeNotesBook() {
     }
     if (refused.has(id)) return undefined;
     asked.add(id);
-    try {
-      // Remove from asked when it arrives (so it can be fetched again if it is cleaned up later and needed).
-      takeNotes(id).then(
-        () => {
-          asked.delete(id);
-          takeVersion += 1;
-        },
-        () => {
-          asked.delete(id);
-          if (songNow() === song && refusedOf === song) refused.add(id);
-          // Refused: the clips that waited for it show nothing rather than the take before.
-          let dropped = false;
-          for (const [clip, d] of drawn) if (d.want === id) dropped = drawn.delete(clip) || dropped;
-          if (dropped) takeVersion += 1;
-        },
-      );
-    } catch {
-      // Before connecting. Asked again with the next state.
-      asked.delete(id);
-    }
+    // Remove from asked when it arrives (so it can be fetched again if it is cleaned up later and needed).
+    takeNotes(id).then(
+      () => {
+        asked.delete(id);
+        takeVersion += 1;
+      },
+      () => {
+        asked.delete(id);
+        if (songNow() === song && refusedOf === song) refused.add(id);
+        // Refused: the clips that waited for it show nothing rather than the take before.
+        let dropped = false;
+        for (const [clip, d] of drawn) if (d.want === id) dropped = drawn.delete(clip) || dropped;
+        if (dropped) takeVersion += 1;
+      },
+    );
     return undefined;
   }
 

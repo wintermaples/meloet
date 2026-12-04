@@ -534,6 +534,12 @@ impl Play {
         None
     }
 
+    /// The wait for the states of plugins was forgotten: it was no 「フリーズ」 for the next
+    /// one to be taken for.
+    pub(super) fn forget_freeze_ask(&mut self) {
+        self.freeze.asked = None;
+    }
+
     /// The plugins of a track said their states for a 「フリーズ」 that waited for them.
     /// `false`: they were asked for a duplicate.
     pub(super) fn freeze_states_said(
@@ -548,14 +554,17 @@ impl Play {
         if self.busy() || can_freeze(self.doc(), track).is_err() {
             return true;
         }
-        // A state the song does not have yet (a visit to a plugin's window that has not
-        // ended) becomes the step it would have become, before the step of the freeze: undo
-        // of the freeze then brings the plugin back as it was heard.
+        // What a visit to a plugin's window changed and the song does not have yet becomes
+        // the step it would have become, before the step of the freeze: undo of the freeze
+        // then brings the plugin back as it was heard. A plugin nobody visits has nothing
+        // the song lacks, whatever bytes it says.
         for (place, state) in states {
             let ticket = (self.spot_of(*place))
                 .and_then(|spot| self.plug_ticket(spot))
                 .zip(state.clone());
-            if let Some((ticket, state)) = ticket {
+            if let Some((ticket, state)) = ticket
+                && self.visit_changed(ticket, &state)
+            {
                 self.plugin_changed(ticket, state, PluginChange::Window, effects);
             }
         }

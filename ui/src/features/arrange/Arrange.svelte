@@ -1887,8 +1887,9 @@
           <button
             class="m-btn m-focus-in"
             aria-pressed={sectionOrder.open !== null}
-            disabled={busy}
+            aria-disabled={busy}
             onclick={(e) => {
+              if (busy) return;
               const r = e.currentTarget.getBoundingClientRect();
               openSectionOrder(timeline.sections.boxes, { x: r.left, y: r.bottom });
             }}

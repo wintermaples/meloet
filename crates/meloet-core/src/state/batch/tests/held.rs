@@ -453,15 +453,42 @@ fn every_input_that_can_end_in_a_step_waits() {
             done: OnsetsDone::GivenUp,
         },
         measurement_wanted(&mut song()),
+    ];
+    for input in &waits {
+        assert_eq!(hold_of(input), Hold::Wait, "{input:?}");
+    }
+    // They wait for a batch; a step that waits for the states of plugins lets them through.
+    let for_a_batch = [
         said(PluginSaid::WindowClosed),
         said(PluginSaid::State {
             ask: StateAsk::Base,
             state: None,
         }),
+        said(PluginSaid::State {
+            ask: StateAsk::Copy(1),
+            state: None,
+        }),
+        Input::Command(Command::Transport(
+            meloet_protocol::TransportCommand::PlayStop,
+        )),
+        Input::KeyboardButton(meloet_midi::Button::Stop),
     ];
-    for input in &waits {
-        assert_eq!(hold_of(input), Hold::Wait, "{input:?}");
+    for input in &for_a_batch {
+        assert_eq!(hold_of(input), Hold::Batch, "{input:?}");
     }
+    let key = Input::StepKey {
+        key: 60,
+        velocity: 90,
+        down: true,
+    };
+    assert_eq!(hold_of(&key), Hold::States);
+    // An ask of the AI link that can end in a step, or begins a batch, waits for the states
+    // too; one that reads does not.
+    for ask in [crate::ai::AiAsk::Undo, crate::ai::AiAsk::Begin { batch: 1 }] {
+        assert_eq!(hold_of(&Input::Ai(ask.clone())), Hold::States, "{ask:?}");
+    }
+    let read = Input::Ai(crate::ai::AiAsk::Proposals);
+    assert_eq!(hold_of(&read), Hold::Pass);
     for input in [Input::CloseRequested, Input::PcEnding] {
         assert_eq!(hold_of(&input), Hold::End, "{input:?}");
     }

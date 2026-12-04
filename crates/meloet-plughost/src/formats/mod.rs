@@ -21,9 +21,13 @@ pub mod vst3;
 pub use crate::os::lv2;
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU8, Ordering::SeqCst};
+use std::sync::atomic::{
+    AtomicU8, AtomicU32, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release,
+    Ordering::SeqCst,
+};
 use std::time::{Duration, Instant};
 
+use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{FromPlugin, ToPlugin, Transport};
 use meloet_plugin::wire::{KeyName, LoadedPlugin, OutputSettings, ParamInfo, ParamNow, PresetInfo};
 use meloet_plugin::{PluginFormat, PluginKey, PluginRole};
@@ -45,8 +49,9 @@ pub struct Activation {
 }
 
 /// Keeps the audio thread and the main thread out of a plugin at the same time, for the calls
-/// a format does not allow together with `run` (LV2 `restore`, VST3 `setActive`). The audio
-/// thread never waits here: while the main thread is inside, its block goes without the plugin.
+/// a format does not allow together with `run` (LV2 `restore`, VST3 `setActive`), and for
+/// putting a state back. The main thread comes in through a [`Door`]. The audio thread never
+/// waits here: while the main thread is inside, its block goes without the plugin.
 #[derive(Default)]
 pub struct Gate(AtomicU8);
 
@@ -65,21 +70,6 @@ impl Gate {
 
     pub fn leave(&self) {
         self.0.store(GATE_FREE, SeqCst);
-    }
-
-    /// On the main thread: waits for the audio thread to come out of the plugin, for `within`
-    /// at most (it may be stuck inside a plugin that hangs).
-    pub fn claim(&self, within: Duration) -> Option<Claim<'_>> {
-        let until = Instant::now() + within;
-        loop {
-            if let Some(claim) = self.try_claim() {
-                return Some(claim);
-            }
-            if Instant::now() > until {
-                return None;
-            }
-            std::thread::sleep(Duration::from_micros(100));
-        }
     }
 
     /// On the main thread: inside at once, or `None`.
@@ -102,6 +92,192 @@ impl Drop for Claim<'_> {
 
 /// How long the main thread waits at a [`Gate`].
 pub const GATE_WAIT: Duration = Duration::from_secs(2);
+
+/// A plugin's [`Gate`], with the polite way through it for the calls that change the plugin's
+/// sound at once (putting a state back): the main thread asks ([`Door::hold`]); the audio
+/// thread fades the plugin's sound out ([`Fade`]) and then stays out; the main thread takes the
+/// gate then; when it lets go, the plugin comes back in by a fade.
+pub struct Door {
+    pub gate: Gate,
+    /// The number of the main thread's ask to have the plugin to itself; 0 for none.
+    wanted: AtomicU32,
+    /// The ask the audio thread has faded the plugin's sound out for. It stays out of the gate
+    /// until the ask ends.
+    stepped_aside: AtomicU32,
+    asks: AtomicU32,
+    /// When the audio thread last came for a block (`monotonic_ns`); 0 before the first.
+    came_ns: AtomicU64,
+    /// No block for this long: the audio thread is not running the plugin now.
+    idle_ns: u64,
+}
+
+impl Door {
+    pub fn new(activation: &Activation) -> Door {
+        Door {
+            // Two of the longest blocks, and a little more.
+            idle_ns: (2e9 * activation.max_frames as f64 / activation.sample_rate) as u64
+                + 20_000_000,
+            ..Door::default()
+        }
+    }
+
+    /// On the main thread: the plugin to itself, as inside the gate, once the audio thread
+    /// has faded its sound out and stays out, or runs no blocks. `None` when that did not
+    /// happen within `GATE_WAIT` (a block stuck in the plugin): the sound goes on.
+    pub fn hold(&self) -> Option<Hold<'_>> {
+        let ask = self.asks.fetch_add(1, Relaxed).wrapping_add(1).max(1);
+        self.wanted.store(ask, SeqCst);
+        let until = Instant::now() + GATE_WAIT;
+        let ready = || {
+            let came = self.came_ns.load(SeqCst);
+            let idle = came == 0 || monotonic_ns().saturating_sub(came) > self.idle_ns;
+            idle || self.stepped_aside.load(SeqCst) == ask
+        };
+        loop {
+            if ready()
+                && let Some(claim) = self.gate.try_claim()
+            {
+                // Asked again with the gate taken: the end of the block that let it go last is
+                // seen now, and a long block is not taken for no block.
+                if ready() {
+                    return Some(Hold {
+                        wanted: &self.wanted,
+                        _claim: claim,
+                    });
+                }
+                drop(claim);
+            }
+            if Instant::now() > until {
+                self.wanted.store(0, SeqCst);
+                return None;
+            }
+            std::thread::sleep(Duration::from_micros(100));
+        }
+    }
+}
+
+/// For a plugin no blocks are run for (a probe): every hold is at once.
+impl Default for Door {
+    fn default() -> Door {
+        Door {
+            gate: Gate::default(),
+            wanted: AtomicU32::new(0),
+            stepped_aside: AtomicU32::new(0),
+            asks: AtomicU32::new(0),
+            came_ns: AtomicU64::new(0),
+            idle_ns: 0,
+        }
+    }
+}
+
+/// [`Door::hold`]: the audio thread comes back in, by a fade, when it is dropped.
+pub struct Hold<'a> {
+    wanted: &'a AtomicU32,
+    _claim: Claim<'a>,
+}
+
+impl Drop for Hold<'_> {
+    fn drop(&mut self) {
+        self.wanted.store(0, SeqCst);
+    }
+}
+
+/// How long the plugin's sound takes to go to that of a block passed round it, and back.
+const FADE_S: f64 = 0.010;
+
+/// The audio thread's side of a [`Door`]: the plugin's share of the sound, against that of a
+/// block passed round it (silence for an instrument, the input for an effect); it moves by a
+/// step a frame.
+pub struct Fade {
+    share: f32,
+    step: f32,
+    /// The main thread's ask as the block began.
+    wanted: u32,
+}
+
+impl Fade {
+    pub fn new(sample_rate: f64) -> Fade {
+        Fade::over((sample_rate * FADE_S).round() as usize)
+    }
+
+    fn over(frames: usize) -> Fade {
+        Fade {
+            share: 1.0,
+            step: 1.0 / frames.max(1) as f32,
+            wanted: 0,
+        }
+    }
+
+    /// The plugin is not heard: a block may go round it with no step in the sound.
+    fn is_out(&self) -> bool {
+        self.share == 0.0
+    }
+
+    /// First in a block. True: the plugin may be run in it, inside the gate; then
+    /// [`Fade::mix`] or [`Fade::cut`], and [`Fade::leave`]. False: the block goes round the
+    /// plugin ([`Fade::passed`]).
+    pub fn enter(&mut self, door: &Door) -> bool {
+        door.came_ns.store(monotonic_ns(), Relaxed);
+        self.wanted = door.wanted.load(Acquire);
+        !(self.wanted != 0 && self.is_out()) && door.gate.enter()
+    }
+
+    /// A block went round the plugin, also one that never came to [`Fade::enter`]: the next
+    /// one the plugin is heard in starts from nothing.
+    pub fn passed(&mut self, door: &Door) {
+        door.came_ns.store(monotonic_ns(), Relaxed);
+        self.wanted = door.wanted.load(Acquire);
+        self.cut();
+        if self.wanted != 0 {
+            door.stepped_aside.store(self.wanted, Release);
+        }
+    }
+
+    /// The plugin's sound is not heard in this block after all.
+    pub fn cut(&mut self) {
+        self.share = 0.0;
+    }
+
+    /// `outputs` hold the plugin's sound, `inputs` that of a block passed round it: mixes
+    /// them, the plugin's share moving toward nothing while the main thread asks, else toward
+    /// all.
+    pub fn mix(&mut self, outputs: &mut [&mut [f32]; 2], inputs: [&[f32]; 2]) {
+        self.blend(self.wanted == 0, outputs, inputs);
+    }
+
+    fn blend(&mut self, up: bool, outputs: &mut [&mut [f32]; 2], inputs: [&[f32]; 2]) {
+        if self.share == if up { 1.0 } else { 0.0 } {
+            return;
+        }
+        let mut share = self.share;
+        for (output, input) in outputs.iter_mut().zip(inputs) {
+            share = self.share;
+            for (out, &passed) in output.iter_mut().zip(input) {
+                share = if up {
+                    (share + self.step).min(1.0)
+                } else {
+                    (share - self.step).max(0.0)
+                };
+                *out = if share > 0.0 {
+                    passed + (*out - passed) * share
+                } else {
+                    passed
+                };
+            }
+        }
+        self.share = share;
+    }
+
+    /// Last in a block [`Fade::enter`] let into the plugin.
+    pub fn leave(&mut self, door: &Door) {
+        // A long block is not taken for one that never came.
+        door.came_ns.store(monotonic_ns(), Relaxed);
+        door.gate.leave();
+        if self.wanted != 0 && self.is_out() {
+            door.stepped_aside.store(self.wanted, Release);
+        }
+    }
+}
 
 /// What a plugin did by itself, as its controller tells it on the main thread
 /// ([`Controller::poll`]).
@@ -457,6 +633,47 @@ pub fn judge_typed(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A plugin that gives 1.0 where a block passed round it gives 0.0: out and back in blocks
+    /// of all lengths, the sound moves by one step a frame at most, and nothing allocates.
+    #[test]
+    fn the_sound_moves_by_a_step_a_frame_between_the_plugin_and_a_passed_block() {
+        const FRAMES: usize = 480;
+        let mut fade = Fade::over(FRAMES);
+        let passed = [0.0f32; 256];
+        let mut heard = Vec::with_capacity(8 * FRAMES);
+        let before = crate::rtcheck::count();
+        let mut length = 1;
+        for up in [false, true] {
+            let mut frames = 0;
+            while if up { fade.share < 1.0 } else { !fade.is_out() } {
+                length = length % 211 + 37;
+                let (mut left, mut right) = ([1.0f32; 256], [1.0f32; 256]);
+                {
+                    let _audio = crate::rtcheck::enter();
+                    let mut outputs = [&mut left[..length], &mut right[..length]];
+                    fade.blend(up, &mut outputs, [&passed[..length], &passed[..length]]);
+                }
+                assert_eq!(left[..length], right[..length]);
+                heard.extend_from_slice(&left[..length]);
+                frames += length;
+                assert!(frames < 2 * FRAMES, "never got there");
+            }
+            assert!(frames >= FRAMES - 1, "{frames}");
+            if !up {
+                assert!(fade.is_out() && heard.last() == Some(&0.0));
+            }
+        }
+        assert_eq!(heard.last(), Some(&1.0));
+        let step = 1.0 / FRAMES as f32;
+        let jump = (heard.windows(2)).fold(1.0 - heard[0], |most, w| most.max((w[1] - w[0]).abs()));
+        assert!(jump <= step * 1.001, "{jump} against {step}");
+        assert_eq!(
+            crate::rtcheck::count(),
+            before,
+            "allocated on the audio thread"
+        );
+    }
 
     #[test]
     fn wide_digits_are_made_plain() {

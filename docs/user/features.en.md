@@ -35,7 +35,7 @@ A list of what meloet can do, one line for each thing, grouped the way the scree
 | Duplicate a track with its sound, effects and clips | Right-click a track head ▸ "Duplicate track" | |
 | Mute and solo | M and S on the track head, "Track" ▸ "Mute", "Solo" | Shift M / Shift S |
 | Put tracks in a folder (up to 16 folders) | Shift-click track heads to choose them, right-click ▸ "Put in a folder". "Take apart the folder" undoes it | |
-| Choose a sound (try it first, then put it in) | "View" ▸ "Shelf" | P (in the shelf: ↑ ↓, Enter) |
+| Choose the sound of a new track (try it first, then add the track) | "View" ▸ "Shelf" | P (in the shelf: ↑ ↓, Enter) |
 | Search the shelf by name, or show only favorites | "Search", "All", "Favorites" in the shelf | F (star, in the shelf) |
 | Play a sound's sample | ▶ on a shelf row ("Hear the sample") | Space (in the shelf) |
 | Use the 31 sounds that come with meloet (piano, organs, guitars, basses, 3 drum kits, strings, wind instruments, synths and more) | "Built in" in the shelf | |

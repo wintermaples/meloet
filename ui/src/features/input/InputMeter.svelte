@@ -389,8 +389,14 @@
    * the full form).
    */
   function measureSplit(): void {
-    const width = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.offsetWidth ?? 0;
-    const box = (part: string) => row!.querySelector<HTMLElement>(`:scope > [data-part="${part}"]`)?.clientWidth ?? 0;
+    // Unrounded widths: offsetWidth and clientWidth round, and a half less than a pixel too wide cuts its target with 「…」.
+    const width = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.getBoundingClientRect().width ?? 0;
+    const box = (part: string) => {
+      const el = row!.querySelector<HTMLElement>(`:scope > [data-part="${part}"]`);
+      if (!el) return 0;
+      const style = getComputedStyle(el);
+      return el.getBoundingClientRect().width - (parseFloat(style.borderLeftWidth) || 0) - (parseFloat(style.borderRightWidth) || 0);
+    };
     const half = ruler!.querySelector<HTMLElement>('[data-part="left"]');
     const gap = half ? parseFloat(getComputedStyle(half).columnGap) || 0 : 0;
     const left = [width("left")];

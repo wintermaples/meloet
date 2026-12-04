@@ -1,4 +1,5 @@
-//! The thread that listens to PipeWire and hands out a fresh picture whenever something changes.
+//! The thread that listens to the PC's sound system (PipeWire; on Windows the MMDevice API) and
+//! hands out a fresh picture whenever something changes.
 
 use std::fmt;
 
@@ -11,6 +12,8 @@ pub enum DevicesError {
     Thread(String),
     /// PipeWire could not be reached.
     PipeWire(String),
+    /// Windows' MMDevice API could not be used, or could not list the endpoints.
+    MmDevice(String),
     /// This OS has no watcher yet.
     Unsupported,
 }
@@ -20,6 +23,7 @@ impl fmt::Display for DevicesError {
         match self {
             Self::Thread(e) => write!(f, "could not start the device watcher thread: {e}"),
             Self::PipeWire(e) => write!(f, "could not connect to PipeWire: {e}"),
+            Self::MmDevice(e) => write!(f, "could not read the audio devices of Windows: {e}"),
             Self::Unsupported => write!(f, "could not watch the devices: not supported on this OS"),
         }
     }
@@ -31,8 +35,9 @@ impl std::error::Error for DevicesError {}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DevicesEvent {
     Picture(DevicesPicture),
-    /// The connection to PipeWire broke (the daemon stopped or restarted). This is the last
-    /// event; the thread has ended. Start a new watcher to connect again.
+    /// The connection to PipeWire broke (the daemon stopped or restarted); on Windows, the
+    /// endpoints could not be listed again or the audio service is not running. This is the
+    /// last event; the thread has ended. Start a new watcher to connect again.
     Lost,
 }
 

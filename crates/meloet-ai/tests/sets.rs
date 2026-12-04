@@ -1,6 +1,4 @@
 //! Mute sets and the list of songs, through the AI link's socket.
-#![cfg(target_os = "linux")]
-
 mod common;
 use common::*;
 
@@ -228,7 +226,7 @@ fn running_with_songs(name: &str, songs: &Path) -> Running {
     core.send(meloet_protocol::Command::Ai(
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
-    wait_for("the socket", || socket.exists());
+    wait_for("the socket", || port_is_there(&socket));
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     Running { core, socket }
 }
@@ -288,8 +286,12 @@ fn list_songs_gives_song_files_only() {
     std::fs::write(dir.join("memo.txt"), "x").unwrap();
     std::fs::create_dir_all(dir.join("a").join("b")).unwrap();
     std::fs::copy(&first, dir.join("a").join("b").join("深い.meloet")).unwrap();
-    std::os::unix::fs::symlink(&first, dir.join("link.meloet")).unwrap();
-    std::os::unix::fs::symlink(dir.join("一曲目"), dir.join("link")).unwrap();
+    // Links need a right a Windows user may not have.
+    #[cfg(target_os = "linux")]
+    {
+        std::os::unix::fs::symlink(&first, dir.join("link.meloet")).unwrap();
+        std::os::unix::fs::symlink(dir.join("一曲目"), dir.join("link")).unwrap();
+    }
 
     let listed = ok(&mut c, "list_songs", json!({ "folder": dir }));
     let mut found = paths(&listed["songs"]);

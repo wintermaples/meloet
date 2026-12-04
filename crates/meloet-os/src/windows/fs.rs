@@ -458,6 +458,21 @@ pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     Ok(true)
 }
 
+/// The owner's SID as [`user::digest`] numbers it; another SID whose number is this user's
+/// gives `u32::MAX`.
+pub(crate) fn owner(path: &Path) -> io::Result<u32> {
+    let handle = open_no_follow(&wide(path)?, READ_CONTROL)?;
+    let security = Security::of(&handle)?;
+    // SAFETY: the owner is inside `security`'s descriptor, alive until it is dropped.
+    let owner = unsafe { user::bytes_of(security.owner) }
+        .ok_or_else(|| io::Error::other("no owner in the security descriptor"))?;
+    let number = user::digest(owner);
+    match number == user::id() && Some(owner) != user::sid() {
+        true => Ok(u32::MAX),
+        false => Ok(number),
+    }
+}
+
 /// Whether the list lets anyone in but the user `me`, the system, the administrators, the
 /// creator of what is made inside, and the app packages (which only narrow what a user may
 /// do), or keeps `me` from doing everything. No list lets everyone in.
@@ -748,11 +763,19 @@ mod tests {
         unsafe { lets_others_in(security.dacl, user::sid().unwrap()) }
     }
 
-    fn owner(path: &Path) -> Vec<u8> {
+    fn owner_sid(path: &Path) -> Vec<u8> {
         let handle = open_no_follow(&wide(path).unwrap(), READ_CONTROL).unwrap();
         let security = Security::of(&handle).unwrap();
         // SAFETY: the owner is inside `security`, alive through the call.
         unsafe { user::bytes_of(security.owner) }.unwrap().to_vec()
+    }
+
+    #[test]
+    fn the_owner_of_a_folder_of_the_system_is_not_this_user() {
+        let system = std::env::var_os("SystemRoot").unwrap();
+        let number = owner(Path::new(&system)).unwrap();
+        assert_ne!(number, user::id());
+        assert_eq!(number, user::digest(&owner_sid(Path::new(&system))));
     }
 
     #[test]
@@ -799,7 +822,7 @@ mod tests {
         assert!(private_dir(&place, me).unwrap());
         assert!(place.is_dir());
         assert!(!others_may_enter(&place), "{}", icacls(&place));
-        assert_eq!(owner(&place), user::sid().unwrap());
+        assert_eq!(owner_sid(&place), user::sid().unwrap());
         // A second time: the same folder, as it was.
         assert!(private_dir(&place, me).unwrap());
         assert!(!others_may_enter(&place));

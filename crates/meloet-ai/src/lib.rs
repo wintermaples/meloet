@@ -134,6 +134,10 @@ impl Meloet for CoreLink {
 pub struct Options {
     /// `$XDG_RUNTIME_DIR`; `None`: the socket never opens.
     pub runtime_dir: Option<PathBuf>,
+    /// The named pipe of the link on Windows (`\\.\pipe\meloet-ai-<SID>`); `None`: it never
+    /// opens.
+    #[cfg(windows)]
+    pub pipe: Option<PathBuf>,
     /// Who may connect. Only tests set another than this process's own.
     pub expect_uid: u32,
     /// Where the folder for rendered audio is made (`std::env::temp_dir()`).
@@ -146,15 +150,17 @@ impl Options {
     pub fn from_env() -> Options {
         Options {
             runtime_dir: meloet_os::dirs::runtime_dir(),
+            #[cfg(windows)]
+            pipe: os::port::pipe_of_this_user(),
             expect_uid: port::my_uid(),
             temp_dir: std::env::temp_dir(),
             presets: PresetDirs::from_env(),
         }
     }
 
-    /// Where the socket is (or would be).
+    /// Where the socket (the named pipe on Windows) is, or would be.
     pub fn socket_path(&self) -> Option<PathBuf> {
-        (self.runtime_dir.as_ref()).map(|d| d.join(DIR).join(SOCKET))
+        os::port::place(self)
     }
 }
 
@@ -205,7 +211,7 @@ impl Drop for AiLink {
 
 /// The socket while the switch is on.
 struct Open {
-    bound: meloet_os::socket::SocketFile,
+    bound: os::port::Bound,
     listener: os::port::Listener,
     /// Ends every connection made through this socket.
     session: CancellationToken,
@@ -218,8 +224,8 @@ impl Open {
     }
 }
 
-fn open(options: &Options) -> Option<Open> {
-    let (listener, bound) = match port::open(options.runtime_dir.as_deref(), port::my_uid()) {
+async fn open(options: &Options) -> Option<Open> {
+    let (listener, bound) = match os::port::open(options).await {
         Ok(opened) => opened,
         Err(e) => {
             eprintln!("meloet: the AI link does not open: {e}");
@@ -271,7 +277,7 @@ async fn run(
             meloet.port(now);
         }
         let accepting = async {
-            match &socket {
+            match &mut socket {
                 Some(open) => open.listener.accept().await,
                 None => std::future::pending().await,
             }
@@ -280,7 +286,7 @@ async fn run(
             order = orders.recv() => match order {
                 Some(Order::Switch(true)) => {
                     if socket.is_none() {
-                        socket = open(&options);
+                        socket = open(&options).await;
                     }
                 }
                 Some(Order::Switch(false)) => {

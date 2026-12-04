@@ -1,7 +1,5 @@
 //! Listening by numbers through the socket: `measure_mix` with tracks alone and mutes
 //! ignored, and `analyze_bands` (bands, overlap, sections), with sounds made by computation.
-#![cfg(target_os = "linux")]
-
 mod common;
 use common::*;
 
@@ -49,6 +47,10 @@ fn score(pair: &Value, band: &str) -> f64 {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the export's folder is not put in place on Windows yet"
+)]
 fn a_muted_track_is_measured_alone_as_if_it_sounded_and_the_mix_keeps_its_mutes() {
     let r = running("analyze-mute");
     let mut c = Client::start(&r.socket);
@@ -106,6 +108,10 @@ fn a_muted_track_is_measured_alone_as_if_it_sounded_and_the_mix_keeps_its_mutes(
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the export's folder is not put in place on Windows yet"
+)]
 fn a_bass_and_a_high_track_land_in_different_bands() {
     let r = running("analyze-bands");
     let mut c = Client::start(&r.socket);
@@ -145,6 +151,10 @@ fn a_bass_and_a_high_track_land_in_different_bands() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the export's folder is not put in place on Windows yet"
+)]
 fn two_tracks_that_play_the_same_notes_overlap_more_than_two_far_apart() {
     let r = running("analyze-overlap");
     let mut c = Client::start(&r.socket);
@@ -194,6 +204,10 @@ fn two_tracks_that_play_the_same_notes_overlap_more_than_two_far_apart() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the export's folder is not put in place on Windows yet"
+)]
 fn sections_follow_the_markers_and_the_bars() {
     let r = running("analyze-sections");
     let mut c = Client::start(&r.socket);

@@ -1,7 +1,26 @@
 use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use crate::Options;
+use crate::port::OpenError;
+
+pub(crate) const NO_PLACE: &str = "XDG_RUNTIME_DIR is not set";
+pub(crate) const IN_USE: &str = "another meloet has the socket";
+
+/// The socket's file, taken away when the port closes.
+pub(crate) type Bound = meloet_os::socket::SocketFile;
+
+/// Where the socket is (or would be).
+pub(crate) fn place(options: &Options) -> Option<PathBuf> {
+    (options.runtime_dir.as_ref()).map(|d| d.join(crate::DIR).join(crate::SOCKET))
+}
+
+/// Binds the socket of `options`.
+pub(crate) async fn open(options: &Options) -> Result<(Socket, Bound), OpenError> {
+    crate::port::open(options.runtime_dir.as_deref(), crate::port::my_uid())
+}
 
 /// A Unix socket bound and not blocking, before the link's runtime takes it.
 pub(crate) struct Socket(UnixListener);

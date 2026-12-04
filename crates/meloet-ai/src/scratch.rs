@@ -73,7 +73,7 @@ impl Scratch {
         let Ok(meta) = fs::symlink_metadata(&dir) else {
             return;
         };
-        if !meta.file_type().is_dir() || owner(&meta) != Some(self.uid) {
+        if !meta.file_type().is_dir() || owner(&dir, &meta) != Some(self.uid) {
             return;
         }
         let now = SystemTime::now();
@@ -82,10 +82,10 @@ impl Scratch {
             let age = (meta.modified().ok())
                 .and_then(|m| now.duration_since(m).ok())
                 .unwrap_or(Duration::MAX);
-            if owner(&meta) != Some(self.uid) || (age < older && !older.is_zero()) {
+            let path = entry.path();
+            if owner(&path, &meta) != Some(self.uid) || (age < older && !older.is_zero()) {
                 continue;
             }
-            let path = entry.path();
             let _ = match meta.file_type().is_dir() {
                 true => fs::remove_dir_all(&path),
                 false => fs::remove_file(&path),
@@ -158,5 +158,66 @@ mod tests {
         assert!(!file.exists() && !folder.exists());
         assert!(dir.exists());
         let _ = fs::remove_dir_all(t);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use crate::os::files::{create_private, create_private_dir};
+
+    fn uid() -> u32 {
+        meloet_os::user::id()
+    }
+
+    #[test]
+    fn the_folder_and_what_is_made_in_it_are_this_users() {
+        let t = meloet_testkit::temp_dir("scratch-ours");
+        let s = Scratch::new(t.clone(), uid());
+        let dir = s.dir().unwrap();
+        assert_eq!(meloet_os::fs::owner(&dir).unwrap(), uid());
+        assert_eq!(s.dir().unwrap(), dir);
+        let a = s.name(&dir, r"note C4\..\x", "wav");
+        let b = s.name(&dir, r"note C4\..\x", "wav");
+        assert_ne!(a, b);
+        assert_eq!(a.parent(), Some(dir.as_path()));
+        let name = a.file_name().unwrap().to_str().unwrap();
+        let digits = |r: std::ops::Range<usize>| name[r].bytes().all(|b| b.is_ascii_digit());
+        assert!(
+            digits(0..8) && &name[8..9] == "-" && digits(9..15),
+            "{name}"
+        );
+        drop(create_private(&a).unwrap());
+        assert!(create_private(&a).is_err());
+        let meta = fs::metadata(&a).unwrap();
+        assert_eq!(owner(&a, &meta), Some(uid()));
+        let folder = s.name(&dir, "b", "");
+        create_private_dir(&folder).unwrap();
+        assert!(create_private_dir(&folder).is_err());
+        assert_eq!(meloet_os::fs::owner(&folder).unwrap(), uid());
+    }
+
+    #[test]
+    fn a_file_in_place_of_the_folder_is_not_used() {
+        let t = meloet_testkit::temp_dir("scratch-file");
+        fs::write(t.join(format!("meloet-ai-{}", uid())), b"x").unwrap();
+        assert!(Scratch::new(t, uid()).dir().is_err());
+    }
+
+    #[test]
+    fn cleaning_takes_what_is_old() {
+        let t = meloet_testkit::temp_dir("scratch-clean");
+        let s = Scratch::new(t, uid());
+        let dir = s.dir().unwrap();
+        let file = s.name(&dir, "a", "wav");
+        drop(create_private(&file).unwrap());
+        let folder = s.name(&dir, "b", "");
+        create_private_dir(&folder).unwrap();
+        fs::write(folder.join("1.wav"), b"x").unwrap();
+        s.clean(KEEP);
+        assert!(file.exists() && folder.exists());
+        s.clean(Duration::ZERO);
+        assert!(!file.exists() && !folder.exists());
+        assert!(dir.exists());
     }
 }

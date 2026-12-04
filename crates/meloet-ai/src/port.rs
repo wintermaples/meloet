@@ -1,5 +1,6 @@
 //! The socket in `$XDG_RUNTIME_DIR/meloet/` (the PC's place for one user's running
 //! programs). The folder is 0700 and the socket 0600; who connects is checked again by uid.
+//! The socket is Linux's; on Windows the port is a named pipe (`windows/port.rs`).
 
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -26,8 +27,8 @@ pub enum OpenError {
 impl std::fmt::Display for OpenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            OpenError::NoPlace => write!(f, "XDG_RUNTIME_DIR is not set"),
-            OpenError::InUse => write!(f, "another meloet has the socket"),
+            OpenError::NoPlace => write!(f, "{}", crate::os::port::NO_PLACE),
+            OpenError::InUse => write!(f, "{}", crate::os::port::IN_USE),
             OpenError::NotOurs(p) => write!(f, "{} is not a folder of this user", p.display()),
             OpenError::Io(e) => write!(f, "{e}"),
         }
@@ -100,6 +101,7 @@ fn take_name(on_the_way: &Path, path: &Path) -> Result<(), OpenError> {
 /// Binds `<runtime>/meloet/ai.sock`, only for this user and not blocking. The socket is
 /// bound, listening and 0600 under a name of its own first, and takes the name others
 /// connect to only then: whoever finds `ai.sock` finds a socket that answers.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn open(runtime: Option<&Path>, uid: u32) -> Result<(Socket, SocketFile), OpenError> {
     let runtime = runtime.ok_or(OpenError::NoPlace)?;
     let dir = runtime.join(DIR);

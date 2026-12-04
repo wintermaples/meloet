@@ -1,8 +1,6 @@
 //! Many notes with little effort: what write_notes says of notes it left out, the short
 //! form of a note, clips of a given length, MIDI files in and out, and copies of a clip's
 //! notes.
-#![cfg(target_os = "linux")]
-
 mod common;
 use common::*;
 
@@ -406,6 +404,10 @@ fn write_mid(dir: &Path, name: &str, bytes: &[u8]) -> String {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the test names Unix paths where the rules ask for an absolute one"
+)]
 fn a_midi_file_of_400_notes_comes_in_with_one_call() {
     let r = running("import");
     let mut c = Client::start(&r.socket);
@@ -758,6 +760,10 @@ fn a_clip_is_copied_to_another_track_transposed() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the test names Unix paths where the rules ask for an absolute one"
+)]
 fn what_is_written_out_comes_back_the_same() {
     let r = running("export");
     let mut c = Client::start(&r.socket);

@@ -1,9 +1,7 @@
 //! The AI link through its socket, as `meloet-mcp` reaches it: a core with no devices, the
 //! link's thread, and a small MCP client of lines.
-#![cfg(target_os = "linux")]
 
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -69,22 +67,22 @@ fn two_apps_at_once_and_the_switch_closes_them() {
     r.core.send(meloet_protocol::Command::Ai(
         meloet_protocol::AiCommand::SetAiLink { on: false },
     ));
-    wait_for("the socket gone", || !r.socket.exists());
+    wait_for("the socket gone", || !port_is_there(&r.socket));
     assert!(
         c.line().is_none(),
         "the connection is closed with the switch"
     );
     assert_eq!(port_of(&r.core), AiPort::Closed);
-    assert!(UnixStream::connect(&r.socket).is_err());
+    assert!(connect(&r.socket).is_err());
 
     // On again: the same place.
     r.core.send(meloet_protocol::Command::Ai(
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
-    wait_for("the socket again", || r.socket.exists());
+    wait_for("the socket again", || port_is_there(&r.socket));
     wait_for("Waiting", || port_of(&r.core) == AiPort::Waiting);
     r.core.stop();
-    assert!(!r.socket.exists(), "the socket goes with the core");
+    assert!(!port_is_there(&r.socket), "the socket goes with the core");
 }
 
 #[test]
@@ -99,7 +97,7 @@ fn another_uid_is_refused_before_any_word() {
     core.send(meloet_protocol::Command::Ai(
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
-    wait_for("the socket", || socket.exists());
+    wait_for("the socket", || port_is_there(&socket));
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     let mut c = Client::connect(&socket);
     let init = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
@@ -191,6 +189,10 @@ fn a_tool_call_is_one_step_and_undo_takes_it_back() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the export's folder is not put in place on Windows yet"
+)]
 fn a_mix_is_measured_with_progress() {
     let r = running("measure");
     let mut c = Client::start(&r.socket);
@@ -317,7 +319,7 @@ fn while_recording_writes_are_errors_with_the_reason() {
     });
     let link = AiLink::start(meloet.clone(), options).unwrap();
     link.switch(true);
-    wait_for("the socket", || socket.exists());
+    wait_for("the socket", || port_is_there(&socket));
     wait_for("Waiting", || meloet.told(AiPort::Waiting));
     let mut c = Client::start(&socket);
     let answer = c.call(
@@ -405,7 +407,7 @@ fn a_mute_the_lane_took_is_told_as_a_point_written() {
     }));
     let link = AiLink::start(meloet.clone(), options).unwrap();
     link.switch(true);
-    wait_for("the socket", || socket.exists());
+    wait_for("the socket", || port_is_there(&socket));
     wait_for("Waiting", || meloet.0.told(AiPort::Waiting));
     let mut c = Client::start(&socket);
     let answer = c.call("set_mute", json!({ "track": 1, "on": true }));
@@ -427,7 +429,7 @@ fn too_many_calls_are_turned_away() {
     });
     let link = AiLink::start(meloet.clone(), options).unwrap();
     link.switch(true);
-    wait_for("the socket", || socket.exists());
+    wait_for("the socket", || port_is_there(&socket));
     wait_for("Waiting", || meloet.told(AiPort::Waiting));
     let mut c = Client::start(&socket);
     let refused = (0..60)
@@ -456,7 +458,7 @@ fn bridge_exe() -> PathBuf {
         build.arg("--release");
     }
     assert!(build.status().unwrap().success(), "meloet-mcp builds");
-    profile.join("meloet-mcp")
+    profile.join(format!("meloet-mcp{}", std::env::consts::EXE_SUFFIX))
 }
 
 struct Piped {
@@ -483,10 +485,13 @@ impl Piped {
 fn the_bridge_reaches_the_tools_with_either_handshake() {
     let exe = bridge_exe();
     let r = running("bridge");
-    let runtime = r.socket.parent().unwrap().parent().unwrap().to_path_buf();
     let start = || {
-        let mut child = std::process::Command::new(&exe)
-            .env("XDG_RUNTIME_DIR", &runtime)
+        let mut bridge = std::process::Command::new(&exe);
+        #[cfg(target_os = "linux")]
+        bridge.env("XDG_RUNTIME_DIR", r.runtime());
+        #[cfg(windows)]
+        bridge.env("MELOET_AI_PIPE", &r.socket);
+        let mut child = bridge
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
@@ -549,6 +554,36 @@ fn the_bridge_reaches_the_tools_with_either_handshake() {
         assert!(p.child.wait().unwrap().success());
     }
     wait_for("Waiting", || port_of(&r.core) == AiPort::Waiting);
+}
+
+/// Told of no pipe, the bridge looks for the one meloet opens when it is told of none.
+#[cfg(windows)]
+#[test]
+fn the_bridge_looks_where_meloet_opens() {
+    let pipe = meloet_ai::Options::from_env().pipe.unwrap();
+    if port_is_there(&pipe) {
+        eprintln!("a meloet of this user runs: the bridge would reach it");
+        return;
+    }
+    let mut child = std::process::Command::new(bridge_exe())
+        .env_remove("MELOET_AI_PIPE")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut p = Piped {
+        stdin: child.stdin.take().unwrap(),
+        stdout: BufReader::new(child.stdout.take().unwrap()),
+        child,
+    };
+    let off = p.ask(json!({"jsonrpc":"2.0","id":1,"method":"tools/call",
+        "params":{"name":"song_overview","arguments":{}}}));
+    let said = off["result"]["content"][0]["text"].as_str().unwrap();
+    let tried = format!("{} (from the user's SID): NotFound", pipe.display());
+    assert!(said.contains(&tried), "{said}");
+    drop(p.stdin);
+    assert!(p.child.wait().unwrap().success());
 }
 
 #[test]
@@ -934,12 +969,19 @@ fn a_note_is_rendered_into_the_private_folder() {
     let result = &answer["result"];
     assert_eq!(result["isError"], false, "{answer}");
     let file = PathBuf::from(result["structuredContent"]["files"][0].as_str().unwrap());
-    let runtime = r.socket.parent().unwrap().parent().unwrap();
-    let private = runtime.join("tmp").join(format!("meloet-ai-{}", my_uid()));
+    let private = r
+        .runtime()
+        .join("tmp")
+        .join(format!("meloet-ai-{}", my_uid()));
     assert_eq!(file.parent(), Some(private.as_path()), "{file:?}");
-    use std::os::unix::fs::PermissionsExt;
-    let mode = std::fs::metadata(&private).unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o700);
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&private).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
+    #[cfg(windows)]
+    assert_eq!(meloet_os::fs::owner(&private).unwrap(), my_uid());
     let name = file.file_name().unwrap().to_string_lossy().into_owned();
     assert!(name.contains("note-track2-A4"), "{name}");
     let (channels, rate, bits, samples) = wav(&file);
@@ -997,7 +1039,7 @@ fn without_a_private_folder_rendering_cannot_be_used() {
     core.send(meloet_protocol::Command::Ai(
         meloet_protocol::AiCommand::SetAiLink { on: true },
     ));
-    wait_for("the socket", || socket.exists());
+    wait_for("the socket", || port_is_there(&socket));
     wait_for("Waiting", || port_of(&core) == AiPort::Waiting);
     let mut c = Client::start(&socket);
     let text = refused(&mut c, "render_note", json!({ "track": 1, "key": 60 }));

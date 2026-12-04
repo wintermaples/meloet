@@ -1,6 +1,7 @@
 //! `meloet-mcp`: what an AI app starts as its stdio MCP server. It copies lines between
-//! stdin/stdout and the socket of a running meloet (`$XDG_RUNTIME_DIR/meloet/ai.sock`, see
-//! [`place`]), and while meloet is away answers by itself ([`stub`]). Every request looks for
+//! stdin/stdout and the socket of a running meloet (`$XDG_RUNTIME_DIR/meloet/ai.sock`; on
+//! Windows the named pipe `\\.\pipe\meloet-ai-<SID>`; see [`place`]), and while meloet is away
+//! answers by itself ([`stub`]). Every request looks for
 //! the socket again, so turning 「AI とつなぐ」 on later needs no restart of the AI app.
 //!
 //! Only MCP goes to stdout; what is said for people goes to stderr.
@@ -198,7 +199,7 @@ fn connect(places: &[Place], out: &Out, greeting: &Greeting) -> Result<Link, Str
             Err(e) => tried.push(format!(
                 "{at}: {:?}: {e}; {}",
                 e.kind(),
-                place::seen(&place.path)
+                os::seen(&place.path)
             )),
         }
     }

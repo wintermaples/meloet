@@ -1,7 +1,5 @@
 //! 「AI に見せる」 through the AI link's socket: the person points in meloet,
 //! the AI reads it with get_pointed.
-#![cfg(target_os = "linux")]
-
 mod common;
 use common::*;
 

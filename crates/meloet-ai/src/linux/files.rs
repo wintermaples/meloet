@@ -21,7 +21,7 @@ pub(crate) fn create_private_dir(dir: &Path) -> io::Result<()> {
 }
 
 /// The user a file belongs to.
-pub(crate) fn owner(meta: &Metadata) -> Option<u32> {
+pub(crate) fn owner(_: &Path, meta: &Metadata) -> Option<u32> {
     Some(meta.uid())
 }
 

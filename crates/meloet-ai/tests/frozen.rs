@@ -2,8 +2,6 @@
 //! every family of tools says so: the answer is an error that names the track, the song is
 //! as it was and the undo history has no new step. (The plugin families: `params.rs`,
 //! `plugstate.rs`.)
-#![cfg(target_os = "linux")]
-
 mod common;
 use common::*;
 

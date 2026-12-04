@@ -63,7 +63,7 @@ On Windows it runs the screen's checks, formatting, the layers, clippy on every 
 |---|---|---|
 | `meloet-core` | tests | 12 tests: paths shown with `\` after `~/` (9), and what waits for `meloet-midi` (2) and `meloet-plugin` (1) |
 
-Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`.
+Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`. Its Windows twin is [`scripts/build-windows-installer.sh`](#build-the-installer).
 
 ## Running meloet
 
@@ -113,7 +113,30 @@ python3 -I tools/measure/make_song.py <dir>/t24.meloet --tracks 24 --notes 400 -
 - **Memory**: `rss.json` holds the working set and the private bytes of `meloet.exe`, of WebView2's renderer (the page), of its GPU process and of all its processes. They are found as children of `meloet.exe`: other programs run `msedgewebview2.exe` too (Windows's search box, other apps), which do not count.
 - **Key → screen**, without a keyboard: give `page_probe.py` `--commands` that turn 「キーで弾く」 on (`{"type":"typedKeys","on":true}`) and play keys (`{"type":"typedKey","note":60,"down":true,"tUs":0}`; a time of 0 is taken as the moment the core gets it); `python3 -X utf8 -I tools/measure/summarize.py <out>/raw` reads `key-to-screen.json` from that moment (`-X utf8`: the Japanese console's code page cannot print its dashes, and `-I` ignores `PYTHONUTF8`). Its "drawn (rAF)" is the timestamp of the frame that drew the key, which in Chromium is the frame's begin time, before its callback runs; `raf.js` measures how far before. A real keyboard waits for `meloet-midi` on Windows.
 
-A Windows twin of `scripts/check-release.sh` needs: building `meloet.exe` (it builds now), `meloet-plughost.exe` and `meloet-mcp.exe` with and without `dev-hooks` the way they are handed out, looking for the hooks' names in the `.exe` files (the Linux script uses `strings`, which Git Bash does not have; `grep -a` or a few lines of Python do), writing the page out of the program (`MELOET_ASSETS_OUT`, the ignored test `embedded_page`), and how meloet is handed out on Windows (an installer, and whether it brings WebView2 or relies on the one in Windows), which is not decided.
+A Windows twin of `scripts/check-release.sh` needs: building `meloet.exe` (it builds now), `meloet-plughost.exe` and `meloet-mcp.exe` with and without `dev-hooks` the way they are handed out, looking for the hooks' names in the `.exe` files (the Linux script uses `strings`, which Git Bash does not have; `grep -a` or a few lines of Python do), and writing the page out of the program (`MELOET_ASSETS_OUT`, the ignored test `embedded_page`). [The installer's script](#build-the-installer) already builds the three programs as they are handed out and looks for the hooks' names in them with `grep -a`; it does not build them with the hooks (which shows that the names looked for are the right ones) nor look into the page inside `meloet.exe`.
+
+## Build the installer
+
+```bash
+scripts/build-windows-installer.sh   # puts meloet_<version>_x64-setup.exe in target/windows-installer/
+```
+
+- It builds in this checkout (`ui/node_modules` installed by `npm ci`) into `$CARGO_TARGET_DIR` (default `target/`): the page without `MELOET_DEV_HOOKS` (and `scripts/check-no-scenes.sh ui/dist`), `-p meloet-plughost` and `-p meloet-mcp` in release with `-C target-feature=+crt-static` (in `target/x86_64-pc-windows-msvc/release/`), then `meloet.exe` and the installer by `tauri build --bundles nsis` (`@tauri-apps/cli` of `ui`), with no features beyond the default ones. Then it looks for the names of the development hooks in the three programs (`grep -a`, the names of `scripts/check-release.sh`) and for `VCRUNTIME140.dll`, and fails on either.
+- The settings are `packaging/windows/tauri.conf.json` (merged by `--config` only here; `tauri.conf.json` stays the deb's) and `packaging/windows/hooks.nsh`. The first time, the bundler fetches NSIS and its plugin `nsis_tauri_utils.dll` from GitHub (checked by SHA-1) into `%LOCALAPPDATA%\tauri\NSIS`.
+- **What it installs**, for the current user, without administrator rights: `meloet.exe`, `meloet-plughost.exe` (found beside `meloet.exe`), `meloet-mcp.exe` (the bridge an AI app starts), `LICENSE.txt`, `NOTICE.txt` and `uninstall.exe` in `%LOCALAPPDATA%\Programs\meloet`; a shortcut in the Start menu (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\meloet.lnk`), and on the desktop when the person ticks it on the last page or the install is silent (`/NS` leaves both out); `.meloet` opening meloet with the song (`HKCU\Software\Classes\.meloet` → `meloet.song`, its icon the program's); the entry in Settings, "Installed apps" (`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\meloet`) and the place it installed to (`HKCU\Software\meloet\meloet`). The sound pack, the drum patterns and the catalog are as in the deb: the catalog and the patterns are inside `meloet.exe`, the sounds are fetched at the first start.
+- **The pages** are NSIS's and the bundler's, in Japanese or English after the PC's language (English on any other). meloet writes none of their text.
+- **WebView2**: when the PC has no WebView2 Runtime (Windows 11 always has it; Windows 10 may not), the installer fetches Microsoft's bootstrapper (`go.microsoft.com/fwlink/p/?LinkId=2124703`) and runs it silently; without a network it stops there. The setting is `bundle.windows.webviewInstallMode` in `packaging/windows/tauri.conf.json`; the other forms are in chapter 10 of [`docs/architecture.md`](../architecture.md).
+- **Uninstalling** ("Installed apps" in Settings, or `uninstall.exe`) leaves the person's songs (the Music folder), settings (`%APPDATA%\meloet`) and data (`%LOCALAPPDATA%\meloet`: the sound pack, the plugin scan, SF2 and SFZ files, caches, the recovery file). The box "Delete the application data" on its first page (off at first) removes only the web view's data (`%LOCALAPPDATA%\dev.meloet.app`, `%APPDATA%\dev.meloet.app`) and the place it installed to in the registry.
+- **Not signed.** Until meloet is signed, SmartScreen shows "Windows protected your PC" for the downloaded installer; the person goes on by "More info" and "Run anyway" (a browser may also warn before it keeps the file). Signing goes in `packaging/windows/tauri.conf.json` (`bundle.windows.signCommand`, or `certificateThumbprint` with `digestAlgorithm` and `timestampUrl`); the bundler then signs the programs, the NSIS plugins, the uninstaller and the installer.
+
+To try it without the pages:
+
+```powershell
+.\target\windows-installer\meloet_0.9.0_x64-setup.exe /S     # installs for this user, no pages, no UAC
+& "$env:LOCALAPPDATA\Programs\meloet\uninstall.exe" /S       # uninstalls (returns at once; the work goes on behind)
+```
+
+`/P` shows only the progress, `/NS` makes no shortcut, `/D=<folder>` (last on the line) chooses the folder.
 
 ## The screen in a browser
 

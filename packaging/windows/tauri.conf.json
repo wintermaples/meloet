@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["nsis"],
+    "fileAssociations": [
+      {
+        "ext": ["meloet"],
+        "name": "meloet.song",
+        "description": "meloet song",
+        "mimeType": "application/x-meloet"
+      }
+    ],
+    "resources": {
+      "../../LICENSE": "LICENSE.txt",
+      "../../NOTICE": "NOTICE.txt"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Japanese"],
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "../../packaging/windows/hooks.nsh"
+      }
+    }
+  }
+}

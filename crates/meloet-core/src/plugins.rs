@@ -51,7 +51,9 @@ impl PluginOptions {
     /// The host binary beside meloet's own, the usual places of Linux and the cache folder.
     /// `None` when the binary is not there: meloet then runs without plugins.
     pub fn from_env() -> Option<PluginOptions> {
-        let host_exe = std::env::current_exe().ok()?.with_file_name(HOST_EXE);
+        let host_exe = std::env::current_exe()
+            .ok()?
+            .with_file_name(format!("{HOST_EXE}{}", std::env::consts::EXE_SUFFIX));
         if !host_exe.is_file() {
             eprintln!("meloet: {} is not there; no plugins", host_exe.display());
             return None;

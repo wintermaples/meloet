@@ -970,6 +970,9 @@ fn a_save_killed_at_any_moment_leaves_a_whole_song() {
     let mut landed = HashSet::new();
     // Rounds killed between writing a temporary file and renaming it into place.
     let mut mid_save = 0;
+    // The longest wait before a kill, in µs. On a slow PC every kill of the first rounds comes
+    // before the second save: the wait grows until a later song lands.
+    let mut span = 60_000;
     for round in 0..ROUNDS {
         let path = dir.join(format!("{round}/曲.meloet"));
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -990,7 +993,7 @@ fn a_save_killed_at_any_moment_leaves_a_whole_song() {
         seed ^= seed << 13;
         seed ^= seed >> 7;
         seed ^= seed << 17;
-        std::thread::sleep(Duration::from_micros(seed % 60_000));
+        std::thread::sleep(Duration::from_micros(seed % span));
         child.kill().unwrap();
         child.wait().unwrap();
 
@@ -1010,6 +1013,9 @@ fn a_save_killed_at_any_moment_leaves_a_whole_song() {
             "round {round}"
         );
         landed.insert(n);
+        if round % 10 == 9 && landed.len() < 2 {
+            span *= 3;
+        }
         let folder = path.parent().unwrap();
         if fs::read_dir(folder).unwrap().any(|e| {
             meloet_os::fs::is_left_new_file(&e.unwrap().file_name().to_string_lossy()).is_some()

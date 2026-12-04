@@ -10,11 +10,20 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::time::Duration;
 
 use crate::folder::{FolderFile, There, there};
 
 /// What a write leaves free on its disk, as the copy of an SFZ file leaves (spec 3, X6).
 pub const SPARE_BYTES: u64 = 256 << 20;
+
+/// How long a rename into place waits, at most, while another process reads the fresh files
+/// (on Windows a virus scanner may read a whole folder first; [`meloet_os::fs::rename_waiting`]).
+const WAIT: Duration = Duration::from_secs(2);
+
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    meloet_os::fs::rename_waiting(from, to, WAIT)
+}
 
 /// The beginning of the name of a work folder; the process id and a number follow.
 const WORK_PREFIX: &str = ".meloet-";
@@ -111,13 +120,13 @@ impl OutFolder {
     pub fn finish(mut self) -> io::Result<Vec<PathBuf>> {
         let files = files_in(&self.work)?;
         for file in &files {
-            fs::File::open(self.work.join(file))?.sync_all()?;
+            meloet_os::fs::sync_file(&self.work.join(file))?;
         }
         sync_tree(&self.work);
         match there(&self.target) {
             // An empty folder is replaced at once by the rename.
             There::Nothing | There::Empty if !is_link(&self.target) => {
-                fs::rename(&self.work, &self.target)?;
+                rename(&self.work, &self.target)?;
             }
             There::NotAFolder => return Err(io::ErrorKind::NotADirectory.into()),
             There::Files if !self.into_files => return Err(io::ErrorKind::AlreadyExists.into()),
@@ -162,10 +171,10 @@ impl OutFolder {
                     let mut at = to.as_os_str().to_owned();
                     at.push(format!(".old-{}", std::process::id()));
                     let at = PathBuf::from(at);
-                    fs::rename(&to, &at)?;
+                    rename(&to, &at)?;
                     aside.push((to.clone(), at));
                 }
-                fs::rename(self.work.join(file), &to)?;
+                rename(&self.work.join(file), &to)?;
                 moved.push(to);
             }
             io::Result::Ok(())
@@ -179,7 +188,7 @@ impl OutFolder {
                 let _ = fs::remove_file(to);
             }
             for (to, at) in aside.iter().rev() {
-                let _ = fs::rename(at, to);
+                let _ = rename(at, to);
             }
             for dir in made.iter().rev() {
                 let _ = fs::remove_dir(dir);

@@ -1364,7 +1364,7 @@ fn move_to(from: &Path, to: &Path) -> io::Result<()> {
             let part = PathBuf::from(part);
             let copied = (|| {
                 fs::copy(from, &part)?;
-                fs::File::open(&part)?.sync_all()?;
+                meloet_os::fs::sync_file(&part)?;
                 fs::rename(&part, to)
             })();
             if let Err(e) = copied {

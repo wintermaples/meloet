@@ -21,7 +21,7 @@ use std::thread::JoinHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use meloet_model::Song;
-use meloet_os::fs::{NewFile, real_path, sync_dir, utc_stamp};
+use meloet_os::fs::{NewFile, real_path, rename, sync_dir, utc_stamp};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const FORMAT: &str = "meloet-recovery";
@@ -198,7 +198,7 @@ fn keep_unreadable(dir: &Path, file: &Path, ms: u64) -> io::Result<PathBuf> {
         if kept.exists() {
             continue;
         }
-        fs::rename(file, &kept)?;
+        rename(file, &kept)?;
         sync_dir(dir)?;
         return Ok(kept);
     }
@@ -246,7 +246,7 @@ fn remove_named(dir: &Path, name: &str) -> io::Result<()> {
 
 /// Renames `from` to `to`, over whatever is there. Returns whether `from` was there.
 fn rename_if_there(from: &Path, to: &Path) -> io::Result<bool> {
-    match fs::rename(from, to) {
+    match rename(from, to) {
         Ok(()) => Ok(true),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e),
@@ -282,7 +282,7 @@ pub fn swap(dir: &Path) -> io::Result<()> {
     );
     if rename_if_there(&kept, &between)? {
         rename_if_there(&file, &kept)?;
-        fs::rename(&between, &file)?;
+        rename(&between, &file)?;
     } else {
         rename_if_there(&file, &kept)?;
     }
@@ -310,7 +310,7 @@ fn settle(dir: &Path) {
     } else {
         return;
     };
-    if let Err(e) = fs::rename(&between, &to).and_then(|()| sync_dir(dir)) {
+    if let Err(e) = rename(&between, &to).and_then(|()| sync_dir(dir)) {
         eprintln!("meloet: cannot rename {}: {e}", between.display());
     }
 }

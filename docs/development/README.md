@@ -24,7 +24,7 @@ scripts/check-all.sh --release   # also scripts/check-release.sh: no development
 
 The fake scenes (`ui/scenes/`: a transport with no Rust behind it, and the named scenes the screen is looked at with in a browser and tested with) are a page of their own, `ui/scenes.html`, built by `npm run build:scenes` into `ui/dist-scenes`. The product page (`npm run build`, `ui/dist`) never holds them: `scripts/check-all.sh` runs `scripts/check-no-scenes.sh ui/dist` after building it.
 
-Every crate must also build for Windows (OS-specific code lives in `linux/` and `windows/` folders, `docs/architecture.md` chapter 1). CI checks it on Windows (`meloet-app` carries `ui/dist`; an empty folder is enough for the check):
+Every crate must also build for Windows (OS-specific code lives in `linux/` and `windows/` folders, `docs/architecture.md` chapter 1). CI runs `scripts/check-all.sh` on Windows too (the job `check-all-windows`), so there it is built, linted and tested. From Linux, the type check alone (`meloet-app` carries `ui/dist`; an empty folder is enough):
 
 ```bash
 rustup target add x86_64-pc-windows-msvc
@@ -32,7 +32,7 @@ mkdir -p ui/dist
 cargo check --target x86_64-pc-windows-msvc --workspace
 ```
 
-On Linux only part of this runs: crates with C or C++ build steps (`meloet-stretch`, and `ring` under `meloet-core`) need a Windows compiler, and `meloet-app` Windows' resource compiler. CI runs all of it.
+On Linux only part of this runs: crates with C or C++ build steps (`meloet-stretch`, and `ring` under `meloet-core`) need a Windows compiler, and `meloet-app` Windows' resource compiler.
 
 ## Licenses of the parts
 

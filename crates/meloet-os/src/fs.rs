@@ -292,17 +292,21 @@ pub fn cut_name(name: &str) -> &str {
 }
 
 /// `name` (a song's or a track's, perhaps from a file made elsewhere) as one plain part of a
-/// file name: `/`, `\`, NUL and control characters taken out (on Windows also `<>:"|?*`), no
-/// space at either end, no dot at the start or the end, cut by [`cut_name`]; on Windows a
-/// device name (`CON`, `nul.x`) gets `_` after it. It can be empty: the caller puts its own
-/// name in then.
+/// file name, the one rule for every file or folder named after a name: a character a file
+/// name cannot hold made `_` (`/`, `\` and control characters, NUL among them; on Windows also
+/// `<>:"|?*`), no space at either end, no dot at the start or the end, cut by [`cut_name`]; on
+/// Windows a device name (`CON`, `nul.x`) gets `_` after it. It can be empty: the caller puts
+/// its own name in then.
 pub fn clean_name(name: &str) -> String {
-    let kept: String = name
+    let marked: String = name
+        .trim()
         .chars()
-        .filter(|&c| !matches!(c, '/' | '\\' | '\0') && !c.is_control())
-        .filter(|&c| crate::imp::fs::may_hold(c))
+        .map(|c| {
+            let held = !matches!(c, '/' | '\\') && !c.is_control() && crate::imp::fs::may_hold(c);
+            if held { c } else { '_' }
+        })
         .collect();
-    not_a_device(cut_name(kept.trim().trim_matches('.')))
+    not_a_device(cut_name(marked.trim_matches('.')))
 }
 
 /// `name`, with `_` after it where Windows would take it for a device (`CON`, `nul.txt`:
@@ -795,15 +799,18 @@ mod tests {
         for (name, clean) in [
             ("Piano", "Piano"),
             ("  Lead 2 ", "Lead 2"),
-            ("AC/DC", "ACDC"),
-            ("a/../b", "a..b"),
-            ("/etc/passwd", "etcpasswd"),
+            ("AC/DC", "AC_DC"),
+            ("a/../b", "a_.._b"),
+            ("/etc/passwd", "_etc_passwd"),
+            ("a\\b", "a_b"),
+            ("/", "_"),
             ("..", ""),
             (".", ""),
             ("....", ""),
             ("", ""),
             (".hidden.", "hidden"),
-            ("a\0b\nc\td", "abcd"),
+            ("a\0b\nc\td", "a_b_c_d"),
+            ("\tPad\n", "Pad"),
             ("曲？", "曲？"),
             ("CONSOLE", "CONSOLE"),
             ("COM10", "COM10"),
@@ -812,17 +819,17 @@ mod tests {
         }
         #[cfg(target_os = "linux")]
         let here = [
-            ("C:\\x", "C:x"),
+            ("C:\\x", "C:_x"),
             ("a?b <c>", "a?b <c>"),
             ("CON", "CON"),
             ("nul.mix", "nul.mix"),
         ];
         #[cfg(windows)]
         let here = [
-            ("C:\\x", "Cx"),
-            ("a?b <c>", "ab c"),
-            ("  \"Lead\": 2|3*  ", "Lead 23"),
-            ("?", ""),
+            ("C:\\x", "C__x"),
+            ("a?b <c>", "a_b _c_"),
+            ("  \"Lead\": 2|3*  ", "_Lead__ 2_3_"),
+            ("?", "_"),
             ("CON", "CON_"),
             ("con .", "con_"),
             ("nul.mix", "nul_.mix"),

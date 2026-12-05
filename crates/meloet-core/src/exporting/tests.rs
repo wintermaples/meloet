@@ -1039,12 +1039,12 @@ fn an_mp3_clips_whatever_bits_were_kept_for_wav() {
 
 /// Names a song file made elsewhere can hold, and the one plain name each becomes.
 const NAMES_FROM_A_FILE: [(&str, &str); 7] = [
-    ("a/../b", "a..b"),
-    ("/etc/x", "etcx"),
+    ("a/../b", "a_.._b"),
+    ("/etc/x", "_etc_x"),
     ("..", "_"),
     ("", "_"),
     ("....", "_"),
-    ("a\0b\nc", "abc"),
+    ("a\0b\nc", "a_b_c"),
     ("はじめての曲", "はじめての曲"),
 ];
 
@@ -1118,18 +1118,20 @@ fn a_file_name_is_free_only_when_no_name_taken_is_the_same_without_case() {
 }
 
 #[test]
-fn what_a_file_name_cannot_hold_on_windows_is_made_an_underscore_there() {
+fn what_a_file_name_cannot_hold_is_made_an_underscore() {
     let name = r#"A<B>:C"D|E?F*G"#;
     let want = if cfg!(windows) {
         "A_B__C_D_E_F_G"
     } else {
         name
     };
-    assert_eq!(super::name_part(name), want);
     assert_eq!(super::free_name(name, "wav", &[]), format!("{want}.wav"));
     assert_eq!(crate::vocalrec::file_name(name, 3), format!("{want} 3.wav"));
-    // A device name still gets `_` after it; `/` and `\` are still taken out.
+    // On every OS.
+    let name = "a/b\\c\td";
+    assert_eq!(super::free_name(name, "wav", &[]), "a_b_c_d.wav");
+    assert_eq!(crate::vocalrec::file_name(name, 3), "a_b_c_d 3.wav");
+    // A device name gets `_` after it.
     let device = if cfg!(windows) { "CON_.wav" } else { "CON.wav" };
     assert_eq!(super::free_name("CON", "wav", &[]), device);
-    assert_eq!(super::name_part(r"a/b\c"), "abc");
 }

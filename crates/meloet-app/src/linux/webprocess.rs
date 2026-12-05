@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, WebviewWindow};
 use webkit2gtk::{LoadEvent, WebProcessTerminationReason, WebViewExt};
 
+use crate::answers::page_gone;
 use crate::core_handle::CoreHandle;
 use crate::crashes::{CRASH_WINDOW, Crashes};
 
@@ -46,8 +47,6 @@ pub fn set_env() {
     }
 }
 
-/// A page that has not answered this long counts as gone.
-const SILENT_GONE: Duration = Duration::from_secs(5);
 /// A page that has not answered this long is ended and loaded again (counted as a crash).
 const SILENT_RELOAD: Duration = Duration::from_secs(10);
 
@@ -84,7 +83,7 @@ pub fn watch(window: &WebviewWindow) {
 }
 
 /// Whether there is no page that could answer: the page is not loaded again any more, or the
-/// web process has not answered for `SILENT_GONE`. Any thread.
+/// web process has not answered for `answers::SILENT_GONE`. Any thread.
 pub fn gone() -> bool {
     page_gone(
         GAVE_UP.load(Relaxed),
@@ -93,11 +92,8 @@ pub fn gone() -> bool {
     )
 }
 
-fn page_gone(gave_up: bool, silent_since_us: u64, now_us: u64) -> bool {
-    gave_up
-        || (silent_since_us != 0
-            && now_us.saturating_sub(silent_since_us) >= SILENT_GONE.as_micros() as u64)
-}
+/// A close that asked the page: nothing more is looked at here.
+pub fn close_asked() {}
 
 fn on_terminated(view: &webkit2gtk::WebView, reason: WebProcessTerminationReason) {
     if ENDING.get() || reason == WebProcessTerminationReason::TerminatedByApi {
@@ -161,23 +157,5 @@ pub fn exit_on_signals(app: &AppHandle, core: Arc<dyn CoreHandle>) {
             crate::end_without_asking(&app, core.clone());
             gtk::glib::ControlFlow::Continue
         });
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_page_is_gone_once_given_up_or_silent_for_a_while() {
-        let s = 1_000_000;
-        assert!(!page_gone(false, 0, 100 * s), "it answers");
-        assert!(page_gone(true, 0, 100 * s), "not loaded again");
-        assert!(!page_gone(false, 98 * s, 100 * s), "silent for a moment");
-        assert!(page_gone(false, 95 * s, 100 * s));
-        assert!(
-            !page_gone(false, 101 * s, 100 * s),
-            "a clock read before the silence"
-        );
     }
 }

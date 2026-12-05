@@ -1633,29 +1633,10 @@ fn typed_name(typed: &str, format: ExportFormat) -> &str {
     }
 }
 
-/// `name` (a track's or a song's) as one plain part of a file name: a character a file name
-/// on this OS cannot hold (`<>:"|?*` on Windows) made `_`, then `meloet_os::fs::clean_name`
-/// (`/`, `\` and control characters taken out, cut, a device name with `_` after it). It can
-/// be empty.
-pub fn name_part(name: &str) -> String {
-    let held = |c: char| {
-        // `is_plain_name` of the character alone refuses exactly those this OS cannot hold,
-        // besides the ones `clean_name` takes care of.
-        matches!(c, '/' | '\\' | '.' | ' ')
-            || c.is_control()
-            || meloet_os::fs::is_plain_name(c.encode_utf8(&mut [0; 4]))
-    };
-    let marked: String = name
-        .chars()
-        .map(|c| if held(c) { c } else { '_' })
-        .collect();
-    meloet_os::fs::clean_name(&marked)
-}
-
-/// `<name>.<ending>`, with what a file name cannot hold made `_` or taken out ([`name_part`]),
-/// and a number after it when a track before has the same name, case not counted.
+/// `<name>.<ending>`, the name made fit for a file (`meloet_os::fs::clean_name`), and a number
+/// after it when a track before has the same name, case not counted.
 pub fn free_name(track: &str, ending: &str, taken: &[String]) -> String {
-    let clean = name_part(track);
+    let clean = meloet_os::fs::clean_name(track);
     let clean = if clean.is_empty() { "_" } else { &clean };
     let mut name = format!("{clean}.{ending}");
     let mut n = 1;

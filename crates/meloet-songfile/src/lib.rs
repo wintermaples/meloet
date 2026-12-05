@@ -2589,26 +2589,19 @@ pub fn file_name_for(song: &str) -> String {
     format!("{}.{EXTENSION}", folder_name(song))
 }
 
-/// The song's name with what a folder name cannot hold made into "_" (and `_` after a name
-/// Windows takes for a device), cut so that the file names made from it ([`save_new_with`],
-/// [`save`]) fit.
+/// The song's name made fit for a folder (`meloet_os::fs::clean_name`), cut so that the file
+/// names made from it ([`save_new_with`], [`save`]) fit. What only Windows refuses is `_` on
+/// every OS here: a song's folder is carried from one PC to another.
 fn folder_name(song: &str) -> String {
-    let name: String = song
-        .trim()
+    let carried: String = song
         .chars()
-        .map(|c| {
-            if c.is_control() || "/\\:*?\"<>|".contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
+        .map(|c| if ":*?\"<>|".contains(c) { '_' } else { c })
         .collect();
-    let name = meloet_os::fs::cut_name(name.trim_matches('.'));
+    let name = meloet_os::fs::clean_name(&carried);
     if name.is_empty() {
         "meloet".into()
     } else {
-        meloet_os::fs::not_a_device(name)
+        name
     }
 }
 

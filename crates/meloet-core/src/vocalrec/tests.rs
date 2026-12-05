@@ -156,7 +156,7 @@ fn after_a_write_fails_nothing_more_goes_into_the_file() {
 #[test]
 fn the_file_name_is_the_track_and_the_id() {
     assert_eq!(file_name("歌", 12), "歌 12.wav");
-    assert_eq!(file_name(" コーラス/上 ", 3), "コーラス上 3.wav");
+    assert_eq!(file_name(" コーラス/上 ", 3), "コーラス_上 3.wav");
     assert_eq!(file_name("..", 4), "歌 4.wav");
 }
 

@@ -260,7 +260,7 @@ Example:
 ### `export_song`
 
 - `range: "loop"` on a song with no loop range is refused: "the song has no loop range; set one with set_loop, or give range \"song\"". Nothing is written.
-- Without `name` the file is named by the song as meloet's own export names it (`free_name` in `crates/meloet-core/src/exporting.rs`): what a file name cannot hold is taken out, and a song's name that leaves nothing (such as `..` or an empty name) gives `_`.
+- Without `name` the file is named by the song as meloet's own export names it (`free_name` in `crates/meloet-core/src/exporting.rs`): what a file name cannot hold becomes `_` (`meloet_os::fs::clean_name`), and a song's name that leaves nothing (such as `..` or an empty name) gives `_`.
 
 ## What the person points at
 

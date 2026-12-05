@@ -180,7 +180,7 @@ fn names_never_take_the_name_of_a_file_the_song_keeps() {
         "はじめての曲（箱詰め）"
     );
     assert_eq!(folder_name("My song", Language::En), "My song (packed)");
-    assert_eq!(folder_name("a/b", Language::Ja), "ab（箱詰め）");
+    assert_eq!(folder_name("a/b", Language::Ja), "a_b（箱詰め）");
 }
 
 #[test]

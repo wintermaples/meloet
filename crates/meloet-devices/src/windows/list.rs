@@ -96,7 +96,7 @@ fn endpoint(device: &IMMDevice) -> windows::core::Result<Option<EndpointFacts>> 
     }))
 }
 
-/// The channels a shared-mode stream of this endpoint has (what cpal opens it with). Only the
+/// The channels a shared-mode stream of this endpoint has. Only the
 /// audio service not running is an error; anything else leaves it to the stored format.
 fn mix_channels(device: &IMMDevice) -> windows::core::Result<Option<u16>> {
     // SAFETY: activating an audio client opens no stream; the client is released at its drop,

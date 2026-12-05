@@ -269,7 +269,7 @@ fn names_in_english_and_names_that_clash() {
     doc.name = "Tempo map".into();
     let package = package(&ask(&doc, Language::En));
     assert_eq!(package.audio_dir, "Track audio");
-    assert_eq!(package.audio_names[1], "02 ab.wav");
+    assert_eq!(package.audio_names[1], "02 a_b.wav");
     assert_eq!(
         paths(&package),
         [
@@ -286,7 +286,7 @@ fn names_in_english_and_names_that_clash() {
     assert_eq!(tracks[3][2], "Vocal");
     assert_eq!(folder_name("Song", Language::En), "Song (handoff)");
     assert_eq!(folder_name("曲", Language::Ja), "曲（渡す用）");
-    assert_eq!(folder_name("a/b.", Language::Ja), "ab.（渡す用）");
+    assert_eq!(folder_name("a/b.", Language::Ja), "a_b.（渡す用）");
 }
 
 #[test]

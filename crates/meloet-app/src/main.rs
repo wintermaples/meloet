@@ -4,6 +4,7 @@
 // stderr reaches a caller that hands it a pipe or a file. The tests stay console programs.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
+mod answers;
 mod core_handle;
 mod crashes;
 #[cfg(feature = "dev-hooks")]
@@ -597,6 +598,7 @@ fn main() {
                             end_without_asking(&ending_app, closing.clone());
                         } else {
                             closing.close_requested();
+                            os::webprocess::close_asked();
                         }
                     }
                 });

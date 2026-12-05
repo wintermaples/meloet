@@ -14,6 +14,8 @@ The version of a part is made from its content (the sha256 of every file in it),
 not change keeps its version, its file name and, with --previous, the url of the Release it was first
 put in. The tars are plain ustar, not compressed (FLAC is compressed already); entries are sorted and
 carry no owner or time, so the same folder gives the same bytes. build-log.json files are left out.
+A pack in which two names of one tar, or two instrument ids or folders, differ only in case is refused
+(Windows holds them as one).
 --catalog also writes the catalog there (tools/sounds/catalog.json is the one built into meloet).
 """
 
@@ -67,6 +69,23 @@ def clean(info):
     return info
 
 
+def case_clash(names):
+    """The first two of `names` that differ only in case (Windows holds them as one), or None."""
+    seen = {}
+    for name in sorted(names):
+        key = name.casefold()
+        if key in seen:
+            return seen[key], name
+        seen[key] = name
+    return None
+
+
+def refuse_case_clash(what, names):
+    clash = case_clash(names)
+    if clash:
+        raise SystemExit(f"{what}: {clash[0]!r} and {clash[1]!r} differ only in case")
+
+
 def write_tar(path, pieces):
     """pieces: (absolute path on disk, name in the tar), files only; their folders are added first."""
     dirs = set()
@@ -74,6 +93,7 @@ def write_tar(path, pieces):
         parts = name.split("/")[:-1]
         for i in range(1, len(parts) + 1):
             dirs.add("/".join(parts[:i]))
+    refuse_case_clash(os.path.basename(path), dirs | {name for _, name in pieces})
     with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT) as tar:
         for d in sorted(dirs):
             info = tarfile.TarInfo(d)
@@ -128,6 +148,8 @@ def main():
     common_rels = ["credits.json"] + ["licenses/" + r for r in files_under(os.path.join(root, "licenses"))]
     common = part(root, common_rels, "common", out, release, previous)
 
+    refuse_case_clash("instrument ids", pack["instruments"].keys())
+    refuse_case_clash("instrument folders", [os.path.dirname(r) for r in pack["instruments"].values()])
     instruments = []
     for inst_id, json_rel in pack["instruments"].items():
         folder = os.path.dirname(json_rel)

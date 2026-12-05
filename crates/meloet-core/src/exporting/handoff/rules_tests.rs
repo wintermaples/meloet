@@ -8,6 +8,7 @@ use meloet_protocol::{
 };
 
 use crate::exporting::{ExportAsk, ExportDirs, ExportJob, ExportNews};
+use crate::plugins::shown_here;
 use crate::settings::{Settings, temp_dir};
 use crate::state::{Effect, Input, Model};
 
@@ -106,7 +107,7 @@ fn the_menu_opens_the_dialog_for_a_new_folder_of_every_track() {
     assert_eq!(dialog.range, ExportRange::Handoff);
     assert_eq!(dialog.format, ExportFormat::Wav);
     assert_eq!(dialog.tracks, 2);
-    assert_eq!(dialog.place, "~/音楽/はじめての曲（渡す用）/");
+    assert_eq!(dialog.place, shown_here("~/音楽/はじめての曲（渡す用）/"));
     assert!(!dialog.can_match);
     assert!(!dialog.can_export);
 
@@ -177,7 +178,11 @@ fn the_menu_opens_the_dialog_for_a_new_folder_of_every_track() {
     };
     assert_eq!(
         (&*file, files, &*place),
-        ("はじめての曲（渡す用）", 7, "~/音楽/はじめての曲（渡す用）")
+        (
+            "はじめての曲（渡す用）",
+            7,
+            &*shown_here("~/音楽/はじめての曲（渡す用）")
+        )
     );
     assert!(wave.is_empty() && midi_tracks.is_none());
     let shown = effects(
@@ -206,7 +211,10 @@ fn the_folder_is_named_in_the_window_and_one_with_files_is_asked_about() {
     let folder = root.join("ミックス用");
     news(&mut m, ExportNews::PlacePicked(Some(folder.clone())));
     let place = m.view().export.dialog.unwrap().place;
-    assert_eq!(place, format!("{}/", folder.display()));
+    assert_eq!(
+        place,
+        format!("{}{}", folder.display(), std::path::MAIN_SEPARATOR)
+    );
 
     // An empty folder is taken as it is.
     std::fs::create_dir(&folder).unwrap();

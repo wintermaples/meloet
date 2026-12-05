@@ -5,7 +5,7 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::{MAIN_SEPARATOR, MAIN_SEPARATOR_STR, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -220,11 +220,17 @@ pub(crate) fn data_root() -> Option<PathBuf> {
     Some(meloet_os::dirs::data_dir()?.join("sounds"))
 }
 
-/// The place shown to the person: the home folder as `~`.
-pub fn shown(root: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|h| root.strip_prefix(h).ok()) {
-        Some(rest) => format!("~/{}", rest.display()),
-        None => root.display().to_string(),
+/// A path as the person is shown it: the home folder as `~`, and the parts after it joined by
+/// this OS's separator (`~/.local/share/meloet/sounds`, `~\AppData\Local\meloet\sounds`). A
+/// path outside the home folder is shown as it is.
+pub fn shown(path: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|h| path.strip_prefix(h).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
+        Some(rest) => {
+            let rest = rest.display().to_string();
+            format!("~{MAIN_SEPARATOR}{}", rest.replace('/', MAIN_SEPARATOR_STR))
+        }
+        None => path.display().to_string(),
     }
 }
 

@@ -10,6 +10,7 @@ use meloet_protocol::{
 };
 
 use super::{ExportAsk, ExportDirs, ExportJob, ExportNews, ExportTarget};
+use crate::plugins::shown_here;
 use crate::settings::Settings;
 use crate::state::{Effect, Input, Model};
 
@@ -105,7 +106,7 @@ fn opening_the_dialog_starts_the_check_and_closing_it_throws_the_job_away() {
     );
     assert_eq!(dialog.formats, ExportFormat::ALL);
     let name = m.view().song.name;
-    assert_eq!(dialog.place, format!("~/音楽/{name}.wav"));
+    assert_eq!(dialog.place, shown_here(&format!("~/音楽/{name}.wav")));
     assert_eq!(dialog.check, ExportCheck::Waiting);
     assert!(dialog.stopped_plugins.is_empty());
     assert_eq!(
@@ -256,7 +257,7 @@ fn only_what_changes_the_audio_starts_the_check_anew() {
     assert!(fourth.per_track);
     let dialog = export(&m).dialog.unwrap();
     assert_eq!(dialog.range, ExportRange::Tracks);
-    assert_eq!(dialog.place, "~/音楽/");
+    assert_eq!(dialog.place, shown_here("~/音楽/"));
 
     // There is no loop: the choice does nothing.
     assert!(
@@ -329,7 +330,7 @@ fn the_place_is_chosen_in_the_pcs_window() {
     news(&mut m, ExportNews::PlacePicked(None));
     assert_eq!(
         export(&m).dialog.unwrap().place,
-        format!("~/音楽/{name}.wav")
+        shown_here(&format!("~/音楽/{name}.wav"))
     );
     assert_eq!(
         cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace)).len(),
@@ -339,7 +340,7 @@ fn the_place_is_chosen_in_the_pcs_window() {
     assert!(news(&mut m, ExportNews::PlacePicked(Some(picked))).is_empty());
     assert_eq!(
         export(&m).dialog.unwrap().place,
-        "~/デスクトップ/できた.wav"
+        shown_here("~/デスクトップ/できた.wav")
     );
     // The ending is the format's, whatever was typed.
     set(
@@ -350,7 +351,7 @@ fn the_place_is_chosen_in_the_pcs_window() {
     );
     assert_eq!(
         export(&m).dialog.unwrap().place,
-        "~/デスクトップ/できた.flac"
+        shown_here("~/デスクトップ/できた.flac")
     );
 }
 
@@ -367,12 +368,18 @@ fn a_name_typed_keeps_its_dots_and_only_the_formats_ending_is_taken_off() {
         assert!(news(&mut m, ExportNews::PlacePicked(Some(picked))).is_empty());
         export(&m).dialog.unwrap().place
     };
-    assert_eq!(pick("デモ v1.2"), "~/デスクトップ/デモ v1.2.wav");
+    assert_eq!(
+        pick("デモ v1.2"),
+        shown_here("~/デスクトップ/デモ v1.2.wav")
+    );
     assert_eq!(
         pick("Mix 2026.11.25.WAV"),
-        "~/デスクトップ/Mix 2026.11.25.wav"
+        shown_here("~/デスクトップ/Mix 2026.11.25.wav")
     );
-    assert_eq!(pick("できた.flac"), "~/デスクトップ/できた.flac.wav");
+    assert_eq!(
+        pick("できた.flac"),
+        shown_here("~/デスクトップ/できた.flac.wav")
+    );
 }
 
 #[test]
@@ -478,7 +485,7 @@ fn an_export_runs_in_the_status_line_and_ends() {
             mp3_kbps: None,
             file: format!("{name}.wav"),
             files: 1,
-            place: format!("~/音楽/{name}.wav"),
+            place: shown_here(&format!("~/音楽/{name}.wav")),
             length_s: 10,
             sample_rate: 48_000,
             bits: RecordFormat::Bits24,
@@ -1108,4 +1115,21 @@ fn a_file_name_is_free_only_when_no_name_taken_is_the_same_without_case() {
     assert_eq!(super::free_name("piano", "wav", &taken), "piano 2.wav");
     assert_eq!(super::free_name("PIANO", "wav", &taken), "PIANO 2.wav");
     assert_eq!(super::free_name("Bass", "wav", &taken), "Bass.wav");
+}
+
+#[test]
+fn what_a_file_name_cannot_hold_on_windows_is_made_an_underscore_there() {
+    let name = r#"A<B>:C"D|E?F*G"#;
+    let want = if cfg!(windows) {
+        "A_B__C_D_E_F_G"
+    } else {
+        name
+    };
+    assert_eq!(super::name_part(name), want);
+    assert_eq!(super::free_name(name, "wav", &[]), format!("{want}.wav"));
+    assert_eq!(crate::vocalrec::file_name(name, 3), format!("{want} 3.wav"));
+    // A device name still gets `_` after it; `/` and `\` are still taken out.
+    let device = if cfg!(windows) { "CON_.wav" } else { "CON.wav" };
+    assert_eq!(super::free_name("CON", "wav", &[]), device);
+    assert_eq!(super::name_part(r"a/b\c"), "abc");
 }

@@ -931,11 +931,22 @@ fn the_place_is_in_meloets_data_folder() {
             Path::new("/h/.local/share/meloet/sounds"),
             Some(Path::new("/h"))
         ),
-        "~/.local/share/meloet/sounds"
+        // `\` all the way on Windows.
+        "~/.local/share/meloet/sounds".replace('/', std::path::MAIN_SEPARATOR_STR)
     );
+    assert_eq!(shown(Path::new("/h"), Some(Path::new("/h"))), "~");
+    // A path outside the home folder is shown as it is.
     assert_eq!(
         shown(Path::new("/d/meloet/sounds"), Some(Path::new("/h"))),
         "/d/meloet/sounds"
+    );
+    #[cfg(windows)]
+    assert_eq!(
+        shown(
+            Path::new(r"C:\Users\me\AppData\Local\meloet\sounds"),
+            Some(Path::new(r"C:\Users\me"))
+        ),
+        r"~\AppData\Local\meloet\sounds"
     );
 }
 

@@ -108,13 +108,17 @@ pub enum ScanNews {
     },
 }
 
-/// `path` as the screen shows it: the home folder written as "~".
+/// `path` as the screen shows it: the home folder written as "~", the parts joined by this
+/// OS's separator (`meloet_soundfiles::fetch::shown`).
 pub(crate) fn shown_path(path: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|home| path.strip_prefix(home).ok()) {
-        Some(rest) if rest.as_os_str().is_empty() => "~".into(),
-        Some(rest) => format!("~/{}", rest.display()),
-        None => path.display().to_string(),
-    }
+    meloet_soundfiles::fetch::shown(path, home)
+}
+
+/// `shown` (a path written with `/`) as [`shown_path`] writes it on this OS: `~\音楽\曲.wav` on
+/// Windows.
+#[cfg(test)]
+pub(crate) fn shown_here(shown: &str) -> String {
+    shown.replace('/', std::path::MAIN_SEPARATOR_STR)
 }
 
 #[cfg(test)]
@@ -124,19 +128,36 @@ mod tests {
     #[test]
     fn the_home_folder_is_shown_as_a_tilde() {
         let home = Path::new("/home/me");
-        assert_eq!(shown_path(Path::new("/home/me/.lv2"), Some(home)), "~/.lv2");
-        assert_eq!(shown_path(Path::new("/home/me"), Some(home)), "~");
+        let shown = |path: &str, home| shown_path(Path::new(path), home);
+        assert_eq!(shown("/home/me/.lv2", Some(home)), shown_here("~/.lv2"));
+        assert_eq!(shown("/home/me", Some(home)), "~");
         assert_eq!(
-            shown_path(Path::new("/home/meme/.lv2"), Some(home)),
-            "/home/meme/.lv2"
+            shown("/home/me/音楽/はじめての曲.wav", Some(home)),
+            shown_here("~/音楽/はじめての曲.wav")
+        );
+        // A path outside the home folder is shown as it is.
+        assert_eq!(shown("/home/meme/.lv2", Some(home)), "/home/meme/.lv2");
+        assert_eq!(shown("/usr/lib/lv2", Some(home)), "/usr/lib/lv2");
+        assert_eq!(shown("/home/me/.lv2", None), "/home/me/.lv2");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_shown_path_on_windows_has_backslashes_all_the_way() {
+        let home = Path::new(r"C:\Users\me");
+        let shown = |path: &str| shown_path(Path::new(path), Some(home));
+        assert_eq!(
+            shown(r"C:\Users\me\音楽\はじめての曲.wav"),
+            r"~\音楽\はじめての曲.wav"
         );
         assert_eq!(
-            shown_path(Path::new("/usr/lib/lv2"), Some(home)),
-            "/usr/lib/lv2"
+            shown("C:/Users/me/音楽/はじめての曲.wav"),
+            r"~\音楽\はじめての曲.wav"
         );
         assert_eq!(
-            shown_path(Path::new("/home/me/.lv2"), None),
-            "/home/me/.lv2"
+            shown(r"C:\Users\me\AppData\Local\meloet\sounds"),
+            r"~\AppData\Local\meloet\sounds"
         );
+        assert_eq!(shown(r"D:\曲\a.wav"), r"D:\曲\a.wav");
     }
 }

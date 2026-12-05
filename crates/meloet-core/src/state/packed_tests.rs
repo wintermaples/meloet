@@ -17,6 +17,7 @@ use crate::bakekey::bake_key;
 use crate::catalog::tests::SURGE_VST3;
 use crate::exporting::{ExportAsk, ExportDirs, ExportJob, ExportNews};
 use crate::feed::EngineOp;
+use crate::plugins::shown_here;
 use crate::state::PluginAsk;
 use crate::state::added_tests::{loads, plugin, rigged};
 use crate::state::{Effect, Input, Model};
@@ -151,7 +152,7 @@ fn the_menu_opens_the_dialog_and_the_pack_renders_the_sound_of_each_track_with_a
     let dialog = m.view().export.dialog.unwrap();
     assert_eq!(dialog.range, ExportRange::Pack);
     assert_eq!(dialog.format, ExportFormat::Wav);
-    assert_eq!(dialog.place, "~/音楽/はじめての曲（箱詰め）/");
+    assert_eq!(dialog.place, shown_here("~/音楽/はじめての曲（箱詰め）/"));
     // The whole song is packed; only the baked sounds start at the first clip of their tracks.
     assert_eq!(dialog.span.start, 0);
     let pack = dialog.pack.unwrap();

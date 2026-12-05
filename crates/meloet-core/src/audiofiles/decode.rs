@@ -26,8 +26,8 @@ pub struct Facts {
     pub sample_rate: u32,
     /// 1 or 2.
     pub channels: u8,
-    /// The bits of a sample as the file has them; `None` for a kind without such a number
-    /// (mp3, ogg).
+    /// The bits of a sample that hold sound, as the file says them (24 for a wav of 24 bits
+    /// in 32-bit containers); `None` for a kind without such a number (mp3, ogg).
     pub bits: Option<u8>,
 }
 
@@ -243,7 +243,7 @@ pub fn facts(path: &Path) -> Result<Facts, ReadError> {
             frames: wav.frames(),
             sample_rate: wav.sample_rate(),
             channels: wav.channels(),
-            bits: Some(wav.bits()),
+            bits: Some(wav.valid_bits()),
         });
     }
     let mut decoder = Decoder::open(path)?;

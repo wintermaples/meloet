@@ -68,7 +68,7 @@ fn the_numbers_are_the_models() {
     assert!(PEAK_LEVELS.windows(2).all(|w| w[1] == 4 * w[0]));
     assert_eq!(
         json!(AUDIO_EXTENSIONS),
-        json!(["wav", "mp3", "flac", "ogg", "aif", "aiff"])
+        json!(["wav", "mp3", "flac", "ogg", "aif", "aiff", "aifc"])
     );
 }
 

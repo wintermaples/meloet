@@ -62,10 +62,10 @@ const CAPTURE_S: usize = 4;
 /// How many late blocks wait for the blocks after them to say whether frames are missing.
 const HELD_BLOCKS: usize = 2;
 
-/// `<track name> <audio id>.wav`, with what a file name cannot hold taken out, and the track
-/// name cut to fit a file name.
+/// `<track name> <audio id>.wav`, with what a file name cannot hold made `_` or taken out
+/// (`exporting::name_part`), and the track name cut to fit a file name.
 pub fn file_name(track_name: &str, id: u32) -> String {
-    let clean = meloet_os::fs::clean_name(track_name);
+    let clean = crate::exporting::name_part(track_name);
     let name = if clean.is_empty() { "歌" } else { &clean };
     format!("{name} {id}.wav")
 }

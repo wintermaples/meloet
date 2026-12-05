@@ -415,8 +415,8 @@ mod tests {
         assert_eq!(types(Pick::Sf2), both("*.sf2 *.sfz", "*.sf2;*.sfz"));
         assert_eq!(types(Pick::Sfz), both("*.sfz", "*.sfz"));
         let audio = both(
-            "*.wav *.mp3 *.flac *.ogg *.aif *.aiff",
-            "*.wav;*.mp3;*.flac;*.ogg;*.aif;*.aiff",
+            "*.wav *.mp3 *.flac *.ogg *.aif *.aiff *.aifc",
+            "*.wav;*.mp3;*.flac;*.ogg;*.aif;*.aiff;*.aifc",
         );
         assert_eq!(types(Pick::Audio { many: true }), audio);
         assert_eq!(types(Pick::Reference), audio);

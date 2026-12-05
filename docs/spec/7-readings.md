@@ -2172,9 +2172,9 @@ Nothing of it is in the spec or the mocks.
 
 | What | Reading | Source |
 |---|---|---|
-| Which files | The endings `.aif` and `.aiff`, in either case: AIFF, and AIFF-C of the kinds symphonia 0.6.1 reads (uncompressed: `NONE`, `twos`, `sowt`, `in24`, `in32`, `23ni`, `fl32`, `fl64`, `raw `; also `alaw`, `ulaw`). A compressed kind (`ima4`, `MAC3` …) is a broken file, as any file of an ending meloet reads that does not read. The ending `.aifc` is not taken. | the developers' decision |
+| Which files | The endings `.aif`, `.aiff` and `.aifc` (user), in either case: AIFF, and AIFF-C of the kinds symphonia 0.6.1 reads (uncompressed: `NONE`, `twos`, `sowt`, `in24`, `in32`, `23ni`, `fl32`, `fl64`, `raw `; also `alaw`, `ulaw`). A compressed kind (`ima4`, `MAC3` …) is a broken file, as any file of an ending meloet reads that does not read. | the developers' decision |
 | Where | Everywhere a wav is read: audio files brought in (the window, let go of over the window, the AI link), the reference, the materials of the shelf, the samples of an SFZ file. An aiff is decoded and made ready as a flac is; only a wav is ever played from where it is. | the developers' decision |
-| The file row | The bits the file says (16, 24, 32); a float AIFF-C says 32, as a float wav. | the developers' decision |
+| The file row | The bits the file says (16, 24, 32); a float AIFF-C says 32, as a float wav. A wav that holds 24 bits in 32-bit containers says 24 (user). | the developers' decision |
 | Words on the screen | 「aiff」 comes after 「ogg」 in the lists of kinds: 「読めるのは wav ・ mp3 ・ flac ・ ogg ・ aiff」 (`msg.audioUnreadable`, spec 6) and 「できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg ・ aiff」 (`msg.referenceUnreadable`), and in spec 3's lists. | user |
 
 ## A-34 Fitting in 1280×720 (layout A)

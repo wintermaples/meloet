@@ -114,7 +114,7 @@ flowchart LR
 
 ## 3. The contract between Rust and the screen
 
-The contract is **version 46** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`). The wire of the intents is held by `crates/meloet-protocol/src/tests_command_wire.rs`: every member of the TS union `Command`, sorted, equals `crates/meloet-protocol/tests/fixtures/command-wire.txt` (no intent name twice), and about 50 intents read and are written back as the screen sends them. Changing an intent changes the contract: raise `PROTOCOL_VERSION` and write the new list in the same change.
+The contract is **version 47** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`). The wire of the intents is held by `crates/meloet-protocol/src/tests_command_wire.rs`: every member of the TS union `Command`, sorted, equals `crates/meloet-protocol/tests/fixtures/command-wire.txt` (no intent name twice), and about 50 intents read and are written back as the screen sends them. Changing an intent changes the contract: raise `PROTOCOL_VERSION` and write the new list in the same change.
 
 - **One enum per feature**: the intents of a feature are an enum of its own in `crates/meloet-protocol/src/command/<feature>.rs` (`MixerCommand`, `NotesCommand` …, sixteen), and `Command` (`command.rs`) holds one of each, with a `From` for each. An intent is one flat JSON object, `{"type": "setGain", …}`, and `Command.ts` is the union of `MixerCommand.ts` and the others: `Command` is written untagged. An intent's name lives in one enum only (the wire test fails on a name in two). The rules that hold over more than one feature (tracks are named by id; the intents that do nothing while counting in or recording, named one by one) are in the doc of `Command`.
 - **Reading an intent**: `Command`'s `Deserialize` is written by hand. It reads the object into a `serde_json::Value`, finds the feature whose enum has the `type` in a table of every name, made once from the names each enum's derive reads (so there is no second list of names), and reads only that enum. An intent costs the same whatever its feature (10), its keys may come in any order (`macros.json` keeps them sorted), and a `type` that is not a string does not read. When it does not read, the error names the `type` and what that feature's enum found wrong (`` `setGain`: missing field `commit` ``, `` no intent is named `setGian` ``, `` not an intent: no `type` ``). Every reader gets this text: the screen's `send` and `post` in the rejected `invoke` (`` invalid args `command` for command `send`: … ``, in the WebView's console), `MELOET_COMMANDS` and `MELOET_PIPE` on their line on stderr. A step of `macros.json` that does not read leaves its macro out without a word (27-29).
@@ -1874,7 +1874,7 @@ pub struct AudioShape {
 
 | Item | Version |
 |---|---|
-| Protocol (`PROTOCOL_VERSION`) | 46 |
+| Protocol (`PROTOCOL_VERSION`) | 47 |
 | Telemetry binary (`TELEMETRY_VERSION`) | 6 (the mic meters: 22-15, 26-1) |
 | Take binary (`TAKE_VERSION`) | 2 (22-1) |
 | Lane point binary (`LANE_VERSION`) | 2; 1 (`LANE_VERSION_STRAIGHT`, points with no curves) still reads |

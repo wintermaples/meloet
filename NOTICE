@@ -99,7 +99,31 @@ meloet-stretch (Rust): Signalsmith Linear 0.6.4 (C++ headers stft.h and fft.h, k
   source: https://github.com/Signalsmith-Audio/linear
   license: MIT; the text is in licenses/rust/meloet-stretch/SIGNALSMITH-LINEAR-LICENSE.txt
 
-== Parts (276: 273 Rust crates, 3 npm packages)
+== The Windows installer
+
+The installer of meloet for Windows carries these parts; meloet itself does not.
+
+NSIS 3.13 (the installer's stub and the plug-ins System, nsDialogs and StartMenu)
+  Copyright (C) 1999-2026 Contributors
+  source: https://nsis.sourceforge.io/Download
+  license: Zlib; the text is in licenses/windows-installer/NSIS-COPYING.txt
+
+NSISdl 1.1 (the NSIS plug-in that fetches the WebView2 bootstrapper)
+  Copyright (C) 2001-2002 Yaroslav Faybishenko & Justin Frankel
+  source: https://nsis.sourceforge.io/Download
+  license: Zlib; the text is in licenses/windows-installer/NSISdl-License.txt
+
+The LZMA compression module for NSIS 3.13 (unpacks the installer's files), with the special exception for LZMA of NSIS
+  by Igor Pavlov and Amir Szekely, the authors NSIS's COPYING names
+  source: https://nsis.sourceforge.io/Download
+  license: CPL-1.0; the text is in licenses/windows-installer/NSIS-COPYING.txt
+
+nsis_tauri_utils 0.5.3 (the NSIS plug-in of the Tauri bundler)
+  Copyright (c) 2019 - 2022 Tauri Programme within The Commons Conservancy
+  source: https://github.com/tauri-apps/nsis-tauri-utils
+  license: MIT OR Apache-2.0; the text is in licenses/windows-installer/NSIS-TAURI-UTILS-LICENSE_MIT.txt and licenses/windows-installer/NSIS-TAURI-UTILS-LICENSE_APACHE-2.0.txt
+
+== Parts (293: 290 Rust crates, 3 npm packages)
 
 @tauri-apps/api 2.12.4 (npm): Apache-2.0 OR MIT
 adler2 2.0.1 (Rust): 0BSD OR MIT OR Apache-2.0
@@ -308,6 +332,7 @@ siphasher 1.0.4 (Rust): MIT OR Apache-2.0
 slab 0.4.12 (Rust): MIT
 smallvec 1.16.5 (Rust): MIT OR Apache-2.0
 socket2 0.6.5 (Rust): MIT OR Apache-2.0
+softbuffer 0.4.8 (Rust): MIT OR Apache-2.0
 soup3 0.5.0 (Rust): MIT
 soup3-sys 0.5.0 (Rust): MIT
 stable_deref_trait 1.2.1 (Rust): MIT OR Apache-2.0
@@ -348,6 +373,7 @@ typeid 1.0.3 (Rust): MIT OR Apache-2.0
 typenum 1.20.1 (Rust): MIT OR Apache-2.0
 unicode-general-category 1.1.0 (Rust): Apache-2.0
 unicode-normalization 0.1.26 (Rust): (MIT OR Apache-2.0) AND Unicode-3.0
+unicode-segmentation 1.13.3 (Rust): MIT OR Apache-2.0
 untrusted 0.9.0 (Rust): ISC
 ureq 3.5.2 (Rust): MIT OR Apache-2.0
 ureq-proto 0.7.1 (Rust): MIT OR Apache-2.0
@@ -363,7 +389,22 @@ web-time 1.1.0 (Rust): MIT OR Apache-2.0
 webkit2gtk 2.0.2 (Rust): MIT
 webkit2gtk-sys 2.0.2 (Rust): MIT
 webpki-roots 1.0.12 (Rust): CDLA-Permissive-2.0
+webview2-com 0.39.1 (Rust): MIT
+webview2-com-sys 0.39.1 (Rust): MIT
+winapi-util 0.1.11 (Rust): Unlicense OR MIT
+window-vibrancy 0.8.1 (Rust): Apache-2.0 OR MIT
 windowfunctions 0.1.1 (Rust): MIT
+windows 0.62.2 (Rust): MIT OR Apache-2.0
+windows-collections 0.3.2 (Rust): MIT OR Apache-2.0
+windows-core 0.62.2 (Rust): MIT OR Apache-2.0
+windows-future 0.3.2 (Rust): MIT OR Apache-2.0
+windows-link 0.2.1 (Rust): MIT OR Apache-2.0
+windows-numerics 0.3.1 (Rust): MIT OR Apache-2.0
+windows-result 0.4.1 (Rust): MIT OR Apache-2.0
+windows-strings 0.5.1 (Rust): MIT OR Apache-2.0
+windows-sys 0.61.2 (Rust): MIT OR Apache-2.0
+windows-threading 0.2.1 (Rust): MIT OR Apache-2.0
+windows-version 0.1.7 (Rust): MIT OR Apache-2.0
 winnow 1.0.5 (Rust): MIT
 writeable 0.6.4 (Rust): Unicode-3.0
 wry 0.57.2 (Rust): Apache-2.0 OR MIT

@@ -1,0 +1,42 @@
+{
+  "note": "The work of others inside the Windows installer (scripts/build-windows-installer.sh), not inside meloet's programs: the NSIS stub, its plug-ins and its LZMA decompressor, and the plug-in of the Tauri bundler. tools/licenses/inventory.mjs puts each entry into NOTICE; licenses/check.mjs checks its license and that its text is kept. text = a copy kept under licenses/windows-installer/, byte for byte. checked = date read. Microsoft's WebView2 bootstrapper is not here: the installer fetches it at install time and does not carry it.",
+  "installer": [
+    {
+      "title": "NSIS 3.13 (the installer's stub and the plug-ins System, nsDialogs and StartMenu)",
+      "copyright": "Copyright (C) 1999-2026 Contributors",
+      "license": "Zlib",
+      "source": "https://nsis.sourceforge.io/Download",
+      "text": "licenses/windows-installer/NSIS-COPYING.txt",
+      "read": "COPYING of nsis-3.13.zip, as the Tauri bundler 2.10.6 put it in %LOCALAPPDATA%\\tauri\\NSIS (sha256 388357c1215ff403c5ebde3a5ecd273e68f8b79a579996775245d1ee65442aba)",
+      "checked": "2026-12-05"
+    },
+    {
+      "title": "NSISdl 1.1 (the NSIS plug-in that fetches the WebView2 bootstrapper)",
+      "copyright": "Copyright (C) 2001-2002 Yaroslav Faybishenko & Justin Frankel",
+      "license": "Zlib",
+      "source": "https://nsis.sourceforge.io/Download",
+      "text": "licenses/windows-installer/NSISdl-License.txt",
+      "read": "Docs/NSISdl/License.txt of nsis-3.13.zip, in %LOCALAPPDATA%\\tauri\\NSIS (sha256 326e587f36ca58e14bd09cca153f9e69f1c5ed701189aa47d2d0627af7e16280)",
+      "checked": "2026-12-05"
+    },
+    {
+      "title": "The LZMA compression module for NSIS 3.13 (unpacks the installer's files), with the special exception for LZMA of NSIS",
+      "copyright": "by Igor Pavlov and Amir Szekely, the authors NSIS's COPYING names",
+      "license": "CPL-1.0",
+      "source": "https://nsis.sourceforge.io/Download",
+      "text": "licenses/windows-installer/NSIS-COPYING.txt",
+      "read": "COPYING of nsis-3.13.zip (as above): the module is under the Common Public License 1.0, with the special exception for LZMA at its end",
+      "checked": "2026-12-05"
+    },
+    {
+      "title": "nsis_tauri_utils 0.5.3 (the NSIS plug-in of the Tauri bundler)",
+      "copyright": "Copyright (c) 2019 - 2022 Tauri Programme within The Commons Conservancy",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://github.com/tauri-apps/nsis-tauri-utils",
+      "text": "licenses/windows-installer/NSIS-TAURI-UTILS-LICENSE_MIT.txt",
+      "also": "licenses/windows-installer/NSIS-TAURI-UTILS-LICENSE_APACHE-2.0.txt",
+      "read": "LICENSE_MIT and LICENSE_APACHE-2.0 at tag nsis_tauri_utils-v0.5.3 (commit 13d9edd27b69310e108d6fbd49f90992f8a05390), the plug-in the Tauri bundler 2.10.6 fetches; Cargo.toml there says \"MIT or Apache-2.0\"",
+      "checked": "2026-12-05"
+    }
+  ]
+}

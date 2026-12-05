@@ -111,6 +111,12 @@ In Claude Desktop (the Linux version is a beta), write this in its settings file
 
 Where the settings file is and how to write it may change with the version of the AI app.
 
+On Windows the bridge is `%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe` (the installer does not add it to PATH). In Claude Code, type this once in the Command Prompt. For other AI apps, write the place out, as in `C:\Users\<user name>\AppData\Local\Programs\meloet\meloet-mcp.exe`.
+
+```bat
+claude mcp add --transport stdio --scope user meloet -- "%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe"
+```
+
 ### Taking back what the AI wrote
 
 What the AI writes in the song shows in the undo history one step at a time, like your own edits. If you do not like it, go back with "Undo" (Ctrl+Z) or the "Undo history" band (H). Changes the AI made together are one step, so one undo takes them back.
@@ -137,6 +143,14 @@ While the AI makes changes together (usually only a moment), your own actions wa
 - If it says it is not connected to the internet, press "Again" once connected. What was fetched is kept.
 - If it says the disk is full, make the space it asks for on the disk where `~/.local/share` is.
 - If it says the sound pack came broken, wait a while and try again.
+
+### Long paths (Windows)
+
+On Windows, a path longer than 260 characters (the names of the folders and the file put together) works only when Windows' long-path setting is on. meloet never changes this setting. To turn it on, an administrator types this in the Command Prompt:
+
+```bat
+reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+```
 
 ### Seeing what happens (the log)
 

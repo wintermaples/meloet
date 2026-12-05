@@ -2244,3 +2244,16 @@ The owner chose to keep the stacked bands and fit them by rules (layout A), with
 | The count in 「選んだノート」's vertical heading | In the accent color while notes are chosen, gray with none, as the open heading shows it (mocks LA-*) | user |
 | The heading of the right panel in front | The right rail keeps both vertical headings, 「棚」 then 「パラメータ」, in their places; the one in front has ▾ and is in the accent color (its key stays gray), and pressing it folds that panel as the panel's own ▾ does (mock LA-ComposeShelf720) | user |
 | The mixer's vertical scroll bar | At the right edge of the strips that scroll, just left of the pinned part's line, so it covers the right 8 of the last strip seen and nothing of the master or 「仕上げのメーター」. While the horizontal bar is shown, the vertical one stops above it | user; the developers' reading for the corner |
+
+## A-35 Outputs and inputs on Windows
+
+What Windows says of an output or input (an endpoint of its sound system) is not what PipeWire says, so the rows of the output chooser and the sound settings are filled by these readings there. On Linux they stay as above (A-2, A-3).
+
+| Where | Reading | Basis |
+|---|---|---|
+| The order of the rows | The output and the input the PC uses by default come first; the rest keep the order Windows lists them in | the developers' reading; the owner agreed |
+| The name and the device name | The name is the endpoint's own name (「ヘッドホン」, 「マイク」); the device name is the name of the sound device it is on (「High Definition Audio Device」) | the developers' reading; the owner agreed |
+| Plain names | Only when Windows says what the endpoint is: 「ヘッドホンの穴」 for headphones, on any sound device; 「うしろのスピーカーの穴」 for a line out, only on the PC's own sound device (HD Audio); 「画面のスピーカー」 for a display (HDMI, DisplayPort). Never 「うしろのマイクの穴」: Windows does not say whether a jack is at the front or the back | the developers' reading; the owner agreed |
+| Jack or plug (「ささっています」 or 「つながっています」) | A jack for an analog hole (headphones, line, microphone, headset) on the PC's own sound device (HD Audio); a plug for everything else, USB and Bluetooth included | the developers' reading; the owner agreed |
+| The PC's own speakers | A plug with no plain name: Windows calls them speakers, which is no hole a person plugs into | the developers' reading; the owner agreed |
+| Two outputs, or two inputs, of one name (two microphones 「マイク」 on one sound device) | The device name does not tell them apart, so the second and later get a number after the name: 「マイク」, 「マイク#2」, 「マイク#3」 (the form of a second keyboard's id), in the order of Windows' endpoint ids, so each keeps its number from one listing to the next. A number that would give a name already there is passed over. Outputs and inputs are counted apart | the owner |

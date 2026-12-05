@@ -4,7 +4,7 @@
 
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, Ordering::Relaxed, fence};
 use std::time::{Duration, Instant};
 
 use rtrb::{Consumer, Producer, RingBuffer};
@@ -49,22 +49,107 @@ fn recover(back: &mut Consumer<Engine>) -> Option<Engine> {
     }
 }
 
+/// What the device's own clock said of a stream, as it was read: nothing of meloet's block
+/// times is in it, so the times the engine gives its blocks can be measured against it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DeviceReading {
+    /// The frame the device said it was playing, with the fraction, counting the frames the
+    /// engine rendered into this stream (as [`crate::Recorded::Rolling::frame`] counts for an
+    /// engine that has had no other stream). Negative while the silence given before the
+    /// start still plays.
+    pub frame: f64,
+    /// When it said so, [`crate::monotonic_us`] clock, with the fraction.
+    pub at_us: f64,
+}
+
+/// The last reading of the device's clock, and what the OS says the stream adds after it.
+/// Written by the audio thread at every block (atomics only), read by anyone. On an OS whose
+/// stream gives no such reading (Linux: cpal's PipeWire times are already block times) it
+/// stays empty.
+#[derive(Debug)]
+pub(crate) struct DeviceClock {
+    /// Odd while the reading is being written.
+    seq: AtomicU64,
+    frame: AtomicU64,
+    at_us: AtomicU64,
+    /// `u64::MAX`: not said.
+    latency_us: AtomicU64,
+}
+
+impl DeviceClock {
+    fn new() -> Self {
+        DeviceClock {
+            seq: AtomicU64::new(0),
+            frame: AtomicU64::new(0),
+            at_us: AtomicU64::new(0),
+            latency_us: AtomicU64::new(u64::MAX),
+        }
+    }
+
+    /// Only the stream's audio thread calls this.
+    fn note(&self, reading: DeviceReading) {
+        let seq = self.seq.load(Relaxed);
+        self.seq.store(seq.wrapping_add(1), Relaxed);
+        fence(Ordering::Release);
+        self.frame.store(reading.frame.to_bits(), Relaxed);
+        self.at_us.store(reading.at_us.to_bits(), Relaxed);
+        self.seq.store(seq.wrapping_add(2), Ordering::Release);
+    }
+
+    fn read(&self) -> Option<DeviceReading> {
+        for _ in 0..64 {
+            let before = self.seq.load(Ordering::Acquire);
+            if before == 0 {
+                return None;
+            }
+            if before & 1 == 1 {
+                std::hint::spin_loop();
+                continue;
+            }
+            let reading = DeviceReading {
+                frame: f64::from_bits(self.frame.load(Relaxed)),
+                at_us: f64::from_bits(self.at_us.load(Relaxed)),
+            };
+            fence(Ordering::Acquire);
+            if self.seq.load(Relaxed) == before {
+                return Some(reading);
+            }
+        }
+        None
+    }
+}
+
 /// What a stream reports besides its blocks, counted in the engine's meters. A stream that
 /// meloet closes may report its end on the way out; `closing` keeps that from counting.
 /// Atomics only: the Windows stream counts from its audio thread.
 pub(crate) struct Faults {
     meters: Arc<EngineMeters>,
     closing: Arc<AtomicBool>,
+    device: Arc<DeviceClock>,
     lost: bool,
 }
 
 impl Faults {
-    fn new(meters: Arc<EngineMeters>, closing: Arc<AtomicBool>) -> Self {
+    fn new(meters: Arc<EngineMeters>, closing: Arc<AtomicBool>, device: Arc<DeviceClock>) -> Self {
         Faults {
             meters,
             closing,
+            device,
             lost: false,
         }
+    }
+
+    /// The device's clock was read ([`DeviceReading`]).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn device_said(&self, frame: f64, at_us: f64) {
+        self.device.note(DeviceReading { frame, at_us });
+    }
+
+    /// What the OS says lies between the device's clock and the ear for this stream, once,
+    /// before the first block.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub(crate) fn stream_latency(&self, us: u64) {
+        self.device.latency_us.store(us, Relaxed);
     }
 
     /// An underrun or an overrun.
@@ -165,7 +250,8 @@ impl AudioOutput {
             back: back_tx,
         };
         let closing = Arc::new(AtomicBool::new(false));
-        let faults = Faults::new(meters.clone(), closing.clone());
+        let device_clock = Arc::new(DeviceClock::new());
+        let faults = Faults::new(meters.clone(), closing.clone(), device_clock.clone());
         let started = device.start(
             sample_rate,
             request_frames,
@@ -186,6 +272,7 @@ impl AudioOutput {
             back,
             meters,
             sample_rate,
+            device_clock,
         })
     }
 }
@@ -198,11 +285,25 @@ pub struct RunningOutput {
     back: Consumer<Engine>,
     meters: Arc<EngineMeters>,
     sample_rate: u32,
+    device_clock: Arc<DeviceClock>,
 }
 
 impl RunningOutput {
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// What the device's own clock said at the last block that read it. `None` before the
+    /// first reading, and always on an OS whose stream gives none (Linux).
+    pub fn device_reading(&self) -> Option<DeviceReading> {
+        self.device_clock.read()
+    }
+
+    /// What the OS says the stream adds between the device's clock and the ear, in
+    /// microseconds (on Windows `IAudioClient::GetStreamLatency`). It is told, not added to
+    /// any time. `None` where the OS does not say.
+    pub fn stream_latency_us(&self) -> Option<u64> {
+        Some(self.device_clock.latency_us.load(Relaxed)).filter(|us| *us != u64::MAX)
     }
 
     pub fn meters(&self) -> &Arc<EngineMeters> {

@@ -78,6 +78,8 @@ struct Started {
     way: &'static str,
     period: u32,
     buffer: u32,
+    /// `IAudioClient::GetStreamLatency`, in microseconds.
+    latency_us: Option<u64>,
 }
 
 /// The running stream; dropping it stops the sound, ends the thread, and drops the callback
@@ -153,8 +155,13 @@ impl Device {
         }
         match link.answers.recv_timeout(ANSWER) {
             Ok(Ok(started)) => {
+                let latency = match started.latency_us {
+                    Some(us) => format!("{us} us"),
+                    None => "not said".into(),
+                };
                 eprintln!(
-                    "meloet: the output runs ({}): periods of {} frames at {} Hz, a buffer of {} frames",
+                    "meloet: the output runs ({}): periods of {} frames at {} Hz, a buffer of {} \
+                     frames, the stream's latency as Windows says it {latency}",
                     started.way, started.period, self.rate, started.buffer
                 );
                 Ok(Stream {
@@ -380,10 +387,14 @@ fn serve(
         let _ = answer.send(Err(format!("IAudioClient::Start: {e}")));
         return;
     }
+    if let Some(us) = stream.latency_us {
+        faults.stream_latency(us);
+    }
     let started = Started {
         way: stream.way,
         period: stream.period,
         buffer: stream.buffer,
+        latency_us: stream.latency_us,
     };
     if answer.send(Ok(started)).is_ok() {
         stream.pump(&mut *render, &mut faults, stop);
@@ -473,6 +484,11 @@ struct Running {
     rate: f64,
     period: u32,
     buffer: u32,
+    /// The frames of silence given before the start.
+    silence: u32,
+    /// What `IAudioClient::GetStreamLatency` says, in microseconds. Told, never added: the
+    /// position of the clock already stands at the speakers ([`OutClock`]).
+    latency_us: Option<u64>,
     mix: MixFormat,
     out: OutClock,
     /// The engine's stereo for an endpoint that takes something else; as long as the buffer.
@@ -514,6 +530,10 @@ impl Running {
                 .ReleaseBuffer(first, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32)
                 .map_err(|e| format!("IAudioRenderClient::ReleaseBuffer: {e}"))?;
             out.silence(first);
+            let latency_us = client
+                .GetStreamLatency()
+                .ok()
+                .map(|hns| (hns.max(0) as u64) / 10);
             Ok(Running {
                 client,
                 render_client,
@@ -524,6 +544,8 @@ impl Running {
                 rate: f64::from(opened.mix.rate),
                 period,
                 buffer,
+                silence: first,
+                latency_us,
                 mix: opened.mix,
                 out,
                 scratch: vec![0.0; buffer as usize * 2],
@@ -591,6 +613,9 @@ impl Running {
                 return Ok(true);
             }
             let at = self.position()?;
+            if let Some(p) = at {
+                faults.device_said(p.frames - f64::from(self.silence), p.at_us);
+            }
             let block = self.out.block(meloet_os::clock::monotonic_us(), at);
             if block.xrun {
                 faults.xrun();

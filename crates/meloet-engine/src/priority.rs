@@ -8,6 +8,9 @@
 //! says so once. With the `dev-hooks` feature, `MELOET_ENGINE_RT` chooses for tests and
 //! measurements: `off` asks for nothing, `rtkit` asks rtkit even where the limits allow.
 //!
+//! The output of its own on Windows asks for itself ([`raise_this`]) before its loop starts:
+//! MMCSS takes a thread only from the thread itself.
+//!
 //! The crew's workers ([`crate::crew`]) get the same priority, one after another
 //! ([`raise_in_turn`]). Through rtkit the process gets a soft `RLIMIT_RTTIME` below the hard
 //! one, and a SIGXCPU handler: a real-time thread that runs past the soft limit without
@@ -104,6 +107,17 @@ pub(crate) fn ask_for(what: &'static str) -> ThreadNote {
         thread,
         noted: false,
     }
+}
+
+/// Asks for [`PRIORITY`] for the calling thread itself (`what` names it in the log); true when
+/// it got it. Asks and may wait: call it before the thread's loop, and
+/// [`meloet_os::rt::leave`] before the thread ends.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn raise_this(what: &'static str) -> bool {
+    let got = raise(rt::thread_id());
+    let raised = got.is_ok();
+    report(what, got);
+    raised
 }
 
 fn report(what: &str, got: Result<(u32, &'static str), String>) {

@@ -2457,6 +2457,7 @@ dependencies = [
  "meloet-plugin",
  "meloet-testkit",
  "rtrb",
+ "windows",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@ import { HeldKeys, isBlack, keyboardLayout } from "../../src/gl/keyboard";
 import { dbToLength, fall, peakToDb } from "../../src/gl/level";
 import { Levels, MASTER_CHANNEL, RETURN_A_CHANNEL, RETURN_B_CHANNEL, trackChannel } from "../../src/gl/levels";
 import { KeyToScreen, REPORT_NAME } from "../../src/gl/measure";
+import { spareHelps } from "../../src/gl/pool";
 import { blackKeyPx, clipMarkPx, paintArrangeGrid, paintGridLines, paintKeyboard, paintMeter, paintOverview, paintVelocity } from "../../src/gl/paint";
 import { glRegion, glSlot, watchSlots } from "../../src/gl/slot";
 import type { Telemetry } from "../../src/bridge";
@@ -527,7 +528,7 @@ describe("key → screen measurement", () => {
     m.noteOn(60, 7_100_500);
     now = 101;
     m.noteOn(64, 7_101_200);
-    m.drawn(102);
+    m.drawn(102, 103);
     now = 110;
     m.noteOn(67, 7_110_000);
     await m.tick();
@@ -538,15 +539,23 @@ describe("key → screen measurement", () => {
       offsetAtMs: 100,
       offsetRoundTripMs: 1,
       keys: [
-        { note: 60, tUs: 7_100_500, recvMs: 100, drawMs: 102 },
-        { note: 64, tUs: 7_101_200, recvMs: 101, drawMs: 102 },
-        { note: 67, tUs: 7_110_000, recvMs: 110, drawMs: null },
+        { note: 60, tUs: 7_100_500, recvMs: 100, drawMs: 102, callbackMs: 103 },
+        { note: 64, tUs: 7_101_200, recvMs: 101, drawMs: 102, callbackMs: 103 },
+        { note: 67, tUs: 7_110_000, recvMs: 110, drawMs: null, callbackMs: null },
       ],
     });
     await m.tick();
     expect(sent.length).toBe(1);
-    m.drawn(120);
-    expect(JSON.parse(m.json()).keys[2].drawMs).toBe(120);
+    m.drawn(120, 121);
+    expect(JSON.parse(m.json()).keys[2]).toMatchObject({ drawMs: 120, callbackMs: 121 });
+  });
+  it("keeps the frame's timestamp as it is when it is before the key (Chromium's begin time), beside the callback's time", () => {
+    let now = 50;
+    const m = new KeyToScreen({ clockSample: async () => ({ offsetUs: 0, roundTripMs: 1 }), report: async () => {}, now: () => now });
+    m.noteOn(60, 50_000);
+    now = 51;
+    m.drawn(43, 51);
+    expect(JSON.parse(m.json()).keys[0]).toMatchObject({ recvMs: 50, drawMs: 43, callbackMs: 51 });
   });
   it("does not stop when the clock cannot be matched or sending fails. Matches again after 10 s", async () => {
     let now = 0;
@@ -601,6 +610,17 @@ describe("key → screen measurement", () => {
     now = 30_000;
     await m.tick();
     expect(offset()).toMatchObject({ offsetUs: 1_300, offsetAtMs: 30_000, offsetRoundTripMs: 1 });
+  });
+});
+
+describe("the spare context at start-up", () => {
+  it("is made where making a context is slow (WebKitGTK: no `chrome.webview`)", () => {
+    expect(spareHelps({})).toBe(true);
+    expect(spareHelps({ chrome: {} })).toBe(true);
+    expect(spareHelps()).toBe(true);
+  });
+  it("is not made in WebView2 (its host object `chrome.webview`)", () => {
+    expect(spareHelps({ chrome: { webview: {} } })).toBe(false);
   });
 });
 

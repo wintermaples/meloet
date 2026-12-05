@@ -154,7 +154,7 @@ There are three rules for the wording. Say first what happened. If the song is s
 | Making the sound | 歌 テイク 1 の音を作っています 34 % ・ できるまでは、もとの音で鳴らします | Status line, below the clip | — |
 | Audio file brought in | ドラム.wav を入れました（6 歌 ・ 5. 1. 0000）。 | Status line | — |
 | Loading an audio file | 読みこんでいます 40 % | Below the clip | — |
-| File that cannot be read | 「声.aac」は読めません（読めるのは wav ・ mp3 ・ flac ・ ogg）。 | Status line | — |
+| File that cannot be read | 「声.aac」は読めません（読めるのは wav ・ mp3 ・ flac ・ ogg ・ aiff）。 | Status line | — |
 | Dragging in audio files | 音のファイルを 8 つ持ってきています ・ 左に落とすと別々のトラック、右に落とすと 1 本にならべる | Status line (the box in the middle is split into left and right) | — |
 | Dragging in SF2 and audio files together | SF2 は 1 つ棚へ ・ 音のファイル 3 つはアレンジへ | The box in the middle | — |
 | Measuring the latency | 測っています 3 / 5 | The 「遅れを測る」 dialog | やめる（Esc）/ この数を使う |

@@ -59,6 +59,15 @@ export function takeCanvas(opaque: boolean, purpose: string): GlCanvas | null {
   return c;
 }
 
+/**
+ * Whether a canvas made ahead at start-up pays off (engine.ts `spareAtStart`): on WebKitGTK making a context stops the page
+ * for 50 to 200 ms; in WebView2 it takes 2 to 4 ms and the spare only holds one of the 16 places. WebView2 is the page that
+ * has `chrome.webview` (its host object, which wry's IPC uses).
+ */
+export function spareHelps(page: object = globalThis): boolean {
+  return (page as { chrome?: { webview?: unknown } }).chrome?.webview === undefined;
+}
+
 /** Makes a canvas ahead and keeps it for the next region that needs one (engine.ts `spareAtStart`). */
 export function makeSpare(opaque: boolean): void {
   const c = takeCanvas(opaque, "spare");

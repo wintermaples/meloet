@@ -1159,8 +1159,8 @@ export const texts = {
   "msg.referenceUnmatched": e("曲を 3 秒ほど再生すると、大きさをそろえます", "builder"),
   "msg.referenceMissing": e("参考曲が見つかりません", "spec:3"),
   "msg.referenceUnreadable": e(
-    "「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg）。",
-    "builder",
+    "「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg ・ aiff）。",
+    "user",
     { file: "好きな曲.aac" },
   ),
   "transport.position": e("小節 . 拍 . ティック", "mock:Main"),
@@ -2709,7 +2709,7 @@ export const texts = {
   }),
   "msg.audioSkipped": e("{skipped} 個は読めませんでした。", "builder", { skipped: "2" }),
   "clip.loading": s6("Loading an audio file", "読みこんでいます {percent} %", { percent: "40" }),
-  "msg.audioUnreadable": s6("File that cannot be read", "「{file}」は読めません（読めるのは wav ・ mp3 ・ flac ・ ogg）。", { file: "声.aac" }),
+  "msg.audioUnreadable": s6("File that cannot be read", "「{file}」は読めません（読めるのは wav ・ mp3 ・ flac ・ ogg ・ aiff）。", { file: "声.aac" }),
   "msg.audioDragging": s6(
     "Dragging in audio files",
     "音のファイルを {count} つ持ってきています ・ 左に落とすと別々のトラック、右に落とすと 1 本にならべる",

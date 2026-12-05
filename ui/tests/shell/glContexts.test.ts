@@ -72,6 +72,21 @@ describe("number of WebGL contexts per scene", () => {
     unmount(app);
   }, 60_000);
 
+  it("in WebView2 (a page with `chrome.webview`), no context is kept ahead at start-up", async () => {
+    const { flushSync, mount, unmount } = await import("svelte");
+    const { default: App } = await import("../../src/shell/App.svelte");
+    const { contextsMade, resetPool } = await import("../../src/gl/pool");
+    resetPool();
+    const frame = fakePage();
+    vi.stubGlobal("chrome", { webview: {} });
+    history.replaceState(null, "", "/?scene=recording&scale=100");
+    const app = mount(App, { target: document.body });
+    await settle(frame, flushSync);
+    expect(regions()).toEqual(["arrangeLanes", "inputMeter", "masterMeter", "recordingClip", "trackMeters"]);
+    expect(contextsMade()).toBe(5);
+    unmount(app);
+  }, 60_000);
+
   // The mixer open at start-up, its master and 「仕上げのメーター」 pinned at the right: still one mixerMeters region and
   // no context more (the strips that scroll sideways are a box inside it).
   it.each([

@@ -123,7 +123,7 @@ A list of what meloet can do, one line for each thing, grouped the way the scree
 
 | What you can do | Where on the screen | Key |
 |---|---|---|
-| Bring in audio files (wav, mp3, flac, ogg) | "File" ▸ "Bring in audio files…", or drop files on meloet's window | |
+| Bring in audio files (wav, mp3, flac, ogg, aiff) | "File" ▸ "Bring in audio files…", or drop files on meloet's window | |
 | Try the sounds in your own folders and place them | "Loops {count}" in the shelf ("Add a folder…" under "Your folders") | Enter (place at the play line) |
 | Choose the input of a vocal track; hear yourself while singing | The input ▾ on the track head, "Monitor" | |
 | Add reverb and brightness only to what you hear while singing | "Effects ▾" right of "Monitor" | |

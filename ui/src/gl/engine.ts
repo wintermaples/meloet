@@ -165,8 +165,8 @@ interface Tile {
  */
 export class Engine {
   readonly stats: EngineStats = { frames: 0, draws: 0 };
-  /** Called at the end of every frame that ran, with the frame's timestamp. */
-  onFrame: ((ts: number) => void) | null = null;
+  /** Called at the end of every frame that ran, with the frame's timestamp and performance.now() at the callback's start. */
+  onFrame: ((ts: number, startMs: number) => void) | null = null;
   /** Development only: where each frame's time goes (profile.ts). */
   profile: FrameProfile | null = null;
   /**
@@ -590,7 +590,7 @@ export class Engine {
       }
     }
 
-    this.onFrame?.(ts);
+    this.onFrame?.(ts, now);
     if (falling) this.touch("meter");
     for (const r of unsure) r.dirty = true;
     if (moving || held || unsure.size > 0) this.invalidate();

@@ -1184,7 +1184,7 @@ The rules are in spec 3, "Singing, step input, folders and plugin favorites"; ho
 | Removing while heard | The reference fades out in 10 ms, then the song in 10 ms (about 20 ms thin). (asked: as it is, user) | the developers' decision |
 | Seeking while heard | A short silence until the read-ahead catches up. | the developers' note |
 | The song | `session.reference` (the file's place), left out when there is none. | spec 3 |
-| Wording | 「再生しているあいだ、曲の代わりに参考曲を聞きます」 (`transport.referenceTip`), 「参考曲のファイル」 (`transport.referenceMenu`), 「読みこんでいます…」 (`transport.referenceLoading`), 「参考曲にできないファイルです」 (`transport.referenceUnreadable`), 「曲を 3 秒ほど再生すると、大きさをそろえます」 (`msg.referenceUnmatched`), 「「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg）。」 (`msg.referenceUnreadable`). | builder |
+| Wording | 「再生しているあいだ、曲の代わりに参考曲を聞きます」 (`transport.referenceTip`), 「参考曲のファイル」 (`transport.referenceMenu`), 「読みこんでいます…」 (`transport.referenceLoading`), 「参考曲にできないファイルです」 (`transport.referenceUnreadable`), 「曲を 3 秒ほど再生すると、大きさをそろえます」 (`msg.referenceUnmatched`), 「「{file}」は参考曲にできません（できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg ・ aiff）。」 (`msg.referenceUnreadable`). | builder |
 
 ### P4 Per-track export without the master
 
@@ -2175,7 +2175,7 @@ Nothing of it is in the spec or the mocks.
 | Which files | The endings `.aif` and `.aiff`, in either case: AIFF, and AIFF-C of the kinds symphonia 0.6.1 reads (uncompressed: `NONE`, `twos`, `sowt`, `in24`, `in32`, `23ni`, `fl32`, `fl64`, `raw `; also `alaw`, `ulaw`). A compressed kind (`ima4`, `MAC3` …) is a broken file, as any file of an ending meloet reads that does not read. The ending `.aifc` is not taken. | the developers' decision |
 | Where | Everywhere a wav is read: audio files brought in (the window, let go of over the window, the AI link), the reference, the materials of the shelf, the samples of an SFZ file. An aiff is decoded and made ready as a flac is; only a wav is ever played from where it is. | the developers' decision |
 | The file row | The bits the file says (16, 24, 32); a float AIFF-C says 32, as a float wav. | the developers' decision |
-| Words on the screen | Not changed: 「読めるのは wav ・ mp3 ・ flac ・ ogg」 (`msg.audioUnreadable`, spec 6) and 「できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg」 (`msg.referenceUnreadable`) still name four kinds. | the developers' decision (to ask) |
+| Words on the screen | 「aiff」 comes after 「ogg」 in the lists of kinds: 「読めるのは wav ・ mp3 ・ flac ・ ogg ・ aiff」 (`msg.audioUnreadable`, spec 6) and 「できるのはモノとステレオの wav ・ flac ・ mp3 ・ ogg ・ aiff」 (`msg.referenceUnreadable`), and in spec 3's lists. | user |
 
 ## A-34 Fitting in 1280×720 (layout A)
 

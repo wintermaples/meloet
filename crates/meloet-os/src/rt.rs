@@ -7,6 +7,9 @@
 //! kernel ends the process. With [`Ask::guard`] the soft limit is half the hard one, and a
 //! SIGXCPU handler drops the seated threads ([`seat`]) to a normal priority when one of them
 //! runs past it, instead of SIGXCPU's default action, which ends the process.
+//!
+//! On Windows a thread joins MMCSS's task "Pro Audio" itself ([`by_limit`], [`ONLY_ITSELF`])
+//! and leaves it ([`leave`]) before it ends; there is no rtkit and no time limit to guard.
 
 use std::io;
 
@@ -27,6 +30,10 @@ pub struct Ask {
     pub guard: bool,
 }
 
+/// True where a thread's priority can only be asked for by the thread itself (Windows'
+/// MMCSS); false where another thread of the process may ask for it (Linux).
+pub const ONLY_ITSELF: bool = crate::imp::rt::ONLY_ITSELF;
+
 /// The calling thread. Does not take memory.
 #[inline]
 pub fn thread_id() -> Tid {
@@ -35,7 +42,9 @@ pub fn thread_id() -> Tid {
 
 /// `SCHED_FIFO` at the priority asked for, as far as `RLIMIT_RTPRIO` allows; the priority
 /// it got. On Windows, MMCSS's task "Pro Audio", for the calling thread only (`thread` must
-/// be [`thread_id`]); the priority asked for is given back.
+/// be [`thread_id`]), without taking memory; the priority `GetThreadPriority` shows then (15,
+/// time critical). MMCSS refuses past the threads it takes (32 of a process, 128 of the PC
+/// by default); the thread then runs as it was.
 pub fn by_limit(thread: Tid, ask: Ask) -> io::Result<u32> {
     crate::imp::rt::by_limit(thread, ask)
 }

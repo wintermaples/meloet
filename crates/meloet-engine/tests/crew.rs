@@ -486,65 +486,75 @@ fn nothing_is_allocated_or_freed_while_batches_run() {
     assert!(crew.totals().jobs_on_workers > 0);
 }
 
+/// Whether every thread of `ids` has ended, within 5 s.
+fn all_ended(ids: &[i32]) -> bool {
+    let until = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < until {
+        if ids.iter().all(|&id| !os::running(id)) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    false
+}
+
+#[test]
+fn workers_end_when_the_crew_is_dropped_while_they_sleep() {
+    let crew = Crew::new(4, CrewPriority::Normal, Scratch::new);
+    let until = Instant::now() + Duration::from_secs(5);
+    while crew.sleeping() < 4 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(crew.sleeping(), 4);
+    let ids = crew.thread_ids();
+    assert!(ids.iter().all(|&id| id > 0));
+    drop(crew);
+    assert!(all_ended(&ids));
+}
+
+#[test]
+fn workers_end_when_the_crew_is_dropped_while_they_spin() {
+    let mut crew = Crew::new(4, CrewPriority::Normal, Scratch::new);
+    let until = Instant::now() + Duration::from_secs(5);
+    while crew.sleeping() < 4 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let mut own = Scratch::new();
+    let jobs: Vec<u16> = (0..64).collect();
+    let worker_began = AtomicBool::new(false);
+    let ran = crew.run(&jobs, &[], 4, &mut own, u64::MAX, &|_, _| {
+        if on_worker() {
+            worker_began.store(true, SeqCst);
+        } else {
+            let until = Instant::now() + Duration::from_secs(2);
+            while !worker_began.load(SeqCst) && Instant::now() < until {
+                std::hint::spin_loop();
+            }
+        }
+        spin_ns(20_000);
+    });
+    assert!(ran.mine < 64, "no worker took part");
+    let ids = crew.thread_ids();
+    // Within the spin after the batch.
+    drop(crew);
+    assert!(all_ended(&ids));
+}
+
+fn settle(crew: &Crew<Scratch>) {
+    let until = Instant::now() + Duration::from_secs(20);
+    while !crew.settled() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(crew.settled());
+}
+
 /// What looks at the threads through the OS.
 #[cfg(target_os = "linux")]
-mod linux {
+mod os {
     use super::*;
 
-    fn all_ended(ids: &[i32]) -> bool {
-        let until = Instant::now() + Duration::from_secs(5);
-        while Instant::now() < until {
-            if ids
-                .iter()
-                .all(|id| !std::path::Path::new(&format!("/proc/self/task/{id}")).exists())
-            {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        false
-    }
-
-    #[test]
-    fn workers_end_when_the_crew_is_dropped_while_they_sleep() {
-        let crew = Crew::new(4, CrewPriority::Normal, Scratch::new);
-        let until = Instant::now() + Duration::from_secs(5);
-        while crew.sleeping() < 4 && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        assert_eq!(crew.sleeping(), 4);
-        let ids = crew.thread_ids();
-        assert!(ids.iter().all(|&id| id > 0));
-        drop(crew);
-        assert!(all_ended(&ids));
-    }
-
-    #[test]
-    fn workers_end_when_the_crew_is_dropped_while_they_spin() {
-        let mut crew = Crew::new(4, CrewPriority::Normal, Scratch::new);
-        let until = Instant::now() + Duration::from_secs(5);
-        while crew.sleeping() < 4 && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        let mut own = Scratch::new();
-        let jobs: Vec<u16> = (0..64).collect();
-        let worker_began = AtomicBool::new(false);
-        let ran = crew.run(&jobs, &[], 4, &mut own, u64::MAX, &|_, _| {
-            if on_worker() {
-                worker_began.store(true, SeqCst);
-            } else {
-                let until = Instant::now() + Duration::from_secs(2);
-                while !worker_began.load(SeqCst) && Instant::now() < until {
-                    std::hint::spin_loop();
-                }
-            }
-            spin_ns(20_000);
-        });
-        assert!(ran.mine < 64, "no worker took part");
-        let ids = crew.thread_ids();
-        // Within the spin after the batch.
-        drop(crew);
-        assert!(all_ended(&ids));
+    pub(crate) fn running(id: i32) -> bool {
+        std::path::Path::new(&format!("/proc/self/task/{id}")).exists()
     }
 
     #[test]
@@ -554,11 +564,7 @@ mod linux {
             return;
         }
         let crew = Crew::new(3, CrewPriority::RealTime, Scratch::new);
-        let until = Instant::now() + Duration::from_secs(20);
-        while !crew.settled() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        assert!(crew.settled());
+        settle(&crew);
         if crew.fit() == 0 {
             eprintln!("this PC gave no real-time priority; no worker is used");
             return;
@@ -656,5 +662,102 @@ mod linux {
             let (m, p) = cost(count, wake, pause);
             println!("run() of {what}: median {m:.2} us, p99 {p:.2} us");
         }
+    }
+}
+
+/// What looks at the threads through the OS.
+#[cfg(windows)]
+mod os {
+    use super::*;
+    use windows::Win32::Foundation::{CloseHandle, WAIT_TIMEOUT};
+    use windows::Win32::System::Threading::{
+        GetThreadPriority, OpenThread, THREAD_QUERY_LIMITED_INFORMATION, THREAD_SYNCHRONIZE,
+        WaitForSingleObject,
+    };
+
+    pub(crate) fn running(id: i32) -> bool {
+        // SAFETY: plain calls; the handle is closed once.
+        unsafe {
+            let Ok(thread) = OpenThread(THREAD_SYNCHRONIZE, false, id as u32) else {
+                return false;
+            };
+            let there = WaitForSingleObject(thread, 0) == WAIT_TIMEOUT;
+            let _ = CloseHandle(thread);
+            there
+        }
+    }
+
+    /// The priority `GetThreadPriority` shows for a thread of this process.
+    fn shown(id: i32) -> i32 {
+        // SAFETY: plain calls; the handle is closed once.
+        unsafe {
+            let thread = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, false, id as u32).unwrap();
+            let shown = GetThreadPriority(thread);
+            let _ = CloseHandle(thread);
+            shown
+        }
+    }
+
+    /// Each worker joins MMCSS's "Pro Audio" (time critical, 15) itself, and its jobs take no
+    /// memory. MMCSS takes a limited number of threads of a process (32 by default): past it
+    /// the workers are let go, and the caller does their jobs. Those that leave give their
+    /// place back.
+    #[test]
+    fn workers_join_pro_audio_and_past_what_mmcss_takes_the_rest_are_let_go() {
+        if std::env::var("MELOET_ENGINE_RT").is_ok_and(|v| v == "off") {
+            eprintln!("MELOET_ENGINE_RT=off: not tried");
+            return;
+        }
+        let mut three = Crew::new(3, CrewPriority::RealTime, Scratch::new);
+        settle(&three);
+        assert_eq!(three.fit(), 3, "MMCSS refused a worker");
+        assert!(three.thread_ids().iter().all(|&id| shown(id) == 15));
+        let mut own = Scratch::new();
+        let jobs: Vec<u16> = (0..96).collect();
+        let before = common::audio_block_counts();
+        {
+            let _block = meloet_engine::rt::enter();
+            for round in 0..500 {
+                if round % 50 == 0 {
+                    std::thread::sleep(Duration::from_micros(300));
+                }
+                three.run(
+                    &jobs,
+                    &[0],
+                    3,
+                    &mut own,
+                    u64::MAX,
+                    &|job, s: &mut Scratch| {
+                        s.buf[job] += 1.0;
+                    },
+                );
+            }
+        }
+        assert_eq!(common::audio_block_counts(), before);
+        assert!(three.totals().jobs_on_workers > 0);
+
+        let mut many = Crew::new(40, CrewPriority::RealTime, Scratch::new);
+        settle(&many);
+        let fit = many.fit();
+        let ids = many.thread_ids();
+        eprintln!("{fit} of 40 more workers joined Pro Audio (3 had joined before)");
+        assert!(fit >= 1);
+        if fit < 40 {
+            assert!(all_ended(&ids[fit..]), "a worker MMCSS refused still runs");
+        }
+        assert!(ids[..fit].iter().all(|&id| shown(id) == 15));
+        let hits: Vec<AtomicU32> = (0..96).map(|_| AtomicU32::new(0)).collect();
+        let jobs: Vec<u16> = (0..96).collect();
+        many.run(&jobs, &[], 40, &mut Scratch::new(), u64::MAX, &|job, _| {
+            hits[job].fetch_add(1, SeqCst);
+        });
+        assert!(hits.iter().all(|hit| hit.load(SeqCst) == 1));
+
+        drop(many);
+        drop(three);
+        assert!(all_ended(&ids[..fit]));
+        let again = Crew::new(fit + 3, CrewPriority::RealTime, Scratch::new);
+        settle(&again);
+        assert_eq!(again.fit(), fit + 3, "a place was not given back");
     }
 }

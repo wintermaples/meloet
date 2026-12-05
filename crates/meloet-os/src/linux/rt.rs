@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use crate::rt::{Ask, Tid};
 
+pub(crate) const ONLY_ITSELF: bool = false;
+
 pub(crate) fn thread_id() -> Tid {
     // SAFETY: a plain call.
     unsafe { libc::gettid() }

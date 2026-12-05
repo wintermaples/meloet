@@ -9,9 +9,10 @@
 //! puts it into its seat, and takes it out again to drop it.
 //!
 //! Each thread asks for a real-time priority for itself: with `sched_setscheduler` where the
-//! PC's limits allow it (`RLIMIT_RTPRIO`), through rtkit otherwise. Without one it still runs,
-//! late whenever the PC is busy, and the log says so. `MELOET_PLUGHOST_RT` chooses for tests
-//! and measurements: `off` asks for nothing, `rtkit` asks rtkit even where the limits allow.
+//! PC's limits allow it (`RLIMIT_RTPRIO`), through rtkit otherwise; on Windows it joins MMCSS's
+//! task "Pro Audio" and leaves it when it ends. Without one it still runs, late whenever the PC
+//! is busy, and the log says so. `MELOET_PLUGHOST_RT` chooses for tests and measurements:
+//! `off` asks for nothing, `rtkit` asks rtkit even where the limits allow.
 //!
 //! In a process for an export the threads ask for no priority: the export waits for every
 //! answer, and its work must not stand ahead of anything a person plays. The whole process
@@ -512,7 +513,8 @@ impl Handle {
     }
 }
 
-/// `sched_setscheduler` for this thread, where the PC's limits allow a real-time priority.
+/// `sched_setscheduler` for this thread, where the PC's limits allow a real-time priority; on
+/// Windows, MMCSS's task "Pro Audio".
 fn realtime_by_limit() -> Result<u32, String> {
     meloet_os::rt::by_limit(meloet_os::rt::thread_id(), ASK).map_err(|e| e.to_string())
 }
@@ -532,10 +534,14 @@ fn realtime() -> bool {
     let got = match choice.as_str() {
         "off" => Err("switched off".to_string()),
         "rtkit" => realtime_by_rtkit(),
+        _ if cfg!(windows) => realtime_by_limit(),
         _ => realtime_by_limit()
             .or_else(|limit| realtime_by_rtkit().map_err(|rtkit| format!("{limit}; {rtkit}"))),
     };
     match &got {
+        Ok(priority) if cfg!(windows) => eprintln!(
+            "meloet-plughost: audio thread in MMCSS's task Pro Audio (thread priority {priority})"
+        ),
         Ok(priority) => eprintln!("meloet-plughost: audio thread at real-time priority {priority}"),
         Err(why) => eprintln!("meloet-plughost: no real-time priority for the audio thread: {why}"),
     }
@@ -559,6 +565,8 @@ fn run(shared: Arc<Shared>, first: bool) {
     loop {
         let seen = bell.count();
         if shared.quit.load(SeqCst) {
+            // On Windows the thread gives its MMCSS task back itself.
+            meloet_os::rt::leave();
             return;
         }
         let mut worked = false;
@@ -583,17 +591,25 @@ fn run(shared: Arc<Shared>, first: bool) {
 mod tests {
     //! The audio thread's own code allocates nothing: counted here with the engine's end and
     //! the plugin's end of one slot on the test's thread. What a plugin allocates inside its
-    //! own calls is not counted (`crate::rtcheck`).
+    //! own calls is not counted (`crate::rtcheck`). The real plugins are the ones installed on
+    //! Linux.
 
+    #[cfg(target_os = "linux")]
     use std::path::Path;
 
     use meloet_os::clock::monotonic_ns;
+    use meloet_plugin::PluginRole;
     use meloet_plugin::ipc::{EngineEnd, Geometry};
-    use meloet_plugin::wire::{OutputSetting, OutputSettings};
-    use meloet_plugin::{PluginKey, PluginRole};
+    #[cfg(target_os = "linux")]
+    use meloet_plugin::{
+        PluginKey,
+        wire::{OutputSetting, OutputSettings},
+    };
 
     use super::*;
-    use crate::formats::{Activation, Loaded, fake, lv2, vst3};
+    use crate::formats::{Activation, Loaded, fake};
+    #[cfg(target_os = "linux")]
+    use crate::formats::{lv2, vst3};
 
     /// For an instrument.
     const ACTIVATION: Activation = Activation {
@@ -903,6 +919,7 @@ mod tests {
     /// What a plugin makes of a jump of a parameter in the middle of a block: the block of
     /// 512 frames gets the points (255, before) and (256, after) of `name`; the loudness of
     /// its two halves against a block without the jump. Prints what it found.
+    #[cfg(target_os = "linux")]
     fn jump_inside_the_block(key: &str, bundle: &str, name: &str) -> Option<(f32, f32)> {
         if !Path::new(bundle).exists() {
             eprintln!("{bundle} is not installed; nothing tested");
@@ -987,6 +1004,7 @@ mod tests {
     }
 
     /// `cargo test -p meloet-plughost -- --ignored surge_xt_takes_a_jump --nocapture`
+    #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "needs Surge XT"]
     fn surge_xt_takes_a_jump_inside_the_block() {
@@ -1018,6 +1036,7 @@ mod tests {
     }
 
     /// `on`: the output set of this id is heard besides the ones heard by default.
+    #[cfg(target_os = "linux")]
     fn real(key: &str, bundle: &str, role: PluginRole, on: Option<&str>) {
         if !Path::new(bundle).exists() {
             eprintln!("{bundle} is not installed; nothing tested");
@@ -1046,6 +1065,7 @@ mod tests {
         assert!(loudest > 0.001, "{key:?}: {loudest}");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "needs Surge XT, LSP Plugins and Zam plugins"]
     fn real_plugins_run_without_meloet_allocating() {

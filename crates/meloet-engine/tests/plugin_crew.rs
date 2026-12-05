@@ -3,6 +3,11 @@
 //! threads answer them side by side. No answer is lost and no slot is stopped; when the host
 //! does not answer, every waiting thread gives up at the block's deadline and the tracks
 //! without a plugin are whole; nothing is allocated on any thread.
+//!
+//! The threads run at a normal priority. For measurements, `MELOET_TEST_CREW=mmcss` (Windows)
+//! puts the test's thread, the workers and the host's threads in MMCSS's task "Pro Audio", as
+//! the audio threads of meloet and of a host process are; MMCSS takes 32 threads of a process,
+//! so run them one at a time (`--test-threads 1`).
 
 // The plugin's end of the tests sleeps (a slow or frozen host) and keeps its seats behind
 // mutexes it only ever tries; the engine's side does neither.
@@ -49,6 +54,23 @@ const GEOMETRY: Geometry = Geometry {
     to_plugin_events: 256,
     from_plugin_events: 16,
 };
+
+/// Whether the threads join MMCSS (`MELOET_TEST_CREW=mmcss`).
+fn mmcss() -> bool {
+    cfg!(windows) && std::env::var("MELOET_TEST_CREW").is_ok_and(|v| v == "mmcss")
+}
+
+/// The calling thread joins MMCSS's "Pro Audio", where [`mmcss`] says so.
+fn join_mmcss() {
+    if mmcss() {
+        let ask = meloet_os::rt::Ask {
+            priority: 20,
+            reset_on_fork: true,
+            guard: false,
+        };
+        meloet_os::rt::by_limit(meloet_os::rt::thread_id(), ask).expect("MMCSS takes the thread");
+    }
+}
 
 /// What the plugin of an instrument slot gives on every frame.
 fn voice(slot: usize) -> f32 {
@@ -171,6 +193,7 @@ impl HostShared {
         let mut random =
             0x9e37_79b9_7f4a_7c15u64 ^ (thread + 1).wrapping_mul(0xd1b5_4a32_d192_ed03);
         let mut buffer = vec![0.0f32; FRAMES];
+        join_mmcss();
         self.running.fetch_add(1, Relaxed);
         while !self.quit.load(Relaxed) {
             let seen = bell.count();
@@ -191,6 +214,7 @@ impl HostShared {
                     while !self.quit.load(Relaxed) {
                         std::thread::sleep(Duration::from_millis(1));
                     }
+                    meloet_os::rt::leave();
                     return;
                 }
                 while end.pop_event().is_some() {}
@@ -227,6 +251,7 @@ impl HostShared {
                 bell.wait(seen, 20_000_000);
             }
         }
+        meloet_os::rt::leave();
     }
 }
 
@@ -261,8 +286,16 @@ impl Rig {
             max_frames: FRAMES,
             max_tracks: SLOTS + PLAIN,
             workers,
-            worker_priority: CrewPriority::Normal,
+            worker_priority: match mmcss() {
+                true => CrewPriority::RealTime,
+                false => CrewPriority::Normal,
+            },
         });
+        join_mmcss();
+        let until = std::time::Instant::now() + Duration::from_secs(5);
+        while engine.crew_fit() < workers && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         assert_eq!(engine.crew_fit(), workers);
         engine.prepare(RATE);
         let block = handle.plugin_block().clone();
@@ -479,9 +512,7 @@ fn sixteen_slots_of_one_host_answer_eight_threads_for_ten_thousand_blocks() {
         late_blocks += 1;
     }
 
-    if late_blocks > 0 {
-        eprintln!("{late_blocks} blocks outlasted their deadline; slots unanswered in {missed:?}");
-    }
+    eprintln!("{late_blocks} blocks outlasted their deadline; slots unanswered in {missed:?}");
     assert!(
         late_blocks <= BLOCKS / MOST_LATE,
         "{late_blocks} late blocks"

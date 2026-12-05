@@ -52,8 +52,7 @@ pub(crate) fn by_limit(thread: Tid, ask: Ask) -> io::Result<u32> {
 
 /// The calling thread leaves its MMCSS task, if it has one, and runs as before; true when it
 /// had one. Only this thread can: call it before the thread ends, as with
-/// [`crate::rt::unseat`]. The common face has no such call yet; only the tests use it.
-#[cfg_attr(not(test), allow(dead_code))]
+/// [`crate::rt::unseat`].
 pub(crate) fn revert() -> bool {
     let task = TASK.replace(std::ptr::null_mut());
     // SAFETY: the task this thread was given, handed back once.

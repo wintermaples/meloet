@@ -40,6 +40,13 @@ pub fn by_limit(thread: Tid, ask: Ask) -> io::Result<u32> {
     crate::imp::rt::by_limit(thread, ask)
 }
 
+/// The calling thread gives back what [`by_limit`] gave it where the OS keeps it for the
+/// thread: on Windows it leaves its MMCSS task (call it before the thread ends); true when it
+/// had one. On Linux nothing is kept: false.
+pub fn leave() -> bool {
+    crate::imp::rt::revert()
+}
+
 /// Asks rtkit to make `thread` (of this process) real-time; the priority it got. Lowers
 /// `RLIMIT_RTTIME` of the whole process first, as rtkit wants.
 pub fn by_rtkit(thread: Tid, ask: Ask) -> io::Result<u32> {

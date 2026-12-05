@@ -1,6 +1,7 @@
 //! Audio engine: instrument and effect interfaces, placeholder synth, mixer (strips, sends,
 //! returns, master), meters, transport (song
-//! position, loop, metronome, count-in, recording stamps), cpal output.
+//! position, loop, metronome, count-in, recording stamps), the output (cpal on Linux, a WASAPI
+//! stream of its own on Windows).
 //!
 //! The audio thread never allocates, never frees, never locks. Everything crossing the thread
 //! boundary goes through `rtrb` rings or atomics.
@@ -40,6 +41,8 @@ pub mod rt;
 mod stream;
 mod synth;
 mod transport;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod wasapi;
 
 pub use analysis::{ANALYSIS_RING_FRAMES, AnalysisReader};
 pub use automation::{

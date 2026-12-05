@@ -1,6 +1,6 @@
 # Developing on Windows
 
-Windows 11 (x64). **meloet starts on Windows, but is not ready for use there**: `meloet-app` builds, its window shows the page through WebView2 (greeting, state, Channels and the binary telemetry as on Linux), one meloet runs per user (a later start hands its song to the first one), a song given on the command line opens, the recovery file is written before the session ends, a page whose process ends is loaded again, the page follows the person's display language, and the PC's open, save and folder windows, File Explorer and the browser are reached as on Linux. Keyboards are heard (see [Keyboards](#keyboards)). The `windows/` folders of the crates that are not written yet still answer "not supported": sending to MIDI ports and the virtual keyboard and synth (`meloet-midi`), and what the table under [Checks](#checks) lists. The sound output was not tried yet. The development setup works in full: every check, the screen's checks and build, the fake scenes in a browser, and the helpers of `CLAUDE.md`. What is the same on every OS (checks, development hooks, documents) is in [`README.md`](README.md).
+Windows 11 (x64). **meloet starts on Windows, but is not ready for use there**: `meloet-app` builds, its window shows the page through WebView2 (greeting, state, Channels and the binary telemetry as on Linux), one meloet runs per user (a later start hands its song to the first one), a song given on the command line opens, the recovery file is written before the session ends, a page whose process ends is loaded again, the page follows the person's display language, and the PC's open, save and folder windows, File Explorer and the browser are reached as on Linux. Keyboards are heard (see [Keyboards](#keyboards)). The `windows/` folders of the crates that are not written yet still answer "not supported": sending to MIDI ports and the virtual keyboard and synth (`meloet-midi`), and what the table under [Checks](#checks) lists. The sound goes out through a WASAPI output of meloet's own, with the short periods of IAudioClient3; it was tried with digital zero only, and what a person still has to hear is listed under [Sound](#sound). The development setup works in full: every check, the screen's checks and build, the fake scenes in a browser, and the helpers of `CLAUDE.md`. What is the same on every OS (checks, development hooks, documents) is in [`README.md`](README.md).
 
 ## Setup
 
@@ -63,7 +63,7 @@ On Windows it runs the screen's checks, formatting, the layers, clippy on every 
 |---|---|---|
 | `meloet-core` | tests | 3 tests: what waits for `meloet-midi`'s sending (2, `service::outside`: the virtual synth) and `meloet-plugin` (1, `state::plugins`: the usual plugin places) |
 
-Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`. Its Windows twin is [`scripts/build-windows-installer.sh`](#build-the-installer).
+The tests of the sound output that need a real output are run by themselves (under [Sound](#sound)). Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`. Its Windows twin is [`scripts/build-windows-installer.sh`](#build-the-installer).
 
 ## Running meloet
 
@@ -106,6 +106,31 @@ By hand, with a keyboard (not tried yet, as nobody could press keys):
 ### Places of its own
 
 The development hooks of the core keep a run away from the person's songs and settings: `MELOET_CONFIG_DIR`, `MELOET_STATE_DIR` (the recovery file, the songs opened lately), `MELOET_SONGS_DIR`, `MELOET_SOUNDS_DIR`, `MELOET_MEASURE_DIR`. WebView2's own `WEBVIEW2_USER_DATA_FOLDER` moves the page's data (`EBWebView`). Not moved yet: the lock and the pipe's file (`%LOCALAPPDATA%\meloet\`, the person's own meloet's place), the empty folder Tauri makes for the web view (`%LOCALAPPDATA%\dev.meloet.app`), and what meloet keeps under `%LOCALAPPDATA%\meloet\` when it is used (the plugin scan, SF2 and SFZ files, the waveform cache `cache\peaks`).
+
+### Sound
+
+- **The output** is a WASAPI shared stream of meloet's own ([`docs/architecture.md`](../architecture.md) 4-3), never exclusive. With IAudioClient3 its period is the largest the audio engine offers that is not above the buffer of the sound settings (on this PC at 48 kHz: 128 frames for 64 and 128, 256 for 256, 480 above), and its rate is the one of the endpoint's format in Windows' sound settings, whatever meloet's settings ask. It writes one line on stderr when it starts, for example `meloet: the output runs (IAudioClient3): periods of 128 frames at 48000 Hz, a buffer of 280 frames`; the sound settings show the buffer that runs. Windows' settings are only read.
+- **The input** is cpal's WASAPI host. An input whose format runs at another rate than the output does not open, and the loopback of an output (Linux's monitor of a sink) is not opened.
+- **Tests with a real output**, digital zero only (no instrument, no click, no test tone):
+
+  ```bash
+  cargo test -p meloet-engine --features dev-hooks --test device_windows -- --ignored --test-threads 1 --nocapture
+  ```
+
+  The output is `MELOET_TEST_OUTPUT` (an endpoint id) or the default one; `MELOET_TEST_FRAMES` is the buffer asked for (256), `MELOET_TEST_SECONDS` how long the silent run lasts (2), `MELOET_TEST_ROUNDS` how often the output is opened and closed (20). The input test opens the PC's default input for 1.5 s (Windows shows the microphone in use) and keeps nothing. Without `--ignored`, only the test that needs no output runs (as on CI, whose runners have no audio endpoint).
+- **Tried on this PC**, with digital zero (the headphone jack of a High Definition Audio Device: float, 2 channels, 48 kHz; the engine offers 128 to 480 frames in steps of 32; debug build, with another build running beside it):
+  - Asked 256: periods of 256 frames, a buffer of 562; the stream's delay 11.1 ms; key to the output 11.4 to 11.7 ms; the process 1.3 % of one core.
+  - Asked 64 or 128: periods of 128 frames, a buffer of 280; the stream's delay 5.8 to 5.9 ms. Three minutes at 128: 67,494 blocks of the 67,500 the time holds, no underrun, no late block, nothing lost, no allocation inside a block, the process 1.4 % of one core.
+  - 300 openings and closings in 9.5 s: no block after a close, no handle kept (176 after the first, 177 at the end).
+  - The default input (2 channels, 48 kHz): blocks of 488 frames, its delay 10.3 ms, 1.5 s with nothing dropped.
+  - meloet itself, its settings asking 64 frames at 44,100 Hz: the output ran at 128 frames and 48,000 Hz, and the status line and the sound settings showed what runs beside what was asked.
+- **By hand**, not tried yet (a person has to listen):
+  1. Hear it: the built-in piano, a song and the test tone of the sound settings sound clean, with no crackle, at the buffers 64, 128 and 256 of the sound settings.
+  2. Pull out the headphones while a song plays: the sound stops as when an output goes away on Linux (8-1), meloet goes on running, and the sound comes back when they are put in again.
+  3. Change Windows' default output while a song plays: meloet stays on the output it was given (8-1); only the order of the list changes.
+  4. A Bluetooth output: it opens (often at the engine's default period, 10 ms or more), sounds, and comes back after it was turned off and on.
+  5. Change the endpoint's format while a song plays (Sound control panel → the device's Properties → Advanced → Default Format, for example 44100 Hz): the output opens again at the new rate.
+  6. Start another program that runs the same output at short periods first (a second audio program at 256 frames): meloet runs at its period.
 
 ### Development hooks
 

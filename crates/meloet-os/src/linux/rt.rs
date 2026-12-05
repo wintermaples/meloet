@@ -38,6 +38,11 @@ pub(crate) fn by_limit(thread: Tid, ask: Ask) -> io::Result<u32> {
     }
 }
 
+/// `SCHED_FIFO` belongs to the thread and ends with it.
+pub(crate) fn revert() -> bool {
+    false
+}
+
 pub(crate) fn by_rtkit(thread: Tid, ask: Ask) -> io::Result<u32> {
     use dbus::blocking::Connection;
     use dbus::blocking::stdintf::org_freedesktop_dbus::Properties;

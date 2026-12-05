@@ -173,6 +173,16 @@ export const texts = {
     "PC の音のしくみ（PipeWire）が止まったので、録音を止めました。そこまでの演奏は テイク {take} に残っています。",
     { take: "2" },
   ),
+  // The two above on Windows, where core names the sound system WASAPI.
+  "msg.audioSystemStoppedWindows": e(
+    "PC の音のしくみ（Windows Audio）が止まりました。曲はそのままです。動きだしたら、自動でつなぎなおします。",
+    "user",
+  ),
+  "msg.recordingStoppedAudioSystemWindows": e(
+    "PC の音のしくみ（Windows Audio）が止まったので、録音を止めました。そこまでの演奏は テイク {take} に残っています。",
+    "user",
+    { take: "2" },
+  ),
   "msg.recordingStoppedOutputMissing": s6(
     "Output gone while recording",
     "{output}が見つからなくなったので、録音を止めました。そこまでの演奏は テイク {take} に残っています。",
@@ -630,6 +640,11 @@ export const texts = {
     "SF2 cannot be read",
     "{file} は読めませんでした。ファイルがこわれているか、SF2 ではないかもしれません。",
     { file: "FluidR3_GM.sf2" },
+  ),
+  // A Kontakt instrument let go of over the window or picked for the shelf; it is not read.
+  "sf2.kontakt": e(
+    "Kontakt の音色（.nki）は、meloet では読めません。Kontakt Player をプラグインとして使うか、同じ音色の SF2 版か SFZ 版をさがしてください。",
+    "user",
   ),
   "sf2.missing": s6(
     "SF2 not found",

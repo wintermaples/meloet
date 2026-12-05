@@ -2257,3 +2257,12 @@ What Windows says of an output or input (an endpoint of its sound system) is not
 | Jack or plug (「ささっています」 or 「つながっています」) | A jack for an analog hole (headphones, line, microphone, headset) on the PC's own sound device (HD Audio); a plug for everything else, USB and Bluetooth included | the developers' reading; the owner agreed |
 | The PC's own speakers | A plug with no plain name: Windows calls them speakers, which is no hole a person plugs into | the developers' reading; the owner agreed |
 | Two outputs, or two inputs, of one name (two microphones 「マイク」 on one sound device) | The device name does not tell them apart, so the second and later get a number after the name: 「マイク」, 「マイク#2」, 「マイク#3」 (the form of a second keyboard's id), in the order of Windows' endpoint ids, so each keeps its number from one listing to the next. A number that would give a name already there is passed over. Outputs and inputs are counted apart | the owner |
+| The sound system's name in the sound settings (「PipeWire ・ 48000 Hz ・ バッファ 256」) | 「WASAPI」 | the owner |
+| 「PC の音のしくみ（PipeWire）が止まりました。…」 and the one while recording (spec 6) | The same texts with （Windows Audio） for （PipeWire）: 「PC の音のしくみ（Windows Audio）が止まりました。曲はそのままです。動きだしたら、自動でつなぎなおします。」, 「PC の音のしくみ（Windows Audio）が止まったので、録音を止めました。そこまでの演奏は テイク {take} に残っています。」 | the owner |
+
+## A-36 Kontakt instruments
+
+| Where | Reading | Basis |
+|---|---|---|
+| A Kontakt instrument (.nki, whatever the case of its ending) let go of over the window, or picked in the window of 「SF2 を足す…」 or 「SFZ を足す…」 | Not read. The status line says, as for an SF2 file that does not read: 「Kontakt の音色（.nki）は、meloet では読めません。Kontakt Player をプラグインとして使うか、同じ音色の SF2 版か SFZ 版をさがしてください。」 (`sf2.kontakt`). Let go of with files that are added, those are added, and what is said of them comes after it. While it is held over the window, the box says what it says of any file that is not SF2 | the owner (the wording); the developers' reading (where it shows) |
+| Kontakt's other files (.nkm, .nkc, .nkx, .nkr, .nicnt) | Not named: files of a kind meloet does not know | the owner |

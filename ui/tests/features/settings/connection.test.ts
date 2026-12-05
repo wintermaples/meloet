@@ -355,6 +355,14 @@ describe("sound settings", () => {
     expect(q('[data-gl-slot="keyboard"]')).not.toBeNull();
   });
 
+  it("on Windows the sound system is named as core names it:「WASAPI」", () => {
+    const state = withSettings(false);
+    state.audio = { ...state.audio, system: "WASAPI" };
+    show(SettingsDialog, state);
+    expect(target.textContent).toContain("WASAPI ・ 48000 Hz ・ バッファ 1024");
+    expect(target.textContent).not.toContain("PipeWire");
+  });
+
   it("inputs that cannot be chosen start folded under「いまは使えない入口」. No text on the right. Opening shows the reason and the device name", () => {
     const state = withSettings(false);
     state.inputs.list = [
@@ -597,6 +605,23 @@ describe("status line", () => {
       expect(link).toBeNull();
     }
     if (message.id === "keyboardInputStopped") expect(text("footer.status")).toContain("入口: まだ");
+  });
+
+  it.each([
+    [{ id: "audioSystemStopped" }, "PC の音のしくみ（Windows Audio）が止まりました。曲はそのままです。動きだしたら、自動でつなぎなおします。"],
+    [
+      { id: "recordingStoppedAudioSystem", take: 2 },
+      "PC の音のしくみ（Windows Audio）が止まったので、録音を止めました。そこまでの演奏は テイク 2 に残っています。",
+    ],
+  ] as const)("知らせ on Windows (core names the sound system WASAPI) %o", (message, sentence) => {
+    show(
+      StatusLine,
+      app.stateWith((s) => {
+        s.status.message = message;
+        s.audio.system = "WASAPI";
+      }),
+    );
+    expect(text("footer.status .message")).toBe(sentence);
   });
 
   it("keyboard there, sound running: the input is the keyboard name, the buffer is the running number", () => {

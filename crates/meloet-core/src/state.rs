@@ -92,7 +92,7 @@ pub const REQUESTED_FRAMES: u32 = crate::settings::DEFAULT_BUFFER;
 /// What 「バッファ ▾」 and 「サンプルレート ▾」 of the advanced sound settings list.
 pub use crate::settings::{BUFFER_CHOICES, SAMPLE_RATE_CHOICES};
 pub use vocal::Delays;
-pub const AUDIO_SYSTEM: &str = "PipeWire";
+pub const AUDIO_SYSTEM: &str = meloet_devices::SOUND_SYSTEM;
 /// The user guide 「使い方をひらく」 opens, in Japanese and in English. The only place they are
 /// written.
 pub const USER_GUIDE_URL: &str =
@@ -1601,13 +1601,19 @@ impl Model {
             }
             Input::Sf2Picked(path) => {
                 // The SF2 window offers SFZ files too.
-                if let Some(path) = path {
-                    self.unadd.adding(1);
-                    if meloet_soundfiles::sfzstore::looks_like_sfz(&path) {
-                        effects.push(Effect::AddSfz(path));
-                    } else {
-                        effects.push(Effect::AddSf2(path));
+                match path {
+                    Some(path) if meloet_soundfiles::looks_like_kontakt(&path) => {
+                        self.notice = Some(StatusMessage::KontaktInstrument);
                     }
+                    Some(path) => {
+                        self.unadd.adding(1);
+                        if meloet_soundfiles::sfzstore::looks_like_sfz(&path) {
+                            effects.push(Effect::AddSfz(path));
+                        } else {
+                            effects.push(Effect::AddSf2(path));
+                        }
+                    }
+                    None => {}
                 }
             }
             Input::Sf2Added(info) => {
@@ -1675,6 +1681,14 @@ impl Model {
                 // Every SF2 file, in the order they were held; the others are passed over
                 // (spec 3, 89-10).
                 if !cancelled && !self.play.busy() {
+                    // Said at once; the answers of the files that are added come later and
+                    // take its place.
+                    if paths
+                        .iter()
+                        .any(|p| meloet_soundfiles::looks_like_kontakt(p))
+                    {
+                        self.notice = Some(StatusMessage::KontaktInstrument);
+                    }
                     // The audio files wait for the screen to say where they were let go of.
                     let (audio, paths): (Vec<PathBuf>, Vec<PathBuf>) =
                         (paths.into_iter()).partition(|p| audiofiles::looks_like_audio(p));

@@ -477,6 +477,9 @@ describe("new status line text (protocol 17)", () => {
     expect(say({ id: "sf2Dragging" })).toBe("SF2 のファイルを持ってきています");
     expect(say({ id: "sf2Added", file: FLUID, presets: 128, kits: 9, skipped: 0 })).toBe("FluidR3_GM.sf2 を足しました。音色 128 ・ ドラムのキット 9");
     expect(say({ id: "sf2Unreadable", file: FLUID })).toBe("FluidR3_GM.sf2 は読めませんでした。ファイルがこわれているか、SF2 ではないかもしれません。");
+    expect(say({ id: "kontaktInstrument" })).toBe(
+      "Kontakt の音色（.nki）は、meloet では読めません。Kontakt Player をプラグインとして使うか、同じ音色の SF2 版か SFZ 版をさがしてください。",
+    );
     expect(say({ id: "sf2Missing", file: FLUID, tracks: 2 })).toBe("曲で使っている FluidR3_GM.sf2 が見つかりません。2 本のトラックはサイン波で鳴らしています。");
     expect(say({ id: "soundsMissing", tracks: 4 })).toBe("音の素材が見つからないので、4 本のトラックをサイン波で鳴らしています。");
   });

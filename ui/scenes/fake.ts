@@ -2484,6 +2484,12 @@ SCENES.sf2Unreadable = {
   after: (s) => (s.status.message = { id: "sf2Unreadable", file: FLUID }),
   meters: QUIET,
 };
+// Not from a mock (user): a Kontakt instrument (.nki) was let go of over the window; it is not read.
+SCENES.kontaktInstrument = {
+  setup: (s) => bandSong(s, BAND_TRACKS.slice(0, 4)),
+  after: (s) => (s.status.message = { id: "kontaktInstrument" }),
+  meters: QUIET,
+};
 // F5-SF2Drop: an SF2 file is held over the window; nothing was added yet.
 SCENES.sf2DropAddable = {
   setup(s) {

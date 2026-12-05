@@ -51,6 +51,7 @@ export interface Shown {
 }
 
 const RECOVERY_TERM = "なおすためのファイル";
+const WINDOWS_SOUND_SYSTEM = "WASAPI";
 
 const BAND_NAMES: Record<Band, TextKey> = {
   pianoRoll: "band.pianoRoll",
@@ -189,6 +190,8 @@ export interface StatusTextInputs {
 /** `shown`: a message → what the status line shows (null: nothing). `slotName`: where a plugin is. */
 export function statusTexts(ctx: StatusTextInputs) {
   const modKey = (letter: string) => `${ctx.platform === "mac" ? t("key.cmd") : t("key.ctrl")} ${letter}`;
+  /** Core names the sound system it plays through (`meloet_devices::SOUND_SYSTEM`); WASAPI is Windows'. */
+  const windowsAudio = () => ctx.app.audio.system === WINDOWS_SOUND_SYSTEM;
 
   /** The name of where the plugin is (its track for an instrument, its strip for an insert). */
   const slotName = (s: PluginSlotRef): string =>
@@ -333,9 +336,9 @@ export function statusTexts(ctx: StatusTextInputs) {
       case "keyboardInputStopped":
         return plain("msg.keyboardInputStopped");
       case "audioSystemStopped":
-        return plain("msg.audioSystemStopped");
+        return plain(windowsAudio() ? "msg.audioSystemStoppedWindows" : "msg.audioSystemStopped");
       case "recordingStoppedAudioSystem":
-        return plain("msg.recordingStoppedAudioSystem", { take: m.take });
+        return plain(windowsAudio() ? "msg.recordingStoppedAudioSystemWindows" : "msg.recordingStoppedAudioSystem", { take: m.take });
       case "recordingStoppedOutputMissing":
         return {
           ...plain("msg.recordingStoppedOutputMissing", { output: m.output, take: m.take }),
@@ -536,6 +539,8 @@ export function statusTexts(ctx: StatusTextInputs) {
         return plain("plugin.instrumentRemoved", { track: track(m.track), undoKey: modKey(t("key.undo")) });
       case "sf2Unreadable":
         return plain("sf2.unreadable", { file: m.file });
+      case "kontaktInstrument":
+        return plain("sf2.kontakt");
       case "sf2Missing":
         return plain("sf2.missing", { file: m.file, count: m.tracks });
       case "soundsMissing":

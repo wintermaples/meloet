@@ -24,6 +24,11 @@ mod watcher;
 
 pub use watcher::{DeviceWatcher, DevicesError, DevicesEvent};
 
+/// The name of the PC's sound system meloet plays through, as the sound settings show it
+/// (「PipeWire ・ 48000 Hz ・ バッファ 256」). The screen also words 「PC の音のしくみ（…）が止まりました」
+/// by it.
+pub const SOUND_SYSTEM: &str = imp::SOUND_SYSTEM;
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DevicesPicture {
     pub outputs: Vec<Endpoint>,

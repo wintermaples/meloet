@@ -1462,6 +1462,44 @@ fn an_sf2_file_is_added_from_the_window_or_by_dropping_it() {
 }
 
 #[test]
+fn a_kontakt_instrument_is_not_read_but_said_whether_dropped_or_picked() {
+    let mut m = rigged();
+    let nki = PathBuf::from("/home/me/Grand.NKI");
+    m.handle(Input::FilesOver(vec![nki.clone()]));
+    assert!(m.handle(Input::FilesDropped(vec![nki.clone()])).is_empty());
+    assert_eq!(status(&m), Some(StatusMessage::KontaktInstrument));
+
+    m.handle(Input::Sf2NotAdded {
+        file: "Broken.sf2".into(),
+    });
+    assert!(m.handle(Input::Sf2Picked(Some(nki.clone()))).is_empty());
+    assert_eq!(status(&m), Some(StatusMessage::KontaktInstrument));
+    m.handle(Input::Sf2NotAdded {
+        file: "Broken.sf2".into(),
+    });
+    assert!(m.handle(Input::SfzPicked(Some(nki.clone()))).is_empty());
+    assert_eq!(status(&m), Some(StatusMessage::KontaktInstrument));
+
+    // With an SF2 file: that one is added, and its answer is said after.
+    let sf2 = PathBuf::from("/home/me/FluidR3_GM.sf2");
+    m.handle(Input::FilesOver(vec![nki.clone(), sf2.clone()]));
+    assert_eq!(
+        m.handle(Input::FilesDropped(vec![nki.clone(), sf2.clone()])),
+        [Effect::AddSf2(sf2)]
+    );
+    assert_eq!(status(&m), Some(StatusMessage::KontaktInstrument));
+
+    // Kontakt's other files are files of no kind meloet knows.
+    let nkm = PathBuf::from("/home/me/Multi.nkm");
+    m.handle(Input::Sf2NotAdded {
+        file: "Broken.sf2".into(),
+    });
+    m.handle(Input::FilesOver(vec![nkm.clone()]));
+    assert!(m.handle(Input::FilesDropped(vec![nkm])).is_empty());
+    assert_ne!(status(&m), Some(StatusMessage::KontaktInstrument));
+}
+
+#[test]
 fn stars_and_the_format_of_a_row_are_settings() {
     let mut m = rigged();
     let saved = |effects: &[Effect]| {

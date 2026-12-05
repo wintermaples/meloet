@@ -247,7 +247,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 44;
+pub const PROTOCOL_VERSION: u32 = 45;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -2334,6 +2334,10 @@ pub enum StatusMessage {
     Sf2Unreadable {
         file: String,
     },
+    /// A Kontakt instrument (.nki) was let go of over the window, or picked in the window of
+    /// 「SF2 を足す…」 or 「SFZ を足す…」; it is not read: "Kontakt の音色（.nki）は、meloet では
+    /// 読めません。…" (user).
+    KontaktInstrument,
     /// A song was opened that uses an SF2 file this PC does not have: "曲で使っている
     /// FluidR3_GM.sf2 が見つかりません。2 本のトラックはサイン波で鳴らしています。" The first
     /// such file; the shelf has a notice for each (`ShelfView::missing`).

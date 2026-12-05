@@ -265,7 +265,8 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
 
 /// Makes `dir` a folder only the user `uid` may enter: made when it is not there, narrowed
 /// when it is theirs and others may enter it. `Ok(false)`: `dir` is there but is not a folder
-/// (a link is not followed) or belongs to another user; it is left as it is.
+/// (a link is not followed) or belongs to another user; it is left as it is. On Windows a
+/// folder of the Administrators group that lets no one else in is this user's too.
 pub fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     crate::imp::fs::private_dir(dir, uid)
 }

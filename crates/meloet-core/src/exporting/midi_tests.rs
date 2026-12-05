@@ -14,6 +14,7 @@ use meloet_smf::smf;
 use meloet_smf::test_help::{BAR, Parts, song};
 
 use super::{ExportAsk, ExportDirs, midi};
+use crate::plugins::shown_here;
 use crate::settings::{Settings, temp_dir};
 use crate::state::{Effect, Input, Model};
 
@@ -75,7 +76,7 @@ fn midi_is_the_last_format_and_keeps_the_choices_of_audio_and_its_own() {
     );
     let d = dialog(&m);
     assert!(
-        d.place.starts_with("~/音楽/") && d.place.ends_with(".mid"),
+        d.place.starts_with(&shown_here("~/音楽/")) && d.place.ends_with(".mid"),
         "{}",
         d.place
     );
@@ -184,7 +185,7 @@ fn under_midi_nothing_is_measured_and_export_can_be_pressed_at_once() {
     let d = dialog(&m);
     assert_eq!(d.check, ExportCheck::Waiting);
     assert!(d.can_export && d.midi_problem.is_none());
-    assert_eq!(d.place, "~/曲/テストの曲.mid");
+    assert_eq!(d.place, shown_here("~/曲/テストの曲.mid"));
     // The other choices do not start one either.
     set(
         &mut m,
@@ -311,7 +312,7 @@ fn what_each_choice_takes_and_why_it_cannot_be_written() {
     set(&mut m, tracks);
     let d = dialog(&m);
     assert_eq!((d.range, d.tracks), (ExportRange::Tracks, 3));
-    assert!(d.place.ends_with("/曲/"), "{}", d.place);
+    assert!(d.place.ends_with(&shown_here("/曲/")), "{}", d.place);
 
     // Under audio the numbers say nothing, and 「トラックごと」 counts every track.
     set(
@@ -375,7 +376,7 @@ fn export_writes_one_file_of_the_tracks_taken_at_once() {
         panic!("{run:?}");
     };
     assert_eq!((file.as_str(), files), ("テストの曲.mid", 1));
-    assert_eq!(place, "~/曲/テストの曲.mid");
+    assert_eq!(place, shown_here("~/曲/テストの曲.mid"));
     // A bar at 120 (2 s), one slowing to 60 (2.8 s), one at 60 (4 s), one at 100 (2.4 s).
     assert_eq!(length_s, 11);
     assert!(wave.is_empty() && lufs.is_none() && true_peak_db.is_none());
@@ -479,7 +480,7 @@ fn per_track_writes_a_file_for_each_track_named_after_it() {
         (file.as_str(), count, midi_tracks),
         ("ピアノ.mid", 3, Some(3))
     );
-    assert_eq!(place, "~/曲");
+    assert_eq!(place, shown_here("~/曲"));
     assert!(wave.is_empty());
     for (path, name, notes) in [
         (&paths[0], "ピアノ", 4),

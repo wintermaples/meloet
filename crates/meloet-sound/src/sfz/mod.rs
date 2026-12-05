@@ -42,7 +42,9 @@ pub const MAX_INCLUDED_BYTES: u64 = 4 * MAX_TEXT_BYTES;
 pub const MAX_UP: usize = 3;
 /// The endings of the sample files the decoder reads: the formats and codecs this crate turns on
 /// in symphonia (`Cargo.toml`), as their readers name them.
-pub const SAMPLE_ENDINGS: [&str; 8] = ["wav", "wave", "aif", "aiff", "flac", "ogg", "oga", "mp3"];
+pub const SAMPLE_ENDINGS: [&str; 9] = [
+    "wav", "wave", "aif", "aiff", "aifc", "flac", "ogg", "oga", "mp3",
+];
 /// The endings of the files `#include` reads: SFZ text. Any other file is never read, so an
 /// SFZ file cannot take a person's notes into a copy.
 pub const INCLUDE_ENDINGS: [&str; 2] = ["sfz", "sfzh"];

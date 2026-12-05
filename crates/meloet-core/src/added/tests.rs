@@ -118,7 +118,7 @@ fn what_the_song_uses_and_the_library_does_not_have() {
                 vendor: "A Vendor".into(),
                 format: Some(PluginFormat::Lv2),
                 role: PluginRole::Instrument,
-                shown_path: Some("~/.lv2/Surge XT.lv2".into()),
+                shown_path: Some(crate::plugins::shown_here("~/.lv2/Surge XT.lv2")),
             },
             MissingView::Plugin {
                 key: MVERB.into(),

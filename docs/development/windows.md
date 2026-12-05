@@ -61,7 +61,7 @@ On Windows it runs the screen's checks, formatting, the layers, clippy on every 
 
 | Crate | Left out of | What it waits for |
 |---|---|---|
-| `meloet-core` | tests | 12 tests: paths shown with `\` after `~/` (9), and what waits for `meloet-midi` (2) and `meloet-plugin` (1) |
+| `meloet-core` | tests | 3 tests: what waits for `meloet-midi` (2, `service::outside`: the virtual synth) and `meloet-plugin` (1, `state::plugins`: the usual plugin places) |
 
 Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`. Its Windows twin is [`scripts/build-windows-installer.sh`](#build-the-installer).
 

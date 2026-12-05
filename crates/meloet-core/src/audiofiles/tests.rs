@@ -390,9 +390,16 @@ fn wavs_of_24_and_32_bits_and_with_the_extensible_head_read_sample_for_sample() 
         let path = dir.join(format!("{name}.wav"));
         wav_of(&path, 48_000, 2, container, tag, valid, &data);
         let mut wav = WavPcm::open(&path).expect(name);
+        // The bits that hold sound: what the file row shows.
+        let shown = valid.unwrap_or(container) as u8;
         assert_eq!(
-            (wav.channels(), wav.frames(), wav.sample_rate(), wav.bits()),
-            (2, 4, 48_000, container as u8),
+            (wav.channels(), wav.frames(), wav.sample_rate()),
+            (2, 4, 48_000),
+            "{name}"
+        );
+        assert_eq!(
+            (wav.bits(), wav.valid_bits()),
+            (container as u8, shown),
             "{name}"
         );
         let mut out = [9.0f32; 8];
@@ -407,7 +414,7 @@ fn wavs_of_24_and_32_bits_and_with_the_extensible_head_read_sample_for_sample() 
                 frames: 4,
                 sample_rate: 48_000,
                 channels: 2,
-                bits: Some(container as u8)
+                bits: Some(shown)
             },
             "{name}"
         );
@@ -420,9 +427,33 @@ fn wavs_of_24_and_32_bits_and_with_the_extensible_head_read_sample_for_sample() 
 }
 
 #[test]
+fn a_wav_of_24_bits_in_32_bit_containers_is_brought_in_as_24_bits() {
+    let root = temp_dir("audio-24in32");
+    let file = root.join("ギター.wav");
+    let data = int_bytes(&exact_values(24), 24, 32, false);
+    wav_of(&file, 48_000, 2, 32, 1, Some(24), &data);
+    let store = Arc::new(store(&root));
+    let (keeper, rx) = keeper(&store);
+    keeper.bring(1, vec![file], Vec::new());
+    let AudioNews::Brought { ticket: 1, files } = next(&rx) else {
+        panic!("not the answer to the bring");
+    };
+    let [Brought::In(brought)] = &files[..] else {
+        panic!("{files:?}");
+    };
+    assert_eq!(
+        (brought.audio.frames, brought.audio.bits),
+        (4, Some(24)),
+        "the file row shows 「24 ビット」"
+    );
+    drop(keeper);
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn an_aiff_reads_as_a_wav_does() {
     let dir = temp_dir("audio-aiff");
-    for name in ["a.aif", "B.AIFF", "/tmp/x/声.Aif"] {
+    for name in ["a.aif", "B.AIFF", "/tmp/x/声.Aif", "c.aifc", "D.AIFC"] {
         assert!(looks_like_audio(Path::new(name)), "{name}");
     }
     let floats = [0.25f32, -0.75, 1.5, 0.001, -1.0, 0.0, 0.5, -0.125];
@@ -463,14 +494,21 @@ fn an_aiff_reads_as_a_wav_does() {
             exact_values(24),
         ),
         (
-            "c-sowt-16.aif",
+            "c-sowt-16.aifc",
             22_050,
             16,
             Some(b"sowt"),
             sowt,
             exact_values(16),
         ),
-        ("c-fl32.aif", 48_000, 32, Some(b"fl32"), float_bytes, floats),
+        (
+            "c-fl32.AIFC",
+            48_000,
+            32,
+            Some(b"fl32"),
+            float_bytes,
+            floats,
+        ),
     ];
     for (name, rate, bits, kind, data, want) in cases {
         let path = dir.join(name);
@@ -503,9 +541,11 @@ fn an_aiff_reads_as_a_wav_does() {
     assert_eq!(facts(&mono).unwrap().frames, 8);
     assert_eq!(decode_all(&mono).2, exact_values(16));
     // A compressed kind is not read; by its ending it is a kind meloet reads.
-    let ima = dir.join("ima4.aif");
-    aiff_of(&ima, 44_100, 2, 16, Some(b"ima4"), &[0; 68]);
-    assert_eq!(facts(&ima).unwrap_err().why, Unread::Broken);
+    for name in ["ima4.aif", "ima4.aifc"] {
+        let ima = dir.join(name);
+        aiff_of(&ima, 44_100, 2, 16, Some(b"ima4"), &[0; 68]);
+        assert_eq!(facts(&ima).unwrap_err().why, Unread::Broken, "{name}");
+    }
     let _ = std::fs::remove_dir_all(dir);
 }
 

@@ -1226,7 +1226,10 @@ fn the_recent_rows_are_the_newest_ten_by_name_and_folder() {
     assert_eq!(rows.len(), meloet_protocol::RECENT_SHOWN);
     assert_eq!(rows[0].name, "曲0");
     let folder = crate::plugins::shown_path(&w.songs.join("曲0"), m.plugins.home());
-    assert_eq!(rows[0].place, format!("{folder}/"));
+    assert_eq!(
+        rows[0].place,
+        format!("{folder}{}", std::path::MAIN_SEPARATOR)
+    );
     let mut ids = recent_ids(m);
     ids.sort_unstable();
     ids.dedup();

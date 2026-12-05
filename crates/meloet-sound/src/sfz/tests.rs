@@ -241,7 +241,7 @@ fn aiff(left: &[i16], right: &[i16]) -> Vec<u8> {
 
 #[test]
 fn an_aiff_sample_reads_and_plays() {
-    for name in ["a.aif", "B.AIFF", "c.wav"] {
+    for name in ["a.aif", "B.AIFF", "d.Aifc", "c.wav"] {
         assert!(has_sample_ending(Path::new(name)), "{name}");
     }
     let f = Folder::new("aiff");
@@ -249,14 +249,17 @@ fn an_aiff_sample_reads_and_plays() {
         .map(|s| (s * 32767.0).round() as i16)
         .collect();
     let falling: Vec<i16> = (0..tone.len()).map(|i| -(i as i16 % 1000)).collect();
-    let path = f.write("s.aif", &aiff(&tone, &falling));
-    let file = decode_file(&path, &Budget::new(usize::MAX), Shape::PerChannel).unwrap();
-    assert_eq!(
-        (file.rate, file.channels, file.frames),
-        (RATE as f32, 2, tone.len())
-    );
-    assert_eq!(file.data[0], tone);
-    assert_eq!(file.data[1], falling);
+    for name in ["s.aif", "s.aifc"] {
+        let path = f.write(name, &aiff(&tone, &falling));
+        let file = decode_file(&path, &Budget::new(usize::MAX), Shape::PerChannel).unwrap();
+        assert_eq!(
+            (file.rate, file.channels, file.frames),
+            (RATE as f32, 2, tone.len()),
+            "{name}"
+        );
+        assert_eq!(file.data[0], tone, "{name}");
+        assert_eq!(file.data[1], falling, "{name}");
+    }
 
     let quiet = vec![0; tone.len()];
     f.write("q.aiff", &aiff(&tone, &quiet));

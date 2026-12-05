@@ -371,9 +371,9 @@ fn each_track_gets_a_file_and_together_they_are_the_song() {
     let names: Vec<String> = (files.iter())
         .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
-    // A Windows file name holds no `?`.
+    // A Windows file name holds no `?`: it is made `_`.
     let drums = if cfg!(windows) {
-        "ドラムキック.wav"
+        "ドラムキック_.wav"
     } else {
         "ドラムキック?.wav"
     };

@@ -53,6 +53,9 @@ impl Coding {
 pub struct WavPcm {
     file: File,
     coding: Coding,
+    /// The bits of a sample that hold sound, when the extensible head says fewer than the
+    /// container has (24 in 32).
+    valid_bits: Option<u8>,
     channels: u8,
     sample_rate: u32,
     /// Where the samples start in the file.
@@ -81,7 +84,7 @@ impl WavPcm {
         if &head[0..4] != b"RIFF" || &head[8..12] != b"WAVE" {
             return Err(bad("not a wav file"));
         }
-        let mut format: Option<(Coding, u8, u32)> = None;
+        let mut format: Option<(Coding, Option<u8>, u8, u32)> = None;
         let mut at = 12u64;
         loop {
             let mut chunk = [0u8; 8];
@@ -99,9 +102,11 @@ impl WavPcm {
                     file.read_exact(&mut f[..n])?;
                     let word = |i: usize| u16::from_le_bytes([f[i], f[i + 1]]);
                     let mut tag = word(0);
+                    let mut valid = None;
                     if tag == TAG_EXTENSIBLE && n >= 26 {
                         // The first two bytes of the sub-format are the plain tag.
                         tag = word(24);
+                        valid = Some(word(18));
                     }
                     let channels = word(2);
                     let sample_rate = u32::from_le_bytes([f[4], f[5], f[6], f[7]]);
@@ -121,10 +126,13 @@ impl WavPcm {
                     {
                         return Err(bad("not 1 or 2 channels of plain samples"));
                     }
-                    format = Some((coding, channels as u8, sample_rate));
+                    let valid_bits = valid
+                        .filter(|&v| v > 0 && usize::from(v) < coding.bytes() * 8)
+                        .map(|v| v as u8);
+                    format = Some((coding, valid_bits, channels as u8, sample_rate));
                 }
                 b"data" => {
-                    let (coding, channels, sample_rate) =
+                    let (coding, valid_bits, channels, sample_rate) =
                         format.ok_or_else(|| bad("the samples come before their format"))?;
                     let frame = (coding.bytes() * usize::from(channels)) as u64;
                     let there = len.saturating_sub(body);
@@ -136,6 +144,7 @@ impl WavPcm {
                     return Ok(WavPcm {
                         file,
                         coding,
+                        valid_bits,
                         channels,
                         sample_rate,
                         data: body,
@@ -160,6 +169,12 @@ impl WavPcm {
     /// The bits of a sample as the file has them.
     pub fn bits(&self) -> u8 {
         (self.coding.bytes() * 8) as u8
+    }
+
+    /// The bits of a sample that hold sound: [`bits`](Self::bits), or fewer when the
+    /// extensible head says so (24 in 32). What the file row shows.
+    pub fn valid_bits(&self) -> u8 {
+        self.valid_bits.unwrap_or_else(|| self.bits())
     }
 
     /// The bytes of one frame.

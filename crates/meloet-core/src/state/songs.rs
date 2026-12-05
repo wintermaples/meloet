@@ -147,8 +147,8 @@ impl Model {
                 let mut place = path.parent().map_or_else(String::new, |folder| {
                     crate::plugins::shown_path(folder, home)
                 });
-                if !place.ends_with('/') {
-                    place.push('/');
+                if !place.ends_with(std::path::MAIN_SEPARATOR) {
+                    place.push(std::path::MAIN_SEPARATOR);
                 }
                 RecentSong {
                     id,

@@ -21,6 +21,7 @@ pub enum WindowEvent {
     Focus,
     /// The window is on a monitor of this many dots per inch now (96 is a scale of 1). Windows
     /// only.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     Scaled(u32, u32),
 }
 

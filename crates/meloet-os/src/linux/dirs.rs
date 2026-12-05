@@ -33,6 +33,14 @@ pub(crate) fn music_dir() -> Option<PathBuf> {
     absolute(dirs::audio_dir().map(PathBuf::into_os_string))
 }
 
+pub(crate) fn common_files_dir() -> Option<PathBuf> {
+    None
+}
+
+pub(crate) fn user_common_files_dir() -> Option<PathBuf> {
+    None
+}
+
 fn meloet_in(variable: &str, in_home: &str) -> Option<PathBuf> {
     Some(base(std::env::var_os(variable), home_dir(), in_home)?.join(MELOET))
 }

@@ -61,7 +61,7 @@ On Windows it runs the screen's checks, formatting, the layers, clippy on every 
 
 | Crate | Left out of | What it waits for |
 |---|---|---|
-| `meloet-core` | tests | 3 tests: what waits for `meloet-midi`'s sending (2, `service::outside`: the virtual synth) and `meloet-plugin` (1, `state::plugins`: the usual plugin places) |
+| `meloet-core` | tests | 2 tests: what waits for `meloet-midi`'s sending (`service::outside`: the virtual synth) |
 
 The tests of the sound output that need a real output are run by themselves (under [Sound](#sound)). Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`. Its Windows twin is [`scripts/build-windows-installer.sh`](#build-the-installer).
 
@@ -102,6 +102,25 @@ By hand, with a keyboard (not tried yet, as nobody could press keys):
 4. Plug it in again: the same name comes back, and the keys sound again without a restart; here too no keyboard named after its second port shows first.
 5. With meloet running, open the keyboard in another program too (a DAW, a browser page with Web MIDI): both hear the keys. Then start meloet while the other program has it open: the keyboard shows in meloet too. Where Windows lets one program alone open a port (without Windows MIDI Services), meloet does not show a keyboard another program holds until Windows tells of it again (plugged in again).
 6. Two keyboards of the same model: both show (the second with 「（address）」 after its name), and both are heard.
+
+### Plugins
+
+VST3 plugins are looked for in `%LOCALAPPDATA%\Programs\Common\VST3` (this user's) and `%CommonProgramFiles%\VST3` (every user's; `C:\Program Files\Common Files\VST3`), in both forms: a bundle folder (`Name.vst3\Contents\x86_64-win\Name.vst3`) and a single `Name.vst3` file. They are read by the scan process and played in `meloet-plughost.exe` as on Linux, and their windows open on the desktop ([`architecture.md`](../architecture.md) 20-14, "On Windows"). LV2 is Linux only; CLAP is not in meloet.
+
+Tried here, with the test plugin of `crates/meloet-plughost/tests/vst3_plugin/` (no real plugin is installed on this PC, and none may be): the scan of a bundle folder with Japanese in its name, while the plugin writes to the C runtimes' standard output; a single file in a path of over 300 characters (with `LongPathsEnabled` off) loaded and run through the shared memory, no sound; a window at 100 % that follows a size the view asks for and a size given from outside, closed by its ×, and gone with its process. The window test is ignored by default:
+
+```bash
+cargo test -p meloet-plughost --features dev-hooks --test vst3 -- --include-ignored
+```
+
+By hand, with real VST3 plugins (not tried yet):
+
+1. A plugin installed for this user only (in `%LOCALAPPDATA%\Programs\Common\VST3`) and one for every user: both are found by the scan and sound on a track.
+2. A plugin whose window can be resized (Surge XT, Vital): drag its border and its corner; the plugin's view follows, and its own resize handle makes the window follow.
+3. A plugin that opens dialogs or menus of its own (a file dialog to load a preset, a right-click menu): they open over its window, the keys go to them, and meloet still plays meanwhile; closing them leaves the plugin's window as it was. Moving to meloet's window and back is told as leaving and entering the plugin's window once each.
+4. At 125 % and 150 % display scale (Settings → System → Display): the window opens at the plugin's size for that scale, its text is sharp, and nothing is cut off.
+5. Two monitors of different scales: drag a plugin's window from one to the other; it takes the size of the new scale (a plugin that knows scales) or keeps its size (one that does not), and nothing is cut off.
+6. Open a plugin's window from meloet while meloet is in front: the window comes to the front.
 
 ### Places of its own
 

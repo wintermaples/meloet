@@ -1,5 +1,8 @@
 //! This process as a whole.
 
+/// First of all, on the main thread: nothing to do on Linux.
+pub fn begin() {}
+
 /// For tests that crash this process on purpose: no core file, no crash report.
 #[cfg(any(test, feature = "dev-hooks"))]
 pub fn no_dump() {

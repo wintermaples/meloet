@@ -20,6 +20,8 @@ pub enum Side {
 
 impl Side {
     /// The pan that puts a set of one output there.
+    // For LV2's mono sets, which are read on Linux only.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub fn pan(self) -> f32 {
         match self {
             Side::Left => -1.0,

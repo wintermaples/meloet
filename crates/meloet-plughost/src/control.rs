@@ -3,10 +3,11 @@
 //!
 //! The process ends when the socket closes: meloet is gone, or it let this process go.
 //!
-//! The thread sleeps in `poll`, never in a read: on the socket, on the X11 connection of the
-//! windows, and on what the plugins asked to have watched (`os::main_loop`), for no longer
-//! than a tick while a plugin is loaded, so that every plugin is looked after many times a
-//! second ([`Controller::poll`]). The audio threads (`crate::rt`) never wait for this thread:
+//! The thread sleeps in `poll` (on Windows `MsgWaitForMultipleObjectsEx`), never in a read: on
+//! the socket, on the X11 connection of the windows (on Windows their messages), and on what
+//! the plugins asked to have watched (`os::main_loop`), for no longer than a tick while a
+//! plugin is loaded, so that every plugin is looked after many times a second
+//! ([`Controller::poll`]). The audio threads (`crate::rt`) never wait for this thread:
 //! a plugin whose window hangs still sounds.
 //!
 //! A window is asked for with `OpenEditor` and answered at once; it is made after the answer
@@ -515,6 +516,13 @@ impl Host {
                     }
                 }
                 WindowEvent::Focus => focus = true,
+                WindowEvent::Scaled(id, dpi) => {
+                    if let Some(slot) = slot_of(&self.tops, id)
+                        && let Some(controller) = self.slots[slot as usize].as_mut()
+                    {
+                        controller.editor_scaled(dpi as f32 / 96.0);
+                    }
+                }
             }
         }
         let late = |top: &Option<Top>| {
@@ -1270,8 +1278,7 @@ pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
     code
 }
 
-// A host needs shared memory, which only Linux has here.
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;

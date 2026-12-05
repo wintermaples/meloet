@@ -46,3 +46,16 @@ pub fn home_dir() -> Option<PathBuf> {
 pub fn music_dir() -> Option<PathBuf> {
     crate::imp::dirs::music_dir()
 }
+
+/// Where the programs of every user put the parts they share (`Common Files` of the 64-bit
+/// Program Files on Windows), whether the folder is there or not. `None` on Linux, which has
+/// no such folder.
+pub fn common_files_dir() -> Option<PathBuf> {
+    crate::imp::dirs::common_files_dir()
+}
+
+/// The same for the programs of this user only (`<local app data>\Programs\Common` on
+/// Windows), whether the folder is there or not. `None` on Linux.
+pub fn user_common_files_dir() -> Option<PathBuf> {
+    crate::imp::dirs::user_common_files_dir()
+}

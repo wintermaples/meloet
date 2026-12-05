@@ -297,9 +297,12 @@ pub enum Said {
     /// The plugin wants its window to have this size.
     Resized(u32, u32),
     /// The plugin closed its window by itself.
+    // Said by LV2 only, which is read on Linux only; the same for `KeyNames`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Closed,
     /// [`Controller::key_names`] gives other names than before: a state was put back, or the
     /// plugin renamed its keys by itself.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     KeyNames,
 }
 
@@ -440,6 +443,9 @@ pub trait Controller {
     /// The person left the plugin's window: what they changed there may not all have been
     /// told.
     fn editor_left(&mut self) {}
+    /// The window is on a monitor of this scale now (1.0 at 96 dots per inch; Windows only).
+    /// A plugin that draws at that scale asks for its new size ([`Said::Resized`]).
+    fn editor_scaled(&mut self, _scale: f32) {}
     /// Called about 60 times a second on the main thread while a window is open.
     fn idle(&mut self);
     /// Called on the main thread many times a second and after every request: the plugin's

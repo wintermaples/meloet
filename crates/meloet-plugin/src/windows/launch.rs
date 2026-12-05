@@ -46,7 +46,7 @@ use crate::launch::Handed;
 
 pub(crate) use super::channel::{
     Channel, channel_from, flush, pair, read, read_now, set_read_timeout, set_write_timeout,
-    wait_readable, wait_writable, write, write_now,
+    wait_readable, wait_readable_with, wait_writable, write, write_now,
 };
 
 /// A handle of this process.
@@ -155,6 +155,10 @@ fn standard(which: STD_HANDLE) -> Option<HANDLE> {
 }
 
 pub(crate) fn take_stdio(log: bool) -> Handed {
+    let started_with: Vec<HANDLE> = [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE]
+        .into_iter()
+        .filter_map(standard)
+        .collect();
     let take = |which| {
         let handle = standard(which)?;
         // A process this one starts must not get it.
@@ -189,6 +193,12 @@ pub(crate) fn take_stdio(log: bool) -> Handed {
         true => standard(STD_ERROR_HANDLE),
         false => null_device,
     };
+    super::crt::point(
+        &started_with,
+        null_device.unwrap_or(null_mut()),
+        out.unwrap_or(null_mut()),
+    );
+    // After the runtimes, which set the standard handles to their own copies.
     // SAFETY: plain calls; a handle is live or null.
     unsafe {
         SetStdHandle(STD_INPUT_HANDLE, null_device.unwrap_or(null_mut()));

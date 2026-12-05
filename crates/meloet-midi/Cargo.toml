@@ -15,6 +15,31 @@ libc.workspace = true
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 alsa.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+# WinRT's Windows.Devices.Midi (MidiInPort) and its device watcher; the version meloet-devices
+# and cpal's WASAPI host bring.
+windows = { version = "0.62.2", features = [
+    "Devices_Enumeration",
+    "Devices_Midi",
+    "Foundation",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_WinRT",
+] }
+# The list of properties a device watcher is asked for (`IIterable`) and the opening of a port
+# (`IAsyncOperation`); `windows` does not re-export them.
+windows-collections = "0.3.2"
+windows-future = "0.3.2"
+
+[target.'cfg(windows)'.dev-dependencies]
+# The threads of the process, for the test that starts and stops the input again and again.
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+] }
+
 [features]
 # Reads the test keyboards' settings (MELOET_ACCEPT_VIRTUAL …) from the environment. Not in the
 # build that is handed out (docs/architecture.md 23-11).

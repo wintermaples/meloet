@@ -3,6 +3,7 @@
 
 use alsa::seq::{EvCtrl, EvNote, Event, EventType, PortCap, PortType};
 
+use crate::rules::{note, virtual_wanted};
 use crate::{MidiEvent, MidiOptions, OWN_CLIENT_NAME, VKEYS_CLIENT_NAME};
 
 pub(crate) struct PortFacts {
@@ -26,10 +27,7 @@ pub(crate) fn keyboard_ports(
     ports: &[PortFacts],
     options: &MidiOptions,
 ) -> Option<KeyboardPorts> {
-    let is_virtual = (options.accept_virtual || options.only_virtual)
-        && client_name.starts_with(VKEYS_CLIENT_NAME)
-        && (options.virtual_names.is_empty()
-            || options.virtual_names.iter().any(|n| n == client_name));
+    let is_virtual = virtual_wanted(client_name, options);
     let mut readable: Vec<i32> = ports
         .iter()
         .filter(|p| p.cap.contains(PortCap::READ | PortCap::SUBS_READ))
@@ -65,9 +63,7 @@ pub(crate) fn out_port_wanted(
         return false;
     }
     if client_name.starts_with(VKEYS_CLIENT_NAME) {
-        (options.accept_virtual || options.only_virtual)
-            && (options.virtual_names.is_empty()
-                || options.virtual_names.iter().any(|n| n == client_name))
+        virtual_wanted(client_name, options)
     } else {
         !options.only_virtual
     }
@@ -123,16 +119,6 @@ pub(crate) fn channel_of(event: &Event<'_>) -> u8 {
         _ => None,
     };
     channel.map_or(0, |c| c & 0x0f)
-}
-
-fn note(on: bool, note: u8, velocity: u8) -> MidiEvent {
-    let (note, velocity) = (note.min(127), velocity.min(127));
-    // A note-on with velocity 0 is how many keyboards say "released".
-    if on && velocity > 0 {
-        MidiEvent::NoteOn { note, velocity }
-    } else {
-        MidiEvent::NoteOff { note, velocity }
-    }
 }
 
 #[cfg(test)]

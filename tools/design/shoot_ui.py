@@ -161,6 +161,9 @@ BOARDS = {
     # W4: 「1 音ずつ」 on in the piano roll tool row.
     "r13W4": None,
     "typedKeysSettings": None,
+    # Why a keyboard is not heard (Windows; no mock board).
+    "connectTrouble": None,
+    "settingsKeyboardTrouble": None,
     "arpOn": None,
     "arpSettings": None,
     "arpWindow": None,

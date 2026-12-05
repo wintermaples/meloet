@@ -1915,6 +1915,34 @@ export const texts = {
   "status.scale": e("{scale} %", "mock:F-Zoom", { scale: "125" }),
   "zoom.heading": e("拡大率", "mock:F-Zoom"),
   "status.searchingKeyboard": e("鍵盤をさがしています…", "mock:F-Connect1"),
+  // Why a keyboard that is plugged in may not be heard (only on Windows): the status line while no keyboard is heard,
+  // and the keyboard part of the sound settings.
+  "keyboardTrouble.cannotOpen": e(
+    "{keyboard} が見つかりましたが、使えませんでした。さしなおしてみてください。",
+    "draft",
+    { keyboard: "nanoKEY2" },
+  ),
+  "keyboardTrouble.heldByApp": e(
+    "{keyboard} が見つかりましたが、使えませんでした。ほかのアプリが使っているかもしれません。そのアプリを閉じて、さしなおしてください。",
+    "draft",
+    { keyboard: "nanoKEY2" },
+  ),
+  "keyboardTrouble.notWorking": e(
+    "{device} がつながっていますが、PC がうまく動かせていません。さしなおすか、PC を再起動してみてください。",
+    "draft",
+    { device: "MPK mini" },
+  ),
+  "keyboardTrouble.notWorkingDriver": e(
+    "{device} がつながっていますが、PC がうまく動かせていません（ドライバ: {driver}）。さしなおすか、PC を再起動してみてください。",
+    "draft",
+    { device: "MPK mini", driver: "USB オーディオ デバイス（Microsoft）" },
+  ),
+  "keyboardTrouble.oldDriver": e(
+    "古い形の MIDI ドライバ {driver} が入っています。鍵盤が見えないのは、これが原因かもしれません。",
+    "draft",
+    { driver: "KORG USB-MIDI Driver（KORG Inc.）" },
+  ),
+  "keyboardTrouble.driver": e("{name}（{maker}）", "draft", { name: "KORG USB-MIDI Driver", maker: "KORG Inc." }),
   "status.outputChosen": e(
     "出口を{output}にしました。{track} が録音待機になっています。",
     "mock:F-Connect3",

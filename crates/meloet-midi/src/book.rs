@@ -310,6 +310,32 @@ impl Book {
         })
     }
 
+    /// The names of the keyboards whose key port could not be opened, in the order their
+    /// first port came.
+    pub(crate) fn unopened(&self) -> Vec<String> {
+        groups(self.ports.iter())
+            .into_iter()
+            .filter_map(|group| {
+                let mut ports: Vec<&Port> = (self.ports.iter())
+                    .filter(|p| p.group() == group && wanted(&p.facts.name, &self.options))
+                    .collect();
+                ports.sort_by(|a, b| a.facts.id.cmp(&b.facts.id));
+                let keys = ports.first()?;
+                (keys.state == State::Failed).then(|| keys.facts.name.clone())
+            })
+            .collect()
+    }
+
+    /// The devices ([`PortFacts::device`]) of the keyboards told as added.
+    pub(crate) fn heard(&self) -> Vec<&str> {
+        (self.active.iter())
+            .filter_map(|a| match &a.group {
+                Group::Device(device) => Some(device.as_str()),
+                Group::Alone(_) => None,
+            })
+            .collect()
+    }
+
     fn ready_when_counted(&mut self, out: &mut Vec<Do>) {
         if self.counted && !self.ports.iter().any(|p| p.state == State::Opening) {
             self.ready_now(out);

@@ -372,8 +372,12 @@ mod tests {
             (before, during, shown())
         });
         let (before, during, after) = callback.join().unwrap();
-        assert_eq!(noted.answer.get(), Some(&Ok((15, "MMCSS"))));
-        assert_eq!(during, 15, "time critical while in the task");
+        // What Windows gives differs by edition (15 on Windows 11, more on a server).
+        assert_eq!(noted.answer.get(), Some(&Ok((during as u32, "MMCSS"))));
+        assert!(
+            during > before && during >= 15,
+            "raised while in the task: {during}"
+        );
         assert_eq!(after, before, "as it was once the callback is gone");
         assert_eq!(
             at(15, "MMCSS"),

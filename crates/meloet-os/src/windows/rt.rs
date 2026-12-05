@@ -139,12 +139,12 @@ mod tests {
             assert!(!revert(), "nothing to leave yet");
             let before = shown();
             match by_limit(me, ASK) {
-                Ok(priority) => assert_eq!(priority, 15, "time critical"),
+                Ok(priority) => assert!(priority >= 15, "time critical or more: {priority}"),
                 Err(e) => panic!("MMCSS refused: {e}"),
             }
             let task = TASK.get();
             assert!(!task.is_null());
-            assert_eq!(by_limit(me, ASK).unwrap(), 15, "asked again");
+            assert!(by_limit(me, ASK).unwrap() >= 15, "asked again");
             assert_eq!(TASK.get(), task, "the same task");
             assert!(revert());
             assert_eq!(shown(), before, "as it was");
@@ -182,7 +182,7 @@ mod tests {
         assert!(joined >= 1);
         for (got, now) in &answers {
             match got {
-                Ok(_) => assert_eq!(*now, 15),
+                Ok(_) => assert!(*now >= 15, "{now}"),
                 Err(why) => {
                     assert!(why.contains("565"), "{why}");
                     assert_eq!(*now, 0, "as it was");

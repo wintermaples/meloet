@@ -711,7 +711,7 @@ mod os {
         let mut three = Crew::new(3, CrewPriority::RealTime, Scratch::new);
         settle(&three);
         assert_eq!(three.fit(), 3, "MMCSS refused a worker");
-        assert!(three.thread_ids().iter().all(|&id| shown(id) == 15));
+        assert!(three.thread_ids().iter().all(|&id| shown(id) >= 15));
         let mut own = Scratch::new();
         let jobs: Vec<u16> = (0..96).collect();
         let before = common::audio_block_counts();
@@ -745,7 +745,7 @@ mod os {
         if fit < 40 {
             assert!(all_ended(&ids[fit..]), "a worker MMCSS refused still runs");
         }
-        assert!(ids[..fit].iter().all(|&id| shown(id) == 15));
+        assert!(ids[..fit].iter().all(|&id| shown(id) >= 15));
         let hits: Vec<AtomicU32> = (0..96).map(|_| AtomicU32::new(0)).collect();
         let jobs: Vec<u16> = (0..96).collect();
         many.run(&jobs, &[], 40, &mut Scratch::new(), u64::MAX, &|job, _| {

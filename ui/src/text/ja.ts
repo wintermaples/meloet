@@ -3525,6 +3525,8 @@ export const texts = {
   "material.play": e("試し聞き", "user"),
   // A row whose file does not read.
   "material.unreadable": e("鳴らせません", "user"),
+  // A row whose file is only in the cloud (OneDrive's "online only" on Windows): listed without being read.
+  "material.onlineOnly": e("クラウドにだけあります", "user"),
   // The tip of a tempo read from the onsets.
   "material.guessed": e("名前にテンポがないので、音の頭の間かくから見立てました", "user"),
   // The search box and the keys in the bar while the list shows the materials.
@@ -3532,6 +3534,8 @@ export const texts = {
   "material.keys": e("試し聞き {playKey} ・ 印 {favoriteKey}", "user", { playKey: "Space", favoriteKey: "F" }),
   "msg.materialUnreadable": e("{file} を鳴らせませんでした", "user", { file: "kick_808_long.wav" }),
   "msg.tooManyMaterialFolders": e("素材のフォルダは {max} 個までです", "user", { max: "32" }),
+  // A row that is only in the cloud is tried or placed: Windows fetches it as meloet reads it.
+  "msg.materialOnlineOnly": e("このファイルはまだ PC にありません。使うと、ダウンロードします。", "user"),
   // The words of the proposal card the owner chose (its title, its mock: 「大きさをそろえる」「強さ」, and 「音量の線」).
   "clipParams.groupLevel": e("音量の線", "user"),
   "clipParams.evenLevel": e("大きさをそろえる", "user"),

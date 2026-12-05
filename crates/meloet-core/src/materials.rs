@@ -38,7 +38,11 @@ pub struct Found {
     pub rel: String,
     /// Frames at `rate`, when the file says so in its head.
     pub frames: Option<u64>,
+    /// 0 when it is not known (`online_only`).
     pub rate: u32,
+    /// Its bytes are not on this PC ([`meloet_os::fs::online_only`]): it was not opened, as
+    /// reading its head would have made Windows fetch it.
+    pub online_only: bool,
 }
 
 /// What the thread that looks through the folders says.
@@ -75,11 +79,25 @@ fn probe(path: &Path) -> Option<(Option<u64>, u32)> {
 
 /// Looks through `folder` and the folders under it (not those whose names start with a
 /// dot, nor links to folders), at most `room` files. Each bundle goes to `each` as it is
-/// found. Returns whether the folder is missing and whether files were left out.
+/// found. Returns whether the folder is missing and whether files were left out. A file whose
+/// bytes are not on this PC is listed without being opened.
 pub fn scan_folder(
     folder: &Path,
     room: usize,
     stop: &dyn Fn() -> bool,
+    each: &mut dyn FnMut(Vec<Found>),
+) -> (bool, bool) {
+    let elsewhere = |_: &Path, meta: &std::fs::Metadata| meloet_os::fs::online_only(meta);
+    scan_folder_with(folder, room, stop, &elsewhere, each)
+}
+
+/// [`scan_folder`], with `elsewhere` saying of a file (its path, and the facts of its entry
+/// in the folder, or of the file a link leads to) whether its bytes are not on this PC.
+pub(crate) fn scan_folder_with(
+    folder: &Path,
+    room: usize,
+    stop: &dyn Fn() -> bool,
+    elsewhere: &dyn Fn(&Path, &std::fs::Metadata) -> bool,
     each: &mut dyn FnMut(Vec<Found>),
 ) -> (bool, bool) {
     if !folder.is_dir() {
@@ -115,16 +133,31 @@ pub fn scan_folder(
                 }
                 continue;
             }
-            // A link to a file is taken; one to a folder is not followed.
-            if !(kind.is_file() || kind.is_symlink() && path.is_file()) || !is_audio(&path) {
+            if !(kind.is_file() || kind.is_symlink()) || !is_audio(&path) {
                 continue;
             }
+            // The facts of a plain file come with the folder's entry; a link to a file is
+            // taken, one to a folder is not followed. Neither fetches a file's bytes.
+            let meta = if kind.is_file() {
+                entry.metadata()
+            } else {
+                std::fs::metadata(&path)
+            };
+            let Some(meta) = meta.ok().filter(|m| m.is_file()) else {
+                continue;
+            };
             if found >= room {
                 cut = true;
                 break 'walk;
             }
-            let Some((frames, rate)) = probe(&path) else {
-                continue;
+            let online_only = elsewhere(&path, &meta);
+            let (frames, rate) = if online_only {
+                (None, 0)
+            } else {
+                let Some(head) = probe(&path) else {
+                    continue;
+                };
+                head
             };
             let rel = (path.strip_prefix(folder).unwrap_or(&path))
                 .components()
@@ -136,6 +169,7 @@ pub fn scan_folder(
                 rel,
                 frames,
                 rate,
+                online_only,
             });
             found += 1;
             if bundle.len() >= BUNDLE {

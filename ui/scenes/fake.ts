@@ -50,7 +50,7 @@ import { fakeSetVoiceLead, fakeVoicePitch, fakeVoiceTake, fakeVoiceView, vocalRo
 import { fakeUserPreset, presetOf, reducePresets } from "./fakePresets";
 import { FAKE_ARP_OFF, fakeKnobs, fakeSetSoundKnob, fakeSpectrum, languageFromUrl } from "./fakeArpAndSettings";
 import { FAKE_MIDI_ASK, FAKE_MIDI_DROP } from "./fakeMidiImport";
-import { fakeMaterials } from "./fakeMaterials";
+import { fakeMaterials, fakeMaterialsOnlineOnly } from "./fakeMaterials";
 import { fakeKeysIn } from "./fakeKeysIn";
 import { fakeMixLevel, fakeMixListen } from "./fakeMixSnapshots";
 import { fakeProposalHeard, fakeProposals } from "./fakeProposals";
@@ -2586,6 +2586,17 @@ SCENES.shelfMaterials = {
     s.materials = fakeMaterials();
   },
   bands: ["shelf"],
+  meters: QUIET,
+};
+// A file of each folder only in the cloud (OneDrive's "online only" on Windows; the owner's decision): 「クラウドにだけあります」 on
+// its row, and the one just chosen being made ready while the status line says Windows fetches it.
+SCENES.shelfMaterialsOnlineOnly = {
+  setup(s) {
+    shelfSong(s, { material: { material: 23, state: "loading" } });
+    s.materials = fakeMaterialsOnlineOnly();
+  },
+  bands: ["shelf"],
+  after: (s) => (s.status.message = { id: "materialOnlineOnly" }),
   meters: QUIET,
 };
 // No folder yet (the list is chosen by a press on 「素材 0」).

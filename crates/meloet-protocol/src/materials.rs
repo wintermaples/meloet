@@ -69,6 +69,11 @@ pub struct MaterialView {
     pub key: Option<MaterialKey>,
     /// The star of the shelf (`ShelfCommand::ToggleMaterialStar`).
     pub star: bool,
+    /// Its bytes are not on this PC (a OneDrive file "online only" on Windows): it was listed
+    /// without being opened, so `length_ms` is `None` and the key and the tempo are its
+    /// name's. Trying or placing it makes Windows fetch it (`StatusMessage::MaterialOnlineOnly`).
+    #[serde(default)]
+    pub online_only: bool,
 }
 
 /// A key read from a name (shown as meloet names notes, 「A#m」 for 「Bbm」).
@@ -187,6 +192,10 @@ mod tests {
             StatusMessage::TooManyMaterialFolders { max: 32 },
             json!({"id": "tooManyMaterialFolders", "max": 32}),
         );
+        both_ways(
+            StatusMessage::MaterialOnlineOnly,
+            json!({"id": "materialOnlineOnly"}),
+        );
     }
 
     /// Writes `ui/src/bridge/generated/materials.ts`: the numbers of the materials.
@@ -229,6 +238,7 @@ mod tests {
                         minor: true,
                     }),
                     star: true,
+                    online_only: false,
                 }],
                 scanning: true,
                 cut: false,
@@ -238,10 +248,46 @@ mod tests {
                 "items": [{
                     "id": 4, "folder": 1, "path": "ループ/kickloop_120bpm.wav", "lengthMs": 4000,
                     "tempoCenti": 12000, "tempoGuessed": false,
-                    "key": {"root": 9, "minor": true}, "star": true,
+                    "key": {"root": 9, "minor": true}, "star": true, "onlineOnly": false,
                 }],
                 "scanning": true, "cut": false,
             }),
+        );
+        let online_only = MaterialView {
+            id: 5,
+            folder: 1,
+            path: "pad_Am_90bpm.wav".into(),
+            length_ms: None,
+            tempo_centi: Some(9_000),
+            tempo_guessed: false,
+            key: Some(MaterialKey {
+                root: 9,
+                minor: true,
+            }),
+            star: false,
+            online_only: true,
+        };
+        both_ways(
+            online_only.clone(),
+            json!({
+                "id": 5, "folder": 1, "path": "pad_Am_90bpm.wav", "lengthMs": null,
+                "tempoCenti": 9000, "tempoGuessed": false,
+                "key": {"root": 9, "minor": true}, "star": false, "onlineOnly": true,
+            }),
+        );
+        // A row written before `onlineOnly` was there reads as a file on this PC.
+        let older: MaterialView = serde_json::from_value(json!({
+            "id": 5, "folder": 1, "path": "pad_Am_90bpm.wav", "lengthMs": null,
+            "tempoCenti": 9000, "tempoGuessed": false,
+            "key": {"root": 9, "minor": true}, "star": false,
+        }))
+        .unwrap();
+        assert_eq!(
+            older,
+            MaterialView {
+                online_only: false,
+                ..online_only
+            }
         );
         both_ways(
             MaterialPickView {

@@ -247,7 +247,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 45;
+pub const PROTOCOL_VERSION: u32 = 46;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -2901,6 +2901,9 @@ pub enum StatusMessage {
     TooManyMaterialFolders {
         max: u32,
     },
+    /// A material whose bytes are not on this PC (`MaterialView::online_only`) is tried or
+    /// placed: Windows fetches it as it is read.
+    MaterialOnlineOnly,
     /// `AudioCommand::EvenLevel` found no sung words in the clip (silence, or too short).
     /// Nothing changed.
     LevelNoWords {

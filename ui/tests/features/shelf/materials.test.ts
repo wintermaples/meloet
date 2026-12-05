@@ -35,7 +35,7 @@ const look = (more: Partial<{ query: string; favoritesOnly: boolean; open: Recor
 const ids = (view: MaterialsView, l = look()) => materialModel(view, l).rows.map((r) => r.item.id);
 
 function item(more: Partial<MaterialView>): MaterialView {
-  return { id: 1, folder: 1, path: "a.wav", lengthMs: null, tempoCenti: null, tempoGuessed: false, key: null, star: false, ...more };
+  return { id: 1, folder: 1, path: "a.wav", lengthMs: null, tempoCenti: null, tempoGuessed: false, key: null, star: false, onlineOnly: false, ...more };
 }
 
 beforeEach(() => {
@@ -216,6 +216,23 @@ describe("the shelf on 「素材」", () => {
     expect(app.sent).toEqual([]);
   });
 
+  it("marks a row only in the cloud in place of its length, and it is chosen and placed like any other", () => {
+    show(scene("shelfMaterialsOnlineOnly"));
+    const cloud = q('[data-material="15"]')!;
+    expect(cloud.querySelector('[data-test="material-online-only"]')?.textContent).toBe("クラウドにだけあります");
+    expect(cloud.querySelector('[data-test="material-detail"]')).toBeNull();
+    expect(cloud.querySelector(".name")?.textContent).toBe("fill_snare_100bpm.wav");
+    const chosen = q('[data-material="23"]')!;
+    expect(chosen.querySelector('[data-test="material-loading"]')).not.toBeNull();
+    expect(chosen.querySelector('[data-test="material-online-only"]')).toBeNull();
+    expect(all('[data-test="material-online-only"]')).toHaveLength(1);
+    expect(q('[data-material="14"] [data-test="material-online-only"]')).toBeNull();
+    app.sent.length = 0;
+    cloud.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    window.dispatchEvent(new PointerEvent("pointerup", { button: 0 }));
+    expect(app.sent).toEqual([{ type: "selectMaterial", material: 15 }]);
+  });
+
   it("with no folder says how to add one", () => {
     shelfUi.view = "materials";
     const s = scene("shelfMaterialsEmpty");
@@ -240,5 +257,16 @@ describe("the fake", () => {
     const placed = reduceMaterials(s, { type: "placeMaterial", material: 14, at: { track: null, tick: 7680 } })!;
     expect(placed[0]).toMatchObject({ section: "status", value: { message: { id: "audioImported", file: "kickloop_120bpm.wav", tick: 7680 } } });
     expect(reduceMaterials(s, { type: "undo" })).toBeNull();
+  });
+
+  it("says a row only in the cloud is fetched as it is tried or placed", () => {
+    const s = scene("shelfMaterialsOnlineOnly");
+    const said = { section: "status", value: { message: { id: "materialOnlineOnly" } } };
+    expect(reduceMaterials(s, { type: "selectMaterial", material: 15 })).toEqual([
+      { section: "shelf", value: { ...s.shelf, material: { material: 15, state: "loading" } } },
+      said,
+    ]);
+    expect(reduceMaterials(s, { type: "placeMaterial", material: 15, at: { track: null, tick: 0 } })).toEqual([said]);
+    expect(reduceMaterials(s, { type: "selectMaterial", material: 12 })).toHaveLength(1);
   });
 });

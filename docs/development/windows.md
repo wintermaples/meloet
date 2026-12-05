@@ -107,6 +107,16 @@ By hand, with a keyboard (not tried yet, as nobody could press keys):
 
 The development hooks of the core keep a run away from the person's songs and settings: `MELOET_CONFIG_DIR`, `MELOET_STATE_DIR` (the recovery file, the songs opened lately), `MELOET_SONGS_DIR`, `MELOET_SOUNDS_DIR`, `MELOET_MEASURE_DIR`. WebView2's own `WEBVIEW2_USER_DATA_FOLDER` moves the page's data (`EBWebView`). Not moved yet: the lock and the pipe's file (`%LOCALAPPDATA%\meloet\`, the person's own meloet's place), the empty folder Tauri makes for the web view (`%LOCALAPPDATA%\dev.meloet.app`), and what meloet keeps under `%LOCALAPPDATA%\meloet\` when it is used (the plugin scan, SF2 and SFZ files, the waveform cache `cache\peaks`).
 
+### Files only in the cloud
+
+A file of the shelf's 「素材」 folders that OneDrive keeps "online only" is listed without being opened, and its row says 「クラウドにだけあります」 in place of its length; trying or placing it says 「このファイルはまだ PC にありません。使うと、ダウンロードします。」, and Windows downloads it as meloet reads it, off the screen's path ([`docs/architecture.md`](../architecture.md) 27-13). The tests mark a file `OFFLINE` (`attrib +O`); the two `RECALL_*` attributes of a real OneDrive file cannot be set by a test, so a real folder is checked by hand (not tried yet: no OneDrive account was signed in where this was built):
+
+1. In a folder that OneDrive syncs, put a few `.wav` loops, one with a tempo in its name (`loop_120bpm.wav`) and one without. Right-click each in File Explorer → "Free up space": its state shows the cloud icon.
+2. Add the folder in the shelf's 「素材」 (「フォルダを足す…」): the rows show at once with 「クラウドにだけあります」 on the right, and File Explorer still shows the cloud icon on every one of them (nothing was downloaded). Also after 「さがしなおす」 and after meloet starts again.
+3. Choose one row (a press or ↑ ↓): the status line says the sentence above, the row says 「読みこみ中…」 while OneDrive downloads it, the screen keeps moving (scroll the arrange, play keys), and the loop sounds once it is in. File Explorer now shows it on the PC, and the row shows its length.
+4. Drag another row only in the cloud onto the arrange (and Enter on a third): the sentence shows, the clip comes when the download is over, and the row's mark goes.
+5. Turn the network off and choose a row only in the cloud: after OneDrive gives up, the row says 「鳴らせません」 and meloet goes on.
+
 ### Sound
 
 - **The output** is a WASAPI shared stream of meloet's own ([`docs/architecture.md`](../architecture.md) 4-3), never exclusive. With IAudioClient3 its period is the largest the audio engine offers that is not above the buffer of the sound settings (on this PC at 48 kHz: 128 frames for 64 and 128, 256 for 256, 480 above), and its rate is the one of the endpoint's format in Windows' sound settings, whatever meloet's settings ask. It writes one line on stderr when it starts, for example `meloet: the output runs (IAudioClient3): periods of 128 frames at 48000 Hz, a buffer of 280 frames`; the sound settings show the buffer that runs. Windows' settings are only read.

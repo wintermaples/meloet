@@ -21,7 +21,7 @@ export { emptyLibrary, fakePluginRows, FLUID, fluidFile, lv2Key, vst3Key } from 
 export { fakeLoudnessOf, fakeMatch } from "./fakeLoudness";
 export { fakeLyricText } from "./fakeLyrics";
 export { fakeMacro, reduceMacros } from "./fakeMacros";
-export { fakeMaterials, reduceMaterials } from "./fakeMaterials";
+export { fakeMaterials, fakeMaterialsOnlineOnly, reduceMaterials } from "./fakeMaterials";
 export { fakeMidiTaken, readTrackNumbers } from "./fakeMidi";
 export { FAKE_MIDI_ASK, FAKE_MIDI_DROP, reduceMidiImport } from "./fakeMidiImport";
 export { reduceMixListen, reduceMixSnapshots } from "./fakeMixSnapshots";

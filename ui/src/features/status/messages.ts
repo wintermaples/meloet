@@ -827,6 +827,8 @@ export function statusTexts(ctx: StatusTextInputs) {
         return plain("msg.materialUnreadable", { file: m.file });
       case "tooManyMaterialFolders":
         return plain("msg.tooManyMaterialFolders", { max: m.max });
+      case "materialOnlineOnly":
+        return plain("msg.materialOnlineOnly");
       case "levelEvened":
         return plain("msg.levelEvened", { clip: m.clip, words: m.words });
       case "levelNoWords":

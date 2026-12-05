@@ -370,6 +370,56 @@ mod tests {
         }
     }
 
+    /// An input that stamps a block with the time of its first frame (a source on Linux, a
+    /// WASAPI capture endpoint, whose packets are 488 frames on one PC and may differ from
+    /// one to the next), each stamp up to 40 µs early or late.
+    #[test]
+    fn a_click_through_an_input_that_stamps_its_first_frame_is_measured() {
+        let frame_us = 1e6 / 48_000.0;
+        let wave = probe_wave(48_000);
+        for (sizes, late) in [
+            (&[488u32][..], 0.0),
+            (&[488][..], 131.25),
+            (&[480, 480, 496, 480][..], 700.5),
+            (&[128, 0, 256, 96][..], 2_000.0),
+        ] {
+            // The PC says the click reaches the DAC at frame 9600 of the input.
+            let left_us = 1e6 + 9_600.0 * frame_us;
+            let heard = heard_with(&wave, 9_600.0 + late, 0.3, 24_000);
+            let mut blocks = Vec::new();
+            let (mut first_frame, mut n) = (0u64, 0u64);
+            while first_frame < 24_000 {
+                let frames = sizes[(n % sizes.len() as u64) as usize];
+                let jitter = (n.wrapping_mul(6_364_136_223_846_793_005) >> 33) % 81;
+                let capture_us = 1e6 + first_frame as f64 * frame_us + jitter as f64 - 40.0;
+                blocks.push(crate::InputBlock {
+                    first_frame,
+                    frames,
+                    capture_us: capture_us.round() as u64,
+                    callback_us: 0,
+                    dropped: false,
+                    sink_monitor: false,
+                });
+                first_frame += u64::from(frames);
+                n += 1;
+            }
+            let all = ProbeHeard {
+                blocks: &blocks,
+                first_frame: 0,
+                heard: &heard,
+                sample_rate: 48_000,
+            };
+            // The output says two periods of 256 frames from the engine to the DAC.
+            let (x, found) =
+                (all.way_round(&wave, left_us, 2.0 * 256.0 * frame_us)).expect("found");
+            assert!(found.clear > 0.9);
+            assert!(
+                (x - late * frame_us).abs() < 0.5 * frame_us,
+                "{sizes:?}: {x} us for {late} frames"
+            );
+        }
+    }
+
     #[test]
     fn the_frame_clock_takes_the_middle_of_what_the_blocks_say() {
         let mut clock = FrameClock::new(48_000, 4);

@@ -2160,8 +2160,12 @@ struct Probe {
 }
 
 impl Probe {
-    fn new(sample_rate: u32) -> Probe {
-        let wave = probe_wave(sample_rate).into_boxed_slice();
+    /// `silent`: digital zero in place of the wave ([`Engine::silence_probe`]).
+    fn new(sample_rate: u32, silent: bool) -> Probe {
+        let mut wave = probe_wave(sample_rate).into_boxed_slice();
+        if silent {
+            wave.fill(0.0);
+        }
         Probe {
             at: wave.len(),
             wave,
@@ -2233,6 +2237,7 @@ pub struct Engine {
     stream_frame: u64,
     block_frame: u64,
     probe: Probe,
+    probe_silent: bool,
     probes: Producer<ProbeSent>,
     analysis: AnalysisTap,
     returns: [Strip; RETURNS],
@@ -2417,7 +2422,8 @@ impl Engine {
             input_live: false,
             stream_frame: 0,
             block_frame: 0,
-            probe: Probe::new(config.sample_rate),
+            probe: Probe::new(config.sample_rate, false),
+            probe_silent: false,
             probes: probes_tx,
             analysis: analysis_tap,
             returns: std::array::from_fn(|_| Strip::new()),
@@ -2585,6 +2591,15 @@ impl Engine {
         let _ = seed;
     }
 
+    /// For tests on a real output, where nothing may be heard: the click of the latency
+    /// measurement is digital zero from now on. It is still sent and told ([`ProbeSent`]), so
+    /// the measurement runs its whole way and finds nothing.
+    #[doc(hidden)]
+    pub fn silence_probe(&mut self) {
+        self.probe_silent = true;
+        self.probe.wave.fill(0.0);
+    }
+
     /// For tests that compare: the tracks' jobs run in the order the tracks are added to the
     /// sums in, not level after level.
     #[doc(hidden)]
@@ -2679,7 +2694,7 @@ impl Engine {
         }
         self.set_key_only(TrackSet::default(), 0);
         self.tone = TestTone::idle();
-        self.probe = Probe::new(sample_rate.max(1));
+        self.probe = Probe::new(sample_rate.max(1), self.probe_silent);
         self.audition = None;
         self.arp_reset();
         self.hand = Hand::default();

@@ -62,7 +62,7 @@ pub(crate) enum Msg {
     Gone(String),
     /// The watcher has told of every port that was there when it started.
     Counted,
-    /// The watcher stopped by itself.
+    /// A watcher, of the ports or of the devices, stopped by itself.
     WatcherStopped(String),
     /// How the opening asked for with `serial` went; `None`: the port could not be opened.
     Opened {
@@ -270,21 +270,7 @@ impl Watcher {
             to.send(Msg::Counted);
             Ok(())
         }))?);
-        let to = inbox.clone();
-        w.stopped = Some(w.watcher.Stopped(
-            &TypedEventHandler::<DeviceWatcher, IInspectable>::new(
-                move |watcher: Ref<DeviceWatcher>, _| {
-                    let status = watcher.as_ref().and_then(|w| w.Status().ok());
-                    to.send(Msg::WatcherStopped(match status {
-                        Some(DeviceWatcherStatus::Aborted) => {
-                            "Windows stopped watching the MIDI ports".into()
-                        }
-                        other => format!("the watcher of the MIDI ports stopped ({other:?})"),
-                    }));
-                    Ok(())
-                },
-            ),
-        )?);
+        w.stopped = Some(w.watcher.Stopped(&on_stopped(inbox, "the MIDI ports"))?);
         w.watcher.Start()?;
         Ok(w)
     }
@@ -323,9 +309,29 @@ impl Watcher {
             to.send(Msg::DevicesChanged);
             Ok(())
         }))?);
+        w.stopped = Some(
+            w.watcher
+                .Stopped(&on_stopped(inbox, "the sound and MIDI devices"))?,
+        );
         w.watcher.Start()?;
         Ok(w)
     }
+}
+
+/// Sends [`Msg::WatcherStopped`] when the watcher of `watched` stops by itself.
+fn on_stopped(
+    inbox: &Arc<Inbox>,
+    watched: &'static str,
+) -> TypedEventHandler<DeviceWatcher, IInspectable> {
+    let to = inbox.clone();
+    TypedEventHandler::new(move |watcher: Ref<DeviceWatcher>, _| {
+        let status = watcher.as_ref().and_then(|w| w.Status().ok());
+        to.send(Msg::WatcherStopped(match status {
+            Some(DeviceWatcherStatus::Aborted) => format!("Windows stopped watching {watched}"),
+            other => format!("the watcher of {watched} stopped ({other:?})"),
+        }));
+        Ok(())
+    })
 }
 
 impl Drop for Watcher {

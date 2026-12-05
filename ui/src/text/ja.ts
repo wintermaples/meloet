@@ -1915,8 +1915,8 @@ export const texts = {
   "status.scale": e("{scale} %", "mock:F-Zoom", { scale: "125" }),
   "zoom.heading": e("拡大率", "mock:F-Zoom"),
   "status.searchingKeyboard": e("鍵盤をさがしています…", "mock:F-Connect1"),
-  // Why a keyboard that is plugged in may not be heard (only on Windows): the status line while no keyboard is heard,
-  // and the keyboard part of the sound settings.
+  // Why a keyboard that is plugged in may not be heard (only on Windows; spec 7 A-37): the status line while no keyboard
+  // is heard (not an old driver), and the keyboard part of the sound settings.
   "keyboardTrouble.cannotOpen": e(
     "{keyboard} が見つかりましたが、使えませんでした。さしなおしてみてください。",
     "draft",

@@ -2094,6 +2094,40 @@ fn why_a_keyboard_is_not_heard_is_said_while_none_is_and_listed_always() {
 }
 
 #[test]
+fn an_old_midi_driver_alone_is_listed_but_not_said_on_the_status_line() {
+    use meloet_midi::{Driver, Trouble};
+    let loopmidi = Trouble::OldDriver {
+        driver: Driver {
+            name: "loopMIDI".into(),
+            maker: None,
+        },
+    };
+    let mut m = fresh();
+    m.handle(Input::KeyboardTrouble(vec![loopmidi.clone()]));
+    let view = m.view();
+    assert_eq!(view.keyboards.trouble.len(), 1);
+    assert_eq!(view.status.message, Some(StatusMessage::SearchingKeyboard));
+
+    // A device the PC cannot run is said, wherever the driver stands in the list.
+    m.handle(Input::KeyboardTrouble(vec![
+        loopmidi,
+        Trouble::NotWorking {
+            device: "MPK mini".into(),
+            driver: None,
+        },
+    ]));
+    assert_eq!(
+        status(&m),
+        Some(StatusMessage::KeyboardTrouble {
+            trouble: meloet_protocol::KeyboardTroubleView::NotWorking {
+                device: "MPK mini".into(),
+                driver: None,
+            }
+        })
+    );
+}
+
+#[test]
 fn what_the_keyboard_input_saw_goes_when_it_stops() {
     let mut m = fresh();
     m.handle(Input::KeyboardTrouble(vec![

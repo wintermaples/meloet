@@ -25,7 +25,8 @@ pub fn of_locale(lc_all: Option<&str>, lc_messages: Option<&str>, lang: Option<&
     }
 }
 
-/// The language of this PC: [`of_locale`] of this process's locale variables.
+/// The language of this PC: [`of_locale`] of this process's locale variables; on Windows of
+/// the person's first display language, else their locale.
 pub fn of_pc() -> Language {
     os::of_pc()
 }

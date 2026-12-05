@@ -5,6 +5,7 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 mod core_handle;
+mod crashes;
 #[cfg(feature = "dev-hooks")]
 mod devhooks;
 mod frame;

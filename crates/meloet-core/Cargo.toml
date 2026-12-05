@@ -40,6 +40,10 @@ rubato = { version = "=5.1.0", default-features = false, features = ["fft_resamp
 # The loudness and the true peak of a reference (ITU-R BS.1770), on its own thread.
 ebur128 = { version = "=0.1.11", default-features = false }
 
+[target.'cfg(windows)'.dependencies]
+# The person's display languages (language/windows/).
+windows-sys = { version = "0.61.2", features = ["Win32_Globalization", "Win32_System_SystemServices"] }
+
 [dev-dependencies]
 # The tests reach the hooks above (MELOET_INPUT_SINK_MONITOR, the measurements).
 meloet-core = { path = ".", features = ["dev-hooks"] }

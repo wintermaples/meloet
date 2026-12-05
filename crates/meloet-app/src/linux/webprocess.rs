@@ -21,6 +21,7 @@ use tauri::{AppHandle, WebviewWindow};
 use webkit2gtk::{LoadEvent, WebProcessTerminationReason, WebViewExt};
 
 use crate::core_handle::CoreHandle;
+use crate::crashes::{CRASH_WINDOW, Crashes};
 
 /// JavaScriptCore options for the page, as the environment WebKitWebProcess inherits.
 /// WebKitGTK collects the page in idle time with young-only (Eden) collections only, and in
@@ -45,10 +46,6 @@ pub fn set_env() {
     }
 }
 
-/// More crashes than this within `CRASH_WINDOW` and the page is not loaded again until
-/// `CRASH_WINDOW` has passed.
-const CRASH_LIMIT: usize = 3;
-const CRASH_WINDOW: Duration = Duration::from_secs(30);
 /// A page that has not answered this long counts as gone.
 const SILENT_GONE: Duration = Duration::from_secs(5);
 /// A page that has not answered this long is ended and loaded again (counted as a crash).
@@ -64,7 +61,7 @@ static SILENT_SINCE: AtomicU64 = AtomicU64::new(0);
 thread_local! {
     static VIEW: RefCell<Option<webkit2gtk::WebView>> = const { RefCell::new(None) };
     static ENDING: Cell<bool> = const { Cell::new(false) };
-    static CRASHES: RefCell<Vec<Instant>> = const { RefCell::new(Vec::new()) };
+    static CRASHES: RefCell<Crashes> = const { RefCell::new(Crashes::new()) };
 }
 
 /// Main thread only (the setup hook), so that the WebView is kept before anything can end.
@@ -114,13 +111,7 @@ fn on_terminated(view: &webkit2gtk::WebView, reason: WebProcessTerminationReason
 /// process that ended is over.
 fn load_again(view: &webkit2gtk::WebView) {
     SILENT_SINCE.store(0, Relaxed);
-    let now = Instant::now();
-    let again = CRASHES.with(|c| {
-        let mut c = c.borrow_mut();
-        c.retain(|t| now.duration_since(*t) < CRASH_WINDOW);
-        c.push(now);
-        c.len() <= CRASH_LIMIT
-    });
+    let again = CRASHES.with(|c| c.borrow_mut().count(Instant::now()));
     if again {
         view.reload();
         return;

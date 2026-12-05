@@ -18,10 +18,9 @@ use windows_sys::Win32::Security::Authorization::{
 use windows_sys::Win32::Security::{
     ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_SIZE_INFORMATION, AclSizeInformation,
     DACL_SECURITY_INFORMATION, GetAce, GetAclInformation, GetSecurityDescriptorControl,
-    GetSecurityDescriptorDacl, INHERIT_ONLY_ACE, INHERITED_ACE, IsWellKnownSid,
-    OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
-    SE_DACL_PROTECTED, SECURITY_ATTRIBUTES, UNPROTECTED_DACL_SECURITY_INFORMATION,
-    WinBuiltinAdministratorsSid, WinCreatorOwnerSid, WinLocalSystemSid,
+    GetSecurityDescriptorDacl, INHERIT_ONLY_ACE, INHERITED_ACE, OWNER_SECURITY_INFORMATION,
+    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED,
+    SECURITY_ATTRIBUTES, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CreateDirectoryW, CreateFileW, DELETE, FILE_ADD_FILE,
@@ -464,7 +463,8 @@ pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
             return Err(e);
         }
     }
-    // The owner may always read and change who may enter; anyone else is refused at once.
+    // The owner may always read and change who may enter; anyone else only when the list lets
+    // them, else they are refused at once.
     let handle = match open_no_follow(&path, READ_CONTROL | WRITE_DAC) {
         Ok(handle) => handle,
         Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Ok(false),
@@ -480,12 +480,13 @@ pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     let Some(owner) = (unsafe { user::bytes_of(security.owner) }) else {
         return Ok(false);
     };
-    let theirs = user::digest(owner) == uid && (uid != user::id() || owner == me);
-    if !theirs {
+    // SAFETY: the list is inside `security`'s descriptor, alive until it is dropped.
+    let entries = unsafe { entries(security.dacl) };
+    let found = found(owner, entries.as_deref(), uid, me);
+    if found == Found::Refused {
         return Ok(false);
     }
-    // SAFETY: the list is inside `security`'s descriptor, alive until it is dropped.
-    if unsafe { lets_others_in(security.dacl, me) } {
+    if found == Found::Narrowed {
         // SAFETY: the handle may change who may enter, and `private.dacl` is a live list.
         let set = unsafe {
             SetSecurityInfo(
@@ -520,15 +521,91 @@ pub(crate) fn owner(path: &Path) -> io::Result<u32> {
     }
 }
 
+/// The Administrators group (S-1-5-32-544), the system (S-1-5-18) and the creator of what is
+/// made inside (S-1-3-0), as bytes.
+const ADMINISTRATORS: [u8; 16] = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0];
+const SYSTEM: [u8; 12] = [1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0];
+const CREATOR_OWNER: [u8; 12] = [1, 1, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0];
+
+/// What `private_dir` does with a folder that is there.
+#[derive(Debug, PartialEq)]
+enum Found {
+    /// Not this user's: it is left as it is.
+    Refused,
+    Taken,
+    /// Taken once its list lets no one else in.
+    Narrowed,
+}
+
+/// From the folder's owner and its list (`None`: no list, or one that cannot be read), for the
+/// user `uid`, this user being `me`.
+///
+/// A folder of the Administrators group is taken as this user's when its list lets no one else
+/// in, and left as it is otherwise: a meloet of this user that ran as administrator made it
+/// (Windows gives what an elevated administrator makes to the group). Only an administrator or
+/// the system can make the group an owner, and either can open this user's folders anyway.
+fn found(owner: &[u8], entries: Option<&[Entry]>, uid: u32, me: &[u8]) -> Found {
+    let mine = uid == user::digest(me);
+    let others_in = lets_in(entries, me);
+    if user::digest(owner) == uid && (!mine || owner == me) {
+        return match others_in {
+            true => Found::Narrowed,
+            false => Found::Taken,
+        };
+    }
+    match mine && owner == ADMINISTRATORS && !others_in {
+        true => Found::Taken,
+        false => Found::Refused,
+    }
+}
+
+/// An entry of an access list.
+#[derive(Debug, Clone, PartialEq)]
+enum Entry {
+    /// Lets `sid` do `mask`; `here`: on the folder itself, not only on what is made inside.
+    Allows { sid: Vec<u8>, mask: u32, here: bool },
+    /// Keeps someone out, which lets no one in.
+    Denies,
+    /// Any other kind, or one that cannot be read.
+    Unknown,
+}
+
 /// Whether the list lets anyone in but the user `me`, the system, the administrators, the
 /// creator of what is made inside, and the app packages (which only narrow what a user may
-/// do), or keeps `me` from doing everything. No list lets everyone in.
+/// do), or keeps `me` from doing everything. No list lets everyone in; an entry that cannot be
+/// read counts as letting someone in.
+fn lets_in(entries: Option<&[Entry]>, me: &[u8]) -> bool {
+    let Some(entries) = entries else {
+        return true;
+    };
+    let mut mine = false;
+    for entry in entries {
+        match entry {
+            Entry::Denies => {}
+            Entry::Unknown => return true,
+            Entry::Allows { sid, mask, here } if sid == me => {
+                mine |=
+                    *here && (mask & FILE_ALL_ACCESS == FILE_ALL_ACCESS || mask & GENERIC_ALL != 0);
+            }
+            Entry::Allows { sid, .. } => {
+                let app_package = sid.get(2..8) == Some(&[0, 0, 0, 0, 0, 15]);
+                let known = [&SYSTEM[..], &ADMINISTRATORS, &CREATOR_OWNER].contains(&&sid[..]);
+                if !app_package && !known {
+                    return true;
+                }
+            }
+        }
+    }
+    !mine
+}
+
+/// The entries of an access list, in order; `None` when there is no list or it cannot be read.
 ///
 /// # Safety
 /// `dacl` is null or a whole access list, alive through the call.
-unsafe fn lets_others_in(dacl: *const ACL, me: &[u8]) -> bool {
+unsafe fn entries(dacl: *const ACL) -> Option<Vec<Entry>> {
     if dacl.is_null() {
-        return true;
+        return None;
     }
     let mut size = ACL_SIZE_INFORMATION::default();
     // SAFETY: `dacl` is a whole list; `size` is writable and as large as said.
@@ -541,14 +618,13 @@ unsafe fn lets_others_in(dacl: *const ACL, me: &[u8]) -> bool {
         )
     };
     if read == 0 {
-        return true;
+        return None;
     }
-    let mut mine = false;
-    for index in 0..size.AceCount {
+    let entry = |index| {
         let mut ace = std::ptr::null_mut();
         // SAFETY: `index` is below the count; `ace` then points into the list.
         if unsafe { GetAce(dacl, index, &mut ace) } == 0 {
-            return true;
+            return Entry::Unknown;
         }
         // SAFETY: every entry starts with its header.
         let header = unsafe { *(ace as *const ACE_HEADER) };
@@ -556,9 +632,9 @@ unsafe fn lets_others_in(dacl: *const ACL, me: &[u8]) -> bool {
             ACCESS_DENIED_ACE_TYPE
             | ACCESS_DENIED_OBJECT_ACE_TYPE
             | ACCESS_DENIED_CALLBACK_ACE_TYPE
-            | ACCESS_DENIED_CALLBACK_OBJECT_ACE_TYPE => continue,
+            | ACCESS_DENIED_CALLBACK_OBJECT_ACE_TYPE => return Entry::Denies,
             ACCESS_ALLOWED_ACE_TYPE => {}
-            _ => return true,
+            _ => return Entry::Unknown,
         }
         let allowed = ace as *const ACCESS_ALLOWED_ACE;
         // SAFETY: an entry of this type is an ACCESS_ALLOWED_ACE with its SID at `SidStart`,
@@ -570,30 +646,26 @@ unsafe fn lets_others_in(dacl: *const ACL, me: &[u8]) -> bool {
             )
         };
         // SAFETY: as above.
-        let Some(bytes) = (unsafe { user::bytes_of(sid) }) else {
-            return true;
-        };
-        if bytes == me {
-            let here = u32::from(header.AceFlags) & INHERIT_ONLY_ACE == 0;
-            mine |= here && (mask & FILE_ALL_ACCESS == FILE_ALL_ACCESS || mask & GENERIC_ALL != 0);
-            continue;
+        match unsafe { user::bytes_of(sid) } {
+            Some(sid) => Entry::Allows {
+                sid: sid.to_vec(),
+                mask,
+                here: u32::from(header.AceFlags) & INHERIT_ONLY_ACE == 0,
+            },
+            None => Entry::Unknown,
         }
-        let app_package = bytes.get(2..8) == Some(&[0, 0, 0, 0, 0, 15]);
-        // SAFETY: `sid` is a valid SID (checked above).
-        let known = unsafe {
-            [
-                WinLocalSystemSid,
-                WinBuiltinAdministratorsSid,
-                WinCreatorOwnerSid,
-            ]
-            .iter()
-            .any(|&kind| IsWellKnownSid(sid, kind) != 0)
-        };
-        if !app_package && !known {
-            return true;
-        }
-    }
-    !mine
+    };
+    Some((0..size.AceCount).map(entry).collect())
+}
+
+/// [`lets_in`] of the list at `dacl`.
+///
+/// # Safety
+/// `dacl` is null or a whole access list, alive through the call.
+#[cfg(test)]
+unsafe fn lets_others_in(dacl: *const ACL, me: &[u8]) -> bool {
+    // SAFETY: as the caller says.
+    lets_in(unsafe { entries(dacl) }.as_deref(), me)
 }
 
 /// The security descriptor of [`PRIVATE`] for one user, and its access list.
@@ -815,6 +887,135 @@ mod tests {
         let security = Security::of(&handle).unwrap();
         // SAFETY: the owner is inside `security`, alive through the call.
         unsafe { user::bytes_of(security.owner) }.unwrap().to_vec()
+    }
+
+    /// A made-up user of a made-up domain, S-1-5-21-1-2-3-<1000 + n>.
+    fn made_up_user(n: u8) -> Vec<u8> {
+        let mut sid = vec![1, 5, 0, 0, 0, 0, 0, 5];
+        for part in [21u32, 1, 2, 3, 1000 + u32::from(n)] {
+            sid.extend_from_slice(&part.to_le_bytes());
+        }
+        sid
+    }
+
+    fn allows(sid: &[u8], mask: u32) -> Entry {
+        Entry::Allows {
+            sid: sid.to_vec(),
+            mask,
+            here: true,
+        }
+    }
+
+    #[test]
+    fn a_folder_of_the_administrators_is_this_users_only_while_it_is_closed() {
+        let users = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 33, 2, 0, 0];
+        let everyone = [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        let app_packages = [1, 2, 0, 0, 0, 0, 0, 15, 2, 0, 0, 0, 1, 0, 0, 0];
+        let (me, other) = (made_up_user(1), made_up_user(2));
+        let uid = user::digest(&me);
+        let full = FILE_ALL_ACCESS;
+        // What `PRIVATE` gives.
+        let closed = vec![
+            allows(&me, full),
+            allows(&SYSTEM, full),
+            allows(&ADMINISTRATORS, full),
+        ];
+        let with = |more: Entry| {
+            let mut list = closed.clone();
+            list.push(more);
+            list
+        };
+        let found = |owner: &[u8], list: Option<&[Entry]>| found(owner, list, uid, &me);
+
+        // This user's own folder: taken, or shut to the others first.
+        assert_eq!(found(&me, Some(&closed)), Found::Taken);
+        assert_eq!(
+            found(&me, Some(&with(allows(&users, 0x1200a9)))),
+            Found::Narrowed
+        );
+        assert_eq!(found(&me, None), Found::Narrowed, "no list");
+
+        // Made by a meloet of this user that ran as administrator.
+        assert_eq!(found(&ADMINISTRATORS, Some(&closed)), Found::Taken);
+        let generic = vec![
+            allows(&me, GENERIC_ALL),
+            allows(&SYSTEM, full),
+            Entry::Denies,
+        ];
+        assert_eq!(found(&ADMINISTRATORS, Some(&generic)), Found::Taken);
+        assert_eq!(
+            found(&ADMINISTRATORS, Some(&with(allows(&CREATOR_OWNER, full)))),
+            Found::Taken
+        );
+        assert_eq!(
+            found(
+                &ADMINISTRATORS,
+                Some(&with(allows(&app_packages, 0x1200a9)))
+            ),
+            Found::Taken
+        );
+        // … and left as it is when anyone else may enter, never narrowed.
+        for open in [
+            with(allows(&users, 0x1200a9)),
+            with(allows(&everyone, full)),
+            with(allows(&other, full)),
+            with(Entry::Unknown),
+        ] {
+            assert_eq!(
+                found(&ADMINISTRATORS, Some(&open)),
+                Found::Refused,
+                "{open:?}"
+            );
+        }
+        assert_eq!(found(&ADMINISTRATORS, None), Found::Refused, "no list");
+        assert_eq!(
+            found(&ADMINISTRATORS, Some(&[])),
+            Found::Refused,
+            "an empty list"
+        );
+        // This user may not do everything there, or only inside it.
+        let mut short = closed.clone();
+        short[0] = allows(&me, 0x1200a9);
+        assert_eq!(found(&ADMINISTRATORS, Some(&short)), Found::Refused);
+        short[0] = Entry::Allows {
+            sid: me.clone(),
+            mask: full,
+            here: false,
+        };
+        assert_eq!(found(&ADMINISTRATORS, Some(&short)), Found::Refused);
+
+        // Another owner, or another user's folder asked for.
+        for owner in [
+            &other[..],
+            &SYSTEM[..],
+            &users[..],
+            &everyone[..],
+            &CREATOR_OWNER[..],
+        ] {
+            assert_eq!(found(owner, Some(&closed)), Found::Refused, "{owner:?}");
+        }
+        let theirs = user::digest(&other);
+        assert_eq!(
+            super::found(&ADMINISTRATORS, Some(&closed), theirs, &me),
+            Found::Refused
+        );
+    }
+
+    #[test]
+    fn the_known_sids_are_the_ones_windows_knows() {
+        use windows_sys::Win32::Security::{
+            IsWellKnownSid, WinBuiltinAdministratorsSid, WinCreatorOwnerSid, WinLocalSystemSid,
+        };
+        for (sid, kind) in [
+            (&ADMINISTRATORS[..], WinBuiltinAdministratorsSid),
+            (&SYSTEM[..], WinLocalSystemSid),
+            (&CREATOR_OWNER[..], WinCreatorOwnerSid),
+        ] {
+            // SAFETY: a whole SID that lives through the call.
+            assert_ne!(unsafe { IsWellKnownSid(sid.as_ptr() as PSID, kind) }, 0);
+            // SAFETY: as above.
+            assert_eq!(unsafe { user::bytes_of(sid.as_ptr() as PSID) }, Some(sid));
+        }
     }
 
     #[test]

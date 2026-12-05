@@ -44,7 +44,7 @@ const SHORT_PATH: usize = 248;
 
 /// The library of a bundle: in a bundle folder the file of the same name in
 /// `Contents\<ARCH>`, else the file itself (the single-file form).
-fn library(bundle: &Path) -> Result<PathBuf, String> {
+pub fn library(bundle: &Path) -> Result<PathBuf, String> {
     if !bundle.is_dir() {
         return Ok(bundle.to_path_buf());
     }

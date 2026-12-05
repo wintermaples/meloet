@@ -47,6 +47,24 @@ pub fn music_dir() -> Option<PathBuf> {
     crate::imp::dirs::music_dir()
 }
 
+/// The person's documents folder, as the desktop names it (on Windows where it is now, moved
+/// by the person or by OneDrive included).
+pub fn documents_dir() -> Option<PathBuf> {
+    crate::imp::dirs::documents_dir()
+}
+
+/// Where programs keep what is this user's and follows them to their other PCs (roaming app
+/// data, `%APPDATA%`, on Windows). `None` on Linux.
+pub fn roaming_app_data_dir() -> Option<PathBuf> {
+    crate::imp::dirs::roaming_app_data_dir()
+}
+
+/// Where programs keep data for every user of the PC (`%ProgramData%` on Windows). `None` on
+/// Linux.
+pub fn program_data_dir() -> Option<PathBuf> {
+    crate::imp::dirs::program_data_dir()
+}
+
 /// Where the programs of every user put the parts they share (`Common Files` of the 64-bit
 /// Program Files on Windows), whether the folder is there or not. `None` on Linux, which has
 /// no such folder.

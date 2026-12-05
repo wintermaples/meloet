@@ -25,7 +25,8 @@ pub struct PluginInfo {
     pub version: String,
     pub kind: PluginKind,
     pub editor: EditorKind,
-    /// Channels of the main audio input and output. An instrument has 0 inputs.
+    /// Channels of the main audio input and output. An instrument has 0 inputs. Both 0 when
+    /// `editor` is [`EditorKind::Unknown`]: not read.
     pub audio_inputs: u32,
     pub audio_outputs: u32,
 }
@@ -40,6 +41,10 @@ pub enum EditorKind {
     Unsupported,
     /// Has no window: the parameter list is all there is.
     None,
+    /// Not known: the scan took the plugin from what its bundle says of it (VST3's
+    /// `moduleinfo.json`) without loading it. Only a scan says this; a loaded plugin says
+    /// what it has.
+    Unknown,
 }
 
 /// Spec 3 (Y13), the three reasons the dialog 「スキャンで止まったプラグイン」 gives.
@@ -481,6 +486,18 @@ mod tests {
         );
         let back: BundleRecord = serde_json::from_value(json).unwrap();
         assert_eq!(back, cache.bundles[4]);
+        let described = PluginInfo {
+            editor: EditorKind::Unknown,
+            audio_inputs: 0,
+            audio_outputs: 0,
+            ..pianoteq()
+        };
+        let json = serde_json::to_value(&described).unwrap();
+        assert_eq!(json["editor"], "unknown");
+        assert_eq!(
+            serde_json::from_value::<PluginInfo>(json).unwrap(),
+            described
+        );
     }
 
     #[test]
@@ -504,6 +521,18 @@ mod tests {
             "stopped":[]}]}"#;
         std::fs::write(dir.join("scan.json"), bad).unwrap();
         assert_eq!(ScanCache::load(&dir), ScanCache::default());
+        // A window kind this meloet does not know spoils the whole file too.
+        let later = bad
+            .replace(r#""/x.lv2","format":"lv2""#, r#""/x.vst3","format":"vst3""#)
+            .replace("clap:x", "vst3:565354507439717069616E6F74657120")
+            .replace(
+                r#""version":1"#,
+                &format!(r#""version":{SCAN_CACHE_VERSION}"#),
+            );
+        std::fs::write(dir.join("scan.json"), later.replace("none", "sideways")).unwrap();
+        assert_eq!(ScanCache::load(&dir), ScanCache::default());
+        std::fs::write(dir.join("scan.json"), later.replace("none", "unknown")).unwrap();
+        assert_eq!(ScanCache::load(&dir).plugins().count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -560,6 +589,31 @@ mod tests {
         std::fs::write(bundle.join("Contents/x86_64-linux/Thing.so"), [0u8; 101]).unwrap();
         assert_ne!(BundleStamp::read(&bundle).unwrap(), first);
         assert!(BundleStamp::read(&dir.join("Missing.vst3")).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Windows' two forms of a VST3: the library inside a bundle folder, and the single file.
+    #[test]
+    fn the_stamp_follows_the_library_of_either_form_and_moduleinfo() {
+        let dir = temp_dir("stamp-forms");
+        let bundle = dir.join("Thing.vst3");
+        let library = bundle.join("Contents/x86_64-win/Thing.vst3");
+        std::fs::create_dir_all(library.parent().unwrap()).unwrap();
+        std::fs::write(&library, [0u8; 100]).unwrap();
+        let first = BundleStamp::read(&bundle).unwrap();
+        std::fs::write(&library, [0u8; 101]).unwrap();
+        let grown = BundleStamp::read(&bundle).unwrap();
+        assert_ne!(grown, first);
+        std::fs::create_dir_all(bundle.join("Contents/Resources")).unwrap();
+        std::fs::write(bundle.join("Contents/Resources/moduleinfo.json"), "{}").unwrap();
+        assert_ne!(BundleStamp::read(&bundle).unwrap(), grown);
+
+        let single = dir.join("Single.vst3");
+        std::fs::write(&single, [0u8; 100]).unwrap();
+        let first = BundleStamp::read(&single).unwrap();
+        assert_eq!(first.size, 100);
+        std::fs::write(&single, [0u8; 101]).unwrap();
+        assert_ne!(BundleStamp::read(&single).unwrap(), first);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

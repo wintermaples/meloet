@@ -113,6 +113,19 @@ Tried here, with the test plugin of `crates/meloet-plughost/tests/vst3_plugin/` 
 cargo test -p meloet-plughost --features dev-hooks --test vst3 -- --include-ignored
 ```
 
+The scan never waits for ever ([`architecture.md`](../architecture.md) 20-4 and 20-10, "Scanning on Windows"). Tried here with the same test plugin, which `MELOET_TEST_VST3_FAULT` makes crash, abort, hang or show a box while it is read:
+
+- A crash or an abort ends the scan process at once (24–90 ms), with no box of Windows and no crash report held.
+- A plugin that hangs leaves the scan process waiting after it said which plugin it reads; meloet ends it 30 s after that (`TerminateProcess`) and records the plugin as stopped. The whole core does so with the fake bundles of `meloet-plughost` in `crates/meloet-core/tests/plugin_scan.rs`, which passes here when run by hand (`scripts/check-all.sh` leaves the tests of `meloet-core` out on Windows):
+
+  ```bash
+  cargo test -p meloet-core --features dev-hooks --test plugin_scan
+  ```
+- A plugin that shows a box: the box stays on the desktop. Closed, the scan goes on; else the box goes with the process at the time limit. This test puts a box on the desktop and is ignored by default (the command above runs it, and closes the box itself).
+- A bundle with a `moduleinfo.json` that names its plugin fully is found without its library being loaded (the library would crash the scan), and a stale file does not keep the plugin's other classes from loading (`tests/vst3.rs`, and `tests/moduleinfo.rs` on every OS).
+
+Presets ([`architecture.md`](../architecture.md) 24-16 I and J): `.vstpreset` files are read from `VST3 Presets` of the documents folder (the person's; saved there), of `%APPDATA%` and of `%ProgramData%`; a file that is online only (OneDrive) is listed by its name and fetched only when it is loaded (tried with the offline mark of `attrib +O`). Surge XT's patches are looked for in `%ProgramData%\Surge XT` and in `Surge XT` of the documents folder: not verified, as no Surge XT is on this PC. LV2 presets are Linux only.
+
 By hand, with real VST3 plugins (not tried yet):
 
 1. A plugin installed for this user only (in `%LOCALAPPDATA%\Programs\Common\VST3`) and one for every user: both are found by the scan and sound on a track.
@@ -121,6 +134,10 @@ By hand, with real VST3 plugins (not tried yet):
 4. At 125 % and 150 % display scale (Settings → System → Display): the window opens at the plugin's size for that scale, its text is sharp, and nothing is cut off.
 5. Two monitors of different scales: drag a plugin's window from one to the other; it takes the size of the new scale (a plugin that knows scales) or keeps its size (one that does not), and nothing is cut off.
 6. Open a plugin's window from meloet while meloet is in front: the window comes to the front.
+7. A plugin whose bundle has `Contents\Resources\moduleinfo.json`: after the first scan it is on the shelf, and its window opens once it is loaded. One without a window still says so once it is loaded.
+8. A plugin that asks for something in a box of its own while it is scanned (a licence or a first-run box): the box shows on the desktop; answering it lets the scan go on, and leaving it for 30 s ends that plugin's scan (the box goes) and records it as stopped.
+9. Presets with the AI link: `.vstpreset` files under `Documents\VST3 Presets\<vendor>\<plugin>\` are listed by `list_presets` and load, and one saved by `save_preset` lands there; with the documents folder in OneDrive and a preset set to "online only", listing does not fetch it and loading does.
+10. Surge XT installed: `list_presets` lists its factory patches (from `%ProgramData%\Surge XT`) and the person's (from `Documents\Surge XT\Patches`), and they load.
 
 ### Places of its own
 

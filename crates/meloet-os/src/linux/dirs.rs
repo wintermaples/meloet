@@ -33,6 +33,19 @@ pub(crate) fn music_dir() -> Option<PathBuf> {
     absolute(dirs::audio_dir().map(PathBuf::into_os_string))
 }
 
+/// The desktop's `XDG_DOCUMENTS_DIR`, as `music_dir`.
+pub(crate) fn documents_dir() -> Option<PathBuf> {
+    absolute(dirs::document_dir().map(PathBuf::into_os_string))
+}
+
+pub(crate) fn roaming_app_data_dir() -> Option<PathBuf> {
+    None
+}
+
+pub(crate) fn program_data_dir() -> Option<PathBuf> {
+    None
+}
+
 pub(crate) fn common_files_dir() -> Option<PathBuf> {
     None
 }
@@ -121,5 +134,6 @@ mod tests {
         assert_eq!(runtime_dir(), dirs::runtime_dir());
         assert_eq!(home_dir(), absolute(dirs::home_dir()));
         assert_eq!(music_dir(), absolute(dirs::audio_dir()));
+        assert_eq!(documents_dir(), absolute(dirs::document_dir()));
     }
 }

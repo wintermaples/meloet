@@ -1,6 +1,5 @@
 //! The scan for plugins through the whole core, with the real `meloet-plughost` and its fake
 //! bundles (`found`, `empty`, `broken`, `segv`, `hang`, `mixed`) in temporary places.
-#![cfg(target_os = "linux")]
 
 mod plughost;
 
@@ -59,6 +58,7 @@ fn stopped<'a>(view: &'a PluginsView, file: &str, id: Option<&str>) -> &'a Stopp
 }
 
 /// The nice value of a process; `None` when it is gone.
+#[cfg(target_os = "linux")]
 fn nice_of(pid: u32) -> Option<i32> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     // After the name in brackets: the state is field 3, nice is field 19.
@@ -101,13 +101,18 @@ fn the_first_scan_then_only_what_changed_then_everything_again() {
         running.plugins.scan
     );
     // The child that hangs is there until its time is up: it runs at the lowest priority.
-    let nice = wait_for(PATIENCE, || {
-        let hang = root.join("lv2/hang.lv2");
-        // A new child is seen for a moment before it has lowered itself.
-        let nice = hosts_running(&hang).first().and_then(|&pid| nice_of(pid));
-        nice.filter(|&n| n == 19)
-    });
-    assert_eq!(nice, Some(19));
+    let hang = root.join("lv2").join("hang.lv2");
+    #[cfg(target_os = "linux")]
+    {
+        let nice = wait_for(PATIENCE, || {
+            // A new child is seen for a moment before it has lowered itself.
+            let nice = hosts_running(&hang).first().and_then(|&pid| nice_of(pid));
+            nice.filter(|&n| n == 19)
+        });
+        assert_eq!(nice, Some(19));
+    }
+    #[cfg(not(target_os = "linux"))]
+    assert!(wait_for(PATIENCE, || hosts_running(&hang).first().copied()).is_some());
     let done = state_when(&core, "the scan ends", |s| {
         matches!(s.plugins.scan, ScanView::Finished { .. })
     });

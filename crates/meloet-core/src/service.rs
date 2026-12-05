@@ -29,8 +29,8 @@ use meloet_model::{
 use meloet_plugin::wire::Notice;
 use meloet_plugin::{PluginKey, PluginRole, ScanCache};
 use meloet_protocol::{
-    Command, Event, HistoryRow, KeysCommand, LiveNotesSnapshot, ParamTable, PluginWindowKind,
-    Snapshot, TELEMETRY_NO_VALUE, Telemetry, TransportCommand, TransportReading, TransportState,
+    Command, Event, HistoryRow, KeysCommand, LiveNotesSnapshot, ParamTable, Snapshot,
+    TELEMETRY_NO_VALUE, Telemetry, TransportCommand, TransportReading, TransportState,
 };
 use meloet_songfile::recovery;
 use meloet_sound::phrases::{self, PhrasePlayer};
@@ -59,8 +59,8 @@ use crate::play::{
     AUDITION_SEAT, Heard, HeardRun, HeldNow, MAX_TRACKS, Played, PlayedAt, PlugState, RecordReport,
 };
 use crate::plugins::hosts::{
-    DEFAULT_GEOMETRY, EditorKind, HostError, HostNews, HostOptions, Hosts, LoadSpec, Loaded,
-    ParamNow, PresetAsk, PresetSaid, SlotId, StartState, output_settings,
+    DEFAULT_GEOMETRY, HostError, HostNews, HostOptions, Hosts, LoadSpec, Loaded, ParamNow,
+    PresetAsk, PresetSaid, SlotId, StartState, output_settings,
 };
 use crate::plugins::housed::{HousedEffect, HousedInstrument, Which};
 use crate::plugins::scanner::Scanner;
@@ -3158,11 +3158,9 @@ impl Worker {
                                 None => (loaded.id, 0),
                             };
                             side.ids.insert(ticket, which);
-                            let said = PluginSaid::Editor(match loaded.plugin.editor {
-                                EditorKind::X11 => PluginWindowKind::Opens,
-                                EditorKind::Unsupported => PluginWindowKind::NotYet,
-                                EditorKind::None => PluginWindowKind::None,
-                            });
+                            let said = PluginSaid::Editor(crate::catalog::window_kind(
+                                loaded.plugin.editor,
+                            ));
                             let sets = PluginSaid::Outputs(loaded.plugin.outputs.clone());
                             let names = PluginSaid::KeyNames(loaded.plugin.key_names.clone());
                             side.ready.insert(ticket, loaded);

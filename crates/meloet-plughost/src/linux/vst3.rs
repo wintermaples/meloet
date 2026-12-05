@@ -17,7 +17,8 @@ pub const EMBEDDED: EditorKind = EditorKind::X11;
 /// What is said of a view that does not.
 pub const NOT_EMBEDDED: &str = "the view does not go into an X11 window";
 
-fn library(bundle: &Path) -> Result<PathBuf, String> {
+/// The library of a bundle: `Contents/<arch>-linux/<the bundle's name>.so`.
+pub fn library(bundle: &Path) -> Result<PathBuf, String> {
     let stem = bundle.file_stem().ok_or("a bundle without a name")?;
     let mut file = stem.to_os_string();
     file.push(".so");

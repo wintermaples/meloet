@@ -7,13 +7,14 @@
   import { current, onEvent, onTelemetry } from "../state/app.svelte";
   import { Engine } from "../gl/engine";
   import { KeyToScreen } from "../gl/measure";
+  import { spareHelps } from "../gl/pool";
   import { FrameProfile } from "../gl/profile";
 
   let engine = $state.raw<Engine | null>(null);
 
   onMount(() => {
     const made = new Engine();
-    made.spareAtStart = true;
+    made.spareAtStart = spareHelps();
     engine = made;
     if (current.telemetry) made.onTelemetry(current.telemetry);
     let measure: KeyToScreen | null = null;
@@ -32,7 +33,7 @@
         .then((on) => {
           if (!on || gone) return;
           measure = new KeyToScreen({ clockSample, report: measureReport, now: () => performance.now() });
-          made.onFrame = (ts) => measure?.drawn(ts);
+          made.onFrame = (ts, startMs) => measure?.drawn(ts, startMs);
           measure.start();
           profile = new FrameProfile(measureReport);
           made.profile = profile;

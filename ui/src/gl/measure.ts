@@ -8,6 +8,11 @@ export interface KeyRecord {
   recvMs: number;
   /** Timestamp of the animation frame that drew the key lit; null until then. */
   drawMs: number | null;
+  /**
+   * performance.now() when that frame's callback started; null until then. Chromium stamps a frame with its begin time, which
+   * can be before the key reached JS; this is when the frame really ran.
+   */
+  callbackMs: number | null;
 }
 
 export interface MeasureDeps {
@@ -25,7 +30,7 @@ const KEEP = 5000;
 export class KeyToScreen {
   private readonly keys: KeyRecord[] = [];
   private firstUndrawn = 0;
-  /** `rustUs ≈ ms * 1000 + offsetUs` for recvMs and drawMs. Null until the clocks are compared. */
+  /** `rustUs ≈ ms * 1000 + offsetUs` for recvMs, drawMs and callbackMs. Null until the clocks are compared. */
   private offsetUs: number | null = null;
   private offsetAtMs = -Infinity;
   /** Both clocks are CLOCK_MONOTONIC, so the offset does not move: a later sample replaces it
@@ -48,13 +53,15 @@ export class KeyToScreen {
 
   noteOn(note: number, tUs: number): void {
     if (this.keys.length >= KEEP) return;
-    this.keys.push({ note, tUs, recvMs: this.deps.now(), drawMs: null });
+    this.keys.push({ note, tUs, recvMs: this.deps.now(), drawMs: null, callbackMs: null });
   }
 
-  /** Every key received before this frame is on the screen after it. */
-  drawn(frameMs: number): void {
+  /** Every key received before this frame is on the screen after it. `callbackMs`: when the frame's callback started. */
+  drawn(frameMs: number, callbackMs: number): void {
     for (; this.firstUndrawn < this.keys.length; this.firstUndrawn++) {
-      this.keys[this.firstUndrawn]!.drawMs = frameMs;
+      const k = this.keys[this.firstUndrawn]!;
+      k.drawMs = frameMs;
+      k.callbackMs = callbackMs;
     }
   }
 

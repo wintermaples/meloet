@@ -99,6 +99,19 @@ def main():
     # No frame profile (an older run): nothing about frames.
     assert summarize.summarize(None, at_place([2] * 10), None)["keyInFrame"] is None
 
+    # The callback's own start (callbackMs) gets a line when the file has it; older files without it
+    # summarize as before.
+    s = screen()
+    assert summarize.summarize(None, s, None)["keyToFrameCallbackMs"] is None
+    assert "start of the rAF callback" not in summarize.markdown(summarize.summarize(None, s, None))
+    for k in s["keys"]:
+        if k["drawMs"] is not None:
+            k["callbackMs"] = k["drawMs"] + 7.0
+    r = summarize.summarize(None, s, None)
+    assert r["keyToFrameCallbackMs"]["count"] == 5 and r["keyToFrameCallbackMs"]["min"] == 7.5, r
+    assert r["keyToDrawMs"] == summarize.summarize(None, screen(), None)["keyToDrawMs"], r
+    assert "start of the rAF callback that drew it" in summarize.markdown(r)
+
     # Callback -> DAC exactly one quantum (256 frames at 48 kHz: 5333.3 us) is marked, with
     # the keys it was; two quanta are not.
     records = []

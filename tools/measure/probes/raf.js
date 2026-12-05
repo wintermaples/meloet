@@ -2,7 +2,7 @@
 // every frame the page asks for keeps its timestamp and performance.now() when its first callback ran
 // (window.requestAnimationFrame is wrapped, so no frame is added). KeyToScreen (ui/src/gl/measure.ts) takes a key as drawn
 // at the timestamp of the next frame; in Chromium that is the frame's begin time, which can be before the callback runs
-// (and before the key came), in WebKitGTK about when it runs.
+// (and before the key came), in WebKitGTK about when it runs. KeyToScreen also keeps the callback's start (callbackMs).
 const { seconds = 30 } = arg ?? {};
 const ts = [];
 const ran = [];

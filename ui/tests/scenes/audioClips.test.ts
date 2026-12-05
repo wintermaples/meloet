@@ -27,8 +27,8 @@ describe("shape of protocol 24", () => {
     expect(s.workspace.fileDrop).toBeNull();
     expect([CLIP_GAIN_MIN_DB, CLIP_GAIN_MAX_DB]).toEqual([-60, 12]);
     expect(AUDIO_EXTENSIONS).toEqual(["wav", "mp3", "flac", "ogg", "aif", "aiff"]);
-    // The status line names the first four (spec 6); AIFF is not in its words (spec 7, "AIFF files").
-    expect(t("msg.audioUnreadable", { file: "声.aac" })).toContain(AUDIO_EXTENSIONS.slice(0, 4).join(" ・ "));
+    // The status line names every kind (spec 6); the two endings of AIFF are one kind there, 「aiff」.
+    expect(t("msg.audioUnreadable", { file: "声.aac" })).toContain(`（読めるのは ${AUDIO_EXTENSIONS.filter((x) => x !== "aif").join(" ・ ")}）`);
   });
 
   it("intents: split, clip values, the 160 row, put in a sound file, where it was dropped, search, remove from the song", () => {

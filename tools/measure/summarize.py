@@ -81,6 +81,22 @@ def screen_times(screen):
     return to_js, to_draw, len(keys) - len(drawn)
 
 
+def frame_callback_times(screen):
+    """Rust -> the start of the rAF callback that drew it, in ms, for the keys whose file has callbackMs.
+
+    Chromium (WebView2) stamps a frame with its begin time, which can come before the key reached
+    JS, so there "drawn" reads early; the callback's own start is when the frame really ran.
+    """
+    offset = screen.get("offsetUs")
+    if offset is None:
+        return []
+    return [
+        k["callbackMs"] - (k["tUs"] - offset) / 1000
+        for k in screen.get("keys", [])
+        if k.get("drawMs") is not None and k.get("callbackMs") is not None
+    ]
+
+
 def draw_by_gap(screen):
     """(ms since the key before or None for the first, Rust -> rAF that drew it) per drawn key."""
     offset = screen.get("offsetUs")
@@ -227,6 +243,7 @@ def summarize(sound, screen, vkeys, label="", measured_at=None, frames=None):
         "clockRoundTripMs": (screen or {}).get("offsetRoundTripMs"),
         "keyToJsMs": stats(to_js),
         "keyToDrawMs": stats(to_draw),
+        "keyToFrameCallbackMs": stats(frame_callback_times(screen or {})),
         "shownWithinTwoFramesPercent": (
             100 * sum(x <= 2 * FRAME_MS for x in shown) / len(shown) if shown else None
         ),
@@ -333,6 +350,12 @@ def markdown(r):
         "",
     ]
     notes = []
+    if r.get("keyToFrameCallbackMs"):
+        notes.append(
+            "Rust -> the start of the rAF callback that drew it, p50 / p95 / max: "
+            + cells(r["keyToFrameCallbackMs"], ["p50", "p95", "max"])
+            + f" ms ({r['keyToFrameCallbackMs']['count']} keys; in Chromium the drawn line is the frame's begin time)"
+        )
     if r["shownWithinTwoFramesPercent"] is not None:
         notes.append(
             f"shown within 2 frames (drawn + one 60 Hz frame, an estimate): "

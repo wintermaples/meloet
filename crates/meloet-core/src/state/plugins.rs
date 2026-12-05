@@ -82,7 +82,8 @@ fn reason_view(reason: StopReason) -> ScanStopReason {
 }
 
 impl Plugins {
-    /// The usual places of Linux, as `var` gives them, and the places the person added.
+    /// The usual places (on Linux as `var` gives them, on Windows Windows' own folders), and
+    /// the places the person added.
     /// Nothing is scanned before [`Plugins::start`].
     pub fn new(var: impl Fn(&str) -> Option<OsString>, added: Vec<PathBuf>) -> Plugins {
         let home = var("HOME").filter(|v| !v.is_empty()).map(PathBuf::from);
@@ -425,6 +426,7 @@ mod tests {
 
     use super::*;
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_usual_places_are_listed_and_cannot_be_removed() {
         let vars = |name: &str| (name == "HOME").then(|| OsString::from("/home/me"));
@@ -442,6 +444,31 @@ mod tests {
             ]
         );
         assert_eq!(view.places[0].path, "/home/me/.lv2");
+        assert!(view.places.iter().all(|p| !p.added));
+        assert_eq!(view.scan, ScanView::Idle);
+        assert!(view.stopped.is_empty() && !view.stopped_open && !view.places_open);
+    }
+
+    /// On Windows the places come from the known folders, whatever the variables say; the
+    /// one of this user is in the profile folder, shown from "~".
+    #[cfg(windows)]
+    #[test]
+    fn the_usual_places_are_listed_and_cannot_be_removed() {
+        let local = meloet_os::dirs::user_common_files_dir().unwrap();
+        let profile = meloet_os::dirs::home_dir().unwrap();
+        let vars = |name: &str| (name == "HOME").then(|| profile.clone().into_os_string());
+        let view = Plugins::new(vars, Vec::new()).view();
+        let paths: Vec<&str> = view.places.iter().map(|p| p.path.as_str()).collect();
+        let user = local.join("VST3");
+        let all = meloet_os::dirs::common_files_dir().unwrap().join("VST3");
+        assert_eq!(
+            paths,
+            [user.display().to_string(), all.display().to_string()]
+        );
+        if let Ok(rest) = user.strip_prefix(&profile) {
+            assert_eq!(view.places[0].shown_path, format!("~\\{}", rest.display()));
+        }
+        assert_eq!(view.places[1].shown_path, view.places[1].path);
         assert!(view.places.iter().all(|p| !p.added));
         assert_eq!(view.scan, ScanView::Idle);
         assert!(view.stopped.is_empty() && !view.stopped_open && !view.places_open);

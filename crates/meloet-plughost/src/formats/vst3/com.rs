@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::Mutex;
 
+#[cfg(target_os = "linux")]
 use vst3::Steinberg::Linux::{
     FileDescriptor, IEventHandler, IRunLoop, IRunLoopTrait, ITimerHandler, TimerInterval,
 };
@@ -29,6 +30,7 @@ use vst3::Steinberg::{
 use vst3::{Class, ComRef, ComWrapper, Interface};
 
 use crate::formats::Said;
+#[cfg(target_os = "linux")]
 use crate::os::runloop;
 
 pub fn write_string128(to: &mut String128, text: &str) {
@@ -69,10 +71,19 @@ unsafe fn is<I: Interface>(tuid: *const TUID) -> bool {
 /// each other (Surge XT, as every JUCE plugin, needs them).
 pub struct HostApp;
 
+// The run loop is for Linux only (VST3's `Steinberg::Linux`): on Windows a plugin's view lives
+// on the window messages of the main thread, which are dispatched there.
+#[cfg(target_os = "linux")]
 impl Class for HostApp {
     type Interfaces = (IHostApplication, IRunLoop);
 }
 
+#[cfg(windows)]
+impl Class for HostApp {
+    type Interfaces = (IHostApplication,);
+}
+
+#[cfg(target_os = "linux")]
 macro_rules! run_loop {
     ($class:ty) => {
         impl IRunLoopTrait for $class {
@@ -105,6 +116,7 @@ macro_rules! run_loop {
     };
 }
 
+#[cfg(target_os = "linux")]
 run_loop!(HostApp);
 
 /// What a plugin's view is put into, as the plugin sees it: where it asks for another size,
@@ -115,10 +127,17 @@ pub struct Frame {
     pub asked: Cell<Option<(u32, u32)>>,
 }
 
+#[cfg(target_os = "linux")]
 impl Class for Frame {
     type Interfaces = (IPlugFrame, IRunLoop);
 }
 
+#[cfg(windows)]
+impl Class for Frame {
+    type Interfaces = (IPlugFrame,);
+}
+
+#[cfg(target_os = "linux")]
 run_loop!(Frame);
 
 impl IPlugFrameTrait for Frame {

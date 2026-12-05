@@ -213,6 +213,19 @@ pub fn wait_readable(channel: &Channel, timeout: Duration) -> bool {
     os::launch::wait_readable(&channel.0, timeout)
 }
 
+/// Windows: waits as `wait` does, with what tells of something to read among what it waits
+/// for. `wait` is given the handle of an event that is signalled when something arrives on
+/// `channel` (or its other end closes) and returns when it likes; it is not called when
+/// something is there already. Whether `channel` has something to read, or closed. For a
+/// thread that also waits for its window messages.
+#[cfg(windows)]
+pub fn wait_readable_with(
+    channel: &Channel,
+    wait: impl FnOnce(std::os::windows::io::RawHandle),
+) -> bool {
+    os::launch::wait_readable_with(&channel.0, wait)
+}
+
 /// Waits until `channel` has room for more, or its other end closed. False when `timeout`
 /// passed first.
 pub fn wait_writable(channel: &Channel, timeout: Duration) -> bool {

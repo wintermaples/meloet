@@ -2,6 +2,7 @@
 //! running blocks through the shared memory. Every child is killed when its test ends.
 #![allow(dead_code)]
 
+#[cfg(target_os = "linux")]
 pub mod x11;
 
 use std::path::Path;

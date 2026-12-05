@@ -191,12 +191,22 @@ impl Channel {
 
     /// `limit`: `None` waits for ever.
     fn readable(&self, limit: Option<Duration>) -> bool {
-        // Closed or broken counts: the read that follows says so.
+        if limit.is_some_and(|limit| limit.is_zero()) {
+            // Closed or broken counts: the read that follows says so.
+            return !matches!(self.arrived(), Ok(0));
+        }
+        self.readable_by(|over| {
+            // SAFETY: a live event.
+            unsafe { WaitForSingleObject(over, limit.map_or(INFINITE, wait_ms)) };
+        })
+    }
+
+    /// Whether something arrived (or the other end closed) by the time `wait` returns.
+    /// `wait` is given the event that is signalled when something arrives, to wait on it
+    /// with whatever else it waits for; it is not called when something is there already.
+    fn readable_by(&self, wait: impl FnOnce(HANDLE)) -> bool {
         if !matches!(self.arrived(), Ok(0)) {
             return true;
-        }
-        if limit.is_some_and(|limit| limit.is_zero()) {
-            return false;
         }
         let Ok(over) = again(&self.read_over) else {
             return true;
@@ -207,14 +217,15 @@ impl Channel {
         let mut nothing = [0u8; 1];
         // SAFETY: a read of no bytes; `op` lives until the read is over: when ReadFile says
         // so, when the event says so, or else when it was cancelled and GetOverlappedResult,
-        // which waits for that, returns.
+        // which waits for that, returns. Whatever `wait` does, the event is looked at here.
         unsafe {
             if ReadFile(self.handle(), nothing.as_mut_ptr(), 0, null_mut(), &mut op) != 0
                 || GetLastError() != ERROR_IO_PENDING
             {
                 return true;
             }
-            if WaitForSingleObject(over, limit.map_or(INFINITE, wait_ms)) == WAIT_OBJECT_0 {
+            wait(over);
+            if WaitForSingleObject(over, 0) == WAIT_OBJECT_0 {
                 return true;
             }
             CancelIoEx(self.handle(), &op);
@@ -401,6 +412,10 @@ pub(crate) fn write_now(channel: &Channel, buf: &[u8]) -> io::Result<usize> {
 
 pub(crate) fn wait_readable(channel: &Channel, timeout: Duration) -> bool {
     channel.readable(Some(timeout))
+}
+
+pub(crate) fn wait_readable_with(channel: &Channel, wait: impl FnOnce(HANDLE)) -> bool {
+    channel.readable_by(wait)
 }
 
 pub(crate) fn wait_writable(channel: &Channel, timeout: Duration) -> bool {

@@ -2521,9 +2521,11 @@ dependencies = [
  "meloet-engine",
  "meloet-os",
  "meloet-plugin",
+ "meloet-testkit",
  "rtrb",
  "serde_json",
  "vst3",
+ "windows-sys 0.61.2",
  "x11rb",
 ]
 

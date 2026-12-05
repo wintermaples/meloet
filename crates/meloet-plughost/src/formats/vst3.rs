@@ -39,7 +39,8 @@ use vst3::Steinberg::Vst::{
     ProcessModes_, ProcessSetup, RestartFlags_, String128, SymbolicSampleSizes_, UnitInfo,
 };
 use vst3::Steinberg::{
-    FUnknown, IBStream, IPlugFrame, IPlugView, IPlugViewTrait, IPluginBaseTrait, IPluginFactory,
+    FUnknown, IBStream, IPlugFrame, IPlugView, IPlugViewContentScaleSupport,
+    IPlugViewContentScaleSupportTrait, IPlugViewTrait, IPluginBaseTrait, IPluginFactory,
     IPluginFactory2, IPluginFactory2Trait, IPluginFactory3, IPluginFactory3Trait,
     IPluginFactoryTrait, PClassInfo, PClassInfo2, PClassInfoW, PFactoryInfo, TUID, ViewRect, int32,
     kNotImplemented, kResultOk, kResultTrue, uint32,
@@ -126,8 +127,22 @@ struct ClassInfo {
     sub_categories: String,
 }
 
+/// The class id as VST3 writes it (`moduleinfo.json`, `FUID::toString`), the same text on
+/// every OS for the same plugin.
 fn hex(cid: &TUID) -> String {
-    cid.iter().map(|b| format!("{:02X}", *b as u8)).collect()
+    cid_text(cid, cfg!(windows))
+}
+
+/// `com`: the 16 bytes are a Windows GUID in memory (`COM_COMPATIBLE` of the SDK), whose
+/// first three fields are little-endian numbers and are written high byte first.
+fn cid_text(cid: &TUID, com: bool) -> String {
+    let mut bytes = cid.map(|b| b as u8);
+    if com {
+        bytes[0..4].reverse();
+        bytes[4..6].reverse();
+        bytes[6..8].reverse();
+    }
+    bytes.iter().map(|b| format!("{b:02X}")).collect()
 }
 
 /// The Audio Module Classes of a factory.
@@ -1605,7 +1620,17 @@ impl Controller for Vst3Controller {
         self.settle_later(false);
     }
 
-    // A VST3 view lives on the run loop (`runloop`), not on an idle call.
+    fn editor_scaled(&mut self, scale: f32) {
+        if let Some((view, _)) = &self.view
+            && let Some(scaled) = view.cast::<IPlugViewContentScaleSupport>()
+        {
+            // SAFETY: a plain call on the main thread, with the view attached.
+            unsafe { scaled.setContentScaleFactor(scale) };
+        }
+    }
+
+    // A VST3 view lives on the run loop (Linux) or on the window messages (Windows), not on
+    // an idle call.
     fn idle(&mut self) {}
 
     fn poll(&mut self, said: &mut Vec<Said>) {
@@ -1736,6 +1761,17 @@ mod tests {
             first,
             set,
         }
+    }
+
+    /// Surge XT's class id, written by the SDK's `INLINE_UID` (the crate's `uid`) on the OS
+    /// being built, is the text of its key on every OS.
+    #[test]
+    fn a_class_id_reads_the_same_on_every_os() {
+        let surge = vst3::uid(0xABCDEF01, 0x9182FAEB, 0x566D6241, 0x53675854);
+        assert_eq!(hex(&surge), "ABCDEF019182FAEB566D624153675854");
+        let bytes: TUID = std::array::from_fn(|i| i as std::ffi::c_char);
+        assert_eq!(cid_text(&bytes, false), "000102030405060708090A0B0C0D0E0F");
+        assert_eq!(cid_text(&bytes, true), "030201000504070608090A0B0C0D0E0F");
     }
 
     #[test]

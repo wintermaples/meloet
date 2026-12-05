@@ -16,7 +16,7 @@ libc = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 # The section, the semaphores and timers of its wakes, the pipe of a channel, children and
-# their job (src/windows/).
+# their job, the C runtimes' descriptors of a child (src/windows/).
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
     "Win32_Security",
@@ -25,6 +25,7 @@ windows-sys = { version = "0.61.2", features = [
     "Win32_System_Console",
     "Win32_System_IO",
     "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Pipes",
     "Win32_System_Threading",

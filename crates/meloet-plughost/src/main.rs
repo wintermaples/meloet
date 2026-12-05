@@ -5,11 +5,7 @@
 //! nothing meant for meloet is written to standard output or standard error.
 //!
 //! What the operating system does is in `linux/` or `windows/`; only the one of the OS being
-//! built is compiled. On Windows the process starts, takes what it is handed and answers on
-//! the control channel; its plugin formats and windows are not written yet.
-
-// The stubs of `windows/` make none of the windows, events and plugins the rest acts on.
-#![cfg_attr(windows, allow(dead_code))]
+//! built is compiled. On Windows only VST3 is read (LV2 answers that it is not supported).
 
 mod control;
 mod formats;
@@ -49,6 +45,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let log = args.iter().any(|a| a == "--log");
     let handed = launch::take_stdio(log);
+    os::process::begin();
     #[cfg(any(test, feature = "dev-hooks"))]
     if log {
         os::crashlog::install();

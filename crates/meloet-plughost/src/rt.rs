@@ -579,8 +579,7 @@ fn run(shared: Arc<Shared>, first: bool) {
     }
 }
 
-// Blocks need shared memory, which only Linux has here.
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     //! The audio thread's own code allocates nothing: counted here with the engine's end and
     //! the plugin's end of one slot on the test's thread. What a plugin allocates inside its
@@ -1093,6 +1092,7 @@ mod tests {
             None,
         );
         // What the audio thread does for an LV2 plugin's window.
+        #[cfg(target_os = "linux")]
         for (key, bundle, role) in [
             (
                 "lv2:https://surge-synthesizer.github.io/lv2/surge-xt",

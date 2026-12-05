@@ -4,8 +4,9 @@ use std::path::PathBuf;
 
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::UI::Shell::{
-    FOLDERID_LocalAppData, FOLDERID_Music, FOLDERID_Profile, FOLDERID_RoamingAppData,
-    KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+    FOLDERID_LocalAppData, FOLDERID_Music, FOLDERID_Profile, FOLDERID_ProgramFilesCommon,
+    FOLDERID_RoamingAppData, FOLDERID_UserProgramFilesCommon, KF_FLAG_DEFAULT, KF_FLAG_DONT_VERIFY,
+    KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
 };
 use windows_sys::core::{GUID, PWSTR};
 
@@ -44,14 +45,26 @@ pub(crate) fn music_dir() -> Option<PathBuf> {
     known(&FOLDERID_Music)
 }
 
+/// For a 64-bit program this is the 64-bit `Common Files`.
+pub(crate) fn common_files_dir() -> Option<PathBuf> {
+    named(&FOLDERID_ProgramFilesCommon, KF_FLAG_DONT_VERIFY)
+}
+
+pub(crate) fn user_common_files_dir() -> Option<PathBuf> {
+    named(&FOLDERID_UserProgramFilesCommon, KF_FLAG_DONT_VERIFY)
+}
+
 /// The folder as Windows has it now for this user (moved by the person or by OneDrive
 /// included). `None` when it is not there.
 fn known(id: &GUID) -> Option<PathBuf> {
+    named(id, KF_FLAG_DEFAULT)
+}
+
+/// The folder Windows names for `id`; with `KF_FLAG_DONT_VERIFY` also one that is not there.
+fn named(id: &GUID, flags: KNOWN_FOLDER_FLAG) -> Option<PathBuf> {
     let mut path: PWSTR = std::ptr::null_mut();
     // SAFETY: `id` is a live GUID and `path` a writable pointer; a null token is this user.
-    let result = unsafe {
-        SHGetKnownFolderPath(id, KF_FLAG_DEFAULT as u32, std::ptr::null_mut(), &mut path)
-    };
+    let result = unsafe { SHGetKnownFolderPath(id, flags as u32, std::ptr::null_mut(), &mut path) };
     let found = (result >= 0 && !path.is_null()).then(|| {
         // SAFETY: on success `path` is a NUL-terminated wide string Windows gave, alive until
         // it is freed below.
@@ -114,6 +127,23 @@ mod tests {
             assert_eq!(dir.unwrap().parent(), Some(sockets.as_path()));
         }
         assert!(!config_dir().unwrap().starts_with(&sockets));
+    }
+
+    /// The shared parts' folders are given even when they are not there (a PC with no
+    /// program of this user's own has no `Programs\Common`).
+    #[test]
+    fn the_folders_of_shared_parts_are_where_the_session_names_them() {
+        let real = |p: PathBuf| std::fs::canonicalize(&p).unwrap_or(p);
+        let common = common_files_dir().unwrap();
+        if let Some(named) = std::env::var_os("CommonProgramFiles") {
+            assert_eq!(real(common), real(PathBuf::from(named)));
+        }
+        let user = user_common_files_dir().unwrap();
+        assert!(user.is_absolute());
+        assert_eq!(
+            user.parent().map(|p| real(p.to_path_buf())),
+            Some(real(runtime_dir().unwrap().join("Programs")))
+        );
     }
 
     /// The same folders as the environment of the person's session names (which may give

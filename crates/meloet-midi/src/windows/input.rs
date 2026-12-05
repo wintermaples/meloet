@@ -219,7 +219,8 @@ struct Listener {
 }
 
 impl Listener {
-    /// `Ok` when asked to stop, `Err` with the reason when Windows stopped telling of the ports.
+    /// `Ok` when asked to stop, `Err` with the reason when Windows stopped telling of the ports
+    /// or of the devices.
     fn listen(&mut self, rx: &Receiver<Msg>) -> Result<(), String> {
         let ready_by = Instant::now() + READY_WITHIN;
         loop {

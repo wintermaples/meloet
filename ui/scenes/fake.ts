@@ -2110,7 +2110,7 @@ const KEYBOARD_TROUBLE: KeyboardTroubleView[] = [
   { kind: "notWorking", device: "MPK mini", driver: { name: "USB オーディオ デバイス", maker: "Microsoft" } },
   { kind: "oldDriver", driver: { name: "KORG USB-MIDI Driver", maker: "KORG Inc." } },
 ];
-// No keyboard is heard: the status line says the first reason in place of 「鍵盤をさがしています…」.
+// No keyboard is heard: the status line says the first reason that is not an old driver in place of 「鍵盤をさがしています…」.
 SCENES.connectTrouble = {
   setup(s) {
     s.keyboards.trouble = KEYBOARD_TROUBLE.map((x) => structuredClone(x));

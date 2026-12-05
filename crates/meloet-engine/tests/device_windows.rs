@@ -6,6 +6,11 @@
 //! reach no instrument. `MELOET_TEST_FRAMES` is the buffer asked for (256),
 //! `MELOET_TEST_SECONDS` how long the silent run lasts (2), `MELOET_TEST_ROUNDS` how often the
 //! output is opened and closed (20).
+//!
+//! For measurements the silent run can carry work: `MELOET_TEST_LOAD` is the share of each
+//! block, in thousandths, that eight tracks burn together and give digital zero for (0),
+//! `MELOET_TEST_WORKERS` the render workers beside the output's thread (0), and
+//! `MELOET_TEST_WORKER_PRIORITY` theirs: `normal`, or else the audio thread's (MMCSS).
 
 #![cfg(windows)]
 #![allow(
@@ -19,9 +24,10 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait};
+use meloet_engine::crew::CrewPriority;
 use meloet_engine::{
-    AudioInput, AudioOutput, Engine, EngineConfig, InputTarget, InstrumentEvent, MidiIn,
-    OutputTarget, monotonic_us,
+    AudioInput, AudioOutput, Engine, EngineConfig, InputTarget, Instrument, InstrumentEvent,
+    MidiIn, OutputTarget, monotonic_us,
 };
 
 fn target() -> OutputTarget {
@@ -43,6 +49,25 @@ fn number(name: &str, default: u32) -> u32 {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(default)
+}
+
+/// Burns `work` of each block and gives digital zero.
+struct Busy {
+    work: Duration,
+}
+
+impl Instrument for Busy {
+    fn prepare(&mut self, _sample_rate: f32, _max_frames: usize) {}
+    fn event(&mut self, _ev: InstrumentEvent) {}
+    fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        let began = Instant::now();
+        while began.elapsed() < self.work {
+            std::hint::spin_loop();
+        }
+        left.fill(0.0);
+        right.fill(0.0);
+    }
+    fn reset(&mut self) {}
 }
 
 fn key(midi_in: &mut rtrb::Producer<MidiIn>, note: u8, on: bool) {
@@ -101,19 +126,46 @@ fn real_output_runs_silent_without_touching_the_allocator() {
     let target = target();
     let asked = number("MELOET_TEST_FRAMES", 256);
     let seconds = number("MELOET_TEST_SECONDS", 2).max(2);
-    let mut parts = Engine::new(EngineConfig::default());
+    let load = number("MELOET_TEST_LOAD", 0).min(1_000);
+    let workers = number("MELOET_TEST_WORKERS", 0) as usize;
+    let worker_priority = match std::env::var("MELOET_TEST_WORKER_PRIORITY").as_deref() {
+        Ok("normal") => CrewPriority::Normal,
+        _ => CrewPriority::RealTime,
+    };
+    let mut parts = Engine::new(EngineConfig {
+        workers,
+        worker_priority,
+        ..EngineConfig::default()
+    });
     let meters = parts.handle.meters().clone();
 
     let cpu_before = process_cpu_us();
     let began = Instant::now();
     let running = AudioOutput::open(&target, asked, parts.engine).expect("output opens");
     sleep(Duration::from_millis(500));
+    if load > 0 {
+        let block_us =
+            u64::from(meters.last_frames()) * 1_000_000 / u64::from(running.sample_rate());
+        let work = Duration::from_micros(block_us * u64::from(load) / 1_000 / 8);
+        for track in 0..8 {
+            assert!(
+                parts
+                    .handle
+                    .swap_instrument(track, Box::new(Busy { work }))
+                    .is_ok()
+            );
+        }
+    }
     for note in [60u8, 64, 67] {
         key(&mut parts.midi_in, note, true);
         sleep(Duration::from_millis(250));
         key(&mut parts.midi_in, note, false);
     }
-    sleep(Duration::from_secs(u64::from(seconds)).saturating_sub(began.elapsed()));
+    let mut most_threads = 0;
+    while began.elapsed() < Duration::from_secs(u64::from(seconds)) {
+        most_threads = most_threads.max(meters.crew_threads());
+        sleep(Duration::from_millis(10));
+    }
     let wall_us = began.elapsed().as_micros() as f64;
     let cpu_us = (process_cpu_us() - cpu_before) as f64;
 
@@ -139,6 +191,15 @@ fn real_output_runs_silent_without_touching_the_allocator() {
         meters.load_permille(),
         meters.out_delay_us(),
         100.0 * cpu_us / wall_us,
+    );
+    eprintln!(
+        "workers {workers} ({worker_priority:?}) | tracks burn {load} permille | most threads on \
+         a block {most_threads} | batches {} | waited for a worker {:.1} ms | blocks late for a \
+         worker {} | back to the audio thread alone {}",
+        meters.crew_batches(),
+        meters.crew_waited_ns() as f64 / 1e6,
+        meters.crew_late(),
+        meters.crew_backoffs(),
     );
     assert_eq!(meters.take_master_peak(), [0.0, 0.0], "digital zero only");
     assert!(frames > 0);

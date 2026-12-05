@@ -10,6 +10,11 @@
 //! thread that never sleeps is stopped by the kernel once it passes `RLIMIT_RTTIME`; only a real sleep and wake-up starts its count
 //! again, so a worker kept busy without a pause naps for a moment now and then.
 //!
+//! A helper thread raises the workers of a real-time crew one after another before their first
+//! job. Where only a thread can ask for its own priority (Windows' MMCSS), the helper tells the
+//! worker to ask ([`ASK`]) and waits for its answer, in the same turn; such a worker gives its
+//! task back before it ends.
+//!
 //! # What makes sharing sound
 //!
 //! While a batch runs, a job may write only what its job number names and its own thread's
@@ -37,14 +42,14 @@
 
 use std::cell::UnsafeCell;
 use std::panic::{self, AssertUnwindSafe};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering::*};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use meloet_os::clock::monotonic_ns;
 use meloet_os::futex::{self, Wait};
 
-use crate::priority::{self, Raise};
+use crate::priority::{self, Answer, Raise};
 use crate::rt;
 
 /// The most workers a crew starts.
@@ -71,6 +76,10 @@ const ID_WAIT: Duration = Duration::from_secs(5);
 const UNDECIDED: u32 = 0;
 const GO: u32 = 1;
 const LEAVE: u32 = 2;
+/// The helper asks the worker to ask for its own priority ([`meloet_os::rt::ONLY_ITSELF`]).
+const ASK: u32 = 3;
+/// The worker has answered [`ASK`]; the helper decides.
+const ANSWERED: u32 = 4;
 
 /// What priority the workers run at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,8 +225,10 @@ unsafe fn call<S, F: Fn(usize, &mut S) + Sync>(data: *const (), job: usize, scra
 struct Seat {
     /// The worker's thread id, once its thread runs.
     id: AtomicI32,
-    /// [`UNDECIDED`], [`GO`] or [`LEAVE`]; a futex word.
+    /// [`UNDECIDED`], [`ASK`], [`ANSWERED`], [`GO`] or [`LEAVE`]; a futex word.
     fate: AtomicU32,
+    /// What the worker got when it asked for its own priority, set before [`ANSWERED`].
+    answer: OnceLock<Answer>,
 }
 
 struct Shared<S> {
@@ -238,6 +249,8 @@ struct Shared<S> {
     fit: AtomicU32,
     undecided: AtomicU32,
     realtime: bool,
+    /// What raises a worker, where a worker raises itself.
+    raise: Option<Raise>,
     /// [`priority::drops`] when the crew was made.
     drops_at_start: u64,
     #[cfg(feature = "dev-hooks")]
@@ -259,9 +272,9 @@ impl<S> Shared<S> {
 
     fn decide(&self, worker: usize, fate: u32) {
         let seat = &self.seats[worker];
-        if seat
-            .fate
-            .compare_exchange(UNDECIDED, fate, SeqCst, SeqCst)
+        let open = |now| matches!(now, UNDECIDED | ASK | ANSWERED);
+        if (seat.fate)
+            .try_update(SeqCst, SeqCst, |now| open(now).then_some(fate))
             .is_ok()
         {
             if fate == GO {
@@ -337,6 +350,7 @@ impl<S: Send + 'static> Crew<S> {
             fit: AtomicU32::new(0),
             undecided: AtomicU32::new(0),
             realtime: raise.is_some(),
+            raise,
             drops_at_start: priority::drops(),
             #[cfg(feature = "dev-hooks")]
             jitter: AtomicU64::new(0),
@@ -592,10 +606,14 @@ fn lift<S>(shared: &Shared<S>, started: usize, raise: Raise) {
         ids.push(id);
     }
     let mut how = None;
+    let ask = |worker: usize, id: meloet_os::rt::Tid| match meloet_os::rt::ONLY_ITSELF {
+        true => ask_itself(shared, worker),
+        false => raise(id),
+    };
     let raised = if shared.stop.load(SeqCst) {
         0
     } else {
-        priority::raise_in_turn(&ids, raise, |worker, got| match got {
+        priority::raise_in_turn(&ids, ask, |worker, got| match got {
             Ok(got) => {
                 how = Some(*got);
                 shared.decide(worker, GO);
@@ -611,11 +629,13 @@ fn lift<S>(shared: &Shared<S>, started: usize, raise: Raise) {
     }
     match (how, refused) {
         (Some((priority, how)), None) => eprintln!(
-            "meloet: {raised} render workers run at real-time priority {priority} ({how})"
+            "meloet: {raised} render workers run {}",
+            priority::at(priority, how)
         ),
         (Some((priority, how)), Some(why)) => eprintln!(
-            "meloet: {raised} of {started} render workers run at real-time priority \
-             {priority} ({how}); the others are not used: {why}"
+            "meloet: {raised} of {started} render workers run {}; the others are not used: \
+             {why}",
+            priority::at(priority, how)
         ),
         (None, Some(why)) => {
             eprintln!("meloet: no real-time priority for the render workers, not used: {why}")
@@ -624,17 +644,55 @@ fn lift<S>(shared: &Shared<S>, started: usize, raise: Raise) {
     }
 }
 
-/// A worker thread: says its id, waits to be told whether it may work, works.
+/// Where only a thread can ask for its own priority: tells `worker` to ask, and waits for
+/// what it got.
+fn ask_itself<S>(shared: &Shared<S>, worker: usize) -> Answer {
+    let seat = &shared.seats[worker];
+    if (seat.fate)
+        .compare_exchange(UNDECIDED, ASK, SeqCst, SeqCst)
+        .is_err()
+    {
+        return Err(format!("render worker {worker} was decided already"));
+    }
+    futex::wake(&seat.fate, 1);
+    let asked = Instant::now();
+    while seat.fate.load(SeqCst) == ASK {
+        if asked.elapsed() > ID_WAIT {
+            return Err(format!(
+                "render worker {worker} did not answer within {} s",
+                ID_WAIT.as_secs()
+            ));
+        }
+        futex::wait(&seat.fate, ASK, 1_000_000);
+    }
+    (seat.answer.get().cloned()).unwrap_or_else(|| Err(format!("render worker {worker} left")))
+}
+
+/// A worker thread: says its id, waits to be told whether it may work (asking for its own
+/// priority when told to), works.
 fn work<S>(shared: Arc<Shared<S>>, worker: usize, mut scratch: S) {
     let seat = &shared.seats[worker];
     let id = meloet_os::rt::thread_id();
     seat.id.store(id, SeqCst);
     let fate = loop {
-        let fate = seat.fate.load(SeqCst);
-        if fate != UNDECIDED {
-            break fate;
+        match seat.fate.load(SeqCst) {
+            ASK => {
+                // Before the first job: asking may take memory and wait.
+                if let Some(raise) = shared.raise {
+                    let _ = seat.answer.set(raise(id));
+                }
+                if (seat.fate)
+                    .compare_exchange(ASK, ANSWERED, SeqCst, SeqCst)
+                    .is_ok()
+                {
+                    futex::wake(&seat.fate, 1);
+                }
+            }
+            fate @ (GO | LEAVE) => break fate,
+            seen => {
+                futex::wait(&seat.fate, seen, FATE_NS);
+            }
         }
-        futex::wait(&seat.fate, UNDECIDED, FATE_NS);
     };
     if fate == GO {
         let dropped = serve(&shared, worker, &mut scratch);
@@ -651,6 +709,7 @@ fn work<S>(shared: Arc<Shared<S>>, worker: usize, mut scratch: S) {
     }
     if shared.realtime {
         priority::unseat(id);
+        priority::leave();
     }
 }
 
@@ -781,11 +840,13 @@ impl Jitter {
     }
 }
 
-/// They look at the workers' threads and scheduling through the OS.
-#[cfg(all(test, target_os = "linux"))]
+/// Those that look at the workers' threads and scheduling do it through the OS.
+#[cfg(test)]
 #[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
+    use meloet_os::rt::Tid;
+    #[cfg(target_os = "linux")]
     use std::process::Command;
 
     fn settle<S: Send + 'static>(crew: &Crew<S>) {
@@ -796,10 +857,38 @@ mod tests {
         assert!(crew.settled(), "the helper never decided");
     }
 
-    fn ended(id: i32) -> bool {
+    #[cfg(target_os = "linux")]
+    fn running(id: Tid) -> bool {
+        std::path::Path::new(&format!("/proc/self/task/{id}")).exists()
+    }
+
+    /// Waits up to `ms` for the thread to end; whether it is still there.
+    #[cfg(windows)]
+    fn still_there(id: Tid, ms: u32) -> bool {
+        use windows::Win32::Foundation::{CloseHandle, WAIT_TIMEOUT};
+        use windows::Win32::System::Threading::{
+            OpenThread, THREAD_SYNCHRONIZE, WaitForSingleObject,
+        };
+        // SAFETY: plain calls; the handle is closed once.
+        unsafe {
+            let Ok(thread) = OpenThread(THREAD_SYNCHRONIZE, false, id as u32) else {
+                return false;
+            };
+            let there = WaitForSingleObject(thread, ms) == WAIT_TIMEOUT;
+            let _ = CloseHandle(thread);
+            there
+        }
+    }
+
+    #[cfg(windows)]
+    fn running(id: Tid) -> bool {
+        still_there(id, 0)
+    }
+
+    fn ended(id: Tid) -> bool {
         let until = Instant::now() + Duration::from_secs(5);
         while Instant::now() < until {
-            if !std::path::Path::new(&format!("/proc/self/task/{id}")).exists() {
+            if !running(id) {
                 return true;
             }
             std::thread::sleep(Duration::from_millis(1));
@@ -813,32 +902,42 @@ mod tests {
             .is_some_and(|name| name.starts_with("meloet-crew-"))
     }
 
+    #[cfg(target_os = "linux")]
     fn policy(id: i32) -> i32 {
         // SAFETY: a plain call.
         unsafe { libc::sched_getscheduler(id) & !libc::SCHED_RESET_ON_FORK }
     }
 
     static ASKED: AtomicU32 = AtomicU32::new(0);
+    /// Asks made by the worker for itself.
+    static BY_ITSELF: AtomicU32 = AtomicU32::new(0);
 
-    fn first_only(_: libc::pid_t) -> Result<(u32, &'static str), String> {
+    fn first_only(id: Tid) -> Answer {
+        if id == meloet_os::rt::thread_id() && on_worker() {
+            BY_ITSELF.fetch_add(1, SeqCst);
+        }
         match ASKED.fetch_add(1, SeqCst) {
             0 => Ok((20, "test")),
             _ => Err("refused".into()),
         }
     }
 
+    /// Where only a thread can ask for its own priority, each worker asks for itself when the
+    /// helper tells it to, in the same turn.
     #[test]
     fn a_worker_without_priority_is_not_fit_and_nobody_is_asked_after_it() {
         let crew = Crew::start(3, Some(first_only), || ());
         settle(&crew);
         assert_eq!(crew.fit(), 1);
         assert_eq!(ASKED.load(SeqCst), 2, "asked on after a refusal");
+        let itself = if meloet_os::rt::ONLY_ITSELF { 2 } else { 0 };
+        assert_eq!(BY_ITSELF.load(SeqCst), itself);
         let ids = crew.thread_ids();
         assert!(
             ended(ids[1]) && ended(ids[2]),
             "a worker left out still runs"
         );
-        assert!(std::path::Path::new(&format!("/proc/self/task/{}", ids[0])).exists());
+        assert!(running(ids[0]));
         // Every job still runs: the one fit worker and the caller.
         let hits: Vec<AtomicU32> = (0..64).map(|_| AtomicU32::new(0)).collect();
         let jobs: Vec<u16> = (0..64).collect();
@@ -908,11 +1007,14 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "linux")]
     const CHILD: &str = "MELOET_CREW_CHILD";
+    #[cfg(target_os = "linux")]
     const NOT_TRIED: &str = "this PC gives no real-time priority";
 
     /// Runs `rttime_child` in a process of its own: it lowers `RLIMIT_RTTIME`, which holds
     /// for the whole process. None when the PC gives no real-time priority.
+    #[cfg(target_os = "linux")]
     fn child(what: &str) -> Option<String> {
         let out = Command::new(std::env::current_exe().unwrap())
             .args([
@@ -938,6 +1040,7 @@ mod tests {
         Some(text)
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn rttime_child() {
         let Ok(what) = std::env::var(CHILD) else {
@@ -1011,11 +1114,13 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_worker_that_runs_past_the_soft_rttime_is_dropped_and_the_process_lives() {
         child("hog");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn workers_kept_busy_without_a_pause_still_sleep_enough() {
         child("busy");

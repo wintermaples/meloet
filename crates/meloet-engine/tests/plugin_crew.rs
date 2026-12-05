@@ -18,14 +18,16 @@ use std::time::Duration;
 use meloet_engine::crew::CrewPriority;
 use meloet_engine::{
     BlockTiming, Engine, EngineCommand, EngineConfig, EngineHandle, EngineParts, Instrument,
-    InstrumentEvent, MixStrip, PluginEffect, PluginInstrument, PluginSlot, PluginWatch, Sequence,
-    SequenceEvent,
+    InstrumentEvent, MixStrip, PluginBlock, PluginEffect, PluginInstrument, PluginSlot,
+    PluginWatch, Sequence, SequenceEvent,
 };
 use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{Bell, EngineEnd, Geometry, Mapping, PluginEnd};
 
 const RATE: u32 = 48_000;
-/// Long blocks, so that their deadline (most of a block: 77 ms) is far away on a busy PC.
+/// Long blocks, so that their deadline (most of a block: 77 ms) is far away. A busy PC still
+/// passes it now and then: a thread that yields or sleeps for less than a millisecond can be
+/// away for a whole turn of the scheduler (on Windows 10 to 35 ms).
 const FRAMES: usize = 4096;
 const BLOCK_NS: u64 = FRAMES as u64 * 1_000_000_000 / RATE as u64;
 /// Tracks 0 to 9 sound with a plugin: slots 0 to 9.
@@ -65,6 +67,16 @@ fn all_answered() -> f32 {
 /// the plugin effects let the sound through.
 const NONE_ANSWERED: f32 = (EFFECTS + PLAIN) as f32 * FLAT;
 
+/// What a frame of the output has more than [`all_answered`] where `slot` went without its
+/// answer: its instrument is silent there, its effect lets the sound through.
+fn hole(slot: usize) -> f32 {
+    if slot < INSTRUMENTS {
+        -voice(slot)
+    } else {
+        0.5 * FLAT
+    }
+}
+
 struct Flat;
 
 impl Instrument for Flat {
@@ -99,6 +111,8 @@ struct HostShared {
     takes_ns: AtomicU64,
     /// The frames answered at each slot.
     frames: Vec<AtomicU64>,
+    /// The threads that have had their first turn.
+    running: AtomicU32,
 }
 
 impl FakeHost {
@@ -114,6 +128,7 @@ impl FakeHost {
             jitter: AtomicBool::new(false),
             takes_ns: AtomicU64::new(0),
             frames: (0..SLOTS).map(|_| AtomicU64::new(0)).collect(),
+            running: AtomicU32::new(0),
         });
         let threads = (0..HOST_THREADS)
             .map(|n| {
@@ -121,6 +136,12 @@ impl FakeHost {
                 std::thread::spawn(move || shared.run(n as u64))
             })
             .collect();
+        // A host process has said that it is there before anything is asked of its slots. On
+        // a busy PC a new thread can wait for its first turn for longer than two blocks take,
+        // and a host that takes nothing for that long is one that is gone.
+        while shared.running.load(Relaxed) < HOST_THREADS as u32 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
         FakeHost { shared, threads }
     }
 
@@ -150,6 +171,7 @@ impl HostShared {
         let mut random =
             0x9e37_79b9_7f4a_7c15u64 ^ (thread + 1).wrapping_mul(0xd1b5_4a32_d192_ed03);
         let mut buffer = vec![0.0f32; FRAMES];
+        self.running.fetch_add(1, Relaxed);
         while !self.quit.load(Relaxed) {
             let seen = bell.count();
             if self.frozen.load(Relaxed) {
@@ -214,6 +236,8 @@ struct Rig {
     map: Arc<Mapping>,
     host: FakeHost,
     watches: Vec<Arc<PluginWatch>>,
+    /// The engine's word on its block: the deadline of the one rendered last.
+    block: Arc<PluginBlock>,
     out: Vec<f32>,
 }
 
@@ -268,6 +292,7 @@ impl Rig {
             map,
             host,
             watches,
+            block,
             out: vec![0.0; FRAMES * 2],
         }
     }
@@ -300,9 +325,33 @@ impl Rig {
         );
     }
 
+    /// Every frame is [`all_answered`] but for the holes of some of `slots`: nothing else is
+    /// ever in the output, whichever answers were missed.
+    #[track_caller]
+    fn sounds_but_for(&self, slots: &[usize], when: &str) {
+        let mut values = vec![all_answered()];
+        for &slot in slots {
+            let with: Vec<f32> = values.iter().map(|value| value + hole(slot)).collect();
+            values.extend(with);
+            values.sort_by(f32::total_cmp);
+            values.dedup();
+        }
+        let off = (self.out.iter()).position(|x| !values.iter().any(|v| (x - v).abs() <= 1e-5));
+        assert_eq!(
+            off.map(|at| (at / 2, self.out[at])),
+            None,
+            "{when}: not {} but for the holes of {slots:?} on every frame",
+            all_answered()
+        );
+    }
+
+    fn counts(&self) -> Vec<u64> {
+        self.watches.iter().map(|w| w.unanswered()).collect()
+    }
+
     #[track_caller]
     fn unanswered(&self, right: impl Fn(usize, u64) -> bool, when: &str) {
-        let counts: Vec<u64> = self.watches.iter().map(|w| w.unanswered()).collect();
+        let counts = self.counts();
         assert!(
             counts.iter().enumerate().all(|(slot, n)| right(slot, *n)),
             "{when}: unanswered {counts:?}"
@@ -341,9 +390,21 @@ fn did_not_wait(took: u64, when: &str) {
 /// 10 000 blocks of a playing song. Every track is cut at its own keys, so most blocks ask
 /// each plugin several times: the first stretch ahead, from the audio thread, the others from
 /// the thread that has the track's job. Both sides spin, yield and sleep at random.
+///
+/// A block in which every slot is answered is whole. The only other block there may be is
+/// one that outlasted its deadline, on a PC too busy to give these threads their turns in
+/// time: what is asked of a slot from then on is not waited for, so the block ends, and where
+/// a slot went without its answer its instrument is silent and its effect lets the sound
+/// through (docs/architecture.md 20-2). That is all such a block may differ in, each of its
+/// slots says so in its count, and few blocks are such blocks.
 #[test]
 fn sixteen_slots_of_one_host_answer_eight_threads_for_ten_thousand_blocks() {
     const BLOCKS: usize = 10_000;
+    /// One block in this many may outlast its deadline. More than a PC far too busy made
+    /// late (16 CPUs with 16 threads that never sleep, a build and four more of this test:
+    /// one block in 50, in the worst of 50 runs one in 10), and far from every block, which
+    /// is what a fault that makes the threads wait for nothing would come to.
+    const MOST_LATE: usize = 4;
     let mut rig = Rig::new();
     // At 120 a tick is 12.5 frames: a key or a key let go every 1 200 to 7 800 frames, at
     // other places on every track.
@@ -371,22 +432,73 @@ fn sixteen_slots_of_one_host_answer_eight_threads_for_ten_thousand_blocks() {
     rig.host.shared.jitter.store(true, Relaxed);
     assert!(rig.handle.send(EngineCommand::Play { from: 0 }).is_ok());
 
+    // The blocks in which each slot went without an answer, and whether the last was one.
+    let mut missed = [0u64; SLOTS];
+    let mut missed_last = [false; SLOTS];
+    let mut late_blocks = 0;
+    let mut counts = rig.counts();
     for block in 0..BLOCKS {
         if block % 250 == 0 {
             rig.engine.crew_jitter(1 + (block / 250) as u64);
         }
         rig.block();
-        if block >= 2 {
-            rig.sounds(all_answered(), &format!("block {block}"));
+        let ended = monotonic_ns();
+        let when = format!("block {block}");
+        let before = std::mem::replace(&mut counts, rig.counts());
+        let late: Vec<usize> = (0..SLOTS).filter(|s| counts[*s] != before[*s]).collect();
+        if late.is_empty() {
+            missed_last = [false; SLOTS];
+            if block >= 2 {
+                rig.sounds(all_answered(), &when);
+            }
+            continue;
         }
+        // An answer is given up on at the block's deadline and not before. (A slot that was
+        // left behind in the block before may be given up on at once: the host's thread has
+        // had its request for too long.)
+        if late.iter().any(|slot| !missed_last[*slot]) {
+            let deadline = rig.block.deadline_ns();
+            assert!(
+                ended >= deadline,
+                "{when}: {late:?} unanswered {} us before the deadline",
+                (deadline - ended) / 1_000
+            );
+        }
+        assert!(
+            !rig.map.is_stopped() && rig.stopped() == 0,
+            "{when}: stopped"
+        );
+        if block >= 2 {
+            rig.sounds_but_for(&late, &when);
+        }
+        missed_last = [false; SLOTS];
+        for &slot in &late {
+            missed[slot] += 1;
+            missed_last[slot] = true;
+        }
+        late_blocks += 1;
     }
 
-    rig.unanswered(|_, n| n == 0, "at the end");
+    if late_blocks > 0 {
+        eprintln!("{late_blocks} blocks outlasted their deadline; slots unanswered in {missed:?}");
+    }
+    assert!(
+        late_blocks <= BLOCKS / MOST_LATE,
+        "{late_blocks} late blocks"
+    );
     assert_eq!(rig.stopped(), 0);
     assert!(!rig.map.is_stopped());
-    // Every frame of every block went through every plugin once.
-    let answered: Vec<u64> = (0..SLOTS).map(|slot| rig.host.answered(slot)).collect();
-    assert_eq!(answered, [(BLOCKS * FRAMES) as u64; SLOTS]);
+    // Every frame of every block went through every plugin once, but for the blocks in which
+    // the slot went without an answer: what was left of those was not asked for, or its
+    // answer is still on its way.
+    let all = (BLOCKS * FRAMES) as u64;
+    for (slot, missed) in missed.iter().enumerate() {
+        let answered = rig.host.answered(slot);
+        assert!(
+            (all.saturating_sub(missed * FRAMES as u64)..=all).contains(&answered),
+            "slot {slot}: {answered} of {all} frames answered, {missed} blocks missed"
+        );
+    }
     let meters = rig.handle.meters();
     assert!(meters.crew_batches() >= BLOCKS as u64);
     assert!(meters.track_stretches() > (BLOCKS * (SLOTS + PLAIN) * 2) as u64);

@@ -2673,6 +2673,10 @@ fn added_things_json_shape() {
             json!({"id": "sf2Unreadable", "file": "FluidR3_GM.sf2"}),
         ),
         (
+            StatusMessage::KontaktInstrument,
+            json!({"id": "kontaktInstrument"}),
+        ),
+        (
             StatusMessage::Sf2Missing {
                 file: "FluidR3_GM.sf2".into(),
                 tracks: 2,

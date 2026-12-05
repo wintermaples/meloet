@@ -275,7 +275,8 @@ fn a_new_song() {
     assert_eq!(state.workspace.scale, 100);
     assert_eq!(state.workspace.hint, None);
     assert_eq!(state.audio.requested_frames, 256);
-    assert_eq!(state.audio.system, "PipeWire");
+    let system = if cfg!(windows) { "WASAPI" } else { "PipeWire" };
+    assert_eq!(state.audio.system, system);
     assert!(!state.audio.running);
 }
 

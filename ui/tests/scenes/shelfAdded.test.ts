@@ -179,6 +179,7 @@ describe("protocol 17 fake scenes", () => {
     expect(specText()).toContain(squash("FluidR3_GM.sf2 を足しました。音色 128 ・ ドラムのキット 9"));
     expect(state("sf2Unreadable").status.message).toEqual({ id: "sf2Unreadable", file: FLUID });
     expect(state("sf2Unreadable").library.sf2).toEqual([]);
+    expect(state("kontaktInstrument").status.message).toEqual({ id: "kontaktInstrument" });
   });
 
   it("sf2DropAddable / sf2DropNotAddable (mock F5-SF2Drop): can add / cannot add. Esc cancels", async () => {

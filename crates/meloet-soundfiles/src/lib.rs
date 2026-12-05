@@ -41,6 +41,14 @@ pub fn sampled(instrument: BuiltinInstrument) -> bool {
     )
 }
 
+/// Whether a file is a Kontakt instrument (.nki), going by its name alone. meloet does not
+/// read one; it says so when one is let go of over the window or picked for the shelf. Only
+/// `.nki`: Kontakt's other files (`.nkm`, `.nkc`, `.nkx`, `.nkr`, `.nicnt`) are not named (user).
+pub fn looks_like_kontakt(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("nki"))
+}
+
 /// The samples of an instrument, as far as they are there when it is made.
 #[derive(Clone)]
 pub enum Samples {
@@ -363,6 +371,25 @@ fn read_loop(queue: &Queue, done: &Done) {
 mod tests {
     use super::*;
     use crate::test_help::{temp_dir, tiny_pack};
+
+    #[test]
+    fn only_an_nki_file_is_a_kontakt_instrument_whatever_the_case_of_its_ending() {
+        for name in ["/a/Grand.nki", "/a/Grand.NKI", "C:/音/Strings.Nki"] {
+            assert!(looks_like_kontakt(Path::new(name)), "{name}");
+        }
+        for name in [
+            "/a/Grand.nkm",
+            "/a/Grand.nkc",
+            "/a/Grand.nkx",
+            "/a/Grand.nkr",
+            "/a/Grand.nicnt",
+            "/a/Grand.sf2",
+            "/a/nki",
+            "/a/Grand.nki.sfz",
+        ] {
+            assert!(!looks_like_kontakt(Path::new(name)), "{name}");
+        }
+    }
 
     #[test]
     fn the_pinned_pack_is_the_variable_or_the_one_beside_the_program() {

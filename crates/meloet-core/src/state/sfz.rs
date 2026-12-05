@@ -10,6 +10,9 @@ use crate::layout::SidePanel;
 impl Model {
     pub(super) fn sfz_input(&mut self, input: Input, effects: &mut Vec<Effect>) {
         match input {
+            Input::SfzPicked(Some(path)) if meloet_soundfiles::looks_like_kontakt(&path) => {
+                self.notice = Some(StatusMessage::KontaktInstrument);
+            }
             Input::SfzPicked(Some(path)) => {
                 self.unadd.adding(1);
                 effects.push(Effect::AddSfz(path));

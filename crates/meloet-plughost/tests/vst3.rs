@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use common::{FAKE, GEOMETRY, Host, Killed, block, exe};
 use meloet_plugin::launch::{self, Channel};
-use meloet_plugin::wire::{EditorOpen, Notice, Reply, Request, ScanOutput, read_frame};
+use meloet_plugin::wire::{EditorOpen, Notice, Reply, Request, ScanOutput, WireError, read_frame};
 use meloet_plugin::{EditorKind, PluginFormat, PluginInfo, PluginKey, PluginKind};
 use meloet_testkit::{temp_dir, wait_until};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
@@ -130,6 +130,244 @@ fn the_scan_process_reads_a_bundle_folder_and_what_the_plugin_prints_stays_out()
     assert_eq!(ended.code(), Some(0));
     // The plugin did print (on every runtime's standard output) while it was read.
     assert!(logged(&log, "InitDll").contains("createInstance"));
+}
+
+/// A scan process over a bundle, as core's scanner runs one.
+struct Scanning {
+    ours: Channel,
+    child: Killed,
+}
+
+impl Scanning {
+    fn start(bundle: &Path, env: &[(&str, &str)]) -> Scanning {
+        let (ours, theirs) = Channel::pair().unwrap();
+        let mut command = launch::scan_command(
+            Path::new(exe()),
+            PluginFormat::Vst3,
+            bundle,
+            &[],
+            &theirs,
+            None,
+        )
+        .unwrap();
+        command.env_remove(FAKE);
+        for (name, value) in env {
+            command.env(name, value);
+        }
+        let child = Killed(launch::spawn(&mut command).unwrap());
+        drop((command, theirs));
+        Scanning { ours, child }
+    }
+
+    /// The frames until the scan ends or `within` passes, and what ended the reading.
+    fn read(&mut self, within: Duration) -> (Vec<ScanOutput>, Option<WireError>) {
+        self.ours.set_read_timeout(Some(within)).unwrap();
+        let mut frames = Vec::new();
+        loop {
+            match read_frame::<ScanOutput>(&mut self.ours) {
+                Ok((frame, _)) => {
+                    let last = matches!(frame, ScanOutput::Done | ScanOutput::Broken { .. });
+                    frames.push(frame);
+                    if last {
+                        return (frames, None);
+                    }
+                }
+                Err(e) => return (frames, Some(e)),
+            }
+        }
+    }
+
+    /// The scan said which plugin it reads, then nothing more for 2 s.
+    fn stuck(&mut self) {
+        let (said, end) = self.read_one(WAIT);
+        assert_eq!(said, Some(probing()), "{end:?}");
+        let (frames, end) = self.read(Duration::from_secs(2));
+        assert_eq!(frames, []);
+        assert!(timed_out(&end), "{end:?}");
+    }
+
+    fn read_one(&mut self, within: Duration) -> (Option<ScanOutput>, Option<WireError>) {
+        self.ours.set_read_timeout(Some(within)).unwrap();
+        match read_frame::<ScanOutput>(&mut self.ours) {
+            Ok((frame, _)) => (Some(frame), None),
+            Err(e) => (None, Some(e)),
+        }
+    }
+
+    fn running(&mut self) -> bool {
+        self.child.0.try_wait().unwrap().is_none()
+    }
+}
+
+fn probing() -> ScanOutput {
+    ScanOutput::Probing {
+        id: ID.into(),
+        name: Some(NAME.into()),
+    }
+}
+
+fn timed_out(end: &Option<WireError>) -> bool {
+    matches!(end, Some(WireError::Io(e)) if e.kind() == std::io::ErrorKind::TimedOut)
+}
+
+/// A plugin that crashes while it is read takes the scan process down at once, before or
+/// after the scan said which plugin it reads: no box of Windows, and nothing holds the process
+/// while a report of the crash is made (`SetErrorMode` of `meloet_os::process::begin`).
+#[test]
+fn a_plugin_that_crashes_while_it_is_read_ends_the_scan_process_at_once() {
+    let dir = temp_dir("vst3-crash");
+    let bundle = bundle_folder(&dir, "Crash");
+    let faults = [
+        ("crash", "create", 0xC000_0005u32),
+        ("abort", "create", 0xC000_0409),
+        ("crash", "init", 0xC000_0005),
+    ];
+    for (fault, at, code) in faults {
+        let began = std::time::Instant::now();
+        let env = [
+            ("MELOET_TEST_VST3_FAULT", fault),
+            ("MELOET_TEST_VST3_FAULT_AT", at),
+        ];
+        let mut scan = Scanning::start(&bundle, &env);
+        let (frames, end) = scan.read(WAIT);
+        let seen = began.elapsed();
+        // Read in `InitDll`, the plugin is not yet one the scan names.
+        let said = if at == "init" {
+            vec![]
+        } else {
+            vec![probing()]
+        };
+        assert_eq!(frames, said, "{fault} at {at}");
+        assert!(matches!(end, Some(WireError::Closed)), "{fault}: {end:?}");
+        let ended = scan.child.wait_for_exit(WAIT).expect("the process ends");
+        eprintln!("{fault} at {at}: the channel closed after {seen:?}, {ended:?}");
+        assert_eq!(ended.code().map(|c| c as u32), Some(code), "{fault}");
+        assert!(seen < Duration::from_secs(3), "{fault}: {seen:?}");
+    }
+}
+
+/// A plugin that hangs while it is read leaves the scan process waiting after it said which
+/// plugin it reads, until it is ended from outside (core's scanner does when its time is up).
+#[test]
+fn a_plugin_that_hangs_while_it_is_read_waits_until_the_scan_process_is_ended() {
+    let dir = temp_dir("vst3-hang");
+    let bundle = bundle_folder(&dir, "Hang");
+    let mut scan = Scanning::start(&bundle, &[("MELOET_TEST_VST3_FAULT", "hang")]);
+    scan.stuck();
+    assert!(scan.running());
+    scan.child.0.kill().unwrap();
+    assert!(scan.child.wait_for_exit(WAIT).is_some());
+}
+
+/// A plugin that shows a box while it is read: the box is on the desktop until a person
+/// answers it, and the scan goes on then; ended from outside, the process takes the box
+/// with it.
+#[test]
+#[ignore = "puts a box on the desktop"]
+fn a_box_a_plugin_shows_while_it_is_read_waits_for_a_person_or_goes_with_the_process() {
+    let dir = temp_dir("vst3-box");
+    let bundle = bundle_folder(&dir, "Box");
+    let env = [("MELOET_TEST_VST3_FAULT", "box")];
+    let shown = |scan: &mut Scanning| {
+        scan.stuck();
+        let pid = scan.child.0.id();
+        let mut found = None;
+        wait_until("the box", WAIT, || {
+            found = find(pid, NAME);
+            found.is_some()
+        });
+        found.unwrap()
+    };
+
+    let mut scan = Scanning::start(&bundle, &env);
+    let shown_box = shown(&mut scan);
+    scan.child.0.kill().unwrap();
+    assert!(scan.child.wait_for_exit(WAIT).is_some());
+    wait_until("the box to go with the process", WAIT, || {
+        !exists(shown_box)
+    });
+
+    let mut scan = Scanning::start(&bundle, &env);
+    let shown_box = shown(&mut scan);
+    // The person closes it.
+    // SAFETY: a window of the scan process.
+    unsafe { PostMessageW(shown_box, WM_CLOSE, 0, 0) };
+    let (frames, end) = scan.read(WAIT);
+    assert!(end.is_none(), "{end:?}");
+    assert!(
+        matches!(&frames[..], [ScanOutput::Found { plugin }, ScanOutput::Done] if plugin.key == key()),
+        "{frames:?}"
+    );
+}
+
+/// With a `moduleinfo.json` that tells all of it, the plugin is found as reading its library
+/// finds it, but for its window and its channels, and the library is not read (here, reading
+/// it would crash the scan). A plugin the file names that the library does not have (a file
+/// left from another version) is found too; loading that one fails, and the others load.
+#[test]
+fn moduleinfo_spares_reading_the_library_and_a_stale_one_does_not_hold_loading_back() {
+    let dir = temp_dir("vst3-moduleinfo");
+    let bundle = bundle_folder(&dir, "Described");
+    let gone = PluginKey::vst3("00000000000000000000000000000001").unwrap();
+    let class = |key: &PluginKey, name: &str| {
+        format!(
+            r#"{{ "CID": "{}", "Category": "Audio Module Class", "Name": "{name}",
+            "Vendor": "meloet tests", "Version": "1.2.3", "Sub Categories": [ "Fx", ], }},"#,
+            key.id()
+        )
+    };
+    let text = format!(
+        r#"{{ "Classes": [ {} {} ], }}"#,
+        class(&key(), NAME),
+        class(&gone, "Gone")
+    );
+    let resources = bundle.join("Contents").join("Resources");
+    std::fs::create_dir_all(&resources).unwrap();
+    std::fs::write(resources.join("moduleinfo.json"), text).unwrap();
+    let log = dir.join("plugin.log");
+    let env = [
+        ("MELOET_TEST_VST3_FAULT", "crash"),
+        ("MELOET_TEST_VST3_FAULT_AT", "init"),
+        (LOG, log.to_str().unwrap()),
+    ];
+    let mut scan = Scanning::start(&bundle, &env);
+    let (frames, end) = scan.read(WAIT);
+    assert!(end.is_none(), "{end:?} after {frames:?}");
+    let described = |key: &PluginKey, name: &str| ScanOutput::Found {
+        plugin: PluginInfo {
+            key: key.clone(),
+            name: name.into(),
+            vendor: "meloet tests".into(),
+            version: "1.2.3".into(),
+            kind: PluginKind::from_vst3(&["Fx"]),
+            editor: EditorKind::Unknown,
+            audio_inputs: 0,
+            audio_outputs: 0,
+        },
+    };
+    let probing_gone = ScanOutput::Probing {
+        id: gone.id().into(),
+        name: Some("Gone".into()),
+    };
+    assert_eq!(
+        frames,
+        [
+            probing(),
+            described(&key(), NAME),
+            probing_gone,
+            described(&gone, "Gone"),
+            ScanOutput::Done
+        ]
+    );
+    assert!(!log.exists(), "the library was read");
+
+    let mut host = Host::start_with(GEOMETRY, &[]);
+    let missing = host.load_plugin(0, &gone, bundle.to_str().unwrap()).err();
+    assert!(missing.is_some_and(|why| why.contains("no class")));
+    let (_, loaded) = host
+        .load_plugin(1, &key(), bundle.to_str().unwrap())
+        .unwrap();
+    assert_eq!(loaded.editor, EditorKind::X11);
 }
 
 #[test]

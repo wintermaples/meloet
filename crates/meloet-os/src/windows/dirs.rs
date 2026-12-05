@@ -4,9 +4,10 @@ use std::path::PathBuf;
 
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::UI::Shell::{
-    FOLDERID_LocalAppData, FOLDERID_Music, FOLDERID_Profile, FOLDERID_ProgramFilesCommon,
-    FOLDERID_RoamingAppData, FOLDERID_UserProgramFilesCommon, KF_FLAG_DEFAULT, KF_FLAG_DONT_VERIFY,
-    KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
+    FOLDERID_Documents, FOLDERID_LocalAppData, FOLDERID_Music, FOLDERID_Profile,
+    FOLDERID_ProgramData, FOLDERID_ProgramFilesCommon, FOLDERID_RoamingAppData,
+    FOLDERID_UserProgramFilesCommon, KF_FLAG_DEFAULT, KF_FLAG_DONT_VERIFY, KNOWN_FOLDER_FLAG,
+    SHGetKnownFolderPath,
 };
 use windows_sys::core::{GUID, PWSTR};
 
@@ -43,6 +44,18 @@ pub(crate) fn home_dir() -> Option<PathBuf> {
 
 pub(crate) fn music_dir() -> Option<PathBuf> {
     known(&FOLDERID_Music)
+}
+
+pub(crate) fn documents_dir() -> Option<PathBuf> {
+    known(&FOLDERID_Documents)
+}
+
+pub(crate) fn roaming_app_data_dir() -> Option<PathBuf> {
+    known(&FOLDERID_RoamingAppData)
+}
+
+pub(crate) fn program_data_dir() -> Option<PathBuf> {
+    known(&FOLDERID_ProgramData)
 }
 
 /// For a 64-bit program this is the 64-bit `Common Files`.
@@ -155,6 +168,14 @@ mod tests {
         let parent = |d: Option<PathBuf>| real(d.unwrap().parent().unwrap().to_path_buf());
         if let Some(app_data) = var("APPDATA") {
             assert_eq!(parent(config_dir()), app_data);
+            assert_eq!(roaming_app_data_dir().map(real), Some(app_data));
+        }
+        if let Some(program_data) = var("ProgramData") {
+            assert_eq!(program_data_dir().map(real), Some(program_data));
+        }
+        // The person may have moved it (OneDrive does), or taken it away.
+        if let Some(documents) = documents_dir() {
+            assert!(documents.is_dir(), "{}", documents.display());
         }
         if let Some(local) = var("LOCALAPPDATA") {
             assert_eq!(runtime_dir().map(real), Some(local));

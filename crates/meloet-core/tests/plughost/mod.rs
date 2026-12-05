@@ -43,7 +43,9 @@ pub fn exe() -> PathBuf {
         }
         let built = build.status().expect("cargo runs");
         assert!(built.success(), "{NAME} did not build");
-        let exe = profile.join(NAME);
+        let exe = profile
+            .join(NAME)
+            .with_extension(std::env::consts::EXE_EXTENSION);
         assert!(exe.is_file(), "{} is not there", exe.display());
         exe
     })
@@ -51,6 +53,7 @@ pub fn exe() -> PathBuf {
 }
 
 /// The pids of the `meloet-plughost` processes whose command line names `marker`.
+#[cfg(target_os = "linux")]
 pub fn hosts_running(marker: &Path) -> Vec<u32> {
     let marker = marker.to_string_lossy();
     let mut found = Vec::new();
@@ -72,6 +75,31 @@ pub fn hosts_running(marker: &Path) -> Vec<u32> {
         }
     }
     found
+}
+
+/// The pids of the `meloet-plughost` processes whose command line names `marker`.
+#[cfg(windows)]
+pub fn hosts_running(marker: &Path) -> Vec<u32> {
+    let marker = marker.to_string_lossy();
+    let script = format!(
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8; \
+         Get-CimInstance Win32_Process -Filter \"Name='{NAME}.exe'\" | \
+         ForEach-Object {{ [string]$_.ProcessId + [char]9 + $_.CommandLine }}"
+    );
+    let listed = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()
+        .expect("PowerShell runs");
+    assert!(listed.status.success(), "{listed:?}");
+    String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .filter_map(|line| {
+            let (pid, command) = line.split_once('\t')?;
+            command
+                .contains(&*marker)
+                .then(|| pid.trim().parse().ok())?
+        })
+        .collect()
 }
 
 /// Whether the process is there, running or not yet waited for.

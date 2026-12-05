@@ -1,6 +1,8 @@
 //! VST3 preset files (`.vstpreset`): the
 //! person's in `$HOME/.vst3/presets/<vendor>/<plugin>/`, and those that came with plugins in
-//! the same place under `/usr/share/vst3/presets` and `/usr/local/share/vst3/presets`. A
+//! the same place under `/usr/share/vst3/presets` and `/usr/local/share/vst3/presets`; on
+//! Windows the person's under `VST3 Presets` of the documents folder, and others under
+//! `VST3 Presets` of roaming app data and of program data ([`PresetDirs::from_env`]). A
 //! folder below the plugin's is a category. These read and write files: call them on the
 //! blocking pool.
 //!
@@ -225,7 +227,9 @@ fn head_of(path: &Path) -> Option<[u8; HEADER]> {
 }
 
 /// The `.vstpreset` files of the plugin, sorted by category and name. Symbolic links below a
-/// plugin's folder are not followed.
+/// plugin's folder are not followed. The first bytes of each file are read for its class; a
+/// file whose bytes are elsewhere until it is read ([`meloet_os::fs::online_only`]) is listed
+/// by its name unread, and its class is looked at when it is loaded.
 pub fn list(dirs: &PresetDirs, plugin: &PluginRef) -> Listed {
     let mut listed = Listed::default();
     let Some(ours) = class_of(&plugin.key) else {
@@ -259,8 +263,12 @@ pub fn list(dirs: &PresetDirs, plugin: &PluginRef) -> Listed {
                     continue;
                 }
                 files += 1;
-                let head = head_of(&path);
+                let elsewhere = entry
+                    .metadata()
+                    .is_ok_and(|m| meloet_os::fs::online_only(&m));
+                let head = (!elsewhere).then(|| head_of(&path)).flatten();
                 match head.as_ref().and_then(|head| class_id(head)) {
+                    _ if elsewhere => {}
                     Some(id) if same_class(ours, id) => {}
                     Some(_) => {
                         listed.others += 1;
@@ -272,7 +280,10 @@ pub fn list(dirs: &PresetDirs, plugin: &PluginRef) -> Listed {
                     }
                 }
                 let category = (dir.strip_prefix(&folder).ok())
-                    .map(|rest| rest.to_string_lossy().into_owned())
+                    .map(|rest| {
+                        let parts = rest.iter().map(|part| part.to_string_lossy());
+                        parts.collect::<Vec<_>>().join("/")
+                    })
                     .filter(|rest| !rest.is_empty());
                 listed.presets.push(Preset {
                     id: format!("{SOURCE}:{}", path.display()),

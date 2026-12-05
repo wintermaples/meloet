@@ -23,7 +23,8 @@ use vst3::{Class, ComPtr, ComRef, ComWrapper, uid};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, KillTimer, MoveWindow, SetTimer, WS_CHILD, WS_VISIBLE,
+    CreateWindowExW, DestroyWindow, KillTimer, MB_OK, MessageBoxW, MoveWindow, SetTimer, WS_CHILD,
+    WS_VISIBLE,
 };
 
 /// "meloet-test-vst3".
@@ -74,6 +75,35 @@ fn noise() {
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
+}
+
+/// What `MELOET_TEST_VST3_FAULT` asks of the plugin at `at` (`MELOET_TEST_VST3_FAULT_AT`:
+/// `init` in `InitDll`, else `create` in `createInstance`), as a plugin that goes wrong
+/// while it is read: `crash` (an access violation), `abort` (a fail-fast, as Rust's and the C
+/// runtime's `abort` are), `hang`, `box` (a message box that waits for a person).
+fn fault(at: &str) {
+    let Some(what) = std::env::var_os("MELOET_TEST_VST3_FAULT") else {
+        return;
+    };
+    let wanted = std::env::var_os("MELOET_TEST_VST3_FAULT_AT");
+    if wanted.as_deref().unwrap_or("create".as_ref()) != at {
+        return;
+    }
+    log(&format!("fault {} at {at}", what.to_string_lossy()));
+    match what.to_str() {
+        // SAFETY: none; the write to address 0 is the point.
+        Some("crash") => unsafe { std::ptr::null_mut::<u32>().write_volatile(1) },
+        Some("abort") => std::process::abort(),
+        Some("hang") => loop {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        },
+        Some("box") => {
+            let (text, title) = (wide("The test plugin waits for a click."), wide(NAME));
+            // SAFETY: two NUL-terminated texts; no owner window.
+            unsafe { MessageBoxW(null_mut(), text.as_ptr(), title.as_ptr(), MB_OK) };
+        }
+        _ => {}
+    }
 }
 
 fn chars(text: &str, into: &mut [c_char]) {
@@ -137,6 +167,7 @@ impl IPluginFactoryTrait for Factory {
             return kInvalidArgument;
         }
         log("createInstance");
+        fault("create");
         let Some(made) = ComWrapper::new(Plugin).to_com_ptr::<FUnknown>() else {
             return kInvalidArgument;
         };
@@ -616,6 +647,7 @@ impl IPlugViewContentScaleSupportTrait for View {
 pub extern "system" fn InitDll() -> bool {
     log("InitDll");
     noise();
+    fault("init");
     true
 }
 

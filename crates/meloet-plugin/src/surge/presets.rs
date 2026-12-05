@@ -153,19 +153,16 @@ pub fn list_in(roots: &Roots, plugin: &PluginRef) -> Option<Vec<Preset>> {
     let mut found = Vec::new();
     for root in Root::ALL {
         let mut files = Vec::new();
-        walk(root.path(roots), Path::new(""), 0, &mut files);
-        files.sort();
-        for rel in files {
-            // Surge XT takes no loose files in its own folders.
-            if root != Root::User && rel.parent() == Some(Path::new("")) {
-                continue;
-            }
-            let Some(text) = rel.to_str() else { continue };
-            let name = text.rsplit('/').next().unwrap_or(text);
-            let folder = rel
-                .parent()
-                .and_then(Path::to_str)
-                .filter(|f| !f.is_empty());
+        walk(root.path(roots), "", 0, &mut files);
+        // Folder by folder, as paths are ordered.
+        files.sort_by(|a, b| a.split('/').cmp(b.split('/')));
+        for text in files {
+            let (folder, name) = match text.rsplit_once('/') {
+                Some((folder, name)) => (Some(folder), name),
+                // Surge XT takes no loose files in its own folders.
+                None if root != Root::User => continue,
+                None => (None, text.as_str()),
+            };
             let category = match root {
                 Root::ThirdParty => folder.map(|f| format!("{THIRD_PARTY}/{f}")),
                 _ => folder.map(str::to_owned),
@@ -181,8 +178,9 @@ pub fn list_in(roots: &Roots, plugin: &PluginRef) -> Option<Vec<Preset>> {
     Some(found)
 }
 
-/// The `.fxp` files under `dir` (not following links), as paths under the root.
-fn walk(dir: &Path, rel: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+/// The `.fxp` files under `dir` (not following links), as paths under the root with `/`
+/// between the folders on every OS.
+fn walk(dir: &Path, rel: &str, depth: usize, out: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
@@ -198,10 +196,14 @@ fn walk(dir: &Path, rel: &Path, depth: usize, out: &mut Vec<PathBuf>) {
         if text.starts_with('.') {
             continue;
         }
+        let path = match rel {
+            "" => text.to_owned(),
+            _ => format!("{rel}/{text}"),
+        };
         if kind.is_dir() && depth < MOST_DEPTH {
-            walk(&entry.path(), &rel.join(text), depth + 1, out);
+            walk(&entry.path(), &path, depth + 1, out);
         } else if kind.is_file() && is_fxp(text) {
-            out.push(rel.join(text));
+            out.push(path);
         }
     }
 }
@@ -214,10 +216,11 @@ fn file_of(roots: &Roots, id: &str) -> Result<(Root, PathBuf), PresetError> {
         .find(|r| r.tag() == tag)
         .ok_or(PresetError::NoSuch)?;
     let rel = Path::new(text);
-    // `Path` passes over "." and doubled separators: the text itself must have none.
+    // `Path` passes over "." and doubled separators: the text itself must have none, nor a
+    // separator of this OS other than `/`.
     let plain = text
         .split('/')
-        .all(|c| !c.is_empty() && c != "." && c != "..");
+        .all(|c| !c.is_empty() && c != "." && c != ".." && !c.contains(std::path::is_separator));
     if !plain || text.contains('\0') || !is_fxp(text) {
         return Err(PresetError::NoSuch);
     }
@@ -382,7 +385,7 @@ fn write_new(folder: &Path, file: &Path, bytes: &[u8], overwrite: bool) -> std::
     meloet_os::fs::sync_dir(folder)
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::super::chunk::tests::made;
     use super::super::state::tests::{lv2_state, vst3_state};
@@ -433,9 +436,12 @@ mod tests {
             fxp::file_of(&made(XML, false), "x").unwrap(),
         )
         .unwrap();
-        std::os::unix::fs::symlink(dir.join("outside.fxp"), dir.join("factory/Leads/Link.fxp"))
-            .unwrap();
-        std::os::unix::fs::symlink(dir, dir.join("factory/Loop")).unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            let (outside, link) = (dir.join("outside.fxp"), dir.join("factory/Leads/Link.fxp"));
+            std::os::unix::fs::symlink(outside, link).unwrap();
+            std::os::unix::fs::symlink(dir, dir.join("factory/Loop")).unwrap();
+        }
         roots
     }
 
@@ -494,6 +500,8 @@ mod tests {
                 "factory/Leads/Sine Lead.fxp",
                 "surge:factory/",
                 "surge:factory/Leads/./Sine Lead.fxp",
+                r"surge:factory/Leads\Sine Lead.fxp",
+                r"surge:factory/..\outside.fxp",
             ] {
                 assert_eq!(
                     load_in(&roots, &plugin, bad, &state),
@@ -580,19 +588,22 @@ mod tests {
             );
         }
         // A folder that leads out through a link.
-        std::os::unix::fs::symlink(&dir, roots.user.join("Out")).unwrap();
-        let out = save_in(&roots, &plugin, &state, "x", Some("Out"), false);
-        assert!(matches!(out, Err(PresetError::Other(_))), "{out:?}");
-        // Nothing is made on the other side of the link either.
-        let out = save_in(&roots, &plugin, &state, "x", Some("Out/New"), false);
-        assert!(matches!(out, Err(PresetError::Other(_))), "{out:?}");
-        assert!(!dir.join("New").exists());
+        #[cfg(target_os = "linux")]
+        {
+            std::os::unix::fs::symlink(&dir, roots.user.join("Out")).unwrap();
+            let out = save_in(&roots, &plugin, &state, "x", Some("Out"), false);
+            assert!(matches!(out, Err(PresetError::Other(_))), "{out:?}");
+            // Nothing is made on the other side of the link either.
+            let out = save_in(&roots, &plugin, &state, "x", Some("Out/New"), false);
+            assert!(matches!(out, Err(PresetError::Other(_))), "{out:?}");
+            assert!(!dir.join("New").exists());
+        }
     }
 
     /// Surge XT's own patches of this PC: listed fast, and every one is read.
-    /// `cargo test -p meloet-ai --lib real_factory -- --ignored --nocapture`
+    /// `cargo test -p meloet-plugin --lib real_factory -- --ignored --nocapture`
     #[test]
-    #[ignore = "needs Surge XT's patches in /usr/share/surge-xt"]
+    #[ignore = "needs Surge XT's patches where it puts them on this OS"]
     fn real_factory_patches_list_fast_and_all_read() {
         let dir = temp("real");
         let roots = Roots {
@@ -635,20 +646,21 @@ mod tests {
 
     #[test]
     fn surge_xts_settings_may_name_the_persons_folder() {
-        let settings = "<?xml version=\"1.0\" ?><defaults version=\"1\"><default key=\"lastPatchPath\" \
-            value=\"/a\" type=\"1\"/><default key=\"userDataPath\" value=\"/mnt/Surge Data\" type=\"1\"/></defaults>";
-        assert_eq!(
-            user_data_path(settings),
-            Some(PathBuf::from("/mnt/Surge Data"))
+        let (absolute, relative) = match cfg!(windows) {
+            true => (r"D:\Surge Data", "Surge Data"),
+            false => ("/mnt/Surge Data", "mnt/Surge Data"),
+        };
+        let settings = format!(
+            "<?xml version=\"1.0\" ?><defaults version=\"1\"><default key=\"lastPatchPath\" \
+             value=\"/a\" type=\"1\"/><default key=\"userDataPath\" value=\"{absolute}\" \
+             type=\"1\"/></defaults>"
         );
+        assert_eq!(user_data_path(&settings), Some(PathBuf::from(absolute)));
         assert_eq!(
             user_data_path(&settings.replace("version=\"1\"", "version=\"2\"")),
             None
         );
-        assert_eq!(
-            user_data_path(&settings.replace("value=\"/mnt", "value=\"mnt")),
-            None
-        );
+        assert_eq!(user_data_path(&settings.replace(absolute, relative)), None);
         assert_eq!(user_data_path("<defaults version=\"1\"/>"), None);
     }
 }

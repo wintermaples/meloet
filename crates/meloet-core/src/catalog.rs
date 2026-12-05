@@ -134,7 +134,18 @@ fn is_other(kind: PluginKind) -> bool {
     )
 }
 
+/// What meloet does with a plugin's window. One the scan did not load (`Unknown`) is taken as
+/// one that opens until it is loaded and says.
+pub(crate) fn window_kind(editor: EditorKind) -> PluginWindowKind {
+    match editor {
+        EditorKind::X11 | EditorKind::Unknown => PluginWindowKind::Opens,
+        EditorKind::Unsupported => PluginWindowKind::NotYet,
+        EditorKind::None => PluginWindowKind::None,
+    }
+}
+
 fn entry(bundle: &std::path::Path, info: &PluginInfo, kind: PluginKind) -> Entry {
+    let window_kind = window_kind(info.editor);
     Entry {
         format: info.key.format(),
         key: info.key.to_string(),
@@ -142,12 +153,8 @@ fn entry(bundle: &std::path::Path, info: &PluginInfo, kind: PluginKind) -> Entry
         vendor: info.vendor.clone(),
         kind,
         bundle: bundle.to_path_buf(),
-        window: info.editor == EditorKind::X11,
-        window_kind: match info.editor {
-            EditorKind::X11 => PluginWindowKind::Opens,
-            EditorKind::Unsupported => PluginWindowKind::NotYet,
-            EditorKind::None => PluginWindowKind::None,
-        },
+        window: window_kind == PluginWindowKind::Opens,
+        window_kind,
     }
 }
 

@@ -11,11 +11,13 @@ use std::path::{Path, PathBuf};
 /// or by a test that points them at folders of its own.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PresetDirs {
-    /// The person's VST3 presets (`$HOME/.vst3/presets`): VST3 presets are written there.
+    /// The person's VST3 presets (`$HOME/.vst3/presets`; on Windows `VST3 Presets` of the
+    /// documents folder): VST3 presets are written there.
     pub vst3_user: Option<PathBuf>,
-    /// VST3 presets that came with plugins.
+    /// VST3 presets that came with plugins, or that other programs put for every user.
     pub vst3_shared: Vec<PathBuf>,
-    /// The person's LV2 folder (`$HOME/.lv2`): LV2 presets are written there.
+    /// The person's LV2 folder (`$HOME/.lv2`): LV2 presets are written there. `None` on
+    /// Windows, where LV2 is not read.
     pub lv2_user: Option<PathBuf>,
     /// The other folders of LV2 bundles.
     pub lv2_shared: Vec<PathBuf>,
@@ -27,7 +29,8 @@ impl PresetDirs {
         crate::os::presets::preset_dirs()
     }
 
-    /// Only the person's folders, under `home`, as `from_env` makes them.
+    /// Only the person's folders, under `home`, as `from_env` makes them on Linux. For tests,
+    /// on every OS.
     pub fn home(home: &Path) -> PresetDirs {
         PresetDirs {
             vst3_user: Some(home.join(".vst3/presets")),

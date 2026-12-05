@@ -13,6 +13,7 @@
 //! last plugin goes.
 
 mod com;
+mod moduleinfo;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -48,6 +49,7 @@ use vst3::Steinberg::{
 use vst3::{ComPtr, ComWrapper, Interface};
 
 use self::com::{EventList, Frame, Handler, HostApp, MemStream, ParamChanges};
+use self::moduleinfo::ModuleInfo;
 use super::outputs::{Outputs, Ports, SetShape, Side, is_on};
 use super::{
     Activation, Candidate, Controller, Door, Fade, Loaded, Opened, ProcessBlock, Processor, Read,
@@ -197,37 +199,56 @@ fn classes(factory: &ComPtr<IPluginFactory>) -> Vec<ClassInfo> {
     found
 }
 
-/// The classes `moduleinfo.json` lists, when the bundle has one that can be read. The module
-/// is not loaded for this.
-fn listed(bundle: &Path) -> Option<Vec<Candidate>> {
-    let text = [
-        "Contents/Resources/moduleinfo.json",
-        "Contents/moduleinfo.json",
-    ]
-    .iter()
-    .find_map(|at| std::fs::read(bundle.join(at)).ok())?;
-    let info: serde_json::Value = serde_json::from_slice(&text).ok()?;
-    let mut found = Vec::new();
-    for class in info.get("Classes")?.as_array()? {
-        if class.get("Category")?.as_str()? != AUDIO_MODULE_CLASS {
-            continue;
-        }
-        let key = PluginKey::vst3(class.get("CID")?.as_str()?).ok()?;
-        found.push(Candidate {
-            id: key.id().to_string(),
-            name: class
-                .get("Name")
-                .and_then(|n| n.as_str())
-                .map(str::to_owned),
-        });
+thread_local! {
+    /// The `moduleinfo.json` of each bundle, as it read (`None`: it did not). Main thread
+    /// only; read once, since a bundle with hundreds of classes is asked once for each.
+    static MODULE_INFOS: RefCell<HashMap<PathBuf, Option<Rc<ModuleInfo>>>> =
+        RefCell::new(HashMap::new());
+}
+
+fn module_info(bundle: &Path) -> Option<Rc<ModuleInfo>> {
+    if let Some(info) = MODULE_INFOS.with_borrow(|m| m.get(bundle).cloned()) {
+        return info;
     }
-    Some(found)
+    let info = moduleinfo::read(bundle).map(Rc::new);
+    MODULE_INFOS.with_borrow_mut(|m| m.insert(bundle.to_path_buf(), info.clone()));
+    info
+}
+
+/// The plugin `id` as the bundle's `moduleinfo.json` tells of it, without loading the module:
+/// when the file gives the plugin's name and its sub-categories, and the library of this
+/// processor is in the bundle. Its window and its channels are not known then
+/// ([`EditorKind::Unknown`], 0 and 0).
+fn described(bundle: &Path, id: &str) -> Option<PluginInfo> {
+    if !os::vst3::library(bundle).ok()?.is_file() {
+        return None;
+    }
+    let info = module_info(bundle)?;
+    let class = info.classes.iter().find(|class| class.id == id)?;
+    let name = class.name.clone().filter(|name| !name.is_empty())?;
+    let vendor = (class.vendor.iter().chain(&info.vendor)).find(|vendor| !vendor.is_empty());
+    Some(PluginInfo {
+        key: PluginKey::vst3(id).ok()?,
+        name,
+        vendor: vendor.cloned().unwrap_or_default(),
+        version: class.version.clone().unwrap_or_default(),
+        kind: PluginKind::from_vst3(class.sub_categories.as_ref()?),
+        editor: EditorKind::Unknown,
+        audio_inputs: 0,
+        audio_outputs: 0,
+    })
 }
 
 /// The plugins of the bundle; `Err` when the bundle cannot be read.
 pub fn list(bundle: &Path) -> Result<Vec<Candidate>, String> {
-    if let Some(found) = listed(bundle) {
-        return Ok(found);
+    if let Some(info) = module_info(bundle) {
+        let classes = info.classes.iter();
+        return Ok(classes
+            .map(|class| Candidate {
+                id: class.id.clone(),
+                name: class.name.clone(),
+            })
+            .collect());
     }
     let module = module(bundle)?;
     Ok(module
@@ -413,8 +434,12 @@ fn find<'a>(module: &'a Module, id: &str) -> Result<&'a ClassInfo, String> {
         .ok_or_else(|| format!("no class {id} in the bundle"))
 }
 
-/// Reads one plugin of [`list`]; `Err` when that plugin cannot be read.
+/// Reads one plugin of [`list`]; `Err` when that plugin cannot be read. What
+/// `moduleinfo.json` tells of it is enough; else the module is loaded and the plugin made.
 pub fn probe(bundle: &Path, id: &str) -> Result<PluginInfo, String> {
+    if let Some(info) = described(bundle, id) {
+        return Ok(info);
+    }
     let module = module(bundle)?;
     let class = find(&module, id)?;
     let instance = Instance::create(&module, &class.cid, Door::default())?;

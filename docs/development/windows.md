@@ -49,7 +49,7 @@ The versions are those of `.github/workflows/ci.yml` (Rust 1.100.0, Node.js 26.1
 - **Links.** `ln -s` in Git Bash copies the folder. `scripts/link-dir.sh <target> <link>` makes a symlink on Linux and a junction on Windows (no administrator rights, no Developer Mode): for `ui/node_modules` in a worktree and for the sound pack beside a build.
 - **File names.** The disk does not tell `Tip.svelte` from `tip.svelte`. Two files of one folder whose names differ only in case, or whose import names do (`Tip.svelte` and `tip.svelte.ts`), break the screen's checks on Windows; `node tools/arch/ui_graph.mjs --check` fails on them on every OS.
 - **Paths in tests.** `new URL(import.meta.url).pathname` is `/C:/…` on Windows. The screen's tests use `filePath(import.meta.url)` of `ui/tests/support/here.ts`.
-- **The license list.** `NOTICE` and the list of 「meloet について」 name the parts of the Linux build, the only one shipped. On Windows `tools/licenses/inventory.mjs` lists the parts of the Linux target too, so `node licenses/check.mjs` gives the same answer on both.
+- **The license list.** `NOTICE` and the list of 「meloet について」 name the parts of the Linux build and of the Windows build together; `tools/licenses/inventory.mjs` reads both targets on either OS (offline: `cargo fetch --locked` brings the sources of both), so `node licenses/check.mjs` gives the same answer on both. `NOTICE` also names what the installer carries (`licenses/installer.json`).
 
 ## Checks
 

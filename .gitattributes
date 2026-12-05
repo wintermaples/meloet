@@ -4,6 +4,7 @@
 
 # Third-party material kept byte for byte.
 licenses/sounds/** -text
+licenses/windows-installer/** -text
 
 *.png binary
 *.ico binary

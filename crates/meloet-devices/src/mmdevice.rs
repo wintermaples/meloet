@@ -1,7 +1,10 @@
 //! What was read from Windows' MMDevice API, as plain data, and the pure steps that turn it into
 //! a picture. Outside `windows/` so that its tests run on every OS.
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::{BTreeMap, HashSet},
+    time::{Duration, Instant},
+};
 
 use crate::{
     Availability, ClockSettings, DevicesPicture, Endpoint, Friendly, LinkKind, facts::Direction,
@@ -87,10 +90,21 @@ pub(crate) fn build_picture(facts: &Facts) -> DevicesPicture {
     };
     let endpoints = |list: &[EndpointFacts], default: Option<&str>, direction| {
         let is_default = |e: &&EndpointFacts| Some(e.id.as_str()) == default;
-        (list.iter().filter(is_default))
+        let ordered: Vec<&EndpointFacts> = (list.iter().filter(is_default))
             .chain(list.iter().filter(|e| !is_default(e)))
+            .collect();
+        let mut out: Vec<Endpoint> = (ordered.iter())
             .map(|e| endpoint(e, direction, shared_stable_id(e)))
-            .collect()
+            .collect();
+        let names = numbered_names(
+            &(ordered.iter().zip(&out))
+                .map(|(f, e)| (f.id.as_str(), e.name.as_str()))
+                .collect::<Vec<_>>(),
+        );
+        for (e, name) in out.iter_mut().zip(names) {
+            e.name = name;
+        }
+        out
     };
     DevicesPicture {
         outputs: endpoints(
@@ -134,6 +148,36 @@ fn endpoint(e: &EndpointFacts, direction: Direction, shared_stable_id: bool) -> 
         device_description: filled(e.interface_name.as_deref()).map(str::to_owned),
         channels: e.channels.map(|c| c.min(255) as u8),
     }
+}
+
+/// The names to show for `(endpoint id, name)` of one direction, in the same order. Of the
+/// endpoints that share a name, the one with the smallest endpoint id keeps it and the others
+/// get `#2`, `#3`, … in the order of their ids (the form of a keyboard's id), so the numbers
+/// stay the same from one listing to the next. A number that would give a name already there is
+/// passed over.
+fn numbered_names(list: &[(&str, &str)]) -> Vec<String> {
+    let mut out: Vec<String> = list.iter().map(|(_, name)| (*name).to_owned()).collect();
+    let mut taken: HashSet<String> = out.iter().cloned().collect();
+    let mut groups: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (i, (_, name)) in list.iter().enumerate() {
+        groups.entry(name).or_default().push(i);
+    }
+    for (name, mut indices) in groups.into_iter().filter(|(_, g)| g.len() > 1) {
+        indices.sort_by_key(|&i| list[i].0);
+        let mut n = 2;
+        for &i in &indices[1..] {
+            let numbered = loop {
+                let candidate = format!("{name}#{n}");
+                n += 1;
+                if !taken.contains(&candidate) {
+                    break candidate;
+                }
+            };
+            taken.insert(numbered.clone());
+            out[i] = numbered;
+        }
+    }
+    out
 }
 
 fn filled(text: Option<&str>) -> Option<&str> {
@@ -367,6 +411,50 @@ mod tests {
         assert_eq!(ids(&picture.inputs), ["a", "b", "c", "d"]);
         assert_eq!(picture.clock, ClockSettings::default());
         assert_eq!(build_picture(&Facts::default()), DevicesPicture::default());
+    }
+
+    #[test]
+    fn twins_get_numbers_in_the_order_of_their_endpoint_ids() {
+        assert_eq!(
+            numbered_names(&[("c", "マイク"), ("b", "ヘッドホン"), ("a", "マイク")]),
+            ["マイク#2", "ヘッドホン", "マイク"]
+        );
+        assert_eq!(
+            numbered_names(&[("3", "M"), ("1", "M"), ("2", "M"), ("0", "S")]),
+            ["M#3", "M", "M#2", "S"]
+        );
+        assert_eq!(
+            numbered_names(&[("a", "M"), ("b", "M"), ("c", "M#2")]),
+            ["M", "M#3", "M#2"],
+            "a name that is there already is passed over"
+        );
+        assert_eq!(numbered_names(&[("a", "M"), ("b", "m")]), ["M", "m"]);
+        assert!(numbered_names(&[]).is_empty());
+    }
+
+    #[test]
+    fn twins_are_told_apart_in_each_direction_alone_whatever_comes_first() {
+        let named = |id: &str, name: &str| EndpointFacts {
+            description: Some(name.into()),
+            ..facts(id, State::Active)
+        };
+        let picture = build_picture(&Facts {
+            outputs: vec![named("o1", "マイク"), named("o2", "スピーカー")],
+            inputs: vec![
+                named("{0.0.1}.{b}", "マイク"),
+                named("{0.0.1}.{a}", "マイク"),
+                named("{0.0.1}.{c}", "ライン"),
+            ],
+            default_input: Some("{0.0.1}.{b}".into()),
+            ..Default::default()
+        });
+        let names = |l: &[Endpoint]| l.iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&picture.outputs), ["マイク", "スピーカー"]);
+        assert_eq!(names(&picture.inputs), ["マイク#2", "マイク", "ライン"]);
+        assert_eq!(
+            picture.inputs[0].id, "{0.0.1}.{b}",
+            "the id does not change"
+        );
     }
 
     #[test]

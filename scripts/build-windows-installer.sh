@@ -61,7 +61,8 @@ rm -rf "$target/release/bundle/nsis"
 
 failed=0
 for program in "$target/release/meloet.exe" "$bin"/*.exe; do
-  # MELOET_AI_PIPE is the bridge's own setting on Windows (architecture 10, "The bridge on Windows").
+  # MELOET_AI_PIPE is the bridge's own setting on Windows, kept in the shipped bridge as the owner
+  # decided (architecture 10, "MELOET_AI_PIPE in the shipped bridge").
   if grep -aoE "$rust_names" "$program" | grep -vx 'MELOET_AI_PIPE' | sort | uniq -c | grep .; then
     echo "build-windows-installer: $(basename "$program") has the names of the development hooks above" >&2
     failed=1

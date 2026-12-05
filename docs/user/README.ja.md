@@ -111,6 +111,12 @@ Claude Desktop（Linux 版はベータです）では、設定のファイル `~
 
 設定のファイルの場所と書きかたは、AI のアプリの版によって変わることがあります。
 
+Windows では、橋は `%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe` にあります（インストーラーは PATH に足しません）。Claude Code では、コマンドプロンプトで次を 1 回打ちます。ほかの AI のアプリには、この場所を `C:\Users\<ユーザー名>\AppData\Local\Programs\meloet\meloet-mcp.exe` のように書きます。
+
+```bat
+claude mcp add --transport stdio --scope user meloet -- "%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe"
+```
+
 ### AI が書いた物を戻す
 
 AI が曲に書いた物は、ふつうの操作と同じように、取り消しの履歴に 1 手ずつ出ます。気に入らなければ、「取り消す」（Ctrl+Z）や「取り消しの履歴」の帯（H）で戻せます。AI がまとめて変えた物は 1 手なので、1 回で戻ります。
@@ -137,6 +143,14 @@ AI がまとめて変えている間（ふつうは一瞬です）、あなた�
 - インターネットにつながっていないと出たら、つながってから「もう一度」を押します。取った所までは残っています。
 - ディスクがいっぱいと出たら、`~/.local/share` のあるディスクに、言われた分の空きを作ります。
 - こわれていたと出たら、しばらくしてから、もう一度ためしてください。
+
+### 長い場所の名前（Windows）
+
+Windows では、260 文字をこえる場所（フォルダとファイルの名前をつなげた物）は、Windows の「長いパス」の設定がオンのときだけ使えます。meloet はこの設定を変えません。オンにするには、管理者がコマンドプロンプトで次を打ちます。
+
+```bat
+reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f
+```
 
 ### ようすを見る（ログ）
 

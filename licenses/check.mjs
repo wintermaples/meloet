@@ -131,6 +131,20 @@ if (existsSync(soundsPath)) {
   console.log(`OK  parts inside crates checked: ${up.length} (${vendored} vendored files match their sha256)`);
 }
 
+// 4c. the work of others inside the Windows installer (licenses/installer.json): license allowed, texts kept
+{
+  const parts = JSON.parse(readFileSync(join(here, "installer.json"), "utf8")).installer;
+  // NSIS's LZMA module: CPL-1.0, with NSIS's special exception for code linked to it; its source is named in NOTICE.
+  const installerOk = new Set(["CPL-1.0"]);
+  for (const p of parts) {
+    const name = `installer: ${p.title}`;
+    if (!spdxOk(p.license, installerOk) || FORBIDDEN.test(p.license)) fail(`${name}: ${p.license}`);
+    for (const f of [p.text, p.also].filter(Boolean))
+      if (!f.startsWith("licenses/windows-installer/") || !existsSync(join(root, f))) fail(`${name}: no license text at ${f}`);
+  }
+  console.log(`OK  parts inside the Windows installer checked: ${parts.length}`);
+}
+
 // 5. NOTICE and the about dialog's list (tools/licenses/inventory.mjs) still match what ships
 {
   const { stale } = await import("../tools/licenses/inventory.mjs");

@@ -6,9 +6,10 @@
 //   node tools/licenses/inventory.mjs check        exit 1 when NOTICE or licenses.json no longer match the parts
 //
 // Rust: the crates inside the binaries meloet ships (BINARIES: the app, the plugin host process and the AI bridge), for
-// the target of this PC: cargo tree from each over normal dependencies only (as `cargo build -p` resolves
-// features); dev and build dependencies, proc-macro crates (they run in the compiler, nothing of them is
-// linked) and the workspace crates are left out. Licenses and folders come from cargo metadata.
+// every target meloet is built for (TARGETS: Linux and Windows), on any OS: cargo tree from each over normal
+// dependencies only (as `cargo build -p` resolves features); dev and build dependencies, proc-macro crates (they run
+// in the compiler, nothing of them is linked) and the workspace crates are left out. Licenses and folders come from
+// cargo metadata. Both reads are offline: the sources of every target must be there (`cargo fetch --locked`).
 // A crate made from somebody else's work whose text the crate does not carry (bindings generated from
 // headers) has that text in licenses/upstream.json; it goes into NOTICE and beside the crate's own texts.
 // npm: the packages whose modules or files end up in the bundle that `vite build` writes (the dependencies of
@@ -29,6 +30,7 @@ export const NOTICE_PATH = "NOTICE";
 /** The workspace crates that are shipped as programs. */
 export const BINARIES = ["meloet-app", "meloet-plughost", "meloet-mcp"];
 export const UPSTREAM_PATH = join("licenses", "upstream.json");
+export const INSTALLER_PATH = join("licenses", "installer.json");
 
 const TEXT_FILE = /^(licen[cs]e|copying|copyright|notice|unlicense)([-._].*)?$/i;
 const FONT_PACKAGE = /^@fontsource\//;
@@ -48,12 +50,11 @@ export function licenseGroup(expr) {
   return e.split(" OR ").sort((a, b) => a.localeCompare(b, "en")).join(" OR ");
 }
 
-/** The target the parts are listed for: this PC's, or on Windows, where no meloet is shipped yet, the Linux one NOTICE is written for. */
-function listedTarget() {
-  const out = execFileSync("rustc", ["-vV"], { encoding: "utf8" });
-  const host = /^host: (.+)$/m.exec(out)[1].trim();
-  return host.includes("-windows-") ? "x86_64-unknown-linux-gnu" : host;
-}
+/**
+ * The targets meloet is built for. NOTICE and the about dialog hold one list for all of them (the parts of
+ * every build), so the list is the same on every OS and on every PC.
+ */
+export const TARGETS = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"];
 
 function cargoMetadata(root, target) {
   const json = execFileSync(
@@ -96,6 +97,16 @@ export function upstreamParts(root = ROOT) {
 }
 
 /**
+ * The work of others inside the Windows installer, not inside meloet's programs (only NOTICE names it):
+ * [{ title, copyright, license, source, text, also? }], `text` and `also` files under licenses/.
+ */
+export function installerParts(root = ROOT) {
+  const path = join(root, INSTALLER_PATH);
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, "utf8")).installer;
+}
+
+/**
  * The name and version of copied source files (`vendored`), read from the title ("Signalsmith Stretch 1.4.0 (...)"):
  * the about dialog shows them as a part of their own, and its full text is keyed by `name@version`.
  */
@@ -107,15 +118,20 @@ export function vendoredPart(u) {
 
 /** Crates linked into the shipped binaries: [{ name, version, license, repository, dir }]. Details from cargo metadata. */
 export function rustParts(root = ROOT) {
-  const target = listedTarget();
-  const meta = cargoMetadata(root, target);
-  const built = builtCrates(root, target);
-  const workspace = new Set(meta.workspace_members);
-  for (const binary of BINARIES)
-    if (!built.has(`${binary}@${meta.packages.find((p) => p.name === binary)?.version}`)) throw new Error(`cargo tree did not list ${binary}`);
-  const seen = meta.packages.filter((p) => !workspace.has(p.id) && built.has(`${p.name}@${p.version}`)).map((p) => p.id);
-  const pkgs = new Map(meta.packages.map((p) => [p.id, p]));
-  return seen
+  const pkgs = new Map();
+  const seen = new Set();
+  for (const target of TARGETS) {
+    const meta = cargoMetadata(root, target);
+    const built = builtCrates(root, target);
+    const workspace = new Set(meta.workspace_members);
+    for (const binary of BINARIES)
+      if (!built.has(`${binary}@${meta.packages.find((p) => p.name === binary)?.version}`)) throw new Error(`cargo tree did not list ${binary} for ${target}`);
+    for (const p of meta.packages) {
+      pkgs.set(p.id, p);
+      if (!workspace.has(p.id) && built.has(`${p.name}@${p.version}`)) seen.add(p.id);
+    }
+  }
+  return [...seen]
     .map((id) => pkgs.get(id))
     .map((p) => ({
       name: p.name,
@@ -263,7 +279,7 @@ export async function makeList(root = ROOT) {
 }
 
 /** NOTICE at the top of the repository. Goes out with meloet. */
-export function noticeText(list) {
+export function noticeText(list, installer = []) {
   const out = [];
   const line = (s = "") => out.push(s);
   line("meloet");
@@ -306,6 +322,19 @@ export function noticeText(list) {
       line(`  ${u.copyright}`);
       line(`  source: ${u.source}`);
       line(`  license: ${u.license}; the text is in ${u.text}`);
+      line();
+    }
+  }
+  if (installer.length) {
+    line("== The Windows installer");
+    line();
+    line("The installer of meloet for Windows carries these parts; meloet itself does not.");
+    line();
+    for (const p of installer) {
+      line(p.title);
+      line(`  ${p.copyright}`);
+      line(`  source: ${p.source}`);
+      line(`  license: ${p.license}; the text is in ${[p.text, p.also].filter(Boolean).join(" and ")}`);
       line();
     }
   }
@@ -400,7 +429,7 @@ export async function stale(root = ROOT) {
   const out = [];
   const same = (path, want) => existsSync(join(root, path)) && readFileSync(join(root, path), "utf8") === want;
   if (!same(LIST_PATH, listJson(list))) out.push(LIST_PATH);
-  if (!same(NOTICE_PATH, noticeText(list))) out.push(NOTICE_PATH);
+  if (!same(NOTICE_PATH, noticeText(list, installerParts(root)))) out.push(NOTICE_PATH);
   return out;
 }
 
@@ -410,7 +439,7 @@ async function main(argv) {
     const list = await makeList(ROOT);
     mkdirSync(dirname(join(ROOT, LIST_PATH)), { recursive: true });
     writeFileSync(join(ROOT, LIST_PATH), listJson(list));
-    writeFileSync(join(ROOT, NOTICE_PATH), noticeText(list));
+    writeFileSync(join(ROOT, NOTICE_PATH), noticeText(list, installerParts(ROOT)));
     const crates = list.parts.filter((p) => p.kind === "crate").length;
     console.log(`wrote ${NOTICE_PATH} and ${LIST_PATH}: ${crates} crates, ${list.parts.length - crates} npm packages, ${list.fonts.length} fonts, ${list.sounds.length} sound sources`);
   } else if (cmd === "texts" && arg) {

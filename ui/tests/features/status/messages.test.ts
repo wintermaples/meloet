@@ -18,6 +18,11 @@ describe("statusTexts", () => {
     expect(words(shown({ id: "nothingToUndo" }))).toBe(t("msg.nothingToUndo"));
   });
 
+  it("says a file only in the cloud is downloaded as it is used", () => {
+    const { shown } = statusTexts(inputs());
+    expect(words(shown({ id: "materialOnlineOnly" }))).toBe("このファイルはまだ PC にありません。使うと、ダウンロードします。");
+  });
+
   it("names the undo key of the platform it is given", () => {
     const other = words(statusTexts(inputs()).shown({ id: "trackDeleted", track: piano }));
     const mac = words(statusTexts(inputs({ platform: "mac" })).shown({ id: "trackDeleted", track: piano }));

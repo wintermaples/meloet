@@ -35,4 +35,10 @@ key: MaterialKey | null,
 /**
  * The star of the shelf (`ShelfCommand::ToggleMaterialStar`).
  */
-star: boolean, };
+star: boolean, 
+/**
+ * Its bytes are not on this PC (a OneDrive file "online only" on Windows): it was listed
+ * without being opened, so `length_ms` is `None` and the key and the tempo are its
+ * name's. Trying or placing it makes Windows fetch it (`StatusMessage::MaterialOnlineOnly`).
+ */
+onlineOnly: boolean, };

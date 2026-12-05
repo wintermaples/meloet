@@ -1,6 +1,7 @@
 // The fake's part of the materials of the shelf. The fake reads no folder and plays nothing: two made-up folders as
 // the proposal card's picture has them; choosing a row only marks it as sounding, a star and taking a folder off change the list,
-// and placing says on the status line what Rust would have put in (no clip is made here).
+// and placing says on the status line what Rust would have put in (no clip is made here). A row only in the cloud is made
+// ready (「読み込み中」) when chosen, and its use says so on the status line, as Rust does.
 import type { FakeState } from "./fake";
 import type { Change, Command, MaterialView, MaterialsView } from "../src/bridge/types";
 
@@ -13,6 +14,7 @@ const item = (id: number, folder: number, path: string, lengthMs: number | null,
   tempoGuessed: false,
   key: null,
   star: false,
+  onlineOnly: false,
   ...more,
 });
 
@@ -36,18 +38,34 @@ export function fakeMaterials(): MaterialsView {
   };
 }
 
+/**
+ * The same folders with a file of each only in the cloud (OneDrive's "online only"): listed without being read, so no length;
+ * the tempo and the key are their names'.
+ */
+export function fakeMaterialsOnlineOnly(): MaterialsView {
+  const view = fakeMaterials();
+  const cloud = { onlineOnly: true };
+  view.items.splice(0, 0, item(15, 1, "fill_snare_100bpm.wav", null, 10_000, cloud));
+  view.items.splice(6, 0, item(23, 2, "bass_slide_Dm.wav", null, null, { ...cloud, key: { root: 2, minor: true } }));
+  return view;
+}
+
+const ONLINE_ONLY: Change = { section: "status", value: { message: { id: "materialOnlineOnly" } } };
+
 /** `null`: not this command. */
 export function reduceMaterials(state: FakeState, command: Command): Change[] | null {
   const shelf = state.shelf;
   const materials = state.materials;
+  const onlineOnly = (id: number | null) => materials.items.some((i) => i.id === id && i.onlineOnly);
   switch (command.type) {
-    case "selectMaterial":
-      return [
-        {
-          section: "shelf",
-          value: { ...shelf, material: command.material === null ? null : { material: command.material, state: "playing" } },
-        },
-      ];
+    case "selectMaterial": {
+      const cloud = onlineOnly(command.material);
+      const chosen: Change = {
+        section: "shelf",
+        value: { ...shelf, material: command.material === null ? null : { material: command.material, state: cloud ? "loading" : "playing" } },
+      };
+      return cloud ? [chosen, ONLINE_ONLY] : [chosen];
+    }
     case "stopMaterial":
       return shelf.material ? [{ section: "shelf", value: { ...shelf, material: { ...shelf.material, state: "stopped" } } }] : [];
     case "toggleMaterialStar":
@@ -74,6 +92,7 @@ export function reduceMaterials(state: FakeState, command: Command): Change[] | 
     case "placeMaterial": {
       const found = materials.items.find((i) => i.id === command.material);
       if (!found) return [];
+      if (found.onlineOnly) return [ONLINE_ONLY];
       const file = found.path.slice(found.path.lastIndexOf("/") + 1);
       return [
         {

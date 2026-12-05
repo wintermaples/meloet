@@ -43,6 +43,8 @@ struct Item {
     key: Option<MaterialKey>,
     /// What its onsets said once they were asked: `Some(None)`, no beat.
     guessed: Option<Option<Tempo>>,
+    /// Its bytes are not on this PC, as far as the look and what was read since know.
+    online_only: bool,
 }
 
 impl Item {
@@ -63,6 +65,7 @@ impl Item {
             frames: found.frames,
             rate: found.rate,
             guessed: None,
+            online_only: found.online_only,
         }
     }
 
@@ -157,6 +160,9 @@ pub(super) struct MaterialSide {
     /// The sound made last, for the material, the song's tempo (hundredths) and the rate it
     /// was made for: chosen again, it sounds at once.
     made: Option<(u32, u32, u32, Arc<MaterialSound>)>,
+    /// Files whose bytes were not on this PC being brought into the song, by the ticket of
+    /// the bringing: once one is in, it is on this PC.
+    fetching: Vec<(u64, PathBuf)>,
     view: MaterialsView,
     view_stale: bool,
 }
@@ -183,6 +189,7 @@ impl MaterialSide {
             waiting_place: None,
             learned: HashMap::new(),
             made: None,
+            fetching: Vec::new(),
             view: MaterialsView::default(),
             view_stale: true,
         };
@@ -266,6 +273,7 @@ impl MaterialSide {
                     tempo_guessed: i.name_tempo.is_none() && i.tempo().is_some(),
                     key: i.key,
                     star: self.stars.contains(&i.path),
+                    online_only: i.online_only,
                 })
                 .collect(),
             scanning: self.scanning.is_some(),
@@ -481,6 +489,9 @@ impl Model {
             self.play_material_sound(sound, effects);
             return;
         }
+        if item.online_only {
+            self.notice = Some(StatusMessage::MaterialOnlineOnly);
+        }
         self.materials.last_trial += 1;
         let ticket = self.materials.last_trial;
         self.materials.trial = TrialState::Loading { ticket, id, play };
@@ -544,6 +555,8 @@ impl Model {
         match news.result {
             Ok(trial) => {
                 if let Some(item) = self.materials.item_mut(id) {
+                    // Read, so on this PC now.
+                    item.online_only = false;
                     if let Some(frames) = trial.frames {
                         item.length_known(frames, trial.file_rate);
                     }
@@ -645,7 +658,24 @@ impl Model {
         let map = TempoMap::new(&self.play.song().doc.timeline);
         let song = map.tempo_at(tick as f64);
         let tempo = (item.tempo()).and_then(|t| Tempo::from_bpm(fold_tempo(t.bpm(), song)));
-        self.bring_material(item.path.clone(), track, tick, tempo, at_line, effects);
+        let ticket = self.bring_material(item.path.clone(), track, tick, tempo, at_line, effects);
+        if item.online_only {
+            self.notice = Some(StatusMessage::MaterialOnlineOnly);
+            self.materials.fetching.push((ticket, item.path));
+        }
+    }
+
+    /// The bringing `ticket` is over; `taken`: a file of it is in the work place.
+    pub(super) fn materials_brought(&mut self, ticket: u64, taken: bool) {
+        let side = &mut self.materials;
+        let Some(at) = side.fetching.iter().position(|(t, _)| *t == ticket) else {
+            return;
+        };
+        let (_, path) = side.fetching.remove(at);
+        if taken && let Some(item) = side.items.iter_mut().find(|i| i.path == path) {
+            item.online_only = false;
+            side.view_stale = true;
+        }
     }
 
     /// After every input: a closed shelf ends the trial and the choice, a trial over its

@@ -1,6 +1,7 @@
 <!-- The 「素材」 list of the shelf (spec 3; the proposal card's picture). The person's folders, each a heading
      (open at first, folded and opened by a press, right-click 「さがしなおす」「棚から外す」), and their loops and one-shots: star, ▶ / ■,
-     the file's name and on the right 「0.4 秒」 or 「2 小節 ・ 120 → 96」 (and the key). A press chooses a row and it sounds at the
+     the file's name and on the right 「0.4 秒」 or 「2 小節 ・ 120 → 96」 (and the key), or 「クラウドにだけあります」 for a file
+     that is not on the PC (the owner; its use says so on the status line, from Rust). A press chooses a row and it sounds at the
      song's tempo (Rust: SelectMaterial); held and moved, it is placed on the arrange where it is let go of (materialDrag.svelte.ts).
      Rows and headings are all part.shelfrow.height high: only the visible ones are made. -->
 <script lang="ts">
@@ -142,6 +143,8 @@
       <span class="m-lbl" data-test="material-loading">{t("shelf.sampleLoading")}</span>
     {:else if chosen && pick?.state === "unreadable"}
       <span class="m-lbl" data-test="material-unreadable">{t("material.unreadable")}</span>
+    {:else if r.item.onlineOnly}
+      <span class="m-lbl" data-test="material-online-only">{t("material.onlineOnly")}</span>
     {:else if r.item.tempoGuessed}
       <span class="m-num m-lbl detail" use:tip={t("material.guessed")} data-test="material-detail">{materialDetail(r.item, songBpm, quartersPerBar)}</span>
     {:else}

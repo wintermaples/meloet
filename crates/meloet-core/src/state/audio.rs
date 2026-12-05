@@ -257,7 +257,7 @@ impl Model {
     /// A material of the shelf goes in as a file let go of over the arrange
     /// does, on the vocal track `track` (`None`: the selected one when it is a vocal track,
     /// else a new one, for `at_line`; a new one otherwise) from `tick`, following the song's
-    /// tempo when it has a `tempo`.
+    /// tempo when it has a `tempo`. Returns the ticket of the bringing.
     pub(super) fn bring_material(
         &mut self,
         path: PathBuf,
@@ -266,7 +266,7 @@ impl Model {
         tempo: Option<meloet_model::Tempo>,
         at_line: bool,
         effects: &mut Vec<Effect>,
-    ) {
+    ) -> u64 {
         let doc = &self.play.song().doc;
         let vocal = |id: u32| doc.track(TrackId(id)).is_some_and(|t| t.kind.is_vocal());
         let selected = (self.play.song().session.play_target.map(|t| t.0)).filter(|_| at_line);
@@ -279,6 +279,7 @@ impl Model {
         };
         self.audio.clip_panel = true;
         self.bring(vec![path], target, effects);
+        self.audio.last_ticket
     }
 
     /// The AI link brings one file in, as 「音のファイルを入れる…」 does once it is picked.
@@ -320,6 +321,8 @@ impl Model {
     pub(super) fn audio_news(&mut self, news: AudioNews) {
         match news {
             AudioNews::Brought { ticket, files } => {
+                let taken = files.iter().any(|f| matches!(f, Brought::In(_)));
+                self.materials_brought(ticket, taken);
                 let Some(at) = self.audio.bringing.iter().position(|b| b.ticket == ticket) else {
                     return;
                 };

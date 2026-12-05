@@ -110,6 +110,99 @@ fn a_folder_is_looked_through_in_the_order_of_names_without_hidden_ones() {
 
     let (missing, _) = scan_folder(&dir.join("nothing here"), 10, &never, &mut |_| {});
     assert!(missing);
+    assert!(found.iter().all(|f| !f.online_only));
+}
+
+#[test]
+fn a_file_whose_bytes_are_elsewhere_is_listed_without_being_opened() {
+    let dir = temp_dir("r14x3-materials");
+    clicks(&dir.join("here 120bpm.wav"), 48_000, 1, 2.0, 120.0);
+    // Opened, neither would read as audio: listed only when nothing opened them.
+    std::fs::write(dir.join("cloud pad_Am_90bpm.wav"), "not audio").unwrap();
+    std::fs::write(dir.join("broken.wav"), "not audio").unwrap();
+    std::fs::write(dir.join("cloud notes.txt"), "not audio").unwrap();
+    let asked = std::cell::RefCell::new(Vec::new());
+    let elsewhere = |path: &Path, meta: &std::fs::Metadata| {
+        assert!(meta.is_file());
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        asked.borrow_mut().push(name.clone());
+        name.starts_with("cloud")
+    };
+    let mut found = Vec::new();
+    let (missing, cut) = scan_folder_with(&dir, 100, &never, &elsewhere, &mut |b| found.extend(b));
+    assert_eq!((missing, cut), (false, false));
+    let listed: Vec<(&str, Option<u64>, u32, bool)> = (found.iter())
+        .map(|f| (f.rel.as_str(), f.frames, f.rate, f.online_only))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("cloud pad_Am_90bpm.wav", None, 0, true),
+            ("here 120bpm.wav", Some(96_000), 48_000, false),
+        ]
+    );
+    // Only audio files are asked about.
+    let mut asked = asked.into_inner();
+    asked.sort();
+    assert_eq!(
+        asked,
+        ["broken.wav", "cloud pad_Am_90bpm.wav", "here 120bpm.wav"]
+    );
+}
+
+/// A file marked offline (as OneDrive's "online only" files are; `SetFileAttributesW` takes
+/// the two `RECALL_*` attributes without setting them) is listed while it is held open with
+/// no sharing: nothing opened it. A file held so that is not marked cannot be read, and is
+/// not listed.
+#[cfg(windows)]
+#[test]
+fn a_file_marked_offline_on_windows_is_listed_and_never_opened() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let attrib = |sign: &str, path: &Path| {
+        let out = std::process::Command::new("attrib")
+            .arg(sign)
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "attrib {sign}: {out:?}");
+    };
+    let hold = |path: &Path| {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(path)
+            .unwrap()
+    };
+    let dir = temp_dir("r14x3-materials");
+    let (cloud, held, here) = (
+        dir.join("雲 120bpm.wav"),
+        dir.join("held.wav"),
+        dir.join("here.wav"),
+    );
+    for path in [&cloud, &held, &here] {
+        clicks(path, 48_000, 1, 1.0, 120.0);
+    }
+    attrib("+O", &cloud);
+    let holds = (hold(&cloud), hold(&held));
+    assert!(
+        std::fs::File::open(&held).is_err(),
+        "a file held so cannot be opened"
+    );
+    let mut found = Vec::new();
+    scan_folder(&dir, 100, &never, &mut |b| found.extend(b));
+    drop(holds);
+    attrib("-O", &cloud);
+    let listed: Vec<(&str, Option<u64>, bool)> = (found.iter())
+        .map(|f| (f.rel.as_str(), f.frames, f.online_only))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("here.wav", Some(48_000), false),
+            ("雲 120bpm.wav", None, true)
+        ]
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

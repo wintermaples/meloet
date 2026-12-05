@@ -30,6 +30,17 @@ fn found(rel: &str, seconds: f64) -> Found {
         rel: rel.to_owned(),
         frames: Some((seconds * 48_000.0) as u64),
         rate: 48_000,
+        online_only: false,
+    }
+}
+
+/// A file whose bytes are not on this PC: listed without being read.
+fn in_the_cloud(rel: &str) -> Found {
+    Found {
+        frames: None,
+        rate: 0,
+        online_only: true,
+        ..found(rel, 0.0)
     }
 }
 
@@ -302,6 +313,7 @@ fn a_file_or_folder_whose_name_json_cannot_hold_takes_no_star_and_is_not_added()
             rel: "\u{FFFD}T\u{FFFD}E.wav".to_owned(),
             frames: Some(48_000),
             rate: 48_000,
+            online_only: false,
         }],
         done: true,
         missing: false,
@@ -672,6 +684,7 @@ fn a_plain_number_is_read_as_a_tempo_once_the_length_is_known() {
         rel: "bass_96.mp3".into(),
         frames: None,
         rate: 44_100,
+        online_only: false,
     };
     m.handle(Input::MaterialsScan(ScanNews::Found {
         ticket,
@@ -706,4 +719,135 @@ fn a_plain_number_is_read_as_a_tempo_once_the_length_is_known() {
     let read = item(&m);
     assert_eq!((read.tempo_centi, read.tempo_guessed), (Some(9_600), false));
     assert_eq!(read.length_ms, Some(10_000));
+}
+
+/// A new look finds `files` in the folder.
+fn looked(m: &mut Model, files: Vec<Found>) {
+    let effects = cmd(m, Command::Shelf(ShelfCommand::RescanMaterials));
+    let ticket = (effects.iter())
+        .find_map(|e| match e {
+            Effect::ScanMaterials { ticket, .. } => Some(*ticket),
+            _ => None,
+        })
+        .expect("a look is asked for");
+    m.handle(Input::MaterialsScan(ScanNews::Found {
+        ticket,
+        folder: folder(),
+        files,
+        done: true,
+        missing: false,
+    }));
+    m.handle(Input::MaterialsScan(ScanNews::Over { ticket, cut: false }));
+}
+
+fn row(m: &Model, rel: &str) -> MaterialView {
+    (m.view().materials.items.into_iter())
+        .find(|i| i.path == rel)
+        .expect("listed")
+}
+
+#[test]
+fn a_file_only_in_the_cloud_is_marked_and_trying_it_says_windows_fetches_it() {
+    let mut m = model();
+    looked(
+        &mut m,
+        vec![
+            found("kick_tight_01.wav", 0.4),
+            in_the_cloud("pad_Am_90bpm.wav"),
+        ],
+    );
+    let pad = row(&m, "pad_Am_90bpm.wav");
+    assert!(pad.online_only);
+    assert!(!row(&m, "kick_tight_01.wav").online_only);
+    // What its name says, and no length: nothing was read.
+    assert_eq!(pad.length_ms, None);
+    assert_eq!((pad.tempo_centi, pad.tempo_guessed), (Some(9_000), false));
+    let a_minor = MaterialKey {
+        root: 9,
+        minor: true,
+    };
+    assert_eq!(pad.key, Some(a_minor));
+    let fetched = Some(StatusMessage::MaterialOnlineOnly);
+    assert_ne!(m.view().status.message, fetched, "listing it says nothing");
+
+    // Chosen, it is read as any file is, and the status line says Windows fetches it.
+    let material = Some(pad.id);
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material }),
+    );
+    let (ticket, ask) = asked(&effects).expect("a trial is made ready");
+    assert_eq!(ask.path, folder().join("pad_Am_90bpm.wav"));
+    assert_eq!(state(&m), Some(MaterialTrial::Loading));
+    assert_eq!(m.view().status.message, fetched);
+    // Read, it is on this PC: no mark, and its length.
+    m.handle(Input::MaterialTrial(MaterialTrialNews {
+        ticket,
+        result: Ok(Trial {
+            sound: Some(sound(48_000)),
+            frames: Some(4 * 48_000),
+            file_rate: 48_000,
+            guessed: None,
+        }),
+    }));
+    let pad = row(&m, "pad_Am_90bpm.wav");
+    assert!(!pad.online_only);
+    assert_eq!(pad.length_ms, Some(4_000));
+
+    // A row on this PC says nothing of the cloud.
+    let material = Some(row(&m, "kick_tight_01.wav").id);
+    let effects = cmd(
+        &mut m,
+        Command::Shelf(ShelfCommand::SelectMaterial { material }),
+    );
+    assert!(asked(&effects).is_some());
+    assert_ne!(m.view().status.message, fetched);
+}
+
+#[test]
+fn a_file_only_in_the_cloud_placed_says_so_and_is_on_this_pc_once_it_is_in() {
+    let mut m = model();
+    looked(
+        &mut m,
+        vec![
+            in_the_cloud("pad_Am_90bpm.wav"),
+            in_the_cloud("ride_Am_90bpm.wav"),
+        ],
+    );
+    let place = |m: &mut Model, rel: &str| {
+        let material = row(m, rel).id;
+        let at = Some(MaterialPlace {
+            track: None,
+            tick: 4 * Q,
+        });
+        let effects = cmd(
+            m,
+            Command::Shelf(ShelfCommand::PlaceMaterial { material, at }),
+        );
+        bring_asked(&effects).expect("copied in as any file is")
+    };
+    let (ticket, paths) = place(&mut m, "pad_Am_90bpm.wav");
+    assert_eq!(paths, [folder().join("pad_Am_90bpm.wav")]);
+    assert_eq!(
+        m.view().status.message,
+        Some(StatusMessage::MaterialOnlineOnly)
+    );
+    assert!(row(&m, "pad_Am_90bpm.wav").online_only, "until it is in");
+    m.handle(Input::Audio(AudioNews::Brought {
+        ticket,
+        files: vec![brought("pad_Am_90bpm.wav", 4)],
+    }));
+    assert!(!row(&m, "pad_Am_90bpm.wav").online_only);
+    assert_eq!(m.play().undo_count(), 1);
+
+    // One that could not be brought in (no network) stays marked.
+    let (ticket, _) = place(&mut m, "ride_Am_90bpm.wav");
+    m.handle(Input::Audio(AudioNews::Brought {
+        ticket,
+        files: vec![Brought::Unreadable(
+            "ride_Am_90bpm.wav".into(),
+            crate::audiofiles::decode::Unread::NotCopied,
+        )],
+    }));
+    assert!(row(&m, "ride_Am_90bpm.wav").online_only);
 }

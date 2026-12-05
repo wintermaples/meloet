@@ -47,9 +47,11 @@ fn preset_dirs_in(
 }
 
 /// Surge XT's data, and its folder for the person before its settings may name another, where
-/// Surge XT's installer for Windows puts them as far as is known here: `Surge XT` in program
-/// data and in the documents folder. Not verified: needs a PC with Surge XT. Surge XT's own
-/// search beside its plugin (`SurgeXTData`) is not followed.
+/// Surge XT's manual says they are on Windows: `Surge XT` in program data and in the documents
+/// folder. Not tried with a real Surge XT. What Surge XT itself also follows and this does
+/// not: folders named `SurgeXTData` and `SurgeXTUserData` beside its plugin (a portable
+/// install), the `SURGE_DATA_HOME` variable, and the file in local app data that names
+/// another folder for the person (`surgeUserDirectoryLocation.xml`).
 pub(crate) fn surge() -> Option<(PathBuf, PathBuf)> {
     surge_in(program_data_dir(), documents_dir())
 }

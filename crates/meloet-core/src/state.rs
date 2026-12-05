@@ -126,6 +126,9 @@ pub enum Input {
     KeyboardPlayed {
         id: String,
     },
+    /// Why a keyboard that is plugged in may not be heard: all the reasons the keyboard input
+    /// sees now (only on Windows).
+    KeyboardTrouble(Vec<meloet_midi::Trouble>),
     /// A button pressed on a keyboard's button port.
     KeyboardButton(meloet_midi::Button),
     /// A keyboard's fader (CC 7) moved to `value`, 0..=127.
@@ -1055,6 +1058,8 @@ pub struct Model {
     /// While the keyboard input starts again: the ids it has reported so far. `None` while the
     /// input runs.
     midi_restarting: Option<Vec<String>>,
+    /// Why a keyboard that is plugged in may not be heard, as the keyboard input last said.
+    keyboard_trouble: Vec<meloet_midi::Trouble>,
     /// A song was opened and the running buffer has not been looked at since.
     buffer_unsaid: bool,
     /// The fixed buffer size as last known; `None` when it was not fixed. Kept while the stream
@@ -1239,6 +1244,7 @@ impl Model {
             audio_gave_up: false,
             audio_system_down: false,
             midi_restarting: None,
+            keyboard_trouble: Vec::new(),
             files: songs::Files::default(),
             recovery: recovery::Recovery::default(),
             now_us: 0,
@@ -1412,6 +1418,7 @@ impl Model {
                     self.played = Some(id);
                 }
             }
+            Input::KeyboardTrouble(trouble) => self.keyboard_trouble = trouble,
             Input::KeyboardButton(button) => {
                 if let Some(command) = self.button_command(button) {
                     tone_on = self.command(command, &mut effects);
@@ -1485,6 +1492,7 @@ impl Model {
             }
             Input::AudioSystemLost => self.audio_system_down = true,
             Input::MidiStopped => {
+                self.keyboard_trouble.clear();
                 if self.midi_restarting.is_none() {
                     self.midi_restarting = Some(Vec::new());
                     self.play.keys_lost(&mut effects);

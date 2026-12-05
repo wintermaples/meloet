@@ -1,9 +1,10 @@
 //! WinRT's `Windows.Devices.Midi`: the MIDI input ports (`MidiInPort`) and the device watcher
-//! that tells of them. No output yet: sending, and the virtual keyboard and synth, answer "not
-//! supported".
+//! that tells of them, and what Windows says of why a keyboard may not show. No output yet:
+//! sending, and the virtual keyboard and synth, answer "not supported".
 
 mod com;
 pub(crate) mod input;
+mod look;
 pub(crate) mod output;
 pub(crate) mod vkeys;
 mod winrt;

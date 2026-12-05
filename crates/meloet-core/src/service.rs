@@ -1465,6 +1465,9 @@ impl Links {
             MidiMessage::Outputs(ports) => {
                 let _ = tx.send(Msg::Input(Input::MidiOutputs(ports), None));
             }
+            MidiMessage::Trouble(trouble) => {
+                let _ = tx.send(Msg::Input(Input::KeyboardTrouble(trouble), None));
+            }
             MidiMessage::Stopped { reason } => {
                 // The next thread reports every keyboard again, the played one too.
                 last_played.clear();

@@ -574,6 +574,21 @@ pub(super) fn sample_state() -> AppState {
             },
             typed_keys: false,
             knob_learning: None,
+            trouble: vec![
+                KeyboardTroubleView::NotWorking {
+                    device: "MPK mini".into(),
+                    driver: Some(DriverView {
+                        name: "USB Audio Device".into(),
+                        maker: Some("Microsoft".into()),
+                    }),
+                },
+                KeyboardTroubleView::OldDriver {
+                    driver: DriverView {
+                        name: "korgum64.drv".into(),
+                        maker: None,
+                    },
+                },
+            ],
         },
         outputs: OutputsView {
             list: vec![EndpointView {
@@ -1797,6 +1812,12 @@ fn state_json_is_camel_case_and_round_trips() {
         v["state"]["keyboards"]["velocityFixed"],
         json!({"on": true, "value": 100})
     );
+    assert_eq!(
+        v["state"]["keyboards"]["trouble"],
+        json!([{"kind": "notWorking", "device": "MPK mini",
+                "driver": {"name": "USB Audio Device", "maker": "Microsoft"}},
+               {"kind": "oldDriver", "driver": {"name": "korgum64.drv", "maker": null}}])
+    );
     assert_eq!(v["state"]["workspace"]["viewportWidth"], 1280.0);
     assert_eq!(v["state"]["workspace"]["unfitScales"], json!([125]));
     assert_eq!(v["state"]["workspace"]["layout"]["rightFront"], "shelf");
@@ -1853,6 +1874,16 @@ fn status_message_json_shape() {
     );
 
     for (message, json) in [
+        (
+            StatusMessage::KeyboardTrouble {
+                trouble: KeyboardTroubleView::CannotOpen {
+                    keyboard: "nanoKEY2".into(),
+                    one_program: true,
+                },
+            },
+            json!({"id": "keyboardTrouble",
+                   "trouble": {"kind": "cannotOpen", "keyboard": "nanoKEY2", "oneProgram": true}}),
+        ),
         (
             StatusMessage::BandFoldedWindowLow { band: Band::Mixer },
             json!({"id": "bandFoldedWindowLow", "band": "mixer"}),

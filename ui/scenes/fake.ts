@@ -131,6 +131,7 @@ import {
   type InsertView,
   type InstrumentKind,
   type KeyCount,
+  type KeyboardTroubleView,
   type LaneName,
   type LaneRef,
   type LaneView,
@@ -833,7 +834,7 @@ export function fakeState(): AppState {
     plugins: fakePlugins(),
     windows: { list: [] },
     presets: { user: [] },
-    keyboards: { list: [], active: null, lost: null, inputStopped: false, velocityFixed: { on: false, value: 100 }, typedKeys: false, knobLearning: null },
+    keyboards: { list: [], active: null, lost: null, inputStopped: false, velocityFixed: { on: false, value: 100 }, typedKeys: false, knobLearning: null, trouble: [] },
     outputs: { list: OUTPUTS.map((o) => ({ ...o })), chosen: null, chosenState: null },
     inputs: { list: [], chosen: null, open: false },
     audio: {
@@ -2098,6 +2099,30 @@ SCENES.typedKeysSettings = {
   setup(s) {
     settings(s);
     s.keyboards = typedOn(s.keyboards, false);
+  },
+  meters: QUIET,
+};
+// Why a keyboard is not heard (only on Windows): a keyboard whose port another app holds, a device the PC cannot run,
+// and an old MIDI driver.
+const HELD_BY_APP: KeyboardTroubleView = { kind: "cannotOpen", keyboard: "nanoKEY2", oneProgram: true };
+const KEYBOARD_TROUBLE: KeyboardTroubleView[] = [
+  HELD_BY_APP,
+  { kind: "notWorking", device: "MPK mini", driver: { name: "USB オーディオ デバイス", maker: "Microsoft" } },
+  { kind: "oldDriver", driver: { name: "KORG USB-MIDI Driver", maker: "KORG Inc." } },
+];
+// No keyboard is heard: the status line says the first reason in place of 「鍵盤をさがしています…」.
+SCENES.connectTrouble = {
+  setup(s) {
+    s.keyboards.trouble = KEYBOARD_TROUBLE.map((x) => structuredClone(x));
+    s.status.message = { id: "keyboardTrouble", trouble: structuredClone(HELD_BY_APP) };
+  },
+  meters: { loadPermille: 90 },
+};
+// The sound settings with one keyboard heard and the reasons the others are not, under the keyboards.
+SCENES.settingsKeyboardTrouble = {
+  setup(s) {
+    settings(s);
+    s.keyboards.trouble = KEYBOARD_TROUBLE.map((x) => structuredClone(x));
   },
   meters: QUIET,
 };

@@ -151,7 +151,10 @@ impl Model {
             return Some(m);
         }
         let Some(active) = active else {
-            return Some(StatusMessage::SearchingKeyboard);
+            return Some(match self.keyboard_trouble_view().into_iter().next() {
+                Some(trouble) => StatusMessage::KeyboardTrouble { trouble },
+                None => StatusMessage::SearchingKeyboard,
+            });
         };
         if self.chosen.is_none() {
             return Some(StatusMessage::KeyboardFound {

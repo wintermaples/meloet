@@ -41,6 +41,9 @@ mod output;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod raw;
 mod rules;
+// Pure; only the Windows part finds any trouble so far.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod trouble;
 pub mod vkeys;
 
 use std::fmt;
@@ -49,6 +52,7 @@ pub use input::{MidiInput, MidiSink, list_ports};
 pub use output::{
     MidiOutput, OUT_PORT_NAME, OutDest, OutItem, OutSource, SourceId, list_out_ports,
 };
+pub use trouble::{Driver, Trouble};
 
 /// Client name prefix of the virtual test keyboard. Clients whose name starts with this count as
 /// keyboards only when [`MidiOptions::accept_virtual`] is set.
@@ -179,6 +183,10 @@ pub enum MidiMessage {
     /// pedal's release may be among it. The keyboards stay; what each of them holds should be
     /// let go. Keyboards that came or went meanwhile are reported after it.
     Overrun,
+    /// Why a keyboard that is plugged in may not be heard, all the reasons seen now: after
+    /// `Ready`, whenever they change (an empty list when the last one went). Only Windows
+    /// tells it; Linux never does.
+    Trouble(Vec<Trouble>),
 }
 
 /// A port of the sequencer that meloet can send to: an outside synth, a drum machine, a sound

@@ -7,7 +7,8 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
 use windows::Devices::Enumeration::{
-    DeviceInformation, DeviceInformationUpdate, DeviceWatcher, DeviceWatcherStatus,
+    DeviceInformation, DeviceInformationKind, DeviceInformationUpdate, DeviceWatcher,
+    DeviceWatcherStatus,
 };
 use windows::Devices::Midi::{IMidiMessage, MidiInPort, MidiMessageReceivedEventArgs};
 use windows::Foundation::{IReference, TypedEventHandler};
@@ -19,13 +20,25 @@ use windows_future::IAsyncOperation;
 
 use crate::book::PortFacts;
 use crate::gate::{Admit, Gate};
+use crate::trouble::{DeviceFacts, Driver};
 use crate::{MidiEvent, monotonic_us, raw};
 
-/// The ports of one device share it.
+/// The ports of one device share it, and so does the device.
 const CONTAINER_ID: &str = "System.Devices.ContainerId";
 
 /// The container Windows gives what is part of the PC itself, software ports among them.
 const THE_PC: GUID = GUID::from_u128(0x00000000_0000_0000_ffff_ffffffffffff);
+
+/// The devices of the sound and MIDI kind (the device class "MEDIA") that are plugged in.
+const MEDIA_DEVICES: &str = "System.Devices.ClassGuid:=\"{4d36e96c-e325-11ce-bfc1-08002be10318}\" \
+     AND System.Devices.Present:=System.StructuredQueryType.Boolean#True";
+
+/// The device's problem code (`DEVPKEY_Device_ProblemCode`).
+const PROBLEM_CODE: &str = "{4340a6c5-93fa-4706-972c-7b648008a5a7} 3";
+/// The name its driver gives (`DEVPKEY_Device_DriverDesc`) and who made the driver
+/// (`DEVPKEY_Device_DriverProvider`).
+const DRIVER_NAME: &str = "{a8b865dd-2e3d-4094-ad97-e593a70c75d6} 4";
+const DRIVER_MAKER: &str = "{a8b865dd-2e3d-4094-ad97-e593a70c75d6} 9";
 
 pub(crate) struct Key {
     /// The serial of the [`Listened`] port it came on.
@@ -49,13 +62,17 @@ pub(crate) enum Msg {
     Gone(String),
     /// The watcher has told of every port that was there when it started.
     Counted,
-    /// The watcher stopped by itself.
+    /// A watcher, of the ports or of the devices, stopped by itself.
     WatcherStopped(String),
     /// How the opening asked for with `serial` went; `None`: the port could not be opened.
     Opened {
         serial: u32,
         port: Option<OpenPort>,
     },
+    /// A device of the sound and MIDI kind came, went or changed.
+    DevicesChanged,
+    /// What [`super::look::look`] read.
+    Looked(crate::trouble::PcFacts),
     Stop,
 }
 
@@ -99,13 +116,64 @@ fn facts_of(info: &DeviceInformation) -> windows::core::Result<PortFacts> {
 
 /// The device a port belongs to; `None` when it is part of the PC or Windows does not say.
 fn container_of(info: &DeviceInformation) -> Option<String> {
-    let value: IInspectable = info
-        .Properties()
-        .ok()?
-        .Lookup(&HSTRING::from(CONTAINER_ID))
-        .ok()?;
-    let guid = value.cast::<IReference<GUID>>().ok()?.Value().ok()?;
+    let guid = property::<GUID>(info, CONTAINER_ID)?;
     (guid != GUID::zeroed() && guid != THE_PC).then(|| format!("{guid:?}"))
+}
+
+/// A property asked for, when Windows gives it.
+fn property<T: windows::core::RuntimeType + 'static>(
+    info: &DeviceInformation,
+    key: &str,
+) -> Option<T> {
+    let value: IInspectable = info.Properties().ok()?.Lookup(&HSTRING::from(key)).ok()?;
+    value.cast::<IReference<T>>().ok()?.Value().ok()
+}
+
+fn text(info: &DeviceInformation, key: &str) -> Option<String> {
+    let value = property::<HSTRING>(info, key)?.to_string_lossy();
+    let value = value.trim();
+    (!value.is_empty()).then(|| value.to_owned())
+}
+
+fn media_properties() -> IIterable<HSTRING> {
+    IIterable::from(
+        [CONTAINER_ID, PROBLEM_CODE, DRIVER_NAME, DRIVER_MAKER]
+            .map(HSTRING::from)
+            .to_vec(),
+    )
+}
+
+fn device_facts(info: &DeviceInformation) -> DeviceFacts {
+    let name = info.Name().map(|n| n.to_string_lossy()).unwrap_or_default();
+    DeviceFacts {
+        device: container_of(info),
+        name: name.trim().to_owned(),
+        problem: property::<u32>(info, PROBLEM_CODE).unwrap_or(0),
+        driver: text(info, DRIVER_NAME).map(|name| Driver {
+            name,
+            maker: text(info, DRIVER_MAKER),
+        }),
+    }
+}
+
+/// The devices of the sound and MIDI kind that are plugged in, as they are now.
+pub(crate) fn media_devices(
+    wait: std::time::Duration,
+) -> windows::core::Result<Option<Vec<DeviceFacts>>> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    DeviceInformation::FindAllAsyncWithKindAqsFilterAndAdditionalProperties(
+        &HSTRING::from(MEDIA_DEVICES),
+        &media_properties(),
+        DeviceInformationKind::Device,
+    )?
+    .when(move |found| {
+        let listed = found.map(|all| (&all).into_iter().map(|i| device_facts(&i)).collect());
+        let _ = tx.send(listed);
+    })?;
+    match rx.recv_timeout(wait) {
+        Ok(listed) => listed.map(Some),
+        Err(_) => Ok(None),
+    }
 }
 
 /// The MIDI input ports as they are now, as [`DeviceInformation`] lists them.
@@ -143,6 +211,17 @@ pub(crate) struct Watcher {
 }
 
 impl Watcher {
+    fn new(watcher: DeviceWatcher) -> Watcher {
+        Watcher {
+            watcher,
+            added: None,
+            updated: None,
+            removed: None,
+            completed: None,
+            stopped: None,
+        }
+    }
+
     /// Starts watching the MIDI input ports. Every port there now comes as [`Msg::Found`], then
     /// [`Msg::Counted`], then changes as they happen.
     pub(crate) fn start(inbox: &Arc<Inbox>) -> windows::core::Result<Watcher> {
@@ -150,14 +229,7 @@ impl Watcher {
             &MidiInPort::GetDeviceSelector()?,
             &properties(),
         )?;
-        let mut w = Watcher {
-            watcher,
-            added: None,
-            updated: None,
-            removed: None,
-            completed: None,
-            stopped: None,
-        };
+        let mut w = Watcher::new(watcher);
         let to = inbox.clone();
         w.added = Some(w.watcher.Added(
             &TypedEventHandler::<DeviceWatcher, DeviceInformation>::new(move |_, info| {
@@ -198,24 +270,68 @@ impl Watcher {
             to.send(Msg::Counted);
             Ok(())
         }))?);
-        let to = inbox.clone();
-        w.stopped = Some(w.watcher.Stopped(
-            &TypedEventHandler::<DeviceWatcher, IInspectable>::new(
-                move |watcher: Ref<DeviceWatcher>, _| {
-                    let status = watcher.as_ref().and_then(|w| w.Status().ok());
-                    to.send(Msg::WatcherStopped(match status {
-                        Some(DeviceWatcherStatus::Aborted) => {
-                            "Windows stopped watching the MIDI ports".into()
-                        }
-                        other => format!("the watcher of the MIDI ports stopped ({other:?})"),
-                    }));
-                    Ok(())
-                },
-            ),
-        )?);
+        w.stopped = Some(w.watcher.Stopped(&on_stopped(inbox, "the MIDI ports"))?);
         w.watcher.Start()?;
         Ok(w)
     }
+
+    /// Starts watching the devices of the sound and MIDI kind that are plugged in: those there
+    /// now, one that comes or goes, and a change of its problem code or driver each send
+    /// [`Msg::DevicesChanged`].
+    pub(crate) fn start_devices(inbox: &Arc<Inbox>) -> windows::core::Result<Watcher> {
+        let watcher = DeviceInformation::CreateWatcherWithKindAqsFilterAndAdditionalProperties(
+            &HSTRING::from(MEDIA_DEVICES),
+            &media_properties(),
+            DeviceInformationKind::Device,
+        )?;
+        let mut w = Watcher::new(watcher);
+        let to = inbox.clone();
+        w.added = Some(w.watcher.Added(
+            &TypedEventHandler::<DeviceWatcher, DeviceInformation>::new(move |_, _| {
+                to.send(Msg::DevicesChanged);
+                Ok(())
+            }),
+        )?);
+        let changed = || {
+            let to = inbox.clone();
+            TypedEventHandler::<DeviceWatcher, DeviceInformationUpdate>::new(move |_, _| {
+                to.send(Msg::DevicesChanged);
+                Ok(())
+            })
+        };
+        w.updated = Some(w.watcher.Updated(&changed())?);
+        w.removed = Some(w.watcher.Removed(&changed())?);
+        let to = inbox.clone();
+        w.completed = Some(w.watcher.EnumerationCompleted(&TypedEventHandler::<
+            DeviceWatcher,
+            IInspectable,
+        >::new(move |_, _| {
+            to.send(Msg::DevicesChanged);
+            Ok(())
+        }))?);
+        w.stopped = Some(
+            w.watcher
+                .Stopped(&on_stopped(inbox, "the sound and MIDI devices"))?,
+        );
+        w.watcher.Start()?;
+        Ok(w)
+    }
+}
+
+/// Sends [`Msg::WatcherStopped`] when the watcher of `watched` stops by itself.
+fn on_stopped(
+    inbox: &Arc<Inbox>,
+    watched: &'static str,
+) -> TypedEventHandler<DeviceWatcher, IInspectable> {
+    let to = inbox.clone();
+    TypedEventHandler::new(move |watcher: Ref<DeviceWatcher>, _| {
+        let status = watcher.as_ref().and_then(|w| w.Status().ok());
+        to.send(Msg::WatcherStopped(match status {
+            Some(DeviceWatcherStatus::Aborted) => format!("Windows stopped watching {watched}"),
+            other => format!("the watcher of {watched} stopped ({other:?})"),
+        }));
+        Ok(())
+    })
 }
 
 impl Drop for Watcher {

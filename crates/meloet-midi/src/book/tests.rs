@@ -316,6 +316,35 @@ fn a_key_port_that_cannot_be_opened_leaves_the_device_without_a_keyboard() {
     assert_eq!(plug(&mut book, port("p1", "K 2", Some("{k}"))), []);
     assert_eq!(run(&mut book, |b, o| b.opened("p0", false, o)), []);
     assert_eq!(route(&book, "p1"), None);
+    assert_eq!(book.unopened(), ["K"]);
+    assert_eq!(book.heard(), Vec::<&str>::new());
+}
+
+#[test]
+fn the_keyboards_that_could_not_be_opened_are_those_of_a_failed_key_port() {
+    let mut book = ready_book(MidiOptions::default());
+    // A button port that cannot be opened leaves the keyboard heard.
+    assert_eq!(
+        plug(&mut book, port("a0", "A", Some("{a}"))),
+        [added("A:A", "A", "a0")]
+    );
+    run(&mut book, |b, o| b.found(port("a1", "A 2", Some("{a}")), o));
+    run(&mut book, |b, o| b.opened("a1", false, o));
+    // A port of no device, and a port being opened, are not counted until they fail.
+    run(&mut book, |b, o| {
+        b.found(port("c", "loopMIDI Port", None), o)
+    });
+    run(&mut book, |b, o| b.found(port("b0", "B", Some("{b}")), o));
+    assert_eq!(book.unopened(), Vec::<String>::new());
+    run(&mut book, |b, o| b.opened("c", false, o));
+    run(&mut book, |b, o| b.opened("b0", false, o));
+    assert_eq!(book.unopened(), ["loopMIDI Port", "B"]);
+    assert_eq!(book.heard(), ["{a}"]);
+    // Told of again, it is tried again, and is no longer counted.
+    run(&mut book, |b, o| b.updated("b0", o));
+    assert_eq!(book.unopened(), ["loopMIDI Port"]);
+    run(&mut book, |b, o| b.gone("c", o));
+    assert_eq!(book.unopened(), Vec::<String>::new());
 }
 
 #[test]

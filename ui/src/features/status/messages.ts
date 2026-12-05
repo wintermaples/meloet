@@ -36,6 +36,7 @@ import { shown as shownNotes } from "../../state/shown.svelte";
 import { mapOf, meterAtOf } from "../../time/bars";
 import { positionText } from "../../time/position";
 import { namedKeyboard } from "../../model/keyboardName";
+import { keyboardTroubleSentence } from "../../model/keyboardTrouble";
 
 export interface Shown {
   parts: TextPart[];
@@ -329,6 +330,10 @@ export function statusTexts(ctx: StatusTextInputs) {
         return plain("msg.meterChangeSet", { place: placeOrHead(m.bar, 1), signature: `${m.meterNum}/${m.meterDen}` });
       case "searchingKeyboard":
         return plain("status.searchingKeyboard");
+      case "keyboardTrouble": {
+        const { key, values } = keyboardTroubleSentence(m.trouble);
+        return plain(key, values);
+      }
       case "keyboardFound":
         return plain("msg.keyboardFound", { keyboard: namedKeyboard(m.keyboard) });
       case "keyboardLost":

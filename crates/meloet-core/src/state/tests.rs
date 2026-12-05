@@ -2032,6 +2032,121 @@ fn midi_back_with_no_keyboard_left_says_the_last_one_is_lost() {
 }
 
 #[test]
+fn why_a_keyboard_is_not_heard_is_said_while_none_is_and_listed_always() {
+    use meloet_midi::{Driver, Trouble};
+    use meloet_protocol::{DriverView, KeyboardTroubleView};
+    let korg = Driver {
+        name: "KORG USB-MIDI Driver".into(),
+        maker: Some("KORG Inc.".into()),
+    };
+    let mut m = fresh();
+    m.handle(Input::KeyboardTrouble(vec![
+        Trouble::CannotOpen {
+            keyboard: "nanoKEY2".into(),
+            one_program: true,
+        },
+        Trouble::OldDriver {
+            driver: korg.clone(),
+        },
+    ]));
+    let cannot_open = KeyboardTroubleView::CannotOpen {
+        keyboard: "nanoKEY2".into(),
+        one_program: true,
+    };
+    let old_driver = KeyboardTroubleView::OldDriver {
+        driver: DriverView {
+            name: korg.name.clone(),
+            maker: korg.maker.clone(),
+        },
+    };
+    let view = m.view();
+    assert_eq!(
+        view.keyboards.trouble,
+        [cannot_open.clone(), old_driver.clone()]
+    );
+    assert_eq!(
+        view.status.message,
+        Some(StatusMessage::KeyboardTrouble {
+            trouble: cannot_open
+        })
+    );
+
+    // Another keyboard is heard: the status line speaks of it, the list stays.
+    m.handle(Input::KeyboardAdded(keyboard(1)));
+    let view = m.view();
+    assert!(matches!(
+        view.status.message,
+        Some(StatusMessage::KeyboardFound { .. })
+    ));
+    assert_eq!(view.keyboards.trouble.len(), 2);
+
+    m.handle(Input::KeyboardTrouble(vec![Trouble::OldDriver {
+        driver: korg,
+    }]));
+    m.handle(Input::KeyboardRemoved { id: "kb1".into() });
+    assert_eq!(m.view().keyboards.trouble, [old_driver]);
+    assert!(matches!(
+        status(&m),
+        Some(StatusMessage::KeyboardLost { .. })
+    ));
+    m.handle(Input::KeyboardTrouble(Vec::new()));
+    assert!(m.view().keyboards.trouble.is_empty());
+}
+
+#[test]
+fn an_old_midi_driver_alone_is_listed_but_not_said_on_the_status_line() {
+    use meloet_midi::{Driver, Trouble};
+    let loopmidi = Trouble::OldDriver {
+        driver: Driver {
+            name: "loopMIDI".into(),
+            maker: None,
+        },
+    };
+    let mut m = fresh();
+    m.handle(Input::KeyboardTrouble(vec![loopmidi.clone()]));
+    let view = m.view();
+    assert_eq!(view.keyboards.trouble.len(), 1);
+    assert_eq!(view.status.message, Some(StatusMessage::SearchingKeyboard));
+
+    // A device the PC cannot run is said, wherever the driver stands in the list.
+    m.handle(Input::KeyboardTrouble(vec![
+        loopmidi,
+        Trouble::NotWorking {
+            device: "MPK mini".into(),
+            driver: None,
+        },
+    ]));
+    assert_eq!(
+        status(&m),
+        Some(StatusMessage::KeyboardTrouble {
+            trouble: meloet_protocol::KeyboardTroubleView::NotWorking {
+                device: "MPK mini".into(),
+                driver: None,
+            }
+        })
+    );
+}
+
+#[test]
+fn what_the_keyboard_input_saw_goes_when_it_stops() {
+    let mut m = fresh();
+    m.handle(Input::KeyboardTrouble(vec![
+        meloet_midi::Trouble::NotWorking {
+            device: "MPK mini".into(),
+            driver: None,
+        },
+    ]));
+    assert!(matches!(
+        status(&m),
+        Some(StatusMessage::KeyboardTrouble { .. })
+    ));
+    m.handle(Input::MidiStopped);
+    assert!(m.view().keyboards.trouble.is_empty());
+    m.handle(Input::MidiBack);
+    assert_eq!(status(&m), Some(StatusMessage::SearchingKeyboard));
+}
+
+#[test]
 fn status_order_of_the_stopped_systems() {
     use StatusMessage::*;
     let mut m = playing();

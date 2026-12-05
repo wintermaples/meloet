@@ -2269,3 +2269,17 @@ What Windows says of an output or input (an endpoint of its sound system) is not
 |---|---|---|
 | A Kontakt instrument (.nki, whatever the case of its ending) let go of over the window, or picked in the window of 「SF2 を足す…」 or 「SFZ を足す…」 | Not read. The status line says, as for an SF2 file that does not read: 「Kontakt の音色（.nki）は、meloet では読めません。Kontakt Player をプラグインとして使うか、同じ音色の SF2 版か SFZ 版をさがしてください。」 (`sf2.kontakt`). Let go of with files that are added, those are added, and what is said of them comes after it. While it is held over the window, the box says what it says of any file that is not SF2 | the owner (the wording); the developers' reading (where it shows) |
 | Kontakt's other files (.nkm, .nkc, .nkx, .nkr, .nicnt) | Not named: files of a kind meloet does not know | the owner |
+
+
+## A-37 Why a keyboard is not heard, on Windows
+
+When a keyboard is plugged in and meloet does not hear it, Windows can say a part of the reason (architecture chapter 5). These readings say where and how it is said. On Linux nothing is said, as before.
+
+| Where | Reading | Basis |
+|---|---|---|
+| The status line with no keyboard heard | The first reason meloet sees, in place of 「鍵盤をさがしています…」 (`keyboardTrouble.*` in `ui/src/text/ja.ts`). In this order: a keyboard whose port cannot be opened (with 「ほかのアプリが使っているかもしれません」 only when one program at a time can open a port, that is without Windows MIDI Services), a device the PC cannot run (with its driver's name and maker when Windows gives them). A keyboard that was pulled out and the keyboard input that stopped are still said first | the lead's proposal, waiting for the owner |
+| An old MIDI driver | Listed in the sound settings only; it never takes the status line, which then says 「鍵盤をさがしています…」 as before. Any third-party MIDI driver of the old kind (a virtual MIDI cable, a soft synth) is one, so a PC with one would otherwise never say it is looking for a keyboard | the lead's decision, waiting for the owner |
+| The status line with a keyboard heard | Says nothing of the reasons: the keyboard heard is what the line speaks of | the lead's proposal, waiting for the owner |
+| The sound settings, 「鍵盤」 | Every reason, one line each, under the keyboards (or under 「鍵盤なし」), in the color of the labels, wrapping when longer than the row; nothing when there is none | the lead's proposal, waiting for the owner |
+| The input meter | Keeps 「鍵盤を USB でつなぐと、ここに出ます。…」 of spec 6: it is the spec's text | the lead's proposal, waiting for the owner |
+| What is never said | Which program holds a keyboard (Windows does not say it without administrator rights), and a device that works but gives no MIDI port (a working audio interface looks the same) | the lead's proposal, waiting for the owner |

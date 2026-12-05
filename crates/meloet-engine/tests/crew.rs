@@ -166,10 +166,28 @@ fn every_job_runs_once_with_0_1_and_7_workers() {
                 &|_| 0,
             );
         }
-        let totals = crew.totals();
-        assert_eq!(totals.batches, 66_667);
+        assert_eq!(crew.totals().batches, 66_667);
         if workers > 0 {
-            assert!(totals.jobs_on_workers > 0, "the workers never took a job");
+            // On a busy PC a worker's thread may not have had its first turn by now, or
+            // never one while a batch was open: the caller takes every job it finds, and
+            // these batches are over in microseconds. The workers do come.
+            let until = Instant::now() + Duration::from_secs(20);
+            let mut number = 100_000;
+            while crew.totals().jobs_on_workers == 0 && Instant::now() < until {
+                number += 1;
+                let jobs = &order[..40];
+                book.batch(
+                    &mut crew,
+                    number,
+                    jobs,
+                    workers,
+                    &mut own,
+                    u64::MAX,
+                    &|_| 20_000,
+                );
+            }
+            let jobs = crew.totals().jobs_on_workers;
+            assert!(jobs > 0, "the workers never took a job");
         }
     }
 }
@@ -351,13 +369,22 @@ fn sleeps_counted_from_many_threads_add_up_to_the_time_somebody_slept() {
 
 /// A worker that sleeps for something outside (it says so) does not count as time the caller
 /// was kept waiting; one that is only slow does.
+///
+/// The worker sleeps far longer than the caller works, so that the caller still finds it
+/// asleep on a PC that keeps the caller from its turn for tens of milliseconds. What is not
+/// excused of the wait is what came after the worker said its sleep was over, however long
+/// the PC took to bring the caller back.
 #[test]
 fn a_wait_for_a_worker_that_sleeps_for_something_outside_is_excused() {
+    const SLEEP: Duration = Duration::from_millis(200);
     for says in [true, false] {
         let mut crew = Crew::new(3, CrewPriority::Normal, Scratch::new);
         let asleep = std::sync::Arc::new(Asleep::default());
         crew.excuse(asleep.clone());
         let late_began = AtomicBool::new(false);
+        let asleep_now = AtomicBool::new(false);
+        // Just before the worker said that its sleep was over.
+        let woke_ns = AtomicU64::new(0);
         let mut own = Scratch::new();
         let ran = crew.run(
             &[0, 1, 2, 3],
@@ -371,14 +398,16 @@ fn a_wait_for_a_worker_that_sleeps_for_something_outside_is_excused() {
                         if says {
                             asleep.begin(monotonic_ns);
                         }
-                        std::thread::sleep(Duration::from_millis(40));
+                        asleep_now.store(true, SeqCst);
+                        std::thread::sleep(SLEEP);
+                        woke_ns.store(monotonic_ns(), SeqCst);
                         if says {
                             asleep.end(monotonic_ns);
                         }
                     }
                 } else {
-                    let until = Instant::now() + Duration::from_secs(2);
-                    while !late_began.load(SeqCst) && Instant::now() < until {
+                    let until = Instant::now() + Duration::from_secs(20);
+                    while !asleep_now.load(SeqCst) && Instant::now() < until {
                         std::hint::spin_loop();
                     }
                     // The sleep has begun before this thread starts to wait.
@@ -386,11 +415,15 @@ fn a_wait_for_a_worker_that_sleeps_for_something_outside_is_excused() {
                 }
             },
         );
+        let returned_ns = monotonic_ns();
         assert!(ran.waited_ns >= 25_000_000, "{ran:?}");
         assert!(ran.excused_ns <= ran.waited_ns, "{ran:?}");
         if says {
+            // The wait began in the worker's sleep, and all of it up to the end of that
+            // sleep is excused.
             let kept = ran.waited_ns - ran.excused_ns;
-            assert!(kept < 10_000_000, "{ran:?}");
+            let after = returned_ns - woke_ns.load(SeqCst);
+            assert!(kept <= after, "{ran:?}, {after} ns after the sleep");
         } else {
             assert_eq!(ran.excused_ns, 0);
         }

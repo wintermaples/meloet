@@ -256,13 +256,14 @@ A Windows twin of `scripts/check-release.sh` needs: building `meloet.exe` (it bu
 
 ## VS Code
 
-`.vscode/` is the same on both OSes (the CodeLLDB extension is needed); what only one OS needs is under `"linux"` or `"windows"` in the files.
+`.vscode/` is the same on both OSes; what only one OS needs is under `"linux"` or `"windows"` in the files.
 
 - "meloet (debug)" starts vite, then builds Rust for debugging and runs `meloet.exe` under CodeLLDB. The screen comes from vite, so changes in `ui/` show in the window at once.
 - "meloet-mcp (debug)" and "UI only (browser, fake scenes)" are as on Linux.
 - "Build the installer exe (on Windows)" runs `scripts/build-windows-installer.sh` ([below](#build-the-installer)).
 - The tasks that need bash or the tools of `scripts/env.sh` ("UI: vite (dev server)", "UI: build (ui/dist)", "Check: all", "Test: UI (vitest)") go through `scripts\win-bash.cmd "<command>"`: it finds Git Bash from `git` on PATH, sources `scripts/env.sh` and runs the command from the repository's root. The tasks start it from `cmd.exe`, whatever VS Code's default shell is. The tasks that only call `cargo` need `cargo` on PATH (rustup puts it there).
-- Not tried in VS Code where this was written (the files parse, and `scripts\win-bash.cmd` was run from `cmd.exe`): the first one to use them says what does not work.
+- Extensions: "meloet (debug)" needs both CodeLLDB (`vadimcn.vscode-lldb`) and LLDB DAP (`llvm-vs-code-extensions.lldb-dap`) on Windows (the owner); `.vscode/extensions.json` recommends them.
+- Tried by hand (the owner): "meloet (debug)" with the two extensions, and "Build the installer exe (on Windows)" through to the installer and meloet starting. The other configurations and the tasks were not tried in VS Code.
 
 ## Build the installer
 

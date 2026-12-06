@@ -254,6 +254,16 @@ python3 -I tools/measure/make_song.py <dir>/t24.meloet --tracks 24 --notes 400 -
 
 A Windows twin of `scripts/check-release.sh` needs: building `meloet.exe` (it builds now), `meloet-plughost.exe` and `meloet-mcp.exe` with and without `dev-hooks` the way they are handed out, looking for the hooks' names in the `.exe` files (the Linux script uses `strings`, which Git Bash does not have; `grep -a` or a few lines of Python do), and writing the page out of the program (`MELOET_ASSETS_OUT`, the ignored test `embedded_page`). [The installer's script](#build-the-installer) already builds the three programs as they are handed out and looks for the hooks' names in them with `grep -a`; it does not build them with the hooks (which shows that the names looked for are the right ones) nor look into the page inside `meloet.exe`.
 
+## VS Code
+
+`.vscode/` is the same on both OSes (the CodeLLDB extension is needed); what only one OS needs is under `"linux"` or `"windows"` in the files.
+
+- "meloet (debug)" starts vite, then builds Rust for debugging and runs `meloet.exe` under CodeLLDB. The screen comes from vite, so changes in `ui/` show in the window at once.
+- "meloet-mcp (debug)" and "UI only (browser, fake scenes)" are as on Linux.
+- "Build the installer exe (on Windows)" runs `scripts/build-windows-installer.sh` ([below](#build-the-installer)).
+- The tasks that need bash or the tools of `scripts/env.sh` ("UI: vite (dev server)", "UI: build (ui/dist)", "Check: all", "Test: UI (vitest)") go through `scripts\win-bash.cmd "<command>"`: it finds Git Bash from `git` on PATH, sources `scripts/env.sh` and runs the command from the repository's root. The tasks start it from `cmd.exe`, whatever VS Code's default shell is. The tasks that only call `cargo` need `cargo` on PATH (rustup puts it there).
+- Not tried in VS Code where this was written (the files parse, and `scripts\win-bash.cmd` was run from `cmd.exe`): the first one to use them says what does not work.
+
 ## Build the installer
 
 ```bash

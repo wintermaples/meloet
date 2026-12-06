@@ -377,15 +377,12 @@ impl Tools {
             let saved = off(move || {
                 surge::presets::save(&p, &now.bytes, &name, category.as_deref(), overwrite)
             });
-            let preset = saved.await?.map_err(|e| failed(error_text(e)))?;
-            let path = (preset.id.strip_prefix("surge:"))
-                .filter(|p| p.starts_with('/'))
-                .map(str::to_owned);
+            let saved = saved.await?.map_err(|e| failed(error_text(e)))?;
             return Ok(Written {
-                preset,
+                preset: saved.preset,
                 source: SURGE,
-                path,
-                overwrote: None,
+                path: saved.path.display().to_string(),
+                overwrote: saved.overwrote,
                 replaced: Vec::new(),
                 notes: Vec::new(),
             });
@@ -402,8 +399,8 @@ impl Tools {
                 Ok(Written {
                     preset: saved.preset,
                     source: vst3::SOURCE,
-                    path: Some(saved.path.display().to_string()),
-                    overwrote: Some(saved.overwrote),
+                    path: saved.path.display().to_string(),
+                    overwrote: saved.overwrote,
                     replaced: saved.replaced,
                     notes: Vec::new(),
                 })
@@ -472,8 +469,8 @@ impl Tools {
         Ok(Written {
             preset: lv2::preset_of(dirs, &info),
             source: lv2::SOURCE,
-            path: Some(path.display().to_string()),
-            overwrote: Some(there.is_ok()),
+            path: path.display().to_string(),
+            overwrote: there.is_ok(),
             replaced,
             notes,
         })
@@ -484,10 +481,9 @@ impl Tools {
 struct Written {
     preset: Preset,
     source: &'static str,
-    /// The file, when it is known.
-    path: Option<String>,
-    /// `None` when the source does not say.
-    overwrote: Option<bool>,
+    /// The file written.
+    path: String,
+    overwrote: bool,
     /// Characters of the name that are not in the file's name.
     replaced: Vec<char>,
     notes: Vec<String>,
@@ -677,13 +673,10 @@ impl Tools {
             "replaced_characters": replaced.iter().map(char::to_string).collect::<Vec<_>>(),
             "notes": notes,
         });
-        let mut lines = vec![match &path {
-            Some(path) => format!(
-                "Saved the preset \"{}\" of {} as {path}.",
-                preset.name, plugin.name
-            ),
-            None => format!("Saved the preset \"{}\" of {}.", preset.name, plugin.name),
-        }];
+        let mut lines = vec![format!(
+            "Saved the preset \"{}\" of {} as {path}.",
+            preset.name, plugin.name
+        )];
         lines.extend(notes.iter().map(|n| format!("{n}.")));
         lines.push(value.to_string());
         Ok(done(lines.join("\n"), value))

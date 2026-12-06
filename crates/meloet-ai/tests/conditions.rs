@@ -300,6 +300,10 @@ fn requirement_1_factory_patches_listed_loaded_saved_and_kept() {
         let id = saved["preset"]["id"].as_str().unwrap().to_owned();
         assert_eq!(id, format!("surge:user/Mine/{name}.fxp"));
         assert_eq!(saved["preset"]["factory"], false);
+        let written = PathBuf::from(saved["written"].as_str().unwrap());
+        assert!(written.ends_with(format!("Mine/{name}.fxp")), "{saved}");
+        assert!(written.is_file(), "{saved}");
+        assert_eq!(saved["overwrote"], false, "{saved}");
         let mine = ok(&mut c, "list_presets", with(&at, json!({ "kind": "user" })));
         assert!(names(&mine).contains(&name), "{mine}");
         let refused = refused(
@@ -317,6 +321,8 @@ fn requirement_1_factory_patches_listed_loaded_saved_and_kept() {
             ),
         );
         assert_eq!(over["preset"]["id"], id.as_str(), "{over}");
+        assert_eq!(over["written"], saved["written"], "{over}");
+        assert_eq!(over["overwrote"], true, "{over}");
         kept.push((track, format, sha, id, name));
     }
 

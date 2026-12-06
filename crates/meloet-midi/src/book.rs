@@ -118,12 +118,22 @@ fn made<'a>(
     })
 }
 
-fn keyboard(keys: &PortFacts, taken: impl FnMut(&str) -> bool) -> Keyboard {
+/// The keyboard whose key port is `keys`, beside the keyboards `there`. Its address is its
+/// number among the keyboards of its name, `1`, `2`, …: the lowest one free. The port's own id
+/// is too long to show.
+fn keyboard<'a>(keys: &PortFacts, there: impl Iterator<Item = &'a Keyboard> + Clone) -> Keyboard {
+    let id = keyboard_id(&keys.name, &keys.name, |id| {
+        there.clone().any(|k| k.id == id)
+    });
+    let number = (1u32..)
+        .map(|n| n.to_string())
+        .find(|n| !(there.clone()).any(|k| k.name == keys.name && &k.address == n))
+        .expect("an endless range");
     Keyboard {
-        id: keyboard_id(&keys.name, &keys.name, taken),
+        id,
         name: keys.name.clone(),
         port_name: keys.name.clone(),
-        address: keys.id.clone(),
+        address: number,
     }
 }
 
@@ -152,7 +162,7 @@ pub(crate) fn keyboards(ports: Vec<PortFacts>, options: &MidiOptions) -> Vec<Key
     for group in groups(ports.iter()) {
         let of_group = ports.iter().filter(|p| p.group() == group);
         if let Some(made) = made(of_group, options, |_| true) {
-            let k = keyboard(made.keys, |id| found.iter().any(|k| k.id == id));
+            let k = keyboard(made.keys, found.iter());
             found.push(k);
         }
     }
@@ -366,8 +376,7 @@ impl Book {
             }));
         }
         if let Some((keys, buttons)) = want {
-            let active = &self.active;
-            let k = keyboard(&keys, |id| active.iter().any(|a| a.keyboard.id == id));
+            let k = keyboard(&keys, self.active.iter().map(|a| &a.keyboard));
             self.active.push(Active {
                 keyboard: k.clone(),
                 group: group.clone(),

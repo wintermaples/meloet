@@ -30,7 +30,7 @@ fn ks49() -> Keyboard {
         id: "Keystation 49 MK3:Keystation 49 MK3".into(),
         name: "Keystation 49 MK3".into(),
         port_name: "Keystation 49 MK3".into(),
-        address: KEYS.into(),
+        address: "1".into(),
     }
 }
 

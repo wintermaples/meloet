@@ -202,15 +202,16 @@ fn starts_and_stops_twenty_times_without_a_hang_or_a_leak() {
     });
 }
 
-/// With exactly one keyboard plugged in and no other MIDI input port: the keyboard and how
-/// many ports it has.
-fn the_one_keyboard() -> Option<(Keyboard, u32)> {
+/// With exactly one keyboard plugged in and no other MIDI input port: the keyboard, how many
+/// ports it has and the id of its key port (the lowest, as the book takes it).
+fn the_one_keyboard() -> Option<(Keyboard, u32, String)> {
     let ports = ports_here();
     let keyboards = list_ports(MidiOptions::default()).expect("the keyboards");
     let device = ports.first().and_then(|p| p.device.clone());
     if keyboards.len() == 1 && (ports.len() == 1 || ports.iter().all(|p| p.device == device)) {
         let keyboard = keyboards.into_iter().next()?;
-        Some((keyboard, ports.len() as u32))
+        let keys = ports.iter().map(|p| p.id.clone()).min()?;
+        Some((keyboard, ports.len() as u32, keys))
     } else {
         println!("left out: it needs exactly one keyboard and no other MIDI input ({ports:?})");
         None
@@ -252,7 +253,7 @@ const PLAY: MidiEvent = MidiEvent::NoteOn {
 fn started_with_the_keyboard(
     options: MidiOptions,
 ) -> Option<(Listening, Receiver<MidiMessage>, Keyboard, u32)> {
-    let (keyboard, ports) = the_one_keyboard()?;
+    let (keyboard, ports, _) = the_one_keyboard()?;
     let (listening, rx, before) = started(options);
     if added(&before) != [keyboard.clone()] {
         println!("left out: the port did not open (another program may hold it)");
@@ -443,7 +444,7 @@ fn a_keyboard_another_program_holds() {
     use std::io::BufRead;
     use std::process::{Command, Stdio};
     let _one = one_at_a_time();
-    let Some((keyboard, _)) = the_one_keyboard() else {
+    let Some((keyboard, _, keys)) = the_one_keyboard() else {
         return;
     };
     let mut holder = Command::new(std::env::current_exe().expect("this test's program"))
@@ -453,7 +454,7 @@ fn a_keyboard_another_program_holds() {
             "windows::input::tests::holds_a_port_until_stdin_ends",
             "--nocapture",
         ])
-        .env("MELOET_MIDI_HOLD", &keyboard.address)
+        .env("MELOET_MIDI_HOLD", &keys)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

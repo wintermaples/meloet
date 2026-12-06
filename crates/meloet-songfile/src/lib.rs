@@ -2426,14 +2426,28 @@ fn to_take(t: TakeFile, origin: Option<TakeOrigin>) -> Option<Take> {
 
 // ---- files ----
 
-/// Where songs go when nothing else is said: `$MELOET_SONGS_DIR`, the PC's music folder, or
-/// `~/Music`.
+/// The folder of meloet's songs in the PC's music folder.
+pub const SONGS_FOLDER: &str = "meloet";
+
+/// Where songs go when nothing else is said: `$MELOET_SONGS_DIR`, or [`SONGS_FOLDER`] in the
+/// PC's music folder (`~/Music` when the PC names none). It is made when a save needs it.
 pub fn songs_dir() -> Option<PathBuf> {
     #[cfg(feature = "dev-hooks")]
     if let Some(dir) = std::env::var_os("MELOET_SONGS_DIR").filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(dir));
     }
-    meloet_os::dirs::music_dir().or_else(|| meloet_os::dirs::home_dir().map(|h| h.join("Music")))
+    let music = meloet_os::dirs::music_dir()
+        .or_else(|| meloet_os::dirs::home_dir().map(|h| h.join("Music")))?;
+    Some(music.join(SONGS_FOLDER))
+}
+
+/// Whether `dir` is a song's folder as a first save makes it: it holds `<its name>.meloet`.
+pub fn is_song_folder(dir: &Path) -> bool {
+    dir.file_name().is_some_and(|name| {
+        let mut file = name.to_os_string();
+        file.push(format!(".{EXTENSION}"));
+        dir.join(file).is_file()
+    })
 }
 
 /// `<name>.meloet.prev`: the file as it was before the last save, beside the file `path` is or

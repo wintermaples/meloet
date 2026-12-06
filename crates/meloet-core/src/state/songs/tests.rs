@@ -385,6 +385,65 @@ fn save_as_makes_a_folder_where_picked_and_takes_its_name() {
     let _ = fs::remove_dir_all(other);
 }
 
+/// The save window goes into a folder whose name is typed (Windows' and GTK's), and shows a
+/// song's folder with its file: no song folder is made inside another.
+#[test]
+fn save_as_into_a_song_folder_puts_the_new_one_beside_it() {
+    let w = &mut World::new("flow-save-as-beside");
+    let m = &mut ready();
+    w.cmd(m, Command::Song(SongCommand::SaveSong));
+    let first = w.songs.join("はじめての曲");
+    let saved = |m: &Model| m.song_path().map(Path::to_path_buf);
+
+    // The song's own name, Save pressed again inside its folder (Windows adds the ending, GTK
+    // does not); and the song's own file chosen there.
+    let mut n = 1;
+    for picked in [
+        first.join("はじめての曲.meloet"),
+        first.join("はじめての曲"),
+        first.join("はじめての曲.meloet"),
+    ] {
+        n += 1;
+        w.pick_save_as = Some(picked);
+        w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+        let name = format!("はじめての曲 {n}");
+        assert_eq!(
+            saved(m),
+            Some(w.songs.join(&name).join(format!("{name}.meloet")))
+        );
+        assert_eq!(m.view().song.name, name);
+    }
+    let inside: Vec<_> = (fs::read_dir(&first).unwrap())
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(
+        inside,
+        ["はじめての曲.meloet"],
+        "nothing made inside the song's folder"
+    );
+
+    // Another song's file, and another name typed in a song's folder.
+    w.pick_save_as = Some(first.join("夏の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    let summer = w.songs.join("夏の曲/夏の曲.meloet");
+    assert_eq!(saved(m), Some(summer.clone()));
+    w.pick_save_as = Some(summer.clone());
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(saved(m), Some(w.songs.join("夏の曲 2/夏の曲 2.meloet")));
+
+    // A folder of the name typed that holds something else: it is taken, as the docs say.
+    let plain = w.songs.join("冬の曲");
+    fs::create_dir(&plain).unwrap();
+    fs::write(plain.join("メモ.txt"), "mine").unwrap();
+    w.pick_save_as = Some(plain.join("冬の曲.meloet"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(saved(m), Some(w.songs.join("冬の曲 2/冬の曲 2.meloet")));
+    // A folder of another name that is no song's is the place, as picked.
+    w.pick_save_as = Some(plain.join("春の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(saved(m), Some(plain.join("春の曲/春の曲.meloet")));
+}
+
 #[test]
 fn save_as_put_away_changes_nothing_and_waits_while_recording() {
     let w = &mut World::new("flow-save-as-cancel");

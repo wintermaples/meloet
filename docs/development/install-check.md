@@ -67,7 +67,7 @@ First install one VST3 plugin (for example, `sudo apt install surge-xt` may not 
 
 ### 6-1. Song files in the file manager
 
-Use the song saved in step 6 (`~/ミュージック/<song name>/<song name>.meloet`, or `~/Music/…`).
+Use the song saved in step 6 (`~/ミュージック/meloet/<song name>/<song name>.meloet`, or `~/Music/meloet/…`).
 
 - [ ] `xdg-mime query filetype <the song file>` prints `application/x-meloet`.
 - [ ] `xdg-mime query default application/x-meloet` prints `meloet.desktop`.

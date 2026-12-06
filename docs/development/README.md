@@ -67,7 +67,7 @@ The `MELOET_*` variables below exist **only in development builds** (`cargo buil
 | `MELOET_CLOSE_AFTER_MS=10000` | Closes the window after that time, the same way as the close button |
 | `MELOET_CONFIG_DIR=dir` | Where the settings file is |
 | `MELOET_STATE_DIR=dir` | Where the recovery file is |
-| `MELOET_SONGS_DIR=dir` | The "Music" folder where songs go |
+| `MELOET_SONGS_DIR=dir` | The folder where songs go, in place of `meloet` in the music folder |
 | `MELOET_SF2_DIR=dir` | Where copied SF2 files go |
 | `MELOET_SOUNDS_DIR=dir` | The sound pack folder (with `pack.json`). When set, no other place is searched and nothing is downloaded |
 | `MELOET_PACK_ORIGIN=http://127.0.0.1:8000/` | For tests: where sounds and the online catalog (`<origin>catalog.json`) are fetched from (`http://` is allowed) |

@@ -172,7 +172,7 @@ meloet の本体と `meloet-plughost` が消えます。次の物は、あなた
 | `~/.local/state/meloet/` | なおすためのファイル（保存していない変更）、最近ひらいた曲の一覧 |
 | `~/.cache/meloet/` | プラグインのスキャンの記録、波形などの、作りなおせる物 |
 
-作った曲（はじめは `~/ミュージック/` の下）は、あなたのファイルなので、meloet を消しても残ります。
+作った曲（はじめは `~/ミュージック/meloet/` の下）は、あなたのファイルなので、meloet を消しても残ります。
 
 ```bash
 rm -rf ~/.config/meloet ~/.local/share/meloet ~/.local/state/meloet ~/.cache/meloet

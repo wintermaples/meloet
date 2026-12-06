@@ -674,13 +674,25 @@ impl Model {
 }
 
 /// The folder and the song's name from the path the save window gave. A name typed with the
-/// song file's extension is taken without it.
+/// song file's extension is taken without it. The window goes into a folder whose name is
+/// typed, and shows a song's folder with its file in it: a path in a folder of the name typed,
+/// or in a song's folder, is read as the place of that folder, so that no song folder is made
+/// inside another (the name is then taken, and gets " 2" as any name taken).
 fn split_save_as(path: &Path) -> Option<(PathBuf, String)> {
     let folder = path.parent().filter(|d| !d.as_os_str().is_empty())?;
     let name = path.file_name()?.to_string_lossy();
     let suffix = format!(".{}", meloet_songfile::EXTENSION);
     let name = name.strip_suffix(&suffix).unwrap_or(&name).trim();
-    (!name.is_empty()).then(|| (folder.to_path_buf(), name.to_owned()))
+    if name.is_empty() {
+        return None;
+    }
+    let went_in = crate::exporting::named_folder(folder, std::ffi::OsStr::new(name))
+        || meloet_songfile::is_song_folder(folder);
+    let folder = match folder.parent().filter(|d| !d.as_os_str().is_empty()) {
+        Some(around) if went_in => around,
+        _ => folder,
+    };
+    Some((folder.to_path_buf(), name.to_owned()))
 }
 
 #[cfg(test)]

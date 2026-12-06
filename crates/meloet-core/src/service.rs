@@ -4486,28 +4486,48 @@ impl Worker {
         }
     }
 
-    /// The folder of the song file in use, or else the songs folder.
+    /// The folder of the song file in use, or else [`open_place`].
     fn start_folder(&self) -> Option<PathBuf> {
         let song_folder = self.model.song_path().and_then(Path::parent);
-        first_folder(song_folder, self.songs_dir.as_deref())
+        open_place(song_folder, self.songs_dir.as_deref())
     }
 
     /// For a window whose save makes a new song folder in the place picked: the folder that
-    /// holds the song's folder, or else the songs folder.
+    /// holds the song's folder, or else [`save_place`].
     fn place_folder(&self) -> Option<PathBuf> {
         let song_folder = self.model.song_path().and_then(Path::parent);
-        first_folder(
+        save_place(
             song_folder.and_then(Path::parent),
             self.songs_dir.as_deref(),
         )
     }
 }
 
-/// `folder` when it is there, or else the songs folder when that is there.
-fn first_folder(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf> {
-    (folder.filter(|d| d.is_dir()))
-        .or(songs_dir.filter(|d| d.is_dir()))
-        .map(Path::to_path_buf)
+/// Where the window to open a song starts: `folder` when it is there; else the songs folder
+/// when anything is in it; else the folder the songs folder is in (the music folder, where
+/// the songs of a meloet before the songs folder are).
+fn open_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf> {
+    if let Some(folder) = folder.filter(|d| d.is_dir()) {
+        return Some(folder.to_path_buf());
+    }
+    let songs = songs_dir?;
+    if std::fs::read_dir(songs).is_ok_and(|mut entries| entries.next().is_some()) {
+        return Some(songs.to_path_buf());
+    }
+    songs.parent().filter(|d| d.is_dir()).map(Path::to_path_buf)
+}
+
+/// Where a window that saves a new song folder starts: `folder` when it is there; else the
+/// songs folder, made when it is not there yet; else the folder it is in, when that is there.
+fn save_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf> {
+    if let Some(folder) = folder.filter(|d| d.is_dir()) {
+        return Some(folder.to_path_buf());
+    }
+    let songs = songs_dir?;
+    if songs.is_dir() || std::fs::create_dir_all(songs).is_ok() {
+        return Some(songs.to_path_buf());
+    }
+    songs.parent().filter(|d| d.is_dir()).map(Path::to_path_buf)
 }
 
 /// Does [`Effect::SaveSong`] and gives its answer. The audio the song names is put into

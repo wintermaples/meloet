@@ -172,7 +172,7 @@ meloet itself and `meloet-plughost` are removed. These stay in your home folder.
 | `~/.local/state/meloet/` | The recovery file (changes not saved), the list of recent songs |
 | `~/.cache/meloet/` | Plugin scan records, waveforms and other things that can be made again |
 
-The songs you made (at first under your music folder, such as `~/Music/`) are your files, so they stay when meloet is removed.
+The songs you made (at first under `meloet` in your music folder, such as `~/Music/meloet/`) are your files, so they stay when meloet is removed.
 
 ```bash
 rm -rf ~/.config/meloet ~/.local/share/meloet ~/.local/state/meloet ~/.cache/meloet

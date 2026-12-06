@@ -775,6 +775,34 @@ fn a_first_save_takes_the_next_free_folder_and_name() {
     let _ = fs::remove_dir_all(base);
 }
 
+#[test]
+fn songs_go_into_a_folder_of_meloets_own_in_the_music_folder() {
+    if std::env::var_os("MELOET_SONGS_DIR").is_some_and(|v| !v.is_empty()) {
+        return;
+    }
+    let music = meloet_os::dirs::music_dir()
+        .or_else(|| meloet_os::dirs::home_dir().map(|h| h.join("Music")))
+        .unwrap();
+    assert_eq!(songs_dir(), Some(music.join("meloet")));
+}
+
+#[test]
+fn a_song_folder_holds_a_song_file_of_its_own_name() {
+    let base = temp_dir("songfile-song-folder");
+    let (path, _) = save_new(&base, &Song::new_default()).unwrap();
+    let folder = path.parent().unwrap();
+    assert!(is_song_folder(folder));
+    assert!(!is_song_folder(&base), "the folder songs are made in");
+    assert!(!is_song_folder(&folder.join("音")));
+    let other = base.join("ほか");
+    fs::create_dir(&other).unwrap();
+    fs::write(other.join("はじめての曲.meloet"), b"x").unwrap();
+    assert!(!is_song_folder(&other), "a song file of another name");
+    fs::create_dir(other.join("ほか.meloet")).unwrap();
+    assert!(!is_song_folder(&other), "a folder of the song file's name");
+    let _ = fs::remove_dir_all(base);
+}
+
 /// A folder named with Japanese and spaces, deeper than Windows' 260 characters, and a song
 /// named as a device.
 #[cfg(windows)]

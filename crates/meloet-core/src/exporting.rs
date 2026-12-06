@@ -1099,6 +1099,19 @@ impl Exporting {
                 let Some(path) = path else {
                     return;
                 };
+                // The name typed for a new folder: the window goes into a folder whose name is
+                // typed, so the same name typed again there is that folder, which is asked
+                // about as any folder with files.
+                let path = match path.parent() {
+                    Some(folder)
+                        if matches!(self.range, ExportRange::Handoff | ExportRange::Pack)
+                            && !is_there(&path)
+                            && path.file_name().is_some_and(|n| named_folder(folder, n)) =>
+                    {
+                        folder.to_path_buf()
+                    }
+                    _ => path,
+                };
                 if self.range == ExportRange::Tracks {
                     self.folder = Some(path);
                     self.agreed = None;
@@ -1618,6 +1631,19 @@ pub(crate) fn without_master(doc: &Doc) -> Doc {
 /// Something has the name `path`, a file or not, even a link that leads nowhere.
 fn is_there(path: &Path) -> bool {
     path.symlink_metadata().is_ok()
+}
+
+/// Whether `folder` is the folder `name` of the folder it is in, as the disk compares names
+/// (without case on Windows): the folder a save window went into when `name` was typed.
+pub(crate) fn named_folder(folder: &Path, name: &std::ffi::OsStr) -> bool {
+    let Some(place) = folder.parent().filter(|p| !p.as_os_str().is_empty()) else {
+        return false;
+    };
+    if folder.file_name().is_none() || name.is_empty() {
+        return false;
+    }
+    let real = |p: &Path| std::fs::canonicalize(p).ok();
+    real(&place.join(name)).is_some_and(|named| real(folder) == Some(named))
 }
 
 /// The name typed in the save window, without the ending of `format` (in any case); other

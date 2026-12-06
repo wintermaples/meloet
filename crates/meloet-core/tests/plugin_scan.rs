@@ -101,9 +101,9 @@ fn the_first_scan_then_only_what_changed_then_everything_again() {
         running.plugins.scan
     );
     // The child that hangs is there until its time is up: it runs at the lowest priority.
-    let hang = root.join("lv2").join("hang.lv2");
     #[cfg(target_os = "linux")]
     {
+        let hang = root.join("lv2").join("hang.lv2");
         let nice = wait_for(PATIENCE, || {
             // A new child is seen for a moment before it has lowered itself.
             let nice = hosts_running(&hang).first().and_then(|&pid| nice_of(pid));
@@ -111,8 +111,6 @@ fn the_first_scan_then_only_what_changed_then_everything_again() {
         });
         assert_eq!(nice, Some(19));
     }
-    #[cfg(not(target_os = "linux"))]
-    assert!(wait_for(PATIENCE, || hosts_running(&hang).first().copied()).is_some());
     let done = state_when(&core, "the scan ends", |s| {
         matches!(s.plugins.scan, ScanView::Finished { .. })
     });

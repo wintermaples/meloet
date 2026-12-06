@@ -1652,6 +1652,8 @@ export const SCENES: Record<string, SceneDef> = {
   broken: { setup: songDialog("broken", "はじめての曲.meloet", true), meters: QUIET },
   brokenNoPrevious: { setup: songDialog("broken", "はじめての曲.meloet"), meters: QUIET },
   tooNew: { setup: songDialog("tooNew", "はじめての曲.meloet"), meters: QUIET },
+  // Not from a mock: 「名前をつけて保存」 to the place of a song that is there (builder).
+  overwrite: { setup: songDialog("overwrite", "夏の曲"), meters: QUIET },
   // The mock F-Recover1: a new song never saved, brought back from the recovery file written as the PC ended.
   // Bringing it back is the first step ("1 / 1").
   recover1: {

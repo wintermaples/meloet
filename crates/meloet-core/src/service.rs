@@ -69,8 +69,8 @@ use crate::readahead::ReadAhead;
 use crate::samplerstore::SamplerStore;
 use crate::settings::{self, Settings};
 use crate::state::{
-    Effect, Input, Model, PackAsk, PackStart, PluginAsk, PluginSaid, RecoveryStart, SaveTo,
-    retry_delay,
+    Effect, Input, Model, PackAsk, PackStart, PluginAsk, PluginSaid, RecoveryStart, SavePlace,
+    SaveTo, retry_delay,
 };
 use crate::tooloud;
 
@@ -3764,12 +3764,23 @@ impl Worker {
                             inputs.push_back(Input::FolderPicked(None));
                         }
                     }
-                    Effect::PickSaveAs { name } => {
-                        let folder = self.place_folder();
-                        let name = save_as_name(folder.as_deref(), name);
+                    Effect::PickSaveAs { name, again, first } => {
+                        let (folder, name) = match again {
+                            Some(folder) => (Some(folder), name),
+                            None => {
+                                let folder = self.place_folder();
+                                let name = save_as_name(folder.as_deref(), name);
+                                (folder, name)
+                            }
+                        };
+                        let pressed = (folder.as_ref()).map(|folder| folder.join(&name));
                         if !self.ask_shell(ShellRequest::PickSaveAs { folder, name }) {
-                            inputs.push_back(Input::SaveAsPicked(None));
+                            inputs.push_back(Input::SaveAsPicked(pressed.filter(|_| first)));
                         }
+                    }
+                    Effect::LookAtSavePlace(picked) => {
+                        let place = look_at_save_place(&picked, self.model.song_path());
+                        inputs.push_back(Input::SavePlaceLooked(place));
                     }
                     Effect::Exit => {
                         self.ask_shell(ShellRequest::Exit);
@@ -4409,8 +4420,9 @@ impl Worker {
     /// at once, and the song is written on a thread of its own once they have answered or
     /// [`STATE_WAIT`] is over: the answer then comes later, as a message. A song with audio
     /// is written on that thread too, saying how far the files are put in place
-    /// (`Input::SavingAudio`). Without either the song is written here and the answer is
-    /// returned.
+    /// (`Input::SavingAudio`), and so is a song written over another one, whose audio files
+    /// may be read to compare them. Without any of these the song is written here and the
+    /// answer is returned.
     fn save_song(&mut self, song: Box<Song>, to: SaveTo) -> Option<Input> {
         let songs_dir = self.songs_dir.clone();
         let asked: Vec<(PluginPlace, SlotId)> = match &self.plugins {
@@ -4421,7 +4433,8 @@ impl Worker {
         };
         let store = self.audio_store.clone();
         let side = self.plugins.as_ref().filter(|_| !asked.is_empty());
-        if side.is_none() && meloet_songfile::saved_audio(&song).is_empty() {
+        let over = matches!(to, SaveTo::Over { .. });
+        if side.is_none() && !over && meloet_songfile::saved_audio(&song).is_empty() {
             return Some(save_song(
                 songs_dir.as_deref(),
                 &song,
@@ -4520,7 +4533,7 @@ fn open_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf
 
 /// Where a window that saves a new song folder starts: `folder` when it is there; else the
 /// songs folder, made when it is not there yet; else the folder it is in, when that is there.
-fn save_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf> {
+pub(crate) fn save_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf> {
     if let Some(folder) = folder.filter(|d| d.is_dir()) {
         return Some(folder.to_path_buf());
     }
@@ -4534,7 +4547,7 @@ fn save_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf
 /// The name 「名前をつけて保存」 fills in: the one a save into `folder`, where the window starts,
 /// gives the song ([`meloet_songfile::new_folder_name`]), so that no folder of that name is
 /// there for the window to go into. Without a folder, the song's name.
-fn save_as_name(folder: Option<&Path>, song: String) -> String {
+pub(crate) fn save_as_name(folder: Option<&Path>, song: String) -> String {
     match folder {
         Some(folder) => meloet_songfile::new_folder_name(folder, &song),
         None => song,
@@ -4581,6 +4594,28 @@ pub(crate) fn save_song(
             }
             None => Err(std::io::Error::other("no songs folder")),
         },
+        SaveTo::Over { folder, name } => {
+            let (path, name) = meloet_songfile::first_place(&folder, &name);
+            let dir = path.parent().unwrap_or(&folder);
+            let there = path.is_file();
+            if there && !store.clashes(dir, &all_audio_names(song)) {
+                let mut named = song.clone();
+                named.doc.name = name.clone();
+                store
+                    .settle(dir, &names, tell)
+                    .and_then(|()| meloet_songfile::save(&path, &named))
+                    .map(|()| (path, name))
+            } else {
+                if there {
+                    eprintln!(
+                        "meloet: {} holds other audio under names this song plays: \
+                         saved as a new song beside it",
+                        dir.display()
+                    );
+                }
+                meloet_songfile::save_new_with(&folder, song, |dir| store.settle(dir, &names, tell))
+            }
+        }
     };
     match saved {
         Ok((path, name)) => Input::SongSaved { path, name },
@@ -4589,6 +4624,56 @@ pub(crate) fn save_song(
             Input::SongNotSaved
         }
     }
+}
+
+/// Every audio file name the song in memory can play: its audio table (which keeps what a
+/// deleted clip played) and its baked sounds.
+fn all_audio_names(song: &Song) -> Vec<String> {
+    let table = song.doc.audio.iter().map(|a| a.file.clone());
+    let baked = song.session.baked.iter().map(|b| b.source.file.clone());
+    table.chain(baked).collect()
+}
+
+/// Does [`Effect::LookAtSavePlace`]: what is at the place the save window gave (`picked`).
+/// `own`: the song's file.
+pub(crate) fn look_at_save_place(picked: &Path, own: Option<&Path>) -> Option<SavePlace> {
+    let (folder, typed) = split_save_as(picked)?;
+    let (file, name) = meloet_songfile::first_place(&folder, &typed);
+    let real = |p: &Path| std::fs::canonicalize(p).ok();
+    if own.is_some_and(|own| real(own).is_some_and(|own| real(&file) == Some(own))) {
+        return Some(SavePlace::Own);
+    }
+    Some(if file.is_file() {
+        SavePlace::Song { folder, name }
+    } else {
+        SavePlace::New {
+            folder,
+            name: typed,
+        }
+    })
+}
+
+/// The folder and the song's name from the path the save window gave. A name typed with the
+/// song file's extension is taken without it. The window goes into a folder whose name is
+/// typed, and shows a song's folder with its file in it: a path in a folder of the name typed,
+/// or in a song's folder, is read as the place of that folder, so that no song folder is made
+/// inside another (the name is then taken: a song of it is asked about, anything else gets
+/// " 2" as any name taken).
+fn split_save_as(path: &Path) -> Option<(PathBuf, String)> {
+    let folder = path.parent().filter(|d| !d.as_os_str().is_empty())?;
+    let name = path.file_name()?.to_string_lossy();
+    let suffix = format!(".{}", meloet_songfile::EXTENSION);
+    let name = name.strip_suffix(&suffix).unwrap_or(&name).trim();
+    if name.is_empty() {
+        return None;
+    }
+    let went_in = crate::exporting::named_folder(folder, std::ffi::OsStr::new(name))
+        || meloet_songfile::is_song_folder(folder);
+    let folder = match folder.parent().filter(|d| !d.as_os_str().is_empty()) {
+        Some(around) if went_in => around,
+        _ => folder,
+    };
+    Some((folder.to_path_buf(), name.to_owned()))
 }
 
 /// Does [`Effect::ReadSong`] and gives its answer.

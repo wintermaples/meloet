@@ -9,7 +9,7 @@ use meloet_protocol::{
     RECENT_SHOWN, RecentSong, SongAnswer, SongDialogKind, SongDialogView, SongFile, StatusMessage,
 };
 
-use super::{Effect, Input, Model, SaveTo};
+use super::{Effect, Input, Model, SavePlace, SaveTo};
 use crate::ai::AiOutcome;
 
 /// What comes once the song is saved, or let go.
@@ -32,7 +32,8 @@ struct Dialog {
     title: String,
     previous: bool,
     then: Then,
-    /// `Broken`, `TooNew`: the file that did not read.
+    /// `Broken`, `TooNew`: the file that did not read. `Overwrite`: the folder the song there
+    /// is in (the song's name is `title`).
     path: Option<PathBuf>,
 }
 
@@ -42,7 +43,9 @@ enum Waiting {
     Save(Then),
     PickFile,
     PickFolder(Then),
-    PickSaveAs,
+    PickSaveAs(Then),
+    /// What is at the place the save window gave.
+    LookSaveAs(Then),
     Read,
 }
 
@@ -298,17 +301,58 @@ impl Model {
     pub(super) fn save_song(&mut self, effects: &mut Vec<Effect>) {
         if self.song_free() {
             self.files.save_as = None;
-            self.save(Then::Stay, None, effects);
+            self.save_or_pick(Then::Stay, effects);
+        }
+    }
+
+    /// 「保存する」: over the song's file; a song that has none yet is given its place as
+    /// 「名前をつけて保存」 gives it, and `then` waits for that save.
+    fn save_or_pick(&mut self, then: Then, effects: &mut Vec<Effect>) {
+        if self.files.path.is_some() {
+            self.save(then, None, effects);
+        } else {
+            self.pick_save_as(then, None, true, effects);
         }
     }
 
     /// Mod Shift S. The song gets a new folder where the user picks, and the name typed there.
     pub(super) fn save_song_as(&mut self, effects: &mut Vec<Effect>) {
         if self.song_free() {
-            self.files.waiting = Some(Waiting::PickSaveAs);
-            effects.push(Effect::PickSaveAs {
-                name: self.play.song().doc.name.clone(),
-            });
+            self.pick_save_as(Then::Stay, None, false, effects);
+        }
+    }
+
+    /// The PC's save window, for a save that `then` waits for. `again`: shown again in that
+    /// folder with that name, after 「やめる」 of the question before a song is written over.
+    /// `first`: 「保存する」 of a song that has no file yet.
+    fn pick_save_as(
+        &mut self,
+        then: Then,
+        again: Option<(PathBuf, String)>,
+        first: bool,
+        effects: &mut Vec<Effect>,
+    ) {
+        self.files.waiting = Some(Waiting::PickSaveAs(then));
+        let (again, name) = match again {
+            Some((folder, name)) => (Some(folder), name),
+            None => (None, self.play.song().doc.name.clone()),
+        };
+        effects.push(Effect::PickSaveAs { name, again, first });
+    }
+
+    /// The save window was put away, or gave no place: nothing is saved, and what was to
+    /// follow the save is let go. A close asked meanwhile comes now.
+    fn save_as_put_away(&mut self, effects: &mut Vec<Effect>) {
+        if std::mem::take(&mut self.files.close_when_answered) {
+            self.close_requested(effects);
+        }
+    }
+
+    /// 「やめる」 (or Esc) of the question before a song is written over: the save window
+    /// again, in the folder and with the name it gave.
+    fn pick_save_as_again(&mut self, dialog: Dialog, effects: &mut Vec<Effect>) {
+        if let Some(folder) = dialog.path {
+            self.pick_save_as(dialog.then, Some((folder, dialog.title)), false, effects);
         }
     }
 
@@ -349,12 +393,14 @@ impl Model {
     }
 
     /// Esc. Returns whether a song dialog was there to put away.
-    pub(super) fn cancel_song_dialog(&mut self) -> bool {
+    pub(super) fn cancel_song_dialog(&mut self, effects: &mut Vec<Effect>) -> bool {
         let Some(dialog) = self.files.dialog.take() else {
             return false;
         };
-        if dialog.kind == SongDialogKind::DeleteRecovery {
-            self.notice = Some(StatusMessage::RecoveryDiscarded);
+        match dialog.kind {
+            SongDialogKind::DeleteRecovery => self.notice = Some(StatusMessage::RecoveryDiscarded),
+            SongDialogKind::Overwrite => self.pick_save_as_again(dialog, effects),
+            _ => {}
         }
         true
     }
@@ -385,8 +431,18 @@ impl Model {
                 }
                 self.notice = Some(StatusMessage::RecoveryDiscarded);
             }
+            (SongDialogKind::Overwrite, SongAnswer::Cancel) => {
+                self.pick_save_as_again(dialog, effects);
+            }
             (_, SongAnswer::Cancel) => {}
-            (SongDialogKind::Unsaved, SongAnswer::Save) => self.save(dialog.then, None, effects),
+            (SongDialogKind::Overwrite, SongAnswer::Overwrite) => {
+                if let Some(folder) = dialog.path {
+                    self.files.save_as = Some(dialog.title.clone());
+                    let name = dialog.title;
+                    self.save_to(dialog.then, SaveTo::Over { folder, name }, effects);
+                }
+            }
+            (SongDialogKind::Unsaved, SongAnswer::Save) => self.save_or_pick(dialog.then, effects),
             (SongDialogKind::Unsaved, SongAnswer::DontSave) => self.then(dialog.then, effects),
             (SongDialogKind::CannotSave, SongAnswer::ChooseLocation) => {
                 self.files.waiting = Some(Waiting::PickFolder(dialog.then));
@@ -437,13 +493,37 @@ impl Model {
                     }
                 }
             }
-            (Input::SaveAsPicked(picked), Some(Waiting::PickSaveAs)) => {
+            (Input::SaveAsPicked(picked), Some(Waiting::PickSaveAs(then))) => {
                 self.files.waiting = None;
-                if let Some((folder, name)) = picked.as_deref().and_then(split_save_as) {
-                    self.files.save_as = Some(name);
-                    self.save(Then::Stay, Some(folder), effects);
-                } else if std::mem::take(&mut self.files.close_when_answered) {
-                    self.close_requested(effects);
+                match picked {
+                    Some(path) => {
+                        self.files.waiting = Some(Waiting::LookSaveAs(then));
+                        effects.push(Effect::LookAtSavePlace(path));
+                    }
+                    None => self.save_as_put_away(effects),
+                }
+            }
+            (Input::SavePlaceLooked(place), Some(Waiting::LookSaveAs(then))) => {
+                self.files.waiting = None;
+                match place {
+                    // A close asked meanwhile waits for this save.
+                    Some(SavePlace::New { folder, name }) => {
+                        self.files.save_as = Some(name);
+                        self.save(then, Some(folder), effects);
+                    }
+                    Some(SavePlace::Own) => {
+                        self.files.save_as = None;
+                        self.save(then, None, effects);
+                    }
+                    // The question comes before a close asked meanwhile.
+                    Some(SavePlace::Song { folder, name }) => {
+                        self.files.close_when_answered = false;
+                        self.put_up(SongDialogKind::Overwrite, then, Some(folder));
+                        if let Some(d) = &mut self.files.dialog {
+                            d.title = name;
+                        }
+                    }
+                    None => self.save_as_put_away(effects),
                 }
             }
             (Input::SongSaved { path, name }, Some(Waiting::Save(then))) => {
@@ -579,14 +659,20 @@ impl Model {
     }
 
     fn save(&mut self, then: Then, folder: Option<PathBuf>, effects: &mut Vec<Effect>) {
-        self.commit_keyboard(effects);
         let to = match (folder, &self.files.path) {
             (Some(folder), _) => SaveTo::NewFolder(Some(folder)),
             (None, Some(path)) => SaveTo::File(path.clone()),
             (None, None) => SaveTo::NewFolder(None),
         };
+        self.save_to(then, to, effects);
+    }
+
+    fn save_to(&mut self, then: Then, to: SaveTo, effects: &mut Vec<Effect>) {
+        self.commit_keyboard(effects);
         let mut song = self.play.song().clone();
-        if let (SaveTo::NewFolder(Some(_)), Some(name)) = (&to, &self.files.save_as) {
+        if let (SaveTo::NewFolder(Some(_)) | SaveTo::Over { .. }, Some(name)) =
+            (&to, &self.files.save_as)
+        {
             song.doc.name = name.clone();
         }
         self.files.waiting = Some(Waiting::Save(then));
@@ -671,28 +757,6 @@ impl Model {
             path,
         });
     }
-}
-
-/// The folder and the song's name from the path the save window gave. A name typed with the
-/// song file's extension is taken without it. The window goes into a folder whose name is
-/// typed, and shows a song's folder with its file in it: a path in a folder of the name typed,
-/// or in a song's folder, is read as the place of that folder, so that no song folder is made
-/// inside another (the name is then taken, and gets " 2" as any name taken).
-fn split_save_as(path: &Path) -> Option<(PathBuf, String)> {
-    let folder = path.parent().filter(|d| !d.as_os_str().is_empty())?;
-    let name = path.file_name()?.to_string_lossy();
-    let suffix = format!(".{}", meloet_songfile::EXTENSION);
-    let name = name.strip_suffix(&suffix).unwrap_or(&name).trim();
-    if name.is_empty() {
-        return None;
-    }
-    let went_in = crate::exporting::named_folder(folder, std::ffi::OsStr::new(name))
-        || meloet_songfile::is_song_folder(folder);
-    let folder = match folder.parent().filter(|d| !d.as_os_str().is_empty()) {
-        Some(around) if went_in => around,
-        _ => folder,
-    };
-    Some((folder.to_path_buf(), name.to_owned()))
 }
 
 #[cfg(test)]

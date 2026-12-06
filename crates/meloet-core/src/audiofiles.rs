@@ -471,6 +471,41 @@ impl AudioStore {
         Ok(())
     }
 
+    /// Before the song is written into `song_dir`, another song's folder (「上書きする」):
+    /// whether `song_dir/音` holds a file of a name this song can play (`names`, and every
+    /// file of the places it looks in now) that is not the song's own file of that name: other
+    /// bytes, or the song has no file of it. Once the song's folder is `song_dir` such a file
+    /// would be played in place of its own (it is looked in first), and it cannot be written
+    /// over: the other song's copy before (`.prev`) may name it. Files are compared by size,
+    /// then byte by byte.
+    pub fn clashes(&self, song_dir: &Path, names: &[String]) -> bool {
+        let dest = song_dir.join(SONG_AUDIO);
+        if !dest.is_dir() {
+            return false;
+        }
+        let places: Vec<PathBuf> = {
+            let places = self.lock();
+            places.folders().chain(places.work()).collect()
+        };
+        let mut all: Vec<String> = names.to_vec();
+        for place in &places {
+            let Ok(entries) = fs::read_dir(place) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                if entry.file_type().is_ok_and(|t| t.is_file()) {
+                    all.push(entry.file_name().to_string_lossy().into_owned());
+                }
+            }
+        }
+        all.sort_unstable();
+        all.dedup();
+        all.iter().filter(|name| plain_name(name)).any(|name| {
+            let there = dest.join(name);
+            there.is_file() && !self.find(name).is_some_and(|own| same_bytes(&own, &there))
+        })
+    }
+
     /// Empties the work place of audio (22-4): when the song is let go of, and at the
     /// start when nothing names what is in there. Never the song's folder.
     pub fn clear_work(&self) {
@@ -542,6 +577,33 @@ fn sha256_of(path: &Path) -> io::Result<[u8; 32]> {
         }
         hash.update(&block[..n]);
     }
+}
+
+/// Whether the files at `a` and `b` are one file, or hold the same bytes. A file that does
+/// not read holds none.
+fn same_bytes(a: &Path, b: &Path) -> bool {
+    let real = |p: &Path| fs::canonicalize(p).ok();
+    if real(a).is_some_and(|a| real(b) == Some(a)) {
+        return true;
+    }
+    let same = || -> io::Result<bool> {
+        let (mut a, mut b) = (File::open(a)?, File::open(b)?);
+        if a.metadata()?.len() != b.metadata()?.len() {
+            return Ok(false);
+        }
+        let (mut x, mut y) = (vec![0u8; 1 << 16], vec![0u8; 1 << 16]);
+        loop {
+            let n = a.read(&mut x)?;
+            if n == 0 {
+                return Ok(b.read(&mut y)? == 0);
+            }
+            b.read_exact(&mut y[..n])?;
+            if x[..n] != y[..n] {
+                return Ok(false);
+            }
+        }
+    };
+    same().unwrap_or(false)
 }
 
 /// Copies `from` to `to` and syncs it. Returns the SHA-256 of what was copied. `copied`

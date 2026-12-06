@@ -59,7 +59,8 @@ fn kind(pick: &Pick) -> Kind {
         Pick::Folder | Pick::PluginPlace | Pick::ExportFolder | Pick::MaterialFolder => {
             Kind::Folder
         }
-        // Nothing is written over: the song gets a new folder, " 2" when the name is taken.
+        // The window asks nothing: meloet asks itself before a song is written over, and a
+        // name taken by anything else gets " 2".
         Pick::SaveAs { name } => Kind::Save {
             name: name.clone(),
             ask: false,

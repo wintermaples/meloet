@@ -1,6 +1,7 @@
 //! The shapes protocol 39 added: the song dialog that asks, right
 //! after "戻さない", whether the recovery file goes too; the export dialog asks before it
-//! writes over files that are there already; the kind of the clips the clipboard holds.
+//! writes over files that are there already; the kind of the clips the clipboard holds. And
+//! the song dialog of protocol 49 that asks before a song is written over.
 
 use serde_json::{Value, json};
 
@@ -38,6 +39,27 @@ fn the_recovery_file_question() {
             answer: SongAnswer::Keep,
         }),
         json!({"type": "answerSongDialog", "dialog": 4, "answer": "keep"}),
+    );
+}
+
+/// Protocol 49: a save into the place of a song that is there asks first.
+#[test]
+fn the_question_before_writing_over_a_song() {
+    both_ways(
+        SongDialogView {
+            id: 5,
+            kind: SongDialogKind::Overwrite,
+            title: "夏の曲".into(),
+            previous: false,
+        },
+        json!({"id": 5, "kind": "overwrite", "title": "夏の曲", "previous": false}),
+    );
+    both_ways(
+        Command::Song(SongCommand::AnswerSongDialog {
+            dialog: 5,
+            answer: SongAnswer::Overwrite,
+        }),
+        json!({"type": "answerSongDialog", "dialog": 5, "answer": "overwrite"}),
     );
 }
 

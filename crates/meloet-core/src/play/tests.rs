@@ -108,6 +108,32 @@ pub(crate) fn cmd(m: &mut Model, command: impl Into<Command>) -> Vec<Effect> {
     m.handle(Input::Command(command.into()))
 }
 
+/// `command` with the PC's save window, when it comes, answered with Save in `songs` and the
+/// name it filled in, and that place looked at as the core thread does. Returns every effect
+/// on the way, the save asked for among them.
+pub(crate) fn through_save_window(
+    m: &mut Model,
+    command: impl Into<Command>,
+    songs: &std::path::Path,
+) -> Vec<Effect> {
+    let mut effects = cmd(m, command);
+    let mut all = Vec::new();
+    loop {
+        let answer = effects.iter().find_map(|e| match e {
+            Effect::PickSaveAs { name, .. } => Some(Input::SaveAsPicked(Some(songs.join(name)))),
+            Effect::LookAtSavePlace(picked) => Some(Input::SavePlaceLooked(
+                crate::service::look_at_save_place(picked, m.song_path()),
+            )),
+            _ => None,
+        });
+        all.append(&mut effects);
+        match answer {
+            Some(input) => effects = m.handle(input),
+            None => return all,
+        }
+    }
+}
+
 fn seats<const N: usize>(seats: [usize; N]) -> TrackSet {
     seats.into_iter().collect()
 }

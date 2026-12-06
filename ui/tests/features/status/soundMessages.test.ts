@@ -94,6 +94,7 @@ describe("status line (spec 6 text)", () => {
       ["cannotSave", "「保存できませんでした」のダイアログをひらいています"],
       ["broken", "「ひらけない曲」のダイアログをひらいています"],
       ["deleteRecovery", "「なおすためのファイル」のダイアログをひらいています"],
+      ["overwrite", "「名前をつけて保存」のダイアログをひらいています"],
     ] as const) {
       show(scene(name), StatusLine);
       expect(text(q(".message"))).toBe(said);

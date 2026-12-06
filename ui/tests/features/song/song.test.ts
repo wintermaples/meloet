@@ -134,6 +134,7 @@ describe("song dialog", () => {
       ["残す", "消す"],
       ["keep", "delete"],
     ],
+    [{ kind: "overwrite", title: "夏の曲" }, "「夏の曲」はもうあります。上書きします。", ["やめる", "上書きする"], ["cancel", "overwrite"]],
   ] as [Partial<SongDialogView>, string, string[], string[]][])("%o", (d, body, labels, answers) => {
     show(SongDialog, dialog(d));
     expect(text('[data-test="song-dialog"] .head')).toBe(d.title ?? "はじめての曲");
@@ -164,6 +165,9 @@ describe("song dialog", () => {
     state = dialog({ kind: "tooNew" });
     handleKeydown(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }), deps);
     handleKeydown(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }), deps);
+    state = dialog({ kind: "overwrite", title: "夏の曲" });
+    handleKeydown(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }), deps);
+    handleKeydown(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }), deps);
     expect(sent).toEqual([
       { type: "answerSongDialog", dialog: 7, answer: "save" },
       { type: "answerSongDialog", dialog: 7, answer: "cancel" },
@@ -171,6 +175,8 @@ describe("song dialog", () => {
       { type: "answerSongDialog", dialog: 7, answer: "delete" },
       { type: "back" },
       { type: "answerSongDialog", dialog: 7, answer: "cancel" },
+      { type: "back" },
+      { type: "answerSongDialog", dialog: 7, answer: "overwrite" },
       { type: "back" },
     ]);
   });

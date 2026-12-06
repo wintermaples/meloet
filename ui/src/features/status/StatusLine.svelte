@@ -50,6 +50,7 @@
     broken: "songDialog.broken",
     tooNew: "songDialog.broken",
     deleteRecovery: "songDialog.deleteRecovery",
+    overwrite: "songDialog.overwrite",
   };
 
   /** Where a plugin window belongs (「1 ピアノ ・ 音源」「A リバーブ ・ インサート 1」「棚 ・ ためし弾き」). */

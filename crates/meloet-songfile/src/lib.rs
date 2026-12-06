@@ -2628,6 +2628,14 @@ pub fn new_folder_name(base: &Path, song: &str) -> String {
         .expect("u32 names run out")
 }
 
+/// Where a first save into `base` puts a song named `song` while the name is free: the song's
+/// file `<base>/<name>/<name>.meloet`, and `<name>`, the song's name made fit for a folder.
+/// A song is there when that file is.
+pub fn first_place(base: &Path, song: &str) -> (PathBuf, String) {
+    let name = folder_name(song);
+    (base.join(&name).join(format!("{name}.{EXTENSION}")), name)
+}
+
 /// The name of the file of a song named `song`, as the first save names it.
 pub fn file_name_for(song: &str) -> String {
     format!("{}.{EXTENSION}", folder_name(song))

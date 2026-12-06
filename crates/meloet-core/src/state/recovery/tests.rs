@@ -13,7 +13,7 @@ use crate::play::tests::{
     cmd, event, new_song_without_pack, on, ready, record_once, report, started, status,
 };
 use crate::play::{Heard, RecordReport};
-use crate::service::{recovery_start, save_song};
+use crate::service::{look_at_save_place, recovery_start, save_song};
 use crate::settings::temp_dir;
 use crate::state::{Effect, Input, Model};
 
@@ -134,19 +134,28 @@ fn tempo_if_there(dir: &Path, name: &str) -> Option<f64> {
 const FILE: &str = recovery::FILE_NAME;
 const KEPT: &str = recovery::KEPT_NAME;
 
-/// Saves the way the core thread does; returns the effects that came after.
+/// Saves the way the core thread does, a song never saved in `songs` under its own name;
+/// returns the effects that came after.
 fn save(m: &mut Model, songs: &Path) -> Vec<Effect> {
     let mut effects = cmd(m, Command::Song(SongCommand::SaveSong));
     let mut after = Vec::new();
-    while let Some(i) = effects
-        .iter()
-        .position(|e| matches!(e, Effect::SaveSong { .. }))
-    {
-        let Effect::SaveSong { song, to } = effects.remove(i) else {
-            unreachable!()
+    while let Some(i) = effects.iter().position(|e| {
+        matches!(
+            e,
+            Effect::SaveSong { .. } | Effect::PickSaveAs { .. } | Effect::LookAtSavePlace(_)
+        )
+    }) {
+        let answer = match effects.remove(i) {
+            Effect::SaveSong { song, to } => {
+                let store = crate::audiofiles::AudioStore::new(None);
+                save_song(Some(songs), &song, to, &store, &mut |_| {})
+            }
+            Effect::PickSaveAs { name, .. } => Input::SaveAsPicked(Some(songs.join(name))),
+            Effect::LookAtSavePlace(picked) => {
+                Input::SavePlaceLooked(look_at_save_place(&picked, m.song_path()))
+            }
+            _ => unreachable!(),
         };
-        let store = crate::audiofiles::AudioStore::new(None);
-        let answer = save_song(Some(songs), &song, to, &store, &mut |_| {});
         let more = m.handle(answer);
         after.extend(more.iter().cloned());
         effects.extend(more);

@@ -248,7 +248,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 48;
+pub const PROTOCOL_VERSION: u32 = 49;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -636,7 +636,9 @@ pub enum SongAnswer {
     Delete,
     /// "残す" (`DeleteRecovery`): the recovery file stays, as with Esc.
     Keep,
-    /// "やめる" (every dialog).
+    /// "上書きする" (`Overwrite`): the song is written into the folder of the song there.
+    Overwrite,
+    /// "やめる" (every dialog). For `Overwrite` the PC's save window comes again.
     Cancel,
 }
 
@@ -1631,7 +1633,8 @@ pub struct SongDialogView {
     pub id: u32,
     pub kind: SongDialogKind,
     /// The heading: the song's name, or for `Broken` the name of the file that could not be
-    /// read. `Unsaved` puts the same name in its sentence ("{song}").
+    /// read, or for `Overwrite` the name of the song that is there. `Unsaved` and `Overwrite`
+    /// put the same name in their sentence ("{song}").
     pub title: String,
     /// `Broken` only: the copy kept before the last save can be read. Without it the dialog
     /// has only the first sentence and "やめる".
@@ -1652,6 +1655,9 @@ pub enum SongDialogKind {
     TooNew,
     /// "残す / 消す", right after "戻さない": whether the recovery file goes too.
     DeleteRecovery,
+    /// "やめる / 上書きする": the place 「名前をつけて保存」 (or the first 「保存する」) was given
+    /// holds a song of that name.
+    Overwrite,
 }
 
 /// Heights are px at 100 %; the screen multiplies by the scale. `lower` is top to bottom.

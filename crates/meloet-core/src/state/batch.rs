@@ -103,6 +103,7 @@ fn hold_of(input: &Input) -> Hold {
         | Input::SongFilePicked(_)
         | Input::FolderPicked(_)
         | Input::SaveAsPicked(_)
+        | Input::SavePlaceLooked(_)
         | Input::SongSaved { .. }
         | Input::SongNotSaved
         | Input::SongRead { .. }

@@ -70,7 +70,7 @@ impl Model {
                 if !self.plugins.close_stopped()
                     && !self.cancel_remove_added()
                     && !self.cancel_midi_import()
-                    && !self.cancel_song_dialog()
+                    && !self.cancel_song_dialog(effects)
                     && !self.settings_back()
                     && !self.play.end_audition(effects)
                     && !self.play.end_compare()

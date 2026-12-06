@@ -711,6 +711,41 @@ fn a_save_moves_the_audio_into_the_folder_and_a_save_cut_short_loses_nothing() {
 }
 
 #[test]
+fn a_song_written_over_another_clashes_with_its_audio_of_these_names_that_is_not_the_same() {
+    let root = temp_dir("audio-clash");
+    let store = store(&root);
+    let work = store.work_dir().unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::write(work.join("歌 1.wav"), b"mine").unwrap();
+    let names = vec!["歌 1.wav".to_owned()];
+    let other = root.join("songs/夏の曲");
+    std::fs::create_dir_all(&other).unwrap();
+    assert!(!store.clashes(&other, &names), "no audio folder there");
+    let audio = other.join(SONG_AUDIO);
+    std::fs::create_dir_all(&audio).unwrap();
+    // Files of other names are left as they are.
+    std::fs::write(audio.join("ドラム.wav"), b"theirs").unwrap();
+    assert!(!store.clashes(&other, &names));
+    // The song's own file there (saved there before).
+    std::fs::write(audio.join("歌 1.wav"), b"mine").unwrap();
+    assert!(!store.clashes(&other, &names));
+    // Other bytes, of the same length and of another.
+    std::fs::write(audio.join("歌 1.wav"), b"them").unwrap();
+    assert!(store.clashes(&other, &names));
+    std::fs::write(audio.join("歌 1.wav"), b"theirs").unwrap();
+    assert!(store.clashes(&other, &names));
+    // A name the song has no file of: theirs would be played where the song is silent.
+    std::fs::remove_file(audio.join("歌 1.wav")).unwrap();
+    std::fs::write(audio.join("声 3.wav"), b"theirs").unwrap();
+    assert!(!store.clashes(&other, &names));
+    assert!(store.clashes(&other, &["声 3.wav".to_owned()]));
+    // A file only the history names, in the work place, counts too.
+    std::fs::write(work.join("ドラム.wav"), b"undone").unwrap();
+    assert!(store.clashes(&other, &names));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn a_save_says_how_far_it_is_at_most_four_times_a_second() {
     let mut said = Vec::new();
     let mut tell = |s: Settling| said.push(s);

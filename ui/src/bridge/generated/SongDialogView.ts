@@ -8,7 +8,8 @@ export type SongDialogView = {
 id: number, kind: SongDialogKind, 
 /**
  * The heading: the song's name, or for `Broken` the name of the file that could not be
- * read. `Unsaved` puts the same name in its sentence ("{song}").
+ * read, or for `Overwrite` the name of the song that is there. `Unsaved` and `Overwrite`
+ * put the same name in their sentence ("{song}").
  */
 title: string, 
 /**

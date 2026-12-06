@@ -49,6 +49,9 @@ fn start(root: &Path) -> (Arc<Core>, Pick) {
         match request {
             ShellRequest::PickAudio { .. } => core.audio_picked(std::mem::take(&mut windows.audio)),
             ShellRequest::PickSongFile { .. } => core.song_file_picked(windows.song.take()),
+            ShellRequest::PickSaveAs { folder, name } => {
+                core.save_as_picked(folder.map(|folder| folder.join(name)))
+            }
             _ => {}
         }
     }));

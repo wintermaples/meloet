@@ -11,9 +11,10 @@ use meloet_protocol::{
 use crate::feed::EngineOp;
 use crate::play::tests::{
     cmd, event, new_song_without_pack, off, on, ready, record_once, report, started, status,
+    through_save_window,
 };
 use crate::play::{Heard, RecordReport};
-use crate::service::{read_song, save_song};
+use crate::service::{look_at_save_place, read_song, save_as_name, save_place, save_song};
 use crate::settings::temp_dir;
 use crate::state::{Effect, Input, Model};
 
@@ -26,11 +27,15 @@ struct World {
     /// What the open window gives next; `None` puts it away.
     pick_file: Option<PathBuf>,
     pick_folder: Option<PathBuf>,
-    /// What the save window gives next; `None` puts it away.
+    /// What the save window gives next; `None`: Save is pressed with what it filled in.
     pick_save_as: Option<PathBuf>,
+    /// The save window is put away next.
+    save_as_away: bool,
     exited: bool,
     /// The PC's windows that were asked for.
     windows: Vec<&'static str>,
+    /// Where each save window started, and the name it filled in.
+    offered: Vec<(Option<PathBuf>, String)>,
 }
 
 impl World {
@@ -40,8 +45,10 @@ impl World {
             pick_file: None,
             pick_folder: None,
             pick_save_as: None,
+            save_as_away: false,
             exited: false,
             windows: Vec::new(),
+            offered: Vec::new(),
         }
     }
 
@@ -64,10 +71,26 @@ impl World {
                     self.windows.push("folder");
                     Input::FolderPicked(self.pick_folder.take())
                 }
-                Effect::PickSaveAs { name } => {
-                    assert_eq!(name, m.view().song.name, "the song's name filled in");
+                Effect::PickSaveAs { name, again, .. } => {
+                    let (folder, name) = match again {
+                        Some(folder) => (Some(folder), name),
+                        None => {
+                            assert_eq!(name, m.view().song.name, "the song's name filled in");
+                            let song_folder = m.song_path().and_then(Path::parent);
+                            let folder =
+                                save_place(song_folder.and_then(Path::parent), Some(&self.songs));
+                            let name = save_as_name(folder.as_deref(), name);
+                            (folder, name)
+                        }
+                    };
                     self.windows.push("save as");
-                    Input::SaveAsPicked(self.pick_save_as.take())
+                    self.offered.push((folder.clone(), name.clone()));
+                    let pressed = folder.map(|folder| folder.join(name));
+                    let picked = self.pick_save_as.take().or(pressed);
+                    Input::SaveAsPicked(picked.filter(|_| !std::mem::take(&mut self.save_as_away)))
+                }
+                Effect::LookAtSavePlace(picked) => {
+                    Input::SavePlaceLooked(look_at_save_place(&picked, m.song_path()))
                 }
                 Effect::Exit => {
                     self.exited = true;
@@ -375,13 +398,26 @@ fn save_as_makes_a_folder_where_picked_and_takes_its_name() {
     );
     assert!(meloet_songfile::previous_path(&path).exists());
 
-    // A name that is taken gets " 2", and so does the song; the extension typed is dropped.
+    // The song's own place, the extension typed dropped: a plain save.
     w.pick_save_as = Some(other.join("夏の曲.meloet"));
+    cmd(
+        m,
+        Command::Timeline(TimelineCommand::SetTempo { bpm: 130.0 }),
+    );
     w.cmd(m, Command::Song(SongCommand::SaveSongAs));
-    let second = other.join("夏の曲 2/夏の曲 2.meloet");
+    assert_eq!(m.song_path(), Some(path.as_path()));
+    assert_eq!(m.view().song.name, "夏の曲");
+    assert_eq!(file(m), SongFile::Saved);
+    assert_eq!(meloet_songfile::read(&path).unwrap(), song(m));
+    assert!(!other.join("夏の曲 2").exists());
+    // A folder of the name that holds no song of it gets " 2", and so does the song.
+    fs::create_dir(other.join("冬の曲")).unwrap();
+    w.pick_save_as = Some(other.join("冬の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    let second = other.join("冬の曲 2/冬の曲 2.meloet");
     assert_eq!(m.song_path(), Some(second.as_path()));
-    assert_eq!(m.view().song.name, "夏の曲 2");
-    assert_eq!(w.windows, ["save as", "save as"]);
+    assert_eq!(m.view().song.name, "冬の曲 2");
+    assert_eq!(w.windows, ["save as", "save as", "save as", "save as"]);
     let _ = fs::remove_dir_all(other);
 }
 
@@ -393,43 +429,49 @@ fn save_as_into_a_song_folder_puts_the_new_one_beside_it() {
     let m = &mut ready();
     w.cmd(m, Command::Song(SongCommand::SaveSong));
     let first = w.songs.join("はじめての曲");
+    let own = first.join("はじめての曲.meloet");
     let saved = |m: &Model| m.song_path().map(Path::to_path_buf);
 
     // The song's own name, Save pressed again inside its folder (Windows adds the ending, GTK
-    // does not); and the song's own file chosen there.
-    let mut n = 1;
-    for picked in [
-        first.join("はじめての曲.meloet"),
-        first.join("はじめての曲"),
-        first.join("はじめての曲.meloet"),
+    // does not); and the song's own file chosen there: a plain save, nothing asked.
+    for (picked, bpm) in [
+        (first.join("はじめての曲.meloet"), 101.0),
+        (first.join("はじめての曲"), 102.0),
+        (first.join("はじめての曲.meloet"), 103.0),
     ] {
-        n += 1;
+        cmd(m, Command::Timeline(TimelineCommand::SetTempo { bpm }));
         w.pick_save_as = Some(picked);
         w.cmd(m, Command::Song(SongCommand::SaveSongAs));
-        let name = format!("はじめての曲 {n}");
-        assert_eq!(
-            saved(m),
-            Some(w.songs.join(&name).join(format!("{name}.meloet")))
-        );
-        assert_eq!(m.view().song.name, name);
+        assert_eq!(dialog(m), None);
+        assert_eq!(saved(m), Some(own.clone()));
+        assert_eq!(m.view().song.name, "はじめての曲");
+        assert_eq!(file(m), SongFile::Saved);
+        assert_eq!(meloet_songfile::read(&own).unwrap(), song(m));
     }
-    let inside: Vec<_> = (fs::read_dir(&first).unwrap())
+    let mut inside: Vec<_> = (fs::read_dir(&first).unwrap())
         .map(|e| e.unwrap().file_name())
         .collect();
+    inside.sort();
     assert_eq!(
         inside,
-        ["はじめての曲.meloet"],
+        ["はじめての曲.meloet", "はじめての曲.meloet.prev"],
         "nothing made inside the song's folder"
     );
+    assert_eq!(fs::read_dir(&w.songs).unwrap().count(), 1);
 
-    // Another song's file, and another name typed in a song's folder.
+    // Another name typed in a song's folder: beside it.
     w.pick_save_as = Some(first.join("夏の曲"));
     w.cmd(m, Command::Song(SongCommand::SaveSongAs));
     let summer = w.songs.join("夏の曲/夏の曲.meloet");
     assert_eq!(saved(m), Some(summer.clone()));
-    w.pick_save_as = Some(summer.clone());
+    // Another song's file chosen in its folder: asked about.
+    w.pick_save_as = Some(own.clone());
     w.cmd(m, Command::Song(SongCommand::SaveSongAs));
-    assert_eq!(saved(m), Some(w.songs.join("夏の曲 2/夏の曲 2.meloet")));
+    assert_eq!(kind(m), Some(SongDialogKind::Overwrite));
+    assert_eq!(dialog(m).unwrap().title, "はじめての曲");
+    w.answer(m, SongAnswer::Overwrite);
+    assert_eq!(saved(m), Some(own.clone()));
+    assert_eq!(m.view().song.name, "はじめての曲");
 
     // A folder of the name typed that holds something else: it is taken, as the docs say.
     let plain = w.songs.join("冬の曲");
@@ -452,6 +494,7 @@ fn save_as_put_away_changes_nothing_and_waits_while_recording() {
         m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
     );
+    w.save_as_away = true;
     let effects = w.cmd(m, Command::Song(SongCommand::SaveSongAs));
     assert_eq!(w.windows, ["save as"]);
     assert!(effects.is_empty());
@@ -469,7 +512,7 @@ fn save_as_put_away_changes_nothing_and_waits_while_recording() {
     );
     cmd(m, Command::Transport(TransportCommand::Record));
     w.cmd(m, Command::Song(SongCommand::SaveSongAs));
-    assert_eq!(w.windows, ["save as"], "not while recording");
+    assert_eq!(w.windows, ["save as", "save as"], "not while recording");
 }
 
 #[cfg(target_os = "linux")]
@@ -542,7 +585,7 @@ fn a_place_that_cannot_be_written_asks_for_another() {
     let other = temp_dir("flow-cannot-other");
     w.pick_folder = Some(other.clone());
     w.answer(m, SongAnswer::ChooseLocation);
-    assert_eq!(w.windows, ["folder", "folder"]);
+    assert_eq!(w.windows, ["save as", "folder", "folder"]);
     assert_eq!(dialog(m), None);
     assert_eq!(file(m), SongFile::Saved);
     let path = other.join("はじめての曲/はじめての曲.meloet");
@@ -724,6 +767,11 @@ fn a_new_song_asks_first() {
     w.cmd(m, Command::Song(SongCommand::NewSong));
     assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
     w.answer(m, SongAnswer::Save);
+    assert_eq!(
+        w.windows,
+        ["save as"],
+        "never saved: its place is asked for"
+    );
     assert_eq!(song(m), new_song_without_pack());
     assert_eq!(file(m), SongFile::NeverSaved);
     assert_eq!(m.song_path(), None);
@@ -776,6 +824,7 @@ fn closing_with_changes_asks() {
         assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
         w.answer(m, answer);
         assert_eq!(w.exited, exits, "{answer:?}");
+        assert_eq!(w.windows.len(), usize::from(saved), "{answer:?}");
         assert_eq!(
             w.songs.join("はじめての曲/はじめての曲.meloet").exists(),
             saved,
@@ -865,17 +914,22 @@ fn closing_while_recording_stops_and_keeps_the_take_first() {
     assert_eq!(saved.doc.tracks[0].clips.len(), 1);
 }
 
-/// Mod S on a changed song; the save is written by the caller with what is returned.
-fn start_saving(m: &mut Model) -> Effect {
+/// Mod S on a changed song never saved, its save window answered with the songs folder; the
+/// save is written by the caller with what is returned.
+fn start_saving(w: &World, m: &mut Model) -> Effect {
     cmd(
         m,
         Command::Timeline(TimelineCommand::SetTempo { bpm: 100.0 }),
     );
-    let effects = cmd(m, Command::Song(SongCommand::SaveSong));
-    let save = effects
-        .into_iter()
-        .find(|e| matches!(e, Effect::SaveSong { .. }));
+    let save = until_saving(w, m, Command::Song(SongCommand::SaveSong));
     save.expect("a save")
+}
+
+/// The save `command` starts, through the save window of a song never saved (answered with
+/// the songs folder and the song's name) and the look at that place.
+fn until_saving(w: &World, m: &mut Model, command: impl Into<Command>) -> Option<Effect> {
+    (through_save_window(m, command, &w.songs).into_iter())
+        .find(|e| matches!(e, Effect::SaveSong { .. }))
 }
 
 fn written(w: &World, save: Effect) -> Input {
@@ -890,7 +944,7 @@ fn written(w: &World, save: Effect) -> Input {
 fn closing_while_a_save_is_written_closes_once_it_has_answered() {
     let w = &mut World::new("flow-close-saving");
     let m = &mut ready();
-    let save = start_saving(m);
+    let save = start_saving(w, m);
     w.input(m, Input::CloseRequested);
     w.cmd(m, Command::Song(SongCommand::Quit));
     assert!(!w.exited);
@@ -902,7 +956,7 @@ fn closing_while_a_save_is_written_closes_once_it_has_answered() {
     // A change made while the save went on is asked about.
     let w = &mut World::new("flow-close-saving-changed");
     let m = &mut ready();
-    let save = start_saving(m);
+    let save = start_saving(w, m);
     w.input(m, Input::CloseRequested);
     cmd(
         m,
@@ -916,7 +970,7 @@ fn closing_while_a_save_is_written_closes_once_it_has_answered() {
     // A save that fails says so first, and the close is not kept past it.
     let w = &mut World::new("flow-close-saving-failed");
     let m = &mut ready();
-    let _ = start_saving(m);
+    let _ = start_saving(w, m);
     w.input(m, Input::CloseRequested);
     w.input(m, Input::SongNotSaved);
     assert!(!w.exited);
@@ -978,7 +1032,7 @@ fn closing_while_an_open_or_a_window_waits_closes_once_it_has_answered() {
     let w = &mut World::new("flow-close-folder");
     let other = temp_dir("flow-close-folder-other");
     let m = &mut ready();
-    let _ = start_saving(m);
+    let _ = start_saving(w, m);
     m.handle(Input::SongNotSaved);
     let id = dialog(m).unwrap().id;
     let effects = cmd(
@@ -999,7 +1053,7 @@ fn closing_while_an_open_or_a_window_waits_closes_once_it_has_answered() {
     // Put away: 「保存できない」 again, before the close.
     let w = &mut World::new("flow-close-folder-away");
     let m = &mut ready();
-    let _ = start_saving(m);
+    let _ = start_saving(w, m);
     m.handle(Input::SongNotSaved);
     let id = dialog(m).unwrap().id;
     cmd(
@@ -1097,10 +1151,10 @@ fn the_serial_goes_up_with_each_song_put_in_and_not_with_undo() {
 
 #[test]
 fn a_save_that_puts_audio_in_place_says_how_far_it_is_until_it_is_over() {
+    let w = &World::new("flow-saving-audio");
     let m = &mut ready();
     busy_song(m);
-    let effects = cmd(m, Command::Song(SongCommand::SaveSong));
-    assert!(effects.iter().any(|e| matches!(e, Effect::SaveSong { .. })));
+    assert!(until_saving(w, m, Command::Song(SongCommand::SaveSong)).is_some());
     let saving = |done, done_bytes| Input::SavingAudio {
         done,
         total: 12,
@@ -1183,7 +1237,11 @@ fn a_handed_file_asks_first_about_unsaved_changes() {
     assert_eq!(saved.doc.timeline.tempo.centi(), 10_000, "saved first");
     assert_eq!(m.song_path(), Some(path.as_path()));
     assert_eq!(m.view().timeline.tempo_bpm, 140.0);
-    assert!(w.windows.is_empty());
+    assert_eq!(
+        w.windows,
+        ["save as"],
+        "the first save gives the song its place"
+    );
 }
 
 #[test]
@@ -1409,4 +1467,335 @@ fn a_recent_row_does_nothing_while_recording() {
     w.cmd(m, Command::Song(SongCommand::OpenRecent { id }));
     assert_eq!(dialog(m), None);
     assert_eq!(m.song_path(), None);
+}
+
+/// Another song named `name` in `folder`, with a file of the person's beside it.
+fn a_song_there(folder: &Path, name: &str) -> PathBuf {
+    let path = folder.join(name).join(format!("{name}.meloet"));
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut song = Song::new_default();
+    song.doc.name = name.into();
+    meloet_songfile::save(&path, &song).unwrap();
+    fs::write(folder.join(name).join("メモ.txt"), "mine").unwrap();
+    path
+}
+
+fn tempo(m: &mut Model, bpm: f64) {
+    cmd(m, Command::Timeline(TimelineCommand::SetTempo { bpm }));
+}
+
+#[test]
+fn the_first_save_asks_for_the_place_and_what_was_to_follow_goes_on() {
+    // Mod S: the window, where 「名前をつけて保存」 starts, with the name it fills in.
+    let w = &mut World::new("flow-first-save");
+    let m = &mut ready();
+    tempo(m, 100.0);
+    w.cmd(m, Command::Song(SongCommand::SaveSong));
+    assert_eq!(w.windows, ["save as"]);
+    assert_eq!(w.offered, [(Some(w.songs.clone()), "はじめての曲".into())]);
+    let path = w.songs.join("はじめての曲/はじめての曲.meloet");
+    assert_eq!(m.song_path(), Some(path.as_path()));
+    assert_eq!(file(m), SongFile::Saved);
+    // Once the song has its file: written there, with no window.
+    tempo(m, 110.0);
+    w.cmd(m, Command::Song(SongCommand::SaveSong));
+    assert_eq!(w.windows, ["save as"]);
+    let saved = meloet_songfile::read(&path).unwrap();
+    assert_eq!(saved.doc.timeline.tempo.centi(), 11_000);
+    w.cmd(m, Command::Song(SongCommand::NewSong));
+    tempo(m, 120.0);
+    w.cmd(m, Command::Song(SongCommand::NewSong));
+    w.answer(m, SongAnswer::Save);
+    assert_eq!(w.windows, ["save as", "save as"], "a new song has no file");
+
+    // 「保存する」 before opening: the song is saved under the name typed there, then the open
+    // window comes.
+    let w = &mut World::new("flow-first-open");
+    let other = write_two_versions(&w.songs);
+    let m = &mut ready();
+    tempo(m, 100.0);
+    w.cmd(m, Command::Song(SongCommand::OpenSong));
+    w.pick_save_as = Some(w.songs.join("夏の曲"));
+    w.pick_file = Some(other.clone());
+    w.answer(m, SongAnswer::Save);
+    assert_eq!(w.windows, ["save as", "file"]);
+    let summer = meloet_songfile::read(&w.songs.join("夏の曲/夏の曲.meloet")).unwrap();
+    assert_eq!(
+        (summer.doc.name.as_str(), summer.doc.timeline.tempo.centi()),
+        ("夏の曲", 10_000)
+    );
+    assert_eq!(m.song_path(), Some(other.as_path()));
+}
+
+#[test]
+fn putting_the_first_save_window_away_saves_nothing_and_lets_go_of_what_was_to_follow() {
+    for what in ["new", "open", "given", "close"] {
+        let w = &mut World::new("flow-first-away");
+        let path = write_two_versions(&w.songs);
+        let m = &mut ready();
+        w.input(m, Input::ScreenUp);
+        tempo(m, 100.0);
+        w.pick_file = Some(path.clone());
+        let ask = match what {
+            "new" => Input::Command(Command::Song(SongCommand::NewSong)),
+            "open" => Input::Command(Command::Song(SongCommand::OpenSong)),
+            "given" => Input::OpenGiven(path.clone()),
+            _ => Input::CloseRequested,
+        };
+        w.input(m, ask);
+        assert_eq!(kind(m), Some(SongDialogKind::Unsaved), "{what}");
+        w.save_as_away = true;
+        w.answer(m, SongAnswer::Save);
+        assert_eq!(w.windows, ["save as"], "{what}: no open window either");
+        assert_eq!(dialog(m), None, "{what}");
+        assert!(!w.exited, "{what}");
+        assert_eq!(m.song_path(), None, "{what}");
+        assert_eq!(m.view().timeline.tempo_bpm, 100.0, "{what}: the song stays");
+        assert_eq!(file(m), SongFile::Changed, "{what}");
+        assert!(!w.songs.join("はじめての曲").exists(), "{what}");
+        // Nothing waits: the next save asks again.
+        w.cmd(m, Command::Song(SongCommand::SaveSong));
+        assert_eq!(file(m), SongFile::Saved, "{what}");
+    }
+}
+
+#[test]
+fn writing_over_a_song_asks_first_and_keeps_the_one_there_as_the_copy_before() {
+    let w = &mut World::new("flow-over");
+    let there = a_song_there(&w.songs, "夏の曲");
+    let before = fs::read(&there).unwrap();
+    let m = &mut ready();
+    tempo(m, 100.0);
+    // The name typed, the song's folder walked into with its name typed, its file chosen.
+    for picked in [
+        w.songs.join("夏の曲"),
+        w.songs.join("夏の曲/夏の曲"),
+        there.clone(),
+    ] {
+        w.pick_save_as = Some(picked.clone());
+        w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+        let d = dialog(m).expect("asked");
+        assert_eq!(
+            (d.kind, d.title.as_str()),
+            (SongDialogKind::Overwrite, "夏の曲"),
+            "{picked:?}"
+        );
+        assert_eq!(fs::read(&there).unwrap(), before, "nothing written yet");
+        // Song commands wait for the answer.
+        w.cmd(m, Command::Song(SongCommand::SaveSong));
+        assert_eq!(dialog(m), Some(d));
+        w.save_as_away = true;
+        w.answer(m, SongAnswer::Cancel);
+    }
+    assert_eq!(m.song_path(), None);
+
+    // The first 「保存する」 asks too, when the name typed is that song's.
+    w.pick_save_as = Some(w.songs.join("夏の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSong));
+    assert_eq!(kind(m), Some(SongDialogKind::Overwrite));
+    w.answer(m, SongAnswer::Overwrite);
+    assert_eq!(dialog(m), None);
+    assert_eq!(m.song_path(), Some(there.as_path()));
+    assert_eq!(m.view().song.name, "夏の曲");
+    assert_eq!(file(m), SongFile::Saved);
+    assert_eq!(meloet_songfile::read(&there).unwrap(), song(m));
+    assert_eq!(
+        fs::read(meloet_songfile::previous_path(&there)).unwrap(),
+        before,
+        "the song that was there is the copy before"
+    );
+    let mut inside: Vec<_> = (fs::read_dir(there.parent().unwrap()).unwrap())
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    inside.sort();
+    assert_eq!(inside, ["メモ.txt", "夏の曲.meloet", "夏の曲.meloet.prev"]);
+    assert_eq!(
+        fs::read_dir(&w.songs).unwrap().count(),
+        1,
+        "no other folder"
+    );
+
+    // Mod S from now on: over the file, nothing asked.
+    let windows = w.windows.len();
+    tempo(m, 110.0);
+    w.cmd(m, Command::Song(SongCommand::SaveSong));
+    assert_eq!((dialog(m), w.windows.len()), (None, windows));
+    let saved = meloet_songfile::read(&there).unwrap();
+    assert_eq!(saved.doc.timeline.tempo.centi(), 11_000);
+}
+
+#[test]
+fn cancel_on_writing_over_opens_the_window_again_where_it_was_and_writes_nothing() {
+    let w = &mut World::new("flow-over-cancel");
+    let there = a_song_there(&w.songs, "夏の曲");
+    let before = fs::read(&there).unwrap();
+    let m = &mut ready();
+    tempo(m, 100.0);
+    let elsewhere = temp_dir("flow-over-cancel-elsewhere");
+    w.pick_save_as = Some(elsewhere.join("はじめての曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSong));
+    let own = m.song_path().unwrap().to_path_buf();
+
+    // 「やめる」: the window again, in that folder and with that name; put away there.
+    tempo(m, 110.0);
+    w.pick_save_as = Some(w.songs.join("夏の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(kind(m), Some(SongDialogKind::Overwrite));
+    w.save_as_away = true;
+    w.answer(m, SongAnswer::Cancel);
+    assert_eq!(dialog(m), None);
+    assert_eq!(w.windows, ["save as", "save as", "save as"]);
+    assert_eq!(w.offered[2], (Some(w.songs.clone()), "夏の曲".into()));
+    assert_eq!(m.song_path(), Some(own.as_path()));
+    assert_eq!(file(m), SongFile::Changed);
+
+    // Esc: the same; another name typed there this time.
+    w.pick_save_as = Some(w.songs.join("夏の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    w.pick_save_as = Some(w.songs.join("秋の曲"));
+    w.cmd(m, Command::Workspace(WorkspaceCommand::Back));
+    assert_eq!(w.windows.len(), 5);
+    assert_eq!(w.offered[4], (Some(w.songs.clone()), "夏の曲".into()));
+    let autumn = w.songs.join("秋の曲/秋の曲.meloet");
+    assert_eq!(m.song_path(), Some(autumn.as_path()));
+    assert_eq!(m.view().song.name, "秋の曲");
+
+    assert_eq!(fs::read(&there).unwrap(), before);
+    assert!(!meloet_songfile::previous_path(&there).exists());
+    let first = meloet_songfile::read(&own).unwrap();
+    assert_eq!(first.doc.timeline.tempo.centi(), 10_000, "left as it was");
+    let _ = fs::remove_dir_all(elsewhere);
+}
+
+#[test]
+fn closing_while_asked_about_writing_over() {
+    // The question up: the close asks about the changes instead.
+    let w = &mut World::new("flow-over-close");
+    let there = a_song_there(&w.songs, "夏の曲");
+    let before = fs::read(&there).unwrap();
+    let m = &mut ready();
+    tempo(m, 100.0);
+    w.pick_save_as = Some(w.songs.join("夏の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(kind(m), Some(SongDialogKind::Overwrite));
+    w.input(m, Input::CloseRequested);
+    assert_eq!(kind(m), Some(SongDialogKind::Unsaved));
+    w.answer(m, SongAnswer::DontSave);
+    assert!(w.exited);
+    assert_eq!(fs::read(&there).unwrap(), before);
+
+    // Asked to close while the window was up: the question comes, and the close is let go.
+    let w = &mut World::new("flow-over-close-window");
+    let there = a_song_there(&w.songs, "夏の曲");
+    let m = &mut ready();
+    tempo(m, 100.0);
+    let effects = cmd(m, Command::Song(SongCommand::SaveSongAs));
+    assert!(
+        effects
+            .iter()
+            .any(|e| matches!(e, Effect::PickSaveAs { .. }))
+    );
+    w.input(m, Input::CloseRequested);
+    w.input(m, Input::SaveAsPicked(Some(w.songs.join("夏の曲"))));
+    assert_eq!(kind(m), Some(SongDialogKind::Overwrite));
+    w.answer(m, SongAnswer::Overwrite);
+    assert!(!w.exited, "the close was let go");
+    assert_eq!(m.song_path(), Some(there.as_path()));
+
+    // 「保存する」 of the close question, the song never saved: the window, the question, and
+    // 「上書きする」 ends meloet once it is written.
+    let w = &mut World::new("flow-over-close-save");
+    let there = a_song_there(&w.songs, "夏の曲");
+    let m = &mut ready();
+    tempo(m, 100.0);
+    w.input(m, Input::CloseRequested);
+    w.pick_save_as = Some(w.songs.join("夏の曲"));
+    w.answer(m, SongAnswer::Save);
+    assert_eq!(kind(m), Some(SongDialogKind::Overwrite));
+    assert!(!w.exited);
+    w.answer(m, SongAnswer::Overwrite);
+    assert!(w.exited);
+    let saved = meloet_songfile::read(&there).unwrap();
+    assert_eq!(saved.doc.timeline.tempo.centi(), 10_000);
+}
+
+#[test]
+fn a_song_gone_before_it_is_written_over_is_saved_as_a_new_one_there() {
+    let w = &mut World::new("flow-over-gone");
+    let there = a_song_there(&w.songs, "夏の曲");
+    let m = &mut ready();
+    w.pick_save_as = Some(w.songs.join("夏の曲"));
+    w.cmd(m, Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(kind(m), Some(SongDialogKind::Overwrite));
+    fs::remove_dir_all(there.parent().unwrap()).unwrap();
+    w.answer(m, SongAnswer::Overwrite);
+    assert_eq!(m.song_path(), Some(there.as_path()));
+    assert_eq!(meloet_songfile::read(&there).unwrap(), song(m));
+    assert!(!meloet_songfile::previous_path(&there).exists());
+}
+
+/// A recording is named by its track and a number, so another song's audio folder can hold a
+/// file of a name this song plays: that song is not written over, and nothing of it changes.
+#[test]
+fn a_song_folder_with_other_audio_of_the_names_this_song_plays_is_not_written_over() {
+    use meloet_model::{AudioId, AudioSource};
+    let w = World::new("flow-over-audio");
+    let there = a_song_there(&w.songs, "夏の曲");
+    let before = fs::read(&there).unwrap();
+    let theirs = there.parent().unwrap().join("音");
+    fs::create_dir_all(&theirs).unwrap();
+    fs::write(theirs.join("歌 1.wav"), b"theirs").unwrap();
+    let state = temp_dir("flow-over-audio-state");
+    let store = crate::audiofiles::AudioStore::new(Some(state.clone()));
+    let work = store.work_dir().unwrap();
+    fs::create_dir_all(&work).unwrap();
+    fs::write(work.join("歌 1.wav"), b"mine").unwrap();
+    let mut song = Song::new_default();
+    song.doc.name = "夏の曲".into();
+    let tempo = meloet_model::Tempo::from_centi(14_000).unwrap();
+    song.doc = meloet_model::edit::set_tempo(&song.doc, tempo).unwrap().doc;
+    song.doc.audio = std::sync::Arc::new(vec![std::sync::Arc::new(AudioSource {
+        id: AudioId(1),
+        uid: [1; 16],
+        file: "歌 1.wav".into(),
+        frames: 4,
+        sample_rate: 48_000,
+        channels: 1,
+        bits: Some(16),
+        sha256: None,
+    })]);
+    let over = || crate::state::SaveTo::Over {
+        folder: w.songs.clone(),
+        name: "夏の曲".into(),
+    };
+
+    let answer = save_song(Some(&w.songs), &song, over(), &store, &mut |_| {});
+    let beside = w.songs.join("夏の曲 2/夏の曲 2.meloet");
+    assert_eq!(
+        answer,
+        Input::SongSaved {
+            path: beside,
+            name: "夏の曲 2".into()
+        }
+    );
+    assert_eq!(fs::read(&there).unwrap(), before);
+    assert_eq!(fs::read(theirs.join("歌 1.wav")).unwrap(), b"theirs");
+
+    // The same file there (this song's, saved there before): written over.
+    fs::write(theirs.join("歌 1.wav"), b"mine").unwrap();
+    let answer = save_song(Some(&w.songs), &song, over(), &store, &mut |_| {});
+    assert_eq!(
+        answer,
+        Input::SongSaved {
+            path: there.clone(),
+            name: "夏の曲".into()
+        }
+    );
+    let saved = meloet_songfile::read(&there).unwrap();
+    assert_eq!(saved.doc.timeline.tempo.centi(), 14_000);
+    assert_eq!(
+        fs::read(meloet_songfile::previous_path(&there)).unwrap(),
+        before
+    );
+    let _ = fs::remove_dir_all(state);
 }

@@ -84,6 +84,11 @@ pub(crate) fn owner(path: &Path) -> io::Result<u32> {
     Ok(fs::symlink_metadata(path)?.uid())
 }
 
+/// An owner here is always a user, never a group that stands for one.
+pub(crate) fn owned_elevated(_: &Path, _: u32) -> bool {
+    false
+}
+
 pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     match fs::DirBuilder::new().mode(0o700).create(dir) {
         Ok(()) => {}

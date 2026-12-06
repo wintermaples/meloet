@@ -277,6 +277,16 @@ pub fn owner(path: &Path) -> io::Result<u32> {
     crate::imp::fs::owner(path)
 }
 
+/// Whether what is at `path` (a link itself, not followed) is the user `uid`'s though its owner
+/// is not: on Windows, `uid` is this user and the owner is the Administrators group, which owns
+/// what this user's processes make while they run elevated. Only for what is inside a folder
+/// [`private_dir`] took for this user: no one but an administrator or the system can have put
+/// anything of the group's there, and either may take it away anyway. `false` when the owner
+/// cannot be read; always `false` on Linux.
+pub fn owned_elevated(path: &Path, uid: u32) -> bool {
+    crate::imp::fs::owned_elevated(path, uid)
+}
+
 /// The bytes of a file name that a name made from a track's name may take: a file name holds
 /// 255, and a number, an id and an ending go after it.
 pub const NAME_BYTES: usize = 200;
@@ -488,6 +498,9 @@ mod tests {
         assert_eq!(owner(&file).unwrap(), crate::user::id());
         assert_eq!(owner(&dir).unwrap(), crate::user::id());
         assert!(owner(&dir.join("missing")).is_err());
+        for path in [&file, &dir, &dir.join("missing")] {
+            assert!(!owned_elevated(path, crate::user::id()), "{path:?}");
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -7,7 +7,18 @@
 import type { Transport } from "../src/bridge/session";
 import { LANE_HEADER_LEN, LANE_KIND, LANE_POINT_LEN, LANE_VERSION } from "../src/bridge/lane";
 import { CONTROL_CC, CONTROL_PITCH_BEND, NO_FROM, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NOTE_LEN, TAKE_VERSION } from "../src/bridge/take";
-import { SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE, TELEMETRY_VERSION, type MicMeter, type TransportReading } from "../src/bridge/telemetry";
+import {
+  SPECTRUM_BANDS,
+  TELEMETRY_HEADER_LEN,
+  TELEMETRY_INPUT_LEVEL_LEN,
+  TELEMETRY_KIND,
+  TELEMETRY_MIC_LEN,
+  TELEMETRY_NO_VALUE,
+  TELEMETRY_VERSION,
+  type InputLevel,
+  type MicMeter,
+  type TransportReading,
+} from "../src/bridge/telemetry";
 import { EQ_SPECTRUM_BANDS } from "../src/bridge/generated/r14m5";
 import {
   ARRANGE_ROWS,
@@ -900,6 +911,8 @@ export interface FakeMeters {
   folders?: [number, number][];
   /** The sound behind the drawn EQ, `EQ_SPECTRUM_BANDS` bands, 0..255 each. */
   eqSpectrum?: number[];
+  /** 「いまの大きさ」 of the sound settings; sent only while the dialog is open and the input with it, as Rust does. */
+  inputLevel?: InputLevel;
 }
 
 interface Scene {
@@ -984,6 +997,9 @@ function settings(s: AppState): void {
   ready(s);
   s.outputs.list = PC_OUTPUTS.map((o) => ({ ...o }));
   s.inputs.list = PC_INPUTS.map((i) => ({ ...i }));
+  // The rear microphone is chosen, as in the mock F-Settings; the dialog keeps it open.
+  s.inputs.chosen = MIC.id;
+  s.inputs.open = true;
   s.workspace.settings = { draftOutput: HEADPHONES.id, advancedOpen: false };
   s.status.message = { id: "settingsOpen" };
 }
@@ -995,6 +1011,8 @@ function settingsAdvFixed(s: AppState): void {
 }
 
 const QUIET: FakeMeters = { velocity: 83, loadPermille: 90 };
+/** The mock F-Settings: 「いまの大きさ」 at 38 % of the bar. */
+const SETTINGS_METERS: FakeMeters = { ...QUIET, inputLevel: { peak: dbfs(-13.2), clipped: false } };
 
 /** The arrange of the mock F-Takes, 3 steps in, never saved. */
 function changedSong(s: AppState): void {
@@ -1405,9 +1423,9 @@ export const SCENES: Record<string, SceneDef> = {
   },
   empty: { setup: (s) => (ready(s), (s.workspace.hint = "emptyArrange")), meters: QUIET },
   bufferFixed: { setup: bufferFixed, meters: QUIET },
-  settings: { setup: settings, meters: QUIET },
+  settings: { setup: settings, meters: SETTINGS_METERS },
   settingsAdvFixed: { setup: settingsAdvFixed, meters: QUIET },
-  settingsEnd: { setup: settings, meters: QUIET, scrollToEnd: true },
+  settingsEnd: { setup: settings, meters: SETTINGS_METERS, scrollToEnd: true },
   settingsAdvFixedEnd: { setup: settingsAdvFixed, meters: QUIET, scrollToEnd: true },
   twoKeyboards: { setup: twoKeyboards, meters: QUIET },
   longName: { setup: (s) => (ready(s), withKeyboard(s, "Arturia KeyLab Essential 61 mk3 MIDI 1")), meters: QUIET },
@@ -6173,6 +6191,11 @@ export interface FakeVocalMemo {
   monitorSaid: boolean;
 }
 
+/** As Rust's rule: the chosen input is open while a vocal track is selected or has its ● on, or the sound settings dialog is open. */
+function inputOpen(chosen: string | null, settingsOpen: boolean, song: SongView): boolean {
+  return chosen !== null && (settingsOpen || song.tracks.some((t) => t.kind.kind === "vocal" && (t.kind.armed || t.id === song.playTarget)));
+}
+
 /**
  * Protocol 23, enough for pictures and tests: vocal tracks (add, the input, the ●, the monitor, selecting one), E on a
  * vocal track, the advanced sound settings and the latency dialog (measuring moves only when a scene sets it).
@@ -6321,7 +6344,7 @@ export function reduceRound7(state: AppState, command: Command, memo: FakeVocalM
   latency.used = latency.manualMs !== null ? "manual" : latency.measuredMs !== null ? "measured" : "reported";
   latency.usedMs = latency.manualMs ?? latency.measuredMs ?? latency.reportedMs;
   for (const t of song.tracks) if (t.kind.kind === "vocal") t.kind.inputReady = inputs.chosen !== null;
-  inputs.open = inputs.chosen !== null && song.tracks.some((t) => t.kind.kind === "vocal" && (t.kind.armed || t.id === song.playTarget));
+  inputs.open = inputOpen(inputs.chosen, ws.settings !== null, song);
   const changes: Change[] = [];
   const settled = settleSong(song);
   if (JSON.stringify(settled) !== JSON.stringify(state.song)) changes.push({ section: "song", value: settled });
@@ -6354,7 +6377,9 @@ export function encodeTelemetry(
   const returnsAt = foldersAt + 8 * folders.length;
   const tail = returnsAt + 8 * moreReturns.length;
   const eqAt = tail + (m.referenceSpectrum ? SPECTRUM_BANDS : 0);
-  const buf = new ArrayBuffer(eqAt + (m.eqSpectrum ? EQ_SPECTRUM_BANDS : 0));
+  // Last, after the EQ's bars: the input's level.
+  const inputAt = eqAt + (m.eqSpectrum ? EQ_SPECTRUM_BANDS : 0);
+  const buf = new ArrayBuffer(inputAt + (m.inputLevel ? TELEMETRY_INPUT_LEVEL_LEN : 0));
   const v = new DataView(buf);
   v.setUint8(0, TELEMETRY_KIND);
   v.setUint8(1, TELEMETRY_VERSION);
@@ -6369,7 +6394,11 @@ export function encodeTelemetry(
   v.setUint8(34, m.modulation ?? 0);
   v.setUint8(
     35,
-    (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) | (position ? 4 : 0) | (m.referenceSpectrum ? 8 : 0) | (m.eqSpectrum ? 16 : 0),
+    (m.master && (m.master[0] > 0 || m.master[1] > 0) ? 1 : 0) |
+      (position ? 4 : 0) |
+      (m.referenceSpectrum ? 8 : 0) |
+      (m.eqSpectrum ? 16 : 0) |
+      (m.inputLevel ? 32 : 0),
   );
   v.setInt16(36, m.pitchBend ?? 0, true);
   v.setUint16(38, m.loadPermille ?? 0, true);
@@ -6413,6 +6442,10 @@ export function encodeTelemetry(
   }
   (m.referenceSpectrum ?? []).forEach((band, i) => v.setUint8(tail + i, band));
   (m.eqSpectrum ?? []).forEach((band, i) => v.setUint8(eqAt + i, band));
+  if (m.inputLevel) {
+    v.setFloat32(inputAt, m.inputLevel.peak, true);
+    v.setUint8(inputAt + 4, m.inputLevel.clipped ? 1 : 0);
+  }
   return buf;
 }
 
@@ -7674,6 +7707,10 @@ function reduce(state: AppState, bands: FakeBands, rest: StatusMessage | null, s
   if (JSON.stringify(shelf) !== JSON.stringify(state.shelf)) changes.push({ section: "shelf", value: shelf });
   if (JSON.stringify(library) !== JSON.stringify(state.library)) changes.push({ section: "library", value: library });
   if (JSON.stringify(ws) !== JSON.stringify(state.workspace)) changes.push({ section: "workspace", value: ws });
+  if ((ws.settings !== null) !== (state.workspace.settings !== null)) {
+    const open = inputOpen(state.inputs.chosen, ws.settings !== null, song);
+    if (open !== state.inputs.open) changes.push({ section: "inputs", value: { ...state.inputs, open } });
+  }
   if (JSON.stringify(outputs) !== JSON.stringify(state.outputs)) changes.push({ section: "outputs", value: outputs });
   if (JSON.stringify(keyboards) !== JSON.stringify(state.keyboards)) changes.push({ section: "keyboards", value: keyboards });
   if (JSON.stringify(transport) !== JSON.stringify(state.transport)) changes.push({ section: "transport", value: transport });
@@ -7758,7 +7795,9 @@ export function createFakeTransport(initial?: AppState): Transport {
           const sent = nowUs();
           const p = scene.meters.position;
           const position = p ? { ...p, tick: p.tick + sent * p.ticksPerUs } : null;
-          onTelemetry(encodeTelemetry(scene.meters, ++seq, sent, state.song.tracks.length, position));
+          const levelShown = state.workspace.settings !== null && state.inputs.open;
+          const meters = scene.meters.inputLevel && !levelShown ? { ...scene.meters, inputLevel: undefined } : scene.meters;
+          onTelemetry(encodeTelemetry(meters, ++seq, sent, state.song.tracks.length, position));
           if (scene.scrollToEnd) for (const el of document.querySelectorAll("[data-gl-scroll]")) el.scrollTop = el.scrollHeight;
         }, 1000 / 60);
         for (const event of scene.events) setTimeout(() => onMessage({ kind: "event", ...event }), 0);

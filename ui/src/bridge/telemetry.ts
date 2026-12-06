@@ -1,11 +1,11 @@
-// Telemetry binary, version 6, little-endian. The layout is fixed in
+// Telemetry binary, version 7, little-endian. The layout is fixed in
 // crates/meloet-protocol/src/telemetry.rs (table: docs/architecture.md 3-3).
 
 import { EQ_SPECTRUM_BANDS } from "./generated/r14m5";
 import type { TransportState } from "./types";
 
 export const TELEMETRY_KIND = 1;
-export const TELEMETRY_VERSION = 6;
+export const TELEMETRY_VERSION = 7;
 export const TELEMETRY_HEADER_LEN = 124;
 /** The 16-bit value of `lufsShort`, `lufsIntegrated` and `truePeakDb` when there is none. */
 export const TELEMETRY_NO_VALUE = -32768;
@@ -13,6 +13,8 @@ export const TELEMETRY_NO_VALUE = -32768;
 export const SPECTRUM_BANDS = 24;
 /** One mic meter: the track's id, the peak left and right, the flags, the tuner's note and cents, and how long ago that was sung. */
 export const TELEMETRY_MIC_LEN = 16;
+/** `inputLevel`: the peak (f32), its flags, then three zero bytes. */
+export const TELEMETRY_INPUT_LEVEL_LEN = 8;
 const HEADER_LEN = TELEMETRY_HEADER_LEN;
 const STATES: readonly TransportState[] = ["stopped", "countIn", "playing", "recording"];
 
@@ -57,6 +59,14 @@ export interface MicMeter {
 export interface MicPitch {
   note: number;
   cents: number;
+}
+
+/** 「いまの大きさ」 of the sound settings: how loud the chosen input is, whatever track it goes to. */
+export interface InputLevel {
+  /** The loudest of the input's channels, as `masterPeak`. */
+  peak: number;
+  /** One of the channels reached 0 dB since the last message. */
+  clipped: boolean;
 }
 
 export interface Telemetry {
@@ -105,6 +115,8 @@ export interface Telemetry {
    * bands from 20 Hz to 20 kHz, as `spectrum`, while the panel shows one and its 「スペクトル」 is on; else null (or missing).
    */
   eqSpectrum?: Uint8Array | null;
+  /** The chosen input's level while the sound settings dialog is open and the input is open; else null (or missing). */
+  inputLevel?: InputLevel | null;
 }
 
 export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry {
@@ -124,7 +136,8 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   const micCount = view.getUint16(88, true);
   const flags = view.getUint8(35);
   // After the mic meters: the folder peaks (their count at byte 90), the peaks of the returns after B (their count at byte 99),
-  // then the reference's bars when flag 8 says so, and last the EQ's bars when flag 16 says so.
+  // then the reference's bars when flag 8 says so, the EQ's bars when flag 16 says so, and last the input's level
+  // when flag 32 says so.
   const folderCount = view.getUint16(90, true);
   const moreReturns = view.getUint8(99);
   const foldersAt = HEADER_LEN + 8 * tracks + TELEMETRY_MIC_LEN * micCount;
@@ -133,7 +146,9 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
   const reference = (flags & 8) !== 0;
   const eqAt = tail + (reference ? SPECTRUM_BANDS : 0);
   const eq = (flags & 16) !== 0;
-  const expected = eqAt + (eq ? EQ_SPECTRUM_BANDS : 0);
+  const inputAt = eqAt + (eq ? EQ_SPECTRUM_BANDS : 0);
+  const input = (flags & 32) !== 0;
+  const expected = inputAt + (input ? TELEMETRY_INPUT_LEVEL_LEN : 0);
   if (view.byteLength !== expected) {
     throw new Error(`telemetry is ${view.byteLength} bytes, expected ${expected}`);
   }
@@ -216,6 +231,9 @@ export function decodeTelemetry(data: ArrayBuffer | ArrayBufferView): Telemetry 
     folderPeaks,
     moreReturnPeaks,
     eqSpectrum,
+    inputLevel: input
+      ? { peak: view.getFloat32(inputAt, true), clipped: (view.getUint8(inputAt + 4) & 1) !== 0 }
+      : null,
   };
 }
 

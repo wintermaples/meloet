@@ -171,3 +171,38 @@ describe("a meter keeps the level of what it meters", () => {
     expect(levels.bar(levels.folderChannel(0), 1040).length).toBeGreaterThan(0);
   });
 });
+
+describe("「いまの大きさ」 of the sound settings (Telemetry.inputLevel)", () => {
+  it("both channels carry the input's level and its clip mark, after the returns; none while the telemetry has no level", () => {
+    const levels = new Levels();
+    levels.setOwners([10], [900]);
+    levels.onTelemetry(telemetry({ trackPeaks: peaks(0.5), folderPeaks: peaks(0.25), moreReturnPeaks: peaks(0.125) }), 1000);
+    expect(levels.inputChannel()).toBe(-1);
+    const track = levels.bar(trackChannel(0), 1000);
+    const c = levels.bar(levels.returnChannel(2), 1000);
+
+    levels.onTelemetry(
+      telemetry({ trackPeaks: peaks(0.5), folderPeaks: peaks(0.25), moreReturnPeaks: peaks(0.125), inputLevel: { peak: 0.5, clipped: false } }),
+      1000,
+    );
+    const at = levels.inputChannel();
+    expect(at).toBe(levels.returnChannel(2) + 2);
+    const half = { length: dbToLength(peakToDb(0.5)), clipped: false };
+    expect([levels.bar(at, 1000), levels.bar(at + 1, 1000)]).toEqual([half, half]);
+    // The others keep theirs.
+    expect(levels.bar(trackChannel(0), 1000)).toEqual(track);
+    expect(levels.bar(levels.returnChannel(2), 1000)).toEqual(c);
+
+    levels.onTelemetry(telemetry({ trackPeaks: peaks(0.5), folderPeaks: peaks(0.25), moreReturnPeaks: peaks(0.125), inputLevel: { peak: 0.25, clipped: true } }), 1020);
+    expect(levels.bar(at, 1020).clipped).toBe(true);
+    expect(levels.bar(at + 1, 1020).clipped).toBe(true);
+    // It falls as the other meters do.
+    expect(levels.bar(at, 1020).length).toBeGreaterThan(dbToLength(peakToDb(0.25)));
+
+    // The dialog closed: no level; when it opens again the bar starts silent, with no clip mark.
+    levels.onTelemetry(telemetry({ trackPeaks: peaks(0.5), folderPeaks: peaks(0.25), moreReturnPeaks: peaks(0.125) }), 1040);
+    expect(levels.inputChannel()).toBe(-1);
+    levels.onTelemetry(telemetry({ trackPeaks: peaks(0.5), folderPeaks: peaks(0.25), moreReturnPeaks: peaks(0.125), inputLevel: { peak: 0, clipped: false } }), 1060);
+    expect(levels.bar(levels.inputChannel(), 1060)).toEqual({ length: 0, clipped: false });
+  });
+});

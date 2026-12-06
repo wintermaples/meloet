@@ -114,7 +114,7 @@ flowchart LR
 
 ## 3. The contract between Rust and the screen
 
-The contract is **version 47** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`). The wire of the intents is held by `crates/meloet-protocol/src/tests_command_wire.rs`: every member of the TS union `Command`, sorted, equals `crates/meloet-protocol/tests/fixtures/command-wire.txt` (no intent name twice), and about 50 intents read and are written back as the screen sends them. Changing an intent changes the contract: raise `PROTOCOL_VERSION` and write the new list in the same change.
+The contract is **version 48** (`PROTOCOL_VERSION` in `crates/meloet-protocol/src/lib.rs`). The wire of the intents is held by `crates/meloet-protocol/src/tests_command_wire.rs`: every member of the TS union `Command`, sorted, equals `crates/meloet-protocol/tests/fixtures/command-wire.txt` (no intent name twice), and about 50 intents read and are written back as the screen sends them. Changing an intent changes the contract: raise `PROTOCOL_VERSION` and write the new list in the same change.
 
 - **One enum per feature**: the intents of a feature are an enum of its own in `crates/meloet-protocol/src/command/<feature>.rs` (`MixerCommand`, `NotesCommand` …, sixteen), and `Command` (`command.rs`) holds one of each, with a `From` for each. An intent is one flat JSON object, `{"type": "setGain", …}`, and `Command.ts` is the union of `MixerCommand.ts` and the others: `Command` is written untagged. An intent's name lives in one enum only (the wire test fails on a name in two). The rules that hold over more than one feature (tracks are named by id; the intents that do nothing while counting in or recording, named one by one) are in the doc of `Command`.
 - **Reading an intent**: `Command`'s `Deserialize` is written by hand. It reads the object into a `serde_json::Value`, finds the feature whose enum has the `type` in a table of every name, made once from the names each enum's derive reads (so there is no second list of names), and reads only that enum. An intent costs the same whatever its feature (10), its keys may come in any order (`macros.json` keeps them sorted), and a `type` that is not a string does not read. When it does not read, the error names the `type` and what that feature's enum found wrong (`` `setGain`: missing field `commit` ``, `` no intent is named `setGian` ``, `` not an intent: no `type` ``). Every reader gets this text: the screen's `send` and `post` in the rejected `invoke` (`` invalid args `command` for command `send`: … ``, in the WebView's console), `MELOET_COMMANDS` and `MELOET_PIPE` on their line on stderr. A step of `macros.json` that does not read leaves its macro out without a word (27-29).
@@ -174,12 +174,12 @@ The screen's wording is not kept in Rust. Rust sends only "the kind of text (ID)
 
 The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 
-### 3-3. The telemetry binary (version 6, little-endian)
+### 3-3. The telemetry binary (version 7, little-endian)
 
 | Offset | Type | Content |
 |---|---|---|
 | 0 | u8 | kind = 1 (telemetry) |
-| 1 | u8 | version = 6 |
+| 1 | u8 | version = 7 |
 | 2 | u16 | number of tracks n |
 | 4 | u32 | serial number |
 | 8 | u64 | the time Rust sent it (CLOCK_MONOTONIC, ns) |
@@ -188,7 +188,7 @@ The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 | 32 | u8 | last velocity (0 = none yet) |
 | 33 | u8 | sustain (value of CC 64) |
 | 34 | u8 | modulation (value of CC 1) |
-| 35 | u8 | flags (bit0: sound is running, bit1: master clipped, bit2: there is a play position, bit3: the reference's bands follow the mic meters (P3)) |
+| 35 | u8 | flags (bit0: sound is running, bit1: master clipped, bit2: there is a play position, bit3: the reference's bands are there (P3), bit4: the EQ's bands are there (27-17), bit5: the input's level is there (22-16)) |
 | 36 | i16 | pitch bend (−8192…8191) |
 | 38 | u16 | processing load (per mille) |
 | 40 | f32 × 2 | master peak left, right (max since the last send; 1.0 = 0 dBFS) |
@@ -205,14 +205,17 @@ The full list of sections is `AppState` in `crates/meloet-protocol/src/lib.rs`.
 | 94 | i16 | integrated loudness since the play started (0.01 LU; −32768 = none) (M3) |
 | 96 | i16 | true peak since the play started (0.01 dBTP; −32768 = none) (M3) |
 | 98 | u8 | how far the master's limiter holds the sound down, the most since the last send (0.1 dB, 25.5 dB at most; 0 = not at all, or no limiter) (M2) |
-| 99 | u8 | 0 (spare) |
+| 99 | u8 | number of returns after B r (C first, up to the last one the song has; at most 6) |
 | 100 | u8 × 24 | the master's sound from low to high, 40 Hz to 16 kHz in 24 bands, each −72..0 dB as 0..255 (E7) |
 | 124 | f32 × 2n | per-track peak left, right (after fader and pan) |
 | 124 + 8n | 16 × m | mic meters (one per vocal track, in track order): track id u32; input peak left, right f32 × 2 (before the fader; mono has the same value in both); +12 flags u8 (bit0: reached 0 dB, bit1: stereo, bit2: the tuner found a pitch (V9)); +13 the tuner's nearest note u8 (MIDI number, 69 = A4); +14 its cents i8 (−50..50); +15 how long before the send time its voice was sung, in ms against the song as it was heard then (R9; 255: not known). Bytes 13 and 14 are 0 while bit2 is 0 |
 | 124 + 8n + 16m | f32 × 2f | folder bus peaks left, right (after its fader and pan; in the order of `SongView::folders`) (P1) |
-| 124 + 8n + 16m + 8f | u8 × 24 | only when flags bit3 is on: the reference as it is heard, in the 24 bands of byte 100 (P3) |
+| 124 + 8n + 16m + 8f | f32 × 2r | peaks of the returns after B, left, right, as those of A and B |
+| then | u8 × 24 | only when flags bit3 is on: the reference as it is heard, in the 24 bands of byte 100 (P3) |
+| then | u8 × 96 | only when flags bit4 is on: the sound out of the built-in EQ the params panel shows, 20 Hz to 20 kHz (`EQ_SPECTRUM_BANDS`; 27-17) |
+| then | 8 | only when flags bit5 is on: 「いまの大きさ」 of the sound settings (22-16): the loudest of the input's channels f32 (as the master peak), then flags u8 (bit0: a channel reached 0 dB), then three 0 bytes |
 
-Screen position = `tick + (Rust's now − send time) × ticks per µs`. While bit2 is 0 (sound not running yet), bytes 48–71 are 0 and the screen uses `transport.position`. Bytes 92–123 come before the tracks (25-2); every reading there is in `same_readings`, so a change in it alone is sent. The mic meters carry the tuner's bytes, the folder peaks come after them (count at byte 90), and the reference's bands are at the end (26-1); the tuner's reading is only on the track the input meter shows, while 「チューナー」 is on. The screen reads the loudness as LUFS or dBTP (`null` for none) and the reduction as dB (`ui/src/bridge/telemetry.ts`). When stopped, the transport's numbers and the play line use `transport.position` (it comes at once as a change); when moving, the telemetry position (`shownTick` in `ui/src/time/position.ts`). The layout is fixed in one place, `crates/meloet-protocol/src/telemetry.rs`.
+Screen position = `tick + (Rust's now − send time) × ticks per µs`. While bit2 is 0 (sound not running yet), bytes 48–71 are 0 and the screen uses `transport.position`. Bytes 92–123 come before the tracks (25-2); every reading there is in `same_readings`, so a change in it alone is sent. The mic meters carry the tuner's bytes, the folder peaks come after them (count at byte 90), then the returns after B (count at byte 99), the reference's bands (26-1), the EQ's bands, and last the input's level; the tuner's reading is only on the track the input meter shows, while 「チューナー」 is on. The screen reads the loudness as LUFS or dBTP (`null` for none) and the reduction as dB (`ui/src/bridge/telemetry.ts`). When stopped, the transport's numbers and the play line use `transport.position` (it comes at once as a change); when moving, the telemetry position (`shownTick` in `ui/src/time/position.ts`). The layout is fixed in one place, `crates/meloet-protocol/src/telemetry.rs`.
 
 ### 3-4. The take content binary (version 2, little-endian)
 
@@ -399,7 +402,7 @@ The layout is fixed in one place in `meloet-protocol` (`take.rs`), and a test th
   | trackMeters | meters in the track heads (one surface for any number) | no | ~60 Hz | 1 |
   | arrangeLanes | bar lines and clips | no | when the song, size or scroll changes | 1 |
   | overview | the shrunk arrange (instead of trackMeters and arrangeLanes; reused) | no | as above | 0–1 |
-  | settings | the meter next to the test tone and the lit keyboard in the sound settings (the box is the whole scrolling content; kept when 「くわしく」 is opened and the slots go) | no | ~60 Hz, per key | 0–1 |
+  | settings | the meter next to the test tone, 「いまの大きさ」 under the inputs (while the input is open, 22-16) and the lit keyboard in the sound settings (the box is the whole scrolling content; kept when 「くわしく」 is opened and the slots go) | no | ~60 Hz, per key | 0–1 |
   | recordingClip | only the clip being recorded | no | ~60 Hz | 1 |
   | pianoRoll | the piano roll's row background, beat and bar lines, notes, outlines of positions before quantizing and of the drag's starting place, the velocity lane | no | when notes, selection or view change | 1 |
   | pianoRollKeys | the keyboard column on the left of the piano roll (sounding notes and played keys light up) | yes | per key; every frame while playing (about 42 rectangles) | 1 |
@@ -703,6 +706,8 @@ These may change with answers from the designer or the owner.
 | A scan child that is not of this meloet | Its first frame must be `ScanOutput::Hello` of this `WIRE_VERSION` (wire 12); else nothing of its bundle is recorded and the job takes no more bundles (20-10) | A `meloet-plughost` of another build beside a development `meloet` may end before its first frame, which reads as the bundle stopping it as a whole: passed over until the person retries each one. A whole scan of children that all fail the same way tells nothing more |
 | Development builds and the plugin host | VS Code's "meloet (debug)" and "meloet: run release" and the steps in `docs/development/` build `meloet-plughost` with `meloet-app` | meloet starts the host beside its own program and Cargo cannot make one package's binary depend on another's (artifact dependencies are unstable) |
 | Surge XT patch ids | Folders joined with `/` on every OS; a `\` in an id is refused | One id names one patch on both OSes; on Windows a `\` would be a separator the check does not see |
+| What opens the input for 「いまの大きさ」 | The sound settings dialog being open (`Model::dialog`), in `settle_input`; no intent of its own (22-16) | Core already knows the dialog; a second signal could disagree with it, and the input closes with the dialog by the same rule that closes it for the vocal tracks |
+| The level of 「いまの大きさ」 | Its own field at the end of the telemetry (`input_level`, version 7), not a mic meter: the loudest of the input's channels | The mic meters are per vocal track and empty with none; the row is about the input, whatever track it goes to |
 | "No change" of a state the AI link puts into a plugin | Believed only after the plugin went on saying the song's state for 2 s, asked every 50 ms; the same bytes again are not sent while the song has what the plugin made of them (24-16 G) | Virtual Pianist says its old state for up to 200 ms after it was given one, and "no change" with no step left the song and the plugin apart; 2 s is ten times that, and is waited only when the answer would be "no change" |
 
 ---
@@ -1923,8 +1928,8 @@ pub struct AudioShape {
 
 | Item | Version |
 |---|---|
-| Protocol (`PROTOCOL_VERSION`) | 47 |
-| Telemetry binary (`TELEMETRY_VERSION`) | 6 (the mic meters: 22-15, 26-1) |
+| Protocol (`PROTOCOL_VERSION`) | 48 |
+| Telemetry binary (`TELEMETRY_VERSION`) | 7 (the mic meters: 22-15, 26-1; the input's level of the sound settings: 22-16) |
 | Take binary (`TAKE_VERSION`) | 2 (22-1) |
 | Lane point binary (`LANE_VERSION`) | 2; 1 (`LANE_VERSION_STRAIGHT`, points with no curves) still reads |
 | Peaks binary (`PEAKS_VERSION`) | 1, kind 4 |
@@ -2012,6 +2017,9 @@ Done in this order: name every tick number (constant still 480) → model (1920,
 **Core**
 
 - **The input is open** while a vocal track is selected or armed (and while the latency dialog is open) — shorter than 22-5's first plan, to keep the mic indicator off more. Same condition as the spec's input meter band.
+  - **And while the sound settings dialog is open** (`Model::dialog`, either page), for 「いまの大きさ」 under the inputs: `settle_input` (`state/vocal.rs`) wants the chosen input then too, so no intent of its own opens or closes it; when the dialog closes (「適用」, 「やめる」, ×, Esc) the input goes back to what the vocal tracks want. 「使わない」, no input, no output open, or an input that failed or went (`input.failed`) open nothing, and the row is drawn disabled (`InputsView.open` false).
+  - **The level** (`Telemetry::input_level`, 3-3): `Model::meters_input_level` (the dialog is open) goes to `MicFacts.level` on every publish (`sync_mics`); the telemetry thread reads each channel's peak once (`InputMeters::take_peak`, the same read as the mic meters, `service/input.rs` `read_mics`) and sends the loudest of the input's channels, and whether one reached 0 dB. Nothing new on the audio or input thread. It is not a mic meter: it does not say 「マイクの音が大きすぎます」 (`Input::MicClipped` stays with the metered vocal tracks).
+  - **The screen** (`SettingsDialog.svelte`): while `inputs.open`, a meter slot with `source: "input"` in the `settings` region (no new context); both bars of the slot carry the level, with gap 0 in a box of `part.meter.horizontal`, so it reads as one bar. Its channels in `ui/src/gl/levels.ts` come after the returns, only while the telemetry carries the level; falling and the clip mark as every meter.
 - **Disk writer** (`vocalrec.rs` `DiskWriter`, thread `meloet-disk`): owns the recording ring reader while the input is open. `start` makes the file (length `0xFFFFFFFF`); blocks are kept in memory until `from(t)`, then blocks before that time are dropped and writing starts (from the count-in's last half beat; at most one block early). `fdatasync` every second.
   - Overflowed blocks become silence (`dropped`). **Lost input cycles** (a block later than the end of the previous one by more than half a block) are filled with silence (`gaps`), so frame counting stays right after the loss. Rules refined in 22-18 D, 22-21, 22-26.
 - **Recorded position**: only the start and lap heads use a time. The time the engine frame (`Rolling`, `LapChanged`) was heard (`time_of_frame` + `X`) is given to the writer, which answers "which file frame was sung then" (`DiskWriter::mark`, median of the newest 32 blocks). Between them, frames are counted (`vocalrec::takes_from`). Superseded in part by 22-26 (marks read from the engine-frame line).

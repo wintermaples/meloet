@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppState, Command, SelectedParams, StatusMessage, StepName, StepWhat, TrackView } from "../../src/bridge";
 import { PROTOCOL_VERSION } from "../../src/bridge";
-import { SCENES, encodeTelemetry, fakeScene, fakeState } from "../../scenes";
+import { SCENES, createFakeTransport, encodeTelemetry, fakeScene, fakeState } from "../../scenes";
+import { dbToLength, peakToDb } from "../../src/gl/level";
 import { LATENCY_CLICKS, RECORD_FORMATS, VOCAL_INPUTS } from "../../src/bridge/types";
 import { TELEMETRY_HEADER_LEN, TELEMETRY_MIC_LEN, TELEMETRY_VERSION, decodeTelemetry } from "../../src/bridge/telemetry";
 import { stepNameText, stepWhatText } from "../../src/features/history/stepText";
@@ -104,9 +105,9 @@ describe("shape of protocol 23", () => {
   });
 });
 
-describe("meter binary (versions 4 to 6): mic meter", () => {
+describe("meter binary (versions 4 to 7): mic meter", () => {
   it("after the tracks, 16 bytes per vocal track. The fake writes it and the screen reads it", () => {
-    expect(TELEMETRY_VERSION).toBe(6);
+    expect(TELEMETRY_VERSION).toBe(7);
     expect([TELEMETRY_HEADER_LEN, TELEMETRY_MIC_LEN]).toEqual([124, 16]);
     const mics = [
       { track: VOCAL, peak: [0.25, 0.25] as [number, number], clipped: false, stereo: false, pitch: { note: 61, cents: -50 } },
@@ -119,6 +120,35 @@ describe("meter binary (versions 4 to 6): mic meter", () => {
     expect(Array.from(read.trackPeaks)).toEqual([0.5, 0.125]);
     // a song with no vocal tracks has only the head and the tracks.
     expect(decodeTelemetry(encodeTelemetry({}, 1, 0, 2)).mics).toEqual([]);
+  });
+});
+
+describe("「いまの大きさ」 of the sound settings (telemetry version 7)", () => {
+  it("the scene of the mock F-Settings: the rear microphone chosen and open, its level at 38 % of the bar", () => {
+    for (const name of ["settings", "settingsEnd"]) {
+      const s = scene(name);
+      expect([s.state.inputs.chosen, s.state.inputs.open]).toEqual(["in-rear-mic", true]);
+      const level = s.meters.inputLevel!;
+      expect(level.clipped).toBe(false);
+      expect(dbToLength(peakToDb(level.peak))).toBeCloseTo(0.38, 6);
+      const read = decodeTelemetry(encodeTelemetry(s.meters, 1, 0, s.state.song.tracks.length));
+      expect(read.inputLevel?.peak).toBeCloseTo(level.peak, 6);
+    }
+  });
+
+  it("the fake keeps the chosen input open while the dialog is, as Rust does", async () => {
+    const transport = createFakeTransport(scene("settings").state);
+    const inputs = async () => ((await transport.snapshot()).state as AppState).inputs;
+    await transport.send({ type: "settingsCancel" });
+    expect((await inputs()).open).toBe(false);
+    await transport.send({ type: "openSettings", advanced: false });
+    expect((await inputs()).open).toBe(true);
+    await transport.send({ type: "settingsSelectInput", input: null });
+    expect(await inputs()).toMatchObject({ chosen: null, open: false });
+    await transport.send({ type: "settingsSelectInput", input: "in-rear-mic" });
+    expect((await inputs()).open).toBe(true);
+    await transport.send({ type: "settingsApply" });
+    expect((await inputs()).open).toBe(false);
   });
 });
 

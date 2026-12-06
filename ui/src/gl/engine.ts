@@ -935,6 +935,7 @@ export class Engine {
   /** The left channel of a meter's source (a track by `TrackView.number`); -1 for a track the song does not have (it reads as silence). */
   private meterChannel(source: MeterSource): number {
     if (source === "master") return MASTER_CHANNEL;
+    if (source === "input") return this.levels.inputChannel();
     if ("ret" in source) return this.levels.returnChannel(source.ret);
     if ("mic" in source) return this.levels.micChannel(source.mic);
     if ("folder" in source) return this.levels.folderChannel(source.folder);

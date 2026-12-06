@@ -64,8 +64,11 @@ export interface GridLine {
   bar: boolean;
 }
 
-/** `ret`: the return strip of a send, by the place of its letter (0 is A; mixer). `mic`: what comes into a vocal track (`TrackView.id`), before its fader. */
-export type MeterSource = "master" | { track: number } | { ret: number } | { mic: number } | { folder: number };
+/**
+ * `ret`: the return strip of a send, by the place of its letter (0 is A; mixer). `mic`: what comes into a vocal track (`TrackView.id`),
+ * before its fader. `input`: the chosen input's level of the sound settings (「いまの大きさ」), the same in both bars.
+ */
+export type MeterSource = "master" | "input" | { track: number } | { ret: number } | { mic: number } | { folder: number };
 
 /** What a "paint" slot gets besides its box. */
 export interface PaintContext {

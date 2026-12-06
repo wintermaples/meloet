@@ -15,7 +15,7 @@ use meloet_engine::{
     Recorded, RunningInput, probe_wave,
 };
 use meloet_model::{Doc, NewAudio, TempoMap, TrackId, VocalInput, VocalRecording, edit};
-use meloet_protocol::{DiskStop, KeptVocals, RecordFormat};
+use meloet_protocol::{DiskStop, InputLevel, KeptVocals, RecordFormat};
 use sha2::{Digest, Sha256};
 
 use super::{Audio, Shared, Worker, lock};
@@ -44,6 +44,17 @@ pub(super) struct MicFacts {
     pub channels: u16,
     /// The metered vocal tracks, in the order of the song.
     pub tracks: Vec<(TrackId, VocalInput)>,
+    /// The input's level goes out too (`Model::meters_input_level`).
+    pub level: bool,
+}
+
+/// What one telemetry message reads of the input.
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct MicReading {
+    pub meters: Vec<meloet_protocol::MicMeter>,
+    /// The input of a metered track reached 0 dB.
+    pub clipped: bool,
+    pub level: Option<InputLevel>,
 }
 
 /// A recording of the input going on.
@@ -176,6 +187,7 @@ impl Worker {
             meters: meters.clone(),
             channels,
             tracks: self.model.metered_vocals(),
+            level: self.model.meters_input_level(),
         });
         self.input.meters = Some(meters);
         self.input.stream = Some(stream);
@@ -566,13 +578,14 @@ impl Worker {
             .map(|(x_us, _)| x_us)
     }
 
-    /// The metered vocal tracks changed, perhaps.
+    /// The metered vocal tracks changed, perhaps, or the input's level is wanted or not.
     pub(super) fn sync_mics(&self) {
         if let Some(mics) = lock(&self.shared.mics).as_mut() {
             let tracks = self.model.metered_vocals();
             if mics.tracks != tracks {
                 mics.tracks = tracks;
             }
+            mics.level = self.model.meters_input_level();
         }
     }
 }
@@ -588,18 +601,30 @@ impl Audio {
     }
 }
 
-/// The mic meters for one telemetry message: every channel is read once, and each metered
-/// track gets what its channels read.
-pub(super) fn mic_meters(shared: &Shared) -> (Vec<meloet_protocol::MicMeter>, bool) {
-    let guard = lock(&shared.mics);
-    let Some(mics) = guard.as_ref() else {
-        return (Vec::new(), false);
-    };
+/// The mic meters for one telemetry message.
+pub(super) fn mic_meters(shared: &Shared) -> MicReading {
+    lock(&shared.mics)
+        .as_ref()
+        .map(read_mics)
+        .unwrap_or_default()
+}
+
+/// Every channel is read once: each metered track gets what its channels read, and the
+/// input's level is the loudest of them.
+fn read_mics(mics: &MicFacts) -> MicReading {
     let channels = usize::from(mics.channels).min(meloet_engine::MAX_INPUT_CHANNELS);
     let mut read = [(0.0f32, false); meloet_engine::MAX_INPUT_CHANNELS];
     for (channel, slot) in read.iter_mut().enumerate().take(channels) {
         *slot = mics.meters.take_peak(channel);
     }
+    let level = mics.level.then(|| {
+        (read.iter().take(channels)).fold(InputLevel::default(), |level, &(peak, clipped)| {
+            InputLevel {
+                peak: level.peak.max(peak),
+                clipped: level.clipped || clipped,
+            }
+        })
+    });
     let mut clipped = false;
     let meters = (mics.tracks.iter())
         .filter(|(_, input)| input.fits(mics.channels))
@@ -620,7 +645,11 @@ pub(super) fn mic_meters(shared: &Shared) -> (Vec<meloet_protocol::MicMeter>, bo
             }
         })
         .collect();
-    (meters, clipped)
+    MicReading {
+        meters,
+        clipped,
+        level,
+    }
 }
 
 /// Half a beat of the meter at `tick`, at the tempo there, in microseconds: how long before

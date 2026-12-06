@@ -69,9 +69,9 @@ describe("shape of protocol 32", () => {
   });
 });
 
-describe("telemetry versions 5 and 6", () => {
+describe("telemetry versions 5 to 7", () => {
   it("the fake writes the readings of the master's analysis and the screen reads them; none is null", () => {
-    expect([TELEMETRY_VERSION, TELEMETRY_HEADER_LEN, SPECTRUM_BANDS]).toEqual([6, 124, 24]);
+    expect([TELEMETRY_VERSION, TELEMETRY_HEADER_LEN, SPECTRUM_BANDS]).toEqual([7, 124, 24]);
     const spectrum = Array.from({ length: 24 }, (_, i) => i * 10);
     const read = decodeTelemetry(encodeTelemetry({ masterReductionDb: 6.3, spectrum, lufsShort: -13.2, truePeakDb: -1.4 }, 1, 0, 1));
     expect([read.masterReductionDb, Array.from(read.spectrum), read.lufsShort, read.lufsIntegrated, read.truePeakDb]).toEqual([6.3, spectrum, -13.2, null, -1.4]);

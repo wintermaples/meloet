@@ -10,7 +10,9 @@ export type InputsView = { list: Array<EndpointView>,
  */
 chosen: string | null, 
 /**
- * The input is open: a vocal track is selected or has its ● on, so the mic meter of the
- * telemetry runs (and the PC shows that the microphone is in use).
+ * The input is open: a vocal track is selected or has its ● on, or the latency dialog or
+ * the sound settings dialog is open, so the mic meter of the telemetry runs (and the PC
+ * shows that the microphone is in use). With the dialog open, the telemetry carries
+ * the input's level too (`Telemetry::input_level`, 「いまの大きさ」).
  */
 open: boolean, };

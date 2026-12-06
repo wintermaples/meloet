@@ -197,7 +197,7 @@
       {/if}
 
       <ScrollArea data-gl-scroll data-test="settings-body">
-        <!-- The whole scrolling content is one slot (one canvas for the meter and the keyboard). The slot stays even when advanced settings has no slot. -->
+        <!-- The whole scrolling content is one slot (one canvas for the meters and the keyboard). The slot stays even when advanced settings has no slot. -->
         <div use:glRegion={"settings"}>
           {#if !advanced}
             <section>
@@ -236,10 +236,17 @@
                   onpick={() => send({ type: "settingsSelectInput", input: input.id || null })}
                 />
               {/each}
-              <div class="line disabled">
-                <span>{t("settings.level")}</span>
-                <div class="level off"></div>
-              </div>
+              {#if app.inputs.open}
+                <div class="line" data-test="input-level">
+                  <span class="label">{t("settings.level")}</span>
+                  <div class="level one" use:glSlot={{ kind: "meter", source: "input", gap: 0 }}></div>
+                </div>
+              {:else}
+                <div class="line disabled" data-test="input-level">
+                  <span>{t("settings.level")}</span>
+                  <div class="level off"></div>
+                </div>
+              {/if}
               <UnusableEndpoints rows={inputGroups.unusable} heading={t("msg.unusableInputHeading")} size="settings" />
             </section>
 
@@ -535,6 +542,10 @@
   .level {
     width: var(--mock-settings-meter);
     height: calc(var(--part-meter-horizontal) * 2 + var(--space-1));
+  }
+  /* 「いまの大きさ」 is one bar: both bars of the slot carry the same level and fill its height. */
+  .level.one {
+    height: var(--part-meter-horizontal);
   }
   .level.off {
     height: var(--part-meter-horizontal);

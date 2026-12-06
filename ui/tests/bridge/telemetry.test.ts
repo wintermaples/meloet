@@ -2,16 +2,17 @@ import { readFileSync } from "node:fs";
 import { filePath } from "../support/here";
 import { describe, expect, it } from "vitest";
 import { decodeTelemetry, keyIsDown, positionAt } from "../../src/bridge/telemetry";
-// Both files are written by `cargo test -p meloet-protocol` from the Rust encoder.
-import expected from "../fixtures/telemetry-v6.json";
+// The files are written by `cargo test -p meloet-protocol` from the Rust encoder.
+import levelExpected from "../fixtures/telemetry-input-level.json";
+import expected from "../fixtures/telemetry-v7.json";
 
-function fixtureBytes(): Uint8Array {
+function fixtureBytes(name = "telemetry-v7"): Uint8Array {
   const here = filePath(import.meta.url);
   const dir = here.slice(0, here.lastIndexOf("/"));
-  return new Uint8Array(readFileSync(`${dir}/../fixtures/telemetry-v6.bin`));
+  return new Uint8Array(readFileSync(`${dir}/../fixtures/${name}.bin`));
 }
 
-describe("telemetry binary, version 6", () => {
+describe("telemetry binary, version 7", () => {
   it("(d) reads what Rust wrote", () => {
     const bytes = fixtureBytes();
     expect(bytes.length).toBe(124 + 8 * (expected.trackPeaks.length / 2) + 16 * expected.mics.length);
@@ -83,5 +84,18 @@ describe("telemetry binary, version 6", () => {
     const n = decodeTelemetry(none);
     expect(n.position).toBeNull();
     expect(positionAt(n, n.sentUs)).toBeNull();
+  });
+
+  it("「いまの大きさ」: the input's level comes last, after the EQ's bars, when flag 32 says so", () => {
+    const bytes = fixtureBytes("telemetry-input-level");
+    const t = decodeTelemetry(bytes);
+    expect(t.inputLevel).toEqual(levelExpected.inputLevel);
+    expect(Array.from(t.eqSpectrum!)).toEqual(levelExpected.eqSpectrum);
+    expect(Array.from(t.trackPeaks)).toEqual(levelExpected.trackPeaks);
+    expect(decodeTelemetry(fixtureBytes()).inputLevel).toBeNull();
+    const short = bytes.slice(0, bytes.length - 8);
+    expect(() => decodeTelemetry(short)).toThrow(/expected/);
+    short[35] = short[35]! & ~32;
+    expect(decodeTelemetry(short).inputLevel).toBeNull();
   });
 });

@@ -742,6 +742,7 @@ fn sample_telemetry() -> Telemetry {
         folder_peaks: Vec::new(),
         more_return_peaks: Vec::new(),
         eq_spectrum: None,
+        input_level: None,
     }
 }
 
@@ -3512,7 +3513,7 @@ fn telemetry_layout_matches_the_table() {
     assert_eq!(b.len(), 124 + 8 * 2 + 16 * 2);
     assert_eq!(b.len(), t.encoded_len());
     assert_eq!(b[0], 1, "kind");
-    assert_eq!(b[1], 6, "version");
+    assert_eq!(b[1], 7, "version");
     assert_eq!(b[2..4], 2u16.to_le_bytes(), "track count");
     assert_eq!(b[4..8], [0x04, 0x03, 0x02, 0x01], "seq, little-endian");
     assert_eq!(b[8..16], 123_456_789_012_345u64.to_le_bytes(), "sent time");
@@ -3790,7 +3791,7 @@ fn write_fixtures_for_the_ui() {
     let hundredths = |v: i16| (v != TELEMETRY_NO_VALUE).then(|| f64::from(v) / 100.0);
     let tr = t.transport.unwrap();
     write(
-        "telemetry-v6",
+        "telemetry-v7",
         &bytes,
         json!({
             "seq": t.seq,

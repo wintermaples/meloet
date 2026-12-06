@@ -225,8 +225,9 @@ pub use take::{
 pub use take_compare::{TakeCompareView, TakePairView};
 pub use taketable::{TakeCell, TakeColumn, TakeHeard, TakeRow, TakeTableState, TakeTableView};
 pub use telemetry::{
-    MicMeter, MicPitch, SPECTRUM_BANDS, TELEMETRY_HEADER_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN,
-    TELEMETRY_NO_VALUE, TELEMETRY_VERSION, Telemetry, TelemetryError, TransportReading,
+    InputLevel, MicMeter, MicPitch, SPECTRUM_BANDS, TELEMETRY_HEADER_LEN,
+    TELEMETRY_INPUT_LEVEL_LEN, TELEMETRY_KIND, TELEMETRY_MIC_LEN, TELEMETRY_NO_VALUE,
+    TELEMETRY_VERSION, Telemetry, TelemetryError, TransportReading,
 };
 pub use templates::{TEMPLATE_NAME_MAX, TemplateFrom, TemplateKind, TemplateView, TemplatesView};
 pub use unadd::{AddedFileRef, UnaddAskView, UnaddView};
@@ -247,7 +248,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 47;
+pub const PROTOCOL_VERSION: u32 = 48;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1828,8 +1829,10 @@ pub struct InputsView {
     /// the one the PC uses. `None`: 「使わない」 was chosen, or the PC has no input meloet can
     /// use; every vocal track says 「入口なし ▾」.
     pub chosen: Option<String>,
-    /// The input is open: a vocal track is selected or has its ● on, so the mic meter of the
-    /// telemetry runs (and the PC shows that the microphone is in use).
+    /// The input is open: a vocal track is selected or has its ● on, or the latency dialog or
+    /// the sound settings dialog is open, so the mic meter of the telemetry runs (and the PC
+    /// shows that the microphone is in use). With the dialog open, the telemetry carries
+    /// the input's level too (`Telemetry::input_level`, 「いまの大きさ」).
     pub open: bool,
 }
 
@@ -3309,6 +3312,8 @@ mod tests_drum_patterns;
 mod tests_export_check;
 #[cfg(test)]
 mod tests_export_master;
+#[cfg(test)]
+mod tests_input_level;
 #[cfg(test)]
 mod tests_key_names;
 #[cfg(test)]

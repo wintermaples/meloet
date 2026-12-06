@@ -55,7 +55,8 @@ pub fn pick(
     }
     if let Pick::SaveAs { name } = &pick {
         dialog.set_current_name(name);
-        // Nothing is written over: the song gets a new folder, " 2" when the name is taken.
+        // The window asks nothing: meloet asks itself before a song is written over, and a
+        // name taken by anything else gets " 2".
         dialog.set_do_overwrite_confirmation(false);
     }
     if let Pick::ExportFile { name } | Pick::SettingsExport { name } = &pick {

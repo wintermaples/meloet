@@ -52,7 +52,11 @@ fn start(root: &Path) -> (Arc<Core>, Pick) {
         match request {
             ShellRequest::PickAudio { .. } => core.audio_picked(std::mem::take(&mut windows.audio)),
             ShellRequest::PickSongFile { .. } => core.song_file_picked(windows.song.take()),
-            ShellRequest::PickSaveAs { .. } => core.save_as_picked(windows.save_as.take()),
+            // Save pressed with what the window filled in, unless a place is given.
+            ShellRequest::PickSaveAs { folder, name } => {
+                let pressed = folder.map(|folder| folder.join(name));
+                core.save_as_picked(windows.save_as.take().or(pressed))
+            }
             _ => {}
         }
     }));

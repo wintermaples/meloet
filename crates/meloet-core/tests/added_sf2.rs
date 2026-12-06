@@ -44,6 +44,9 @@ fn start(root: &Path, sf2: &str) -> (Arc<Core>, Pick) {
         match request {
             ShellRequest::PickSf2 { .. } => core.sf2_picked(path),
             ShellRequest::PickSongFile { .. } => core.song_file_picked(path),
+            ShellRequest::PickSaveAs { folder, name } => {
+                core.save_as_picked(folder.map(|folder| folder.join(name)))
+            }
             _ => {}
         }
     }));

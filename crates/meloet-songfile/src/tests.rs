@@ -775,6 +775,32 @@ fn a_first_save_takes_the_next_free_folder_and_name() {
     let _ = fs::remove_dir_all(base);
 }
 
+/// Where a song of a name is in a folder: the file a first save makes while the name is free.
+#[test]
+fn the_place_of_a_song_of_a_name_is_where_a_first_save_puts_it() {
+    let base = temp_dir("songfile-first-place");
+    let song = Song::new_default();
+    let (path, name) = first_place(&base, &song.doc.name);
+    assert_eq!(
+        (path.clone(), name.as_str()),
+        (
+            base.join("はじめての曲/はじめての曲.meloet"),
+            "はじめての曲"
+        )
+    );
+    assert!(!path.is_file());
+    assert_eq!(save_new(&base, &song).unwrap(), (path.clone(), name));
+    assert!(path.is_file(), "the song is there now");
+    // The name made fit as a save makes it; no number is given.
+    let (odd, name) = first_place(&base, "a/b:c");
+    assert_eq!(
+        (odd, name.as_str()),
+        (base.join("a_b_c/a_b_c.meloet"), "a_b_c")
+    );
+    assert_eq!(first_place(&base, "  ").1, "meloet");
+    let _ = fs::remove_dir_all(base);
+}
+
 /// The name offered before a save is the one the save then gives.
 #[test]
 fn the_name_a_first_save_will_give_is_known_before_it() {

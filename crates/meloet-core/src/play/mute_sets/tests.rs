@@ -173,6 +173,10 @@ fn a_song_opened_or_saved_heads_the_recent_list() {
     cmd(m, Command::Song(SongCommand::SaveSongAs));
     let other = absolute("/nowhere/別/別.meloet");
     m.handle(Input::SaveAsPicked(Some(absolute("/nowhere/別"))));
+    m.handle(Input::SavePlaceLooked(Some(crate::state::SavePlace::New {
+        folder: absolute("/nowhere"),
+        name: "別".into(),
+    })));
     let effects = m.handle(Input::SongSaved {
         path: other.clone(),
         name: "別".into(),

@@ -64,10 +64,14 @@ fn the_pcs_windows_start_among_the_song_folders_or_in_the_songs_folder() {
         ) => folder,
         other => panic!("{other:?}"),
     };
+    // A song never saved: 「保存する」 asks for its place first.
     core.send(Command::Song(SongCommand::SaveSong));
     let name = core.snapshot().state.song.name;
+    assert_eq!(started_in(), Some(songs.clone()));
+    core.save_as_picked(Some(songs.join(&name)));
     let song_folder = songs.join(&name);
-    assert!(song_folder.join(format!("{name}.meloet")).is_file());
+    let file = song_folder.join(format!("{name}.meloet"));
+    meloet_testkit::wait_until("the first save", Duration::from_secs(5), || file.is_file());
 
     core.send(Command::Song(SongCommand::SaveSongAs));
     assert_eq!(
@@ -130,8 +134,12 @@ fn save_as_fills_in_the_name_the_song_will_get_there() {
         "never saved"
     );
     core.save_as_picked(None);
+    // 「保存する」 of a song never saved: the same window, the same name.
     core.send(Command::Song(SongCommand::SaveSong));
-    assert!(songs.join(&name).join(format!("{name}.meloet")).is_file());
+    assert_eq!(offered(), (Some(songs.clone()), name.clone()));
+    core.save_as_picked(Some(songs.join(format!("{name}.meloet"))));
+    let file = songs.join(&name).join(format!("{name}.meloet"));
+    meloet_testkit::wait_until("the first save", Duration::from_secs(5), || file.is_file());
 
     core.send(Command::Song(SongCommand::SaveSongAs));
     let second = format!("{name} 2");
@@ -158,6 +166,28 @@ fn save_as_fills_in_the_name_the_song_will_get_there() {
     core.stop();
 
     assert_eq!(save_as_name(None, "曲".into()), "曲");
+    let _ = std::fs::remove_dir_all(songs);
+}
+
+/// With no shell the windows count as put away, but the first 「保存する」 still saves: as one
+/// press of Save in its window would.
+#[test]
+fn with_no_shell_the_first_save_goes_where_its_window_would_start() {
+    let songs = crate::settings::temp_dir("shell-none");
+    let core = Core::start(CoreOptions {
+        songs_dir: Some(songs.clone()),
+        ..CoreOptions::offline()
+    });
+    let tempo = meloet_protocol::TimelineCommand::SetTempo { bpm: 100.0 };
+    core.send(Command::Timeline(tempo));
+    core.send(Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(std::fs::read_dir(&songs).unwrap().count(), 0);
+    core.send(Command::Song(SongCommand::SaveSong));
+    let state = core.snapshot().state;
+    let name = state.song.name;
+    assert!(songs.join(&name).join(format!("{name}.meloet")).is_file());
+    assert_eq!(state.song.file, meloet_protocol::SongFile::Saved);
+    core.stop();
     let _ = std::fs::remove_dir_all(songs);
 }
 

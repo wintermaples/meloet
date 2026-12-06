@@ -207,6 +207,8 @@ pub enum Input {
     /// The answer to [`Effect::PickSaveAs`]: the folder and name typed, as one path. `None`
     /// when it was put away.
     SaveAsPicked(Option<PathBuf>),
+    /// The answer to [`Effect::LookAtSavePlace`]. `None`: the path names no place for a song.
+    SavePlaceLooked(Option<SavePlace>),
     /// An answer to [`Effect::SaveSong`]: the song as it is now is in `path`, named `name`.
     SongSaved {
         path: PathBuf,
@@ -631,6 +633,25 @@ pub enum SaveTo {
     File(PathBuf),
     /// A new song folder in this folder; `None`: in the songs folder.
     NewFolder(Option<PathBuf>),
+    /// Over the song named `name` in `folder` (`<folder>/<name>/<name>.meloet`), another
+    /// song's, into its folder (「上書きする」). A new song folder in `folder`, as
+    /// [`SaveTo::NewFolder`] makes it, when that song is not there any more, or when its audio
+    /// folder holds other audio under a name this song can play
+    /// ([`AudioStore::clashes`](crate::audiofiles::AudioStore::clashes)).
+    Over { folder: PathBuf, name: String },
+}
+
+/// What is at the place the PC's save window gave (`<folder>/<name>`, read as
+/// `split_save_as` in `service.rs` reads it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SavePlace {
+    /// No song of that name: a new song folder is made there. `name` as typed.
+    New { folder: PathBuf, name: String },
+    /// Another song of that name (`<folder>/<name>/<name>.meloet`); `name` as the song's
+    /// folder has it.
+    Song { folder: PathBuf, name: String },
+    /// The open song's own file.
+    Own,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -671,10 +692,19 @@ pub enum Effect {
     PickSongFile,
     /// The PC's folder window. Answer with [`Input::FolderPicked`].
     PickFolder,
-    /// The PC's save window, with `name` filled in. Answer with [`Input::SaveAsPicked`].
+    /// The PC's save window. Answer with [`Input::SaveAsPicked`].
     PickSaveAs {
+        /// The song's name; with `again`, the name as it was typed.
         name: String,
+        /// Shown again, in this folder with `name` filled in as it is. `None`: where the song's
+        /// new folder goes, with the name a save there gives the song.
+        again: Option<PathBuf>,
+        /// 「保存する」 of a song that has no file yet: with no window to show, the song is
+        /// saved as one press of Save in it would save it.
+        first: bool,
     },
+    /// Look at the place the save window gave. Answer with [`Input::SavePlaceLooked`].
+    LookAtSavePlace(PathBuf),
     /// Read the song at `path`, or with `previous` the copy kept beside it. Answer with
     /// [`Input::SongRead`] or [`Input::SongUnreadable`].
     ReadSong {
@@ -1557,6 +1587,7 @@ impl Model {
             | Input::SongFilePicked(_)
             | Input::FolderPicked(_)
             | Input::SaveAsPicked(_)
+            | Input::SavePlaceLooked(_)
             | Input::SongSaved { .. }
             | Input::SongNotSaved
             | Input::SongRead { .. }

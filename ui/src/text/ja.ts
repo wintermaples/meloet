@@ -583,6 +583,11 @@ export const texts = {
   ),
   "button.deleteRecoveryFile": e("消す", "builder"),
   "button.keepRecoveryFile": e("残す", "builder"),
+  // Asked before 「名前をつけて保存」 (or the first 「保存する」) writes over a song of the name in the
+  // place picked (the owner), in the words of export.replaceOne. 「やめる」 is button.cancel.
+  "songDialog.overwrite": e("名前をつけて保存", "builder"),
+  "msg.songThere": e("「{song}」はもうあります。上書きします。", "builder", { song: "夏の曲" }),
+  "button.overwriteSong": e("上書きする", "builder"),
   // 「音の設定をひらいています」 is status.settingsOpen.
   "status.dialogOpen": s6(
     "Dialog is open",

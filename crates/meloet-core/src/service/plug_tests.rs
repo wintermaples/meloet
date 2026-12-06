@@ -105,10 +105,15 @@ fn plugins_on_a_track_and_in_a_slot_are_saved_come_back_stop_and_are_loaded_agai
     let pick: Arc<Mutex<Option<PathBuf>>> = Arc::default();
     let (shell_core, shell_pick) = (core.tx.clone(), pick.clone());
     core.set_shell(Box::new(move |request| {
-        if let ShellRequest::PickSongFile { .. } = request {
-            let path = lock(&shell_pick).clone();
-            let _ = shell_core.send(Msg::Input(Input::SongFilePicked(path), None));
-        }
+        let input = match request {
+            ShellRequest::PickSongFile { .. } => Input::SongFilePicked(lock(&shell_pick).clone()),
+            // Save pressed with what the window filled in.
+            ShellRequest::PickSaveAs { folder, name } => {
+                Input::SaveAsPicked(folder.map(|folder| folder.join(name)))
+            }
+            _ => return,
+        };
+        let _ = shell_core.send(Msg::Input(input, None));
     }));
     let state = state_when(&core, "the scan", |s| s.library.plugins.len() == 2);
     let names: Vec<&str> = (state.library.plugins.iter())
@@ -356,10 +361,15 @@ fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
     let pick: Arc<Mutex<Option<PathBuf>>> = Arc::default();
     let (shell_core, shell_pick) = (core.tx.clone(), pick.clone());
     core.set_shell(Box::new(move |request| {
-        if let ShellRequest::PickSongFile { .. } = request {
-            let path = lock(&shell_pick).clone();
-            let _ = shell_core.send(Msg::Input(Input::SongFilePicked(path), None));
-        }
+        let input = match request {
+            ShellRequest::PickSongFile { .. } => Input::SongFilePicked(lock(&shell_pick).clone()),
+            // Save pressed with what the window filled in.
+            ShellRequest::PickSaveAs { folder, name } => {
+                Input::SaveAsPicked(folder.map(|folder| folder.join(name)))
+            }
+            _ => return,
+        };
+        let _ = shell_core.send(Msg::Input(input, None));
     }));
     let state = state_when(&core, "the scan", |s| {
         s.library.plugins.iter().any(|row| row.name == "Surge XT")

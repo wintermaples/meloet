@@ -8,7 +8,7 @@ use meloet_protocol::{
 use super::Heard;
 use crate::ai::AiAsk;
 use crate::play::mix::tests::three_tracks;
-use crate::play::tests::{cmd, ready};
+use crate::play::tests::{cmd, ready, through_save_window};
 use crate::state::{Effect, Input, Model};
 
 const BAR: u64 = 4 * meloet_model::TICKS_PER_QUARTER;
@@ -354,7 +354,8 @@ fn undo_right_after_the_fader_takes_back_the_level_of_the_fader() {
 fn a_save_right_after_the_fader_writes_the_level_that_is_heard() {
     let m = &mut ready();
     let want = a_step_then_the_fader_still_waiting(m);
-    let effects = cmd(m, Command::Song(SongCommand::SaveSong));
+    let songs = std::path::Path::new("/nowhere/songs");
+    let effects = through_save_window(m, Command::Song(SongCommand::SaveSong), songs);
     let saved = (effects.iter())
         .find_map(|e| match e {
             Effect::SaveSong { song, .. } => Some(song.doc.clone()),

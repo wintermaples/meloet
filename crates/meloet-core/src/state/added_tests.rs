@@ -1555,8 +1555,20 @@ fn stars_and_the_format_of_a_row_are_settings() {
 #[test]
 fn what_changes_while_a_save_goes_on_is_not_saved() {
     let (mut m, ticket, _) = with_surge();
-    let effects = cmd(&mut m, Command::Song(SongCommand::SaveSong));
-    assert!(matches!(&effects[..], [Effect::SaveSong { .. }]));
+    let songs = std::path::Path::new("/songs");
+    let effects = crate::play::tests::through_save_window(
+        &mut m,
+        Command::Song(SongCommand::SaveSong),
+        songs,
+    );
+    assert!(matches!(
+        &effects[..],
+        [
+            Effect::PickSaveAs { .. },
+            Effect::LookAtSavePlace(_),
+            Effect::SaveSong { .. }
+        ]
+    ));
     assert_eq!(m.plugin_tickets().len(), 1);
     assert_eq!(m.plugin_tickets()[0].1, ticket);
     // The plugins are asked for their states meanwhile; the song goes on changing.

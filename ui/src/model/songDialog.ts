@@ -1,4 +1,4 @@
-// Text and buttons of the song dialog (spec 6 "Not saved", "Cannot save", "Song file is broken"; a song of a newer meloet). Pure functions that do not know the DOM.
+// Text and buttons of the song dialog (spec 6 "Not saved", "Cannot save", "Song file is broken"; a song of a newer meloet; a song there before it is written over). Pure functions that do not know the DOM.
 import type { SongAnswer, SongDialogView } from "../bridge";
 import { t, type TextKey } from "../text";
 
@@ -42,6 +42,11 @@ export function songDialogLook(d: SongDialogView): SongDialogLook {
       return {
         body: t("msg.deleteRecoveryFile"),
         buttons: [button("keep", "button.keepRecoveryFile"), button("delete", "button.deleteRecoveryFile", true)],
+      };
+    case "overwrite":
+      return {
+        body: t("msg.songThere", { song: d.title }),
+        buttons: [button("cancel", "button.cancel"), button("overwrite", "button.overwriteSong", true)],
       };
   }
 }

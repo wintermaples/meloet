@@ -37,8 +37,14 @@ fn start(root: &Path) -> (Arc<Core>, Pick) {
         let Some(core) = weak.upgrade() else {
             return;
         };
-        if let ShellRequest::PickSongFile { .. } = request {
-            core.song_file_picked(answer.lock().unwrap().take());
+        match request {
+            ShellRequest::PickSongFile { .. } => {
+                core.song_file_picked(answer.lock().unwrap().take())
+            }
+            ShellRequest::PickSaveAs { folder, name } => {
+                core.save_as_picked(folder.map(|folder| folder.join(name)))
+            }
+            _ => {}
         }
     }));
     (core, pick)

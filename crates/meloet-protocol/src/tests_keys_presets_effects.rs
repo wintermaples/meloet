@@ -289,7 +289,7 @@ fn the_new_status_messages() {
 fn the_telemetry_numbers() {
     assert_eq!(
         (TELEMETRY_VERSION, TELEMETRY_HEADER_LEN, SPECTRUM_BANDS),
-        (6, 124, 24)
+        (7, 124, 24)
     );
     assert_eq!(TELEMETRY_NO_VALUE, i16::MIN);
     let quiet = Telemetry::default();

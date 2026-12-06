@@ -180,3 +180,63 @@ fn a_recording_never_takes_a_name_the_song_has() {
         ["歌 41 (2).wav", "歌 41 (3).wav"]
     );
 }
+
+/// An input of `channels` with these metered tracks; its blocks are interleaved.
+fn mic_facts(channels: u16, tracks: Vec<(TrackId, VocalInput)>, level: bool) -> MicFacts {
+    MicFacts {
+        meters: Arc::new(InputMeters::default()),
+        channels,
+        tracks,
+        level,
+    }
+}
+
+#[test]
+fn the_input_level_is_the_loudest_channel_and_is_read_with_the_tracks_once() {
+    // Three channels: the third reached 0 dB; the NaN of the second is not kept.
+    let facts = mic_facts(3, vec![(TrackId(7), VocalInput::Mono1)], true);
+    facts
+        .meters
+        .note_block(&[0.25, -0.5, 0.0, 0.125, f32::NAN, 1.0], 3);
+    let read = read_mics(&facts);
+    assert_eq!(
+        read.level,
+        Some(InputLevel {
+            peak: 1.0,
+            clipped: true
+        })
+    );
+    assert_eq!(read.meters.len(), 1);
+    assert_eq!(read.meters[0].peak, [0.25, 0.25], "track 7 hears channel 1");
+    assert!(!read.clipped, "no metered track reached 0 dB");
+    // Taken: the next message starts from nothing.
+    assert_eq!(read_mics(&facts).level, Some(InputLevel::default()));
+
+    facts.meters.note_block(&[0.5, 0.75, 0.0], 3);
+    let read = read_mics(&facts);
+    assert_eq!(
+        read.level,
+        Some(InputLevel {
+            peak: 0.75,
+            clipped: false
+        })
+    );
+}
+
+#[test]
+fn the_input_level_goes_out_only_while_the_dialog_wants_it() {
+    // No vocal track and no dialog: nothing; with the dialog and no track: the level alone.
+    let mut facts = mic_facts(2, vec![], false);
+    facts.meters.note_block(&[0.5, 0.25], 2);
+    assert_eq!(read_mics(&facts), MicReading::default());
+    facts.level = true;
+    facts.meters.note_block(&[0.5, 0.25], 2);
+    let read = read_mics(&facts);
+    assert!(read.meters.is_empty());
+    assert_eq!(read.level.map(|l| l.peak), Some(0.5));
+
+    // Only the channels the input has are read.
+    let facts = mic_facts(1, vec![], true);
+    facts.meters.note_block(&[0.125], 1);
+    assert_eq!(read_mics(&facts).level.map(|l| l.peak), Some(0.125));
+}

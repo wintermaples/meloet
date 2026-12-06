@@ -4962,6 +4962,21 @@ fn telemetry_loop(
             let _ = tx.send(Msg::Input(too_loud, None));
         }
         let sent_us = monotonic_us();
+        let input::MicReading {
+            meters: mut mics,
+            clipped: mic_clipped,
+            level: input_level,
+        } = input::mic_meters(shared);
+        if mic_clipped && said_loud.is_none_or(|at: Instant| at.elapsed() >= MIC_LOUD_EVERY) {
+            said_loud = Some(Instant::now());
+            let _ = tx.send(Msg::Input(Input::MicClipped, None));
+        }
+        if let (Some((track, pitch)), ago) = readings.tuner_heard(sent_us)
+            && let Some(mic) = mics.iter_mut().find(|m| m.track == track.0)
+        {
+            mic.pitch = pitch;
+            mic.pitch_ago_ms = ago;
+        }
         let now = Telemetry {
             seq,
             sent_ns: sent_us * 1000,
@@ -4978,20 +4993,7 @@ fn telemetry_loop(
             transport,
             return_peaks: [return_peaks[0], return_peaks[1]],
             track_peaks,
-            mics: {
-                let (mut mics, clipped) = input::mic_meters(shared);
-                if clipped && said_loud.is_none_or(|at: Instant| at.elapsed() >= MIC_LOUD_EVERY) {
-                    said_loud = Some(Instant::now());
-                    let _ = tx.send(Msg::Input(Input::MicClipped, None));
-                }
-                if let (Some((track, pitch)), ago) = readings.tuner_heard(sent_us)
-                    && let Some(mic) = mics.iter_mut().find(|m| m.track == track.0)
-                {
-                    mic.pitch = pitch;
-                    mic.pitch_ago_ms = ago;
-                }
-                mics
-            },
+            mics,
             master_reduction: (master_reduction * 10.0).round().clamp(0.0, 255.0) as u8,
             // The analysis thread's (`crate::analysis`).
             spectrum: readings.spectrum(),
@@ -5002,6 +5004,7 @@ fn telemetry_loop(
             folder_peaks,
             more_return_peaks: (return_peaks.iter().skip(2).take(past_b).copied()).collect(),
             eq_spectrum: readings.eq_spectrum(),
+            input_level,
         };
         // What a reference is made as loud as, now and then.
         if let Some(lufs) = song_lufs_told.tell(readings.song_lufs(), Instant::now()) {

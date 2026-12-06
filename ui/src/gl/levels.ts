@@ -16,7 +16,8 @@ const FIXED_OWNERS = ["master", "rA", "rB"];
 
 /**
  * The levels on the screen, by channel: the master, returns A and B, the tracks, the inputs of the vocal tracks
- * (`Telemetry.mics`), the folders' buses, the returns after B. A pair of channels keeps the level and clip mark of what it
+ * (`Telemetry.mics`), the folders' buses, the returns after B, and the input's level of the sound settings while the
+ * telemetry carries it (`Telemetry.inputLevel`, the same in both channels). A pair of channels keeps the level and clip mark of what it
  * meters (its owner), not of its place in the telemetry: when the places change, each owner's values go to its new place.
  *
  * Rust takes the new order for the telemetry before the screen gets the song in that order, so frames of either order come
@@ -30,6 +31,7 @@ export class Levels {
   private folderIds: readonly number[] | null = null;
   private micTracks: readonly number[] = [];
   private moreCount = 0;
+  private inputOn = false;
   /** The owner of each pair of channels. */
   private owners: readonly string[] = FIXED_OWNERS;
   private trackCount = 0;
@@ -37,6 +39,7 @@ export class Levels {
   private folderFrom = FIXED_CHANNELS;
   private folderCount = 0;
   private moreFrom = FIXED_CHANNELS;
+  private inputFrom = FIXED_CHANNELS;
   private target = new Float64Array(FIXED_CHANNELS).fill(-Infinity);
   private shown = new Float64Array(FIXED_CHANNELS).fill(-Infinity);
   private clipUntil = new Float64Array(FIXED_CHANNELS).fill(-Infinity);
@@ -70,6 +73,7 @@ export class Levels {
     for (const track of this.micTracks) owners.push(`mic${track}`);
     for (let i = 0; i < folderCount; i++) owners.push(folderIds ? `f${folderIds[i]}` : `f#${i}`);
     for (let i = 0; i < this.moreCount; i++) owners.push(`r${i + 2}`);
+    if (this.inputOn) owners.push("in");
 
     const was = new Map<string, number>();
     this.owners.forEach((owner, i) => was.set(owner, 2 * i));
@@ -97,6 +101,7 @@ export class Levels {
     this.folderFrom = this.micFrom + 2 * this.micTracks.length;
     this.folderCount = folderCount;
     this.moreFrom = this.folderFrom + 2 * folderCount;
+    this.inputFrom = this.moreFrom + 2 * this.moreCount;
   }
 
   private put(c: number, peak: number, clipped: boolean, nowMs: number): void {
@@ -127,6 +132,11 @@ export class Levels {
       this.micTracks = mics.map((m) => m.track);
       moved = true;
     }
+    const input = t.inputLevel ?? null;
+    if ((input !== null) !== this.inputOn) {
+      this.inputOn = input !== null;
+      moved = true;
+    }
     if (moved) this.layOut(frameTracks, frameFolders);
 
     for (let c = 0; c < FIXED_CHANNELS; c++) {
@@ -143,6 +153,15 @@ export class Levels {
     const bus = frameFolders === this.folderCount ? folders : null;
     for (let k = 0; k < 2 * this.folderCount; k++) this.put(this.folderFrom + k, bus ? bus[k]! : 0, false, nowMs);
     for (let k = 0; k < more.length; k++) this.put(this.moreFrom + k, more[k]!, false, nowMs);
+    if (input) {
+      this.put(this.inputFrom, input.peak, input.clipped, nowMs);
+      this.put(this.inputFrom + 1, input.peak, input.clipped, nowMs);
+    }
+  }
+
+  /** The left channel of the input's level of the sound settings; -1 while the telemetry does not carry it. */
+  inputChannel(): number {
+    return this.inputOn ? this.inputFrom : -1;
   }
 
   /** The left channel of the input of a vocal track (by `TrackView.id`); -1 while it is not metered. */

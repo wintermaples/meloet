@@ -2270,7 +2270,7 @@ On every OS.
 | Where | Reading | Basis |
 |---|---|---|
 | Pressing a row of 「歌の入口」 | Chooses that input at the press, as the advanced page does; it is no draft waiting for 「適用」 (an output is, because changing it interrupts the sound) | the lead's proposal chosen by the owner |
-| 「いまの大きさ」 under the inputs | Stays disabled until the meter there is built | the lead's proposal chosen by the owner |
+| 「いまの大きさ」 under the inputs | While the dialog is open (either page) the chosen input is open, and the row shows one bar (`part.meter.horizontal`, `mock.settings.meter` wide, the label in gray.8 as the mock) of the loudest of the input's channels, on the meters' scale (−3 dB at 70 %), rising at once, falling and with the clip mark as every meter (spec 2 "Meter"); not the 38-B input meter's scale. 「使わない」, no input, no output open, or an input that cannot be opened or went: the disabled look (the label in gray.7, an empty bar). The input closes with the dialog unless a vocal track wants it. Reaching 0 dB here does not say 「マイクの音が大きすぎます」 | the developers' reading (the lead to confirm) |
 | An input that is there but cannot be opened | Says the text of "no input"; no text of its own | the lead's proposal chosen by the owner |
 | 「使わない」 | A choice that stays: no input is used when a microphone is plugged in later and after meloet starts again. While nothing was ever chosen, the first input that is plugged in is taken | the developers' reading (spec 3: inputs are handled the same as outputs) |
 | After 「使わない」 | Nothing on the screen goes back to "meloet chooses by itself"; an input is chosen again by pressing its row | the lead's proposal chosen by the owner |

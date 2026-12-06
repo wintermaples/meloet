@@ -2746,6 +2746,8 @@ mod audio_tests;
 #[cfg(test)]
 mod click_tests;
 #[cfg(test)]
+mod input_level_tests;
+#[cfg(test)]
 mod language_tests;
 #[cfg(test)]
 mod midi_import_tests;

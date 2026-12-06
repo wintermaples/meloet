@@ -7,6 +7,7 @@ import OutputChooser from "../../../src/features/settings/OutputChooser.svelte";
 import SettingsDialog from "../../../src/features/settings/SettingsDialog.svelte";
 import SoundHint from "../../../src/features/settings/SoundHint.svelte";
 import StatusLine from "../../../src/features/status/StatusLine.svelte";
+import { watchSlots, type GlSlot } from "../../../src/gl/slot";
 import { closeContextMenu, contextMenu, type MenuRow } from "../../../src/parts/menu/contextMenuState.svelte";
 import { hideTip, TIP_DELAY_MS, tipView } from "../../../src/parts/tipState.svelte";
 import { t } from "../../../src/text";
@@ -406,6 +407,72 @@ describe("sound settings", () => {
       { type: "settingsSelectInput", input: "{0.0.1.00000000}.{mic2}" },
       { type: "settingsSelectInput", input: null },
     ]);
+  });
+
+  describe("「いまの大きさ」 under the inputs", () => {
+    const slots = new Map<HTMLElement, GlSlot>();
+    let stopWatch: (() => void) | null = null;
+    beforeEach(() => {
+      stopWatch = watchSlots({
+        attach: (node, slot) => slots.set(node, slot),
+        update: (node, slot) => slots.set(node, slot),
+        detach: (node) => slots.delete(node),
+      });
+    });
+    afterEach(() => {
+      stopWatch?.();
+      slots.clear();
+    });
+    const withInput = (chosen: string | null, open: boolean) => {
+      const state = withSettings(false);
+      state.inputs.list = [endpoint({ id: "mic", name: "リアマイクロフォン", friendly: "rearMic" })];
+      state.inputs.chosen = chosen;
+      state.inputs.open = open;
+      return state;
+    };
+    const row = () => q('[data-test="input-level"]')!;
+
+    it("while the chosen input is open: the label in gray.8 and one bar of the input's level, in the settings region", () => {
+      show(SettingsDialog, withInput("mic", true));
+      expect(row().classList.contains("disabled")).toBe(false);
+      expect(row().querySelector("span")!.classList.contains("label")).toBe(true);
+      expect(row().textContent).toContain("いまの大きさ");
+      const bar = row().querySelector<HTMLElement>(".level")!;
+      expect(bar.classList.contains("one")).toBe(true);
+      expect(bar.dataset.glSlot).toBe("meter");
+      expect(slots.get(bar)).toEqual({ kind: "meter", source: "input", gap: 0 });
+      expect(bar.closest<HTMLElement>("[data-gl-region]")?.dataset.glRegion).toBe("settings");
+    });
+
+    it("「使わない」, or an input that did not open (unplugged, cannot be used): disabled, an empty bar and no slot", () => {
+      for (const [chosen, open] of [
+        [null, false],
+        ["mic", false],
+      ] as const) {
+        show(SettingsDialog, withInput(chosen, open));
+        expect(row().classList.contains("disabled")).toBe(true);
+        const bar = row().querySelector<HTMLElement>(".level")!;
+        expect(bar.classList.contains("off")).toBe(true);
+        expect(bar.dataset.glSlot).toBeUndefined();
+        expect([...slots.values()].some((s) => s.kind === "meter" && s.source === "input")).toBe(false);
+        unmount(mounted!);
+        mounted = null;
+      }
+    });
+
+    it("follows the input: the bar comes when it opens and goes when it closes", () => {
+      const state = withInput("mic", false);
+      show(SettingsDialog, state);
+      expect(row().classList.contains("disabled")).toBe(true);
+      app.setState({ ...state, inputs: { ...state.inputs, open: true } });
+      flushSync();
+      expect(row().classList.contains("disabled")).toBe(false);
+      expect([...slots.values()].filter((s) => s.kind === "meter" && s.source === "input")).toHaveLength(1);
+      app.setState({ ...state });
+      flushSync();
+      expect(row().classList.contains("disabled")).toBe(true);
+      expect([...slots.values()].some((s) => s.kind === "meter" && s.source === "input")).toBe(false);
+    });
   });
 
   it("front:「使わない」is the selected row when core says no input is chosen, even with a microphone plugged in", () => {

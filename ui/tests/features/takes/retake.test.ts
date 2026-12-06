@@ -344,7 +344,7 @@ describe("the telemetry", () => {
     const buf = new ArrayBuffer(124 + 16);
     const v = new DataView(buf);
     v.setUint8(0, 1);
-    v.setUint8(1, 6);
+    v.setUint8(1, 7);
     v.setUint16(88, 1, true);
     v.setUint32(124, VOCAL, true);
     v.setUint8(124 + 12, 4);

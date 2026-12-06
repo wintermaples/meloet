@@ -1,4 +1,4 @@
-//! Telemetry binary, version 6, little-endian. The layout table is docs/architecture.md 3-3;
+//! Telemetry binary, version 7, little-endian. The layout table is docs/architecture.md 3-3;
 //! this file is the one place that fixes it. `ui/src/bridge/telemetry.ts` reads it.
 
 use std::fmt;
@@ -6,7 +6,7 @@ use std::fmt;
 use crate::TransportState;
 
 pub const TELEMETRY_KIND: u8 = 1;
-pub const TELEMETRY_VERSION: u8 = 6;
+pub const TELEMETRY_VERSION: u8 = 7;
 pub const TELEMETRY_HEADER_LEN: usize = 124;
 /// The value of `lufs_short`, `lufs_integrated` and `true_peak` when there is none.
 pub const TELEMETRY_NO_VALUE: i16 = i16::MIN;
@@ -15,16 +15,21 @@ pub const SPECTRUM_BANDS: usize = 24;
 /// One mic meter: the track's id, the peak left and right, the flags, the tuner's note and
 /// cents, and how long ago the voice of that pitch was sung.
 pub const TELEMETRY_MIC_LEN: usize = 16;
+/// `Telemetry::input_level`: the peak (f32), its flags, then three zero bytes.
+pub const TELEMETRY_INPUT_LEVEL_LEN: usize = 8;
 
 const MIC_FLAG_CLIPPED: u8 = 1 << 0;
 const MIC_FLAG_STEREO: u8 = 1 << 1;
 const MIC_FLAG_PITCH: u8 = 1 << 2;
+
+const INPUT_FLAG_CLIPPED: u8 = 1 << 0;
 
 const FLAG_RUNNING: u8 = 1 << 0;
 const FLAG_MASTER_CLIPPED: u8 = 1 << 1;
 const FLAG_POSITION: u8 = 1 << 2;
 const FLAG_REFERENCE: u8 = 1 << 3;
 const FLAG_EQ_SPECTRUM: u8 = 1 << 4;
+const FLAG_INPUT_LEVEL: u8 = 1 << 5;
 
 /// What the listener hears at the send time. The screen goes on from it with `ticks_per_us`
 /// until the next message: `tick + (now_us - sent_us) * ticks_per_us`.
@@ -87,6 +92,17 @@ pub struct MicMeter {
 
 /// The byte of `MicMeter::pitch_ago_ms` when it is not known.
 const PITCH_AGO_UNKNOWN: u8 = u8::MAX;
+
+/// 「いまの大きさ」 of the sound settings (spec 2, F-Settings): how loud the chosen input is,
+/// whatever track it goes to.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct InputLevel {
+    /// The loudest of the input's channels, the largest value since the last send, as
+    /// `Telemetry::master_peak`.
+    pub peak: f32,
+    /// One of the channels reached 0 dB since the last send.
+    pub clipped: bool,
+}
 
 /// The nearest note and how far from it, as the tuner shows it (「A4 +12」).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -169,6 +185,10 @@ pub struct Telemetry {
     /// and its 「スペクトル」 is on; `None` otherwise. Its bytes come last, after the
     /// reference's, and flag bit 4 says they are there.
     pub eq_spectrum: Option<[u8; crate::EQ_SPECTRUM_BANDS]>,
+    /// The chosen input's level while the sound settings dialog is open and the input is
+    /// open; `None` otherwise. Its `TELEMETRY_INPUT_LEVEL_LEN` bytes come last, after the
+    /// EQ's bars, and flag bit 5 says they are there.
+    pub input_level: Option<InputLevel>,
 }
 
 impl Default for Telemetry {
@@ -199,6 +219,7 @@ impl Default for Telemetry {
             folder_peaks: Vec::new(),
             more_return_peaks: Vec::new(),
             eq_spectrum: None,
+            input_level: None,
         }
     }
 }
@@ -247,6 +268,7 @@ impl Telemetry {
             + 8 * self.more_return_peaks.len()
             + self.reference_spectrum.map_or(0, |_| SPECTRUM_BANDS)
             + self.eq_spectrum.map_or(0, |_| crate::EQ_SPECTRUM_BANDS)
+            + self.input_level.map_or(0, |_| TELEMETRY_INPUT_LEVEL_LEN)
     }
 
     /// Clears `out` and writes the message into it. The caller keeps one Vec and reuses it.
@@ -285,6 +307,9 @@ impl Telemetry {
         }
         if self.eq_spectrum.is_some() {
             flags |= FLAG_EQ_SPECTRUM;
+        }
+        if self.input_level.is_some() {
+            flags |= FLAG_INPUT_LEVEL;
         }
         out.push(flags);
         out.extend_from_slice(&self.pitch_bend.to_le_bytes());
@@ -340,8 +365,8 @@ impl Telemetry {
         }
         // After the header, in this order: the track peaks, the mic meters, the folder peaks
         // (their count at byte 90), the peaks of the returns after B (their count at byte
-        // 99), the reference's bars (when flag bit 3 is set), and last the bars of the EQ's
-        // sound (when flag bit 4 is set).
+        // 99), the reference's bars (when flag bit 3 is set), the bars of the EQ's sound (when
+        // flag bit 4 is set), and last the input's level (when flag bit 5 is set).
         for pair in self.folder_peaks.iter().chain(&self.more_return_peaks) {
             for v in pair {
                 out.extend_from_slice(&v.to_le_bytes());
@@ -352,6 +377,11 @@ impl Telemetry {
         }
         if let Some(bars) = &self.eq_spectrum {
             out.extend_from_slice(bars);
+        }
+        if let Some(level) = self.input_level {
+            out.extend_from_slice(&level.peak.to_le_bytes());
+            let flags = if level.clipped { INPUT_FLAG_CLIPPED } else { 0 };
+            out.extend_from_slice(&[flags, 0, 0, 0]);
         }
     }
 
@@ -376,7 +406,9 @@ impl Telemetry {
         let reference = flags & FLAG_REFERENCE != 0;
         let eq_at = tail + if reference { SPECTRUM_BANDS } else { 0 };
         let eq = flags & FLAG_EQ_SPECTRUM != 0;
-        let expected = eq_at + if eq { crate::EQ_SPECTRUM_BANDS } else { 0 };
+        let input_at = eq_at + if eq { crate::EQ_SPECTRUM_BANDS } else { 0 };
+        let input = flags & FLAG_INPUT_LEVEL != 0;
+        let expected = input_at + if input { TELEMETRY_INPUT_LEVEL_LEN } else { 0 };
         if bytes.len() != expected {
             return Err(TelemetryError::WrongLength {
                 len: bytes.len(),
@@ -439,6 +471,10 @@ impl Telemetry {
             folder_peaks: (0..f).map(|i| pair(folders_at + 8 * i)).collect(),
             more_return_peaks: (0..r).map(|i| pair(returns_at + 8 * i)).collect(),
             eq_spectrum: eq.then(|| at(bytes, eq_at)),
+            input_level: input.then(|| InputLevel {
+                peak: f32::from_le_bytes(at(bytes, input_at)),
+                clipped: bytes[input_at + 4] & INPUT_FLAG_CLIPPED != 0,
+            }),
         })
     }
 
@@ -468,6 +504,7 @@ impl Telemetry {
             && self.folder_peaks == other.folder_peaks
             && self.more_return_peaks == other.more_return_peaks
             && self.eq_spectrum == other.eq_spectrum
+            && self.input_level == other.input_level
     }
 }
 

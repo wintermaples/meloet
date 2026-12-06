@@ -159,13 +159,14 @@ impl Model {
         self.input.failed = None;
     }
 
-    /// Opens the input while a vocal track is selected or has its ● on, or the latency is
-    /// measured; closes it when none is.
+    /// Opens the input while a vocal track is selected or has its ● on, the latency dialog is
+    /// open, or the sound settings dialog is (for 「いまの大きさ」); closes it when none is.
     pub(super) fn settle_input(&mut self, effects: &mut Vec<Effect>) {
         if self.play.busy() {
             return;
         }
-        let wants = self.open.is_some() && (self.play.wants_input() || self.latency.is_some());
+        let wants = self.open.is_some()
+            && (self.play.wants_input() || self.latency.is_some() || self.meters_input_level());
         let chosen = self.chosen_input().filter(|_| wants);
         let target = (chosen.and_then(|e| e.node_name.clone()))
             .filter(|node| self.input.failed.as_ref() != Some(node));
@@ -186,6 +187,12 @@ impl Model {
         self.input.wanted = target;
         self.input.open = None;
         self.delays = None;
+    }
+
+    /// The telemetry carries the input's level (`Telemetry::input_level`): the sound settings
+    /// dialog is open.
+    pub fn meters_input_level(&self) -> bool {
+        self.dialog.is_some()
     }
 
     pub(super) fn input_opened(&mut self, node_name: &str, open: OpenInput) {

@@ -11,30 +11,33 @@
         "filter": { "name": "meloet", "kind": "bin" }
       },
       "cwd": "${workspaceFolder}",
-      // The snap build of VS Code points the GTK and GLib variables at old files inside the snap and passes
-      // them to child processes. GTK then reads old GSettings schemas and crashes, so the original values
-      // (*_VSCODE_SNAP_ORIG) are put back. Without the snap build they are all empty.
-      "env": {
-        "RUST_BACKTRACE": "1",
-        "XDG_DATA_DIRS": "${env:XDG_DATA_DIRS_VSCODE_SNAP_ORIG}",
-        "XDG_CONFIG_DIRS": "${env:XDG_CONFIG_DIRS_VSCODE_SNAP_ORIG}",
-        "GSETTINGS_SCHEMA_DIR": "${env:GSETTINGS_SCHEMA_DIR_VSCODE_SNAP_ORIG}",
-        "GIO_MODULE_DIR": "${env:GIO_MODULE_DIR_VSCODE_SNAP_ORIG}",
-        "GTK_PATH": "${env:GTK_PATH_VSCODE_SNAP_ORIG}",
-        "GTK_EXE_PREFIX": "${env:GTK_EXE_PREFIX_VSCODE_SNAP_ORIG}",
-        "GTK_IM_MODULE_FILE": "${env:GTK_IM_MODULE_FILE_VSCODE_SNAP_ORIG}",
-        "GDK_PIXBUF_MODULE_FILE": "${env:GDK_PIXBUF_MODULE_FILE_VSCODE_SNAP_ORIG}",
-        "GDK_PIXBUF_MODULEDIR": "${env:GDK_PIXBUF_MODULEDIR_VSCODE_SNAP_ORIG}",
-        "LOCPATH": "${env:LOCPATH_VSCODE_SNAP_ORIG}"
-      },
+      "env": { "RUST_BACKTRACE": "1" },
       "sourceLanguages": ["rust"],
-      // WebKit's JavaScriptCore stops threads with SIGUSR1 during GC; pass it on quietly so the debugger does not stop there.
-      // SIGCHLD: the plugin scan at start ends hundreds of child processes. When that signal came while WebKit's
-      // libraries were loading, LLDB showed its own internal stop (_dl_debug_state) as a pause.
-      "preRunCommands": [
-        "process handle SIGUSR1 --stop false --notify false --pass true",
-        "process handle SIGCHLD --stop false --notify false --pass true"
-      ],
+      "linux": {
+        // The snap build of VS Code points the GTK and GLib variables at old files inside the snap and passes
+        // them to child processes. GTK then reads old GSettings schemas and crashes, so the original values
+        // (*_VSCODE_SNAP_ORIG) are put back. Without the snap build they are all empty.
+        "env": {
+          "RUST_BACKTRACE": "1",
+          "XDG_DATA_DIRS": "${env:XDG_DATA_DIRS_VSCODE_SNAP_ORIG}",
+          "XDG_CONFIG_DIRS": "${env:XDG_CONFIG_DIRS_VSCODE_SNAP_ORIG}",
+          "GSETTINGS_SCHEMA_DIR": "${env:GSETTINGS_SCHEMA_DIR_VSCODE_SNAP_ORIG}",
+          "GIO_MODULE_DIR": "${env:GIO_MODULE_DIR_VSCODE_SNAP_ORIG}",
+          "GTK_PATH": "${env:GTK_PATH_VSCODE_SNAP_ORIG}",
+          "GTK_EXE_PREFIX": "${env:GTK_EXE_PREFIX_VSCODE_SNAP_ORIG}",
+          "GTK_IM_MODULE_FILE": "${env:GTK_IM_MODULE_FILE_VSCODE_SNAP_ORIG}",
+          "GDK_PIXBUF_MODULE_FILE": "${env:GDK_PIXBUF_MODULE_FILE_VSCODE_SNAP_ORIG}",
+          "GDK_PIXBUF_MODULEDIR": "${env:GDK_PIXBUF_MODULEDIR_VSCODE_SNAP_ORIG}",
+          "LOCPATH": "${env:LOCPATH_VSCODE_SNAP_ORIG}"
+        },
+        // WebKit's JavaScriptCore stops threads with SIGUSR1 during GC; pass it on quietly so the debugger does not stop there.
+        // SIGCHLD: the plugin scan at start ends hundreds of child processes. When that signal came while WebKit's
+        // libraries were loading, LLDB showed its own internal stop (_dl_debug_state) as a pause.
+        "preRunCommands": [
+          "process handle SIGUSR1 --stop false --notify false --pass true",
+          "process handle SIGCHLD --stop false --notify false --pass true"
+        ]
+      },
       "preLaunchTask": "UI: vite (dev server)",
       // Stops that vite when the session ends, so it does not stay behind on port 1420.
       "postDebugTask": "UI: stop vite"
@@ -68,12 +71,21 @@
       "postDebugTask": "UI: stop vite"
     },
     {
-      // Builds the deb to hand out in an Ubuntu 24.04 container (docker) and puts it in target/deb/.
+      // On Linux. Builds the deb to hand out in an Ubuntu 24.04 container (docker) and puts it in target/deb/.
       // The user who runs it must be in the docker group.
-      "name": "Build the deb (docker)",
+      "name": "Build the deb (docker, on Linux)",
       "type": "node-terminal",
       "request": "launch",
       "command": "scripts/build-deb.sh",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      // On Windows. Builds the installer to hand out (meloet_<version>_x64-setup.exe) and puts it in
+      // target/windows-installer/. scripts\win-bash.cmd runs the script in Git Bash with scripts/env.sh sourced.
+      "name": "Build the installer exe (on Windows)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "scripts\\win-bash.cmd scripts/build-windows-installer.sh",
       "cwd": "${workspaceFolder}"
     }
   ],

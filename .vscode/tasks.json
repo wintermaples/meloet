@@ -2,11 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
-      // npm installed with nvm and the like is found only by a shell that reads ~/.bashrc, so npm tasks run with bash -ic.
+      // On Linux, npm installed with nvm and the like is found only by a shell that reads ~/.bashrc, so npm tasks
+      // run with bash -ic. On Windows, tasks that need bash or the tools of scripts/env.sh go through
+      // scripts\win-bash.cmd (Git Bash with scripts/env.sh sourced), started from cmd.exe whatever the default shell is.
       "label": "UI: vite (dev server)",
       "type": "shell",
       "command": "npm run dev",
       "options": { "cwd": "${workspaceFolder}/ui", "shell": { "executable": "/usr/bin/bash", "args": ["-ic"] } },
+      "windows": { "command": "scripts\\win-bash.cmd \"cd ui && npm run dev\"", "options": { "cwd": "${workspaceFolder}", "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } } },
       "isBackground": true,
       // vite reports no problems; the background part below only tells when it is up.
       "problemMatcher": {
@@ -32,14 +35,15 @@
       "type": "shell",
       "command": "npm run build",
       "options": { "cwd": "${workspaceFolder}/ui", "shell": { "executable": "/usr/bin/bash", "args": ["-ic"] } },
+      "windows": { "command": "scripts\\win-bash.cmd \"cd ui && npm run build\"", "options": { "cwd": "${workspaceFolder}", "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } } },
       "problemMatcher": []
     },
     {
       "label": "meloet: run release",
       "type": "shell",
       "command": "cargo run --release -p meloet-app",
-      // Puts back the variables the snap build of VS Code changed, for the same reason as "meloet (debug)" in launch.json.
-      "options": {
+      // On Linux: puts back the variables the snap build of VS Code changed, for the same reason as "meloet (debug)" in launch.json.
+      "linux": { "options": {
         "env": {
           "XDG_DATA_DIRS": "${env:XDG_DATA_DIRS_VSCODE_SNAP_ORIG}",
           "XDG_CONFIG_DIRS": "${env:XDG_CONFIG_DIRS_VSCODE_SNAP_ORIG}",
@@ -52,7 +56,7 @@
           "GDK_PIXBUF_MODULEDIR": "${env:GDK_PIXBUF_MODULEDIR_VSCODE_SNAP_ORIG}",
           "LOCPATH": "${env:LOCPATH_VSCODE_SNAP_ORIG}"
         }
-      },
+      } },
       "dependsOn": "UI: build (ui/dist)",
       "problemMatcher": ["$rustc"]
     },
@@ -67,11 +71,12 @@
       "type": "shell",
       "command": "scripts/check-all.sh",
       "options": { "shell": { "executable": "/usr/bin/bash", "args": ["-ic"] } },
+      "windows": { "command": "scripts\\win-bash.cmd \"scripts/check-all.sh\"", "options": { "cwd": "${workspaceFolder}", "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } } },
       "group": { "kind": "test", "isDefault": true },
       "problemMatcher": ["$rustc"]
     },
     {
-      "label": "Check: all (with keyboard and PipeWire tests)",
+      "label": "Check: all (with keyboard and PipeWire tests; on Linux)",
       "type": "shell",
       "command": "scripts/check-all.sh --devices",
       "options": { "shell": { "executable": "/usr/bin/bash", "args": ["-ic"] } },
@@ -83,6 +88,7 @@
       "type": "shell",
       "command": "npm test",
       "options": { "cwd": "${workspaceFolder}/ui", "shell": { "executable": "/usr/bin/bash", "args": ["-ic"] } },
+      "windows": { "command": "scripts\\win-bash.cmd \"cd ui && npm test\"", "options": { "cwd": "${workspaceFolder}", "shell": { "executable": "cmd.exe", "args": ["/d", "/c"] } } },
       "group": "test",
       "problemMatcher": []
     },

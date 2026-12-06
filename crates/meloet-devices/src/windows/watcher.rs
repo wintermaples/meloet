@@ -19,7 +19,9 @@ use windows::{
     core::{PCWSTR, implement},
 };
 
-use super::{com::Apartment, list};
+use meloet_os::com::Apartment;
+
+use super::list;
 use crate::{
     DevicesError, DevicesEvent, DevicesPicture,
     mmdevice::{self, build_picture},

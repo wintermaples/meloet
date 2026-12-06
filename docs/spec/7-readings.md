@@ -2280,7 +2280,7 @@ On every OS.
 
 | Where | Reading | Basis |
 |---|---|---|
-| A Kontakt instrument (.nki, whatever the case of its ending) let go of over the window, or picked in the window of 「SF2 を足す…」 or 「SFZ を足す…」 | Not read. The status line says, as for an SF2 file that does not read: 「Kontakt の音色（.nki）は、meloet では読めません。Kontakt Player をプラグインとして使うか、同じ音色の SF2 版か SFZ 版をさがしてください。」 (`sf2.kontakt`). Let go of with files that are added, those are added, and what is said of them comes after it. While it is held over the window, the box says what it says of any file that is not SF2 | the owner (the wording); the developers' reading (where it shows) |
+| A Kontakt instrument (.nki, whatever the case of its ending) let go of over the window, or picked in the window of 「SF2 を足す…」 or 「SFZ を足す…」 | Not read. The status line says, as for an SF2 file that does not read: 「Kontakt の音色（.nki）は、meloet では読めません。Kontakt Player をプラグインとして使うか、同じ音色の SF2 版か SFZ 版をさがしてください。」 (`sf2.kontakt`). Both windows show `.nki` files beside their own, so one can be picked. Let go of with files that are added, those are added, and what is said of them comes after it. While it is held over the window, the box says what it says of any file that is not SF2 | the owner (the wording); the developers' reading (where it shows) |
 | Kontakt's other files (.nkm, .nkc, .nkx, .nkr, .nicnt) | Not named: files of a kind meloet does not know | the owner |
 
 

@@ -1,16 +1,14 @@
-//! Owners of what COM hands out: a thread's apartment, strings, property values, formats.
+//! Owners of what COM hands out: strings and property values. The thread's apartment and the
+//! mix formats are `meloet_os::com`'s.
 
-use std::{marker::PhantomData, mem::size_of, ptr};
+use std::{mem::size_of, ptr};
 
 use windows::{
     Win32::{
-        Foundation::{PROPERTYKEY, RPC_E_CHANGED_MODE},
+        Foundation::PROPERTYKEY,
         Media::Audio::WAVEFORMATEX,
         System::{
-            Com::{
-                COINIT_MULTITHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize,
-                StructuredStorage::PROPVARIANT,
-            },
+            Com::{CoTaskMemFree, StructuredStorage::PROPVARIANT},
             Variant::{VT_BLOB, VT_LPWSTR, VT_UI4},
         },
         UI::Shell::PropertiesSystem::IPropertyStore,
@@ -19,44 +17,6 @@ use windows::{
 };
 
 use crate::mmdevice::Key;
-
-/// COM on this thread, from [`Apartment::enter`] until the drop. Declare it before every COM
-/// object of the thread, so that it is dropped after them.
-pub(crate) struct Apartment {
-    uninitialize: bool,
-    /// `CoUninitialize` must run on the thread that initialised.
-    _here: PhantomData<*const ()>,
-}
-
-impl Apartment {
-    /// Joins the multithreaded apartment. A thread that is in a single-threaded apartment
-    /// already stays there (COM works in it too) and nothing is undone at the drop.
-    pub(crate) fn enter() -> windows::core::Result<Apartment> {
-        // SAFETY: no reserved pointer is passed; the drop balances a call that succeeded
-        // (S_OK or S_FALSE), on this same thread (the type is not Send).
-        let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        if hr == RPC_E_CHANGED_MODE {
-            return Ok(Apartment {
-                uninitialize: false,
-                _here: PhantomData,
-            });
-        }
-        hr.ok()?;
-        Ok(Apartment {
-            uninitialize: true,
-            _here: PhantomData,
-        })
-    }
-}
-
-impl Drop for Apartment {
-    fn drop(&mut self) {
-        if self.uninitialize {
-            // SAFETY: balances the successful CoInitializeEx of `enter`, on the same thread.
-            unsafe { CoUninitialize() };
-        }
-    }
-}
 
 /// A string COM allocated for us (`IMMDevice::GetId`): read once and freed.
 pub(crate) fn take_string(text: PWSTR) -> Option<String> {
@@ -125,29 +85,5 @@ pub(crate) fn format_channels(store: &IPropertyStore, key: Key) -> Option<u16> {
         }
         let format = ptr::read_unaligned(blob.pBlobData as *const WAVEFORMATEX);
         Some(format.nChannels).filter(|c| *c > 0)
-    }
-}
-
-/// A format COM allocated for us (`IAudioClient::GetMixFormat`), freed at the drop.
-pub(crate) struct Format(*mut WAVEFORMATEX);
-
-impl Format {
-    /// Takes the pointer; `None` when it is null.
-    pub(crate) fn take(format: *mut WAVEFORMATEX) -> Option<Format> {
-        (!format.is_null()).then_some(Format(format))
-    }
-
-    pub(crate) fn channels(&self) -> u16 {
-        // SAFETY: the pointer is not null and points at a WAVEFORMATEX that COM allocated and
-        // we own until the drop; it is read unaligned by value.
-        let format = unsafe { ptr::read_unaligned(self.0) };
-        format.nChannels
-    }
-}
-
-impl Drop for Format {
-    fn drop(&mut self) {
-        // SAFETY: allocated by COM for us (CoTaskMemAlloc) and freed exactly once, here.
-        unsafe { CoTaskMemFree(Some(self.0 as *const _)) };
     }
 }

@@ -31,10 +31,18 @@ pub(crate) fn sid_text() -> Option<&'static str> {
     TEXT.get_or_init(|| text_of(sid()?).ok()).as_deref()
 }
 
-/// The text of a whole SID.
-fn text_of(sid: &[u8]) -> io::Result<String> {
+/// The text of a whole SID (`S-1-5-21-…`); an error when `sid` is not one.
+pub(crate) fn text_of(sid: &[u8]) -> io::Result<String> {
+    let whole = (sid.get(1)).is_some_and(|&count| sid.len() == 8 + 4 * usize::from(count));
+    // SAFETY: IsValidSid reads the head only, which a whole slice holds.
+    if !whole || unsafe { IsValidSid(sid.as_ptr() as PSID) } == 0 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "not a whole SID",
+        ));
+    }
     let mut text = null_mut();
-    // SAFETY: `sid` is a whole SID (from `bytes_of`); `text` is writable and freed below.
+    // SAFETY: `sid` is a whole SID, as checked; `text` is writable and freed below.
     if unsafe { ConvertSidToStringSidW(sid.as_ptr() as PSID, &mut text) } == 0 {
         return Err(io::Error::last_os_error());
     }
@@ -217,6 +225,21 @@ mod tests {
         );
         // SAFETY: null is allowed.
         assert_eq!(unsafe { bytes_of(std::ptr::null_mut()) }, None);
+    }
+
+    #[test]
+    fn the_text_of_a_sid_is_given_only_for_a_whole_one() {
+        let system = [1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0];
+        assert_eq!(text_of(&system).unwrap(), "S-1-5-18");
+        assert_eq!(text_of(sid().unwrap()).ok().as_deref(), sid_text());
+        let mut longer = system.to_vec();
+        longer.push(0);
+        let mut revision_2 = system;
+        revision_2[0] = 2;
+        for broken in [&[][..], &[1], &system[..11], &longer, &revision_2] {
+            let e = text_of(broken).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::InvalidInput, "{broken:?}");
+        }
     }
 
     #[test]

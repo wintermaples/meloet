@@ -11,18 +11,19 @@
 //!
 //! The thread is started by [`find`], which opens the endpoint there (COM's multithreaded
 //! apartment), and starts the stream when [`Device::start`] hands it the callback. It ends when
-//! the [`Stream`] is dropped, or by itself when the endpoint or the audio service goes away, or
-//! when the engine sets no event for [`SILENT_US`]: those count as the stream lost.
+//! the [`Stream`] is dropped, or by itself when the endpoint or the audio service goes away,
+//! when the engine sets no event for [`SILENT_US`], or when the callback panics: those count as
+//! the stream lost.
 
+use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use windows::Win32::Foundation::{
-    CloseHandle, HANDLE, RPC_E_CHANGED_MODE, WAIT_EVENT, WAIT_OBJECT_0, WAIT_TIMEOUT,
-};
+use meloet_os::com::{Apartment, TaskMem};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_EVENT, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Media::Audio::{
     AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_E_DEVICE_INVALIDATED, AUDCLNT_E_ENGINE_PERIODICITY_LOCKED,
     AUDCLNT_E_RESOURCES_INVALIDATED, AUDCLNT_E_SERVICE_NOT_RUNNING, AUDCLNT_SHAREMODE_SHARED,
@@ -32,10 +33,7 @@ use windows::Win32::Media::Audio::{
 };
 use windows::Win32::Media::KernelStreaming::{KSDATAFORMAT_SUBTYPE_PCM, WAVE_FORMAT_EXTENSIBLE};
 use windows::Win32::Media::Multimedia::KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
-use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
-    CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForMultipleObjects};
 use windows::core::{HRESULT, Interface, PCWSTR};
 
@@ -235,85 +233,44 @@ impl Drop for Event {
     }
 }
 
-/// COM on this thread, from [`Apartment::enter`] until the drop: declared before every COM
-/// object of the thread, so that it is dropped after them.
-pub(super) struct Apartment {
-    uninitialize: bool,
-}
-
-impl Apartment {
-    pub(super) fn enter() -> Result<Apartment, String> {
-        // SAFETY: no reserved pointer; the drop balances a call that succeeded, on this thread
-        // (the output's or the input's own, which nothing else uses).
-        let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        if hr == RPC_E_CHANGED_MODE {
-            return Ok(Apartment {
-                uninitialize: false,
-            });
-        }
-        hr.ok().map_err(|e| format!("CoInitializeEx: {e}"))?;
-        Ok(Apartment { uninitialize: true })
-    }
-}
-
-impl Drop for Apartment {
-    fn drop(&mut self) {
-        if self.uninitialize {
-            // SAFETY: balances the CoInitializeEx of `enter`, on the same thread.
-            unsafe { CoUninitialize() };
-        }
-    }
-}
-
 /// A format COM allocated for us, freed at the drop.
-pub(super) struct Format(pub(super) *mut WAVEFORMATEX);
+pub(super) type Format = TaskMem<WAVEFORMATEX>;
 
-impl Format {
-    pub(super) fn take(format: *mut WAVEFORMATEX) -> Result<Format, String> {
-        if format.is_null() {
-            return Err("the output has no mix format".into());
-        }
-        Ok(Format(format))
-    }
+/// The extensible form of `format`, when its tag and size say it has one.
+pub(super) fn extensible(format: &Format) -> Option<WAVEFORMATEXTENSIBLE> {
+    let head = format.read();
+    let whole = u32::from(head.wFormatTag) == WAVE_FORMAT_EXTENSIBLE
+        && usize::from(head.cbSize) + size_of::<WAVEFORMATEX>()
+            >= size_of::<WAVEFORMATEXTENSIBLE>();
+    // SAFETY: COM allocated the format with the `cbSize` bytes that follow its head, which
+    // hold the rest of the extensible form when the tag says so; it is read unaligned, by
+    // value, while `format` owns it.
+    whole.then(|| unsafe { ptr::read_unaligned(format.as_ptr().cast::<WAVEFORMATEXTENSIBLE>()) })
+}
 
-    pub(super) fn raw(&self) -> RawFormat {
-        // SAFETY: the pointer is not null and points at a WAVEFORMATEX (or its extensible form
-        // when its tag and size say so) that COM allocated and we own until the drop; both are
-        // read unaligned, by value.
-        unsafe {
-            let head = ptr::read_unaligned(self.0);
-            let extensible = u32::from(head.wFormatTag) == WAVE_FORMAT_EXTENSIBLE
-                && usize::from(head.cbSize) + size_of::<WAVEFORMATEX>()
-                    >= size_of::<WAVEFORMATEXTENSIBLE>();
-            let kind = if extensible {
-                let whole = ptr::read_unaligned(self.0 as *const WAVEFORMATEXTENSIBLE);
-                let sub = whole.SubFormat;
-                if sub == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT {
-                    Kind::Float
-                } else if sub == KSDATAFORMAT_SUBTYPE_PCM {
-                    Kind::Pcm
-                } else {
-                    Kind::Other
-                }
+/// `format` as the rules of [`crate::wasapi`] read it.
+pub(super) fn raw_format(format: &Format) -> RawFormat {
+    let head = format.read();
+    let kind = match extensible(format) {
+        Some(whole) => {
+            let sub = whole.SubFormat;
+            if sub == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT {
+                Kind::Float
+            } else if sub == KSDATAFORMAT_SUBTYPE_PCM {
+                Kind::Pcm
             } else {
                 Kind::Other
-            };
-            RawFormat {
-                tag: head.wFormatTag,
-                channels: head.nChannels,
-                rate: head.nSamplesPerSec,
-                bits: head.wBitsPerSample,
-                block_align: head.nBlockAlign,
-                kind,
             }
         }
-    }
-}
-
-impl Drop for Format {
-    fn drop(&mut self) {
-        // SAFETY: allocated by COM for us and freed exactly once, here.
-        unsafe { CoTaskMemFree(Some(self.0 as *const _)) };
+        None => Kind::Other,
+    };
+    RawFormat {
+        tag: head.wFormatTag,
+        channels: head.nChannels,
+        rate: head.nSamplesPerSec,
+        bits: head.wBitsPerSample,
+        block_align: head.nBlockAlign,
+        kind,
     }
 }
 
@@ -335,7 +292,7 @@ fn run(
     let apartment = match Apartment::enter() {
         Ok(apartment) => apartment,
         Err(e) => {
-            let _ = told.send(Err(e));
+            let _ = told.send(Err(format!("CoInitializeEx: {e}")));
             return;
         }
     };
@@ -397,7 +354,13 @@ fn serve(
         latency_us: stream.latency_us,
     };
     if answer.send(Ok(started)).is_ok() {
-        stream.pump(&mut *render, &mut faults, stop);
+        // A panic in the callback ends the stream here, as a lost one ends.
+        let pumped = panic::catch_unwind(AssertUnwindSafe(|| {
+            stream.pump(&mut *render, &mut faults, stop);
+        }));
+        if pumped.is_err() {
+            faults.lost();
+        }
     }
     // SAFETY: as above.
     let _ = unsafe { stream.client.Stop() };
@@ -419,7 +382,8 @@ struct Opened {
 fn open(endpoint: &[u16]) -> Result<Opened, String> {
     let name = String::from_utf16_lossy(&endpoint[..endpoint.len().saturating_sub(1)]);
     // SAFETY: plain COM calls on this thread's apartment; `endpoint` is NUL-terminated and
-    // lives across the call; what they return is released at its drop.
+    // lives across the call; what they return is released at its drop, and the mix format is
+    // a WAVEFORMATEX of CoTaskMemAlloc that is ours to free.
     unsafe {
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
@@ -435,13 +399,14 @@ fn open(endpoint: &[u16]) -> Result<Opened, String> {
             ));
         }
         let client = activate(&device)?;
-        let format = Format::take(client.GetMixFormat().map_err(|e| format!("{name}: {e}"))?)?;
-        let mix = MixFormat::read(format.raw())?;
+        let format = Format::take(client.GetMixFormat().map_err(|e| format!("{name}: {e}"))?)
+            .ok_or("the output has no mix format")?;
+        let mix = MixFormat::read(raw_format(&format))?;
         let periods = client.cast::<IAudioClient3>().ok().and_then(|client| {
             let (mut default, mut fundamental, mut min, mut max) = (0, 0, 0, 0);
             client
                 .GetSharedModeEnginePeriod(
-                    format.0,
+                    format.as_ptr(),
                     &mut default,
                     &mut fundamental,
                     &mut min,
@@ -670,7 +635,9 @@ fn initialize(
         let short = |client: &IAudioClient, period: u32| -> windows::core::Result<()> {
             let client: IAudioClient3 = client.cast()?;
             // SAFETY: the format lives in `opened` across the call.
-            unsafe { client.InitializeSharedAudioStream(flags, period, opened.format.0, None) }
+            unsafe {
+                client.InitializeSharedAudioStream(flags, period, opened.format.as_ptr(), None)
+            }
         };
         match short(&opened.client, period) {
             Ok(()) => return Ok((opened.client.clone(), period, "IAudioClient3")),
@@ -698,7 +665,14 @@ fn initialize(
     // SAFETY: plain COM calls; the format lives in `opened` across them.
     unsafe {
         client
-            .Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 0, 0, opened.format.0, None)
+            .Initialize(
+                AUDCLNT_SHAREMODE_SHARED,
+                flags,
+                0,
+                0,
+                opened.format.as_ptr(),
+                None,
+            )
             .map_err(|e| format!("IAudioClient::Initialize: {e}"))?;
         client
             .GetDevicePeriod(Some(&mut default_hns), None)
@@ -713,10 +687,10 @@ fn held_period(client: &IAudioClient, mix: &MixFormat) -> Option<u32> {
     let client: IAudioClient3 = client.cast().ok()?;
     let mut format = ptr::null_mut();
     let mut period = 0;
-    // SAFETY: both point at live values the call writes; the format is ours and freed by
-    // `Format`.
+    // SAFETY: both point at live values the call writes.
     unsafe { client.GetCurrentSharedModeEnginePeriod(&mut format, &mut period) }.ok()?;
-    let format = Format::take(format).ok()?;
-    let same = MixFormat::read(format.raw()).is_ok_and(|now| now == *mix);
+    // SAFETY: what the call wrote is a WAVEFORMATEX of CoTaskMemAlloc that is ours to free.
+    let format = unsafe { Format::take(format) }?;
+    let same = MixFormat::read(raw_format(&format)).is_ok_and(|now| now == *mix);
     (same && period > 0).then_some(period)
 }

@@ -1,4 +1,5 @@
 pub(crate) mod clock;
+pub mod com;
 pub(crate) mod dirs;
 pub(crate) mod fs;
 pub(crate) mod futex;

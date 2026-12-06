@@ -47,14 +47,36 @@ fn inside(header: &[u8]) -> io::Result<PathBuf> {
     Ok(PathBuf::from(text))
 }
 
-/// An entry that cannot be made under its name in the fresh folder (two entries of one name,
-/// or of names this OS holds as one: `A.flac` and `a.flac` on Windows; a file where a folder
-/// is) is a bad file, as a bad name is. A full disk stays what it is.
-fn made<T>(name: &Path, result: io::Result<T>) -> io::Result<T> {
+/// An entry that cannot be made under its name in the fresh folder because of an earlier entry
+/// (two entries of one name, or of names this OS holds as one: `A.flac` and `a.flac` on
+/// Windows; a file where a folder is) is a bad file, as a bad name is. Any other error (a full
+/// disk, a folder another process holds for a moment) is not the file's fault and stays what
+/// it is.
+fn made<T>(into: &Path, name: &Path, result: io::Result<T>) -> io::Result<T> {
     result.map_err(|e| match e.kind() {
-        ErrorKind::StorageFull | ErrorKind::QuotaExceeded => e,
-        _ => bad(format!("entry {name:?}: {e}")),
+        ErrorKind::AlreadyExists | ErrorKind::NotADirectory | ErrorKind::IsADirectory => {
+            bad(format!("entry {name:?}: {e}"))
+        }
+        _ if clashes(into, name) => bad(format!("entry {name:?}: {e}")),
+        _ => e,
     })
+}
+
+/// Whether something is at `into/name` already, or a folder on the way to it is a file:
+/// Windows says so with other errors than Linux (a path not found, access denied).
+fn clashes(into: &Path, name: &Path) -> bool {
+    let mut at = into.to_path_buf();
+    let mut parts = name.components().peekable();
+    while let Some(part) = parts.next() {
+        at.push(part);
+        match fs::symlink_metadata(&at) {
+            Ok(_) if parts.peek().is_none() => return true,
+            Ok(meta) if !meta.is_dir() => return true,
+            Ok(_) => {}
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 /// Unpacks `tar` into the folder `into`, which must be empty or not there yet. A file that is
@@ -90,12 +112,12 @@ fn unpack_entries(tar: &Path, into: &Path) -> io::Result<()> {
         let path = into.join(&name);
         let size = octal(&header, 124, 12)?;
         match header[156] {
-            b'5' if size == 0 => made(&name, fs::create_dir_all(&path))?,
+            b'5' if size == 0 => made(into, &name, fs::create_dir_all(&path))?,
             b'0' | 0 => {
                 if let Some(parent) = path.parent() {
-                    made(&name, fs::create_dir_all(parent))?;
+                    made(into, &name, fs::create_dir_all(parent))?;
                 }
-                let mut out = made(&name, File::create_new(&path))?;
+                let mut out = made(into, &name, File::create_new(&path))?;
                 let mut left = size;
                 while left > 0 {
                     let n = left.min(buffer.len() as u64) as usize;
@@ -254,10 +276,39 @@ pub(crate) mod tests {
         assert!(refused(&dir, "folder", &folder));
         let file = [("s", Some(&b"1"[..])), ("s/x", Some(&b"2"[..]))];
         assert!(refused(&dir, "file", &file));
+        let deep = [("s", Some(&b"1"[..])), ("s/y/x", Some(&b"2"[..]))];
+        assert!(refused(&dir, "deep", &deep));
+        let folder_in_file = [("s", Some(&b"1"[..])), ("s/y", None)];
+        assert!(refused(&dir, "folder-in-file", &folder_in_file));
         // Names that differ only in case are one file on Windows (NTFS), two on Linux.
         let cases = [("A.flac", Some(&b"1"[..])), ("a.flac", Some(&b"2"[..]))];
         assert_eq!(refused(&dir, "case", &cases), cfg!(windows));
         assert_eq!(fs::read(dir.join("case/A.flac")).unwrap(), b"1");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_error_of_the_disk_that_is_no_clash_keeps_its_kind() {
+        let dir = crate::test_help::temp_dir("untar-kinds");
+        let held = |kind| Err::<(), _>(io::Error::from(kind));
+        let name = Path::new("samples/a.flac");
+        for kind in [
+            ErrorKind::PermissionDenied,
+            ErrorKind::NotFound,
+            ErrorKind::StorageFull,
+            ErrorKind::ResourceBusy,
+        ] {
+            assert_eq!(made(&dir, name, held(kind)).unwrap_err().kind(), kind);
+        }
+        // The same error where an earlier entry is in the way is the file's fault.
+        fs::write(dir.join("samples"), b"1").unwrap();
+        let in_the_way = made(&dir, name, held(ErrorKind::NotFound)).unwrap_err();
+        assert_eq!(in_the_way.kind(), ErrorKind::InvalidData);
+        fs::remove_file(dir.join("samples")).unwrap();
+        fs::create_dir(dir.join("samples")).unwrap();
+        fs::write(dir.join(name), b"1").unwrap();
+        let there = made(&dir, name, held(ErrorKind::PermissionDenied)).unwrap_err();
+        assert_eq!(there.kind(), ErrorKind::InvalidData);
         let _ = fs::remove_dir_all(dir);
     }
 

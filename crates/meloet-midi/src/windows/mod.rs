@@ -2,7 +2,6 @@
 //! that tells of them, and what Windows says of why a keyboard may not show. No output yet:
 //! sending, and the virtual keyboard and synth, answer "not supported".
 
-mod com;
 pub(crate) mod input;
 mod look;
 pub(crate) mod output;

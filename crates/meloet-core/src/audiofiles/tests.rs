@@ -616,6 +616,30 @@ fn a_file_is_copied_under_its_name_and_a_second_one_gets_a_number() {
     assert_eq!(store.find("ない.wav"), None);
 }
 
+#[test]
+fn a_file_named_like_a_device_is_copied_under_a_name_that_is_not_one() {
+    let root = temp_dir("audio-bring-device");
+    let store = store(&root);
+    let work = store.work_dir().unwrap();
+    let from = root.join("from");
+    std::fs::create_dir_all(&from).unwrap();
+    // Only NUL is a device inside a folder on Windows 11, so these are plain files there.
+    let mut brought = Vec::new();
+    for name in ["Aux.wav", "con.wav", "COM1.wav", "aux.bus.wav"] {
+        std::fs::write(from.join(name), name).unwrap();
+        let (copy, _) = store.bring_in(&from.join(name), &[]).unwrap();
+        assert_eq!(std::fs::read(work.join(&copy)).unwrap(), name.as_bytes());
+        assert_eq!(store.find(&copy), Some(work.join(&copy)));
+        brought.push(copy);
+    }
+    let expected = if cfg!(windows) {
+        ["Aux_.wav", "con_.wav", "COM1_.wav", "aux_.bus.wav"]
+    } else {
+        ["Aux.wav", "con.wav", "COM1.wav", "aux.bus.wav"]
+    };
+    assert_eq!(brought, expected);
+}
+
 /// Every file of `names` is whole in one of the places the song looks in.
 fn all_found(store: &AudioStore, names: &[String], bytes: &[Vec<u8>]) {
     for (name, want) in names.iter().zip(bytes) {

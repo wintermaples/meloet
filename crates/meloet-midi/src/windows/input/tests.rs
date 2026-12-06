@@ -83,7 +83,7 @@ fn added(before: &[MidiMessage]) -> Vec<Keyboard> {
 }
 
 fn ports_here() -> Vec<PortFacts> {
-    let _apartment = Apartment::enter().expect("COM on this thread");
+    let _apartment = Apartment::enter_kept().expect("COM on this thread");
     winrt::ports_now(LIST_WITHIN)
         .expect("a list")
         .expect("the list in time")
@@ -405,7 +405,7 @@ fn holds_a_port_until_stdin_ends() {
     let Ok(id) = std::env::var("MELOET_MIDI_HOLD") else {
         return;
     };
-    let _apartment = Apartment::enter().expect("COM");
+    let _apartment = Apartment::enter_kept().expect("COM");
     let (tx, rx) = mpsc::channel();
     let inbox = Arc::new(Inbox {
         tx,

@@ -415,8 +415,11 @@ mod tests {
             types(Pick::SettingsExport { name: "a".into() }),
             save("*.json", "*.json", "json")
         );
-        assert_eq!(types(Pick::Sf2), open("*.sf2 *.sfz", "*.sf2;*.sfz"));
-        assert_eq!(types(Pick::Sfz), open("*.sfz", "*.sfz"));
+        assert_eq!(
+            types(Pick::Sf2),
+            open("*.sf2 *.sfz *.nki", "*.sf2;*.sfz;*.nki")
+        );
+        assert_eq!(types(Pick::Sfz), open("*.sfz *.nki", "*.sfz;*.nki"));
         let audio = open(
             "*.wav *.mp3 *.flac *.ogg *.aif *.aiff *.aifc",
             "*.wav;*.mp3;*.flac;*.ogg;*.aif;*.aiff;*.aifc",

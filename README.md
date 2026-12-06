@@ -125,6 +125,7 @@ How to work on meloet (branches, pull requests, the checks, what belongs in `mai
 
 ```bash
 (cd ui && npm ci && npm run build)
+cargo build --release -p meloet-plughost   # the plugin host; `-p meloet-app` alone does not build it
 cargo run --release -p meloet-app
 scripts/check-all.sh
 ```

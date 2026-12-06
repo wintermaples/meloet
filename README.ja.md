@@ -125,6 +125,7 @@ meloet の作りかたの決まり（ブランチ、プルリクエスト、確�
 
 ```bash
 (cd ui && npm ci && npm run build)
+cargo build --release -p meloet-plughost   # プラグインホスト。`-p meloet-app` だけではビルドされません
 cargo run --release -p meloet-app
 scripts/check-all.sh
 ```

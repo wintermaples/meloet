@@ -838,10 +838,106 @@ fn a_window_comes_to_the_front_when_meloet_lets_its_process() {
     unsafe { DestroyWindow(ours) };
 }
 
-/// The other process of the test above: a window inside the one [`PARENT`] names, with the
-/// keyboard, until that one goes. Nothing without it.
+/// 「ぜんぶ前に出す」 over the windows of two plugin hosts. The person's click goes into a window
+/// of WebView2's process inside meloet's, so once the first host's window has come to the
+/// front, meloet's process is neither in front nor the one that had the last input, and
+/// Windows refuses its leave for the second host; the first host, in front, lets it
+/// (`LetToFront`), and both windows come in front of meloet's, the second on top
+/// (docs/architecture.md 20-14). As above, a window of this test stands for meloet's, and
+/// one of another process inside it for WebView2's. Run it while nobody uses the desktop.
 #[test]
-#[ignore = "a part of a_window_comes_to_the_front_when_meloet_lets_its_process"]
+#[ignore = "puts windows on the desktop and sends a key to its own window"]
+fn the_windows_of_two_processes_come_to_the_front_one_after_the_other() {
+    let dir = temp_dir("vst3-front-two");
+    let bundle = bundle_folder(&dir, "Front");
+    let mut first = Host::start_with(GEOMETRY, &[]);
+    let mut second = Host::start_with(GEOMETRY, &[]);
+    for host in [&mut first, &mut second] {
+        host.load_plugin(1, &key(), bundle.to_str().unwrap())
+            .unwrap();
+    }
+    let (one, two) = (first.child.0.id(), second.child.0.id());
+    let let_in = |pid| meloet_os::process::let_to_front(pid).expect("the window in front may let");
+    let titles = ("Täst ウィンドウ one", "Täst ウィンドウ two");
+
+    let ours = counting_window(null_mut());
+    settle(200);
+    // SAFETY: a window of this thread.
+    unsafe { SetForegroundWindow(ours) };
+    settle(200);
+    assert_eq!(front(), ours, "the test's window could not take the front");
+    let take_back = || {
+        // SAFETY: as above; this process had the last key.
+        unsafe { SetForegroundWindow(ours) };
+        settle(200);
+        assert_eq!(
+            front(),
+            ours,
+            "the test's window did not come back to the front"
+        );
+    };
+
+    // Both windows open, and go behind ours.
+    press_in(ours);
+    let_in(one);
+    let top_one = ask_for_window(&mut first, 1, titles.0);
+    assert_eq!(front(), top_one, "the first opened");
+    take_back();
+    let_in(two);
+    let top_two = ask_for_window(&mut second, 1, titles.1);
+    assert_eq!(front(), top_two, "the second opened");
+    take_back();
+    assert!(above(ours, top_one) && above(ours, top_two));
+
+    // The key goes into a window of another process inside ours, as a click in meloet's page.
+    let mut inside = std::process::Command::new(std::env::current_exe().unwrap());
+    inside
+        .args(["--ignored", "--exact", "a_window_of_another_process_inside"])
+        .env(PARENT, (ours as isize).to_string())
+        .stdout(std::process::Stdio::null());
+    let inside = Killed(inside.spawn().unwrap());
+    wait_until("the other process's window", WAIT, || {
+        settle(0);
+        // SAFETY: a plain question.
+        !unsafe { GetWindow(ours, GW_CHILD) }.is_null()
+    });
+    settle(300);
+    let keys = KEYS.load(Ordering::Relaxed);
+    press_in(ours);
+    assert_eq!(
+        KEYS.load(Ordering::Relaxed),
+        keys,
+        "the key went to the other process"
+    );
+
+    // As meloet does it: the first is let and raised; then this process may let no more,
+    // and the first host, in front, lets the second. meloet's own leave, refused and naming
+    // the same process, still comes before the second window is asked for: it takes nothing
+    // away.
+    let_in(one);
+    ask_for_window(&mut first, 1, titles.0);
+    assert_eq!(front(), top_one, "the first raised");
+    let refused = "this process may still let: it is in front, it had the last input, or a \
+                   debugger is attached";
+    assert!(meloet_os::process::let_to_front(two).is_err(), "{refused}");
+    assert_eq!(first.ask(Request::LetToFront { pid: two }), Reply::Ok);
+    assert!(meloet_os::process::let_to_front(two).is_err(), "{refused}");
+    ask_for_window(&mut second, 1, titles.1);
+    assert_eq!(front(), top_two, "the second raised");
+    assert!(
+        above(top_two, top_one) && above(top_one, ours),
+        "both in front of ours, the second on top"
+    );
+
+    drop((first, second, inside));
+    // SAFETY: a window of this thread.
+    unsafe { DestroyWindow(ours) };
+}
+
+/// The other process of the two tests above: a window inside the one [`PARENT`] names, with
+/// the keyboard, until that one goes. Nothing without it.
+#[test]
+#[ignore = "a part of the tests above of windows coming to the front"]
 fn a_window_of_another_process_inside() {
     let Some(parent) = std::env::var(PARENT).ok() else {
         return;

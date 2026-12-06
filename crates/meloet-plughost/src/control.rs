@@ -929,6 +929,10 @@ impl Host {
                 };
                 (Reply::Editor { open }, Vec::new())
             }
+            Request::LetToFront { pid } => match meloet_os::process::let_to_front(pid) {
+                Ok(()) => ok(),
+                Err(e) => error(format!("process {pid} may not be let take the front: {e}")),
+            },
             Request::CloseEditor { slot } => {
                 if let Err(answer) = self.controller(slot) {
                     return answer;
@@ -1048,7 +1052,7 @@ fn slot_of(request: &Request) -> Option<u32> {
         | Request::SetOutputs { slot, .. }
         | Request::Capture { slot, .. }
         | Request::Captured { slot } => Some(slot),
-        Request::Hello { .. } | Request::Quit => None,
+        Request::Hello { .. } | Request::LetToFront { .. } | Request::Quit => None,
     }
 }
 
@@ -1539,6 +1543,19 @@ mod tests {
         );
         assert!(closed);
         assert_eq!(left.get(), 1);
+    }
+
+    #[test]
+    fn a_process_is_let_take_the_front_as_far_as_this_one_may() {
+        let mut host = host(Told::default());
+        // Every process at once (Windows' `ASFW_ANY`) is never let; Linux lets nothing.
+        let (every, _) = host.handle(Request::LetToFront { pid: u32::MAX }, Vec::new());
+        end(host);
+        if cfg!(windows) {
+            assert!(matches!(every, Reply::Error { .. }), "{every:?}");
+        } else {
+            assert_eq!(every, Reply::Ok);
+        }
     }
 
     #[test]

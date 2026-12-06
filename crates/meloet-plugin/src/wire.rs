@@ -20,7 +20,7 @@ use crate::category::PluginRole;
 use crate::key::PluginKey;
 use crate::scan::{EditorKind, PluginInfo};
 
-pub const WIRE_VERSION: u32 = 12;
+pub const WIRE_VERSION: u32 = 13;
 
 /// No message's text is longer than this.
 pub const MAX_TEXT_LEN: usize = 16 << 20;
@@ -105,6 +105,12 @@ pub enum Request {
     /// once by `Editor`; a window that is being opened is told later, by `EditorOpened` or
     /// `EditorFailed`. `title` is what the window is headed with.
     OpenEditor { slot: u32, title: String },
+    /// Lets the process `pid` take the front, as far as this process may: on Windows
+    /// (`AllowSetForegroundWindow`) only the process in front may, which this one is once
+    /// `OpenEditor` has raised its window. Asked of that process for the process of the next
+    /// window that one press brings up (docs/architecture.md 20-14). Answered by `Ok`, or
+    /// `Error` when Windows refuses; on Linux by `Ok`, and nothing is done.
+    LetToFront { pid: u32 },
     /// Closes the plugin's window; `Ok` also when there was none. No `EditorClosed` follows.
     CloseEditor { slot: u32 },
     /// meloet shows this plugin's parameters now (`on`), or no longer does. While it does,
@@ -711,6 +717,10 @@ mod tests {
             json!({ "id": 1, "request": { "type": "setParam", "slot": 2, "id": 9, "value": 0.5 } })
         );
         assert_eq!(
+            to(Request::LetToFront { pid: 4242 }),
+            json!({ "id": 1, "request": { "type": "letToFront", "pid": 4242 } })
+        );
+        assert_eq!(
             to(Request::Quit),
             json!({ "id": 1, "request": { "type": "quit" } })
         );
@@ -912,6 +922,7 @@ mod tests {
                 slot: 1,
                 title: "Surge XT".into(),
             },
+            Request::LetToFront { pid: 4242 },
             Request::CloseEditor { slot: 1 },
             Request::Watch { slot: 1, on: true },
             Request::SetOutputs {

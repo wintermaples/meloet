@@ -68,8 +68,9 @@ impl Scratch {
 
     /// Takes away what is older than `older` (everything with zero), from the folder when it is
     /// there and [`Scratch::dir`] would take it (on Windows a folder of the Administrators group
-    /// may be this user's too). Only what this user owns, in the folder itself; a folder of
-    /// `render_audio` goes as a whole.
+    /// may be this user's too). Only what is this user's, in the folder itself: what they own,
+    /// and on Windows what the Administrators group owns (made by a meloet of theirs that ran
+    /// elevated); a folder of `render_audio` goes as a whole.
     pub fn clean(&self, older: Duration) {
         let dir = self.path();
         if fs::symlink_metadata(&dir).is_err()
@@ -84,7 +85,9 @@ impl Scratch {
                 .and_then(|m| now.duration_since(m).ok())
                 .unwrap_or(Duration::MAX);
             let path = entry.path();
-            if owner(&path, &meta) != Some(self.uid) || (age < older && !older.is_zero()) {
+            let ours = owner(&path, &meta) == Some(self.uid)
+                || meloet_os::fs::owned_elevated(&path, self.uid);
+            if !ours || (age < older && !older.is_zero()) {
                 continue;
             }
             let _ = match meta.file_type().is_dir() {
@@ -224,5 +227,34 @@ mod windows_tests {
         s.clean(Duration::ZERO);
         assert!(!file.exists() && !folder.exists());
         assert!(dir.exists());
+    }
+
+    /// What a junction in the folder, or in a folder in it, points at stays.
+    #[test]
+    fn cleaning_does_not_go_through_a_junction() {
+        let t = meloet_testkit::temp_dir("scratch-junction");
+        let s = Scratch::new(t.clone(), uid());
+        let dir = s.dir().unwrap();
+        let outside = t.join("outside");
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("1.wav"), b"x").unwrap();
+        let folder = s.name(&dir, "b", "");
+        create_private_dir(&folder).unwrap();
+        for link in [s.name(&dir, "link", ""), folder.join("link")] {
+            let out = (std::process::Command::new("cmd"))
+                .args(["/c", "mklink", "/J"])
+                .arg(&link)
+                .arg(&outside)
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+        s.clean(Duration::ZERO);
+        assert!(!folder.exists());
+        assert!(outside.join("1.wav").exists());
     }
 }

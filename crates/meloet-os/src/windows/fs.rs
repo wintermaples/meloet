@@ -583,6 +583,26 @@ pub(crate) fn owner(path: &Path) -> io::Result<u32> {
     }
 }
 
+pub(crate) fn owned_elevated(path: &Path, uid: u32) -> bool {
+    let Some(me) = user::sid() else {
+        return false;
+    };
+    let Ok(handle) = verbatim(path).and_then(|path| open_no_follow(&path, READ_CONTROL)) else {
+        return false;
+    };
+    let Ok(security) = Security::of(&handle) else {
+        return false;
+    };
+    // SAFETY: the owner is inside `security`'s descriptor, alive until it is dropped.
+    unsafe { user::bytes_of(security.owner) }.is_some_and(|owner| elevated(owner, uid, me))
+}
+
+/// Whether `owner` is the one Windows gives what an elevated process of the user `uid` makes,
+/// this user being `me`: the Administrators group, when `uid` is this user.
+fn elevated(owner: &[u8], uid: u32, me: &[u8]) -> bool {
+    uid == user::digest(me) && owner == ADMINISTRATORS
+}
+
 /// The Administrators group (S-1-5-32-544), the system (S-1-5-18) and the creator of what is
 /// made inside (S-1-3-0), as bytes.
 const ADMINISTRATORS: [u8; 16] = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0];
@@ -615,7 +635,7 @@ fn found(owner: &[u8], entries: Option<&[Entry]>, uid: u32, me: &[u8]) -> Found 
             false => Found::Taken,
         };
     }
-    match mine && owner == ADMINISTRATORS && !others_in {
+    match elevated(owner, uid, me) && !others_in {
         true => Found::Taken,
         false => Found::Refused,
     }
@@ -1052,6 +1072,29 @@ mod tests {
         );
     }
 
+    /// Inside a folder `private_dir` took, what the Administrators group owns is this user's
+    /// too; what this user owns is [`owner`]'s to tell.
+    #[test]
+    fn what_the_administrators_own_is_made_elevated_by_this_user_only() {
+        let users = [1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 33, 2, 0, 0];
+        let everyone = [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        let (me, other) = (made_up_user(1), made_up_user(2));
+        let uid = user::digest(&me);
+        assert!(elevated(&ADMINISTRATORS, uid, &me));
+        for owner in [
+            &me[..],
+            &other[..],
+            &SYSTEM[..],
+            &users[..],
+            &everyone[..],
+            &CREATOR_OWNER[..],
+        ] {
+            assert!(!elevated(owner, uid, &me), "{owner:?}");
+        }
+        // Another user's folder asked for.
+        assert!(!elevated(&ADMINISTRATORS, user::digest(&other), &me));
+    }
+
     #[test]
     fn the_known_sids_are_the_ones_windows_knows() {
         use windows_sys::Win32::Security::{
@@ -1075,6 +1118,7 @@ mod tests {
         let number = owner(Path::new(&system)).unwrap();
         assert_ne!(number, user::id());
         assert_eq!(number, user::digest(&owner_sid(Path::new(&system))));
+        assert!(!owned_elevated(Path::new(&system), user::id()));
     }
 
     #[test]

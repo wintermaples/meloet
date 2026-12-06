@@ -1420,6 +1420,7 @@ Texts (`builder`, all "(to ask)"):
 | The selected track without a ● | Once a ● is set by hand the selected keyboard track sounds what is played and is not recorded unless its ● is lit (the card: 「● のついたトラックだけに録る」) | developers' reading of the card |
 | 8 keyboard tracks at most | The engine keeps a fixed table of the tracks that take keyboards (the audio thread allocates nothing) | developers |
 | Two keyboards of one name | The list tells them apart by their address (「Keystation 49 MK3（24:0）」) | developers |
+| Two keyboards of one name, on Windows | The address is the keyboard's number among the plugged-in keyboards of its name (「Keystation 49 MK3（1）」「Keystation 49 MK3（2）」): one plugged in takes the lowest free number and keeps it while it stays plugged in; the only one of its name has 1 too (shown only when two share the name). The port's device interface id is too long to show | the owner |
 | 「トラック」 menu | No new row (its rows are the spec's); 「録音待機」 there is the switch of the selected track once a ● is set by hand | developers |
 | The pedal held when a recording starts | A track that takes one keyboard starts with what that keyboard holds (pedal, bend, modulation), not with another keyboard's | developers |
 | 「重ねる」 on the other keyboard tracks | All passes go on top of what the track holds when the recording stops (one step with the rest); pass by pass only on the selected track | developers (a limit, to ask) |

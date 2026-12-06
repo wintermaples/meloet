@@ -82,9 +82,9 @@ fn ready_waits_for_every_port_there_at_the_start_and_tells_them_first() {
             added(
                 "Keystation 49 MK3:Keystation 49 MK3",
                 "Keystation 49 MK3",
-                "a"
+                "1"
             ),
-            added("Reface DX:Reface DX", "Reface DX", "b"),
+            added("Reface DX:Reface DX", "Reface DX", "1"),
             READY,
         ]
     );
@@ -109,7 +109,7 @@ fn a_port_that_cannot_be_opened_is_no_keyboard_and_does_not_hold_up_ready() {
     assert_eq!(run(&mut book, |b, o| b.updated("a", o)), [open("a")]);
     assert_eq!(
         run(&mut book, |b, o| b.opened("a", true, o)),
-        [added("K:K", "K", "a")]
+        [added("K:K", "K", "1")]
     );
     // An update of a port that is fine opens nothing.
     assert_eq!(run(&mut book, |b, o| b.updated("a", o)), []);
@@ -123,7 +123,7 @@ fn ready_now_does_not_wait_for_an_opening_and_a_late_one_comes_as_plugged_in() {
     assert_eq!(run(&mut book, |b, o| b.ready_now(o)), [READY]);
     assert_eq!(
         run(&mut book, |b, o| b.opened("a", true, o)),
-        [added("K:K", "K", "a")]
+        [added("K:K", "K", "1")]
     );
 }
 
@@ -135,8 +135,8 @@ fn two_of_the_same_model_are_told_apart_as_on_linux() {
     let name = "Keystation 49 MK3";
     let id = "Keystation 49 MK3:Keystation 49 MK3";
     let id2 = "Keystation 49 MK3:Keystation 49 MK3#2";
-    assert_eq!(plug(&mut book, first.clone()), [added(id, name, "p1")]);
-    assert_eq!(plug(&mut book, second.clone()), [added(id2, name, "p2")]);
+    assert_eq!(plug(&mut book, first.clone()), [added(id, name, "1")]);
+    assert_eq!(plug(&mut book, second.clone()), [added(id2, name, "2")]);
     assert_eq!(route(&book, "p2"), Some(Route::Keys(id2)));
 
     // The first is pulled out: the second keeps its id.
@@ -146,13 +146,45 @@ fn two_of_the_same_model_are_told_apart_as_on_linux() {
     );
     assert_eq!(route(&book, "p2"), Some(Route::Keys(id2)));
     // Plugged in again, it takes the first free id, as on Linux.
-    assert_eq!(plug(&mut book, first), [added(id, name, "p1")]);
+    assert_eq!(plug(&mut book, first), [added(id, name, "1")]);
     // The second is pulled out and plugged in again: #2 again.
     assert_eq!(
         run(&mut book, |b, o| b.gone("p2", o)),
         [close("p2"), removed(id2)]
     );
-    assert_eq!(plug(&mut book, second), [added(id2, name, "p2")]);
+    assert_eq!(plug(&mut book, second), [added(id2, name, "2")]);
+}
+
+#[test]
+fn the_address_is_the_number_among_the_keyboards_of_one_name_and_the_port_id_opens() {
+    let mut book = ready_book(MidiOptions::default());
+    let name = "Keystation 49 MK3";
+    let id = "Keystation 49 MK3:Keystation 49 MK3";
+    let id2 = "Keystation 49 MK3:Keystation 49 MK3#2";
+    let long = |n: u32| format!(r"\\?\SWD#MIDISRV#MIDIU_KS49_{n}#{{504be32c-ccf6-11d2-b5c9}}");
+    let ks = |n: u32| port(&long(n), name, Some(&format!("{{ks{n}}}")));
+    // `plug` checks that the port is opened by its own id.
+    assert_eq!(plug(&mut book, ks(1)), [added(id, name, "1")]);
+    assert_eq!(plug(&mut book, ks(2)), [added(id2, name, "2")]);
+    // Another name counts on its own.
+    assert_eq!(
+        plug(&mut book, port("r", "Reface DX", Some("{r}"))),
+        [added("Reface DX:Reface DX", "Reface DX", "1")]
+    );
+
+    // The first is pulled out: the second keeps 2, and a third one takes the free 1.
+    assert_eq!(
+        run(&mut book, |b, o| b.gone(&long(1), o)),
+        [close(&long(1)), removed(id)]
+    );
+    assert_eq!(plug(&mut book, ks(3)), [added(id, name, "1")]);
+    assert_eq!(route(&book, &long(3)), Some(Route::Keys(id)));
+    assert_eq!(route(&book, &long(2)), Some(Route::Keys(id2)));
+    assert_eq!(route(&book, &long(1)), None);
+    assert_eq!(
+        run(&mut book, |b, o| b.gone(&long(2), o)),
+        [close(&long(2)), removed(id2)]
+    );
 }
 
 #[test]
@@ -160,7 +192,7 @@ fn plugged_in_again_it_has_the_same_id_and_nothing_is_left_over() {
     let mut book = ready_book(MidiOptions::default());
     let k = port("p1", "K", Some("{1}"));
     for _ in 0..3 {
-        assert_eq!(plug(&mut book, k.clone()), [added("K:K", "K", "p1")]);
+        assert_eq!(plug(&mut book, k.clone()), [added("K:K", "K", "1")]);
         assert_eq!(
             run(&mut book, |b, o| b.gone("p1", o)),
             [close("p1"), removed("K:K")]
@@ -205,7 +237,7 @@ fn the_lowest_port_of_a_device_has_the_keys_and_the_others_the_buttons() {
     run(&mut book, |b, o| b.opened(&buttons.id, true, o));
     assert_eq!(
         run(&mut book, |b, o| b.opened(&keys.id, true, o)),
-        [added(id, "Keystation 49 MK3", &keys.id), READY],
+        [added(id, "Keystation 49 MK3", "1"), READY],
         "one keyboard"
     );
     assert_eq!(route(&book, &keys.id), Some(Route::Keys(id)));
@@ -227,7 +259,7 @@ fn a_device_whose_key_port_goes_first_goes_once_and_no_other_port_takes_the_keys
     let mut book = ready_book(MidiOptions::default());
     let keys = port("p0", "K", Some("{k}"));
     let buttons = port("p1", "MIDIIN2 (K)", Some("{k}"));
-    assert_eq!(plug(&mut book, keys.clone()), [added("K:K", "K", "p0")]);
+    assert_eq!(plug(&mut book, keys.clone()), [added("K:K", "K", "1")]);
     assert_eq!(plug(&mut book, buttons.clone()), []);
     assert_eq!(
         run(&mut book, |b, o| b.gone("p0", o)),
@@ -248,7 +280,7 @@ fn a_device_whose_key_port_goes_first_goes_once_and_no_other_port_takes_the_keys
     assert_eq!(run(&mut book, |b, o| b.opened("p1", true, o)), []);
     assert_eq!(
         run(&mut book, |b, o| b.opened("p0", true, o)),
-        [added("K:K", "K", "p0")]
+        [added("K:K", "K", "1")]
     );
     assert_eq!(route(&book, "p1"), Some(Route::Buttons("K:K")));
 }
@@ -260,7 +292,7 @@ fn a_key_port_that_comes_back_while_its_button_port_stayed_is_the_keyboard_again
     plug(&mut book, keys.clone());
     plug(&mut book, port("p1", "MIDIIN2 (K)", Some("{k}")));
     run(&mut book, |b, o| b.gone("p0", o));
-    assert_eq!(plug(&mut book, keys), [added("K:K", "K", "p0")]);
+    assert_eq!(plug(&mut book, keys), [added("K:K", "K", "1")]);
     assert_eq!(route(&book, "p1"), Some(Route::Buttons("K:K")));
 }
 
@@ -273,7 +305,7 @@ fn ports_gone_are_forgotten_when_their_device_has_none_left() {
     assert_eq!(book.ports.len(), 2, "kept while another port is there");
     assert_eq!(
         run(&mut book, |b, o| b.found(port("p1", "K 2", Some("{j}")), o)),
-        [added("K 2:K 2", "K 2", "p1")]
+        [added("K 2:K 2", "K 2", "1")]
     );
     assert_eq!(book.ports.len(), 1, "forgotten when the last one left");
     run(&mut book, |b, o| b.gone("p1", o));
@@ -304,7 +336,7 @@ fn a_key_port_that_opens_after_its_button_port_takes_the_keyboard_over() {
     assert_eq!(route(&book, "p1"), None);
     assert_eq!(
         run(&mut book, |b, o| b.opened("p0", true, o)),
-        [added("K:K", "K", "p0")]
+        [added("K:K", "K", "1")]
     );
     assert_eq!(route(&book, "p1"), Some(Route::Buttons("K:K")));
 }
@@ -326,7 +358,7 @@ fn the_keyboards_that_could_not_be_opened_are_those_of_a_failed_key_port() {
     // A button port that cannot be opened leaves the keyboard heard.
     assert_eq!(
         plug(&mut book, port("a0", "A", Some("{a}"))),
-        [added("A:A", "A", "a0")]
+        [added("A:A", "A", "1")]
     );
     run(&mut book, |b, o| b.found(port("a1", "A 2", Some("{a}")), o));
     run(&mut book, |b, o| b.opened("a1", false, o));
@@ -352,11 +384,11 @@ fn ports_of_no_device_are_keyboards_by_themselves() {
     let mut book = ready_book(MidiOptions::default());
     assert_eq!(
         plug(&mut book, port("a", "loopMIDI Port", None)),
-        [added("loopMIDI Port:loopMIDI Port", "loopMIDI Port", "a")]
+        [added("loopMIDI Port:loopMIDI Port", "loopMIDI Port", "1")]
     );
     assert_eq!(
         plug(&mut book, port("b", "loopMIDI Port", None)),
-        [added("loopMIDI Port:loopMIDI Port#2", "loopMIDI Port", "b")]
+        [added("loopMIDI Port:loopMIDI Port#2", "loopMIDI Port", "2")]
     );
 }
 
@@ -368,7 +400,7 @@ fn a_port_that_moves_to_another_device_leaves_the_first() {
     assert_eq!(route(&book, "p1"), Some(Route::Buttons("K:K")));
     assert_eq!(
         run(&mut book, |b, o| b.found(port("p1", "K 2", Some("{j}")), o)),
-        [added("K 2:K 2", "K 2", "p1")]
+        [added("K 2:K 2", "K 2", "1")]
     );
     assert_eq!(route(&book, "p1"), Some(Route::Keys("K 2:K 2")));
     assert_eq!(route(&book, "p0"), Some(Route::Keys("K:K")));
@@ -397,7 +429,7 @@ fn virtual_keyboards_count_only_when_asked() {
         [added(
             "meloet-vkeys-a:meloet-vkeys-a",
             "meloet-vkeys-a",
-            "w"
+            "1"
         )]
     );
     assert_eq!(
@@ -434,6 +466,6 @@ fn the_list_has_one_keyboard_per_device_in_the_order_given() {
         .collect();
     assert_eq!(
         ids,
-        [("Reface DX:Reface DX", "b1"), ("K:K", "k0"), ("K:K#2", "l")]
+        [("Reface DX:Reface DX", "1"), ("K:K", "1"), ("K:K#2", "2")]
     );
 }

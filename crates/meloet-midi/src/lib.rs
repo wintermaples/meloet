@@ -130,8 +130,9 @@ pub struct Keyboard {
     /// The ALSA client name, e.g. "Keystation 49 MK3". This is the name shown to people.
     pub name: String,
     pub port_name: String,
-    /// Where the OS has the port, as people see it (on Linux the ALSA address, e.g. "28:0").
-    /// Empty when there is none.
+    /// Where the OS has the port, as people see it: on Linux the ALSA address, e.g. "28:0"; on
+    /// Windows the keyboard's number among the plugged-in keyboards of its name, "1", "2", …
+    /// (not the port's id). Empty when there is none.
     pub address: String,
 }
 

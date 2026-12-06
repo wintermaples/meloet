@@ -372,7 +372,7 @@ fn asks(effects: &[Effect]) -> Vec<(u64, PluginAsk)> {
 
 fn open_ask(ticket: u64, title: &str) -> (u64, PluginAsk) {
     let title = title.into();
-    (ticket, PluginAsk::OpenWindow { title })
+    (ticket, PluginAsk::OpenWindow { title, next: None })
 }
 
 fn opened(width: u32, height: u32, larger_than_screen: bool) -> PluginSaid {
@@ -468,8 +468,13 @@ fn a_window_is_asked_for_said_when_slow_listed_when_up_and_stays_with_its_plugin
     assert_eq!(asks(&effects), [open_ask(comp, "ZamComp")]);
     assert_eq!(r.windows().len(), 2);
     assert_eq!(r.m.wake_at_us(), None, "nothing is being opened");
+    // Each names the window after it: its process is let take the front by the one before.
     let effects = r.cmd(Command::Plugins(PluginsCommand::RaisePluginWindows));
-    let both = [open_ask(surge, "Surge XT"), open_ask(comp, "ZamComp")];
+    let surge_then_comp = PluginAsk::OpenWindow {
+        title: "Surge XT".into(),
+        next: Some(comp),
+    };
+    let both = [(surge, surge_then_comp), open_ask(comp, "ZamComp")];
     assert_eq!(asks(&effects), both);
 
     let resized = PluginSaid::WindowResized {

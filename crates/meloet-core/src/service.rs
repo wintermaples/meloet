@@ -4251,14 +4251,17 @@ impl Worker {
         };
         let hosts = &side.hosts;
         match ask {
-            PluginAsk::OpenWindow { title } => {
+            PluginAsk::OpenWindow { title, next } => {
                 let done = move |open: Result<_, HostError>| {
                     if let Err(e) = open {
                         eprintln!("meloet: a plugin's window was not opened: {e}");
                         say(PluginSaid::WindowFailed);
                     }
                 };
-                hosts.open_window(id, title, Box::new(done));
+                match next.and_then(|next| side.ids.get(&next)) {
+                    Some(&(next, _)) => hosts.open_window_before(id, title, next, Box::new(done)),
+                    None => hosts.open_window(id, title, Box::new(done)),
+                }
             }
             PluginAsk::CloseWindow => hosts.close_window(id, Box::new(|_| {})),
             PluginAsk::Params { ask } => {

@@ -103,7 +103,7 @@ impl Play {
         }
         effects.push(Effect::AskPlugin {
             ticket,
-            ask: PluginAsk::OpenWindow { title },
+            ask: PluginAsk::OpenWindow { title, next: None },
         });
     }
 
@@ -123,17 +123,25 @@ impl Play {
         });
     }
 
-    /// `RaisePluginWindows`: every open window comes to the front, in the order of the list.
+    /// `RaisePluginWindows`: every open window comes to the front, in the order of the list,
+    /// so the last one is in front with the keys. Each ask names the window after it, whose
+    /// process the one in front then lets take the front.
     pub fn raise_plugin_windows(&mut self, effects: &mut Vec<Effect>) {
-        for open in &self.wins.open {
-            if let Some(plug) = self.plugs.of(open.ticket) {
-                effects.push(Effect::AskPlugin {
-                    ticket: open.ticket,
-                    ask: PluginAsk::OpenWindow {
-                        title: plug.plugin.name.to_string(),
-                    },
-                });
-            }
+        let raised: Vec<(u64, String)> = (self.wins.open.iter())
+            .filter_map(|open| {
+                let plug = self.plugs.of(open.ticket)?;
+                Some((open.ticket, plug.plugin.name.to_string()))
+            })
+            .collect();
+        for (at, (ticket, title)) in raised.iter().enumerate() {
+            let next = raised.get(at + 1).map(|(next, _)| *next);
+            effects.push(Effect::AskPlugin {
+                ticket: *ticket,
+                ask: PluginAsk::OpenWindow {
+                    title: title.clone(),
+                    next,
+                },
+            });
         }
     }
 

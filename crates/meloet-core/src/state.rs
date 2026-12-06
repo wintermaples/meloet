@@ -564,8 +564,11 @@ pub enum PluginSaid {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PluginAsk {
     /// Open its window, or bring it to the front. [`PluginSaid::WindowOpened`] or
-    /// [`PluginSaid::WindowFailed`] follows a window that was not there.
-    OpenWindow { title: String },
+    /// [`PluginSaid::WindowFailed`] follows a window that was not there. `next`: the plugin
+    /// (by its ticket) whose window the same press brings to the front right after this one
+    /// (`RaisePluginWindows`); its process is let take the front by this one's
+    /// (docs/architecture.md 20-14).
+    OpenWindow { title: String, next: Option<u64> },
     /// Nothing follows.
     CloseWindow,
     /// List its parameters. Answer with [`PluginSaid::Params`] and the same `ask`.

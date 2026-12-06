@@ -10,8 +10,9 @@
 //!
 //! Some plugins take a state in a while after they were given it and say the one they had
 //! until then (UJAM Virtual Pianist: tens of milliseconds, whether its blocks run or not). So
-//! a plugin that answers a put with the state the song has is asked again for a while before
-//! that counts as "no change" ([`LATE_US`]).
+//! a plugin that answers a put with the state the song has, or with the one it said right
+//! before the put, is asked again for a while before that counts as "no change"
+//! ([`LATE_US`]).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -34,8 +35,8 @@ const ASK_AGAIN_US: u64 = 2_000_000;
 const REVIVE_US: u64 = 2_000_000;
 /// How many ends of puts are kept for the AI link to learn.
 const ENDS_KEPT: usize = 32;
-/// How long a plugin that answered a put with the state the song has is asked again before
-/// the put counts as no change.
+/// How long a plugin that answered a put with the state the song has (or the one it had
+/// before the put) is asked again before the put counts as no change.
 const LATE_US: u64 = 2_000_000;
 /// How long after such an answer the plugin is asked again.
 const LATE_ASK_US: u64 = 50_000;
@@ -79,8 +80,30 @@ struct Putting {
     puts: u32,
     place: PluginPlace,
     given: Arc<[u8]>,
-    /// Since the plugin answered with the state the song has.
+    before: Before,
+    /// Since the plugin answered with the state the song has, or the one it had before.
     late: Option<Late>,
+}
+
+impl Putting {
+    /// Whether `state` is what the plugin said it had right before the put.
+    fn had(&self, state: &Arc<[u8]>) -> bool {
+        matches!(&self.before, Before::Said(Some(before)) if before == state)
+    }
+}
+
+/// The plugin's state right before a put, asked for with `StateAsk::Put` just ahead of it:
+/// a plugin that has not taken the given state in says it, and it need not be the song's (a
+/// lane moved a value, a plugin just loaded says the song's sound in other bytes).
+#[derive(Debug)]
+enum Before {
+    /// The answer is on its way; it comes before the put's.
+    Asked,
+    /// `None`: the plugin could not say.
+    Said(Option<Arc<[u8]>>),
+    /// The put's answer came first (inputs held for a batch can be let go out of order): the
+    /// read's answer is passed over when it comes, not taken as one asked again.
+    Passed,
 }
 
 /// A put the plugin may not have taken in yet.
@@ -194,7 +217,12 @@ impl Play {
             puts,
             place,
             given: state.clone(),
+            before: Before::Asked,
             late: None,
+        });
+        effects.push(Effect::AskPlugin {
+            ticket,
+            ask: PluginAsk::State(StateAsk::Put(asker)),
         });
         effects.push(Effect::AskPlugin {
             ticket,
@@ -214,10 +242,13 @@ impl Play {
         put: Result<Arc<[u8]>, HostError>,
         effects: &mut Vec<Effect>,
     ) {
-        let putting = &self.plugs.state_puts.putting;
+        let putting = &mut self.plugs.state_puts.putting;
         let Some(at) = putting.iter().position(|p| p.ticket == ticket) else {
             return;
         };
+        if matches!(putting[at].before, Before::Asked) {
+            putting[at].before = Before::Passed;
+        }
         if let Ok(now) = &put
             && self.put_waits(at, now)
         {
@@ -281,8 +312,9 @@ impl Play {
     }
 
     /// Whether the answer `now` to the put at `at` of `putting` is waited over: the plugin
-    /// says the state the song has, which it also says while it has not taken the given one
-    /// in yet; or, after that, it says another one for the first time.
+    /// says the state the song has or the one it had right before the put, which it also says
+    /// while it has not taken the given one in yet; or, after that, it says another one for
+    /// the first time.
     fn put_waits(&mut self, at: usize, now: &Arc<[u8]>) -> bool {
         let now_us = self.now_us;
         let going = &self.plugs.state_puts.putting[at];
@@ -292,10 +324,11 @@ impl Play {
         if going.given == *now {
             return false;
         }
-        let song_has = plug.plugin.state == *now
-            || (plug.plugin.state.is_empty() && plug.base.as_ref() == Some(now));
+        let old = plug.plugin.state == *now
+            || (plug.plugin.state.is_empty() && plug.base.as_ref() == Some(now))
+            || going.had(now);
         let going = &mut self.plugs.state_puts.putting[at];
-        if going.late.is_none() && !song_has {
+        if going.late.is_none() && !old {
             return false;
         }
         let late = going.late.get_or_insert(Late {
@@ -303,10 +336,10 @@ impl Play {
             until: now_us + LATE_US,
             seen: None,
         });
-        if now_us >= late.until || (!song_has && late.seen.as_ref() == Some(now)) {
+        if now_us >= late.until || (!old && late.seen.as_ref() == Some(now)) {
             return false;
         }
-        late.seen = (!song_has).then(|| now.clone());
+        late.seen = (!old).then(|| now.clone());
         late.ask_at = Some(now_us + LATE_ASK_US);
         true
     }
@@ -359,7 +392,8 @@ impl Play {
             .min()
     }
 
-    /// The plugin said its state again for the put of `asker`, or could not.
+    /// The plugin said its state for the put of `asker`, right before it or again after it,
+    /// or could not.
     pub(in crate::play) fn put_state_said_again(
         &mut self,
         ticket: u64,
@@ -367,6 +401,15 @@ impl Play {
         state: Option<Arc<[u8]>>,
         effects: &mut Vec<Effect>,
     ) {
+        let putting = &mut self.plugs.state_puts.putting;
+        let going = (putting.iter_mut()).find(|p| (p.ticket, p.asker) == (ticket, asker));
+        if let Some(going) = going.filter(|p| !matches!(p.before, Before::Said(_))) {
+            going.before = match going.before {
+                Before::Asked => Before::Said(state),
+                _ => Before::Said(None),
+            };
+            return;
+        }
         let waited = (self.plugs.state_puts.putting.iter()).any(|p| {
             (p.ticket, p.asker) == (ticket, asker)
                 && p.late.as_ref().is_some_and(|late| late.ask_at.is_none())
@@ -390,7 +433,7 @@ impl Play {
 
     /// The step of a state the plugin took: what the plugin says its state is since, as for
     /// every step of a plugin. A plugin that passed over what it was given says the state it
-    /// had, which is no step.
+    /// had, which is no step, also when that is not the song's.
     fn put_state_taken(
         &mut self,
         going: &Putting,
@@ -407,7 +450,11 @@ impl Play {
         let spot = plug.spot;
         let same = plug.plugin.state == now
             || (plug.plugin.state.is_empty() && plug.base.as_ref() == Some(&now));
-        let edit = self.plugin_state_edit(ticket, now.clone(), PluginChange::Window);
+        let kept = going.had(&now) && going.given != now;
+        let edit = match kept {
+            true => None,
+            false => self.plugin_state_edit(ticket, now.clone(), PluginChange::Window),
+        };
         let end = match edit {
             Some(edit) => {
                 if self.refuses(&edit) {
@@ -436,7 +483,7 @@ impl Play {
                     false => AiPutEnd::Same,
                 }
             }
-            None if same => AiPutEnd::Same,
+            None if same || kept => AiPutEnd::Same,
             None => {
                 self.put_song_state_back(ticket, effects);
                 return AiPutEnd::Gone;

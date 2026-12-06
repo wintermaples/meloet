@@ -480,3 +480,125 @@ fn the_audio_of_a_deleted_clip_stays_out_of_the_song_folder() {
     core.stop();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A mono wav of 4800 frames at 48 kHz with a `WAVE_FORMAT_EXTENSIBLE` head: `valid` bits
+/// of sound at the top of `container`-bit samples.
+fn write_extensible_wav(path: &Path, valid: u16, container: u16) {
+    let block = container / 8;
+    let mut fmt = Vec::new();
+    fmt.extend(0xFFFEu16.to_le_bytes());
+    fmt.extend(1u16.to_le_bytes());
+    fmt.extend(48_000u32.to_le_bytes());
+    fmt.extend((48_000 * u32::from(block)).to_le_bytes());
+    fmt.extend(block.to_le_bytes());
+    fmt.extend(container.to_le_bytes());
+    fmt.extend(22u16.to_le_bytes());
+    fmt.extend(valid.to_le_bytes());
+    fmt.extend(4u32.to_le_bytes());
+    // The sub-format: plain integers.
+    fmt.extend([
+        1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71,
+    ]);
+    let mut data: Vec<u8> = Vec::new();
+    for i in 0..4_800u32 {
+        let s = (std::f64::consts::TAU * 441.0 * f64::from(i) / 48_000.0).sin() * 0.5;
+        let n = (s * f64::from(1u32 << (valid - 1))) as i64;
+        data.extend(&(n << (container - valid)).to_le_bytes()[..usize::from(block)]);
+    }
+    let mut out = b"RIFF".to_vec();
+    out.extend((4 + 8 + fmt.len() as u32 + 8 + data.len() as u32).to_le_bytes());
+    out.extend(b"WAVEfmt ");
+    out.extend((fmt.len() as u32).to_le_bytes());
+    out.extend(fmt);
+    out.extend(b"data");
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(data);
+    std::fs::write(path, out).unwrap();
+}
+
+/// The file names of the song's audio clips, with their bits.
+fn bits_of(state: &AppState) -> Vec<(String, Option<u8>)> {
+    (clips(state).iter())
+        .filter_map(|c| c.audio.as_ref().map(|a| (a.file.clone(), a.bits)))
+        .collect()
+}
+
+/// A wav whose extensible head says fewer bits than the song file has a word for (20 in 24,
+/// 12 in 16) is kept with its container's bits, and the song opens again. A song file that
+/// holds such a number already opens too, and is saved with the container's bits.
+#[test]
+fn a_wav_of_20_bits_in_24_or_12_in_16_leaves_a_song_that_opens_again() {
+    let root = temp_dir("audio-odd-bits");
+    let from = root.join("from");
+    std::fs::create_dir_all(&from).unwrap();
+    let (twenty, twelve) = (from.join("20.wav"), from.join("12.wav"));
+    write_extensible_wav(&twenty, 20, 24);
+    write_extensible_wav(&twelve, 12, 16);
+    let (core, pick) = start(&root);
+    let state = import(&core, &pick, vec![twenty, twelve], 2);
+    let kept = vec![
+        ("12.wav".to_owned(), Some(16)),
+        ("20.wav".to_owned(), Some(24)),
+    ];
+    let sorted = |mut all: Vec<(String, Option<u8>)>| {
+        all.sort();
+        all
+    };
+    assert_eq!(sorted(bits_of(&state)), kept);
+    save(&core);
+    core.stop();
+    drop(core);
+
+    let song = root.join("songs/はじめての曲/はじめての曲.meloet");
+    let file_bits = |song: &Path| {
+        let file: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(song).unwrap()).unwrap();
+        let mut all: Vec<(String, u64)> = (file["song"]["audio"].as_array().unwrap().iter())
+            .map(|a| {
+                (
+                    a["file"].as_str().unwrap().to_owned(),
+                    a["bits"].as_u64().unwrap(),
+                )
+            })
+            .collect();
+        all.sort();
+        all
+    };
+    let in_file = vec![("12.wav".to_owned(), 16), ("20.wav".to_owned(), 24)];
+    assert_eq!(file_bits(&song), in_file);
+    let (core, pick) = start(&root);
+    let state = open(&core, &pick, &song);
+    assert_eq!(sorted(bits_of(&state)), kept);
+    assert!(
+        states(&state)
+            .iter()
+            .all(|(_, state)| *state == AudioClipState::Ready)
+    );
+
+    // The numbers the extensible heads said, as a song file may hold them.
+    let mut file: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&song).unwrap()).unwrap();
+    for audio in file["song"]["audio"].as_array_mut().unwrap() {
+        let valid = if audio["file"] == "20.wav" { 20 } else { 12 };
+        audio["bits"] = serde_json::json!(valid);
+    }
+    std::fs::write(&song, serde_json::to_vec(&file).unwrap()).unwrap();
+    let state = open(&core, &pick, &song);
+    assert_eq!(sorted(bits_of(&state)), kept);
+    assert!(
+        states(&state)
+            .iter()
+            .all(|(_, state)| *state == AudioClipState::Ready)
+    );
+    // Saved again, with the container's bits, which every meloet reads.
+    let track = state.song.tracks[0].id;
+    let name = "ギター".to_owned();
+    core.send(Command::Tracks(TracksCommand::RenameTrack { track, name }));
+    state_when(&core, "the song has changed", |s| {
+        s.song.file != SongFile::Saved
+    });
+    save(&core);
+    assert_eq!(file_bits(&song), in_file);
+    core.stop();
+    let _ = std::fs::remove_dir_all(&root);
+}

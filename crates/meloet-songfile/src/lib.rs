@@ -156,9 +156,12 @@ struct DocFile {
     made: Vec<serde_json::Value>,
 }
 
+/// What `bits` of the audio table can say: the bits of a sample of a file brought in.
+pub const AUDIO_BITS: [u8; 5] = [8, 16, 24, 32, 64];
+
 /// `{"id": 31, "uid": "0f…" (32 hex digits), "file": "歌 テイク 1.wav", "frames": 480000,
 /// "rate": 48000, "channels": 1, "bits": 24}`, and `"sha256"` (64 hex digits) for a file brought
-/// in. `bits` is left out for a file whose kind has none (mp3, ogg).
+/// in. `bits` is one of [`AUDIO_BITS`], left out for a file whose kind has none (mp3, ogg).
 /// `file` is a name inside the song's audio folder, never a path.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1853,14 +1856,28 @@ fn audio_take_file(take: &AudioTake) -> AudioTakeFile {
     }
 }
 
+/// `bits` of the audio table as it is read. A number between those of [`AUDIO_BITS`] is the
+/// valid bits of a wav's extensible head (20 in containers of 24), which songs may hold: it
+/// reads as the next one up, the container such a file is read from. `None` for a number no
+/// file says (0, more than 64).
+fn audio_bits(bits: u8) -> Option<u8> {
+    AUDIO_BITS
+        .into_iter()
+        .find(|&b| b >= bits)
+        .filter(|_| bits > 0)
+}
+
 /// `None` for a name that could lead out of the song's audio folder.
 fn audio_source(a: AudioFile) -> Option<AudioSource> {
     let plain = !a.file.is_empty()
         && a.file != "."
         && a.file != ".."
         && !a.file.contains(['/', '\\', '\0']);
-    let bits = matches!(a.bits, None | Some(8 | 16 | 24 | 32 | 64));
-    (plain && bits && a.rate > 0 && matches!(a.channels, 1 | 2)).then_some(())?;
+    let bits = match a.bits {
+        Some(bits) => Some(audio_bits(bits)?),
+        None => None,
+    };
+    (plain && a.rate > 0 && matches!(a.channels, 1 | 2)).then_some(())?;
     Some(AudioSource {
         id: AudioId(a.id),
         uid: unhex(&a.uid)?,
@@ -1868,7 +1885,7 @@ fn audio_source(a: AudioFile) -> Option<AudioSource> {
         frames: a.frames,
         sample_rate: a.rate,
         channels: a.channels,
-        bits: a.bits,
+        bits,
         sha256: match a.sha256 {
             Some(h) => Some(unhex(&h)?),
             None => None,

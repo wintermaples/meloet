@@ -622,6 +622,98 @@ fn a_plugin_later_than_the_wait_ends_as_no_change_and_the_put_again_finds_its_st
     assert_eq!(in_song(&r, place), state);
 }
 
+/// A late plugin whose state is not the song's (a lane moved its level) says that one right
+/// after the put, as it said it right before: the put waits for it as for the song's state,
+/// and the step is of the state the plugin made of the given one. With that in the song, the
+/// same put changes nothing.
+#[test]
+fn a_late_plugin_with_another_state_than_the_songs_makes_its_step_of_the_one_it_took() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    put(&mut r, place, state_of([0.75, 0.5, 0.0]));
+    r.settle();
+    let steps = r.undo_count();
+    r.host.plugins.insert(surge, [0.25, 0.5, 0.0]);
+    r.host.late_us = 30_000;
+    let given = state_of([0.2, 0.4, 0.0]);
+
+    let ticket = put(&mut r, place, given.clone());
+    r.settle();
+    assert_eq!(outcome(&r, ticket), AiOutcome::Pending);
+    run(&mut r, 200_000);
+    assert!(matches!(end(&mut r, ticket), AiPutEnd::Step(Some(_))));
+    assert_eq!(r.undo_count(), steps + 1);
+    assert_eq!(in_song(&r, place), state_of([0.2, 0.5, 0.0]));
+    assert_eq!(r.host.plugins[&surge], [0.2, 0.5, 0.0]);
+    let again = AiAsk::SetPluginState {
+        place,
+        state: given,
+    };
+    assert_eq!(ask(&mut r, again), AiAnswer::Refused(AiRefusal::Unchanged));
+}
+
+/// A plugin that passes over the state while it has another one than the song's says the one
+/// it had: no step, the song as it was, and nothing remembered, so the same put goes again.
+#[test]
+fn a_put_passed_over_by_a_plugin_with_another_state_than_the_songs_is_no_step() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    let first = state_of([0.75, 0.5, 0.0]);
+    put(&mut r, place, first.clone());
+    r.settle();
+    let steps = r.undo_count();
+    r.host.plugins.insert(surge, [0.25, 0.5, 0.0]);
+    let skip: Arc<[u8]> = {
+        let mut skip = b"SKIP".to_vec();
+        skip.resize(24, 0);
+        skip.into()
+    };
+
+    let ticket = put(&mut r, place, skip.clone());
+    run(&mut r, LATE_US + LATE_ASK_US);
+    assert_eq!(end(&mut r, ticket), AiPutEnd::Same);
+    assert_eq!(r.undo_count(), steps);
+    assert_eq!(in_song(&r, place), first);
+    assert_eq!(r.host.plugins[&surge], [0.25, 0.5, 0.0]);
+    put(&mut r, place, skip);
+}
+
+/// The put's answer let go before the answer of the read right before it (inputs held for a
+/// batch): that read's answer is not taken for the one asked again after the put.
+#[test]
+fn the_read_before_a_put_answered_after_it_is_passed_over() {
+    let mut r = Rig::new();
+    let (_, place) = surge(&mut r);
+    put(&mut r, place, state_of([0.75, 0.5, 0.0]));
+    r.settle();
+    r.host.late_us = 30_000;
+    let given = state_of([0.0, 0.0, 0.0]);
+
+    let ticket = put(&mut r, place, given.clone());
+    let read = r.host.answers.pop_front().expect("the read before the put");
+    assert!(
+        matches!(
+            &read,
+            Input::PluginSaid {
+                said: PluginSaid::State {
+                    ask: StateAsk::Put(_),
+                    ..
+                },
+                ..
+            }
+        ),
+        "{read:?}"
+    );
+    r.settle();
+    assert_eq!(outcome(&r, ticket), AiOutcome::Pending);
+    // Asked again; the read's answer comes before that one's.
+    r.pass(LATE_ASK_US);
+    r.host.answers.push_front(read);
+    r.settle();
+    assert!(matches!(end(&mut r, ticket), AiPutEnd::Step(Some(_))));
+    assert_eq!(in_song(&r, place), given);
+}
+
 /// An undo while a late plugin is waited for ends the put, with no step.
 #[test]
 fn an_undo_while_a_late_plugin_is_waited_for_ends_the_put() {

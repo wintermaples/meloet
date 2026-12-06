@@ -450,6 +450,42 @@ fn a_wav_of_24_bits_in_32_bit_containers_is_brought_in_as_24_bits() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// Valid bits the song file has no word for are brought in as the container's: a song that
+/// keeps them opens again (`meloet_songfile::AUDIO_BITS`).
+#[test]
+fn a_wav_of_20_bits_in_24_or_12_in_16_is_brought_in_with_the_bits_of_its_containers() {
+    let root = temp_dir("audio-odd-bits");
+    let store = Arc::new(store(&root));
+    let (keeper, rx) = keeper(&store);
+    for (valid, container) in [(20u16, 24u16), (12, 16)] {
+        let file = root.join(format!("{valid}in{container}.wav"));
+        let values = exact_values(u32::from(valid));
+        let data = int_bytes(&values, valid.into(), container.into(), false);
+        wav_of(&file, 48_000, 2, container, 1, Some(valid), &data);
+        let mut wav = WavPcm::open(&file).expect("read as it is");
+        assert_eq!(
+            (wav.bits(), wav.valid_bits()),
+            (container as u8, container as u8)
+        );
+        let mut out = [9.0f32; 8];
+        assert_eq!(wav.read(0, &mut out).unwrap(), 4);
+        assert_eq!(out, values, "{valid} in {container}");
+        let bits = Some(container as u8);
+        assert_eq!(facts(&file).unwrap().bits, bits, "{valid} in {container}");
+
+        keeper.bring(u64::from(valid), vec![file], Vec::new());
+        let AudioNews::Brought { files, .. } = next(&rx) else {
+            panic!("not the answer to the bring");
+        };
+        let [Brought::In(brought)] = &files[..] else {
+            panic!("{files:?}");
+        };
+        assert_eq!(brought.audio.bits, bits, "{valid} in {container}");
+    }
+    drop(keeper);
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn an_aiff_reads_as_a_wav_does() {
     let dir = temp_dir("audio-aiff");

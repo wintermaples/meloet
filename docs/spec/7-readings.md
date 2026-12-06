@@ -51,7 +51,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Play position line | Spec 1: accent 「再生ヘッド」. F-Connect4 and F-ArrangeRec: rec | accent when stopped and playing; rec during the count-in and recording. The line is line.hair | spec and mocks |
 | Count-in squares | Only a picture of one 4-beat bar | As many squares as the metronome clicks in one bar (4 in 4/4, 2 in 6/8, 5 in 5/8), counted again from the first square in each bar. 「あと N 拍」 on the status line is the whole number of clicks left | the developers' decision |
 | Digit font | Spec 1: numbers, positions and values are IBM Plex Mono | The digits of 「テイク 2 / 3」「2/3」「ループ 5–9」 are Mono; 「テイク」 and 「/」 are the Japanese font | spec 1 |
-| Count-in bars, recorded clip names, first save | — | When the count-in is 「なし」, the button value is 「なし」. A recorded clip gets the track name (「ピアノ」). The first save does not ask: it goes to 「はじめての曲/はじめての曲.meloet」 in the PC's Music folder (「はじめての曲 2」 if that name is already used) | the owner's decision |
+| Count-in bars, recorded clip names, first save | — | When the count-in is 「なし」, the button value is 「なし」. A recorded clip gets the track name (「ピアノ」). The first save does not ask: it goes to 「はじめての曲/はじめての曲.meloet」 in the folder 「meloet」 of the PC's Music folder (「はじめての曲 2」 if that name is already used) | the owner's decision |
 | Loop 「5–9」 | The accent band on the ruler of Main | From the start of bar 5 to the start of bar 9 (the numbers of the bar lines) | the developers' reading of the mock |
 | Behaviour around recording (where play and record start, the last half beat of the count-in, not playing the earlier takes of the track being recorded, a recording with no notes, take switching that goes round, actions not taken during the count-in and recording, and so on) | — | Chapters 10, 12 and 13 of [`docs/architecture.md`](../architecture.md) | the developers' decision |
 | A pedal, bend or other controller move that comes late for an ended loop pass | — | It is the value the pass going on starts with (the head of its take) and makes no point at the tick it came with; with no pass going on yet, the next pass starts from it. A pedal let go late does not leave the next pass with the pedal down | decided by the lead |
@@ -2306,3 +2306,13 @@ Windows' file window has a 「ファイルの種類」 box; GTK's shows none whe
 | The name of a type | The pattern itself (`*.meloet`, `*.wav`, `*.mid *.midi`): no new words | the lead's proposal chosen by the owner |
 | A save window | Names its one type, and a name typed without the ending gets it | the lead's proposal chosen by the owner |
 | An export whose name is a folder's name (for another app, packed) | `*.*`, and no ending is added. It is the one row of that window, so the box is not empty; a row for "all files" beside other types is still not made | the lead's proposal chosen by the owner |
+
+## A-39 Where songs go, and a save window that walked into a folder
+
+| Where | Reading | Basis |
+|---|---|---|
+| The songs folder | The folder 「meloet」 inside the PC's Music folder, on every OS, made at the first save: songs no longer pile up in the Music folder itself. Paths the spec gives as examples (spec 6, 「~/ミュージック/はじめての曲/…」) are read with 「meloet/」 in them | the owner |
+| The first place of the open window | The song's folder; else 「meloet」 when it holds anything; else the Music folder, so songs of earlier versions are not hidden while 「meloet」 is empty | the developers' decision |
+| Songs saved straight into the Music folder by earlier versions | Stay where they are and open from there | the developers' decision |
+| A save window that answers a place inside a folder of the typed name, or inside a song's folder | The PC's save window walks into a folder whose name is typed and then answers a place inside it. The place is read one folder up: the new song goes beside the folder, as 「名前 2」 by the rule for a name already used, never inside another song's folder | the developers' reading of spec 3 (a song is one folder) |
+| An export named by a folder (for another app, packed), the same walk | The folder walked into is the folder chosen, so the question for a folder that already holds files is asked (spec 3) | the developers' reading |

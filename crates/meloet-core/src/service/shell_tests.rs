@@ -80,6 +80,7 @@ fn the_pcs_windows_start_among_the_song_folders_or_in_the_songs_folder() {
     assert_eq!(started_in(), Some(song_folder.clone()));
     core.song_file_picked(None);
 
+    std::fs::write(songs.join("ほかの曲"), "").unwrap();
     std::fs::remove_dir_all(&song_folder).unwrap();
     core.send(Command::Song(SongCommand::OpenSong));
     assert_eq!(
@@ -88,6 +89,7 @@ fn the_pcs_windows_start_among_the_song_folders_or_in_the_songs_folder() {
         "the song's folder is gone"
     );
     core.song_file_picked(None);
+    std::fs::remove_file(songs.join("ほかの曲")).unwrap();
     core.send(Command::Song(SongCommand::SaveSongAs));
     assert_eq!(started_in(), Some(songs.clone()));
     core.save_as_picked(None);
@@ -101,4 +103,46 @@ fn the_pcs_windows_start_among_the_song_folders_or_in_the_songs_folder() {
     assert_eq!(started_in(), Some(songs.clone()));
     core.folder_picked(None);
     core.stop();
+}
+
+/// The songs folder (`<music>/meloet`) is made by what saves into it; songs saved before it
+/// was (in the music folder itself) are where the open window starts while it is empty.
+#[test]
+fn the_songs_folder_is_made_for_a_save_and_an_empty_one_does_not_hide_the_music_folder() {
+    let music = crate::settings::temp_dir("shell-places");
+    let songs = music.join("meloet");
+    let old = music.join("前の曲");
+    std::fs::create_dir(&old).unwrap();
+
+    assert_eq!(open_place(None, Some(&songs)), Some(music.clone()));
+    assert!(!songs.exists(), "opening makes nothing");
+    assert_eq!(save_place(None, Some(&songs)), Some(songs.clone()));
+    assert!(songs.is_dir(), "made for the save window");
+    assert_eq!(
+        open_place(None, Some(&songs)),
+        Some(music.clone()),
+        "still empty"
+    );
+    std::fs::create_dir(songs.join("曲")).unwrap();
+    assert_eq!(open_place(None, Some(&songs)), Some(songs.clone()));
+
+    // The song's own place comes first, while it is there.
+    assert_eq!(open_place(Some(&old), Some(&songs)), Some(old.clone()));
+    assert_eq!(save_place(Some(&music), Some(&songs)), Some(music.clone()));
+    let gone = music.join("ない");
+    assert_eq!(open_place(Some(&gone), Some(&songs)), Some(songs.clone()));
+    assert_eq!(save_place(Some(&gone), Some(&songs)), Some(songs.clone()));
+
+    // No songs folder can be made (a file has its name): the folder it would be in.
+    let blocked = music.join("ふさがり");
+    std::fs::write(&blocked, "").unwrap();
+    let under = blocked.join("meloet");
+    assert_eq!(save_place(None, Some(&under)), None);
+    std::fs::remove_file(&blocked).unwrap();
+    std::fs::create_dir(&blocked).unwrap();
+    std::fs::write(blocked.join("meloet"), "").unwrap();
+    assert_eq!(save_place(None, Some(&under)), Some(blocked.clone()));
+    assert_eq!(save_place(None, None), None);
+    assert_eq!(open_place(None, None), None);
+    let _ = std::fs::remove_dir_all(music);
 }

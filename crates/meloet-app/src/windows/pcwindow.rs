@@ -393,6 +393,8 @@ fn shell_open(what: &OsStr) -> windows::core::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use meloet_protocol::Language;
+
     use super::*;
 
     #[test]
@@ -437,6 +439,55 @@ mod tests {
         ] {
             assert_eq!(types(pick), None);
         }
+    }
+
+    /// What `show` gives `SetTitle`: the title's own text as UTF-16, whole and ended by a 0,
+    /// for every window in both languages.
+    #[test]
+    fn every_title_reaches_the_dialog_as_its_text() {
+        let every = [
+            Pick::SongFile,
+            Pick::Folder,
+            Pick::PluginPlace,
+            Pick::SaveAs { name: "曲".into() },
+            Pick::Sf2,
+            Pick::Audio { many: true },
+            Pick::ExportFile {
+                name: "曲.wav".into(),
+            },
+            Pick::ExportFile {
+                name: "曲（渡す用）".into(),
+            },
+            Pick::ExportFolder,
+            Pick::Picture,
+            Pick::Reference,
+            Pick::SettingsExport {
+                name: "meloet-settings.json".into(),
+            },
+            Pick::SettingsImport,
+            Pick::Midi,
+            Pick::MaterialFolder,
+            Pick::Sfz,
+        ];
+        for language in [Language::Ja, Language::En] {
+            for pick in &every {
+                let text = crate::pcwindow::title(pick, language);
+                let given = HSTRING::from(text);
+                let wide: Vec<u16> = text.encode_utf16().collect();
+                assert!(!wide.is_empty(), "{pick:?}");
+                assert_eq!(&*given, &wide[..], "{pick:?}");
+                // SAFETY: `given` lives here; its buffer holds one more u16, the ending 0.
+                let ended = unsafe { *given.as_ptr().add(wide.len()) };
+                assert_eq!(ended, 0, "{pick:?}");
+                assert_eq!(given.to_string_lossy(), text);
+            }
+        }
+        let export = |name: &str| {
+            let pick = Pick::ExportFile { name: name.into() };
+            crate::pcwindow::title(&pick, Language::Ja)
+        };
+        assert_eq!(export("曲.wav"), "書き出す");
+        assert_eq!(export("曲（渡す用）"), "書き出す");
     }
 
     #[test]

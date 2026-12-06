@@ -250,6 +250,70 @@ fn the_folder_is_named_in_the_window_and_one_with_files_is_asked_about() {
     assert!(out.into_files);
 }
 
+/// The save window goes into a folder whose name is typed (Windows' and GTK's): the same name
+/// typed again inside is that folder, which is asked about, not a folder made inside it.
+#[test]
+fn the_name_of_a_folder_that_is_there_typed_again_inside_it_is_that_folder() {
+    let root = temp_dir("handoff-inside");
+    let folder = root.join("はじめての曲（渡す用）");
+    std::fs::create_dir_all(folder.join("トラックの音")).unwrap();
+    std::fs::write(folder.join("トラックの一覧.csv"), "1").unwrap();
+    let shown = |p: &std::path::Path| format!("{}{}", p.display(), std::path::MAIN_SEPARATOR);
+    let pick = |m: &mut Model, path: PathBuf| {
+        assert_eq!(
+            cmd(m, Command::Export(ExportCommand::ChooseExportPlace)).len(),
+            1
+        );
+        news(m, ExportNews::PlacePicked(Some(path)));
+        m.view().export.dialog.unwrap().place
+    };
+    let inside = folder.join("はじめての曲（渡す用）");
+    let mut m = song();
+    let id = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenHandoff))).id;
+    news(&mut m, done(id));
+    assert_eq!(pick(&mut m, inside.clone()), shown(&folder));
+    assert!(cmd(&mut m, Command::Export(ExportCommand::StartExport)).is_empty());
+    assert_eq!(
+        m.view().export.dialog.unwrap().replace,
+        Some(ExportReplace {
+            count: 1,
+            file: "はじめての曲（渡す用）".into()
+        })
+    );
+    // Another name typed inside is a new folder there.
+    let other = folder.join("別の名前");
+    assert_eq!(pick(&mut m, other.clone()), shown(&other));
+
+    let mut m = song();
+    cmd(&mut m, Command::Export(ExportCommand::OpenPack));
+    assert_eq!(m.view().export.dialog.unwrap().range, ExportRange::Pack);
+    assert_eq!(pick(&mut m, inside), shown(&folder), "「箱に詰める」 too");
+
+    // Typed in other capitals: Windows went into the folder, Linux did not.
+    let mix = root.join("Mix");
+    std::fs::create_dir(&mix).unwrap();
+    let mut m = song();
+    let id = the_job(&cmd(&mut m, Command::Export(ExportCommand::OpenHandoff))).id;
+    news(&mut m, done(id));
+    cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace));
+    news(&mut m, ExportNews::PlacePicked(Some(mix.join("mix"))));
+    let place = m.view().export.dialog.unwrap().place;
+    if cfg!(windows) {
+        assert_eq!(place, shown(&mix));
+    } else {
+        assert_eq!(place, shown(&mix.join("mix")));
+    }
+    // A folder of that name inside it that is there is the one picked.
+    std::fs::create_dir(mix.join("Mix")).unwrap();
+    cmd(&mut m, Command::Export(ExportCommand::ChooseExportPlace));
+    news(&mut m, ExportNews::PlacePicked(Some(mix.join("Mix"))));
+    assert_eq!(
+        m.view().export.dialog.unwrap().place,
+        shown(&mix.join("Mix"))
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn a_disk_without_room_fails_the_check() {
     let mut m = song();

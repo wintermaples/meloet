@@ -2283,3 +2283,13 @@ When a keyboard is plugged in and meloet does not hear it, Windows can say a par
 | The sound settings, 「鍵盤」 | Every reason, one line each, under the keyboards (or under 「鍵盤なし」), in the color of the labels, wrapping when longer than the row; nothing when there is none | the owner |
 | The input meter | Keeps 「鍵盤を USB でつなぐと、ここに出ます。…」 of spec 6: it is the spec's text | the owner |
 | What is never said | Which program holds a keyboard (Windows does not say it without administrator rights), and a device that works but gives no MIDI port (a working audio interface looks the same) | the owner |
+
+## A-38 The file type of the PC's file windows on Windows
+
+Windows' file window has a 「ファイルの種類」 box; GTK's shows none where no type is given. Neither the spec nor the mocks give words for it.
+
+| Where | Reading | Basis |
+|---|---|---|
+| The name of a type | The pattern itself (`*.meloet`, `*.wav`, `*.mid *.midi`): no new words | the lead's proposal chosen by the owner |
+| A save window | Names its one type, and a name typed without the ending gets it | the lead's proposal chosen by the owner |
+| An export whose name is a folder's name (for another app, packed) | `*.*`, and no ending is added. It is the one row of that window, so the box is not empty; a row for "all files" beside other types is still not made | the lead's proposal chosen by the owner |

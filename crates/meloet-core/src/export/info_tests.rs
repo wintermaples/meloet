@@ -392,8 +392,11 @@ fn each_track_of_tracks_is_titled_after_the_song_and_one_file_after_the_title() 
     }
 
     let wav = finish(2, false, out.join("song.wav"), ExportFormat::Wav);
+    let items = meloet_export::test_help::riff_info(&wav[0]).unwrap();
+    assert_eq!(
+        items[0],
+        (*b"INAM", meloet_export::tags::info_text("はじめての曲"))
+    );
     let tagged = lofty::read_from_path(&wav[0]).unwrap();
-    let tag = tagged.tag(TagType::RiffInfo).unwrap();
-    assert_eq!(tag.title().as_deref(), Some("はじめての曲"));
-    assert!(tag.pictures().is_empty());
+    assert!(tagged.tags().iter().all(|t| t.pictures().is_empty()));
 }

@@ -2470,6 +2470,7 @@ dependencies = [
  "meloet-protocol",
  "meloet-testkit",
  "rusty_mp3",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -132,7 +132,7 @@ impl Worker {
                 name,
                 folder_only,
             } => {
-                let folder = folder.filter(|f| f.is_dir());
+                let folder = super::export_place(folder.as_deref(), self.songs_dir.as_deref());
                 let asked = self.ask_shell(ShellRequest::PickExportPlace {
                     folder,
                     name,

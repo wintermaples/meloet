@@ -775,6 +775,102 @@ fn a_first_save_takes_the_next_free_folder_and_name() {
     let _ = fs::remove_dir_all(base);
 }
 
+/// The name offered before a save is the one the save then gives.
+#[test]
+fn the_name_a_first_save_will_give_is_known_before_it() {
+    let base = temp_dir("songfile-new-name");
+    let nowhere = base.join("ない");
+    assert_eq!(new_folder_name(&nowhere, "はじめての曲"), "はじめての曲");
+    assert_eq!(new_folder_name(&base, "a/b:c"), "a_b_c");
+    assert_eq!(new_folder_name(&base, "  "), "meloet");
+
+    let mut song = Song::new_default();
+    for (made, then) in [
+        ("はじめての曲", "はじめての曲 2"),
+        ("はじめての曲 2", "はじめての曲 3"),
+    ] {
+        let offered = new_folder_name(&base, &song.doc.name);
+        assert_eq!(offered, made);
+        assert_eq!(save_new(&base, &song).unwrap().1, offered);
+        assert_eq!(new_folder_name(&base, &song.doc.name), then);
+    }
+    // A file of the name is taken too; a name that ends in a number counts it up.
+    fs::write(base.join("はじめての曲 3"), b"").unwrap();
+    assert_eq!(new_folder_name(&base, &song.doc.name), "はじめての曲 4");
+    song.doc.name = "はじめての曲 2".into();
+    let offered = new_folder_name(&base, &song.doc.name);
+    assert_eq!(offered, "はじめての曲 4");
+    assert_eq!(save_new(&base, &song).unwrap().1, offered);
+    assert_eq!(new_folder_name(&base, &song.doc.name), "はじめての曲 5");
+    let _ = fs::remove_dir_all(base);
+}
+
+/// A used name ending in " N" (a whole number from 2 in ASCII digits, no leading 0) counts
+/// up; any other name gets " 2", " 3", … after the whole name.
+#[test]
+fn a_used_name_that_ends_in_a_number_counts_it_up() {
+    let base = temp_dir("songfile-count-up");
+    let taken = |names: &[&str]| {
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        for name in names {
+            fs::create_dir(base.join(name)).unwrap();
+        }
+    };
+    let cases: &[(&[&str], &str, &str)] = &[
+        (&["曲"], "曲", "曲 2"),
+        (&["曲", "曲 2", "曲 3"], "曲", "曲 4"),
+        (&["曲 2"], "曲 2", "曲 3"),
+        (&["曲 2", "曲 3"], "曲 2", "曲 4"),
+        (&["曲 9"], "曲 9", "曲 10"),
+        (&["Take 12"], "Take 12", "Take 13"),
+        (&["曲 1"], "曲 1", "曲 1 2"),
+        (&["曲 0"], "曲 0", "曲 0 2"),
+        (&["曲 02"], "曲 02", "曲 02 2"),
+        (&["曲2"], "曲2", "曲2 2"),
+        (&["2"], "2", "2 2"),
+        (&["曲 ２"], "曲 ２", "曲 ２ 2"),
+        (&["曲 -3"], "曲 -3", "曲 -3 2"),
+        (&["曲 +3"], "曲 +3", "曲 +3 2"),
+        (
+            &["曲 99999999999999999999"],
+            "曲 99999999999999999999",
+            "曲 99999999999999999999 2",
+        ),
+        (
+            &["曲 18446744073709551615"],
+            "曲 18446744073709551615",
+            "曲 18446744073709551615 2",
+        ),
+        (
+            &["曲 18446744073709551614"],
+            "曲 18446744073709551614",
+            "曲 18446744073709551615",
+        ),
+    ];
+    for &(names, song, then) in cases {
+        taken(names);
+        assert_eq!(
+            new_folder_name(&base, song),
+            then,
+            "{song} beside {names:?}"
+        );
+        let mut named = Song::new_default();
+        named.doc.name = song.into();
+        assert_eq!(save_new(&base, &named).unwrap().1, then, "{song}");
+    }
+    // The name is made fit for a folder first, and then counted.
+    taken(&["a_b 2"]);
+    assert_eq!(new_folder_name(&base, "a:b 2"), "a_b 3");
+    // Counting up from u64::MAX - 1 goes on past u64::MAX.
+    taken(&["曲 18446744073709551614", "曲 18446744073709551615"]);
+    assert_eq!(
+        new_folder_name(&base, "曲 18446744073709551614"),
+        "曲 18446744073709551616"
+    );
+    let _ = fs::remove_dir_all(base);
+}
+
 #[test]
 fn songs_go_into_a_folder_of_meloets_own_in_the_music_folder() {
     if std::env::var_os("MELOET_SONGS_DIR").is_some_and(|v| !v.is_empty()) {

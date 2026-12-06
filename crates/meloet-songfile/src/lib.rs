@@ -2556,8 +2556,8 @@ fn fitted(before: &str, name: &str, after: &str) -> String {
 }
 
 /// The first save: makes `<base>/<name>/<name>.meloet`. When `<base>/<name>` is there already
-/// (another song, or anything), the name gets " 2", " 3", … and so does the song. Returns the
-/// path and the name the song has now.
+/// (another song, or anything), the name gets " 2", " 3", … (a number it ends with counts up:
+/// `new_folder_names`) and so does the song. Returns the path and the name the song has now.
 pub fn save_new(base: &Path, song: &Song) -> io::Result<(PathBuf, String)> {
     save_new_with(base, song, |_| Ok(()))
 }
@@ -2570,13 +2570,7 @@ pub fn save_new_with(
     mut before: impl FnMut(&Path) -> io::Result<()>,
 ) -> io::Result<(PathBuf, String)> {
     fs::create_dir_all(base)?;
-    let stem = folder_name(&song.doc.name);
-    for n in 1u32.. {
-        let name = if n == 1 {
-            stem.clone()
-        } else {
-            format!("{stem} {n}")
-        };
+    for name in new_folder_names(&song.doc.name) {
         let dir = base.join(&name);
         match fs::create_dir(&dir) {
             Ok(()) => {}
@@ -2596,6 +2590,42 @@ pub fn save_new_with(
         };
     }
     unreachable!("u32 names run out")
+}
+
+/// The names [`save_new_with`] tries, in order, for a song named `song`: its folder's name,
+/// then that with " 2", " 3", …. A folder's name that ends in " N" (N a whole number from 2,
+/// in ASCII digits with no leading 0) counts up instead: "曲 2", then "曲 3", "曲 4", ….
+fn new_folder_names(song: &str) -> impl Iterator<Item = String> {
+    let name = folder_name(song);
+    let (stem, next) = match counted(&name) {
+        Some((stem, n)) => (stem.to_owned(), u128::from(n) + 1),
+        None => (name.clone(), 2),
+    };
+    std::iter::once(name)
+        .chain((0..u32::MAX).map(move |k| format!("{stem} {}", next + u128::from(k))))
+}
+
+/// `name` as the stem and N when it ends in " N" with N a whole number from 2 written in ASCII
+/// digits with no leading 0, below `u64::MAX`.
+fn counted(name: &str) -> Option<(&str, u64)> {
+    let (stem, number) = name.rsplit_once(' ')?;
+    if stem.is_empty()
+        || number.starts_with('0')
+        || number.is_empty()
+        || !number.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let n: u64 = number.parse().ok()?;
+    (n >= 2 && n.checked_add(1).is_some()).then_some((stem, n))
+}
+
+/// The name a first save into `base` gives a song named `song` ([`save_new_with`]) as things
+/// are now: the first of its names that nothing in `base` has.
+pub fn new_folder_name(base: &Path, song: &str) -> String {
+    (new_folder_names(song))
+        .find(|name| base.join(name).symlink_metadata().is_err())
+        .expect("u32 names run out")
 }
 
 /// The name of the file of a song named `song`, as the first save names it.

@@ -146,8 +146,14 @@ fn save_as_fills_in_the_name_the_song_will_get_there() {
             .join(format!("{second}.meloet"))
             .is_file()
     );
-    // A name with a number gets one more, as a save numbers any name already used.
-    assert_eq!(offered(), (Some(songs.clone()), format!("{second} 2")));
+    // A name that ends in a number counts it up, as a save numbers a name already used.
+    let third = format!("{name} 3");
+    assert_eq!(offered(), (Some(songs.clone()), third.clone()));
+    core.save_as_picked(Some(songs.join(format!("{third}.meloet"))));
+    core.send(Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(core.snapshot().state.song.name, third);
+    assert!(songs.join(&third).join(format!("{third}.meloet")).is_file());
+    assert_eq!(offered(), (Some(songs.clone()), format!("{name} 4")));
     core.save_as_picked(None);
     core.stop();
 

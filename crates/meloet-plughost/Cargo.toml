@@ -44,6 +44,10 @@ windows-sys = { version = "0.61.2", features = [
 meloet-engine = { workspace = true, features = ["rt-check"] }
 meloet-testkit = { workspace = true }
 
+[target.'cfg(windows)'.dev-dependencies]
+# A key a test sends to a window of its own, and the keyboard of a window (tests/vst3.rs).
+windows-sys = { version = "0.61.2", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
 # The VST3 plugin of the tests on Windows (tests/vst3.rs); nothing elsewhere.
 [[example]]
 name = "test_vst3"

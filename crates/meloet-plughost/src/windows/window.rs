@@ -345,12 +345,17 @@ impl Display {
         }
     }
 
-    /// Gives the window its size and puts it on the screen, in front; [`WindowEvent::Shown`]
-    /// says when it is.
+    /// Gives the window its size and puts it on the screen, in front with the keyboard as far
+    /// as Windows lets this process (meloet, in front, lets it: chapter 20-14);
+    /// [`WindowEvent::Shown`] says when it is. `ShowWindow` alone does not use what meloet
+    /// let this process do; `SetForegroundWindow` does.
     pub fn show(&self, id: u32, size: (u32, u32), resizable: bool) {
         self.size(id, size, resizable, true);
         // SAFETY: a window of this thread.
-        unsafe { ShowWindow(hwnd(id), SW_SHOWNORMAL) };
+        unsafe {
+            ShowWindow(hwnd(id), SW_SHOWNORMAL);
+            SetForegroundWindow(hwnd(id));
+        }
     }
 
     pub fn resize(&self, id: u32, size: (u32, u32), resizable: bool) {

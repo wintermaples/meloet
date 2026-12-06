@@ -4,6 +4,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::System::Threading::{
     GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
 };
+use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
 
 /// Gone: no process has the id (Windows refuses the id itself), or the one that has it has
 /// ended. An ended process keeps its id while someone holds a handle to it (as its parent
@@ -23,6 +24,18 @@ pub(crate) fn is_gone(pid: u32) -> bool {
     // SAFETY: the handle opened above, closed once.
     unsafe { CloseHandle(process) };
     read && code != STILL_ACTIVE as u32
+}
+
+/// `AllowSetForegroundWindow`. Never `ASFW_ANY` (every process), which is `u32::MAX`.
+pub(crate) fn let_to_front(pid: u32) -> std::io::Result<()> {
+    if pid == u32::MAX {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
+    // SAFETY: a plain call; it only changes what Windows lets `pid` do.
+    match unsafe { AllowSetForegroundWindow(pid) } {
+        0 => Err(std::io::Error::last_os_error()),
+        _ => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -54,6 +67,12 @@ mod tests {
         child.kill().unwrap();
         child.wait().unwrap();
         assert!(is_gone(child.id()));
+    }
+
+    #[test]
+    fn every_process_at_once_is_never_let_to_the_front() {
+        let refused = let_to_front(u32::MAX).unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput);
     }
 
     #[test]

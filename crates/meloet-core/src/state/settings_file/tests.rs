@@ -45,7 +45,7 @@ fn export_asks_for_a_place_and_writes_the_file_with_no_step() {
     let mut m = playing();
     assert_eq!(
         cmd(&mut m, Command::Workspace(WorkspaceCommand::ExportSettings)),
-        [Effect::PickSettingsExport]
+        [Effect::PickSettingsExport { again: None }]
     );
     assert!(m.handle(Input::SettingsExportPicked(None)).is_empty());
     let effects = m.handle(Input::SettingsExportPicked(Some("/home/me/mine".into())));
@@ -61,6 +61,37 @@ fn export_asks_for_a_place_and_writes_the_file_with_no_step() {
     m.handle(Input::SettingsExportWritten(false));
     assert_eq!(status(&m), Some(StatusMessage::SettingsNotExported));
     assert_eq!(m.view().history.total, 0, "no step");
+}
+
+/// A name typed without its ending (GTK's window puts none on) whose `.json` is there: the
+/// window asked only about the name typed, so it is shown again with the ending, to ask.
+#[test]
+fn a_settings_file_there_under_the_ending_added_is_not_written_over_unasked() {
+    let dir = meloet_testkit::temp_dir("settings-export-again");
+    let there = dir.join("mine.json");
+    std::fs::write(&there, "{}").unwrap();
+    let mut m = playing();
+    let effects = m.handle(Input::SettingsExportPicked(Some(dir.join("mine"))));
+    assert_eq!(
+        effects,
+        [Effect::PickSettingsExport {
+            again: Some(there.clone())
+        }]
+    );
+    // Asked by the window and agreed to: written over.
+    let effects = m.handle(Input::SettingsExportPicked(Some(there.clone())));
+    assert!(
+        matches!(effects.as_slice(), [Effect::WriteSettingsFile { path, .. }] if *path == there),
+        "{effects:?}"
+    );
+    // Another name with no file of it: written at once.
+    let effects = m.handle(Input::SettingsExportPicked(Some(dir.join("other"))));
+    assert!(
+        matches!(effects.as_slice(), [Effect::WriteSettingsFile { path, .. }]
+            if *path == dir.join("other.json")),
+        "{effects:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

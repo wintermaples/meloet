@@ -383,7 +383,7 @@ impl Tools {
                 source: SURGE,
                 path: saved.path.display().to_string(),
                 overwrote: saved.overwrote,
-                replaced: Vec::new(),
+                replaced: saved.replaced,
                 notes: Vec::new(),
             });
         }

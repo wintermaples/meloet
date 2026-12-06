@@ -12,7 +12,7 @@ use crate::settings_file::{self, SettingsFile};
 
 impl Model {
     pub(super) fn export_settings(&mut self, effects: &mut Vec<Effect>) {
-        effects.push(Effect::PickSettingsExport);
+        effects.push(Effect::PickSettingsExport { again: None });
     }
 
     /// Nothing while counting in or recording: a part of the settings would not be taken.
@@ -32,6 +32,11 @@ impl Model {
         };
         if path.extension().is_none() {
             path.set_extension(settings_file::EXTENSION);
+            // The window asked only about writing over the name typed.
+            if path.exists() {
+                effects.push(Effect::PickSettingsExport { again: Some(path) });
+                return;
+            }
         }
         let text = settings_file::to_text(
             &self.settings(),

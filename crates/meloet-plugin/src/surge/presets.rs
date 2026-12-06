@@ -130,6 +130,8 @@ pub struct Saved {
     pub preset: Preset,
     pub path: PathBuf,
     pub overwrote: bool,
+    /// Characters of the name or the category that are not in the file's name.
+    pub replaced: Vec<char>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -293,6 +295,33 @@ fn name_ok(what: &str, name: &str) -> Result<(), PresetError> {
     Ok(())
 }
 
+/// `name` (passed by [`name_ok`]) as a part of a file's path here: what a file name cannot
+/// hold becomes `_` (on Windows `<>:"|?*`); a folder loses the dots at its end that Windows
+/// takes off. The characters not in the result are added to `replaced`.
+fn on_disk(name: &str, folder: bool, replaced: &mut Vec<char>) -> String {
+    let mut not_in = |c: char| {
+        if !replaced.contains(&c) {
+            replaced.push(c);
+        }
+    };
+    let mut text: String = (name.chars())
+        .map(|c| match meloet_os::fs::may_hold(c) {
+            true => c,
+            false => {
+                not_in(c);
+                '_'
+            }
+        })
+        .collect();
+    if folder {
+        let kept = text
+            .trim_end_matches(|c| !meloet_os::fs::may_end_with(c))
+            .len();
+        text.drain(kept..).for_each(not_in);
+    }
+    text
+}
+
 pub fn save_in(
     roots: &Roots,
     plugin: &PluginRef,
@@ -320,6 +349,11 @@ pub fn save_in(
         name_ok("folder of a category", folder)?;
     }
     let bytes = patch_file(format, state, name)?;
+    let mut replaced = Vec::new();
+    let folders: Vec<String> = (folders.iter())
+        .map(|f| on_disk(f, true, &mut replaced))
+        .collect();
+    let name = &on_disk(name, false, &mut replaced);
     let other = |e: std::io::Error| PresetError::Other(format!("the patch was not saved ({e})"));
     let leads_out =
         || PresetError::Other("that folder leads out of the folder of the person's patches".into());
@@ -357,16 +391,21 @@ pub fn save_in(
         std::io::ErrorKind::AlreadyExists => PresetError::Exists(file.clone()),
         _ => other(e),
     })?;
-    let rel: Vec<&str> = folders.iter().copied().chain([name]).collect();
+    let rel: Vec<&str> = folders
+        .iter()
+        .map(String::as_str)
+        .chain([&**name])
+        .collect();
     Ok(Saved {
         preset: Preset {
             id: format!("{PREFIX}{}/{}.fxp", Root::User.tag(), rel.join("/")),
             name: name.to_owned(),
-            category: category.map(str::to_owned),
+            category: category.map(|_| folders.join("/")),
             factory: false,
         },
         path: file,
         overwrote,
+        replaced,
     })
 }
 
@@ -630,6 +669,48 @@ mod tests {
             assert!(matches!(out, Err(PresetError::Other(_))), "{out:?}");
             assert!(!dir.join("New").exists());
         }
+    }
+
+    /// Characters Windows refuses in a file name are `_` in the file's name there (the patch
+    /// keeps its name inside); Linux keeps them.
+    #[test]
+    fn a_patch_name_windows_refuses_is_saved_with_underscores_there() {
+        let dir = temp("refused");
+        let roots = roots(&dir);
+        let plugin = surge("vst3");
+        let state = vst3_state(&made(XML, true));
+        let saved = save_in(
+            &roots,
+            &plugin,
+            &state,
+            "Lead \"Bright\" | 2",
+            Some("Pads: Wide."),
+            false,
+        )
+        .unwrap();
+        #[cfg(target_os = "linux")]
+        let (file, folder, replaced) = ("Lead \"Bright\" | 2", "Pads: Wide.", vec![]);
+        #[cfg(windows)]
+        let (file, folder, replaced) =
+            ("Lead _Bright_ _ 2", "Pads_ Wide", vec![':', '.', '"', '|']);
+        assert_eq!(saved.replaced, replaced);
+        assert_eq!(
+            saved.path,
+            roots.user.join(folder).join(format!("{file}.fxp"))
+        );
+        assert!(saved.path.is_file());
+        assert_eq!(saved.preset.id, format!("surge:user/{folder}/{file}.fxp"));
+        assert_eq!(saved.preset.name, file);
+        assert_eq!(saved.preset.category.as_deref(), Some(folder));
+        let listed = list_in(&roots, &plugin).unwrap();
+        let mine: Vec<&Preset> = listed.iter().filter(|p| !p.factory).collect();
+        assert_eq!(mine.len(), 1);
+        assert_eq!(mine[0].id, saved.preset.id);
+        let put = load_in(&roots, &plugin, &saved.preset.id, &state).unwrap();
+        let back = state::chunk_of(Format::Vst3, &put).unwrap();
+        let back = super::super::chunk::parse(&back).unwrap();
+        assert!(back.text().unwrap().contains("Lead &quot;Bright&quot; | 2"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// Surge XT's own patches of this PC: listed fast, and every one is read.

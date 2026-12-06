@@ -944,7 +944,10 @@ pub enum Effect {
         gain: f32,
     },
     /// The PC's save window for a settings file. Answer with [`Input::SettingsExportPicked`].
-    PickSettingsExport,
+    /// `again`: shown again in the folder of this path with its name filled in.
+    PickSettingsExport {
+        again: Option<PathBuf>,
+    },
     /// The PC's open window for a settings file. Answer with [`Input::SettingsImportPicked`].
     PickSettingsImport,
     /// Write `text` to `path` as the settings are written (`settings_file::write`). Answer

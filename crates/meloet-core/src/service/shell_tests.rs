@@ -169,6 +169,40 @@ fn save_as_fills_in_the_name_the_song_will_get_there() {
     let _ = std::fs::remove_dir_all(songs);
 }
 
+/// A song named as the folder the window starts in (the songs folder 「meloet」, or a name that
+/// cleans to nothing and so to 「meloet」) is not offered that name: Save pressed at once would
+/// read as the window gone into that folder, and the song would go beside the songs folder.
+#[test]
+fn the_name_filled_in_is_never_the_folder_the_window_starts_in() {
+    let music = crate::settings::temp_dir("shell-save-as-own");
+    let songs = music.join("meloet");
+    std::fs::create_dir_all(&songs).unwrap();
+    for song in ["meloet", "...", " . "] {
+        assert_eq!(
+            save_as_name(Some(&songs), song.into()),
+            "meloet 2",
+            "{song:?}"
+        );
+    }
+    assert_eq!(save_as_name(Some(&songs), "Piano".into()), "Piano");
+    #[cfg(windows)]
+    assert_eq!(save_as_name(Some(&songs), "Meloet".into()), "Meloet 2");
+    #[cfg(target_os = "linux")]
+    assert_eq!(save_as_name(Some(&songs), "Meloet".into()), "Meloet");
+    // Save pressed as filled in: a new song folder inside the songs folder.
+    let picked = songs.join("meloet 2.meloet");
+    assert_eq!(
+        look_at_save_place(&picked, None),
+        Some(SavePlace::New {
+            folder: songs.clone(),
+            name: "meloet 2".into()
+        })
+    );
+    std::fs::create_dir(songs.join("meloet 2")).unwrap();
+    assert_eq!(save_as_name(Some(&songs), "meloet".into()), "meloet 3");
+    let _ = std::fs::remove_dir_all(music);
+}
+
 /// With no shell the windows count as put away, but the first 「保存する」 still saves: as one
 /// press of Save in its window would.
 #[test]

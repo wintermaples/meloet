@@ -171,13 +171,14 @@ fn halves(state: &[u8]) -> Result<(&[u8], &[u8]), String> {
     Ok(rest.split_at(len))
 }
 
-/// A name as a folder or file name: `\*?/:<>|` become `_`, as the VST3 SDK asks, and so does
-/// a dot at the start. The characters replaced are given too.
+/// A name as a file name: `\*?/:<>|` become `_`, as the VST3 SDK asks, and so do a dot at the
+/// start and what a file name cannot hold here (control characters; `"` on Windows). The
+/// characters replaced are given too.
 pub fn file_name(name: &str) -> (String, Vec<char>) {
     let mut replaced = Vec::new();
     let text = (name.chars().enumerate())
         .map(|(at, c)| {
-            if "\\*?/:<>|".contains(c) || c.is_control() || (at == 0 && c == '.') {
+            if "\\*?/:<>|".contains(c) || !meloet_os::fs::may_hold(c) || (at == 0 && c == '.') {
                 if !replaced.contains(&c) {
                     replaced.push(c);
                 }
@@ -190,13 +191,28 @@ pub fn file_name(name: &str) -> (String, Vec<char>) {
     (text, replaced)
 }
 
+/// [`file_name`] for a folder: without the spaces and dots at its end that Windows takes off
+/// (kept on Linux). Those are among the characters given.
+fn folder_name(name: &str) -> (String, Vec<char>) {
+    let (mut text, mut replaced) = file_name(name);
+    let kept = text
+        .trim_end_matches(|c| !meloet_os::fs::may_end_with(c))
+        .len();
+    for c in text.drain(kept..) {
+        if !replaced.contains(&c) {
+            replaced.push(c);
+        }
+    }
+    (text, replaced)
+}
+
 /// The plugin's folder under a folder of presets.
 fn plugin_folder(root: &Path, plugin: &PluginRef) -> PathBuf {
     let mut folder = root.to_path_buf();
     if !plugin.vendor.trim().is_empty() {
-        folder.push(file_name(plugin.vendor.trim()).0);
+        folder.push(folder_name(plugin.vendor.trim()).0);
     }
-    folder.push(file_name(plugin.name.trim()).0);
+    folder.push(folder_name(plugin.name.trim()).0);
     folder
 }
 
@@ -392,7 +408,7 @@ pub fn save(
     let (file, mut replaced) = file_name(name);
     let mut folder = plugin_folder(root, plugin);
     if let Some(category) = category {
-        let (category, more) = file_name(category);
+        let (category, more) = folder_name(category);
         for c in more {
             if !replaced.contains(&c) {
                 replaced.push(c);
@@ -423,7 +439,7 @@ pub fn save(
     let bytes = build(ours, component, controller);
     write(&path, &bytes, overwrote)
         .map_err(|e| other(format!("{} cannot be written ({e})", path.display())))?;
-    let category = category.map(|c| file_name(c).0);
+    let category = category.map(|c| folder_name(c).0);
     Ok(Saved {
         preset: Preset {
             id: format!("{SOURCE}:{}", path.display()),
@@ -535,6 +551,54 @@ mod tests {
         assert_eq!(file_name("Soft Pad"), ("Soft Pad".into(), vec![]));
         assert_eq!(file_name("a:b*c?"), ("a_b_c_".into(), vec![':', '*', '?']));
         assert_eq!(file_name(".hidden"), ("_hidden".into(), vec!['.']));
+        assert_eq!(folder_name("Pads"), ("Pads".into(), vec![]));
+        #[cfg(target_os = "linux")]
+        {
+            assert_eq!(
+                file_name("Lead \"Bright\""),
+                ("Lead \"Bright\"".into(), vec![])
+            );
+            assert_eq!(folder_name("Pads. "), ("Pads. ".into(), vec![]));
+        }
+        #[cfg(windows)]
+        {
+            assert_eq!(
+                file_name("Lead \"Bright\""),
+                ("Lead _Bright_".into(), vec!['"'])
+            );
+            assert_eq!(file_name("Pad."), ("Pad.".into(), vec![]));
+            assert_eq!(folder_name("Pads. "), ("Pads".into(), vec!['.', ' ']));
+            assert_eq!(folder_name("a\"b ."), ("a_b".into(), vec!['"', ' ', '.']));
+        }
+    }
+
+    /// A name and a category with characters Windows refuses in a file name are saved, with
+    /// `_` in their place, and list and load back by the id given.
+    #[cfg(windows)]
+    #[test]
+    fn a_preset_whose_name_windows_refuses_is_saved_with_underscores() {
+        let home = temp("refused");
+        let dirs = PresetDirs::home(&home);
+        let plugin = plugin();
+        let state = container(b"bright", b"");
+        let saved = save(
+            &dirs,
+            &plugin,
+            &state,
+            "Lead \"Bright\"",
+            Some("Leads."),
+            false,
+        );
+        let saved = saved.unwrap();
+        assert_eq!(saved.path.file_name().unwrap(), "Lead _Bright_.vstpreset");
+        assert_eq!(saved.replaced, vec!['"', '.']);
+        assert_eq!(saved.preset.category.as_deref(), Some("Leads"));
+        assert_eq!(load(&dirs, &plugin, &saved.preset.id).unwrap(), state);
+        let listed = list(&dirs, &plugin);
+        assert_eq!(listed.presets.len(), 1);
+        assert_eq!(listed.presets[0].id, saved.preset.id);
+        assert_eq!(listed.presets[0].category.as_deref(), Some("Leads"));
+        let _ = std::fs::remove_dir_all(home);
     }
 
     #[test]

@@ -16,11 +16,11 @@ use windows_sys::Win32::Security::Authorization::{
     SDDL_REVISION_1, SE_FILE_OBJECT, SetSecurityInfo,
 };
 use windows_sys::Win32::Security::{
-    ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_SIZE_INFORMATION, AclSizeInformation,
+    ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_REVISION, ACL_SIZE_INFORMATION, AclSizeInformation,
     DACL_SECURITY_INFORMATION, GetAce, GetAclInformation, GetSecurityDescriptorControl,
-    GetSecurityDescriptorDacl, INHERIT_ONLY_ACE, INHERITED_ACE, OWNER_SECURITY_INFORMATION,
-    PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED,
-    SECURITY_ATTRIBUTES, UNPROTECTED_DACL_SECURITY_INFORMATION,
+    GetSecurityDescriptorDacl, INHERIT_ONLY_ACE, INHERITED_ACE, InitializeAcl,
+    OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+    SE_DACL_PROTECTED, SECURITY_ATTRIBUTES, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CreateDirectoryW, CreateFileW, DELETE, FILE_ADD_FILE,
@@ -97,8 +97,8 @@ pub(crate) fn create_new(path: &Path) -> io::Result<File> {
 const KEPT_MARKS: u32 = FILE_ATTRIBUTE_READONLY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM;
 
 /// Gives `file` the access list of the file at `old` when the person gave that one a list of
-/// its own (else the new file, made in a folder, has what is inherited there already), and its
-/// read-only, hidden and system marks. What fails is left as it is.
+/// its own (else only what its folder hands down, as a new file has), and its read-only,
+/// hidden and system marks. What fails is left as it is.
 pub(crate) fn keep_mode(file: &File, old: &Path, meta: &Metadata) {
     let _ = keep_access_list(file, old);
     if let Ok(now) = file.metadata() {
@@ -137,9 +137,7 @@ fn keep_access_list(file: &File, old: &Path) -> io::Result<()> {
     let protected = control & SE_DACL_PROTECTED != 0;
     // A file with no list lets everyone in: that is not carried over.
     // SAFETY: the list is inside the live descriptor.
-    if dacl.is_null() || !(protected || unsafe { has_own_entries(dacl) }) {
-        return Ok(());
-    }
+    let inherited_only = dacl.is_null() || !(protected || unsafe { has_own_entries(dacl) });
     // SAFETY: a live handle; these rights need no sharing. The list set is merged with what
     // the file has, which is read first.
     let handle = unsafe {
@@ -155,6 +153,9 @@ fn keep_access_list(file: &File, old: &Path) -> io::Result<()> {
     }
     // SAFETY: a handle just opened, owned by nothing else.
     let handle = unsafe { OwnedHandle::from_raw_handle(handle) };
+    if inherited_only {
+        return inherit_only(&handle);
+    }
     let inherits = match protected {
         true => PROTECTED_DACL_SECURITY_INFORMATION,
         false => UNPROTECTED_DACL_SECURITY_INFORMATION,
@@ -168,6 +169,61 @@ fn keep_access_list(file: &File, old: &Path) -> io::Result<()> {
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             dacl,
+            std::ptr::null(),
+        )
+    };
+    match set {
+        0 => Ok(()),
+        e => Err(io::Error::from_raw_os_error(e as i32)),
+    }
+}
+
+/// Leaves the file of `handle` only the entries its folder hands down (as `icacls /reset`), when
+/// it has a list of its own: one an earlier call gave it.
+fn inherit_only(handle: &OwnedHandle) -> io::Result<()> {
+    let (mut dacl, mut descriptor) = (std::ptr::null_mut(), std::ptr::null_mut());
+    // SAFETY: the handle may read the list; it points into the descriptor, which `Local` frees.
+    let read = unsafe {
+        GetSecurityInfo(
+            handle.as_raw_handle(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut dacl,
+            std::ptr::null_mut(),
+            &mut descriptor,
+        )
+    };
+    if read != 0 {
+        return Err(io::Error::from_raw_os_error(read as i32));
+    }
+    let descriptor = Local(descriptor);
+    let (mut control, mut revision) = (0u16, 0u32);
+    // SAFETY: a live descriptor and writable values.
+    if unsafe { GetSecurityDescriptorControl(descriptor.0, &mut control, &mut revision) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the list is inside the live descriptor.
+    let own =
+        !dacl.is_null() && (control & SE_DACL_PROTECTED != 0 || unsafe { has_own_entries(dacl) });
+    if !own {
+        return Ok(());
+    }
+    let mut empty = ACL::default();
+    // SAFETY: `empty` is writable and as large as said.
+    if unsafe { InitializeAcl(&mut empty, size_of::<ACL>() as u32, ACL_REVISION) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the handle may change the list; `empty` lives through the call.
+    let set = unsafe {
+        SetSecurityInfo(
+            handle.as_raw_handle(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | UNPROTECTED_DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &empty,
             std::ptr::null(),
         )
     };
@@ -404,6 +460,11 @@ const NOT_IN_NAMES: [char; 7] = ['<', '>', ':', '"', '|', '?', '*'];
 
 pub(crate) fn may_hold(c: char) -> bool {
     !NOT_IN_NAMES.contains(&c)
+}
+
+/// Windows takes a space or a dot off the end of a name.
+pub(crate) fn may_end_with(c: char) -> bool {
+    !matches!(c, ' ' | '.')
 }
 
 /// The length of the device name `name` starts with, when Windows takes the name for that

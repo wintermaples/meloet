@@ -624,6 +624,47 @@ mod windows_tests {
         drop(first);
     }
 
+    /// NTFS takes any UTF-16 as a name: one with a surrogate without its pair is handed whole.
+    #[test]
+    fn a_song_whose_name_is_not_unicode_is_handed_whole() {
+        use std::os::windows::ffi::OsStringExt;
+        let named = |odd: &[u16]| {
+            let mut units: Vec<u16> = r"C:\曲\".encode_utf16().collect();
+            units.extend(odd);
+            units.extend(".meloet".encode_utf16());
+            Handed {
+                song: Some(PathBuf::from(OsString::from_wide(&units))),
+                token: None,
+            }
+        };
+        let odd = [
+            named(&[0x41, 0xD800, 0x2E]),
+            named(&[0xDC00, 0xD800]),
+            named(&[0xDFFF]),
+        ];
+        for handed in &odd {
+            assert!(handed.song.as_ref().unwrap().to_str().is_none());
+            assert_eq!(Handed::decode(&handed.encode()).as_ref(), Some(handed));
+        }
+        // Not WTF-8: a byte UTF-8 never has, a pair written as two surrogates, a cut surrogate.
+        for song in [&b"\xff"[..], b"\xed\xa0\x80\xed\xb0\x80", b"\xed\xa0"] {
+            let mut bytes = HEAD.to_vec();
+            bytes.push(0);
+            bytes.extend_from_slice(song);
+            assert_eq!(Handed::decode(&bytes), None, "{song:?}");
+        }
+
+        let runtime = scratch("odd");
+        let first = first_in(&runtime);
+        let rx = listening(&first);
+        assert!(matches!(
+            start(Some(&runtime), my_uid(), &odd[0]),
+            Start::Handed
+        ));
+        assert_eq!(rx.recv_timeout(10 * TALK).unwrap(), odd[0]);
+        drop(first);
+    }
+
     #[test]
     fn a_second_meloet_waits_for_a_first_that_is_still_starting() {
         let runtime = scratch("slow");

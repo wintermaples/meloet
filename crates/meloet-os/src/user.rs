@@ -48,6 +48,23 @@ pub fn only_this_user() -> std::io::Result<windows_sys::Win32::Security::SECURIT
     crate::imp::user::only_this_user()
 }
 
+/// Windows: [`only_this_user`], and a mandatory label that refuses a process of this user at a
+/// lower integrity level than this one (or than medium, when this one is higher) everything,
+/// even an open asking only to read or for no right at all, which an object without a label
+/// lets it make.
+#[cfg(windows)]
+pub fn only_this_user_not_lower()
+-> std::io::Result<windows_sys::Win32::Security::SECURITY_ATTRIBUTES> {
+    crate::imp::user::only_this_user_not_lower()
+}
+
+/// Windows: makes this user the owner of what is at `path` (a link itself, not followed). What
+/// an elevated process makes belongs to the Administrators group otherwise.
+#[cfg(windows)]
+pub fn own(path: &std::path::Path) -> std::io::Result<()> {
+    crate::imp::user::own(path)
+}
+
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     #[test]

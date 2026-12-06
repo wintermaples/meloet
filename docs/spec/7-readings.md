@@ -2296,6 +2296,7 @@ When a keyboard is plugged in and meloet does not hear it, Windows can say a par
 | The sound settings, 「鍵盤」 | Every reason, one line each, under the keyboards (or under 「鍵盤なし」), in the color of the labels, wrapping when longer than the row; nothing when there is none | the owner |
 | The input meter | Keeps 「鍵盤を USB でつなぐと、ここに出ます。…」 of spec 6: it is the spec's text | the owner |
 | What is never said | Which program holds a keyboard (Windows does not say it without administrator rights), and a device that works but gives no MIDI port (a working audio interface looks the same) | the owner |
+| A device the person disabled in Device Manager (problem code 22) | Not said: it is off by the person's choice, and what is said of a device the PC cannot run (plug it in again, restart the PC) would not help | the lead |
 
 ## A-38 The file type of the PC's file windows on Windows
 

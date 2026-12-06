@@ -11,9 +11,11 @@
 //! one message: the later meloet's whole hand-over, then the first one's answer.
 
 use std::cell::Cell;
+use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::Shutdown;
+use std::os::windows::ffi::OsStringExt;
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
@@ -617,9 +619,38 @@ pub fn full_path(path: &Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// A path from the bytes [`std::ffi::OsStr::as_encoded_bytes`] gave, when they are UTF-8.
+/// A path from the bytes [`std::ffi::OsStr::as_encoded_bytes`] gave in a later meloet: WTF-8,
+/// the UTF-8 of the path's UTF-16 in which a surrogate without its pair (NTFS takes any UTF-16)
+/// has three bytes of its own. Read here, not by `OsStr::from_encoded_bytes_unchecked`, which
+/// takes only bytes of this very build. `None` when they are not WTF-8.
 pub fn path_of(bytes: Vec<u8>) -> Option<PathBuf> {
-    String::from_utf8(bytes).ok().map(PathBuf::from)
+    let mut wide: Vec<u16> = Vec::with_capacity(bytes.len());
+    let mut rest = &bytes[..];
+    loop {
+        let valid = match std::str::from_utf8(rest) {
+            Ok(text) => {
+                wide.extend(text.encode_utf16());
+                break;
+            }
+            Err(e) => e.valid_up_to(),
+        };
+        let (text, odd) = rest.split_at(valid);
+        wide.extend(std::str::from_utf8(text).ok()?.encode_utf16());
+        let unit = match *odd {
+            [0xED, high @ 0xA0..=0xBF, low @ 0x80..=0xBF, ..] => {
+                0xD000 | (u16::from(high & 0x3F) << 6) | u16::from(low & 0x3F)
+            }
+            _ => return None,
+        };
+        // A lead and a trail one after the other are one character of four bytes in WTF-8.
+        let after_lead = wide.last().is_some_and(|u| (0xD800..0xDC00).contains(u));
+        if unit >= 0xDC00 && after_lead {
+            return None;
+        }
+        wide.push(unit);
+        rest = &odd[3..];
+    }
+    Some(PathBuf::from(OsString::from_wide(&wide)))
 }
 
 /// Windows has no such token: a later meloet lets the first one come to the front instead

@@ -124,6 +124,7 @@ MCP という約束で話せる AI のアプリ（Claude Code や Claude Desktop
 meloet の作りかたの決まり（ブランチ、プルリクエスト、確かめかた、`main` に入れる物）は [`CONTRIBUTING.md`](CONTRIBUTING.md)（英語）にあります。開発できる環境は Ubuntu 24.04 以降だけです。
 
 ```bash
+cargo fetch --locked                       # どの OS のクレートも取っておきます。画面のビルドがネットなしで一覧を作ります
 (cd ui && npm ci && npm run build)
 cargo build --release -p meloet-plughost   # プラグインホスト。`-p meloet-app` だけではビルドされません
 cargo run --release -p meloet-app

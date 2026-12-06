@@ -288,25 +288,38 @@ pub fn cut_name(name: &str) -> &str {
     while !name.is_char_boundary(end) {
         end -= 1;
     }
-    name[..end].trim_end().trim_end_matches('.')
+    name[..end].trim_end_matches(space_or_dot)
+}
+
+fn space_or_dot(c: char) -> bool {
+    c == '.' || c.is_whitespace()
 }
 
 /// `name` (a song's or a track's, perhaps from a file made elsewhere) as one plain part of a
 /// file name, the one rule for every file or folder named after a name: a character a file
 /// name cannot hold made `_` (`/`, `\` and control characters, NUL among them; on Windows also
-/// `<>:"|?*`), no space at either end, no dot at the start or the end, cut by [`cut_name`]; on
+/// `<>:"|?*`), no space or dot at either end, cut by [`cut_name`]; on
 /// Windows a device name (`CON`, `nul.x`) gets `_` after it. It can be empty: the caller puts
 /// its own name in then.
 pub fn clean_name(name: &str) -> String {
     let marked: String = name
         .trim()
         .chars()
-        .map(|c| {
-            let held = !matches!(c, '/' | '\\') && !c.is_control() && crate::imp::fs::may_hold(c);
-            if held { c } else { '_' }
-        })
+        .map(|c| if may_hold(c) { c } else { '_' })
         .collect();
-    not_a_device(cut_name(marked.trim_matches('.')))
+    not_a_device(cut_name(marked.trim_start_matches(space_or_dot)))
+}
+
+/// Whether one part of a file name may hold `c`: not `/`, `\` or a control character; on
+/// Windows also none of `<>:"|?*`.
+pub fn may_hold(c: char) -> bool {
+    !matches!(c, '/' | '\\') && !c.is_control() && crate::imp::fs::may_hold(c)
+}
+
+/// Whether one part of a path may end with `c` and keep its name: on Windows not a space or a
+/// dot, which Windows takes off.
+pub fn may_end_with(c: char) -> bool {
+    crate::imp::fs::may_end_with(c)
 }
 
 /// `name`, with `_` after it where Windows would take it for a device (`CON`, `nul.txt`:
@@ -814,9 +827,20 @@ mod tests {
             ("曲？", "曲？"),
             ("CONSOLE", "CONSOLE"),
             ("COM10", "COM10"),
+            ("Waiting . . .", "Waiting"),
+            ("デモ . .", "デモ"),
+            (". デモ", "デモ"),
+            (" . a. . ", "a"),
+            ("a. . b", "a. . b"),
+            (". . .", ""),
         ] {
             assert_eq!(clean_name(name), clean, "{name:?}");
         }
+        for (name, cut) in [("a . .", "a"), ("a. . ", "a"), (". a", ". a"), ("a", "a")] {
+            assert_eq!(cut_name(name), cut, "{name:?}");
+        }
+        let long = format!("{} . x", "a".repeat(NAME_BYTES - 3));
+        assert_eq!(cut_name(&long), "a".repeat(NAME_BYTES - 3));
         #[cfg(target_os = "linux")]
         let here = [
             ("C:\\x", "C:_x"),
@@ -843,8 +867,20 @@ mod tests {
             assert_eq!(clean_name(name), clean, "{name:?}");
         }
         for name in [
-            "Piano", "AC/DC", "a/../b", "C:\\x", ".hidden.", "a?b <c>", "CON", "nul.mix", "COM1 ",
-            "con .", "曲？", "",
+            "Piano",
+            "AC/DC",
+            "a/../b",
+            "C:\\x",
+            ".hidden.",
+            "a?b <c>",
+            "CON",
+            "nul.mix",
+            "COM1 ",
+            "con .",
+            "曲？",
+            "",
+            "Waiting . . .",
+            ". デモ",
         ] {
             let clean = clean_name(name);
             assert!(clean.is_empty() || is_plain_name(&clean), "{name:?}");

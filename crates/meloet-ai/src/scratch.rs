@@ -66,14 +66,15 @@ impl Scratch {
         }
     }
 
-    /// Takes away what is older than `older` (everything with zero). Only what this user
-    /// owns, in the folder itself; a folder of `render_audio` goes as a whole.
+    /// Takes away what is older than `older` (everything with zero), from the folder when it is
+    /// there and [`Scratch::dir`] would take it (on Windows a folder of the Administrators group
+    /// may be this user's too). Only what this user owns, in the folder itself; a folder of
+    /// `render_audio` goes as a whole.
     pub fn clean(&self, older: Duration) {
         let dir = self.path();
-        let Ok(meta) = fs::symlink_metadata(&dir) else {
-            return;
-        };
-        if !meta.file_type().is_dir() || owner(&dir, &meta) != Some(self.uid) {
+        if fs::symlink_metadata(&dir).is_err()
+            || !matches!(meloet_os::fs::private_dir(&dir, self.uid), Ok(true))
+        {
             return;
         }
         let now = SystemTime::now();
@@ -146,6 +147,8 @@ mod tests {
     fn cleaning_takes_what_is_old() {
         let t = temp("clean");
         let s = Scratch::new(t.clone(), uid());
+        s.clean(Duration::ZERO);
+        assert!(!s.path().exists(), "cleaning made the folder");
         let dir = s.dir().unwrap();
         let file = s.name(&dir, "a", "wav");
         fs::write(&file, b"x").unwrap();
@@ -208,6 +211,8 @@ mod windows_tests {
     fn cleaning_takes_what_is_old() {
         let t = meloet_testkit::temp_dir("scratch-clean");
         let s = Scratch::new(t, uid());
+        s.clean(Duration::ZERO);
+        assert!(!s.path().exists(), "cleaning made the folder");
         let dir = s.dir().unwrap();
         let file = s.name(&dir, "a", "wav");
         drop(create_private(&file).unwrap());

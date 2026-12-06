@@ -62,6 +62,10 @@ pub(crate) fn may_hold(_: char) -> bool {
     true
 }
 
+pub(crate) fn may_end_with(_: char) -> bool {
+    true
+}
+
 /// No name stands for a device here.
 pub(crate) fn device_name(_: &str) -> Option<usize> {
     None

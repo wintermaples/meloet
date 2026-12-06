@@ -1,17 +1,21 @@
 use std::io;
 use std::os::windows::io::{AsHandle, AsRawHandle, BorrowedHandle, FromRawHandle, OwnedHandle};
-use std::ptr::null_mut;
+use std::path::Path;
+use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 
 use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, GetSecurityInfo,
-    SDDL_REVISION_1, SE_KERNEL_OBJECT,
+    SDDL_REVISION_1, SE_FILE_OBJECT, SE_KERNEL_OBJECT, SetSecurityInfo,
 };
 use windows_sys::Win32::Security::{
     GetLengthSid, GetTokenInformation, IsValidSid, OWNER_SECURITY_INFORMATION,
-    PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
+    PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, TOKEN_MANDATORY_LABEL, TOKEN_QUERY,
+    TOKEN_USER, TokenIntegrityLevel, TokenUser,
 };
+use windows_sys::Win32::Storage::FileSystem::WRITE_OWNER;
+use windows_sys::Win32::System::SystemServices::SECURITY_MANDATORY_MEDIUM_RID;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
 /// 32 bits of this user's SID ([`digest`]); `u32::MAX` when it cannot be read.
@@ -79,6 +83,56 @@ pub(crate) fn token_sid(token: BorrowedHandle<'_>) -> io::Result<Vec<u8>> {
     }
 }
 
+/// The integrity level of a token: the one part after `S-1-16-` of its label (`0x2000` medium,
+/// `0x1000` low).
+pub(crate) fn level_of(token: BorrowedHandle<'_>) -> io::Result<u32> {
+    // A TOKEN_MANDATORY_LABEL and its SID, in u64s for the pointer it holds.
+    let mut buffer = [0u64; 8];
+    let mut len = 0u32;
+    // SAFETY: `buffer` holds as many writable bytes as said; `len` is writable.
+    let read = unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            TokenIntegrityLevel,
+            buffer.as_mut_ptr().cast(),
+            size_of_val(&buffer) as u32,
+            &mut len,
+        )
+    };
+    if read == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: on success the buffer starts with a TOKEN_MANDATORY_LABEL whose SID is in it.
+    let label = unsafe { &*(buffer.as_ptr() as *const TOKEN_MANDATORY_LABEL) };
+    // SAFETY: the SID is inside the buffer, which lives while it is read.
+    match unsafe { bytes_of(label.Label.Sid) } {
+        Some(&[1, 1, 0, 0, 0, 0, 0, 16, a, b, c, d]) => Ok(u32::from_le_bytes([a, b, c, d])),
+        _ => Err(io::Error::other("not an integrity level")),
+    }
+}
+
+/// Makes this user the owner of what is at `path` (a link itself, not followed).
+pub(crate) fn own(path: &Path) -> io::Result<()> {
+    let me = sid().ok_or_else(|| io::Error::other("this user's SID cannot be read"))?;
+    let handle = crate::imp::fs::open_no_follow(&crate::imp::fs::verbatim(path)?, WRITE_OWNER)?;
+    // SAFETY: a live handle opened to change its owner; the SID is read, never written.
+    let set = unsafe {
+        SetSecurityInfo(
+            handle.as_raw_handle(),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            me.as_ptr() as PSID,
+            null_mut(),
+            null(),
+            null(),
+        )
+    };
+    match set {
+        0 => Ok(()),
+        e => Err(io::Error::from_raw_os_error(e as i32)),
+    }
+}
+
 /// The SID of the owner of a kernel object (a pipe, an event …), as bytes.
 pub(crate) fn owner_of(object: BorrowedHandle<'_>) -> io::Result<Vec<u8>> {
     let (mut owner, mut descriptor): (PSID, PSECURITY_DESCRIPTOR) = (null_mut(), null_mut());
@@ -119,8 +173,23 @@ unsafe impl Sync for Descriptor {}
 /// inherits the handle. They point at a descriptor that lives as long as the process.
 pub(crate) fn only_this_user() -> io::Result<SECURITY_ATTRIBUTES> {
     static MADE: OnceLock<Result<Descriptor, i32>> = OnceLock::new();
-    let made =
-        MADE.get_or_init(|| only_this_user_descriptor().map_err(|e| e.raw_os_error().unwrap_or(0)));
+    attributes(MADE.get_or_init(|| descriptor(false).map_err(|e| e.raw_os_error().unwrap_or(0))))
+}
+
+/// [`only_this_user`], with a mandatory label (`S:(ML;;NWNRNX;;;S-1-16-<level>)`) that refuses
+/// a process of a lower integrity level everything, even an open asking for no right. Without
+/// one, an object counts as medium and refuses a lower level only what writes. The level is this
+/// process's, at most medium: a process may not label an object above its own level, and an
+/// object of an elevated process stays open to medium, as one without a label is.
+pub(crate) fn only_this_user_not_lower() -> io::Result<SECURITY_ATTRIBUTES> {
+    static MADE: OnceLock<Result<Descriptor, i32>> = OnceLock::new();
+    attributes(MADE.get_or_init(|| descriptor(true).map_err(|e| e.raw_os_error().unwrap_or(0))))
+}
+
+/// The medium integrity level.
+const MEDIUM: u32 = SECURITY_MANDATORY_MEDIUM_RID as u32;
+
+fn attributes(made: &Result<Descriptor, i32>) -> io::Result<SECURITY_ATTRIBUTES> {
     match made {
         Ok(descriptor) => Ok(SECURITY_ATTRIBUTES {
             nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
@@ -132,11 +201,14 @@ pub(crate) fn only_this_user() -> io::Result<SECURITY_ATTRIBUTES> {
     }
 }
 
-fn only_this_user_descriptor() -> io::Result<Descriptor> {
+fn descriptor(label: bool) -> io::Result<Descriptor> {
     let user = sid_text().ok_or_else(|| io::Error::other("this user's SID cannot be read"))?;
-    let sddl: Vec<u16> = (format!("O:{user}D:P(A;;GA;;;{user})").encode_utf16())
-        .chain([0])
-        .collect();
+    let mut sddl = format!("O:{user}D:P(A;;GA;;;{user})");
+    if label {
+        let level = level_of(process_token()?.as_handle())?.min(MEDIUM);
+        sddl.push_str(&format!("S:(ML;;NWNRNX;;;S-1-16-{level})"));
+    }
+    let sddl: Vec<u16> = sddl.encode_utf16().chain([0]).collect();
     let mut descriptor = null_mut();
     // SAFETY: `sddl` is NUL-terminated and `descriptor` is writable.
     let made = unsafe {
@@ -319,5 +391,88 @@ mod tests {
         }
         assert_eq!(size.AceCount, 1);
         assert_eq!(owner_of(event.as_handle()).ok().as_deref(), sid());
+    }
+
+    /// The label is this process's level, at most medium, and refuses a lower level
+    /// everything: no write up, no read up, no execute up.
+    #[test]
+    fn an_object_made_not_lower_has_the_label_of_this_level() {
+        use windows_sys::Win32::Security::{
+            ACE_HEADER, ACL, GetAce, LABEL_SECURITY_INFORMATION, SYSTEM_MANDATORY_LABEL_ACE,
+        };
+        use windows_sys::Win32::System::SystemServices::{
+            SYSTEM_MANDATORY_LABEL_ACE_TYPE, SYSTEM_MANDATORY_LABEL_NO_EXECUTE_UP,
+            SYSTEM_MANDATORY_LABEL_NO_READ_UP, SYSTEM_MANDATORY_LABEL_NO_WRITE_UP,
+        };
+        use windows_sys::Win32::System::Threading::CreateEventW;
+
+        let level = level_of(process_token().unwrap().as_handle()).unwrap();
+        assert!((0x1000..=0x4000).contains(&level), "{level:#x}");
+        let attributes = only_this_user_not_lower().unwrap();
+        assert_eq!(attributes.bInheritHandle, 0);
+        let name = format!(r"Local\oscrate-level-{}", std::process::id());
+        let name: Vec<u16> = name.encode_utf16().chain([0]).collect();
+        // SAFETY: the attributes point at a live descriptor; `name` is NUL-terminated.
+        let event = unsafe { CreateEventW(&attributes, 1, 0, name.as_ptr()) };
+        assert!(!event.is_null(), "{}", io::Error::last_os_error());
+        // SAFETY: a handle just made, owned by nothing else.
+        let event = unsafe { OwnedHandle::from_raw_handle(event) };
+        assert_eq!(owner_of(event.as_handle()).ok().as_deref(), sid());
+        let (mut sacl, mut descriptor): (*mut ACL, _) = (null_mut(), null_mut());
+        // SAFETY: a live handle this process made, which may read its own label; the pointers
+        // are writable and point into `descriptor`, freed below.
+        let failed = unsafe {
+            GetSecurityInfo(
+                event.as_raw_handle(),
+                SE_KERNEL_OBJECT,
+                LABEL_SECURITY_INFORMATION,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                &mut sacl,
+                &mut descriptor,
+            )
+        };
+        assert_eq!(failed, 0);
+        assert!(!sacl.is_null());
+        let mut ace = null_mut();
+        // SAFETY: `sacl` points into the live descriptor; the entry read is inside it; the
+        // descriptor is freed once, after.
+        let (kind, mask, label) = unsafe {
+            assert_eq!((*sacl).AceCount, 1);
+            assert_ne!(GetAce(sacl, 0, &mut ace), 0);
+            let header = *(ace as *const ACE_HEADER);
+            let label = ace as *const SYSTEM_MANDATORY_LABEL_ACE;
+            let sid = bytes_of(std::ptr::addr_of!((*label).SidStart) as PSID).map(<[u8]>::to_vec);
+            let read = (u32::from(header.AceType), (*label).Mask, sid);
+            LocalFree(descriptor);
+            read
+        };
+        assert_eq!(kind, SYSTEM_MANDATORY_LABEL_ACE_TYPE);
+        assert_eq!(
+            mask,
+            SYSTEM_MANDATORY_LABEL_NO_WRITE_UP
+                | SYSTEM_MANDATORY_LABEL_NO_READ_UP
+                | SYSTEM_MANDATORY_LABEL_NO_EXECUTE_UP
+        );
+        let expected = level.min(MEDIUM).to_le_bytes();
+        let mut medium_at_most = vec![1, 1, 0, 0, 0, 0, 0, 16];
+        medium_at_most.extend(expected);
+        assert_eq!(label, Some(medium_at_most));
+    }
+
+    #[test]
+    fn what_this_user_makes_it_owns_again() {
+        let dir = std::env::temp_dir().join(format!("oscrate-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.wav");
+        std::fs::write(&file, b"x").unwrap();
+        own(&file).unwrap();
+        own(&dir).unwrap();
+        assert_eq!(crate::fs::owner(&file).unwrap(), id());
+        assert_eq!(crate::fs::owner(&dir).unwrap(), id());
+        assert!(own(&dir.join("missing")).is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

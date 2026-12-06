@@ -297,6 +297,46 @@ fn the_marks_the_access_list_and_the_time_made_are_kept() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// A copy kept beside the song (`.prev`) takes the song's list, not the one of the copy it
+/// replaces: entries of the older copy go when the song's list is only inherited again.
+#[test]
+fn a_copy_kept_beside_takes_the_list_of_the_file_it_is_like() {
+    let dir = handing_down("prev-list");
+    let path = dir.join("曲.meloet");
+    let prev = dir.join("曲.meloet.prev");
+    let keep = |bytes: &[u8]| {
+        let mut copy = NewFile::create(&prev).unwrap();
+        copy.keep_mode_of(&path);
+        copy.write_all(bytes).unwrap();
+        copy.put().unwrap();
+    };
+    std::fs::write(&path, b"song").unwrap();
+    run("icacls", &path, &["/grant", "*S-1-5-32-545:(R)"]);
+    let granted = own_entries(&path);
+    assert_eq!(granted.1.len(), 1, "{granted:?}");
+    keep(b"one");
+    assert_eq!(own_entries(&prev), granted);
+
+    run("icacls", &path, &["/reset"]);
+    assert_eq!(own_entries(&path), (false, Vec::new()));
+    keep(b"two");
+    assert_eq!(std::fs::read(&prev).unwrap(), b"two");
+    assert_eq!(own_entries(&prev), (false, Vec::new()));
+
+    // A protected list of the older copy goes too.
+    let mine = std::env::var("USERNAME").unwrap();
+    run(
+        "icacls",
+        &prev,
+        &["/inheritance:r", "/grant:r", &format!("{mine}:(F)")],
+    );
+    assert!(own_entries(&prev).0);
+    keep(b"three");
+    assert_eq!(own_entries(&prev), (false, Vec::new()));
+    assert!(temporary(&dir).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn a_long_path_and_a_japanese_name_in_a_folder_with_a_space() {
     let base = handing_down("long");

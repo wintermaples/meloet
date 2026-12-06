@@ -34,6 +34,11 @@ pub struct Ask {
 /// MMCSS); false where another thread of the process may ask for it (Linux).
 pub const ONLY_ITSELF: bool = crate::imp::rt::ONLY_ITSELF;
 
+/// True where the OS counts how long a real-time thread runs without sleeping and stops it
+/// past a limit (Linux's `RLIMIT_RTTIME`), so a busy one should sleep a moment now and then;
+/// false where it keeps no such count (Windows: MMCSS holds a busy thread back by itself).
+pub const COUNTS_RUN_TIME: bool = crate::imp::rt::COUNTS_RUN_TIME;
+
 /// The calling thread. Does not take memory.
 #[inline]
 pub fn thread_id() -> Tid {

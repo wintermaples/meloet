@@ -600,8 +600,8 @@ pub enum StateAsk {
     Base,
     /// For the AI link, which reads the state as it is now.
     Read,
-    /// Again after a state the AI link put in, while the plugin may not have taken it in
-    /// yet; the AI link's ticket of the put.
+    /// Around a state the AI link puts in: once just before the put, and again after it
+    /// while the plugin may not have taken it in yet; the AI link's ticket of the put.
     Put(u64),
     /// As the person comes into the plugin's window; the number of the visit.
     Entered(u64),
@@ -944,7 +944,10 @@ pub enum Effect {
         gain: f32,
     },
     /// The PC's save window for a settings file. Answer with [`Input::SettingsExportPicked`].
-    PickSettingsExport,
+    /// `again`: shown again in the folder of this path with its name filled in.
+    PickSettingsExport {
+        again: Option<PathBuf>,
+    },
     /// The PC's open window for a settings file. Answer with [`Input::SettingsImportPicked`].
     PickSettingsImport,
     /// Write `text` to `path` as the settings are written (`settings_file::write`). Answer

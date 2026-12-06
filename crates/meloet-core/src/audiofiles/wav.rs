@@ -54,7 +54,7 @@ pub struct WavPcm {
     file: File,
     coding: Coding,
     /// The bits of a sample that hold sound, when the extensible head says fewer than the
-    /// container has (24 in 32).
+    /// container has (24 in 32) and the song file has a word for them.
     valid_bits: Option<u8>,
     channels: u8,
     sample_rate: u32,
@@ -126,9 +126,11 @@ impl WavPcm {
                     {
                         return Err(bad("not 1 or 2 channels of plain samples"));
                     }
-                    let valid_bits = valid
-                        .filter(|&v| v > 0 && usize::from(v) < coding.bytes() * 8)
-                        .map(|v| v as u8);
+                    // Valid bits the song file has no word for (20 in 24, 12 in 16) are
+                    // told as the container's.
+                    let valid_bits = (valid.and_then(|v| u8::try_from(v).ok()))
+                        .filter(|&v| usize::from(v) < coding.bytes() * 8)
+                        .filter(|v| meloet_songfile::AUDIO_BITS.contains(v));
                     format = Some((coding, valid_bits, channels as u8, sample_rate));
                 }
                 b"data" => {
@@ -172,7 +174,8 @@ impl WavPcm {
     }
 
     /// The bits of a sample that hold sound: [`bits`](Self::bits), or fewer when the
-    /// extensible head says so (24 in 32). What the file row shows.
+    /// extensible head says so (24 in 32), one of `meloet_songfile::AUDIO_BITS`. What the file
+    /// row shows and the song file keeps.
     pub fn valid_bits(&self) -> u8 {
         self.valid_bits.unwrap_or_else(|| self.bits())
     }

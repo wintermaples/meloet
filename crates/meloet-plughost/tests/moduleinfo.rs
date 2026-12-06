@@ -186,6 +186,45 @@ fn without_the_library_of_this_os_the_plugin_is_loaded_and_broken() {
     }
 }
 
+/// `name` and then what no Unicode text has: a byte that is not UTF-8 on Linux, a surrogate
+/// without its pair on Windows. Both make a name of a folder.
+fn not_unicode(name: &str) -> std::ffi::OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        let mut bytes = name.as_bytes().to_vec();
+        bytes.push(0xFF);
+        std::ffi::OsString::from_vec(bytes)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStringExt;
+        let mut units: Vec<u16> = name.encode_utf16().collect();
+        units.push(0xD800);
+        std::ffi::OsString::from_wide(&units)
+    }
+}
+
+#[test]
+fn a_bundle_in_a_folder_whose_name_is_not_unicode_is_read() {
+    let dir = temp_dir("moduleinfo-not-unicode").join(not_unicode("曲"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let b = r#""Vendor": "Someone", "Sub Categories": "Instrument|Synth","#;
+    let frames = scan(&bundle(&dir, "Both", &moduleinfo(b), true));
+    let reverb = PluginKind::Effect(EffectCategory::Reverb);
+    let synth = PluginKind::Instrument(InstrumentCategory::Synth);
+    assert_eq!(
+        frames,
+        [
+            probing(A, "Täst A"),
+            described(A, "Täst A", "meloet tests", "1.0.0", reverb),
+            probing(B, "Täst B"),
+            described(B, "Täst B", "Someone", "", synth),
+            ScanOutput::Done,
+        ]
+    );
+}
+
 #[test]
 fn a_moduleinfo_that_does_not_read_is_passed_over_and_the_library_is_loaded() {
     let dir = temp_dir("moduleinfo-unread");

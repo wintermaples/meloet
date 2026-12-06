@@ -10,7 +10,8 @@ pub struct MidiInput {
 }
 
 impl MidiInput {
-    /// Joins the sequencer as "meloet" and starts the MIDI thread.
+    /// Starts listening to the OS's MIDI input (on Linux it joins the sequencer as "meloet")
+    /// and starts the MIDI thread.
     ///
     /// The sink first gets one `Added` for every keyboard that is already there, then `Ready`,
     /// then events and plug changes as they happen. See the crate docs for what the sink may do.
@@ -21,7 +22,7 @@ impl MidiInput {
         Self::start_boxed(options, Box::new(sink)).map_err(|(e, _)| e)
     }
 
-    /// [`MidiInput::start`] with a boxed sink. When the sequencer cannot be opened the sink
+    /// [`MidiInput::start`] with a boxed sink. When the MIDI input cannot be opened the sink
     /// comes back with the error; when the thread cannot be started it is gone.
     pub fn start_boxed(
         options: MidiOptions,

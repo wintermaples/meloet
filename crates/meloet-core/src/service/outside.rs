@@ -226,7 +226,14 @@ mod tests {
             return;
         }
         let name = format!("meloet-vkeys-x2-{}", std::process::id());
-        let synth = VirtualSynth::open(&name).unwrap();
+        let synth = match VirtualSynth::open(&name) {
+            Ok(synth) => synth,
+            Err(e) if cfg!(not(target_os = "linux")) => {
+                eprintln!("skipped: no virtual synth here ({e})");
+                return;
+            }
+            Err(e) => panic!("{e}"),
+        };
         let options = MidiOptions {
             accept_virtual: true,
             virtual_names: vec![name.clone()],
@@ -320,7 +327,14 @@ mod tests {
             return;
         }
         let name = format!("meloet-vkeys-clk-{}", std::process::id());
-        let synth = VirtualSynth::open(&name).unwrap();
+        let synth = match VirtualSynth::open(&name) {
+            Ok(synth) => synth,
+            Err(e) if cfg!(not(target_os = "linux")) => {
+                eprintln!("skipped: no virtual synth here ({e})");
+                return;
+            }
+            Err(e) => panic!("{e}"),
+        };
         let options = MidiOptions {
             accept_virtual: true,
             virtual_names: vec![name.clone()],

@@ -18,6 +18,9 @@ use crate::rt::{Ask, Tid};
 
 pub(crate) const ONLY_ITSELF: bool = true;
 
+/// MMCSS keeps no count of how long a thread runs without sleeping (see [`guard_rttime`]).
+pub(crate) const COUNTS_RUN_TIME: bool = false;
+
 /// "Pro Audio", NUL-terminated: no memory is taken to ask.
 const TASK_NAME: [u16; 10] = {
     let name = b"Pro Audio\0";

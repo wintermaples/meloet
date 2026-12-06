@@ -4113,9 +4113,18 @@ impl Worker {
                     Effect::ReferenceHeard { on, gain } => {
                         self.audio.command(EngineCommand::SetReference { on, gain });
                     }
-                    Effect::PickSettingsExport => {
-                        let folder = meloet_os::dirs::home_dir().filter(|d| d.is_dir());
-                        let name = crate::settings_file::FILE_NAME.to_owned();
+                    Effect::PickSettingsExport { again } => {
+                        let (folder, name) = match again {
+                            Some(path) => (
+                                path.parent().map(Path::to_path_buf),
+                                (path.file_name().unwrap_or_default().to_string_lossy())
+                                    .into_owned(),
+                            ),
+                            None => (
+                                meloet_os::dirs::home_dir().filter(|d| d.is_dir()),
+                                crate::settings_file::FILE_NAME.to_owned(),
+                            ),
+                        };
                         if !self.ask_shell(ShellRequest::PickSettingsExport { folder, name }) {
                             inputs.push_back(Input::SettingsExportPicked(None));
                         }
@@ -4546,11 +4555,16 @@ pub(crate) fn save_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Opt
 
 /// The name 「名前をつけて保存」 fills in: the one a save into `folder`, where the window starts,
 /// gives the song ([`meloet_songfile::new_folder_name`]), so that no folder of that name is
-/// there for the window to go into. Without a folder, the song's name.
+/// there for the window to go into; nor the name of `folder` itself, which [`split_save_as`]
+/// would read as a folder gone into (counted on from 「 2」). Without a folder, the song's name.
 pub(crate) fn save_as_name(folder: Option<&Path>, song: String) -> String {
-    match folder {
-        Some(folder) => meloet_songfile::new_folder_name(folder, &song),
-        None => song,
+    let Some(folder) = folder else {
+        return song;
+    };
+    let name = meloet_songfile::new_folder_name(folder, &song);
+    match crate::exporting::named_folder(folder, std::ffi::OsStr::new(&name)) {
+        true => meloet_songfile::new_folder_name(folder, &format!("{name} 2")),
+        false => name,
     }
 }
 

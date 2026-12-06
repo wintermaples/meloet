@@ -103,6 +103,38 @@ fn a_file_that_does_not_read_says_why_for_the_log() {
     assert_eq!(text, "a value breaks a rule of the song");
 }
 
+/// The valid bits of a wav's extensible head (20 in containers of 24, 12 in 16), as a song
+/// file may hold them: the song reads, each as the next number the song file has, and is
+/// written back so.
+#[test]
+fn bits_between_those_of_the_audio_table_read_as_the_next_one_up() {
+    for (bits, read) in [
+        (20, 24),
+        (12, 16),
+        (1, 8),
+        (8, 8),
+        (17, 24),
+        (33, 64),
+        (64, 64),
+    ] {
+        let mut v = vocal_json();
+        v["song"]["audio"][0]["bits"] = json!(bits);
+        let song = decode(&serde_json::to_vec(&v).unwrap()).expect("the song reads");
+        assert_eq!(song.doc.audio[0].bits, Some(read), "{bits}");
+        let back: Value = serde_json::from_slice(&encode(&song)).unwrap();
+        assert_eq!(back["song"]["audio"][0]["bits"], read, "{bits}");
+    }
+    // And so does the recovery file that wraps such a song.
+    let mut v = vocal_json();
+    v["song"]["audio"][0]["bits"] = json!(20);
+    let cause = crate::recovery::Cause::Sudden;
+    let recovery = crate::recovery::encode(&vocal_song(), None, cause, 1);
+    let mut file: Value = serde_json::from_slice(&recovery).unwrap();
+    file["song"] = v;
+    let back = crate::recovery::decode(&serde_json::to_vec(&file).unwrap()).expect("it reads");
+    assert_eq!(back.song.doc.audio[0].bits, Some(24));
+}
+
 #[test]
 fn vocal_tracks_and_audio_that_cannot_be_do_not_read() {
     assert!(reads(&vocal_json()));
@@ -114,7 +146,12 @@ fn vocal_tracks_and_audio_that_cannot_be_do_not_read() {
     fn track(v: &mut Value) -> &mut Value {
         &mut v["song"]["tracks"][1]
     }
-    assert!(broken(&|v| v["song"]["audio"][0]["bits"] = json!(12)));
+    for bits in [0, 65, 255] {
+        assert!(
+            broken(&|v| v["song"]["audio"][0]["bits"] = json!(bits)),
+            "{bits}"
+        );
+    }
     // The kind and the input.
     assert!(broken(&|v| track(v)["kind"] = json!("drums")));
     assert!(broken(&|v| track(v)["input"] = json!("mono3")));

@@ -51,6 +51,69 @@ struct Out {
     under_way: bool,
 }
 
+/// A read of no bytes, which is over when the first byte arrives or the other end closes. One
+/// under way when this is dropped (a wait that unwinds) is called off and waited for, so the
+/// pipe never writes to `op` once it is gone. Not moved while a read is under way: the pipe
+/// holds a pointer to `op`.
+struct FirstByte {
+    pipe: HANDLE,
+    op: OVERLAPPED,
+    nothing: [u8; 1],
+    under_way: bool,
+}
+
+impl FirstByte {
+    fn new(pipe: HANDLE, over: HANDLE) -> FirstByte {
+        // SAFETY: an all-zero OVERLAPPED is a valid one.
+        let mut op: OVERLAPPED = unsafe { std::mem::zeroed() };
+        op.hEvent = over;
+        FirstByte {
+            pipe,
+            op,
+            nothing: [0],
+            under_way: false,
+        }
+    }
+
+    /// Starts the read: true while it is under way, false when it is over already.
+    fn start(&mut self) -> bool {
+        // SAFETY: a read of no bytes into `nothing`; `op` and `nothing` stay where they are
+        // until the read is over (`call_off`, `drop`).
+        self.under_way = unsafe {
+            ReadFile(
+                self.pipe,
+                self.nothing.as_mut_ptr(),
+                0,
+                null_mut(),
+                &mut self.op,
+            ) == 0
+                && GetLastError() == ERROR_IO_PENDING
+        };
+        self.under_way
+    }
+
+    /// Calls the read off and waits for its end: whether something arrived (or the other end
+    /// closed) before it was called off.
+    fn call_off(&mut self) -> bool {
+        self.under_way = false;
+        let mut read = 0;
+        // SAFETY: the read of `op` on this pipe; GetOverlappedResult waits until it is over.
+        unsafe {
+            CancelIoEx(self.pipe, &self.op);
+            GetOverlappedResult(self.pipe, &self.op, &mut read, 1) != 0
+                || GetLastError() != ERROR_OPERATION_ABORTED
+        }
+    }
+}
+
+impl Drop for FirstByte {
+    fn drop(&mut self) {
+        if self.under_way {
+            self.call_off();
+        }
+    }
+}
+
 pub(crate) struct Channel {
     pipe: OwnedHandle,
     /// Signalled when the read under way is over; until reset by hand.
@@ -211,28 +274,17 @@ impl Channel {
         let Ok(over) = again(&self.read_over) else {
             return true;
         };
-        // SAFETY: an all-zero OVERLAPPED is a valid one.
-        let mut op: OVERLAPPED = unsafe { std::mem::zeroed() };
-        op.hEvent = over;
-        let mut nothing = [0u8; 1];
-        // SAFETY: a read of no bytes; `op` lives until the read is over: when ReadFile says
-        // so, when the event says so, or else when it was cancelled and GetOverlappedResult,
-        // which waits for that, returns. Whatever `wait` does, the event is looked at here.
-        unsafe {
-            if ReadFile(self.handle(), nothing.as_mut_ptr(), 0, null_mut(), &mut op) != 0
-                || GetLastError() != ERROR_IO_PENDING
-            {
-                return true;
-            }
-            wait(over);
-            if WaitForSingleObject(over, 0) == WAIT_OBJECT_0 {
-                return true;
-            }
-            CancelIoEx(self.handle(), &op);
-            let mut read = 0;
-            GetOverlappedResult(self.handle(), &op, &mut read, 1) != 0
-                || GetLastError() != ERROR_OPERATION_ABORTED
+        let mut read = FirstByte::new(self.handle(), over);
+        if !read.start() {
+            return true;
         }
+        wait(over);
+        // SAFETY: a live event. Whatever `wait` did, it is looked at here.
+        if unsafe { WaitForSingleObject(over, 0) } == WAIT_OBJECT_0 {
+            read.under_way = false;
+            return true;
+        }
+        read.call_off()
     }
 
     pub(crate) fn write_now(&self, buf: &[u8]) -> io::Result<usize> {
@@ -420,4 +472,37 @@ pub(crate) fn wait_readable_with(channel: &Channel, wait: impl FnOnce(HANDLE)) -
 
 pub(crate) fn wait_writable(channel: &Channel, timeout: Duration) -> bool {
     channel.writable(Some(timeout))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    use super::*;
+
+    /// A wait that unwinds leaves no read under way, which would write to a stack that is gone.
+    #[test]
+    fn a_wait_that_panics_leaves_no_read_under_way() {
+        let (ours, theirs) = pair().unwrap();
+        let mut given = None;
+        let unwound = catch_unwind(AssertUnwindSafe(|| {
+            wait_readable_with(&ours, |over| {
+                given = Some(over);
+                panic!("a wait that panics");
+            })
+        }));
+        assert!(unwound.is_err());
+        let over = given.expect("the wait was called");
+        // Nothing arrived: the event is set only by the read's end, which its cancel brings.
+        // SAFETY: the channel's own event, alive with it.
+        if unsafe { WaitForSingleObject(over, 0) } != WAIT_OBJECT_0 {
+            // Either end let go of would end the read, and it would write to the stack.
+            std::mem::forget((ours, theirs));
+            panic!("the read is still under way");
+        }
+        // The channel reads as before.
+        assert_eq!(write_now(&theirs, b"x").unwrap(), 1);
+        assert!(wait_readable(&ours, Duration::from_secs(10)));
+        assert_eq!(read_now(&ours, &mut [0; 4]).unwrap(), 1);
+    }
 }

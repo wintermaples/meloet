@@ -23,26 +23,29 @@ mod windows;
 #[cfg(windows)]
 use windows as os;
 
+use std::ffi::OsString;
 use std::path::Path;
 
 use meloet_plugin::PluginFormat;
 use meloet_plugin::launch::{self, Channel};
 
-fn value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+fn value<'a>(args: &'a [OsString], name: &str) -> Option<&'a str> {
     let at = args.iter().position(|a| a == name)?;
-    args.get(at + 1).map(String::as_str)
+    args.get(at + 1)?.to_str()
 }
 
 /// Every value of an option that may be given more than once.
-fn values(args: &[String], name: &str) -> Vec<String> {
+fn values(args: &[OsString], name: &str) -> Vec<String> {
     args.windows(2)
         .filter(|pair| pair[0] == name)
-        .map(|pair| pair[1].clone())
+        .filter_map(|pair| pair[1].to_str().map(str::to_owned))
         .collect()
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
+    // A bundle's path is the OS's, whatever its bytes: nothing here may stop on it before the
+    // scan's hello.
+    let args: Vec<OsString> = std::env::args_os().collect();
     let log = args.iter().any(|a| a == "--log");
     let handed = launch::take_stdio(log);
     os::process::begin();
@@ -57,7 +60,7 @@ fn main() {
         os::process::no_dump();
     }
 
-    let code = match args.get(1).map(String::as_str) {
+    let code = match args.get(1).and_then(|a| a.to_str()) {
         Some("host") => match (handed.input, handed.output) {
             (Some(control), Some(memory)) if launch::is_socket(&control) => {
                 let offline = args.iter().any(|a| a == launch::OFFLINE);
@@ -69,7 +72,9 @@ fn main() {
             _ => 2,
         },
         Some("scan") => {
-            let format = args.get(2).and_then(|f| PluginFormat::from_prefix(f));
+            let format = args
+                .get(2)
+                .and_then(|f| PluginFormat::from_prefix(f.to_str()?));
             match (format, args.get(3), handed.output) {
                 (Some(format), Some(bundle), Some(out)) => {
                     launch::low_priority();

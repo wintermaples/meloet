@@ -27,7 +27,9 @@ pub struct Facts {
     /// 1 or 2.
     pub channels: u8,
     /// The bits of a sample that hold sound, as the file says them (24 for a wav of 24 bits
-    /// in 32-bit containers); `None` for a kind without such a number (mp3, ogg).
+    /// in 32-bit containers), one of `meloet_songfile::AUDIO_BITS`; `None` for a kind without
+    /// such a number (mp3, ogg) and for a number not among them that symphonia reads (a flac
+    /// of 20 bits, an aiff of 12).
     pub bits: Option<u8>,
 }
 
@@ -145,7 +147,7 @@ impl Decoder {
         let bits = (params.bits_per_sample)
             .or_else(|| float_bits(params.codec))
             .and_then(|b| u8::try_from(b).ok())
-            .filter(|b| matches!(b, 8 | 16 | 24 | 32 | 64));
+            .filter(|b| meloet_songfile::AUDIO_BITS.contains(b));
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(params, &AudioDecoderOptions::default())
             .map_err(|e| failed(format!("no decoder: {e}")))?;

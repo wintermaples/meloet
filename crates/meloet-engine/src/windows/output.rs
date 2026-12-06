@@ -334,6 +334,9 @@ fn serve(
             return;
         }
     };
+    // The stream's client may be the endpoint's own: from here the stream holds it alone, so
+    // its last release comes before the event is closed (see [`Running`]).
+    drop(opened);
     let raised = crate::priority::raise_this("audio output");
     // SAFETY: a plain COM call on an initialized client.
     if let Err(e) = unsafe { stream.client.Start() } {

@@ -2272,6 +2272,8 @@ On every OS.
 | Pressing a row of 「歌の入口」 | Chooses that input at the press, as the advanced page does; it is no draft waiting for 「適用」 (an output is, because changing it interrupts the sound) | the lead's proposal chosen by the owner |
 | 「いまの大きさ」 under the inputs | Stays disabled until the meter there is built | the lead's proposal chosen by the owner |
 | An input that is there but cannot be opened | Says the text of "no input"; no text of its own | the lead's proposal chosen by the owner |
+| 「使わない」 | A choice that stays: no input is used when a microphone is plugged in later and after meloet starts again. While nothing was ever chosen, the first input that is plugged in is taken | the developers' reading (spec 3: inputs are handled the same as outputs) |
+| An input with nothing plugged in | Can be pressed, as such an output can (spec 2, the output and input row: "it can still be chosen") | spec 2 |
 
 ## A-36 Kontakt instruments
 

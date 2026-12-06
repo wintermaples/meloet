@@ -90,7 +90,7 @@ fn import_takes_the_file_keeps_it_once_and_leaves_the_output() {
     assert_eq!(*now, kept[0]);
     let wanted = mine();
     assert_eq!(now.output, output, "the output chosen stays");
-    assert_eq!(now.sound.input, None);
+    assert_eq!(now.sound.input, crate::settings::InputChoice::Pc);
     assert!(!now.pack_fetch);
     assert_eq!(now.scale, wanted.scale);
     assert_eq!(now.theme, wanted.theme);

@@ -39,7 +39,7 @@ pub(crate) fn mine() -> Settings {
     s.click.volume_db = -6.0;
     s.click.sound = ClickSound::Cowbell;
     s.click.when = ClickWhen::RecordingOnly;
-    s.sound.input = Some("alsa:mic".into());
+    s.sound.input = crate::settings::InputChoice::Chosen("alsa:mic".into());
     s.sound.buffer = 512;
     s.sound.sample_rate = 44_100;
     s.sound.record_format = RecordFormat::ALL[0];

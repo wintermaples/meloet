@@ -12,8 +12,8 @@ use windows_sys::Win32::Foundation::{
     INVALID_HANDLE_VALUE, LocalFree,
 };
 use windows_sys::Win32::Security::Authorization::{
-    ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
-    GetNamedSecurityInfoW, GetSecurityInfo, SDDL_REVISION_1, SE_FILE_OBJECT, SetSecurityInfo,
+    ConvertStringSecurityDescriptorToSecurityDescriptorW, GetNamedSecurityInfoW, GetSecurityInfo,
+    SDDL_REVISION_1, SE_FILE_OBJECT, SetSecurityInfo,
 };
 use windows_sys::Win32::Security::{
     ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_SIZE_INFORMATION, AclSizeInformation,
@@ -444,8 +444,9 @@ pub(crate) fn online_only(meta: &Metadata) -> bool {
 /// Only the user, the system and the administrators may enter: what the person's own
 /// folders under their profile let in (as root may enter a 0700 folder on Linux). The folder
 /// does not take the permissions of the folder it is in, which may let others in (a `TEMP`
-/// outside the profile); what is made inside takes these.
-const PRIVATE: &str = "D:P(A;OICI;FA;;;{user})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+/// outside the profile); what is made inside takes these. The user owns it, also when the
+/// process is elevated, whose objects would otherwise belong to the Administrators group.
+const PRIVATE: &str = "O:{user}D:P(A;OICI;FA;;;{user})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
 
 pub(crate) fn private_dir(dir: &Path, uid: u32) -> io::Result<bool> {
     let me = user::sid().ok_or_else(|| io::Error::other("the user of this process is unknown"))?;
@@ -676,18 +677,7 @@ struct Private {
 
 impl Private {
     fn of(user: &[u8]) -> io::Result<Private> {
-        let mut text = std::ptr::null_mut();
-        // SAFETY: `user` is a whole SID; `text` is writable and freed below.
-        if unsafe { ConvertSidToStringSidW(user.as_ptr() as PSID, &mut text) } == 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: on success `text` is a NUL-terminated wide string, read before it is freed.
-        let sid = unsafe {
-            let len = (0..).take_while(|&i| *text.add(i) != 0).count();
-            let sid = String::from_utf16_lossy(std::slice::from_raw_parts(text, len));
-            LocalFree(text.cast());
-            sid
-        };
+        let sid = user::text_of(user)?;
         let sddl: Vec<u16> = (PRIVATE.replace("{user}", &sid).encode_utf16())
             .chain([0])
             .collect();
@@ -1090,6 +1080,26 @@ mod tests {
         assert!(!private_dir(&dir.join("file"), me).unwrap(), "a file");
         assert!(private_dir(&dir.join("no/parent"), me).is_err());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// An elevated process would give what it makes to the Administrators group: the folder
+    /// names its owner itself.
+    #[test]
+    fn a_private_folder_is_made_with_this_user_as_its_owner() {
+        use windows_sys::Win32::Security::GetSecurityDescriptorOwner;
+
+        let me = user::sid().unwrap();
+        let private = Private::of(me).unwrap();
+        let (mut owner, mut defaulted) = (std::ptr::null_mut(), 0);
+        // SAFETY: a live descriptor; `owner` points into it, read while it lives.
+        unsafe {
+            assert_ne!(
+                GetSecurityDescriptorOwner(private.descriptor, &mut owner, &mut defaulted),
+                0
+            );
+            assert_eq!(user::bytes_of(owner), Some(me));
+        }
+        assert!(Private::of(&[1]).is_err(), "not a SID");
     }
 
     #[test]

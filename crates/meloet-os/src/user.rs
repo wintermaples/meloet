@@ -20,6 +20,13 @@ pub fn sid_text() -> Option<&'static str> {
     crate::imp::user::sid_text()
 }
 
+/// Windows: the text of a whole SID given as bytes (`S-1-5-21-…`); an error when the bytes are
+/// not one.
+#[cfg(windows)]
+pub fn sid_text_of(sid: &[u8]) -> std::io::Result<String> {
+    crate::imp::user::text_of(sid)
+}
+
 /// Windows: the SID of a token's user, as bytes (a token opened with `TOKEN_QUERY`).
 #[cfg(windows)]
 pub fn token_sid(token: std::os::windows::io::BorrowedHandle<'_>) -> std::io::Result<Vec<u8>> {

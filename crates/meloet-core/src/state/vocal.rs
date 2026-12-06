@@ -12,7 +12,7 @@ use meloet_protocol::{
 use super::{Effect, Model, endpoint_view};
 use crate::play::{Cut, OpenInput};
 use crate::settings::{
-    BUFFER_CHOICES, MANUAL_LATENCY_MAX_US, MeasuredLatency, SAMPLE_RATE_CHOICES,
+    BUFFER_CHOICES, InputChoice, MANUAL_LATENCY_MAX_US, MeasuredLatency, SAMPLE_RATE_CHOICES,
 };
 
 /// What the rules know of the PC's input.
@@ -95,14 +95,17 @@ impl Model {
     }
 
     /// The input the vocal tracks record from: the one of the settings, else the one the
-    /// PC uses (the first that is plugged in).
+    /// PC uses (the first that is plugged in); none after 「使わない」.
     fn chosen_input(&self) -> Option<&Endpoint> {
         if let Some(stand_in) = &self.input.stand_in {
             return Some(stand_in);
         }
+        if self.sound.input == InputChoice::Off {
+            return None;
+        }
         let usable = |e: &&Endpoint| e.unusable().is_none() && e.node_name.is_some();
-        (self.sound.input.as_ref())
-            .and_then(|id| self.inputs().filter(usable).find(|e| &e.id == id))
+        (self.sound.input.chosen())
+            .and_then(|id| self.inputs().filter(usable).find(|e| e.id == id))
             .or_else(|| {
                 use meloet_devices::Availability as A;
                 let plugged = |want: A| {
@@ -338,6 +341,7 @@ impl Model {
         let busy = self.play.busy();
         let known = (input.as_ref())
             .is_none_or(|id| self.inputs().any(|e| &e.id == id && e.unusable().is_none()));
+        let input = InputChoice::from_command(input);
         if !busy && known && self.sound.input != input {
             self.sound.input = input;
             effects.push(Effect::SaveSettings(self.settings()));

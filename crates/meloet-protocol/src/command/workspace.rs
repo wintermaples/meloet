@@ -83,7 +83,7 @@ pub enum WorkspaceCommand {
     // kept with the PC's settings, not with the song; none is a step. What runs is in
     // `AudioView`. Nothing while counting in or recording.
     /// 「入口」: the PC's input the vocal tracks record from, by `EndpointView::id`. `None`:
-    /// the one the PC uses.
+    /// 「使わない」, no input even when one is plugged in.
     SettingsSelectInput {
         input: Option<String>,
     },

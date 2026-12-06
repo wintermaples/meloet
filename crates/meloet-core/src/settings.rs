@@ -116,8 +116,8 @@ impl Default for ClickSettings {
 /// The advanced sound settings (spec 3, 33-A). They belong to the PC, not to a song.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SoundSettings {
-    /// The id of the input the vocal tracks record from. `None`: the one the PC uses.
-    pub input: Option<String>,
+    /// The input the vocal tracks record from.
+    pub input: InputChoice,
     /// The frames and the rate meloet asks for; what runs is the PC's to decide.
     pub buffer: u32,
     pub sample_rate: u32,
@@ -126,6 +126,32 @@ pub struct SoundSettings {
     pub manual_latency_us: Option<u32>,
     /// 「測った数」, one for each output, input and sample rate measured.
     pub measured: Vec<MeasuredLatency>,
+}
+
+/// Which input the vocal tracks record from (spec 3: inputs are handled as outputs).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum InputChoice {
+    /// The person has chosen none: the one the PC uses (the first that is plugged in).
+    #[default]
+    Pc,
+    /// 「使わない」: no input, even when one is plugged in.
+    Off,
+    /// The id of the input chosen.
+    Chosen(String),
+}
+
+impl InputChoice {
+    /// What `WorkspaceCommand::SettingsSelectInput` says: `None` is 「使わない」.
+    pub fn from_command(input: Option<String>) -> InputChoice {
+        input.map_or(InputChoice::Off, InputChoice::Chosen)
+    }
+
+    pub fn chosen(&self) -> Option<&str> {
+        match self {
+            InputChoice::Chosen(id) => Some(id),
+            InputChoice::Pc | InputChoice::Off => None,
+        }
+    }
 }
 
 /// What 「遅れを測る」 found: `x_us` is what the round trip takes more than the PC says
@@ -151,7 +177,7 @@ pub const MANUAL_LATENCY_MAX_US: u32 = 500_000;
 impl Default for SoundSettings {
     fn default() -> Self {
         SoundSettings {
-            input: None,
+            input: InputChoice::Pc,
             buffer: DEFAULT_BUFFER,
             sample_rate: DEFAULT_SAMPLE_RATE,
             record_format: RecordFormat::default(),
@@ -332,6 +358,10 @@ struct OnDisk {
     plugin_formats: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     input: Option<String>,
+    /// 「使わない」 was chosen for the input. Missing (a file from before it was kept): an
+    /// `input` chosen, else the one the PC uses.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    input_off: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     buffer: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -386,7 +416,10 @@ fn places_once(places: Vec<PathBuf>) -> Vec<PathBuf> {
 fn sound_from_disk(disk: &mut OnDisk) -> SoundSettings {
     let default = SoundSettings::default();
     SoundSettings {
-        input: disk.input.take(),
+        input: match disk.input.take() {
+            _ if disk.input_off => InputChoice::Off,
+            id => id.map_or(InputChoice::Pc, InputChoice::Chosen),
+        },
         buffer: (disk.buffer.filter(|b| BUFFER_CHOICES.contains(b))).unwrap_or(default.buffer),
         sample_rate: (disk.sample_rate.filter(|r| SAMPLE_RATE_CHOICES.contains(r)))
             .unwrap_or(default.sample_rate),
@@ -711,7 +744,8 @@ fn to_disk(settings: &Settings) -> OnDisk {
             })
             .collect(),
         plugin_formats: shelf.plugin_formats.clone(),
-        input: settings.sound.input.clone(),
+        input: settings.sound.input.chosen().map(str::to_owned),
+        input_off: settings.sound.input == InputChoice::Off,
         buffer: Some(settings.sound.buffer),
         sample_rate: Some(settings.sound.sample_rate),
         record_bits: Some(settings.sound.record_format.bits()),
@@ -858,7 +892,7 @@ mod tests {
                 plugin_formats: vec!["lv2:urn:x:synth".into()],
             },
             sound: SoundSettings {
-                input: Some("alsa_card.usb-mic:analog-input-mic".into()),
+                input: InputChoice::Chosen("alsa_card.usb-mic:analog-input-mic".into()),
                 buffer: 128,
                 sample_rate: 44_100,
                 record_format: RecordFormat::Bits32,
@@ -943,6 +977,46 @@ mod tests {
         let text = std::fs::read_to_string(dir.join("settings.json")).unwrap();
         assert!(text.contains("\"output\": null"), "{text}");
         assert_eq!(load(&dir), Settings::default());
+    }
+
+    #[test]
+    fn no_input_is_kept_apart_from_an_input_never_chosen() {
+        let dir = temp_dir("input-off");
+        let off = Settings {
+            sound: SoundSettings {
+                input: InputChoice::Off,
+                ..SoundSettings::default()
+            },
+            ..Settings::default()
+        };
+        save(&dir, &off).unwrap();
+        assert_eq!(load(&dir), off);
+        let json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("settings.json")).unwrap())
+                .unwrap();
+        assert_eq!(json["input_off"], true);
+        assert!(json.get("input").is_none());
+
+        save(&dir, &Settings::default()).unwrap();
+        let text = std::fs::read_to_string(dir.join("settings.json")).unwrap();
+        assert!(!text.contains("input"), "{text}");
+
+        // Files from before 「使わない」 was kept.
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{ "version": 1, "output": null, "input": "usb:mic" }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            load(&dir).sound.input,
+            InputChoice::Chosen("usb:mic".into())
+        );
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{ "version": 1, "output": null }"#,
+        )
+        .unwrap();
+        assert_eq!(load(&dir).sound.input, InputChoice::Pc);
     }
 
     #[test]

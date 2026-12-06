@@ -9,7 +9,7 @@ use meloet_protocol::{
 };
 
 use super::*;
-use crate::settings::MeasuredLatency;
+use crate::settings::{InputChoice, MeasuredLatency};
 use crate::vocalrec::Marks;
 use meloet_protocol::SongCommand;
 use meloet_protocol::TimelineCommand;
@@ -321,7 +321,7 @@ fn no_input_is_said_and_shown() {
         }),
     );
     assert!(
-        matches!(&effects[..], [Effect::SaveSettings(s)] if s.sound.input.as_deref() == Some("card:line"))
+        matches!(&effects[..], [Effect::SaveSettings(s)] if s.sound.input.chosen() == Some("card:line"))
     );
     assert_eq!(m.view().inputs.chosen.as_deref(), Some("card:line"));
     assert_eq!(m.view().inputs.list.len(), 2);
@@ -1308,7 +1308,7 @@ fn the_inputs_windows_lists_are_chosen_kept_opened_and_measured_with() {
     let [Effect::SaveSettings(saved)] = &effects[..] else {
         panic!("{effects:?}");
     };
-    assert_eq!(saved.sound.input.as_deref(), Some(WIN_MIC2));
+    assert_eq!(saved.sound.input.chosen(), Some(WIN_MIC2));
     assert_eq!(m.view().inputs.chosen.as_deref(), Some(WIN_MIC2));
 
     // Kept: the next start chooses it again.
@@ -1401,6 +1401,55 @@ fn the_inputs_windows_lists_are_chosen_kept_opened_and_measured_with() {
             reason: LatencyFailure::NoInput
         })
     );
+}
+
+#[test]
+fn no_input_chosen_stays_none_while_never_chosen_takes_the_first_plugged_in() {
+    let all = || vec![windows_mic(), windows_mic2(), windows_line()];
+    let opens = |effects: &[Effect]| {
+        effects
+            .iter()
+            .any(|e| matches!(e, Effect::OpenInput { .. }))
+    };
+    let mut m = windows_running(Settings::default(), all());
+    assert_eq!(
+        m.view().inputs.chosen.as_deref(),
+        Some(WIN_MIC),
+        "never chosen"
+    );
+
+    // 「使わない」: none, and kept at once.
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectInput { input: None }),
+    );
+    let [Effect::SaveSettings(saved)] = &effects[..] else {
+        panic!("{effects:?}");
+    };
+    assert_eq!(saved.sound.input, InputChoice::Off);
+    assert_eq!(m.view().inputs.chosen, None);
+
+    // A vocal track opens no input, and a microphone plugged in later is not taken.
+    let effects = cmd(&mut m, Command::Tracks(TracksCommand::AddVocalTrack));
+    assert!(!opens(&effects), "{effects:?}");
+    let effects = m.handle(windows_pc(vec![windows_line()]));
+    assert!(!opens(&effects), "{effects:?}");
+    let effects = m.handle(windows_pc(all()));
+    assert!(!opens(&effects), "{effects:?}");
+    assert_eq!(m.view().inputs.chosen, None);
+
+    // Kept over a restart.
+    let mut m = windows_running((**saved).clone(), all());
+    assert_eq!(m.view().inputs.chosen, None);
+
+    // A microphone chosen again is used.
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectInput {
+            input: Some(WIN_MIC2.into()),
+        }),
+    );
+    assert_eq!(m.view().inputs.chosen.as_deref(), Some(WIN_MIC2));
 }
 
 #[test]

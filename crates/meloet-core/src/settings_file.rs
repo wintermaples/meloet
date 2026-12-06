@@ -28,11 +28,12 @@ const VERSION: u32 = 1;
 
 /// The fields of `settings.json` that are not written: they name a device of this PC, or
 /// are the sound pack's fetch.
-const LEFT_OUT: [&str; 7] = [
+const LEFT_OUT: [&str; 8] = [
     "version",
     "output",
     "output_name",
     "input",
+    "input_off",
     "measured_latency_2",
     "pack_fetch",
     "render_threads",

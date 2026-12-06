@@ -408,6 +408,27 @@ describe("sound settings", () => {
     ]);
   });
 
+  it("front:「使わない」is the selected row when core says no input is chosen, even with a microphone plugged in", () => {
+    const state = withSettings(false);
+    state.inputs.list = [endpoint({ id: "{0.0.1.00000000}.{mic}", name: "マイク", device: "Realtek(R) Audio" })];
+    state.inputs.chosen = null;
+    show(SettingsDialog, state);
+    const rows = qa('[data-test="endpoint-row"]').slice(4, 6);
+    expect(rows[1]!.textContent).toContain("使わない");
+    expect(rows.map((r) => r.dataset.selected)).toEqual(["false", "true"]);
+  });
+
+  it("front: an input with nothing plugged in can still be chosen, as an output can (spec 2 \"Output and input row\")", () => {
+    const state = withSettings(false);
+    state.inputs.list = [endpoint({ id: "line-in", name: "ライン入力", availability: "no" })];
+    show(SettingsDialog, state);
+    const row = qa('[data-test="endpoint-row"]')[4]!;
+    expect(row.textContent).toContain("何もささっていません");
+    expect(row.dataset.disabled).toBe("false");
+    row.querySelector<HTMLButtonElement>(".pick")!.click();
+    expect(app.sent).toEqual([{ type: "settingsSelectInput", input: "line-in" }]);
+  });
+
   it("when the PC has not chosen a plugged-in input (other inputs are plugged in too), show the text to choose it in PC settings instead of「さすと…」", () => {
     const state = withSettings(false);
     state.inputs.list = [

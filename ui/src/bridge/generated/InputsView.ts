@@ -4,8 +4,9 @@ import type { EndpointView } from "./EndpointView";
 export type InputsView = { list: Array<EndpointView>, 
 /**
  * The input the vocal tracks record from, by `EndpointView::id`: the one of
- * `WorkspaceCommand::SettingsSelectInput`, else the one the PC uses. `None`: the PC has no
- * input meloet can use; every vocal track says 「入口なし ▾」.
+ * `WorkspaceCommand::SettingsSelectInput`, else (none chosen yet, or the chosen one gone)
+ * the one the PC uses. `None`: 「使わない」 was chosen, or the PC has no input meloet can
+ * use; every vocal track says 「入口なし ▾」.
  */
 chosen: string | null, 
 /**

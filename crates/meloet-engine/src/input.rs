@@ -623,8 +623,8 @@ impl RunningInput {
 
 /// The largest block of the input the engine takes whole; a longer one counts as lost.
 const FEED_BLOCK_FRAMES: usize = 8_192;
-/// How many blocks in a row may find a whole block more than they need before the feed
-/// lets the oldest go.
+/// How many blocks of the output in a row may find a whole block more than they need before
+/// the feed lets the oldest go.
 const FEED_PATIENCE: u32 = 64;
 
 /// The engine's end of the monitor ring: the input, a block of the output at a time.
@@ -634,6 +634,13 @@ const FEED_PATIENCE: u32 = 64;
 /// that finds too little plays silence and takes nothing, which is how the feed comes to
 /// wait one block behind; one that finds more than a block too much, for long, lets the
 /// oldest go, so the voice does not stay late after a hiccup.
+///
+/// The input's blocks may be longer than the output's: on Windows a packet of the capture
+/// engine's period (10 ms) comes while the output runs at a shorter period. What waits then
+/// swings by a whole input block between two of them, so "a block" in the rules is the
+/// longer of the two, and the oldest are let go only right after an input block came in,
+/// down to that block and one of the output. Where the input's blocks are no longer than the
+/// output's, as on Linux, the rules are the output's block alone.
 pub struct InputFeed {
     reader: InputRingReader,
     meters: Arc<InputMeters>,
@@ -647,6 +654,8 @@ pub struct InputFeed {
     /// The device block being rendered has its frames.
     live: bool,
     ahead: u32,
+    /// The frames of the last input block that had any.
+    input_block: usize,
 }
 
 impl InputFeed {
@@ -663,6 +672,7 @@ impl InputFeed {
             channels,
             live: false,
             ahead: 0,
+            input_block: 0,
         }
     }
 
@@ -692,8 +702,13 @@ impl InputFeed {
             self.meters.set_monitoring(wanted);
         }
         let capacity = self.capacity();
+        let mut came = false;
         while let Some(header) = self.reader.pop(&mut self.scratch) {
             let n = (header.frames as usize).min(capacity);
+            if n > 0 {
+                self.input_block = n;
+                came = true;
+            }
             if self.frames + n > capacity {
                 self.skip(self.frames + n - capacity);
             }
@@ -710,16 +725,31 @@ impl InputFeed {
             }
             self.frames += n;
         }
+        // "A block" of the rules is the longer of the two. With longer input blocks a drop
+        // keeps a whole input block and an output block, and comes only right after an input
+        // block came in: until each later one comes, what waits then stays above a block of
+        // the output, whatever the phase between the two.
+        let unit = if block == 0 {
+            0
+        } else {
+            block.max(self.input_block)
+        };
+        let (keep, now) = match unit > block {
+            true => (unit + block, came),
+            false => (block, true),
+        };
         if !wanted {
             self.skip(self.frames);
             self.ahead = 0;
-        } else if self.frames > 3 * block {
-            self.skip(self.frames - block);
-            self.ahead = 0;
-        } else if self.frames >= 2 * block && block > 0 {
+        } else if self.frames > 3 * unit {
+            if now {
+                self.skip(self.frames - keep);
+                self.ahead = 0;
+            }
+        } else if self.frames >= block + unit && block > 0 {
             self.ahead += 1;
-            if self.ahead > FEED_PATIENCE {
-                self.skip(self.frames - block);
+            if self.ahead > FEED_PATIENCE && now {
+                self.skip(self.frames - keep);
                 self.ahead = 0;
             }
         } else {
@@ -960,5 +990,403 @@ mod tests {
             Some(240_000),
             "frames count on while the ring is not fed"
         );
+    }
+
+    /// The feed of one channel, its ring and a bus. Frame `n` of the input is the sample
+    /// `n % WRAP + 1`, so what the bus plays says which frames it played, and 0 is silence.
+    struct Feed {
+        tx: InputRingWriter,
+        feed: InputFeed,
+        bus: Vec<Box<[f32]>>,
+        given: u64,
+    }
+
+    /// Whole numbers this far are exact in an f32.
+    const WRAP: u64 = 1 << 22;
+
+    fn sample(frame: u64) -> f32 {
+        (frame % WRAP + 1) as f32
+    }
+
+    impl Feed {
+        fn new() -> Feed {
+            let (tx, rx) = input_ring(1, 48_000, MONITOR_RING_SECONDS);
+            Feed {
+                tx,
+                feed: InputFeed::new(rx, Arc::new(InputMeters::default())),
+                bus: vec![vec![0.0; 2_048].into_boxed_slice()],
+                given: 0,
+            }
+        }
+
+        fn input(&mut self, frames: usize) {
+            let data: Vec<f32> = (self.given..self.given + frames as u64)
+                .map(sample)
+                .collect();
+            assert!(self.tx.push(block(self.given, frames as u32), &data));
+            self.given += frames as u64;
+        }
+
+        /// One block of the output: the first frame it played, `None` for silence.
+        fn output(&mut self, frames: usize) -> Option<u64> {
+            let live = self.feed.begin(frames, true);
+            self.feed.take(frames, &mut self.bus);
+            let played = &self.bus[0][..frames];
+            if !live || frames == 0 {
+                assert!(played.iter().all(|x| *x == 0.0));
+                return None;
+            }
+            // The frame of that sample among the last WRAP given; the feed holds far fewer.
+            let last = self.given - 1;
+            let first = last - (last + WRAP - (played[0] as u64 - 1)) % WRAP;
+            for (i, x) in played.iter().enumerate() {
+                assert_eq!(*x, sample(first + i as u64), "frames of a block in a row");
+            }
+            Some(first)
+        }
+    }
+
+    /// An input and an output on clocks of their own.
+    struct Clocks {
+        /// The lengths of the input's blocks, over and over.
+        packets: &'static [usize],
+        output: usize,
+        /// The input's clock against the output's: 1.002 is 0.2 % fast.
+        speed: f64,
+        /// The most a block of the input comes late, in frames of the output.
+        late: f64,
+        /// Where the output's blocks start, as a share of one.
+        phase: f64,
+        seconds: f64,
+        /// Every so many blocks the output's thread is held up for so many: they never come.
+        held: (u64, u64),
+    }
+
+    /// What the output played after its first second.
+    #[derive(Debug)]
+    struct Heard {
+        silent: u32,
+        dropped: u64,
+        /// From a frame's capture to the start of the block that plays it, in frames.
+        ages: (f64, f64),
+        last_age: f64,
+        /// The longest run of silent blocks.
+        longest_silence: u32,
+        /// The frames of the blocks that never came.
+        missed: u64,
+    }
+
+    fn run(clocks: Clocks) -> Heard {
+        const RATE: f64 = 48_000.0;
+        let mut feed = Feed::new();
+        let mut random = 0x2545_f491_4f6c_dd1d_u64;
+        let mut packet = 0;
+        let mut came = 0.0f64;
+        let mut arrival = |given: u64, len: usize| {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            let late = clocks.late * (random % 1_000) as f64 / 1_000.0;
+            came = came.max((given + len as u64) as f64 / clocks.speed + late);
+            came
+        };
+        let mut next_in = arrival(0, clocks.packets[0]);
+        let mut heard = Heard {
+            silent: 0,
+            dropped: 0,
+            ages: (f64::MAX, 0.0),
+            last_age: 0.0,
+            longest_silence: 0,
+            missed: 0,
+        };
+        let (mut next, mut silence) = (None, 0);
+        let mut block = 0u64;
+        loop {
+            let at = (block as f64 + clocks.phase) * clocks.output as f64;
+            if at > clocks.seconds * RATE {
+                return heard;
+            }
+            if next_in <= at {
+                feed.input(clocks.packets[packet % clocks.packets.len()]);
+                packet += 1;
+                let len = clocks.packets[packet % clocks.packets.len()];
+                next_in = arrival(feed.given, len);
+                continue;
+            }
+            block += 1;
+            let (every, blocks) = clocks.held;
+            if every > 0 && block.is_multiple_of(every) {
+                block += blocks;
+                if at >= RATE {
+                    heard.missed += blocks * clocks.output as u64;
+                }
+            }
+            let first = feed.output(clocks.output);
+            if at < RATE {
+                next = first.map(|f| f + clocks.output as u64).or(next);
+                continue;
+            }
+            let Some(first) = first else {
+                heard.silent += 1;
+                silence += 1;
+                heard.longest_silence = heard.longest_silence.max(silence);
+                continue;
+            };
+            silence = 0;
+            if let Some(next) = next {
+                assert!(first >= next, "frame {first} after {next}");
+                heard.dropped += first - next;
+            }
+            next = Some(first + clocks.output as u64);
+            let age = at - (first + 1) as f64 / clocks.speed;
+            heard.ages = (heard.ages.0.min(age), heard.ages.1.max(age));
+            heard.last_age = age;
+        }
+    }
+
+    fn steady(packets: &'static [usize], output: usize, phase: f64) -> Heard {
+        run(Clocks {
+            packets,
+            output,
+            speed: 1.0,
+            late: 0.0,
+            phase,
+            seconds: 10.0,
+            held: (0, 0),
+        })
+    }
+
+    #[test]
+    fn input_blocks_longer_than_the_output_s_are_heard_whole_and_as_late_as_they_must_be() {
+        for output in [128, 64, 256] {
+            for phase in [0.1, 0.35, 0.6, 0.85] {
+                let heard = steady(&[480], output, phase);
+                eprintln!("480 in, {output} out, phase {phase}: {heard:?}");
+                assert_eq!((heard.silent, heard.dropped), (0, 0), "{output} {phase}");
+                // A frame waits for the rest of its input block, then for at most two blocks
+                // of the output; the same for every frame.
+                let (low, high) = heard.ages;
+                assert!(high - low < 1e-6, "{output} {phase}: {low} to {high}");
+                assert!(low > 480.0 && high < (480 + 2 * output) as f64, "{low}");
+            }
+        }
+        // A microphone at 48 kHz in a stream at 44.1 kHz: 448 or 449 frames a block.
+        let heard = steady(&[448, 449, 449, 448, 449], 128, 0.3);
+        assert_eq!((heard.silent, heard.dropped), (0, 0));
+        assert!(heard.ages.1 < (449 + 256) as f64, "{heard:?}");
+    }
+
+    #[test]
+    fn input_blocks_as_long_as_the_output_s_on_clocks_of_their_own() {
+        for phase in [0.1, 0.5, 0.9] {
+            let heard = steady(&[480], 480, phase);
+            assert_eq!((heard.silent, heard.dropped), (0, 0), "{phase}");
+            assert!(heard.ages.0 > 480.0 && heard.ages.1 < 960.0, "{heard:?}");
+        }
+    }
+
+    #[test]
+    fn input_blocks_that_come_a_little_late_or_at_once_are_heard_whole() {
+        // Up to 2 ms late, every block on its own: after the first second the voice has
+        // waited for the latest it saw, and nothing is let go.
+        for output in [128, 64, 256] {
+            let heard = run(Clocks {
+                packets: &[480],
+                output,
+                speed: 1.0,
+                late: 96.0,
+                phase: 0.4,
+                seconds: 30.0,
+                held: (0, 0),
+            });
+            eprintln!("late 96, {output} out: {heard:?}");
+            assert_eq!(heard.dropped, 0, "{output}");
+            assert!(heard.silent <= 2 && heard.longest_silence <= 1, "{heard:?}");
+            assert!(heard.ages.1 < (480 + 2 * output + 96) as f64, "{heard:?}");
+        }
+        // Up to a whole block late: now and then two blocks come at once.
+        for output in [128, 256] {
+            let heard = run(Clocks {
+                packets: &[480],
+                output,
+                speed: 1.0,
+                late: 490.0,
+                phase: 0.4,
+                seconds: 30.0,
+                held: (0, 0),
+            });
+            eprintln!("late 490, {output} out: {heard:?}");
+            assert_eq!(heard.dropped, 0, "{output}");
+            assert!(heard.ages.1 < (480 + 3 * output + 490) as f64, "{heard:?}");
+        }
+    }
+
+    #[test]
+    fn an_output_held_up_lets_the_oldest_go_and_is_never_short_after() {
+        for output in [64usize, 128, 256] {
+            // More than three input blocks waiting at once, or more than one too many for long.
+            for lost in [1_440 / output + 1, 640 / output + 1] {
+                for phase in [0.1, 0.4, 0.7] {
+                    let heard = run(Clocks {
+                        packets: &[480],
+                        output,
+                        speed: 1.0,
+                        late: 0.0,
+                        phase,
+                        seconds: 60.0,
+                        held: (1_003, lost as u64),
+                    });
+                    eprintln!("held {lost} of {output}, phase {phase}: {heard:?}");
+                    assert_eq!(heard.silent, 0, "{output} {lost} {phase}");
+                    // What came while the output was held up is let go. The drop comes up to an
+                    // input block after the last one came, so the voice may stay up to that much
+                    // later than before: never more than two input blocks and an output block.
+                    let off = heard.dropped as f64 - heard.missed as f64;
+                    assert!(off.abs() < 2.0 * 480.0, "{heard:?}");
+                    assert!(heard.ages.1 < 4.0 * 480.0, "{heard:?}");
+                    assert!(heard.last_age < (2 * 480 + output) as f64, "{heard:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_drift_either_way_lets_the_oldest_go_or_waits_a_block_now_and_then() {
+        for output in [64usize, 128, 256] {
+            for phase in [0.1, 0.4, 0.7] {
+                for off in [0.0015, 0.002, 0.0025] {
+                    let drift = |speed: f64| {
+                        run(Clocks {
+                            packets: &[480],
+                            output,
+                            speed,
+                            late: 0.0,
+                            phase,
+                            seconds: 60.0,
+                            held: (0, 0),
+                        })
+                    };
+                    let frames = off * 59.0 * 48_000.0;
+                    // A fast input: the voice comes later until the oldest go; it never runs
+                    // short.
+                    let fast = drift(1.0 + off);
+                    let what = format!("{output} {phase} {off}: {fast:?}");
+                    assert_eq!(fast.silent, 0, "{what}");
+                    assert!((fast.dropped as f64 - frames).abs() < 3.0 * 480.0, "{what}");
+                    assert!(fast.ages.1 < 3.0 * 480.0, "{what}");
+                    // A slow input: now and then a block of silence, and nothing let go.
+                    let slow = drift(1.0 - off);
+                    let what = format!("{output} {phase} {off}: {slow:?}");
+                    assert_eq!((slow.dropped, slow.longest_silence), (0, 1), "{what}");
+                    let short = f64::from(slow.silent) * output as f64;
+                    assert!((short - frames).abs() < 3.0 * 480.0, "{what}");
+                    assert!(slow.ages.1 < (480 + 3 * output) as f64, "{what}");
+                }
+            }
+        }
+    }
+
+    /// The rules for an input whose blocks are no longer than the output's, as they read with
+    /// the output's block alone: where a block of the output starts, and whether it plays.
+    struct OneLength {
+        head: u64,
+        waiting: usize,
+        ahead: u32,
+    }
+
+    impl OneLength {
+        fn skip(&mut self, frames: usize) {
+            self.head += frames as u64;
+            self.waiting -= frames;
+        }
+
+        fn output(&mut self, block: usize) -> Option<u64> {
+            if self.waiting > 3 * block {
+                self.skip(self.waiting - block);
+                self.ahead = 0;
+            } else if self.waiting >= 2 * block && block > 0 {
+                self.ahead += 1;
+                if self.ahead > FEED_PATIENCE {
+                    self.skip(self.waiting - block);
+                    self.ahead = 0;
+                }
+            } else {
+                self.ahead = 0;
+            }
+            if block == 0 || self.waiting < block {
+                return None;
+            }
+            let first = self.head;
+            self.skip(block);
+            Some(first)
+        }
+    }
+
+    #[test]
+    fn input_blocks_no_longer_than_the_output_s_follow_the_output_s_block_alone() {
+        let mut random = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut roll = |n: u64| {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            random % n
+        };
+        let mut feed = Feed::new();
+        let mut rules = OneLength {
+            head: 0,
+            waiting: 0,
+            ahead: 0,
+        };
+        let sizes = [64, 128, 256, 1_024];
+        let mut block = 256;
+        let (mut played, mut silent, mut let_go) = (0, 0, 0u64);
+        for _ in 0..100_000 {
+            if roll(500) == 0 {
+                // The PC's quantum changes for both in one cycle, the input's block first: the
+                // feed counts in the input's last block until one of the new length comes.
+                block = sizes[roll(4) as usize];
+                feed.input(block);
+                rules.waiting += block;
+            }
+            // Mostly one of each a cycle, in either order; now and then a side stalls, an
+            // input block is shorter, or the output asks for no frames.
+            let inputs = match roll(40) {
+                0 => 0,
+                1 => 2 + roll(4) as usize,
+                _ => 1,
+            };
+            let outputs = match roll(40) {
+                0 => 0,
+                1 => 2 + roll(4) as usize,
+                _ => 1,
+            };
+            let input_first = roll(2) == 0;
+            for side in [input_first, !input_first] {
+                if side {
+                    for _ in 0..inputs {
+                        let frames = match roll(30) {
+                            0 => roll(block as u64 + 1) as usize,
+                            _ => block,
+                        };
+                        feed.input(frames);
+                        rules.waiting += frames;
+                    }
+                } else {
+                    for _ in 0..outputs {
+                        let frames = if roll(200) == 0 { 0 } else { block };
+                        let before = rules.head;
+                        let want = rules.output(frames);
+                        assert_eq!(feed.output(frames), want);
+                        let_go += rules.head - before - want.map_or(0, |_| frames as u64);
+                        match want {
+                            Some(_) => played += 1,
+                            None => silent += 1,
+                        }
+                    }
+                }
+            }
+        }
+        eprintln!("{played} played, {silent} silent, {let_go} frames let go");
+        assert!(played > 50_000 && silent > 1_000 && let_go > 10_000);
     }
 }

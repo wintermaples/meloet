@@ -6,9 +6,11 @@
 //! spins a while, then sleeps on a futex in slices. On the caller's side nothing allocates,
 //! locks or blocks without a time limit.
 //!
-//! Workers spin a while after a batch, then sleep on a futex until the next one. A real-time
-//! thread that never sleeps is stopped by the kernel once it passes `RLIMIT_RTTIME`; only a real sleep and wake-up starts its count
-//! again, so a worker kept busy without a pause naps for a moment now and then.
+//! Workers spin a while after a batch, then sleep on a futex until the next one. On Linux a
+//! real-time thread that never sleeps is stopped by the kernel once it passes `RLIMIT_RTTIME`;
+//! only a real sleep and wake-up starts its count again, so there a worker kept busy without a
+//! pause naps for a moment now and then. Where the OS keeps no such count
+//! ([`meloet_os::rt::COUNTS_RUN_TIME`]) it never naps.
 //!
 //! A helper thread raises the workers of a real-time crew one after another before their first
 //! job. Where only a thread can ask for its own priority (Windows' MMCSS), the helper tells the
@@ -249,6 +251,11 @@ struct Shared<S> {
     fit: AtomicU32,
     undecided: AtomicU32,
     realtime: bool,
+    /// A worker that has not slept for [`NAP_AFTER_NS`] naps: a real-time crew where the OS
+    /// counts how long such a thread runs without sleeping.
+    naps: bool,
+    #[cfg(test)]
+    napped: AtomicU32,
     /// What raises a worker, where a worker raises itself.
     raise: Option<Raise>,
     /// [`priority::drops`] when the crew was made.
@@ -350,6 +357,9 @@ impl<S: Send + 'static> Crew<S> {
             fit: AtomicU32::new(0),
             undecided: AtomicU32::new(0),
             realtime: raise.is_some(),
+            naps: raise.is_some() && meloet_os::rt::COUNTS_RUN_TIME,
+            #[cfg(test)]
+            napped: AtomicU32::new(0),
             raise,
             drops_at_start: priority::drops(),
             #[cfg(feature = "dev-hooks")]
@@ -728,11 +738,13 @@ fn serve<S>(shared: &Shared<S>, worker: usize, scratch: &mut S) -> bool {
             return true;
         }
         let now = monotonic_ns();
-        if shared.realtime && now - slept > NAP_AFTER_NS {
+        if shared.naps && now - slept > NAP_AFTER_NS {
             // Nobody changes `nap`: this sleeps, and the wake-up starts the kernel's count of
             // time run without sleeping again.
             futex::wait(&nap, 0, NAP_NS);
             slept = monotonic_ns();
+            #[cfg(test)]
+            shared.napped.fetch_add(1, SeqCst);
         }
         jitter.step(shared);
         if let Some(place) = claim(&shared.state) {
@@ -948,6 +960,46 @@ mod tests {
         assert!(hits.iter().all(|hit| hit.load(SeqCst) == 1));
         drop(crew);
         assert!(ended(ids[0]));
+    }
+
+    fn granted(_: Tid) -> Answer {
+        Ok((20, "test"))
+    }
+
+    /// A worker of a real-time crew that worked longer than [`NAP_AFTER_NS`] without a sleep
+    /// naps before its next job only where the OS counts how long it ran.
+    #[test]
+    fn a_busy_worker_naps_only_where_the_os_counts_its_run_time() {
+        let mut crew = Crew::start(1, Some(granted), || ());
+        settle(&crew);
+        assert_eq!(crew.fit(), 1);
+        for _ in 0..3 {
+            let taken = AtomicBool::new(false);
+            crew.run(&[0, 1], &[], 1, &mut (), u64::MAX, &|_, _| {
+                if on_worker() {
+                    taken.store(true, SeqCst);
+                    let until = monotonic_ns() + 2 * NAP_AFTER_NS;
+                    while monotonic_ns() < until {
+                        std::hint::spin_loop();
+                    }
+                } else {
+                    // Leaves the other job to the worker.
+                    let until = Instant::now() + Duration::from_secs(2);
+                    while !taken.load(SeqCst) && Instant::now() < until {
+                        std::hint::spin_loop();
+                    }
+                }
+            });
+            assert!(taken.load(SeqCst), "the worker took no job");
+        }
+        // The worker looked whether to nap before each job after the first.
+        let napped = crew.shared.napped.load(SeqCst);
+        match meloet_os::rt::COUNTS_RUN_TIME {
+            true => assert!(napped >= 2, "{napped}"),
+            false => assert_eq!(napped, 0),
+        }
+        // A crew of a normal priority never naps.
+        assert!(!Crew::new(1, CrewPriority::Normal, || ()).shared.naps);
     }
 
     #[test]

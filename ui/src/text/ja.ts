@@ -1919,30 +1919,30 @@ export const texts = {
   // is heard (not an old driver), and the keyboard part of the sound settings.
   "keyboardTrouble.cannotOpen": e(
     "{keyboard} が見つかりましたが、使えませんでした。さしなおしてみてください。",
-    "draft",
+    "user",
     { keyboard: "nanoKEY2" },
   ),
   "keyboardTrouble.heldByApp": e(
     "{keyboard} が見つかりましたが、使えませんでした。ほかのアプリが使っているかもしれません。そのアプリを閉じて、さしなおしてください。",
-    "draft",
+    "user",
     { keyboard: "nanoKEY2" },
   ),
   "keyboardTrouble.notWorking": e(
     "{device} がつながっていますが、PC がうまく動かせていません。さしなおすか、PC を再起動してみてください。",
-    "draft",
+    "user",
     { device: "MPK mini" },
   ),
   "keyboardTrouble.notWorkingDriver": e(
     "{device} がつながっていますが、PC がうまく動かせていません（ドライバ: {driver}）。さしなおすか、PC を再起動してみてください。",
-    "draft",
+    "user",
     { device: "MPK mini", driver: "USB オーディオ デバイス（Microsoft）" },
   ),
   "keyboardTrouble.oldDriver": e(
     "古い形の MIDI ドライバ {driver} が入っています。鍵盤が見えないのは、これが原因かもしれません。",
-    "draft",
+    "user",
     { driver: "KORG USB-MIDI Driver（KORG Inc.）" },
   ),
-  "keyboardTrouble.driver": e("{name}（{maker}）", "draft", { name: "KORG USB-MIDI Driver", maker: "KORG Inc." }),
+  "keyboardTrouble.driver": e("{name}（{maker}）", "user", { name: "KORG USB-MIDI Driver", maker: "KORG Inc." }),
   "status.outputChosen": e(
     "出口を{output}にしました。{track} が録音待機になっています。",
     "mock:F-Connect3",

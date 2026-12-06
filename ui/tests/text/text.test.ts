@@ -170,8 +170,8 @@ describe("source form", () => {
     for (const [k, e] of entries) expect(e.source, k).toMatch(/^(spec:\d|mock:[\w-]+|user|draft|builder)$/);
   });
 
-  it("draft text is only the proposals for the sound pack's 「手を加えたこと」 and why a keyboard is not heard (before the owner checks them)", () => {
-    const proposals = ["about.changes.", "keyboardTrouble."];
+  it("draft text is only the proposals for the sound pack's 「手を加えたこと」 (before the owner checks them)", () => {
+    const proposals = ["about.changes."];
     expect(entries.filter(([, e]) => e.source === "draft").every(([k]) => proposals.some((p) => k.startsWith(p)))).toBe(true);
   });
 });

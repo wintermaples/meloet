@@ -1356,7 +1356,7 @@ fn sync_dir(dir: &Path) {
 fn move_to(from: &Path, to: &Path) -> io::Result<()> {
     let dir = to.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
-    match fs::rename(from, to) {
+    match meloet_os::fs::rename(from, to) {
         Ok(()) => {}
         Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
             let mut part = to.as_os_str().to_owned();
@@ -1365,7 +1365,7 @@ fn move_to(from: &Path, to: &Path) -> io::Result<()> {
             let copied = (|| {
                 fs::copy(from, &part)?;
                 meloet_os::fs::sync_file(&part)?;
-                fs::rename(&part, to)
+                meloet_os::fs::rename(&part, to)
             })();
             if let Err(e) = copied {
                 let _ = fs::remove_file(&part);

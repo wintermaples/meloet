@@ -320,7 +320,8 @@ impl AudioStore {
         self.touch();
     }
 
-    /// Copies the file at `from` into the work place under its own name, as it is. A file
+    /// Copies the file at `from` into the work place under its own name, as it is (with `_`
+    /// after a name Windows takes for a device: `Aux.wav` is copied as `Aux_.wav`). A file
     /// of that name that is there already (in the song's folder or the work place) is
     /// used when it holds the same bytes; else the name gets " 2", " 3", …. So do names in
     /// `taken`: names of the song's table whose files are not found. Returns the name and
@@ -329,7 +330,7 @@ impl AudioStore {
         let work = (self.work_dir()).ok_or_else(|| io::Error::other("no work place"))?;
         fs::create_dir_all(&work)?;
         let original = (from.file_name())
-            .map(|n| n.to_string_lossy().into_owned())
+            .map(|n| meloet_os::fs::not_a_device(&n.to_string_lossy()))
             .filter(|n| plain_name(n))
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
         static SERIAL: AtomicU64 = AtomicU64::new(0);

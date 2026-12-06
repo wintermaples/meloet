@@ -24,9 +24,10 @@ case "$(uname -s)" in
     # Node.js unpacked from the zip of nodejs.org has no bin folder.
     _meloet_path "$HOME/.local/node"
     # A program installed after the parent of this shell started is not on its PATH yet: read the
-    # PATH Windows keeps for this user and for the PC.
+    # PATH Windows keeps for this user and for the PC. A caller may run under `set -euo pipefail`:
+    # a key with no Path value (or reg failing) only adds nothing.
     for _meloet_key in 'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' 'HKCU\Environment'; do
-      _meloet_list="$(reg query "$_meloet_key" //v Path 2>/dev/null | sed -n 's/^ *Path  *REG_[A-Z_]*  *//p' | tr -d '\r')"
+      _meloet_list="$(reg query "$_meloet_key" //v Path 2>/dev/null | sed -n 's/^ *Path  *REG_[A-Z_]*  *//p' | tr -d '\r' || true)"
       while IFS= read -r -d ';' _meloet_dir; do
         case "$_meloet_dir" in
           '' | *%*) ;;

@@ -977,5 +977,5 @@ fn real_https_brings_the_catalog_and_a_piece_of_a_file() {
     assert_eq!(answer.status().as_u16(), 206, "{}", part.url);
     let piece = answer.into_body().read_to_vec().unwrap();
     assert_eq!(piece.len(), 1024);
-    assert_eq!(&piece[257..263], b"ustar ");
+    assert_eq!(&piece[257..263], b"ustar\0");
 }

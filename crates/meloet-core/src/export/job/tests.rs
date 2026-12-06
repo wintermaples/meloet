@@ -1130,3 +1130,19 @@ fn a_track_name_too_long_for_a_file_name_is_cut_between_characters() {
         format!("{}.wav", "a".repeat(199))
     );
 }
+
+#[test]
+fn a_finished_file_takes_the_place_of_a_read_only_file() {
+    let dir = crate::settings::temp_dir("export-move-over-read-only");
+    let (from, to) = (dir.join("work.wav"), dir.join("there").join("Song.wav"));
+    fs::create_dir_all(to.parent().unwrap()).unwrap();
+    fs::write(&from, "new").unwrap();
+    fs::write(&to, "old").unwrap();
+    let mut marks = fs::metadata(&to).unwrap().permissions();
+    marks.set_readonly(true);
+    fs::set_permissions(&to, marks).unwrap();
+
+    move_to(&from, &to).unwrap();
+    assert_eq!(fs::read_to_string(&to).unwrap(), "new");
+    assert!(!from.exists());
+}

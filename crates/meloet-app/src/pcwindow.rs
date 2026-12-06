@@ -97,6 +97,9 @@ const PICTURE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 const MIDI_EXTENSIONS: [&str; 2] = ["mid", "midi"];
 /// The ending of the files the SFZ window offers.
 const SFZ_EXTENSION: &str = "sfz";
+/// The ending of a Kontakt instrument, which the SF2 and SFZ windows offer too: one picked is
+/// not read, and the status line says so (spec 7 A-36).
+const KONTAKT_EXTENSION: &str = "nki";
 
 /// The one kind of file a window offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,9 +138,9 @@ pub fn file_type(pick: &Pick) -> Option<FileType> {
     match pick {
         Pick::SettingsImport => open(vec![meloet_core::settings_file::EXTENSION]),
         Pick::SongFile => open(vec![meloet_songfile::EXTENSION]),
-        // Only SF2 files, and SFZ files, can be chosen.
-        Pick::Sf2 => open(vec![SF2_EXTENSION, SFZ_EXTENSION]),
-        Pick::Sfz => open(vec![SFZ_EXTENSION]),
+        // Only SF2 files, and SFZ files, can be chosen (and Kontakt's, to be told of).
+        Pick::Sf2 => open(vec![SF2_EXTENSION, SFZ_EXTENSION, KONTAKT_EXTENSION]),
+        Pick::Sfz => open(vec![SFZ_EXTENSION, KONTAKT_EXTENSION]),
         // The files that read as audio (spec 3 「読めるファイル」).
         Pick::Audio { .. } | Pick::Reference => open(meloet_protocol::AUDIO_EXTENSIONS.to_vec()),
         Pick::Picture => open(PICTURE_EXTENSIONS.to_vec()),
@@ -213,8 +216,8 @@ mod tests {
         assert_eq!(named(Pick::SettingsImport), name("*.json"));
         let settings = Pick::SettingsExport { name: "a".into() };
         assert_eq!(named(settings), name("*.json"));
-        assert_eq!(named(Pick::Sf2), name("*.sf2 *.sfz"));
-        assert_eq!(named(Pick::Sfz), name("*.sfz"));
+        assert_eq!(named(Pick::Sf2), name("*.sf2 *.sfz *.nki"));
+        assert_eq!(named(Pick::Sfz), name("*.sfz *.nki"));
         let audio = name("*.wav *.mp3 *.flac *.ogg *.aif *.aiff *.aifc");
         assert_eq!(named(Pick::Audio { many: true }), audio);
         assert_eq!(named(Pick::Reference), audio);

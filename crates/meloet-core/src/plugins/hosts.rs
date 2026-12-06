@@ -357,6 +357,7 @@ impl Hosts {
                     options,
                     offline,
                     news: Box::new(news),
+                    to_front: Box::new(let_to_front),
                     procs: Vec::new(),
                     slots: HashMap::new(),
                     next: 1,
@@ -500,6 +501,10 @@ impl Hosts {
     /// done (30 to 300 ms for the plugins measured; the caller counts the 0.2 s from
     /// `Opening`). `Raised` means there was a window already; nothing follows.
     ///
+    /// Only for the person's press in meloet: the plugin's process is first let to take the
+    /// front, which on Windows only the program in front may give (docs/architecture.md
+    /// 20-14).
+    ///
     /// The window is made on the main thread of the plugin's process. The plugin's sound
     /// goes on meanwhile, but that thread answers nothing until the window is up, so other
     /// asks for plugins of the same process are answered after it. A plugin that hangs in
@@ -604,9 +609,20 @@ struct Run {
     /// These are the processes of an export.
     offline: bool,
     news: Box<dyn Fn(HostNews) + Send>,
+    /// Lets the process of this pid bring its window to the front ([`let_to_front`]).
+    to_front: Box<dyn Fn(u32) + Send>,
     procs: Vec<Proc>,
     slots: HashMap<SlotId, Slot>,
     next: u64,
+}
+
+/// A window is only asked for when the person pressed for it in meloet, which is then in
+/// front; on Windows the plugin's process may take the front only when meloet lets it
+/// (docs/architecture.md 20-14).
+fn let_to_front(pid: u32) {
+    if let Err(e) = meloet_os::process::let_to_front(pid) {
+        eprintln!("meloet: the plugin's process may not bring its window to the front: {e}");
+    }
 }
 
 impl Run {
@@ -760,6 +776,9 @@ impl Run {
                 );
             }
             Ask::OpenWindow(id, title, done) => {
+                if let Some(pid) = self.pid_of(id) {
+                    (self.to_front)(pid);
+                }
                 let request = |slot| Request::OpenEditor { slot, title };
                 done(
                     self.ask_slot(id, request, &[])
@@ -843,6 +862,13 @@ impl Run {
 
     fn proc_at(&self, id: u64) -> Option<usize> {
         self.procs.iter().position(|p| p.id == id)
+    }
+
+    /// The process the slot's plugin is in, while it is there to be asked.
+    fn pid_of(&self, id: SlotId) -> Option<u32> {
+        let (proc, _) = self.slots.get(&id)?.home?;
+        let proc = &self.procs[self.proc_at(proc)?];
+        (!proc.given_up && proc.told.is_none()).then(|| proc.child.id())
     }
 
     fn seat(&mut self, (proc, place): (u64, u32), slot: Option<SlotId>) {
@@ -1493,6 +1519,7 @@ mod tests {
             },
             offline: false,
             news: Box::new(|_| {}),
+            to_front: Box::new(|_| {}),
             procs: Vec::new(),
             slots: HashMap::new(),
             next: 2,
@@ -1562,5 +1589,129 @@ mod tests {
         );
         // 256 MiB of stereo f32 frames: 4 sets for 174.76 s at 48 kHz.
         assert_eq!(capture_frames_max(4), 8_388_608);
+    }
+
+    /// A process that stays until it is killed, in place of a plugin host.
+    fn stand_in() -> Child {
+        #[cfg(windows)]
+        let (program, args): (&str, &[&str]) = ("ping", &["-n", "60", "127.0.0.1"]);
+        #[cfg(not(windows))]
+        let (program, args): (&str, &[&str]) = ("sleep", &["60"]);
+        (std::process::Command::new(program).args(args))
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    }
+
+    #[test]
+    fn the_process_of_a_window_asked_for_is_let_to_the_front_before_it_is_asked() {
+        use meloet_plugin::wire::write_frame;
+        use std::sync::Mutex;
+
+        let (ours, mut theirs) = Channel::pair().unwrap();
+        let child = stand_in();
+        let pid = child.id();
+        let lets = Arc::new(Mutex::new(Vec::new()));
+        let mut places = vec![None; DEFAULT_GEOMETRY.slots as usize];
+        places[0] = Some(SlotId(1));
+        let proc = Proc {
+            id: 7,
+            key: "lv2:urn:meloet:fake:window".parse().unwrap(),
+            pidfd: PidFd::open(pid).unwrap(),
+            child,
+            control: ours,
+            map: Arc::new(Mapping::create(DEFAULT_GEOMETRY).unwrap()),
+            next_request: 1,
+            places,
+            state_put: None,
+            loading_names: HashMap::new(),
+            given_up: false,
+            told: None,
+        };
+        let slot = Slot {
+            spec: LoadSpec {
+                key: "lv2:urn:meloet:fake:window".parse().unwrap(),
+                bundle: "/nowhere/fake.lv2".into(),
+                sample_rate: 48_000,
+                outputs: OutputSettings::default(),
+                role: PluginRole::Effect,
+            },
+            home: Some((7, 0)),
+            watch: Arc::default(),
+            state: None,
+            params: BTreeMap::new(),
+            watched: false,
+        };
+        let mut run = Run {
+            options: HostOptions {
+                exe: "/nowhere/meloet-plughost".into(),
+                env: Vec::new(),
+                geometry: DEFAULT_GEOMETRY,
+            },
+            offline: false,
+            news: Box::new(|_| {}),
+            to_front: Box::new({
+                let lets = lets.clone();
+                move |pid| lets.lock().unwrap().push(pid)
+            }),
+            procs: vec![proc],
+            slots: HashMap::from([(SlotId(1), slot)]),
+            next: 8,
+        };
+        // The plugin host's end: each request, with the processes let to the front by the
+        // time it came.
+        let host = std::thread::spawn({
+            let lets = lets.clone();
+            move || {
+                let mut heard = Vec::new();
+                for _ in 0..3 {
+                    let (ToHost { id, request }, _) = read_frame::<ToHost>(&mut theirs).unwrap();
+                    heard.push((request.clone(), lets.lock().unwrap().clone()));
+                    let reply = match (request, heard.len()) {
+                        (Request::OpenEditor { .. }, 1) => Reply::Editor {
+                            open: EditorOpen::Opening,
+                        },
+                        (Request::OpenEditor { .. }, _) => Reply::Editor {
+                            open: EditorOpen::Raised,
+                        },
+                        _ => Reply::Ok,
+                    };
+                    write_frame(&mut theirs, &FromHost::Reply { id, reply }, &[]).unwrap();
+                }
+                heard
+            }
+        });
+        let (tx, rx) = mpsc::channel();
+        let opened = |tx: Sender<Result<EditorOpen, HostError>>| {
+            Box::new(move |open| {
+                let _ = tx.send(open);
+            })
+        };
+        let title = || "Täst ウィンドウ".to_string();
+        run.answer(Ask::OpenWindow(SlotId(1), title(), opened(tx.clone())));
+        run.answer(Ask::CloseWindow(SlotId(1), Box::new(|_| {})));
+        run.answer(Ask::OpenWindow(SlotId(1), title(), opened(tx.clone())));
+        let open = |slot| Request::OpenEditor {
+            slot,
+            title: title(),
+        };
+        assert_eq!(
+            host.join().unwrap(),
+            [
+                (open(0), vec![pid]),
+                (Request::CloseEditor { slot: 0 }, vec![pid]),
+                (open(0), vec![pid, pid]),
+            ]
+        );
+        assert_eq!(rx.recv().unwrap(), Ok(EditorOpen::Opening));
+        assert_eq!(rx.recv().unwrap(), Ok(EditorOpen::Raised));
+
+        // A process given up is let nothing.
+        run.procs[0].given_up = true;
+        run.answer(Ask::OpenWindow(SlotId(1), title(), opened(tx)));
+        assert_eq!(rx.recv().unwrap(), Err(HostError::Gone));
+        assert_eq!(*lets.lock().unwrap(), [pid, pid]);
+        let _ = run.procs[0].child.kill();
+        let _ = run.procs[0].child.wait();
     }
 }

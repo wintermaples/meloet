@@ -1,29 +1,38 @@
 //! A VST3 plugin on Windows: the test plugin of `tests/vst3_plugin`, read by the scan process
 //! as a bundle folder, loaded from a single file in a long path and run through the shared
-//! memory, and its view in a window. The test with a window puts it on the desktop and is
-//! ignored by default.
+//! memory, and its view in a window, which comes to the front when meloet lets its process.
+//! The tests with a window put it on the desktop and are ignored by default.
 #![cfg(windows)]
 
 mod common;
 
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::ptr::null_mut;
 use std::sync::OnceLock;
-use std::time::Duration;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 
 use common::{FAKE, GEOMETRY, Host, Killed, block, exe};
 use meloet_plugin::launch::{self, Channel};
 use meloet_plugin::wire::{EditorOpen, Notice, Reply, Request, ScanOutput, WireError, read_frame};
 use meloet_plugin::{EditorKind, PluginFormat, PluginInfo, PluginKey, PluginKind};
 use meloet_testkit::{temp_dir, wait_until};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
 };
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, SetFocus, VK_F24,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClientRect, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
-    IsWindowVisible, PostMessageW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
-    WM_CLOSE,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, GW_CHILD,
+    GW_HWNDNEXT, GetClientRect, GetForegroundWindow, GetTopWindow, GetWindow, GetWindowRect,
+    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, MSG, PM_REMOVE,
+    PeekMessageW, PostMessageW, RegisterClassExW, SW_MINIMIZE, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindowAsync, TranslateMessage, WM_CLOSE,
+    WM_KEYDOWN, WNDCLASSEXW, WNDPROC, WS_CHILD, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
 };
 
 /// The test plugin's class id ("meloet-test-vst3") and what it says of itself.
@@ -547,4 +556,303 @@ fn the_view_goes_into_a_window_at_its_scale_and_the_window_follows_it() {
     let (_, top) = open(&mut host, 1, title);
     drop(host);
     wait_until("the window to go with the process", WAIT, || !exists(top));
+}
+
+/// The window of another process the test below puts its own inside.
+const PARENT: &str = "MELOET_TEST_FRONT_PARENT";
+/// F24 keys that reached a window of this process.
+static KEYS: AtomicU32 = AtomicU32::new(0);
+
+unsafe extern "system" fn counting(
+    window: HWND,
+    message: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if message == WM_KEYDOWN && wparam == usize::from(VK_F24) {
+        KEYS.fetch_add(1, Ordering::Relaxed);
+    }
+    // SAFETY: the message as Windows handed it in.
+    unsafe { DefWindowProcW(window, message, wparam, lparam) }
+}
+
+/// A plain visible window of this thread that counts its keys: a top-level one, or one
+/// inside `parent`.
+fn counting_window(parent: HWND) -> HWND {
+    let class: Vec<u16> = "meloet-test-front\0".encode_utf16().collect();
+    let procedure: WNDPROC = Some(counting);
+    let (style, size) = match parent.is_null() {
+        true => (WS_OVERLAPPEDWINDOW, (900, 700)),
+        false => (WS_CHILD, (400, 300)),
+    };
+    // SAFETY: the class's name is copied by Windows and its procedure is static; registering
+    // it twice in a process only fails the second time.
+    let window = unsafe {
+        let class = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
+            style: 0,
+            lpfnWndProc: procedure,
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: GetModuleHandleW(null_mut()),
+            hIcon: null_mut(),
+            hCursor: null_mut(),
+            hbrBackground: null_mut(),
+            lpszMenuName: std::ptr::null(),
+            lpszClassName: class.as_ptr(),
+            hIconSm: null_mut(),
+        };
+        RegisterClassExW(&class);
+        CreateWindowExW(
+            0,
+            class.lpszClassName,
+            class.lpszClassName,
+            style | WS_VISIBLE,
+            100,
+            100,
+            size.0,
+            size.1,
+            parent,
+            null_mut(),
+            GetModuleHandleW(null_mut()),
+            std::ptr::null(),
+        )
+    };
+    assert!(!window.is_null(), "{}", std::io::Error::last_os_error());
+    window
+}
+
+/// Hands on the messages of this thread's windows, for `ms` (at least once).
+fn settle(ms: u64) {
+    let until = Instant::now() + Duration::from_millis(ms);
+    loop {
+        // SAFETY: plain calls on this thread's queue; `message` is filled before it is read.
+        unsafe {
+            let mut message: MSG = std::mem::zeroed();
+            while PeekMessageW(&mut message, null_mut(), 0, 0, PM_REMOVE) != 0 {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+        if Instant::now() >= until {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn front() -> HWND {
+    // SAFETY: a plain question.
+    unsafe { GetForegroundWindow() }
+}
+
+/// Whether the top-level window `a` is above `b`.
+fn above(a: HWND, b: HWND) -> bool {
+    // SAFETY: plain questions about the windows of the desktop.
+    let mut window = unsafe { GetTopWindow(null_mut()) };
+    while !window.is_null() && window != b {
+        if window == a {
+            return true;
+        }
+        // SAFETY: as above.
+        window = unsafe { GetWindow(window, GW_HWNDNEXT) };
+    }
+    false
+}
+
+/// What a person's key press is to Windows: F24 (no keyboard has it) into the window in
+/// front, which must be `ours`.
+fn press_in(ours: HWND) {
+    assert_eq!(
+        front(),
+        ours,
+        "the test's window is not in front: nothing is sent"
+    );
+    let key = |flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VK_F24,
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let keys = [key(0), key(KEYEVENTF_KEYUP)];
+    // SAFETY: two inputs of the size said.
+    let sent = unsafe { SendInput(2, keys.as_ptr(), size_of::<INPUT>() as i32) };
+    assert_eq!(sent, 2, "{}", std::io::Error::last_os_error());
+    settle(50);
+}
+
+/// Asks for the window of `slot` (opened, or raised when it is open) while this thread
+/// hands on its messages: the top-level window of the plugin.
+fn ask_for_window(host: &mut Host, slot: u32, title: &str) -> HWND {
+    let open = match host.ask(Request::OpenEditor {
+        slot,
+        title: title.into(),
+    }) {
+        Reply::Editor { open } => open,
+        other => panic!("{other:?}"),
+    };
+    if open == EditorOpen::Opening {
+        let until = Instant::now() + WAIT;
+        let opened = |n: &Notice| matches!(n, Notice::EditorOpened { slot: of, .. } if *of == slot);
+        while (host.wait_for(Duration::from_millis(10), opened)).is_none() {
+            assert!(Instant::now() < until, "{:?}", host.notices);
+            settle(0);
+        }
+        host.notices.clear();
+    }
+    let pid = host.child.0.id();
+    let mut found = None;
+    wait_until("the window", WAIT, || {
+        settle(0);
+        found = find(pid, title);
+        found.is_some()
+    });
+    settle(300);
+    found.unwrap()
+}
+
+/// meloet, in front, lets the plugin's process take the front just before it asks for the
+/// window (`meloet_os::process::let_to_front`, docs/architecture.md 20-14). Without that,
+/// Windows keeps the window of a process in the background behind meloet's once the person
+/// has pressed a key or clicked since that process started. A window of this test stands
+/// for meloet's and takes the person's keys (F24, sent while it is in front). Someone else
+/// using the desktop meanwhile moves the front: run it while nobody does.
+#[test]
+#[ignore = "puts windows on the desktop and sends a key to its own window"]
+fn a_window_comes_to_the_front_when_meloet_lets_its_process() {
+    // Before our window: a window whose messages wait for seconds is put behind a copy that
+    // says it does not answer.
+    let dir = temp_dir("vst3-front");
+    let bundle = bundle_folder(&dir, "Front");
+    let mut host = Host::start_with(GEOMETRY, &[]);
+    host.load_plugin(1, &key(), bundle.to_str().unwrap())
+        .unwrap();
+    let pid = host.child.0.id();
+    let let_in = || meloet_os::process::let_to_front(pid).expect("the window in front may let");
+    let title = "Täst ウィンドウ front";
+
+    let ours = counting_window(null_mut());
+    settle(200);
+    // SAFETY: a window of this thread.
+    unsafe { SetForegroundWindow(ours) };
+    settle(200);
+    assert_eq!(front(), ours, "the test's window could not take the front");
+    let take_back = || {
+        // SAFETY: as above; this process had the last key.
+        unsafe { SetForegroundWindow(ours) };
+        settle(200);
+        assert_eq!(
+            front(),
+            ours,
+            "the test's window did not come back to the front"
+        );
+    };
+
+    // The person pressed after the process started: on its own it stays behind.
+    let keys = KEYS.load(Ordering::Relaxed);
+    press_in(ours);
+    assert_eq!(
+        KEYS.load(Ordering::Relaxed),
+        keys + 1,
+        "the key reached our window"
+    );
+    let top = ask_for_window(&mut host, 1, title);
+    assert!(front() != top && !above(top, ours), "opened without leave");
+    ask_for_window(&mut host, 1, title);
+    assert!(front() != top && !above(top, ours), "raised without leave");
+    if front() != ours {
+        take_back();
+    }
+
+    // Let in: raised, made anew, restored from the taskbar.
+    let_in();
+    ask_for_window(&mut host, 1, title);
+    assert_eq!(front(), top, "raised");
+    take_back();
+    assert_eq!(host.ask(Request::CloseEditor { slot: 1 }), Reply::Ok);
+    settle(200);
+    if front() != ours {
+        take_back();
+    }
+    press_in(ours);
+    let_in();
+    let top = ask_for_window(&mut host, 1, title);
+    assert_eq!(front(), top, "made anew");
+    take_back();
+    // SAFETY: a window of another process, asked to go to the taskbar.
+    unsafe { ShowWindowAsync(top, SW_MINIMIZE) };
+    wait_until("the window to go down", WAIT, || {
+        settle(0);
+        // SAFETY: a plain question.
+        unsafe { IsIconic(top) != 0 }
+    });
+    if front() != ours {
+        take_back();
+    }
+    press_in(ours);
+    let_in();
+    ask_for_window(&mut host, 1, title);
+    // SAFETY: a plain question.
+    let down = unsafe { IsIconic(top) } != 0;
+    assert_eq!((front(), down), (top, false), "restored");
+    take_back();
+
+    // The key goes into a window of another process inside ours, as a click in meloet's page
+    // goes into a window of WebView2's process: the process of the window in front still
+    // lets.
+    let mut inside = std::process::Command::new(std::env::current_exe().unwrap());
+    inside
+        .args(["--ignored", "--exact", "a_window_of_another_process_inside"])
+        .env(PARENT, (ours as isize).to_string())
+        .stdout(std::process::Stdio::null());
+    let inside = Killed(inside.spawn().unwrap());
+    wait_until("the other process's window", WAIT, || {
+        settle(0);
+        // SAFETY: a plain question.
+        !unsafe { GetWindow(ours, GW_CHILD) }.is_null()
+    });
+    settle(300);
+    let keys = KEYS.load(Ordering::Relaxed);
+    press_in(ours);
+    assert_eq!(
+        KEYS.load(Ordering::Relaxed),
+        keys,
+        "the key went to the other process"
+    );
+    let_in();
+    ask_for_window(&mut host, 1, title);
+    assert_eq!(
+        front(),
+        top,
+        "raised after a key in another process's window"
+    );
+
+    drop((host, inside));
+    // SAFETY: a window of this thread.
+    unsafe { DestroyWindow(ours) };
+}
+
+/// The other process of the test above: a window inside the one [`PARENT`] names, with the
+/// keyboard, until that one goes. Nothing without it.
+#[test]
+#[ignore = "a part of a_window_comes_to_the_front_when_meloet_lets_its_process"]
+fn a_window_of_another_process_inside() {
+    let Some(parent) = std::env::var(PARENT).ok() else {
+        return;
+    };
+    let parent = parent.parse::<isize>().unwrap() as HWND;
+    let window = counting_window(parent);
+    // SAFETY: a window of this thread, whose input is the parent's thread's since it went in.
+    unsafe { SetFocus(window) };
+    let until = Instant::now() + Duration::from_secs(30);
+    // SAFETY: a plain question.
+    while Instant::now() < until && unsafe { IsWindow(parent) } != 0 {
+        settle(10);
+    }
 }

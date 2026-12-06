@@ -1,15 +1,17 @@
 //! The port on Windows: the named pipe `\\.\pipe\meloet-ai-<SID>` (docs/architecture.md 24-12).
 //! A pipe has no file and no folder: it goes with the last handle of this process. This user
-//! owns it and is the only one let in, no other PC may open it, the first instance must be the
-//! first of its name (a pipe another program made under the name is never served), the port
-//! holds an instance of it until it closes (so every later instance joins this pipe), and the
-//! token of whoever connects is asked for its user again.
+//! owns it and is the only one let in, no process at a lower integrity level and no other PC
+//! may open it, the first instance must be the first of its name (a pipe another program made
+//! under the name is never served), the port holds an instance of it until it closes (so every
+//! later instance joins this pipe), a port opened while connections of one closed before still
+//! hold the pipe joins it, and the token of whoever connects is asked for its user again.
 
 use std::io;
 use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::ptr::null_mut;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
@@ -26,8 +28,8 @@ use crate::port::OpenError;
 pub(crate) const NO_PLACE: &str = "no pipe name: the user of this process is unknown";
 pub(crate) const IN_USE: &str = "another meloet, or another program, has the pipe's name";
 
-/// How long a port closed a moment ago may keep its name: its connections let go of their
-/// instances once their tasks have ended.
+/// How long a pipe this process does not hold may keep the name: one of a meloet that has just
+/// ended, or an instance of this process let go of at that moment.
 const LET_GO: Duration = Duration::from_millis(500);
 const AGAIN: Duration = Duration::from_millis(20);
 
@@ -44,9 +46,9 @@ pub(crate) fn place(options: &Options) -> Option<PathBuf> {
 
 /// The pipe's first instance, made inside the link's runtime (a pipe joins it when made).
 pub(crate) struct Socket {
-    name: PathBuf,
+    port: Port,
     security: SECURITY_ATTRIBUTES,
-    first: NamedPipeServer,
+    first: Instance,
 }
 
 /// The pipe has no file to take away.
@@ -59,20 +61,18 @@ impl Bound {
 /// Makes the first instance of the pipe of `options`.
 pub(crate) async fn open(options: &Options) -> Result<(Socket, Bound), OpenError> {
     let name = options.pipe.clone().ok_or(OpenError::NoPlace)?;
-    let security = meloet_os::user::only_this_user()?;
+    let security = meloet_os::user::only_this_user_not_lower()?;
     let until = Instant::now() + LET_GO;
-    let first = loop {
-        match create(&name, security, true) {
-            Ok(first) => break first,
-            Err(e) if e.raw_os_error() != Some(ERROR_ACCESS_DENIED as i32) => {
-                return Err(e.into());
-            }
-            Err(_) if Instant::now() >= until => return Err(OpenError::InUse),
-            Err(_) => tokio::time::sleep(AGAIN).await,
+    let (port, first) = loop {
+        match first_instance(&name, |first| create(&name, security, first))? {
+            First::Made(port, first) => break (port, first),
+            First::Open => return Err(OpenError::InUse),
+            First::Taken if Instant::now() >= until => return Err(OpenError::InUse),
+            First::Taken => tokio::time::sleep(AGAIN).await,
         }
     };
     let socket = Socket {
-        name,
+        port,
         security,
         first,
     };
@@ -81,9 +81,10 @@ pub(crate) async fn open(options: &Options) -> Result<(Socket, Bound), OpenError
 
 /// An instance of the pipe: bytes both ways, no client of another PC. Every instance gets the
 /// same settings; a pipe keeps the security of its first one. `security` is
-/// [`meloet_os::user::only_this_user`]: this user owns the pipe and is the only one let in,
-/// with every right. No mandatory label: the pipe is of the medium level, so a process of this
-/// user at a lower level or in an app container cannot open it either.
+/// [`meloet_os::user::only_this_user_not_lower`]: this user owns the pipe and is the only one
+/// let in, with every right, and a process of this user at a lower integrity level than medium
+/// (or in an app container, which is at low) is refused even an open that asks only to read,
+/// which would hold one of the link's connections.
 fn create(
     name: &Path,
     mut security: SECURITY_ATTRIBUTES,
@@ -103,24 +104,135 @@ fn create(
     }
 }
 
+/// The pipes this process holds instances of, by name: whether a port of the name is open, and
+/// how many instances are held. An instance is counted from just after it is made until just
+/// before its handle closes, so while the lock is held, a name with instances counted is this
+/// process's own pipe: a new instance made without the first-instance flag joins it.
+static HELD: Mutex<Vec<Held>> = Mutex::new(Vec::new());
+
+struct Held {
+    name: PathBuf,
+    port: bool,
+    instances: usize,
+}
+
+fn held() -> MutexGuard<'static, Vec<Held>> {
+    HELD.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The entry of `name`, made when there is none.
+fn entry<'a>(held: &'a mut Vec<Held>, name: &Path) -> &'a mut Held {
+    let at = match held.iter().position(|h| h.name == name) {
+        Some(at) => at,
+        None => {
+            held.push(Held {
+                name: name.to_path_buf(),
+                port: false,
+                instances: 0,
+            });
+            held.len() - 1
+        }
+    };
+    &mut held[at]
+}
+
+/// What [`first_instance`] made, or why it made nothing.
+enum First {
+    Made(Port, Instance),
+    /// A port of the name is open in this process.
+    Open,
+    /// The name is another pipe's, which may be on its way out.
+    Taken,
+}
+
+/// The first instance of a port of `name`, made by `make`, which is told whether the instance
+/// must be the first of its name. It must, unless connections of a port of this process that
+/// has closed still hold the pipe: the switch goes off while answers are on their way (rmcp
+/// lets them finish for up to 2 s, longer when the client reads nothing), then on again.
+fn first_instance(
+    name: &Path,
+    make: impl FnOnce(bool) -> io::Result<NamedPipeServer>,
+) -> io::Result<First> {
+    let mut held = held();
+    let found = held.iter().find(|h| h.name == name);
+    if found.is_some_and(|h| h.port) {
+        return Ok(First::Open);
+    }
+    let first = !found.is_some_and(|h| h.instances > 0);
+    let pipe = match make(first) {
+        Ok(pipe) => pipe,
+        Err(e) if first && e.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32) => {
+            return Ok(First::Taken);
+        }
+        Err(e) => return Err(e),
+    };
+    let instance = Instance::counted(&mut held, name, pipe);
+    entry(&mut held, name).port = true;
+    Ok(First::Made(Port(name.to_path_buf()), instance))
+}
+
+/// A port of this process is open on the pipe of this name; dropped, it is closed.
+struct Port(PathBuf);
+
+impl Drop for Port {
+    fn drop(&mut self) {
+        let mut held = held();
+        entry(&mut held, &self.0).port = false;
+        held.retain(|h| h.port || h.instances > 0);
+    }
+}
+
+/// An instance of a pipe this process made, counted in [`HELD`] while its handle is open.
+struct Instance {
+    name: PathBuf,
+    pipe: NamedPipeServer,
+}
+
+impl Instance {
+    /// Counts `pipe`, just made, as an instance of `name`.
+    fn counted(held: &mut Vec<Held>, name: &Path, pipe: NamedPipeServer) -> Instance {
+        entry(held, name).instances += 1;
+        Instance {
+            name: name.to_path_buf(),
+            pipe,
+        }
+    }
+}
+
+impl Drop for Instance {
+    /// No longer counted; the handle closes after this, as `pipe` drops.
+    fn drop(&mut self) {
+        let mut held = held();
+        let entry = entry(&mut held, &self.name);
+        entry.instances = entry.instances.saturating_sub(1);
+        held.retain(|h| h.port || h.instances > 0);
+    }
+}
+
 /// The pipe, in the link's runtime.
 pub(crate) struct Listener {
-    name: PathBuf,
+    port: Port,
     security: SECURITY_ATTRIBUTES,
     /// The instance the next client connects to. The listener never lets go of its last
     /// instance: with none, the name would be free for another program's pipe, which the
     /// next instance, not the first of its name, would join.
-    waiting: NamedPipeServer,
+    waiting: Instance,
 }
 
 impl Listener {
     /// Only inside the link's runtime.
     pub(crate) fn new(socket: Socket) -> io::Result<Listener> {
         Ok(Listener {
-            name: socket.name,
+            port: socket.port,
             security: socket.security,
             waiting: socket.first,
         })
+    }
+
+    /// One more instance of the port's pipe, made while the port holds one.
+    fn next(&self) -> io::Result<Instance> {
+        let pipe = create(&self.port.0, self.security, false)?;
+        Ok(Instance::counted(&mut held(), &self.port.0, pipe))
     }
 
     /// The next connection, and the user on its other end: this user's number when the
@@ -129,26 +241,26 @@ impl Listener {
     /// instance waits; when that cannot be made, the client is cut off and its instance waits
     /// again from the next call (a client in between finds the pipe busy).
     pub(crate) async fn accept(&mut self) -> io::Result<(Stream, io::Result<u32>)> {
-        if let Err(e) = self.waiting.connect().await {
+        if let Err(e) = self.waiting.pipe.connect().await {
             // The failed instance gives way to a new one, made while it is still there.
-            match create(&self.name, self.security, false) {
+            match self.next() {
                 Ok(fresh) => self.waiting = fresh,
                 Err(_) => {
-                    let _ = self.waiting.disconnect();
+                    let _ = self.waiting.pipe.disconnect();
                 }
             }
             return Err(e);
         }
-        let next = match create(&self.name, self.security, false) {
+        let next = match self.next() {
             Ok(next) => next,
             Err(e) => {
-                let _ = self.waiting.disconnect();
+                let _ = self.waiting.pipe.disconnect();
                 return Err(e);
             }
         };
         let connected = std::mem::replace(&mut self.waiting, next);
-        let user =
-            client_sid(&connected).and_then(|sid| match Some(&sid[..]) == meloet_os::user::sid() {
+        let user = client_sid(&connected.pipe).and_then(|sid| {
+            match Some(&sid[..]) == meloet_os::user::sid() {
                 true => Ok(meloet_os::user::id()),
                 false => Err(io::Error::new(
                     io::ErrorKind::PermissionDenied,
@@ -157,18 +269,19 @@ impl Listener {
                         meloet_os::user::sid_text_of(&sid).unwrap_or_default()
                     ),
                 )),
-            });
+            }
+        });
         Ok((Stream(connected), user))
     }
 }
 
 /// A connection. Dropped, it is cut off at once: what the client has not read is lost, and a
 /// write the client does not take cannot keep the pipe's name alive.
-pub(crate) struct Stream(NamedPipeServer);
+pub(crate) struct Stream(Instance);
 
 impl Drop for Stream {
     fn drop(&mut self) {
-        let _ = self.0.disconnect();
+        let _ = self.0.pipe.disconnect();
     }
 }
 
@@ -178,7 +291,7 @@ impl AsyncRead for Stream {
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.0).poll_read(cx, buf)
+        Pin::new(&mut self.0.pipe).poll_read(cx, buf)
     }
 }
 
@@ -188,15 +301,15 @@ impl AsyncWrite for Stream {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.0).poll_write(cx, buf)
+        Pin::new(&mut self.0.pipe).poll_write(cx, buf)
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.0).poll_flush(cx)
+        Pin::new(&mut self.0.pipe).poll_flush(cx)
     }
 
     fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.0).poll_shutdown(cx)
+        Pin::new(&mut self.0.pipe).poll_shutdown(cx)
     }
 }
 
@@ -313,20 +426,25 @@ mod tests {
         let options = options("held");
         let name = options.pipe.clone().unwrap();
         block_on(async {
-            let mut security = meloet_os::user::only_this_user().unwrap();
-            // SAFETY: `security` points at a descriptor that lives as long as the process.
-            let first = unsafe {
-                (ServerOptions::new())
-                    .first_pipe_instance(true)
-                    .max_instances(1)
-                    .create_with_security_attributes_raw(
-                        &name,
-                        (&mut security as *mut SECURITY_ATTRIBUTES).cast(),
-                    )
-            }
-            .unwrap();
+            let security = meloet_os::user::only_this_user_not_lower().unwrap();
+            let one_at_most = |first| {
+                let mut security = security;
+                // SAFETY: `security` points at a descriptor that lives as long as the process.
+                unsafe {
+                    (ServerOptions::new())
+                        .first_pipe_instance(first)
+                        .max_instances(1)
+                        .create_with_security_attributes_raw(
+                            &name,
+                            (&mut security as *mut SECURITY_ATTRIBUTES).cast(),
+                        )
+                }
+            };
+            let Ok(First::Made(port, first)) = first_instance(&name, one_at_most) else {
+                panic!("no first instance");
+            };
             let socket = Socket {
-                name: name.clone(),
+                port,
                 security,
                 first,
             };
@@ -436,6 +554,186 @@ mod tests {
             assert!(read.is_ok(), "the client is still connected");
             assert!(rest.len() < big.len(), "{}", rest.len());
             reopens(&options).await;
+        });
+    }
+
+    /// The switch goes off while a connection still has answers on their way (rmcp lets them
+    /// finish for up to 2 s, longer when the client reads nothing), and on again: the port
+    /// opens at once, joining the pipe the connection holds, and the name stays this
+    /// process's pipe throughout.
+    #[test]
+    fn a_port_opens_again_at_once_while_a_connection_of_the_last_one_goes_on() {
+        let options = options("again");
+        let name = options.pipe.clone().unwrap();
+        block_on(async {
+            let (socket, _bound) = open(&options).await.unwrap();
+            let mut listener = Listener::new(socket).unwrap();
+            let mut old = client(&options);
+            let (mut stream, _) = listener.accept().await.unwrap();
+            drop(listener);
+            reopens(&options).await;
+            let (socket, _bound) = open(&options).await.unwrap();
+            // A second port in this process is refused at once, as another meloet's would be.
+            let started = Instant::now();
+            assert!(matches!(open(&options).await, Err(OpenError::InUse)));
+            assert!(started.elapsed() < LET_GO, "{:?}", started.elapsed());
+            let mut listener = Listener::new(socket).unwrap();
+            stream.write_all(b"old").await.unwrap();
+            let mut got = [0; 3];
+            old.read_exact(&mut got).await.unwrap();
+            assert_eq!(&got, b"old");
+            let _new = client(&options);
+            let (fresh, user) = listener.accept().await.unwrap();
+            assert_eq!(user.unwrap(), meloet_os::user::id());
+            drop(stream);
+            drop(old);
+            let theirs = ServerOptions::new().first_pipe_instance(true).create(&name);
+            assert_eq!(
+                theirs.err().and_then(|e| e.raw_os_error()),
+                Some(ERROR_ACCESS_DENIED as i32),
+                "another program took the name"
+            );
+            drop(fresh);
+            drop(listener);
+            assert!(held().iter().all(|h| h.name != name), "still counted");
+            reopens(&options).await;
+        });
+    }
+
+    /// A copy of this process's token at the integrity level `level` (`0x2000` medium, `0x1000`
+    /// low, `0` untrusted), to act with on a thread: a user may lower a copy of their own token.
+    fn token_at(level: u32) -> OwnedHandle {
+        use windows_sys::Win32::Security::{
+            DuplicateTokenEx, SID_AND_ATTRIBUTES, SecurityImpersonation, SetTokenInformation,
+            TOKEN_ADJUST_DEFAULT, TOKEN_DUPLICATE, TOKEN_IMPERSONATE, TOKEN_MANDATORY_LABEL,
+            TokenImpersonation, TokenIntegrityLevel,
+        };
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+        /// `SE_GROUP_INTEGRITY`.
+        const INTEGRITY: u32 = 0x20;
+
+        let mut process = null_mut();
+        // SAFETY: the pseudo handle of this process needs no closing; `process` is writable.
+        let opened =
+            unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_DUPLICATE, &mut process) };
+        assert_ne!(opened, 0, "{}", io::Error::last_os_error());
+        // SAFETY: a handle just opened, owned by nothing else.
+        let process = unsafe { OwnedHandle::from_raw_handle(process) };
+        let mut copy = null_mut();
+        // SAFETY: a live token opened to be copied; `copy` is writable.
+        let made = unsafe {
+            DuplicateTokenEx(
+                process.as_raw_handle(),
+                TOKEN_QUERY | TOKEN_IMPERSONATE | TOKEN_ADJUST_DEFAULT,
+                std::ptr::null(),
+                SecurityImpersonation,
+                TokenImpersonation,
+                &mut copy,
+            )
+        };
+        assert_ne!(made, 0, "{}", io::Error::last_os_error());
+        // SAFETY: a handle just made, owned by nothing else.
+        let copy = unsafe { OwnedHandle::from_raw_handle(copy) };
+        let mut sid = [1, 1, 0, 0, 0, 0, 0, 16, 0, 0, 0, 0];
+        sid[8..].copy_from_slice(&level.to_le_bytes());
+        let label = TOKEN_MANDATORY_LABEL {
+            Label: SID_AND_ATTRIBUTES {
+                Sid: sid.as_mut_ptr().cast(),
+                Attributes: INTEGRITY,
+            },
+        };
+        // SAFETY: a live token opened to change its defaults; the label and its SID live
+        // through the call.
+        let set = unsafe {
+            SetTokenInformation(
+                copy.as_raw_handle(),
+                TokenIntegrityLevel,
+                (&label as *const TOKEN_MANDATORY_LABEL).cast(),
+                (size_of::<TOKEN_MANDATORY_LABEL>() + sid.len()) as u32,
+            )
+        };
+        assert_ne!(set, 0, "{}", io::Error::last_os_error());
+        copy
+    }
+
+    /// Opens the client end of `pipe` asking for `access`, on a thread acting with `token`.
+    fn open_as(token: &OwnedHandle, pipe: &Path, access: u32) -> io::Result<OwnedHandle> {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        use windows_sys::Win32::Storage::FileSystem::{CreateFileW, OPEN_EXISTING};
+        use windows_sys::Win32::System::Threading::SetThreadToken;
+
+        let token = token.try_clone().unwrap();
+        let wide: Vec<u16> = pipe.as_os_str().encode_wide().chain([0]).collect();
+        std::thread::spawn(move || {
+            // SAFETY: a live impersonation token; this thread acts with it until it reverts.
+            let acting = unsafe { SetThreadToken(std::ptr::null(), token.as_raw_handle()) };
+            assert_ne!(acting, 0, "{}", io::Error::last_os_error());
+            // SAFETY: `wide` is NUL-terminated; no security attributes, no template.
+            let handle = unsafe {
+                CreateFileW(
+                    wide.as_ptr(),
+                    access,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    null_mut(),
+                )
+            };
+            let failed = io::Error::last_os_error();
+            // SAFETY: a plain call.
+            assert_ne!(unsafe { RevertToSelf() }, 0);
+            match handle == INVALID_HANDLE_VALUE {
+                true => Err(failed),
+                // SAFETY: a handle just opened, owned by nothing else.
+                false => Ok(unsafe { OwnedHandle::from_raw_handle(handle) }),
+            }
+        })
+        .join()
+        .unwrap()
+    }
+
+    /// A process of this user at a lower integrity level (a sandboxed browser, an app
+    /// container) cannot open the pipe at all: not to read only, nor asking for no right, which
+    /// would hold one of the link's connections without a word. At medium, the level of the
+    /// bridge an AI app starts, every one of these opens is let in.
+    #[test]
+    fn a_process_at_a_lower_level_cannot_open_the_pipe_at_all() {
+        use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
+        use windows_sys::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES;
+
+        let options = options("level");
+        let pipe = options.pipe.clone().unwrap();
+        let opens = [
+            GENERIC_READ | GENERIC_WRITE,
+            GENERIC_READ,
+            FILE_READ_ATTRIBUTES,
+            0,
+        ];
+        block_on(async {
+            let (socket, _bound) = open(&options).await.unwrap();
+            let mut listener = Listener::new(socket).unwrap();
+            for level in [0x1000, 0] {
+                let token = token_at(level);
+                for access in opens {
+                    assert_eq!(
+                        open_as(&token, &pipe, access)
+                            .err()
+                            .and_then(|e| e.raw_os_error()),
+                        Some(ERROR_ACCESS_DENIED as i32),
+                        "level {level:#x}, access {access:#x}"
+                    );
+                }
+            }
+            let waited = tokio::time::timeout(AGAIN, listener.accept()).await;
+            assert!(waited.is_err(), "a lower level connected");
+            let medium = token_at(0x2000);
+            for access in opens {
+                let opened = open_as(&medium, &pipe, access);
+                assert!(opened.is_ok(), "access {access:#x}: {:?}", opened.err());
+                let (_connected, _) = listener.accept().await.unwrap();
+            }
         });
     }
 }

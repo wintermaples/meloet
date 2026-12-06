@@ -556,8 +556,9 @@ fn real_vibrato_presets_and_effect_types() {
     let at = json!({ "track": 2 });
     let now = state_when_loaded(&mut c, at.clone());
     let state = std::fs::read(now["file"].as_str().unwrap()).unwrap();
-    let saved =
-        presets::save_in(&roots, &plugin, &state, "Vibrato Sine", Some("Mine"), false).unwrap();
+    let saved = presets::save_in(&roots, &plugin, &state, "Vibrato Sine", Some("Mine"), false)
+        .unwrap()
+        .preset;
     assert_eq!(saved.id, "surge:user/Mine/Vibrato Sine.fxp");
     let mine: Vec<_> = (presets::list_in(&roots, &plugin).unwrap().into_iter())
         .filter(|p| !p.factory)

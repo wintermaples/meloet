@@ -117,11 +117,19 @@ pub fn save(
     name: &str,
     category: Option<&str>,
     overwrite: bool,
-) -> Result<Preset, PresetError> {
+) -> Result<Saved, PresetError> {
     let roots = roots(plugin).ok_or_else(|| {
         PresetError::Other("where Surge XT keeps the person's patches is not known here".into())
     })?;
     save_in(&roots, plugin, state, name, category, overwrite)
+}
+
+/// A patch written.
+#[derive(Debug)]
+pub struct Saved {
+    pub preset: Preset,
+    pub path: PathBuf,
+    pub overwrote: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -292,7 +300,7 @@ pub fn save_in(
     name: &str,
     category: Option<&str>,
     overwrite: bool,
-) -> Result<Preset, PresetError> {
+) -> Result<Saved, PresetError> {
     let format = format_of(plugin).map_err(PresetError::Other)?;
     let name = match name.len() > 4 && is_fxp(name) {
         true => &name[..name.len() - 4],
@@ -334,7 +342,7 @@ pub fn save_in(
         return Err(leads_out());
     }
     let file = folder.join(format!("{name}.fxp"));
-    match std::fs::symlink_metadata(&file) {
+    let overwrote = match std::fs::symlink_metadata(&file) {
         Ok(meta) if !meta.is_file() => {
             return Err(PresetError::Other(format!(
                 "{} is there and is not a file",
@@ -342,18 +350,23 @@ pub fn save_in(
             )));
         }
         Ok(_) if !overwrite => return Err(PresetError::Exists(file)),
-        _ => {}
-    }
+        Ok(_) => true,
+        Err(_) => false,
+    };
     write_new(&folder, &file, &bytes, overwrite).map_err(|e| match e.kind() {
         std::io::ErrorKind::AlreadyExists => PresetError::Exists(file.clone()),
         _ => other(e),
     })?;
     let rel: Vec<&str> = folders.iter().copied().chain([name]).collect();
-    Ok(Preset {
-        id: format!("{PREFIX}{}/{}.fxp", Root::User.tag(), rel.join("/")),
-        name: name.to_owned(),
-        category: category.map(str::to_owned),
-        factory: false,
+    Ok(Saved {
+        preset: Preset {
+            id: format!("{PREFIX}{}/{}.fxp", Root::User.tag(), rel.join("/")),
+            name: name.to_owned(),
+            category: category.map(str::to_owned),
+            factory: false,
+        },
+        path: file,
+        overwrote,
     })
 }
 
@@ -537,11 +550,16 @@ mod tests {
             false,
         )
         .unwrap();
-        assert_eq!(saved.id, "surge:user/Leads/Mine/My Vibrato.fxp");
-        assert!(roots.user.join("Leads/Mine/My Vibrato.fxp").is_file());
+        assert_eq!(saved.preset.id, "surge:user/Leads/Mine/My Vibrato.fxp");
+        let file = roots.user.join("Leads").join("Mine").join("My Vibrato.fxp");
+        assert!(file.is_file());
+        assert_eq!(saved.path, file);
+        assert!(!saved.overwrote);
         let loose = save_in(&roots, &plugin, &state, "Loose.fxp", None, false).unwrap();
-        assert_eq!(loose.id, "surge:user/Loose.fxp");
-        assert_eq!(loose.category, None);
+        assert_eq!(loose.preset.id, "surge:user/Loose.fxp");
+        assert_eq!(loose.preset.category, None);
+        assert_eq!(loose.path, roots.user.join("Loose.fxp"));
+        assert!(!loose.overwrote);
         let again = save_in(
             &roots,
             &plugin,
@@ -551,7 +569,7 @@ mod tests {
             false,
         );
         assert!(matches!(again, Err(PresetError::Exists(_))), "{again:?}");
-        save_in(
+        let over = save_in(
             &roots,
             &plugin,
             &state,
@@ -560,11 +578,17 @@ mod tests {
             true,
         )
         .unwrap();
+        assert_eq!(over.path, file);
+        assert!(over.overwrote);
+        // With overwrite, a file that was not there is written new.
+        let first = save_in(&roots, &plugin, &state, "Fresh", None, true).unwrap();
+        assert!(!first.overwrote);
+        std::fs::remove_file(&first.path).unwrap();
         let listed = list_in(&roots, &plugin).unwrap();
         let mine: Vec<&Preset> = listed.iter().filter(|p| !p.factory).collect();
         assert_eq!(mine.len(), 2);
         assert_eq!(mine[0].category.as_deref(), Some("Leads/Mine"));
-        let put = load_in(&roots, &plugin, &saved.id, &state).unwrap();
+        let put = load_in(&roots, &plugin, &saved.preset.id, &state).unwrap();
         let back = state::chunk_of(Format::Lv2, &put).unwrap();
         let xml = super::super::chunk::parse(&back)
             .unwrap()

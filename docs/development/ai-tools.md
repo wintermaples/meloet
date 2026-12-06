@@ -151,7 +151,10 @@ One step each. Solo comes with a set but is not part of the step. `deleted_track
 ### `save_preset` (destructive)
 
 - Arguments: the plugin place; `name` (1–64, no `/` or `\` or control characters); `category` (Surge XT and VST3 only); `overwrite` (default false).
-- Answer: `{preset, written (path), overwrote, replaced_characters, notes}`. No step. VST3 into `~/.vst3/presets/<vendor>/<plugin>/`, LV2 into `~/.lv2/<Plugin>_<Name>.preset.lv2/`, Surge XT into its user `Patches` folder.
+- Answer: `{preset, written (path), overwrote, replaced_characters, notes}`. No step. `written` is the file written, for every kind; `overwrote` says whether a preset of that name was there and was written over.
+  - VST3: `<vendor>/<plugin>/[<category>/]<name>.vstpreset` in the person's VST3 presets folder: `~/.vst3/presets/` on Linux, `VST3 Presets` of the documents folder on Windows (`Documents\VST3 Presets\`).
+  - LV2 (Linux only; LV2 is not read on Windows): the file `<Name>.ttl` of the bundle `~/.lv2/<Plugin>_<Name>.preset.lv2/`, as jalv writes it.
+  - Surge XT: `[<category>/]<name>.fxp` in the `Patches` folder of Surge XT's folder for the person (`Documents\Surge XT\Patches\` on Windows; on Linux `Surge XT` in the documents folder, or `~/.Surge XT`), or of the folder Surge XT's own settings name instead.
 
 ## Surge XT
 

@@ -7,16 +7,7 @@ use std::path::PathBuf;
 use gtk::prelude::*;
 use tauri::WebviewWindow;
 
-use crate::pcwindow::Pick;
-
-/// The ending of the files the SF2 window offers.
-const SF2_EXTENSION: &str = "sf2";
-/// The endings of the pictures the window for 「絵」 offers (png or jpg; the file's bytes decide).
-const PICTURE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
-/// The endings of the standard MIDI files the window for 「MIDI を読みこむ…」 offers.
-const MIDI_EXTENSIONS: [&str; 2] = ["mid", "midi"];
-/// The ending of the files the SFZ window offers.
-const SFZ_EXTENSION: &str = "sfz";
+use crate::pcwindow::{Pick, file_type};
 
 /// The patterns of a filter that takes files with these endings, in small and in capital
 /// letters.
@@ -71,80 +62,19 @@ pub fn pick(
         dialog.set_current_name(name);
         dialog.set_do_overwrite_confirmation(true);
     }
-    if pick == Pick::SettingsImport {
+    // GTK's save window has no type box without a filter, and puts no ending on a name typed
+    // without one: the save windows are given none.
+    if let (gtk::FileChooserAction::Open, Some(file_type)) = (action, file_type(&pick)) {
+        // Only these files can be chosen, whatever case their ending is written in.
         let filter = gtk::FileFilter::new();
-        let ending = meloet_core::settings_file::EXTENSION;
-        for pattern in patterns(&[ending]) {
+        for pattern in patterns(&file_type.endings) {
             filter.add_pattern(&pattern);
         }
-        filter.set_name(Some(&format!("*.{ending}")));
-        dialog.add_filter(filter);
-    }
-    if pick == Pick::SongFile {
-        let filter = gtk::FileFilter::new();
-        let ending = meloet_songfile::EXTENSION;
-        for pattern in patterns(&[ending]) {
-            filter.add_pattern(&pattern);
-        }
-        filter.set_name(Some(&format!("*.{ending}")));
-        dialog.add_filter(filter);
-    }
-    if pick == Pick::Sf2 {
-        // Only SF2 files, and SFZ files, can be chosen, whatever case their ending is
-        // written in.
-        let filter = gtk::FileFilter::new();
-        for pattern in patterns(&[SF2_EXTENSION, SFZ_EXTENSION]) {
-            filter.add_pattern(&pattern);
-        }
-        filter.set_name(Some(&format!("*.{SF2_EXTENSION} *.{SFZ_EXTENSION}")));
-        dialog.add_filter(filter);
-    }
-    if pick == Pick::Sfz {
-        let filter = gtk::FileFilter::new();
-        for pattern in patterns(&[SFZ_EXTENSION]) {
-            filter.add_pattern(&pattern);
-        }
-        filter.set_name(Some(&format!("*.{SFZ_EXTENSION}")));
+        filter.set_name(Some(&file_type.name));
         dialog.add_filter(filter);
     }
     if let Pick::Audio { many } = pick {
-        // The files that read as audio (spec 3 「読めるファイル」).
-        let endings = meloet_protocol::AUDIO_EXTENSIONS;
-        let filter = gtk::FileFilter::new();
-        for pattern in patterns(&endings) {
-            filter.add_pattern(&pattern);
-        }
-        filter.set_name(Some(&endings.map(|e| format!("*.{e}")).join(" ")));
-        dialog.add_filter(filter);
         dialog.set_select_multiple(many);
-    }
-    if pick == Pick::Reference {
-        // The audio files that read (spec 3).
-        let endings = meloet_protocol::AUDIO_EXTENSIONS;
-        let filter = gtk::FileFilter::new();
-        for pattern in patterns(&endings) {
-            filter.add_pattern(&pattern);
-        }
-        filter.set_name(Some(&endings.map(|e| format!("*.{e}")).join(" ")));
-        dialog.add_filter(filter);
-    }
-    if pick == Pick::Picture {
-        let filter = gtk::FileFilter::new();
-        for pattern in patterns(&PICTURE_EXTENSIONS) {
-            filter.add_pattern(&pattern);
-        }
-        filter.set_name(Some(
-            &PICTURE_EXTENSIONS.map(|e| format!("*.{e}")).join(" "),
-        ));
-        dialog.add_filter(filter);
-    }
-    if pick == Pick::Midi {
-        let filter = gtk::FileFilter::new();
-        for pattern in patterns(&MIDI_EXTENSIONS) {
-            filter.add_pattern(&pattern);
-        }
-        filter.set_name(Some(&MIDI_EXTENSIONS.map(|e| format!("*.{e}")).join(" ")));
-        dialog.add_filter(filter);
     }
     let answer = RefCell::new(Some(answer));
     dialog.connect_response(move |dialog, response| {

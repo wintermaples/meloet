@@ -14,15 +14,16 @@ use meloet_os::clock::monotonic_ns;
 use meloet_plugin::ipc::{EngineEnd, Geometry, Mapping, ToPlugin};
 use meloet_plugin::launch::Channel;
 use meloet_plugin::wire::{
-    FromHost, LoadedPlugin, Notice, OutputSettings, Reply, Request, ToHost, WIRE_VERSION,
-    read_frame, write_frame,
+    FromHost, LoadedPlugin, Notice, OutputSettings, Reply, Request, ScanOutput, ToHost,
+    WIRE_VERSION, read_frame, write_frame,
 };
 use meloet_plugin::{PluginKey, PluginRole, launch};
 
 /// The instruments among the plugins these tests load; the others are effects, and the fake
 /// plugins take no notice of where they are put.
-const INSTRUMENTS: [&str; 6] = [
+const INSTRUMENTS: [&str; 7] = [
     "vst3:ABCDEF019182FAEB566D624153675854",
+    "vst3:ABCDEF019182FAEB554A414D56495049",
     "lv2:https://surge-synthesizer.github.io/lv2/surge-xt",
     "lv2:http://gareus.org/oss/lv2/avldrums#BlackPearl",
     "lv2:http://gareus.org/oss/lv2/avldrums#BuskmansHoliday",
@@ -76,6 +77,15 @@ pub const GEOMETRY: Geometry = Geometry {
 };
 /// For blocks that must be answered: long, so a busy PC does not fail the test.
 pub const PATIENT_NS: u64 = 5_000_000_000;
+
+/// Reads the first frame of a scan process: its hello, of this build's version.
+pub fn hello(scan: &mut Channel) {
+    let (frame, _) = read_frame::<ScanOutput>(scan).expect("the scan's hello");
+    let hello = ScanOutput::Hello {
+        version: WIRE_VERSION,
+    };
+    assert_eq!(frame, hello);
+}
 
 pub struct Killed(pub Child);
 

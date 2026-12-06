@@ -48,8 +48,8 @@ pub(crate) fn preset_dirs() -> PresetDirs {
 /// `$SURGE_DATA_HOME` (or `$PIPELINE_OVERRIDE_DATA_HOME`), else the first folder of
 /// `<data home>/Surge XT`, `<data home>/surge-xt`, `/usr/share/surge-xt`; the person's folder
 /// in `<documents>/Surge XT` ([`user_data`]). Surge XT's own search beside its binary
-/// (`SurgeXTData`) is not followed.
-pub(crate) fn surge() -> Option<(PathBuf, PathBuf)> {
+/// (`SurgeXTData`) is not followed, so `_plugin` is not read.
+pub(crate) fn surge(_plugin: &Path) -> Option<(PathBuf, PathBuf)> {
     let var = |name: &str| {
         std::env::var_os(name)
             .filter(|v| !v.is_empty())

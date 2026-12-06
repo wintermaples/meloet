@@ -67,6 +67,7 @@ fn scan(bundle: &Path) -> Vec<ScanOutput> {
     let mut child = Killed(launch::spawn(&mut command).unwrap());
     drop((command, theirs));
     ours.set_read_timeout(Some(WAIT)).unwrap();
+    common::hello(&mut ours);
     let mut frames = Vec::new();
     while !matches!(
         frames.last(),

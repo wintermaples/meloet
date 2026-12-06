@@ -404,3 +404,60 @@ fn a_place_is_added_and_removed() {
     assert_eq!(hosts_running(&root), Vec::<u32>::new());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// A program in `root` that ends at once with code 2 and writes nothing, as a plugin host of
+/// an older build may beside a newer meloet.
+fn foreign_host(root: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let exe = root.join("old-host.cmd");
+        std::fs::write(&exe, "@exit /b 2\r\n").unwrap();
+        exe
+    }
+    #[cfg(not(windows))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let exe = root.join("old-host");
+        std::fs::write(&exe, "#!/bin/sh\nexit 2\n").unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        exe
+    }
+}
+
+/// A plugin host of another build beside meloet stops no plugin: nothing of the bundles is
+/// recorded, so the plugin host of this meloet reads them all at the next start.
+#[test]
+fn a_plugin_host_of_another_build_stops_no_plugin() {
+    let root = temp_dir("foreign-host");
+    for path in ["lv2/found.lv2", "vst3/maker/empty.vst3"] {
+        bundle(&root, path);
+    }
+    let mut foreign = options(&root);
+    if let Some(plugins) = &mut foreign.plugins {
+        plugins.host_exe = foreign_host(&root);
+    }
+    let core = Core::start(foreign);
+    let done = state_when(&core, "the scan ends", |s| {
+        matches!(s.plugins.scan, ScanView::Finished { .. })
+    });
+    let none = ScanView::Finished {
+        added: 0,
+        stopped: 0,
+    };
+    assert_eq!(done.plugins.scan, none);
+    assert!(done.plugins.stopped.is_empty());
+    core.stop();
+    assert!(ScanCache::load(&root.join("cache")).bundles.is_empty());
+
+    let core = Core::start(options(&root));
+    let found = state_when(&core, "the plugins are told", |s| {
+        s.status.message == Some(StatusMessage::PluginsFound { count: 2 })
+    });
+    assert!(found.plugins.stopped.is_empty());
+    core.stop();
+    let cache = ScanCache::load(&root.join("cache"));
+    assert_eq!(cache.bundles.len(), 2);
+    assert_eq!(names(&cache), ["found: Fake Pass", "found: Fake Sine"]);
+    assert_eq!(hosts_running(&root), Vec::<u32>::new());
+    std::fs::remove_dir_all(root).unwrap();
+}

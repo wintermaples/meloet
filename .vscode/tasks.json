@@ -57,7 +57,14 @@
           "LOCPATH": "${env:LOCPATH_VSCODE_SNAP_ORIG}"
         }
       } },
-      "dependsOn": "UI: build (ui/dist)",
+      "dependsOn": ["UI: build (ui/dist)", "meloet-plughost: build release"],
+      "problemMatcher": ["$rustc"]
+    },
+    {
+      // meloet starts the plugin host beside its own program; `cargo run -p meloet-app` does not build it.
+      "label": "meloet-plughost: build release",
+      "type": "shell",
+      "command": "cargo build --release -p meloet-plughost",
       "problemMatcher": ["$rustc"]
     },
     {

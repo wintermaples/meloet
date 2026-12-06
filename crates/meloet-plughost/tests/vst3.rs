@@ -95,6 +95,7 @@ fn the_scan_process_reads_a_bundle_folder_and_what_the_plugin_prints_stays_out()
     let mut child = Killed(command.spawn().unwrap());
     drop((command, theirs));
     ours.set_read_timeout(Some(WAIT)).unwrap();
+    common::hello(&mut ours);
     let mut frames = Vec::new();
     while !matches!(
         frames.last(),
@@ -132,7 +133,7 @@ fn the_scan_process_reads_a_bundle_folder_and_what_the_plugin_prints_stays_out()
     assert!(logged(&log, "InitDll").contains("createInstance"));
 }
 
-/// A scan process over a bundle, as core's scanner runs one.
+/// A scan process over a bundle, as core's scanner runs one, after its hello.
 struct Scanning {
     ours: Channel,
     child: Killed,
@@ -140,7 +141,7 @@ struct Scanning {
 
 impl Scanning {
     fn start(bundle: &Path, env: &[(&str, &str)]) -> Scanning {
-        let (ours, theirs) = Channel::pair().unwrap();
+        let (mut ours, theirs) = Channel::pair().unwrap();
         let mut command = launch::scan_command(
             Path::new(exe()),
             PluginFormat::Vst3,
@@ -156,6 +157,8 @@ impl Scanning {
         }
         let child = Killed(launch::spawn(&mut command).unwrap());
         drop((command, theirs));
+        ours.set_read_timeout(Some(WAIT)).unwrap();
+        common::hello(&mut ours);
         Scanning { ours, child }
     }
 

@@ -2570,13 +2570,7 @@ pub fn save_new_with(
     mut before: impl FnMut(&Path) -> io::Result<()>,
 ) -> io::Result<(PathBuf, String)> {
     fs::create_dir_all(base)?;
-    let stem = folder_name(&song.doc.name);
-    for n in 1u32.. {
-        let name = if n == 1 {
-            stem.clone()
-        } else {
-            format!("{stem} {n}")
-        };
+    for name in new_folder_names(&song.doc.name) {
         let dir = base.join(&name);
         match fs::create_dir(&dir) {
             Ok(()) => {}
@@ -2596,6 +2590,24 @@ pub fn save_new_with(
         };
     }
     unreachable!("u32 names run out")
+}
+
+/// The names [`save_new_with`] tries, in order, for a song named `song`: its folder's name,
+/// then that with " 2", " 3", ….
+fn new_folder_names(song: &str) -> impl Iterator<Item = String> {
+    let stem = folder_name(song);
+    (1u32..).map(move |n| match n {
+        1 => stem.clone(),
+        n => format!("{stem} {n}"),
+    })
+}
+
+/// The name a first save into `base` gives a song named `song` ([`save_new_with`]) as things
+/// are now: the first of its names that nothing in `base` has.
+pub fn new_folder_name(base: &Path, song: &str) -> String {
+    (new_folder_names(song))
+        .find(|name| base.join(name).symlink_metadata().is_err())
+        .expect("u32 names run out")
 }
 
 /// The name of the file of a song named `song`, as the first save names it.

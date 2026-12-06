@@ -24,6 +24,10 @@ rusty_mp3 = { version = "=1.2.2", default-features = false }
 # (flate2): 0.25.5 does not build without it.
 lofty = { version = "=0.25.5" }
 
+[target.'cfg(windows)'.dependencies]
+# The PC's ANSI code page, for the texts of a wav's RIFF INFO list (src/windows/text.rs).
+windows-sys = { version = "0.61.2", features = ["Win32_Globalization"] }
+
 [dev-dependencies]
 # The test helpers several crates share.
 meloet-testkit = { workspace = true }

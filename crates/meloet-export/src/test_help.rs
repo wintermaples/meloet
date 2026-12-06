@@ -42,5 +42,48 @@ pub fn picture(kind: PictureKind) -> ExportPicture {
     }
 }
 
+/// The items of the RIFF INFO list of the wav at `path`: each one's four letters and its text
+/// as written, without the 0 that ends it. `None` when the file's chunks do not add up to its
+/// length and its RIFF size, or it has no such list.
+pub fn riff_info(path: &std::path::Path) -> Option<Vec<([u8; 4], Vec<u8>)>> {
+    let bytes = std::fs::read(path).ok()?;
+    let word = |at: usize| -> Option<u32> {
+        Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+    };
+    if bytes.get(..4)? != b"RIFF" || bytes.get(8..12)? != b"WAVE" {
+        return None;
+    }
+    if usize::try_from(word(4)?).ok()? + 8 != bytes.len() {
+        return None;
+    }
+    let chunks = |from: usize, to: usize| -> Option<Vec<([u8; 4], std::ops::Range<usize>)>> {
+        let mut found = Vec::new();
+        let mut at = from;
+        while at < to {
+            let id: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
+            let size = usize::try_from(word(at + 4)?).ok()?;
+            let body = at + 8..at + 8 + size;
+            if body.end > to {
+                return None;
+            }
+            found.push((id, body.clone()));
+            at = body.end + size % 2;
+        }
+        (at == to).then_some(found)
+    };
+    let (_, list) = (chunks(12, bytes.len())?.into_iter()).find(|(id, body)| {
+        id == b"LIST" && bytes.get(body.start..body.start + 4) == Some(b"INFO")
+    })?;
+    let items = chunks(list.start + 4, list.end)?;
+    Some(
+        (items.into_iter())
+            .map(|(id, body)| {
+                let text = &bytes[body];
+                (id, text.strip_suffix(&[0]).unwrap_or(text).to_vec())
+            })
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 pub(crate) use meloet_testkit::temp_dir;

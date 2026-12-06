@@ -205,8 +205,8 @@ pub enum ShellRequest {
     PickSongFile { folder: Option<PathBuf> },
     /// The PC's folder window, starting in `folder`.
     PickFolder { folder: Option<PathBuf> },
-    /// The PC's save window ("名前をつけて保存"), starting in `folder` with `name` filled in.
-    /// Answer with [`Core::save_as_picked`].
+    /// The PC's save window ("名前をつけて保存"), starting in `folder` with `name` filled in:
+    /// the name a save there gives the song. Answer with [`Core::save_as_picked`].
     PickSaveAs {
         folder: Option<PathBuf>,
         name: String,
@@ -621,7 +621,7 @@ impl Core {
             .with_cache_dir(options.cache_dir.clone())
             .with_export_dirs(crate::exporting::ExportDirs {
                 home: meloet_os::dirs::home_dir(),
-                usual: meloet_os::dirs::music_dir(),
+                usual: options.songs_dir.clone(),
             })
             .with_song_places(
                 options.songs_dir.clone(),
@@ -3766,6 +3766,7 @@ impl Worker {
                     }
                     Effect::PickSaveAs { name } => {
                         let folder = self.place_folder();
+                        let name = save_as_name(folder.as_deref(), name);
                         if !self.ask_shell(ShellRequest::PickSaveAs { folder, name }) {
                             inputs.push_back(Input::SaveAsPicked(None));
                         }
@@ -4528,6 +4529,27 @@ fn save_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf
         return Some(songs.to_path_buf());
     }
     songs.parent().filter(|d| d.is_dir()).map(Path::to_path_buf)
+}
+
+/// The name 「名前をつけて保存」 fills in: the one a save into `folder`, where the window starts,
+/// gives the song ([`meloet_songfile::new_folder_name`]), so that no folder of that name is
+/// there for the window to go into. Without a folder, the song's name.
+fn save_as_name(folder: Option<&Path>, song: String) -> String {
+    match folder {
+        Some(folder) => meloet_songfile::new_folder_name(folder, &song),
+        None => song,
+    }
+}
+
+/// Where an export's save window starts: `folder` when it is there; when `folder` is the songs
+/// folder (a song never saved) and it is not there yet, as [`save_place`] has it; else the
+/// window's own first place.
+fn export_place(folder: Option<&Path>, songs_dir: Option<&Path>) -> Option<PathBuf> {
+    match folder {
+        Some(folder) if folder.is_dir() => Some(folder.to_path_buf()),
+        Some(folder) if Some(folder) == songs_dir => save_place(None, songs_dir),
+        _ => None,
+    }
 }
 
 /// Does [`Effect::SaveSong`] and gives its answer. The audio the song names is put into

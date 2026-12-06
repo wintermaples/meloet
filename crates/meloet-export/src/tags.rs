@@ -1,7 +1,7 @@
 //! 「曲の情報」 of an export: the title, the artist and the picture, written
-//! into a finished file of the work place before it is moved (lofty 0.25.5). An mp3 holds
-//! an ID3v2 tag, a flac Vorbis comments and a picture block, a wav a RIFF INFO list (the
-//! title and the artist: a wav holds no picture).
+//! into a finished file of the work place before it is moved. An mp3 holds an ID3v2 tag and
+//! a flac Vorbis comments and a picture block (lofty 0.25.5); a wav a RIFF INFO list that
+//! meloet writes itself (the title and the artist: a wav holds no picture).
 
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -83,20 +83,54 @@ pub fn write(path: &Path, format: ExportFormat, info: &SongInfo) -> io::Result<(
         // A MIDI file has no tag: the song's name is in its first track.
         ExportFormat::Midi => return Ok(()),
     };
-    let tag = tag_of(kind, info);
     if kind == TagType::RiffInfo {
-        return append_riff_info(path, &tag);
+        return append_riff_info(path, &riff_info_list(info)?);
     }
+    let tag = tag_of(kind, info);
     (tag.save_to_path(path, WriteOptions::default())).map_err(tag_failed)?;
     meloet_os::fs::sync_file(path)
 }
 
-/// A RIFF INFO list after the data of a wav as [`crate::wav::wav_head`] writes it,
-/// and the RIFF size made to count it. lofty makes the list; its own way of putting it in
-/// reads the whole file into memory.
-fn append_riff_info(path: &Path, tag: &Tag) -> io::Result<()> {
+/// The bytes a text of a wav's RIFF INFO list is written as on this PC: on Windows in the
+/// PC's ANSI code page when that holds the text exactly (File Explorer reads the list so),
+/// else, and on Linux, UTF-8.
+pub fn info_text(text: &str) -> Vec<u8> {
+    crate::os::info_text(text)
+}
+
+/// The RIFF INFO list of the title (`INAM`) and the artist (`IART`) that are not blank, each
+/// text as [`info_text`] gives it, ended by a 0 and padded to an even length: the bytes lofty
+/// 0.25.5 makes of UTF-8 texts. Empty when there is nothing to say.
+fn riff_info_list(info: &SongInfo) -> io::Result<Vec<u8>> {
     let mut list = Vec::new();
-    (tag.dump_to(&mut list, WriteOptions::default())).map_err(tag_failed)?;
+    for (key, text) in [(b"INAM", &info.title), (b"IART", &info.artist)] {
+        if text.trim().is_empty() {
+            continue;
+        }
+        if list.is_empty() {
+            list.extend_from_slice(b"LIST\0\0\0\0INFO");
+        }
+        let bytes = info_text(text);
+        let size = u32::try_from(bytes.len() + 1).map_err(|_| tag_failed("text too long"))?;
+        list.extend_from_slice(key);
+        list.extend_from_slice(&size.to_le_bytes());
+        list.extend_from_slice(&bytes);
+        list.push(0);
+        if size % 2 == 1 {
+            list.push(0);
+        }
+    }
+    if !list.is_empty() {
+        let size = u32::try_from(list.len() - 8).map_err(|_| tag_failed("text too long"))?;
+        list[4..8].copy_from_slice(&size.to_le_bytes());
+    }
+    Ok(list)
+}
+
+/// A RIFF INFO list after the data of a wav as [`crate::wav::wav_head`] writes it,
+/// and the RIFF size made to count it. lofty's own way of putting a list in reads the whole
+/// file into memory, and writes its texts in UTF-8 only.
+fn append_riff_info(path: &Path, list: &[u8]) -> io::Result<()> {
     if list.is_empty() {
         return Ok(());
     }
@@ -117,7 +151,7 @@ fn append_riff_info(path: &Path, tag: &Tag) -> io::Result<()> {
     else {
         return Ok(());
     };
-    file.write_all(&list)?;
+    file.write_all(list)?;
     file.seek(SeekFrom::Start(4))?;
     file.write_all(&u32::to_le_bytes(grown))?;
     file.sync_all()

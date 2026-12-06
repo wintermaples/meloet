@@ -775,6 +775,35 @@ fn a_first_save_takes_the_next_free_folder_and_name() {
     let _ = fs::remove_dir_all(base);
 }
 
+/// The name offered before a save is the one the save then gives.
+#[test]
+fn the_name_a_first_save_will_give_is_known_before_it() {
+    let base = temp_dir("songfile-new-name");
+    let nowhere = base.join("ない");
+    assert_eq!(new_folder_name(&nowhere, "はじめての曲"), "はじめての曲");
+    assert_eq!(new_folder_name(&base, "a/b:c"), "a_b_c");
+    assert_eq!(new_folder_name(&base, "  "), "meloet");
+
+    let mut song = Song::new_default();
+    for (made, then) in [
+        ("はじめての曲", "はじめての曲 2"),
+        ("はじめての曲 2", "はじめての曲 3"),
+    ] {
+        let offered = new_folder_name(&base, &song.doc.name);
+        assert_eq!(offered, made);
+        assert_eq!(save_new(&base, &song).unwrap().1, offered);
+        assert_eq!(new_folder_name(&base, &song.doc.name), then);
+    }
+    // A file of the name is taken too; a name with a number gets one more.
+    fs::write(base.join("はじめての曲 3"), b"").unwrap();
+    assert_eq!(new_folder_name(&base, &song.doc.name), "はじめての曲 4");
+    song.doc.name = "はじめての曲 2".into();
+    let offered = new_folder_name(&base, &song.doc.name);
+    assert_eq!(offered, "はじめての曲 2 2");
+    assert_eq!(save_new(&base, &song).unwrap().1, offered);
+    let _ = fs::remove_dir_all(base);
+}
+
 #[test]
 fn songs_go_into_a_folder_of_meloets_own_in_the_music_folder() {
     if std::env::var_os("MELOET_SONGS_DIR").is_some_and(|v| !v.is_empty()) {

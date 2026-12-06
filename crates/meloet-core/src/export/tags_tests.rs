@@ -82,11 +82,16 @@ fn a_wav_says_its_title_and_artist_and_holds_the_same_samples() {
     )
     .unwrap();
 
+    // On Windows the texts may be in the PC's code page (meloet_export::tags::info_text).
+    assert_eq!(
+        meloet_export::test_help::riff_info(&path).unwrap(),
+        [
+            (*b"INAM", meloet_export::tags::info_text("はじめての曲")),
+            (*b"IART", meloet_export::tags::info_text("わたし")),
+        ]
+    );
     let file = lofty::read_from_path(&path).unwrap();
-    let tag = file.tag(TagType::RiffInfo).unwrap();
-    assert_eq!(tag.title().as_deref(), Some("はじめての曲"));
-    assert_eq!(tag.artist().as_deref(), Some("わたし"));
-    assert!(tag.pictures().is_empty());
+    assert!(file.tags().iter().all(|t| t.pictures().is_empty()));
     // The audio is as it was, and the list comes after it.
     let now = std::fs::read(&path).unwrap();
     assert!(now.len() > bytes.len());

@@ -349,7 +349,8 @@ impl Scene<'_> {
 pub struct ExportDirs {
     /// Shown as "~".
     pub home: Option<PathBuf>,
-    /// Where a song that has no file yet is written out to: the PC's folder for music.
+    /// Where a song that has no file yet is written out to: the songs folder
+    /// (`meloet_songfile::songs_dir`).
     pub usual: Option<PathBuf>,
 }
 

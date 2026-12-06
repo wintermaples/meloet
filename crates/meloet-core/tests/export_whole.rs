@@ -216,6 +216,8 @@ fn a_song_is_checked_written_out_and_shown_and_a_run_is_given_up() {
     {
         let windows = pick.lock().unwrap();
         assert_eq!(windows.asked.len(), 1);
+        // A song never saved: the songs folder, made for the window.
+        assert_eq!(windows.asked[0].0, Some(root.join("songs")));
         assert!(!windows.asked[0].2, "a file, not a folder");
         assert!(windows.asked[0].1.ends_with(".wav"));
     }

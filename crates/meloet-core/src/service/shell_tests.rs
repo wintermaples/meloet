@@ -4,7 +4,7 @@
 use std::sync::mpsc::channel;
 use std::time::Duration;
 
-use meloet_protocol::{SongAnswer, SongDialogKind};
+use meloet_protocol::{ExportCommand, SongAnswer, SongDialogKind};
 
 use super::*;
 use meloet_protocol::SongCommand;
@@ -103,6 +103,112 @@ fn the_pcs_windows_start_among_the_song_folders_or_in_the_songs_folder() {
     assert_eq!(started_in(), Some(songs.clone()));
     core.folder_picked(None);
     core.stop();
+}
+
+/// 「名前をつけて保存」 fills in the name the song gets where the window starts, so that the
+/// PC's window finds no folder of that name to go into: one press saves.
+#[test]
+fn save_as_fills_in_the_name_the_song_will_get_there() {
+    let songs = crate::settings::temp_dir("shell-save-as-name");
+    let core = Core::start(CoreOptions {
+        songs_dir: Some(songs.clone()),
+        ..CoreOptions::offline()
+    });
+    let (shell, asked) = channel();
+    core.set_shell(Box::new(move |request| {
+        let _ = shell.send(request);
+    }));
+    let offered = || match asked.recv_timeout(Duration::from_secs(5)) {
+        Ok(ShellRequest::PickSaveAs { folder, name }) => (folder, name),
+        other => panic!("{other:?}"),
+    };
+    let name = core.snapshot().state.song.name;
+    core.send(Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(
+        offered(),
+        (Some(songs.clone()), name.clone()),
+        "never saved"
+    );
+    core.save_as_picked(None);
+    core.send(Command::Song(SongCommand::SaveSong));
+    assert!(songs.join(&name).join(format!("{name}.meloet")).is_file());
+
+    core.send(Command::Song(SongCommand::SaveSongAs));
+    let second = format!("{name} 2");
+    assert_eq!(offered(), (Some(songs.clone()), second.clone()));
+    // Saved as filled in, as the window answers after one press.
+    core.save_as_picked(Some(songs.join(format!("{second}.meloet"))));
+    core.send(Command::Song(SongCommand::SaveSongAs));
+    assert_eq!(core.snapshot().state.song.name, second);
+    assert!(
+        songs
+            .join(&second)
+            .join(format!("{second}.meloet"))
+            .is_file()
+    );
+    // A name with a number gets one more, as a save numbers any name already used.
+    assert_eq!(offered(), (Some(songs.clone()), format!("{second} 2")));
+    core.save_as_picked(None);
+    core.stop();
+
+    assert_eq!(save_as_name(None, "曲".into()), "曲");
+    let _ = std::fs::remove_dir_all(songs);
+}
+
+/// An export's save window starts in the song's folder; for a song never saved, in the songs
+/// folder, made for the window when it is not there yet.
+#[test]
+fn an_export_of_a_song_never_saved_starts_in_the_songs_folder() {
+    let music = crate::settings::temp_dir("shell-export-place");
+    let songs = music.join("meloet");
+    let core = Core::start(CoreOptions {
+        songs_dir: Some(songs.clone()),
+        ..CoreOptions::offline()
+    });
+    let (shell, asked) = channel();
+    core.set_shell(Box::new(move |request| {
+        let _ = shell.send(request);
+    }));
+    let name = core.snapshot().state.song.name;
+    core.send(Command::Export(ExportCommand::OpenExport));
+    core.send(Command::Export(ExportCommand::ChooseExportPlace));
+    match asked.recv_timeout(Duration::from_secs(5)) {
+        Ok(ShellRequest::PickExportPlace {
+            folder, name: file, ..
+        }) => {
+            assert_eq!(folder, Some(songs.clone()));
+            assert_eq!(file, format!("{name}.wav"));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(songs.is_dir(), "made for the window");
+    core.export_place_picked(None);
+    core.send(Command::Export(ExportCommand::CloseExport));
+    core.stop();
+
+    let song = music.join("曲");
+    std::fs::create_dir(&song).unwrap();
+    assert_eq!(export_place(Some(&song), Some(&songs)), Some(song.clone()));
+    assert_eq!(
+        export_place(Some(&songs), Some(&songs)),
+        Some(songs.clone())
+    );
+    let gone = music.join("ない");
+    assert_eq!(
+        export_place(Some(&gone), Some(&songs)),
+        None,
+        "the window's own"
+    );
+    assert!(!gone.exists());
+    assert_eq!(export_place(None, Some(&songs)), None);
+    // No songs folder can be made (a file has its name): the folder it would be in.
+    std::fs::remove_dir(&songs).unwrap();
+    std::fs::write(&songs, "").unwrap();
+    assert_eq!(
+        export_place(Some(&songs), Some(&songs)),
+        Some(music.clone())
+    );
+    let _ = std::fs::remove_dir_all(music);
 }
 
 /// The songs folder (`<music>/meloet`) is made by what saves into it; songs saved before it

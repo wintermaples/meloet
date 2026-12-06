@@ -1,13 +1,15 @@
 //! `scan` mode: looks into one bundle and writes what it finds, one plugin after another, as
 //! frames of `meloet_plugin::wire::ScanOutput`. Each plugin's `Probing` is written before
 //! the plugin is read, so when reading it takes this process down (a crash, a hang), meloet
-//! knows which plugin it was and keeps the ones written before.
+//! knows which plugin it was and keeps the ones written before. `Hello` comes before
+//! anything of the bundle is read, so meloet tells this program apart from a plugin that
+//! stopped it.
 
 use std::fs::File;
 use std::path::Path;
 
 use meloet_plugin::launch::Handle;
-use meloet_plugin::wire::{ScanOutput, WireError, write_frame};
+use meloet_plugin::wire::{ScanOutput, WIRE_VERSION, WireError, write_frame};
 use meloet_plugin::{PluginFormat, PluginInfo};
 
 #[cfg(any(test, feature = "dev-hooks"))]
@@ -70,7 +72,11 @@ pub fn scan(
 
 /// The process's exit code.
 pub fn run(format: PluginFormat, bundle: &Path, skip: &[String], out: Handle) -> i32 {
-    match scan(format, bundle, skip, &mut File::from(out)) {
+    let mut out = File::from(out);
+    let hello = ScanOutput::Hello {
+        version: WIRE_VERSION,
+    };
+    match write_frame(&mut out, &hello, &[]).and_then(|()| scan(format, bundle, skip, &mut out)) {
         Ok(()) => 0,
         Err(e) => {
             eprintln!("meloet-plughost: {e}");

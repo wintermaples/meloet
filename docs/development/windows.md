@@ -71,10 +71,11 @@ The page is built first, as on Linux (the program carries `ui/dist` inside):
 
 ```bash
 (cd ui && npm run build)
-cargo build -p meloet-app --features dev-hooks
+cargo build -p meloet-app -p meloet-plughost --features dev-hooks
 target/debug/meloet.exe [song.meloet] 2>meloet.log
 ```
 
+- **The plugin host.** meloet starts `meloet-plughost.exe` from its own folder, and `-p meloet-app` alone does not build it. One left there from an older build is no plugin host of this meloet: its scan does not begin with the hello of this meloet's wire version, so meloet records nothing of the bundles, gives the scan up and says so on stderr (`meloet: …\meloet-plughost.exe is no plugin host of this meloet (…); the plugin scan is given up`); no plugin is found until it is built again ([`architecture.md`](../architecture.md) 20-10).
 - **WebView2.** The page runs in the WebView2 Runtime that Windows 11 brings (Evergreen, kept new by Windows; tried with 158.0.4370.45). Nothing is set for it: no flags, and the GPU is used as WebView2 decides (WebGL 2 through ANGLE on Direct3D 11). What the page costs there, and why nothing is set: [`docs/architecture.md`](../architecture.md) chapter 7, "WebView2 on Windows".
 - **No console.** `meloet.exe` is a program of the desktop (`windows_subsystem = "windows"`): started from the Start menu or the file window it opens no console. What it writes to stderr reaches a file or a pipe the caller gives it, as above; the tests stay console programs.
 - **The manifest** (`crates/meloet-app/build.rs`) says per-monitor DPI awareness (v2) and `longPathAware`. Paths longer than 260 characters work only where the PC's `LongPathsEnabled` is on (a machine-wide setting under HKLM that meloet never changes).
@@ -130,11 +131,22 @@ By hand (not tried yet):
 
 VST3 plugins are looked for in `%LOCALAPPDATA%\Programs\Common\VST3` (this user's) and `%CommonProgramFiles%\VST3` (every user's; `C:\Program Files\Common Files\VST3`), in both forms: a bundle folder (`Name.vst3\Contents\x86_64-win\Name.vst3`) and a single `Name.vst3` file. They are read by the scan process and played in `meloet-plughost.exe` as on Linux, and their windows open on the desktop ([`architecture.md`](../architecture.md) 20-14, "On Windows"). LV2 is Linux only; CLAP is not in meloet.
 
-Tried here, with the test plugin of `crates/meloet-plughost/tests/vst3_plugin/` (no real plugin is installed on this PC, and none may be): the scan of a bundle folder with Japanese in its name, while the plugin writes to the C runtimes' standard output; a single file in a path of over 300 characters (with `LongPathsEnabled` off) loaded and run through the shared memory, no sound; a window at 100 % that follows a size the view asks for and a size given from outside, closed by its ×, and gone with its process. The window test is ignored by default:
+Tried here, with the test plugin of `crates/meloet-plughost/tests/vst3_plugin/`: the scan of a bundle folder with Japanese in its name, while the plugin writes to the C runtimes' standard output; a single file in a path of over 300 characters (with `LongPathsEnabled` off) loaded and run through the shared memory, no sound; a window at 100 % that follows a size the view asks for and a size given from outside, closed by its ×, and gone with its process. The window test is ignored by default:
 
 ```bash
 cargo test -p meloet-plughost --features dev-hooks --test vst3 -- --include-ignored
 ```
+
+Tried here with real plugins, below the app (the scan process and `meloet-plughost.exe` driven by the tests, the sound only in the shared memory): Surge XT 1.3.4 and Surge XT Effects 1.3.4 (Surge Synth Team's installer, for every user) and Virtual Pianist 1.4.1 (UJAM). Each is found by the scan process, loads, sounds from a key (Surge XT Effects: a sine through it), lists its parameters, gives its state and takes it back, and opens its window and closes it when asked. A plugin that is not installed is said and passed over. The tests are ignored by default; those that end in `_window` put the window on the desktop for about a second:
+
+```bash
+cargo test -p meloet-plughost --features dev-hooks --test real_vst3_windows -- --ignored --test-threads 1
+cargo test -p meloet-plugin --lib surge::presets::tests::real_ -- --ignored   # Surge XT's patches beside its bundle, all listed and read
+```
+
+The plugins' first run makes their folders for the person: `Surge XT` in the documents folder, `UJAM\Virtual Pianist` in `%APPDATA%`. Surge XT Effects and Virtual Pianist touch some of their parameters as their window opens, with no person (what meloet makes of that is not looked at yet).
+
+A `meloet-plughost.exe` of an older build beside `meloet.exe` finds no plugin ([Running meloet](#running-meloet)). A meloet whose scan has no hello (wire 11 and older) records every bundle as stopped in that case; such a record stays while its bundle is unchanged: 「もう一度ためす」 on each one in the list of plugins that stopped reads it again.
 
 The scan never waits for ever ([`architecture.md`](../architecture.md) 20-4 and 20-10, "Scanning on Windows"). Tried here with the same test plugin, which `MELOET_TEST_VST3_FAULT` makes crash, abort, hang or show a box while it is read:
 
@@ -147,11 +159,11 @@ The scan never waits for ever ([`architecture.md`](../architecture.md) 20-4 and 
 - A plugin that shows a box: the box stays on the desktop. Closed, the scan goes on; else the box goes with the process at the time limit. This test puts a box on the desktop and is ignored by default (the command above runs it, and closes the box itself).
 - A bundle with a `moduleinfo.json` that names its plugin fully is found without its library being loaded (the library would crash the scan), and a stale file does not keep the plugin's other classes from loading (`tests/vst3.rs`, and `tests/moduleinfo.rs` on every OS).
 
-Presets ([`architecture.md`](../architecture.md) 24-16 I and J): `.vstpreset` files are read from `VST3 Presets` of the documents folder (the person's; saved there), of `%APPDATA%` and of `%ProgramData%`; a file that is online only (OneDrive) is listed by its name and fetched only when it is loaded (tried with the offline mark of `attrib +O`). Surge XT's patches are looked for in `%ProgramData%\Surge XT` and in `Surge XT` of the documents folder: not verified, as no Surge XT is on this PC. LV2 presets are Linux only.
+Presets ([`architecture.md`](../architecture.md) 24-16 I and J): `.vstpreset` files are read from `VST3 Presets` of the documents folder (the person's; saved there), of `%APPDATA%` and of `%ProgramData%`; a file that is online only (OneDrive) is listed by its name and fetched only when it is loaded (tried with the offline mark of `attrib +O`). Surge XT's patches are looked for in the first `SurgeXTData` folder up from the plugin's library (its installer makes `VST3\Surge Synth Team\SurgeXTData`, a link to `%ProgramData%\Surge XT`), else in `%ProgramData%\Surge XT`, and the person's in `Surge XT` of the documents folder; tried with Surge XT 1.3.4: its 3008 patches listed and read (not through the AI link). LV2 presets are Linux only.
 
 By hand, with real VST3 plugins (not tried yet):
 
-1. A plugin installed for this user only (in `%LOCALAPPDATA%\Programs\Common\VST3`) and one for every user: both are found by the scan and sound on a track.
+1. A plugin installed for this user only (in `%LOCALAPPDATA%\Programs\Common\VST3`) and one for every user: both are found by the scan, show on the shelf and sound on a track. Surge XT, Surge XT Effects and Virtual Pianist in meloet itself: on the shelf after the first scan, Surge XT and Virtual Pianist sound on a track from a keyboard, Surge XT Effects in an insert slot, their windows open from meloet, and a song with them saved and opened again sounds the same.
 2. A plugin whose window can be resized (Surge XT, Vital): drag its border and its corner; the plugin's view follows, and its own resize handle makes the window follow.
 3. A plugin that opens dialogs or menus of its own (a file dialog to load a preset, a right-click menu): they open over its window, the keys go to them, and meloet still plays meanwhile; closing them leaves the plugin's window as it was. Moving to meloet's window and back is told as leaving and entering the plugin's window once each.
 4. At 125 % and 150 % display scale (Settings → System → Display): the window opens at the plugin's size for that scale, its text is sharp, and nothing is cut off.
@@ -160,7 +172,7 @@ By hand, with real VST3 plugins (not tried yet):
 7. A plugin whose bundle has `Contents\Resources\moduleinfo.json`: after the first scan it is on the shelf, and its window opens once it is loaded. One without a window still says so once it is loaded.
 8. A plugin that asks for something in a box of its own while it is scanned (a licence or a first-run box): the box shows on the desktop; answering it lets the scan go on, and leaving it for 30 s ends that plugin's scan (the box goes) and records it as stopped.
 9. Presets with the AI link: `.vstpreset` files under `Documents\VST3 Presets\<vendor>\<plugin>\` are listed by `list_presets` and load, and one saved by `save_preset` lands there; with the documents folder in OneDrive and a preset set to "online only", listing does not fetch it and loading does.
-10. Surge XT installed: `list_presets` lists its factory patches (from `%ProgramData%\Surge XT`) and the person's (from `Documents\Surge XT\Patches`), and they load.
+10. Surge XT installed: `list_presets` lists its factory patches (from `SurgeXTData` beside its maker's folder) and the person's (from `Documents\Surge XT\Patches`), and they load.
 
 ### Places of its own
 
@@ -258,7 +270,7 @@ A Windows twin of `scripts/check-release.sh` needs: building `meloet.exe` (it bu
 
 `.vscode/` is the same on both OSes; what only one OS needs is under `"linux"` or `"windows"` in the files.
 
-- "meloet (debug)" starts vite, then builds Rust for debugging and runs `meloet.exe` under CodeLLDB. The screen comes from vite, so changes in `ui/` show in the window at once.
+- "meloet (debug)" starts vite, then builds Rust for debugging (`meloet.exe` and `meloet-plughost.exe`) and runs `meloet.exe` under CodeLLDB. The screen comes from vite, so changes in `ui/` show in the window at once. The task "meloet: run release" builds `meloet-plughost.exe` in release first too.
 - "meloet-mcp (debug)" and "UI only (browser, fake scenes)" are as on Linux.
 - "Build the installer exe (on Windows)" runs `scripts/build-windows-installer.sh` ([below](#build-the-installer)).
 - The tasks that need bash or the tools of `scripts/env.sh` ("UI: vite (dev server)", "UI: build (ui/dist)", "Check: all", "Test: UI (vitest)") go through `scripts\win-bash.cmd "<command>"`: it finds Git Bash from `git` on PATH, sources `scripts/env.sh` and runs the command from the repository's root. The tasks start it from `cmd.exe`, whatever VS Code's default shell is. The tasks that only call `cargo` need `cargo` on PATH (rustup puts it there).

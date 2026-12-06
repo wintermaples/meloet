@@ -6,11 +6,17 @@
 //! A child that dies or goes quiet after a `Probing` stopped at that plugin: the plugin is
 //! recorded as stopped and the bundle is scanned on by a new child that passes it over. A
 //! child that goes quiet is killed; none is left behind.
+//!
+//! A child that cannot be started, or that ends, goes quiet or says anything else before its
+//! `Hello` of this meloet's wire version, is no plugin host of this meloet (one of another
+//! build left beside it, one that cannot run here): nothing of its bundle is recorded, and
+//! the bundles left of the job are not taken, as every child would be the same.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::process::Child;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -21,7 +27,7 @@ use meloet_plugin::scan::{
     BundleRecord, BundleStamp, PluginInfo, ScanCache, StopReason, StoppedEntry, bundle_format,
     stopped_name,
 };
-use meloet_plugin::wire::{ScanOutput, WireError, read_frame};
+use meloet_plugin::wire::{ScanOutput, WIRE_VERSION, WireError, read_frame};
 use meloet_plugin::{PluginFormat, launch};
 
 use super::{PluginOptions, ScanJob, ScanNews, ScanWhat};
@@ -204,16 +210,17 @@ fn run_job(context: &Context, job: ScanJob) {
     };
     let (began, bundles) = (Instant::now(), todo.len());
     let queue = Mutex::new(VecDeque::from(todo));
+    let unusable = AtomicBool::new(false);
     std::thread::scope(|scope| {
         for n in 0..workers() {
-            let queue = &queue;
+            let (queue, unusable) = (&queue, &unusable);
             // Each thread lives until its last child is gone: a child is killed when the
             // thread that started it ends (`launch::die_with_parent`).
             let spawned = std::thread::Builder::new()
                 .name(format!("meloet-scan-{n}"))
                 .spawn_scoped(scope, move || {
-                    while let Some(todo) = next_todo(context, queue) {
-                        if let Some(record) = scan_bundle(context, todo) {
+                    while let Some(todo) = next_todo(context, queue, unusable) {
+                        if let Some(record) = scan_bundle(context, todo, unusable) {
                             (context.news)(ScanNews::Bundle {
                                 job: id,
                                 record: Box::new(record),
@@ -228,7 +235,7 @@ fn run_job(context: &Context, job: ScanJob) {
     });
     if !context.stop.load(Relaxed) {
         (context.news)(ScanNews::Done { job: id });
-        if bundles > 0 {
+        if bundles > 0 && !unusable.load(Relaxed) {
             eprintln!(
                 "meloet: scanned {bundles} plugin bundle(s) in {:.1} s",
                 began.elapsed().as_secs_f64()
@@ -238,9 +245,13 @@ fn run_job(context: &Context, job: ScanJob) {
 }
 
 /// The bundle a thread scans next; none once meloet is ending, when its child would only be
-/// started to be killed.
-fn next_todo(context: &Context, queue: &Mutex<VecDeque<Todo>>) -> Option<Todo> {
-    if context.stop.load(Relaxed) {
+/// started to be killed, or once a child was no plugin host of this meloet (`unusable`).
+fn next_todo(
+    context: &Context,
+    queue: &Mutex<VecDeque<Todo>>,
+    unusable: &AtomicBool,
+) -> Option<Todo> {
+    if context.stop.load(Relaxed) || unusable.load(Relaxed) {
         return None;
     }
     queue.lock().unwrap_or_else(|e| e.into_inner()).pop_front()
@@ -337,9 +348,10 @@ enum End {
     },
 }
 
-/// Scans the bundle with as many children as it takes. `None` when meloet is ending or no
-/// child could be started: nothing is known about the bundle then.
-fn scan_bundle(context: &Context, todo: Todo) -> Option<BundleRecord> {
+/// Scans the bundle with as many children as it takes. `None` when meloet is ending, or no
+/// child could be started or a child was no plugin host of this meloet (`unusable` is set
+/// then): nothing is known about the bundle then.
+fn scan_bundle(context: &Context, todo: Todo, unusable: &AtomicBool) -> Option<BundleRecord> {
     let Todo {
         path,
         format,
@@ -357,7 +369,15 @@ fn scan_bundle(context: &Context, todo: Todo) -> Option<BundleRecord> {
     loop {
         let mut found = Vec::new();
         let mut broken = Vec::new();
-        let end = run_child(context, format, &path, &skip, &mut found, &mut broken)?;
+        let end = run_child(
+            context,
+            format,
+            &path,
+            &skip,
+            unusable,
+            &mut found,
+            &mut broken,
+        )?;
         for plugin in found {
             skip.push(plugin.key.id().to_owned());
             if plugins.iter().all(|p| p.key != plugin.key) {
@@ -397,16 +417,50 @@ fn scan_bundle(context: &Context, todo: Todo) -> Option<BundleRecord> {
     })
 }
 
-/// One child over the bundle. `found` and `broken` (id and name) get what it read.
+/// One child over the bundle. `found` and `broken` (id and name) get what it read. `None`
+/// when meloet is ending, or when no child could be started or the child was no plugin host
+/// of this meloet, which sets `unusable` and is told once.
 fn run_child(
     context: &Context,
     format: PluginFormat,
     bundle: &Path,
     skip: &[String],
+    unusable: &AtomicBool,
     found: &mut Vec<PluginInfo>,
     broken: &mut Vec<(String, Option<String>)>,
 ) -> Option<End> {
-    let (mut ours, theirs) = launch::Channel::pair().ok()?;
+    let Some((mut ours, mut child)) = start_child(context, format, bundle, skip) else {
+        unusable.store(true, Relaxed);
+        return None;
+    };
+    let heard = read_child(context, &mut ours, found, broken);
+    let _ = child.kill();
+    let ended = child.wait();
+    match heard {
+        Heard::Ended(end) => Some(end),
+        Heard::Ending => None,
+        Heard::NotOurs(why) => {
+            if !unusable.swap(true, Relaxed) {
+                let ended = ended.map_or_else(|e| e.to_string(), |status| status.to_string());
+                eprintln!(
+                    "meloet: {} is no plugin host of this meloet ({why}; then {ended}); the \
+                     plugin scan is given up",
+                    context.exe.display()
+                );
+            }
+            None
+        }
+    }
+}
+
+/// A child that scans the bundle, and our end of what it writes to.
+fn start_child(
+    context: &Context,
+    format: PluginFormat,
+    bundle: &Path,
+    skip: &[String],
+) -> Option<(launch::Channel, Child)> {
+    let (ours, theirs) = launch::Channel::pair().ok()?;
     let mut command =
         launch::scan_command(&context.exe, format, bundle, skip, &theirs, None).ok()?;
     // Plugins built on Qt make a Qt application when they are read. Without this they pick
@@ -416,67 +470,105 @@ fn run_child(
     // The X display stays, slow as it makes some (LSP's VST3 bundle: 38 s with it, 8 s
     // without): without it those plugins say they have no window.
     command.envs(context.env.iter().map(|(name, value)| (name, value)));
-    let mut child = launch::spawn(&mut command)
+    let child = launch::spawn(&mut command)
         .inspect_err(|e| eprintln!("meloet: cannot start {}: {e}", context.exe.display()))
         .ok()?;
     // The command holds a copy of the socket: with it open here, the child's end would
     // never read as closed.
     drop((command, theirs));
-    // The time limit runs from the last `Probing`; before the first one, from the start.
+    Some((ours, child))
+}
+
+/// What the frames of one child came to.
+enum Heard {
+    Ended(End),
+    /// meloet is ending.
+    Ending,
+    /// It ended, went quiet or said something else before its `Hello` of this meloet's
+    /// version: why, for the log.
+    NotOurs(String),
+}
+
+/// Reads what a child writes to `ours` until it is over.
+fn read_child(
+    context: &Context,
+    ours: &mut launch::Channel,
+    found: &mut Vec<PluginInfo>,
+    broken: &mut Vec<(String, Option<String>)>,
+) -> Heard {
+    // The time limit runs from the last `Probing`; before the first one, from the greeting,
+    // and before that from the start.
     let mut last = Instant::now();
+    let mut greeted = false;
     let mut at: Option<(String, Option<String>)> = None;
-    let end = loop {
+    loop {
         if context.stop.load(Relaxed) {
-            break None;
+            return Heard::Ending;
         }
         let left = (last + context.timeout).saturating_duration_since(Instant::now());
         if left.is_zero() {
-            break Some(End::Stopped {
+            if !greeted {
+                return Heard::NotOurs("it said nothing".into());
+            }
+            return Heard::Ended(End::Stopped {
                 at,
                 reason: StopReason::TimedOut,
             });
         }
-        if !launch::wait_readable(&ours, left.min(STOP_TICK)) {
+        if !launch::wait_readable(ours, left.min(STOP_TICK)) {
             continue;
         }
         let _ = ours.set_read_timeout(Some(left));
-        match read_frame::<ScanOutput>(&mut ours) {
-            Ok((ScanOutput::Probing { id, name }, _)) => {
+        let frame = read_frame::<ScanOutput>(ours).map(|(frame, _)| frame);
+        if !greeted {
+            match frame {
+                Ok(ScanOutput::Hello { version }) if version == WIRE_VERSION => {
+                    greeted = true;
+                    last = Instant::now();
+                    continue;
+                }
+                Ok(ScanOutput::Hello { version }) => {
+                    let why = format!("it speaks version {version}, this meloet {WIRE_VERSION}");
+                    return Heard::NotOurs(why);
+                }
+                Ok(_) => return Heard::NotOurs("it did not begin with hello".into()),
+                Err(e) => return Heard::NotOurs(format!("before hello: {e}")),
+            }
+        }
+        match frame {
+            Ok(ScanOutput::Probing { id, name }) => {
                 last = Instant::now();
                 at = Some((id, name));
             }
-            Ok((ScanOutput::Found { plugin }, _)) => {
+            Ok(ScanOutput::Found { plugin }) => {
                 at = None;
                 found.push(plugin);
             }
-            Ok((ScanOutput::PluginBroken { id, .. }, _)) => {
+            Ok(ScanOutput::PluginBroken { id, .. }) => {
                 let name = at
                     .take()
                     .filter(|(probed, _)| *probed == id)
                     .and_then(|a| a.1);
                 broken.push((id, name));
             }
-            Ok((ScanOutput::Broken { .. }, _)) => break Some(End::Broken),
-            Ok((ScanOutput::Done, _)) => break Some(End::Done),
+            Ok(ScanOutput::Broken { .. }) => return Heard::Ended(End::Broken),
+            Ok(ScanOutput::Done) => return Heard::Ended(End::Done),
             Err(WireError::Io(e))
                 if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
             {
-                break Some(End::Stopped {
+                return Heard::Ended(End::Stopped {
                     at,
                     reason: StopReason::TimedOut,
                 });
             }
-            Err(_) => {
-                break Some(End::Stopped {
+            Ok(ScanOutput::Hello { .. }) | Err(_) => {
+                return Heard::Ended(End::Stopped {
                     at,
                     reason: StopReason::Crashed,
                 });
             }
         }
-    };
-    let _ = child.kill();
-    let _ = child.wait();
-    end
+    }
 }
 
 #[cfg(test)]
@@ -589,22 +681,111 @@ mod tests {
             let stamp = BundleStamp::read(&path).unwrap();
             Todo::fresh(path, PluginFormat::Lv2, stamp, None)
         };
-        let queue = Mutex::new((0..3).map(todo).collect::<VecDeque<_>>());
-        let context = Context {
-            exe: root.join("no-host"),
-            env: Vec::new(),
-            timeout: Duration::from_secs(1),
-            stop: Arc::new(AtomicBool::new(false)),
-            news: Arc::new(|_| {}),
-        };
-        assert!(next_todo(&context, &queue).is_some());
+        let queue = Mutex::new((0..4).map(todo).collect::<VecDeque<_>>());
+        let context = context(Duration::from_secs(1));
+        let unusable = AtomicBool::new(false);
+        assert!(next_todo(&context, &queue, &unusable).is_some());
+        unusable.store(true, Relaxed);
+        assert!(next_todo(&context, &queue, &unusable).is_none());
+        unusable.store(false, Relaxed);
+        assert!(next_todo(&context, &queue, &unusable).is_some());
         context.stop.store(true, Relaxed);
-        assert!(next_todo(&context, &queue).is_none());
+        assert!(next_todo(&context, &queue, &unusable).is_none());
         assert_eq!(
             queue.lock().unwrap().len(),
             2,
             "the bundles left are not taken"
         );
+    }
+
+    fn context(timeout: Duration) -> Context {
+        Context {
+            exe: PathBuf::from("no-host"),
+            env: Vec::new(),
+            timeout,
+            stop: Arc::new(AtomicBool::new(false)),
+            news: Arc::new(|_| {}),
+        }
+    }
+
+    /// What `read_child` makes of a child that writes `frames` and then ends.
+    fn heard(frames: Vec<ScanOutput>) -> (Heard, Vec<PluginInfo>) {
+        let (mut ours, mut theirs) = launch::Channel::pair().unwrap();
+        let writer = std::thread::spawn(move || {
+            for frame in frames {
+                meloet_plugin::wire::write_frame(&mut theirs, &frame, &[]).unwrap();
+            }
+        });
+        let (mut found, mut broken) = (Vec::new(), Vec::new());
+        let heard = read_child(
+            &context(Duration::from_secs(10)),
+            &mut ours,
+            &mut found,
+            &mut broken,
+        );
+        writer.join().unwrap();
+        (heard, found)
+    }
+
+    fn not_ours(heard: &Heard) -> bool {
+        matches!(heard, Heard::NotOurs(_))
+    }
+
+    /// A program beside meloet that is not its plugin host (another build's, one that cannot
+    /// run here) is told apart from a plugin that stopped the scan: it does not begin with
+    /// the hello of this meloet's version.
+    #[test]
+    fn a_child_is_a_scan_of_this_meloet_only_after_its_hello() {
+        let hello = || ScanOutput::Hello {
+            version: WIRE_VERSION,
+        };
+        let probing = || ScanOutput::Probing {
+            id: "urn:a".into(),
+            name: Some("A".into()),
+        };
+        // Ended before it said anything, as a plugin host of an older build does.
+        assert!(not_ours(&heard(vec![]).0));
+        let other = ScanOutput::Hello {
+            version: WIRE_VERSION + 1,
+        };
+        assert!(not_ours(&heard(vec![other]).0));
+        assert!(not_ours(&heard(vec![probing(), ScanOutput::Done]).0));
+
+        let found = ScanOutput::Found {
+            plugin: info("urn:a"),
+        };
+        let (ended, plugins) = heard(vec![hello(), probing(), found, ScanOutput::Done]);
+        assert!(matches!(ended, Heard::Ended(End::Done)));
+        assert_eq!(plugins, [info("urn:a")]);
+        // After its hello, a child that ends is a plugin that stopped it.
+        let (crashed, _) = heard(vec![hello(), probing()]);
+        assert!(
+            matches!(
+                &crashed,
+                Heard::Ended(End::Stopped { at: Some((id, _)), reason: StopReason::Crashed })
+                    if id == "urn:a"
+            ),
+            "{}",
+            not_ours(&crashed)
+        );
+        let (whole, _) = heard(vec![hello()]);
+        assert!(matches!(
+            whole,
+            Heard::Ended(End::Stopped {
+                at: None,
+                reason: StopReason::Crashed
+            })
+        ));
+
+        // A child that says nothing for the whole time limit.
+        let (mut ours, _theirs) = launch::Channel::pair().unwrap();
+        let quiet = read_child(
+            &context(Duration::from_millis(200)),
+            &mut ours,
+            &mut Vec::new(),
+            &mut Vec::new(),
+        );
+        assert!(not_ours(&quiet));
     }
 
     #[test]

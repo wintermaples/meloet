@@ -25,8 +25,8 @@
 //!
 //! `host` answers [`crate::wire`] requests on the control socket and runs plugins in the
 //! slots of the shared memory until the socket closes. `scan` writes frames of
-//! [`crate::wire::ScanOutput`], one plugin after another and passing over the ids `--skip`
-//! names, and ends after `Done` or `Broken`.
+//! [`crate::wire::ScanOutput`]: `Hello` first, then one plugin after another, passing over the
+//! ids `--skip` names, and ends after `Done` or `Broken`.
 
 use std::fs::File;
 use std::io::{self, Read, Write};

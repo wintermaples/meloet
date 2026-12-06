@@ -20,6 +20,7 @@ cargo install cargo-deny          # used by the license check
 
 ```bash
 (cd ui && npm run build)          # builds the screen; meloet-app takes in ui/dist when it is built
+cargo build --release -p meloet-plughost   # the plugin host meloet starts from its own folder
 cargo run --release -p meloet-app
 ```
 

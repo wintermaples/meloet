@@ -20,7 +20,7 @@ use crate::category::PluginRole;
 use crate::key::PluginKey;
 use crate::scan::{EditorKind, PluginInfo};
 
-pub const WIRE_VERSION: u32 = 11;
+pub const WIRE_VERSION: u32 = 12;
 
 /// No message's text is longer than this.
 pub const MAX_TEXT_LEN: usize = 16 << 20;
@@ -444,6 +444,13 @@ pub enum Notice {
     rename_all_fields = "camelCase"
 )]
 pub enum ScanOutput {
+    /// The first frame, written before the bundle is looked at: the program is a plugin host
+    /// that speaks this `version`. A child that ends or says anything else first is not one
+    /// of this meloet (another build's, or one that cannot run here), whatever the bundle
+    /// holds.
+    Hello {
+        version: u32,
+    },
     /// This plugin is being read. If the child dies or goes quiet after this, this plugin
     /// stopped it.
     Probing {
@@ -841,6 +848,10 @@ mod tests {
         assert_eq!(
             serde_json::to_value(ScanOutput::Done).unwrap(),
             json!({ "result": "done" })
+        );
+        assert_eq!(
+            serde_json::to_value(ScanOutput::Hello { version: 12 }).unwrap(),
+            json!({ "result": "hello", "version": 12 })
         );
     }
 

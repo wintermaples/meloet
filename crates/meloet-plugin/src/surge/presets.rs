@@ -39,9 +39,15 @@ impl Roots {
     /// As Surge XT finds them: its data and its folder for the person where this OS has them
     /// (`crate::os::presets::surge`); the person's patches in `Patches` of the folder
     /// `userDataPath` of Surge XT's own settings in that folder, else of that folder. `None`:
-    /// where they are is not known on this OS.
+    /// where they are is not known on this OS. For a plugin whose bundle is not known.
     pub fn from_env() -> Option<Roots> {
-        let (data, default) = crate::os::presets::surge()?;
+        Roots::for_plugin(Path::new(""))
+    }
+
+    /// As [`Roots::from_env`], for the plugin whose bundle is at `plugin` (empty when not
+    /// known): where Surge XT looks for its data beside its library, this one's.
+    pub fn for_plugin(plugin: &Path) -> Option<Roots> {
+        let (data, default) = crate::os::presets::surge(plugin)?;
         let settings = std::fs::read_to_string(default.join("SurgeXTUserDefaults.xml")).ok();
         let user = settings
             .as_deref()
@@ -81,14 +87,15 @@ pub fn set_roots(roots: Option<Roots>) {
     *ROOTS.write().unwrap_or_else(|e| e.into_inner()) = roots;
 }
 
-fn roots() -> Option<Roots> {
-    (ROOTS.read().unwrap_or_else(|e| e.into_inner()).clone()).or_else(Roots::from_env)
+fn roots(plugin: &PluginRef) -> Option<Roots> {
+    (ROOTS.read().unwrap_or_else(|e| e.into_inner()).clone())
+        .or_else(|| Roots::for_plugin(Path::new(&*plugin.path)))
 }
 
 /// The patches Surge XT would list, ids starting with `surge:`; none where they are is not
 /// known. `None`: the plugin is not Surge XT.
 pub fn list(plugin: &PluginRef) -> Option<Vec<Preset>> {
-    match roots() {
+    match roots(plugin) {
         Some(roots) => list_in(&roots, plugin),
         None => format_of(plugin).ok().map(|_| Vec::new()),
     }
@@ -97,7 +104,8 @@ pub fn list(plugin: &PluginRef) -> Option<Vec<Preset>> {
 /// The state to put into the plugin to load the patch `id`: `state` is the plugin's state
 /// now (meloet's container of its format), which the answer keeps but for the patch.
 pub fn load(plugin: &PluginRef, id: &str, state: &[u8]) -> Result<Vec<u8>, PresetError> {
-    load_in(&roots().ok_or(PresetError::NoSuch)?, plugin, id, state)
+    let roots = roots(plugin).ok_or(PresetError::NoSuch)?;
+    load_in(&roots, plugin, id, state)
 }
 
 /// Writes the patch inside `state` as a patch of the person, named `name` in the folder
@@ -110,7 +118,7 @@ pub fn save(
     category: Option<&str>,
     overwrite: bool,
 ) -> Result<Preset, PresetError> {
-    let roots = roots().ok_or_else(|| {
+    let roots = roots(plugin).ok_or_else(|| {
         PresetError::Other("where Surge XT keeps the person's patches is not known here".into())
     })?;
     save_in(&roots, plugin, state, name, category, overwrite)
@@ -642,6 +650,49 @@ mod tests {
         );
         assert!(list.len() > 3000, "{}", list.len());
         assert!(listed < std::time::Duration::from_secs(1), "{listed:?}");
+    }
+
+    /// The Surge XT of this PC, put in for every user: its patches are the ones beside its
+    /// bundle. `cargo test -p meloet-plugin --lib real_surge -- --ignored --nocapture`
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "needs Surge XT (VST3) where its installer puts it"]
+    fn real_surge_xts_patches_are_beside_its_bundle() {
+        let common = std::env::var_os("CommonProgramFiles").expect("%CommonProgramFiles%");
+        let vendor = Path::new(&common).join(r"VST3\Surge Synth Team");
+        let bundle = vendor.join("Surge XT.vst3");
+        if !bundle.exists() {
+            eprintln!("{} is not installed; nothing tested", bundle.display());
+            return;
+        }
+        let roots = Roots::for_plugin(&bundle).unwrap();
+        eprintln!("{roots:?}");
+        assert_eq!(roots.factory, vendor.join(r"SurgeXTData\patches_factory"));
+        assert!(roots.factory.is_dir());
+    }
+
+    /// The data of the Surge XT that is put in: the `SurgeXTData` its installer leaves beside
+    /// the maker's folder of the bundle.
+    #[cfg(windows)]
+    #[test]
+    fn the_patches_are_those_beside_the_plugins_own_bundle() {
+        let dir = temp("beside");
+        let vendor = dir.join(r"VST3\Surge Synth Team");
+        let bundle = vendor.join("Surge XT.vst3");
+        std::fs::create_dir_all(&bundle).unwrap();
+        std::fs::create_dir_all(vendor.join("SurgeXTData")).unwrap();
+        let mut plugin = surge("vst3");
+        plugin.path = bundle.to_str().unwrap().into();
+        let found = super::roots(&plugin).expect("Surge XT's folders on this OS");
+        assert_eq!(found.factory, vendor.join(r"SurgeXTData\patches_factory"));
+        assert_eq!(
+            found.third_party,
+            vendor.join(r"SurgeXTData\patches_3rdparty")
+        );
+        let unknown = Roots::from_env().unwrap();
+        assert_ne!(unknown.factory, found.factory);
+        assert_eq!(unknown.user, found.user);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

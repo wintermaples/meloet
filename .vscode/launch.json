@@ -3,11 +3,13 @@
   "configurations": [
     {
       // The page comes from vite (localhost:1420), not from an embedded ui/dist: changes to ui/ show in the window at once.
+      // meloet-plughost is built too: meloet starts the one beside its own program, and one left from an older build
+      // is no plugin host of this meloet (the plugin scan is given up).
       "name": "meloet (debug)",
       "type": "lldb",
       "request": "launch",
       "cargo": {
-        "args": ["build", "-p", "meloet-app", "--bin", "meloet", "--no-default-features"],
+        "args": ["build", "-p", "meloet-app", "--bin", "meloet", "-p", "meloet-plughost", "--bin", "meloet-plughost", "--no-default-features"],
         "filter": { "name": "meloet", "kind": "bin" }
       },
       "cwd": "${workspaceFolder}",

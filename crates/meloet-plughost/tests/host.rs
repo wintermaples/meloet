@@ -530,7 +530,7 @@ struct Scan {
 }
 
 fn scan(format: PluginFormat, bundle: &str, skip: &[&str], fake: bool) -> Scan {
-    let (ours, theirs) = Channel::pair().unwrap();
+    let (mut ours, theirs) = Channel::pair().unwrap();
     let skip: Vec<String> = skip.iter().map(|s| s.to_string()).collect();
     let mut command = launch::scan_command(
         Path::new(exe()),
@@ -550,6 +550,7 @@ fn scan(format: PluginFormat, bundle: &str, skip: &[&str], fake: bool) -> Scan {
     drop((command, theirs));
     ours.set_read_timeout(Some(Duration::from_secs(10)))
         .unwrap();
+    common::hello(&mut ours);
     Scan { child, out: ours }
 }
 
@@ -579,9 +580,11 @@ impl Scan {
     }
 }
 
-/// A frame in short: `probing <id>`, `found <name>`, `pluginBroken <id>`, `broken`, `done`.
+/// A frame in short: `probing <id>`, `found <name>`, `pluginBroken <id>`, `broken`, `done`
+/// (and `hello <version>`, which `scan` reads first).
 fn short(frame: &ScanOutput) -> String {
     match frame {
+        ScanOutput::Hello { version } => format!("hello {version}"),
         ScanOutput::Probing { id, .. } => format!("probing {id}"),
         ScanOutput::Found { plugin } => format!("found {}", plugin.name),
         ScanOutput::PluginBroken { id, .. } => format!("pluginBroken {id}"),

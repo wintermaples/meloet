@@ -9,6 +9,8 @@ publish.workspace = true
 pipewire.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# COM on the watcher's thread, and the mix formats COM hands over.
+meloet-os.workspace = true
 # The MMDevice API's COM interfaces and the notification client; the version cpal's WASAPI
 # host brings (windows-sys has no COM interfaces).
 windows = { version = "0.62.2", features = [

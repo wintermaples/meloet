@@ -2,6 +2,7 @@
 
 use std::sync::mpsc::{self, Receiver};
 
+use meloet_os::com::Apartment;
 use windows::Devices::Midi::{
     MidiChannelPressureMessage, MidiControlChangeMessage, MidiNoteOffMessage, MidiNoteOnMessage,
     MidiPitchBendChangeMessage, MidiProgramChangeMessage, MidiSystemExclusiveMessage,
@@ -10,7 +11,6 @@ use windows::Devices::Midi::{
 use windows::Storage::Streams::DataWriter;
 
 use super::*;
-use crate::windows::com::Apartment;
 
 fn inbox() -> (Inbox, Receiver<Msg>) {
     let (tx, rx) = mpsc::channel();
@@ -38,7 +38,7 @@ fn read_one(message: impl Interface) -> Option<(u8, MidiEvent)> {
 
 #[test]
 fn notes_controllers_and_the_bend_are_read_as_the_wire_has_them() {
-    let _apartment = Apartment::enter().expect("COM");
+    let _apartment = Apartment::enter_kept().expect("COM");
     let on = |c, n, v| MidiNoteOnMessage::CreateMidiNoteOnMessage(c, n, v).unwrap();
     assert_eq!(
         read_one(on(3, 60, 90)),
@@ -90,7 +90,7 @@ fn notes_controllers_and_the_bend_are_read_as_the_wire_has_them() {
 
 #[test]
 fn what_meloet_does_not_use_is_passed_by() {
-    let _apartment = Apartment::enter().expect("COM");
+    let _apartment = Apartment::enter_kept().expect("COM");
     assert_eq!(
         read_one(MidiProgramChangeMessage::CreateMidiProgramChangeMessage(0, 5).unwrap()),
         None
@@ -113,7 +113,7 @@ fn what_meloet_does_not_use_is_passed_by() {
 
 #[test]
 fn keys_past_the_bound_are_dropped_with_one_mark() {
-    let _apartment = Apartment::enter().expect("COM");
+    let _apartment = Apartment::enter_kept().expect("COM");
     let (inbox, rx) = inbox();
     let on: IMidiMessage = MidiNoteOnMessage::CreateMidiNoteOnMessage(0, 60, 90)
         .unwrap()
@@ -158,7 +158,7 @@ fn the_ports_time_of_a_message_against_meloets_clock() {
     use std::time::{Duration, Instant};
     use windows::Devices::Midi::MidiOutPort;
 
-    let _apartment = Apartment::enter().expect("COM");
+    let _apartment = Apartment::enter_kept().expect("COM");
     let seconds = std::env::var("MELOET_MIDI_SECONDS")
         .ok()
         .and_then(|v| v.parse().ok())

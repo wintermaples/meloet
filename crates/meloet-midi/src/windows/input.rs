@@ -7,10 +7,10 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use meloet_os::com::Apartment;
 use windows::Devices::Midi::MidiInPort;
 use windows_future::IAsyncOperation;
 
-use super::com::Apartment;
 use super::look::look_aside;
 use super::winrt::{self, Inbox, Key, Listened, Msg, OpenPort, Watcher, close_aside};
 use super::winrt_error;
@@ -86,7 +86,7 @@ impl Drop for Listening {
 
 pub(crate) fn list_ports(options: MidiOptions) -> Result<Vec<Keyboard>, MidiError> {
     const DOING: &str = "list the MIDI input ports";
-    let _apartment = Apartment::enter().map_err(winrt_error("join COM"))?;
+    let _apartment = Apartment::enter_kept().map_err(MidiError::io("join COM"))?;
     let ports = winrt::ports_now(LIST_WITHIN)
         .map_err(winrt_error(DOING))?
         .ok_or_else(|| MidiError::io(DOING)(std::io::ErrorKind::TimedOut.into()))?;
@@ -101,10 +101,10 @@ fn run(
     set_up: mpsc::Sender<Result<(), MidiError>>,
 ) -> MidiSink {
     // Dropped last: every WinRT object of the thread is released before COM is left.
-    let apartment = match Apartment::enter() {
+    let apartment = match Apartment::enter_kept() {
         Ok(apartment) => apartment,
         Err(e) => {
-            let _ = set_up.send(Err(winrt_error("join COM")(e)));
+            let _ = set_up.send(Err(MidiError::io("join COM")(e)));
             return sink;
         }
     };

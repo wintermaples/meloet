@@ -6,6 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use meloet_os::com::Apartment;
 use windows::Win32::Foundation::ERROR_SUCCESS;
 use windows::Win32::Storage::FileSystem::{
     GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
@@ -18,7 +19,6 @@ use windows::Win32::System::Services::{
 use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::com::Apartment;
 use super::winrt::{self, Inbox, Msg};
 use crate::trouble::{Driver, PcFacts, old_driver_file};
 
@@ -52,7 +52,7 @@ pub(crate) fn look_aside(inbox: &Arc<Inbox>) -> bool {
 
 /// What the PC says now. What cannot be read is left empty.
 pub(crate) fn look() -> PcFacts {
-    let devices = Apartment::enter()
+    let devices = Apartment::enter_kept()
         .ok()
         .and_then(|_apartment| winrt::media_devices(DEVICES_WITHIN).ok().flatten());
     PcFacts {

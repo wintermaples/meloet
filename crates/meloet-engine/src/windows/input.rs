@@ -10,15 +10,17 @@
 //!
 //! [`open`] starts the thread, which opens the endpoint, starts the stream and hands back the
 //! readers. It ends when the [`Stream`] is dropped, or by itself when the endpoint or the audio
-//! service goes away, or when the engine sets no event for [`SILENT_US`]: those count as the
-//! stream lost ([`InputMeters::count_stream_lost`]).
+//! service goes away, when the engine sets no event for [`SILENT_US`], or when the tap panics:
+//! those count as the stream lost ([`InputMeters::count_stream_lost`]).
 
+use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::Arc;
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use meloet_os::com::Apartment;
 use windows::Win32::Foundation::{WAIT_EVENT, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows::Win32::Media::Audio::{
     AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY, AUDCLNT_BUFFERFLAGS_SILENT,
@@ -36,7 +38,7 @@ use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::System::Threading::WaitForMultipleObjects;
 use windows::core::PCWSTR;
 
-use super::output::{Apartment, Event, Format, activate, is_lost};
+use super::output::{Event, Format, activate, extensible, is_lost, raw_format};
 use crate::input::{
     InputEnds, InputError, InputMeters, InputRingReader, InputTap, MAX_INPUT_CHANNELS, input_ends,
 };
@@ -149,7 +151,7 @@ fn run(
     let apartment = match Apartment::enter() {
         Ok(apartment) => apartment,
         Err(e) => {
-            let _ = answer.send(Err(InputError::Other(e)));
+            let _ = answer.send(Err(InputError::Other(format!("CoInitializeEx: {e}"))));
             return;
         }
     };
@@ -197,7 +199,13 @@ fn serve(
         buffer: capture.buffer,
     };
     if answer.send(Ok(ready)).is_ok() {
-        capture.pump(&mut tap, &meters, stop);
+        // A panic in the tap ends the stream here, as a lost one ends.
+        let pumped = panic::catch_unwind(AssertUnwindSafe(|| {
+            capture.pump(&mut tap, &meters, stop);
+        }));
+        if pumped.is_err() {
+            meters.count_stream_lost();
+        }
     }
     // SAFETY: as above.
     let _ = unsafe { capture.client.Stop() };
@@ -231,7 +239,8 @@ impl Capture {
         let other = |e: String| InputError::Other(format!("{name}: {e}"));
         // SAFETY: plain COM calls on this thread's apartment; `endpoint` is NUL-terminated and
         // lives across the call; the format asked for lives across Initialize; what the calls
-        // return is released at its drop.
+        // return is released at its drop, and the mix format is a WAVEFORMATEX of
+        // CoTaskMemAlloc that is ours to free.
         unsafe {
             let enumerator: IMMDeviceEnumerator =
                 CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)
@@ -245,8 +254,8 @@ impl Capture {
             }
             let client = activate(&device).map_err(other)?;
             let mix = client.GetMixFormat().map_err(|e| other(e.to_string()))?;
-            let mix = Format::take(mix).map_err(|_| other("no mix format".into()))?;
-            let raw = mix.raw();
+            let mix = Format::take(mix).ok_or_else(|| other("no mix format".into()))?;
+            let raw = raw_format(&mix);
             if raw.channels == 0 {
                 return Err(other("a mix format of no channels".into()));
             }
@@ -416,18 +425,10 @@ impl Capture {
 /// The channel mask of the mix format when it has one that fits its channels, else the usual
 /// one for one or two channels, else none.
 fn channel_mask(mix: &Format) -> u32 {
-    // SAFETY: `Format` holds a WAVEFORMATEX that COM allocated, and its extensible form when its
-    // tag and size say so; both are read unaligned, by value.
-    let (channels, said) = unsafe {
-        let head = ptr::read_unaligned(mix.0);
-        let extensible = u32::from(head.wFormatTag) == WAVE_FORMAT_EXTENSIBLE
-            && usize::from(head.cbSize) + size_of::<WAVEFORMATEX>()
-                >= size_of::<WAVEFORMATEXTENSIBLE>();
-        let said = extensible
-            .then(|| ptr::read_unaligned(mix.0 as *const WAVEFORMATEXTENSIBLE).dwChannelMask);
-        (head.nChannels, said)
-    };
-    let said = said.filter(|mask| mask.count_ones() == u32::from(channels));
+    let channels = mix.read().nChannels;
+    let said = extensible(mix)
+        .map(|whole| whole.dwChannelMask)
+        .filter(|mask| mask.count_ones() == u32::from(channels));
     said.unwrap_or(match channels {
         1 => SPEAKER_FRONT_CENTER,
         2 => SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT,

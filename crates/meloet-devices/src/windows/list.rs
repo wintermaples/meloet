@@ -9,7 +9,9 @@ use windows::Win32::{
     System::Com::{CLSCTX_ALL, STGM_READ},
 };
 
-use super::com::{self, Format};
+use meloet_os::com::TaskMem;
+
+use super::com;
 use crate::mmdevice::{self, EndpointFacts, Facts, State};
 
 /// What one listing gives: the facts, and whether an endpoint had to be left out because it
@@ -99,16 +101,16 @@ fn endpoint(device: &IMMDevice) -> windows::core::Result<Option<EndpointFacts>> 
 /// The channels a shared-mode stream of this endpoint has. Only the
 /// audio service not running is an error; anything else leaves it to the stored format.
 fn mix_channels(device: &IMMDevice) -> windows::core::Result<Option<u16>> {
-    // SAFETY: activating an audio client opens no stream; the client is released at its drop,
-    // the format freed by `Format`.
+    // SAFETY: activating an audio client opens no stream; the client is released at its drop.
     let format = unsafe {
         device
             .Activate::<IAudioClient>(CLSCTX_ALL, None)
             .and_then(|client| client.GetMixFormat())
     };
     match format {
-        Ok(format) => Ok(Format::take(format)
-            .map(|f| f.channels())
+        // SAFETY: the mix format is a WAVEFORMATEX of CoTaskMemAlloc that is ours to free.
+        Ok(format) => Ok(unsafe { TaskMem::take(format) }
+            .map(|f| f.read().nChannels)
             .filter(|c| *c > 0)),
         Err(e) if e.code() == AUDCLNT_E_SERVICE_NOT_RUNNING => Err(e),
         Err(_) => Ok(None),

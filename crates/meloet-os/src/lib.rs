@@ -3,7 +3,8 @@
 //! whether a process is still there, a real-time priority for a thread, the user this process
 //! runs as, and the file of a local socket.
 //!
-//! The modules here are the same on every OS. The work is done in `linux/` or `windows/`, and
+//! The modules here are the same on every OS, but `com` (COM on a thread and the blocks COM
+//! hands over), which only Windows has. The work is done in `linux/` or `windows/`, and
 //! only the one of the OS being built is compiled. What an OS does not have yet answers
 //! [`unsupported`] (`std::io::ErrorKind::Unsupported`); where a function has no error to
 //! give, its documentation says what it answers instead.
@@ -29,6 +30,9 @@ pub mod process;
 pub mod rt;
 pub mod socket;
 pub mod user;
+
+#[cfg(windows)]
+pub use windows::com;
 
 /// The error of what this OS does not have (yet).
 pub fn unsupported() -> std::io::Error {

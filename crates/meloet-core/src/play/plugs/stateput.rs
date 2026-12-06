@@ -7,6 +7,11 @@
 //! plugin that refuses the state gets the song's state back. One whose process stops while it
 //! takes the state is loaded again with what was known of it before, and so are the other
 //! plugins of that process, which stopped with it.
+//!
+//! Some plugins take a state in a while after they were given it and say the one they had
+//! until then (UJAM Virtual Pianist: tens of milliseconds, whether its blocks run or not). So
+//! a plugin that answers a put with the state the song has is asked again for a while before
+//! that counts as "no change" ([`LATE_US`]).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -29,6 +34,11 @@ const ASK_AGAIN_US: u64 = 2_000_000;
 const REVIVE_US: u64 = 2_000_000;
 /// How many ends of puts are kept for the AI link to learn.
 const ENDS_KEPT: usize = 32;
+/// How long a plugin that answered a put with the state the song has is asked again before
+/// the put counts as no change.
+const LATE_US: u64 = 2_000_000;
+/// How long after such an answer the plugin is asked again.
+const LATE_ASK_US: u64 = 50_000;
 
 /// A state a plugin said (`None`: it could not), and when it came.
 type Said = (Option<Arc<[u8]>>, u64);
@@ -68,6 +78,29 @@ struct Putting {
     /// `Plug::puts` when it was sent: a state put back after it (undo, redo) overtakes it.
     puts: u32,
     place: PluginPlace,
+    given: Arc<[u8]>,
+    /// Since the plugin answered with the state the song has.
+    late: Option<Late>,
+}
+
+/// A put the plugin may not have taken in yet.
+#[derive(Debug)]
+struct Late {
+    /// When the plugin is asked for its state again; `None` while that answer is on its way.
+    ask_at: Option<u64>,
+    until: u64,
+    /// Another state than the song's, said once: the step is made of it when the plugin says
+    /// it again, so not of a state half taken in.
+    seen: Option<Arc<[u8]>>,
+}
+
+/// What a plugin made of a state put into it: with that state in the song, the same put
+/// changes nothing.
+#[derive(Debug, Clone)]
+pub(in crate::play) struct PutMade {
+    given: Arc<[u8]>,
+    /// The plugin's state in the song since.
+    made: Arc<[u8]>,
 }
 
 impl Play {
@@ -143,7 +176,9 @@ impl Play {
         if state.is_empty() {
             return Err(AiRefusal::Cannot("the state is empty".into()));
         }
-        if plug.plugin.state == state {
+        let made_before = (plug.put_made.as_ref())
+            .is_some_and(|put| put.given == state && put.made == plug.plugin.state);
+        if plug.plugin.state == state || made_before {
             return Err(AiRefusal::Unchanged);
         }
         // As before the parameters panel changes a plugin: a drag is over, what the window
@@ -158,6 +193,8 @@ impl Play {
             asker,
             puts,
             place,
+            given: state.clone(),
+            late: None,
         });
         effects.push(Effect::AskPlugin {
             ticket,
@@ -177,11 +214,16 @@ impl Play {
         put: Result<Arc<[u8]>, HostError>,
         effects: &mut Vec<Effect>,
     ) {
-        let putting = &mut self.plugs.state_puts.putting;
+        let putting = &self.plugs.state_puts.putting;
         let Some(at) = putting.iter().position(|p| p.ticket == ticket) else {
             return;
         };
-        let going = putting.remove(at);
+        if let Ok(now) = &put
+            && self.put_waits(at, now)
+        {
+            return;
+        }
+        let going = self.plugs.state_puts.putting.remove(at);
         let end = match put {
             Ok(now) => self.put_state_taken(&going, now, effects),
             Err(HostError::Refused(why)) => {
@@ -195,6 +237,11 @@ impl Play {
             }
             Err(other) => AiPutEnd::Failed(other.to_string()),
         };
+        self.put_ended(&going, end);
+    }
+
+    /// The put ended: the AI link learns how.
+    fn put_ended(&mut self, going: &Putting, end: AiPutEnd) {
         let outcome = match &end {
             AiPutEnd::Step(_) | AiPutEnd::Same => AiOutcome::Done(None),
             AiPutEnd::Refused(why) => AiOutcome::Failed(format!(
@@ -233,6 +280,102 @@ impl Play {
         ends.push((going.asker, AiStatePut { end, undo_count }));
     }
 
+    /// Whether the answer `now` to the put at `at` of `putting` is waited over: the plugin
+    /// says the state the song has, which it also says while it has not taken the given one
+    /// in yet; or, after that, it says another one for the first time.
+    fn put_waits(&mut self, at: usize, now: &Arc<[u8]>) -> bool {
+        let now_us = self.now_us;
+        let going = &self.plugs.state_puts.putting[at];
+        let Some(plug) = (self.plugs.of(going.ticket)).filter(|p| p.puts == going.puts) else {
+            return false;
+        };
+        if going.given == *now {
+            return false;
+        }
+        let song_has = plug.plugin.state == *now
+            || (plug.plugin.state.is_empty() && plug.base.as_ref() == Some(now));
+        let going = &mut self.plugs.state_puts.putting[at];
+        if going.late.is_none() && !song_has {
+            return false;
+        }
+        let late = going.late.get_or_insert(Late {
+            ask_at: None,
+            until: now_us + LATE_US,
+            seen: None,
+        });
+        if now_us >= late.until || (!song_has && late.seen.as_ref() == Some(now)) {
+            return false;
+        }
+        late.seen = (!song_has).then(|| now.clone());
+        late.ask_at = Some(now_us + LATE_ASK_US);
+        true
+    }
+
+    /// How the put ends when its plugin is not the one the state went into any more.
+    fn put_overtaken(&self, going: &Putting) -> Option<AiPutEnd> {
+        match self.plugs.of(going.ticket) {
+            // Loaded anew meanwhile (another sample rate), with the song's state; or taken out.
+            None => Some(match self.doc().plugin(going.place) {
+                Some(_) => AiPutEnd::Overtaken,
+                None => AiPutEnd::Gone,
+            }),
+            Some(plug) if plug.puts != going.puts => Some(AiPutEnd::Overtaken),
+            Some(_) => None,
+        }
+    }
+
+    /// After every input: a plugin whose answer to a put is waited over is asked for its
+    /// state again when it is time. A put whose plugin was given another state or is gone
+    /// meanwhile ends.
+    pub fn sync_state_puts(&mut self, effects: &mut Vec<Effect>) {
+        let now_us = self.now_us;
+        let mut at = 0;
+        while let Some(going) = self.plugs.state_puts.putting.get(at) {
+            match self.put_overtaken(going).filter(|_| going.late.is_some()) {
+                Some(end) => {
+                    let going = self.plugs.state_puts.putting.remove(at);
+                    self.put_ended(&going, end);
+                }
+                None => at += 1,
+            }
+        }
+        for going in &mut self.plugs.state_puts.putting {
+            if let Some(late) = &mut going.late
+                && late.ask_at.is_some_and(|at| at <= now_us)
+            {
+                late.ask_at = None;
+                effects.push(Effect::AskPlugin {
+                    ticket: going.ticket,
+                    ask: PluginAsk::State(StateAsk::Put(going.asker)),
+                });
+            }
+        }
+    }
+
+    /// When a plugin is next asked again for its state after a put.
+    pub(in crate::play) fn puts_wake_us(&self) -> Option<u64> {
+        (self.plugs.state_puts.putting.iter())
+            .filter_map(|going| going.late.as_ref()?.ask_at)
+            .min()
+    }
+
+    /// The plugin said its state again for the put of `asker`, or could not.
+    pub(in crate::play) fn put_state_said_again(
+        &mut self,
+        ticket: u64,
+        asker: u64,
+        state: Option<Arc<[u8]>>,
+        effects: &mut Vec<Effect>,
+    ) {
+        let waited = (self.plugs.state_puts.putting.iter()).any(|p| {
+            (p.ticket, p.asker) == (ticket, asker)
+                && p.late.as_ref().is_some_and(|late| late.ask_at.is_none())
+        });
+        if waited {
+            self.state_put_said(ticket, state.ok_or(HostError::Gone), effects);
+        }
+    }
+
     /// How the AI link's put of `asker` ended, or `Waiting` while the plugin takes it.
     pub(crate) fn state_put_end(&self, asker: u64) -> Result<AiState, AiRefusal> {
         let state_puts = &self.plugs.state_puts;
@@ -255,20 +398,16 @@ impl Play {
         effects: &mut Vec<Effect>,
     ) -> AiPutEnd {
         let ticket = going.ticket;
-        let Some(plug) = self.plugs.of(ticket) else {
-            // Loaded anew meanwhile (another sample rate), with the song's state; or taken out.
-            return match self.doc().plugin(going.place) {
-                Some(_) => AiPutEnd::Overtaken,
-                None => AiPutEnd::Gone,
-            };
-        };
-        if plug.puts != going.puts {
-            return AiPutEnd::Overtaken;
+        if let Some(end) = self.put_overtaken(going) {
+            return end;
         }
+        let Some(plug) = self.plugs.of(ticket) else {
+            return AiPutEnd::Gone;
+        };
         let spot = plug.spot;
         let same = plug.plugin.state == now
             || (plug.plugin.state.is_empty() && plug.base.as_ref() == Some(&now));
-        let edit = self.plugin_state_edit(ticket, now, PluginChange::Window);
+        let edit = self.plugin_state_edit(ticket, now.clone(), PluginChange::Window);
         let end = match edit {
             Some(edit) => {
                 if self.refuses(&edit) {
@@ -284,6 +423,11 @@ impl Play {
                 {
                     plug.plugin = now;
                 }
+                // A visit that began while the plugin still said its old state goes on from
+                // the one it took.
+                if going.late.is_some() {
+                    self.visit_goes_on_from(ticket, &now);
+                }
                 match self.by(Author::Ai, |play| play.apply_own(edit, effects)) {
                     true => {
                         let now = self.undo_count();
@@ -298,6 +442,14 @@ impl Play {
                 return AiPutEnd::Gone;
             }
         };
+        // Only of a step: a plugin that still says the song's state may be later than
+        // meloet waits, and the same put again is how that is found.
+        if let (AiPutEnd::Step(_), Some(plug)) = (&end, self.plugs.of_mut(ticket)) {
+            plug.put_made = Some(PutMade {
+                given: going.given.clone(),
+                made: plug.plugin.state.clone(),
+            });
+        }
         // Its parameters may all have other values now.
         self.table_stale(ticket);
         self.lanes_anew(spot, effects);

@@ -46,6 +46,11 @@ pub(crate) struct FakeHost {
     pub knobs: u32,
     /// Every `PluginAsk::Watch`, in order.
     pub watches: Vec<(u64, bool)>,
+    /// How long a plugin takes to take in a state the AI link put into it; it says the state
+    /// it had until then. 0: at once.
+    pub late_us: u64,
+    /// The states given and not taken in yet, with the time they are.
+    late: HashMap<u64, ([f64; 3], u64)>,
 }
 
 pub(crate) fn state_of(values: [f64; 3]) -> Arc<[u8]> {
@@ -89,6 +94,16 @@ fn now_of(param: u32, value: f64) -> ParamNow {
 
 impl FakeHost {
     pub fn take(&mut self, effects: &[Effect]) {
+        let now_us = self.now_us;
+        let due: Vec<u64> = (self.late.iter())
+            .filter(|(_, (_, at))| *at <= now_us)
+            .map(|(ticket, _)| *ticket)
+            .collect();
+        for ticket in due {
+            if let Some((values, _)) = self.late.remove(&ticket) {
+                self.plugins.insert(ticket, values);
+            }
+        }
         for effect in effects {
             match effect {
                 Effect::LoadPlugin { ticket, state, .. } => {
@@ -103,6 +118,7 @@ impl FakeHost {
                     self.dead.remove(ticket);
                 }
                 Effect::SetPluginState { ticket, state } => {
+                    self.late.remove(ticket);
                     self.plugins.insert(*ticket, values_of(state));
                     self.states_put += 1;
                 }
@@ -201,8 +217,9 @@ impl FakeHost {
         })
     }
 
-    /// A whole state put in: one of 24 bytes is taken; one that starts with `KILL` stops the
-    /// plugin's process, one with `SKIP` is passed over; any other is refused.
+    /// A whole state put in: one of 24 bytes is taken, each value as the plugin takes it
+    /// (`taken`), after `late_us`; one that starts with `KILL` stops the plugin's process, one
+    /// with `SKIP` is passed over; any other is refused.
     fn put(&mut self, ticket: u64, alive: bool, state: &[u8]) -> Result<(), HostError> {
         if !alive {
             return Err(HostError::Gone);
@@ -217,7 +234,14 @@ impl FakeHost {
         if state.starts_with(b"SKIP") {
             return Ok(());
         }
-        self.plugins.insert(ticket, values_of(state));
+        let mut values = values_of(state);
+        for (param, value) in values.iter_mut().enumerate() {
+            *value = taken(param as u32, *value);
+        }
+        match self.late_us {
+            0 => drop(self.plugins.insert(ticket, values)),
+            late => drop(self.late.insert(ticket, (values, self.now_us + late))),
+        }
         self.states_put += 1;
         Ok(())
     }

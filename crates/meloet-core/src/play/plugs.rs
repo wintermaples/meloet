@@ -89,6 +89,8 @@ pub(super) struct Plug {
     key_names: Option<Arc<[KeyName]>>,
     /// The sample rate its plugin host was last asked to run it at.
     rate: u32,
+    /// What it made of the last state the AI link put into it.
+    put_made: Option<stateput::PutMade>,
 }
 
 impl Plug {
@@ -484,6 +486,7 @@ impl Play {
             told: outputs.clone(),
             key_names: None,
             rate: self.plugs.rate,
+            put_made: None,
         });
         effects.push(Effect::LoadPlugin {
             ticket,

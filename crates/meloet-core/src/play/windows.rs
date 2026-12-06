@@ -390,6 +390,7 @@ impl Play {
             }
             StateAsk::Base
             | StateAsk::Read
+            | StateAsk::Put(_)
             | StateAsk::Param { .. }
             | StateAsk::Copy(_)
             | StateAsk::Confirm { .. }

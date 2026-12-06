@@ -804,13 +804,14 @@ impl Play {
         }
     }
 
-    /// When an `Input::Tick` is wanted next: for values that wait to be sent, and for a
-    /// window that is slow to open.
+    /// When an `Input::Tick` is wanted next: for values that wait to be sent, for a window
+    /// that is slow to open, and for a plugin that is asked again what it made of a state.
     pub fn wake_at_us(&self) -> Option<u64> {
         let values = (self.panel.table.as_ref())
             .filter(|table| !table.changed.is_empty())
             .and_then(|table| Some(table.sent_us? + VALUES_EVERY_US));
-        [values, self.windows_wake_us(), self.freeze_wake_us()]
+        let (windows, freeze) = (self.windows_wake_us(), self.freeze_wake_us());
+        [values, windows, freeze, self.puts_wake_us()]
             .into_iter()
             .flatten()
             .min()
@@ -937,6 +938,9 @@ impl Play {
         match (ask, state) {
             (StateAsk::Base, Some(state)) => self.base_said(ticket, &state),
             (StateAsk::Read, state) => self.state_read_said(ticket, state),
+            (StateAsk::Put(asker), state) => {
+                self.put_state_said_again(ticket, asker, state, effects);
+            }
             (StateAsk::Param { param, puts, ai }, Some(state)) => {
                 let (steps, plug) = (self.undo_count(), self.plugs.of(ticket));
                 let placed = plug.is_some_and(|plug| self.place_of(plug.spot).is_some());

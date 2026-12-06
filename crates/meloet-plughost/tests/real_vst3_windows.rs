@@ -310,6 +310,78 @@ fn virtual_pianist_sounds_and_keeps_its_state() {
     hosted(VIRTUAL_PIANIST);
 }
 
+/// Virtual Pianist takes a state in a while after it was given it and says the one it had
+/// until then, whether its blocks run or not. Prints how long that takes, and whether the
+/// state taken right after the put was still the old one; it must be well inside the time
+/// meloet's rules go on asking a plugin that answers a put with the state the song has
+/// (`LATE_US` of `meloet-core`'s `play/plugs/stateput.rs`, 2 s).
+#[test]
+#[ignore = "needs Virtual Pianist (VST3)"]
+fn virtual_pianist_has_a_state_put_into_it_before_meloet_stops_asking() {
+    let plugin = VIRTUAL_PIANIST;
+    if !installed(plugin) {
+        return;
+    }
+    for running in [true, false] {
+        let mut host = Host::start_with(GEOMETRY, &[]);
+        let mut engine = load(&mut host, 0, plugin);
+        run(&mut engine, 20, silence, &[]);
+        let params = match host.ask(Request::Params { slot: 0 }) {
+            Reply::Params { params } => params,
+            other => panic!("{other:?}"),
+        };
+        let swing = (params.iter().find(|p| p.name == "Swing")).expect("Swing");
+        let value = if swing.value.unwrap_or(0.0) > 0.25 {
+            0.0
+        } else {
+            0.5
+        };
+        // Blocks every 5 ms, as meloet's engine runs them, while time passes.
+        let pass = |engine: &mut EngineEnd, ms: u64| {
+            for _ in 0..ms / 5 {
+                if running {
+                    run(engine, 1, silence, &[]);
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        pass(&mut engine, 300);
+        let before = host.state(0);
+        host.ask(Request::SetParam {
+            slot: 0,
+            id: swing.id,
+            value,
+        });
+        pass(&mut engine, 300);
+        let set = host.state(0);
+        assert_ne!(set, before, "Swing is in the state");
+
+        let put = host.ask_with(Request::SetState { slot: 0 }, &before).0;
+        assert_eq!(put, Reply::Ok);
+        let asked = std::time::Instant::now();
+        let at_once = host.state(0) == set;
+        while host.state(0) == set {
+            assert!(
+                asked.elapsed() < Duration::from_millis(500),
+                "the state is not in after {:?}",
+                asked.elapsed()
+            );
+            pass(&mut engine, 5);
+        }
+        eprintln!(
+            "{} (blocks run: {running}): right after the put it said the old state: {at_once}; \
+             the new one after {:?}",
+            plugin.name,
+            asked.elapsed()
+        );
+        assert_eq!(host.value(0, swing.id), swing.value);
+        assert_eq!(host.ask(Request::Unload { slot: 0 }), Reply::Ok);
+        assert_eq!(host.ask(Request::Quit), Reply::Ok);
+        let status = host.child.wait_for_exit(Duration::from_secs(10));
+        assert_eq!(status.and_then(|s| s.code()), Some(0));
+    }
+}
+
 #[test]
 #[ignore = "needs Virtual Pianist (VST3); puts a window on the desktop"]
 fn virtual_pianist_window() {

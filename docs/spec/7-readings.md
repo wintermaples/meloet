@@ -2273,6 +2273,7 @@ On every OS.
 | 「いまの大きさ」 under the inputs | Stays disabled until the meter there is built | the lead's proposal chosen by the owner |
 | An input that is there but cannot be opened | Says the text of "no input"; no text of its own | the lead's proposal chosen by the owner |
 | 「使わない」 | A choice that stays: no input is used when a microphone is plugged in later and after meloet starts again. While nothing was ever chosen, the first input that is plugged in is taken | the developers' reading (spec 3: inputs are handled the same as outputs) |
+| After 「使わない」 | Nothing on the screen goes back to "meloet chooses by itself"; an input is chosen again by pressing its row | the lead's proposal chosen by the owner |
 | An input with nothing plugged in | Can be pressed, as such an output can (spec 2, the output and input row: "it can still be chosen") | spec 2 |
 
 ## A-36 Kontakt instruments

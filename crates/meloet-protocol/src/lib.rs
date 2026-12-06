@@ -247,7 +247,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 46;
+pub const PROTOCOL_VERSION: u32 = 47;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -1749,6 +1749,42 @@ pub struct KeyboardsView {
     /// `KeysCommand::LearnKnob` waits for a knob to be turned for this target; Esc sends
     /// `KeysCommand::CancelKnobLearn`.
     pub knob_learning: Option<KnobTarget>,
+    /// Why a keyboard that is plugged in may not be heard, all the reasons seen now, the most
+    /// likely first. Only Windows tells any; empty elsewhere.
+    pub trouble: Vec<KeyboardTroubleView>,
+}
+
+/// One reason a keyboard may not be heard.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum KeyboardTroubleView {
+    /// The port of `keyboard` (its name) is there, but it could not be opened. `one_program`:
+    /// the PC lets one program at a time open a port, so another program may hold it.
+    CannotOpen { keyboard: String, one_program: bool },
+    /// A device of the sound and MIDI kind (`device`, its name) is plugged in, but the PC says
+    /// it does not work.
+    NotWorking {
+        device: String,
+        driver: Option<DriverView>,
+    },
+    /// A MIDI driver of the old kind is installed: meloet cannot hear the keyboards that use
+    /// it, and it can keep others from showing.
+    OldDriver { driver: DriverView },
+}
+
+/// A driver as the PC names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct DriverView {
+    pub name: String,
+    /// Who made it, when the PC says.
+    pub maker: Option<String>,
 }
 
 /// `value` 1..=127, kept while off; 100 until the user changes it.
@@ -1906,6 +1942,11 @@ pub struct StatusView {
 #[serde(tag = "id", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum StatusMessage {
     SearchingKeyboard,
+    /// No keyboard is heard, and the keyboard input sees why one that is plugged in may not
+    /// be: the first of `KeyboardsView::trouble`.
+    KeyboardTrouble {
+        trouble: KeyboardTroubleView,
+    },
     KeyboardFound {
         keyboard: String,
     },

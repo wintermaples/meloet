@@ -127,6 +127,7 @@ fn hold_of(input: &Input) -> Hold {
         Input::KeyboardAdded(_)
         | Input::KeyboardRemoved { .. }
         | Input::KeyboardPlayed { .. }
+        | Input::KeyboardTrouble(_)
         | Input::Devices(_)
         | Input::AudioOpened { .. }
         | Input::AudioOpenFailed { .. }

@@ -42,11 +42,21 @@ fn within(limit: Duration, work: impl FnOnce() + Send + 'static) {
 
 const READY_LIMIT: Duration = Duration::from_secs(10);
 
-/// Starts the MIDI thread and waits for `Ready`; gives what came before it.
+/// Starts the MIDI thread and waits for `Ready`; gives what came before it. Why a keyboard may
+/// not show is left out: what this PC says is not the test's.
 fn started(options: MidiOptions) -> (Listening, Receiver<MidiMessage>, Vec<MidiMessage>) {
+    started_telling(options, |m| !matches!(m, MidiMessage::Trouble(_)))
+}
+
+fn started_telling(
+    options: MidiOptions,
+    wanted: impl Fn(&MidiMessage) -> bool + Send + 'static,
+) -> (Listening, Receiver<MidiMessage>, Vec<MidiMessage>) {
     let (tx, rx) = mpsc::channel();
     let sink: MidiSink = Box::new(move |m| {
-        let _ = tx.send(m);
+        if wanted(&m) {
+            let _ = tx.send(m);
+        }
     });
     let listening = Listening::start(options, sink)
         .map_err(|(e, _)| e)
@@ -348,4 +358,141 @@ fn a_failure_ends_the_thread_with_stopped_and_the_sink_comes_back() {
         assert!(listening.into_sink().is_some());
         assert_eq!(handlers_let_go(), 0);
     });
+}
+
+#[test]
+fn what_windows_says_of_its_devices_is_told_after_ready_and_only_when_there_is_something() {
+    let _one = one_at_a_time();
+    within(Duration::from_secs(60), || {
+        let (listening, rx, before) = started_telling(MidiOptions::default(), |_| true);
+        let added = added(&before);
+        // The first reading is LOOK_AFTER after the start, on a thread of its own.
+        let until = Instant::now() + LOOK_AFTER + Duration::from_secs(5);
+        let mut told = None;
+        while let Some(left) = until.checked_duration_since(Instant::now()) {
+            match rx.recv_timeout(left) {
+                Ok(MidiMessage::Trouble(list)) => told = Some(list),
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+        drop(listening);
+        let ports = ports_here();
+        let heard: Vec<&str> = (ports.iter())
+            .filter(|p| added.iter().any(|k| k.name == p.name))
+            .filter_map(|p| p.device.as_deref())
+            .collect();
+        let pc = super::super::look::look();
+        let said = troubles(&pc, &[], &heard);
+        println!("keyboards: {added:?}\ntold: {told:?}\nWindows says: {said:?}");
+        // A port that another program holds may not open here: only that may be told besides.
+        let told: Vec<Trouble> = (told.unwrap_or_default().into_iter())
+            .filter(|t| !matches!(t, Trouble::CannotOpen { .. }))
+            .collect();
+        assert_eq!(told, said);
+        assert_eq!(handlers_let_go(), 0);
+    });
+}
+
+/// The port of `MELOET_MIDI_HOLD` (a port's id) opened in a process of its own, for
+/// [`a_keyboard_another_program_holds`]: prints `held` once it is open (`not held` if it does
+/// not open) and keeps it open until its stdin ends.
+#[test]
+#[ignore = "only as the second process of a_keyboard_another_program_holds"]
+fn holds_a_port_until_stdin_ends() {
+    use std::io::{Read, Write};
+    let Ok(id) = std::env::var("MELOET_MIDI_HOLD") else {
+        return;
+    };
+    let _apartment = Apartment::enter().expect("COM");
+    let (tx, rx) = mpsc::channel();
+    let inbox = Arc::new(Inbox {
+        tx,
+        gate: Gate::default(),
+    });
+    let _operation = winrt::open(&id, 1, &inbox).expect("the opening is asked for");
+    let port = match rx.recv_timeout(Duration::from_secs(10)) {
+        Ok(Msg::Opened { port, .. }) => port.and_then(OpenPort::into_port),
+        _ => None,
+    };
+    let mut out = std::io::stdout();
+    let _ = writeln!(out, "{}", if port.is_some() { "held" } else { "not held" });
+    let _ = out.flush();
+    let _ = std::io::stdin().read_to_end(&mut Vec::new());
+    if let Some(port) = port {
+        let _ = port.Close();
+    }
+}
+
+/// With exactly one keyboard plugged in: its key port is opened by another process first. With
+/// Windows MIDI Services running, meloet opens it too and tells nothing; without it (Windows
+/// lets one program at a time open a port), the keyboard is not there and the trouble told is
+/// that it could not be opened, perhaps held by another program.
+#[test]
+#[ignore = "opens a real keyboard from a second process: run by hand with one keyboard plugged in"]
+fn a_keyboard_another_program_holds() {
+    use std::io::BufRead;
+    use std::process::{Command, Stdio};
+    let _one = one_at_a_time();
+    let Some((keyboard, _)) = the_one_keyboard() else {
+        return;
+    };
+    let mut holder = Command::new(std::env::current_exe().expect("this test's program"))
+        .args([
+            "--ignored",
+            "--exact",
+            "windows::input::tests::holds_a_port_until_stdin_ends",
+            "--nocapture",
+        ])
+        .env("MELOET_MIDI_HOLD", &keyboard.address)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("the second process starts");
+    let lines = std::io::BufReader::new(holder.stdout.take().expect("its output"));
+    let (said_tx, said) = mpsc::channel();
+    thread::spawn(move || {
+        for line in lines.lines().map_while(Result::ok) {
+            let _ = said_tx.send(line);
+        }
+    });
+    let held = loop {
+        match said.recv_timeout(Duration::from_secs(20)).as_deref() {
+            Ok("held") => break true,
+            Ok("not held") => break false,
+            Ok(_) => continue,
+            Err(e) => panic!("the second process said nothing: {e:?}"),
+        }
+    };
+    assert!(held, "the second process could not open {keyboard:?}");
+    let (listening, rx, before) = started_telling(MidiOptions::default(), |_| true);
+    let added = added(&before);
+    let until = Instant::now() + LOOK_AFTER + Duration::from_secs(5);
+    let mut told = Vec::new();
+    while let Some(left) = until.checked_duration_since(Instant::now()) {
+        match rx.recv_timeout(left) {
+            Ok(MidiMessage::Trouble(list)) => told = list,
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    drop(listening);
+    drop(holder.stdin.take());
+    let _ = holder.wait();
+    let one_program = super::super::look::look().one_program;
+    println!("one program at a time: {one_program}\nadded: {added:?}\ntold: {told:?}");
+    let cannot_open = Trouble::CannotOpen {
+        keyboard: keyboard.name.clone(),
+        one_program: true,
+    };
+    if one_program {
+        assert_eq!(added, []);
+        assert!(told.contains(&cannot_open), "{told:?}");
+    } else {
+        assert_eq!(added, [keyboard]);
+        assert!(
+            !told.iter().any(|t| matches!(t, Trouble::CannotOpen { .. })),
+            "{told:?}"
+        );
+    }
 }

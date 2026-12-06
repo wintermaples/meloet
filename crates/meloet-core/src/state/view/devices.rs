@@ -1,7 +1,7 @@
-//! The section `audio` (the sound system), and one output or input as the devices name it,
-//! a row of the sections `outputs` and `inputs`.
+//! The section `audio` (the sound system), one output or input as the devices name it, a row
+//! of the sections `outputs` and `inputs`, and why a keyboard may not be heard.
 
-use meloet_protocol::{AudioView, EndpointView};
+use meloet_protocol::{AudioView, DriverView, EndpointView, KeyboardTroubleView};
 
 use super::*;
 
@@ -34,6 +34,34 @@ impl Model {
             midi_outs: self.out_ports_view(),
             midi_clock: self.midi_clock_view(),
         }
+    }
+
+    pub(in crate::state) fn keyboard_trouble_view(&self) -> Vec<KeyboardTroubleView> {
+        let driver = |d: &meloet_midi::Driver| DriverView {
+            name: d.name.clone(),
+            maker: d.maker.clone(),
+        };
+        self.keyboard_trouble
+            .iter()
+            .map(|t| match t {
+                meloet_midi::Trouble::CannotOpen {
+                    keyboard,
+                    one_program,
+                } => KeyboardTroubleView::CannotOpen {
+                    keyboard: keyboard.clone(),
+                    one_program: *one_program,
+                },
+                meloet_midi::Trouble::NotWorking { device, driver: d } => {
+                    KeyboardTroubleView::NotWorking {
+                        device: device.clone(),
+                        driver: d.as_ref().map(driver),
+                    }
+                }
+                meloet_midi::Trouble::OldDriver { driver: d } => {
+                    KeyboardTroubleView::OldDriver { driver: driver(d) }
+                }
+            })
+            .collect()
     }
 }
 

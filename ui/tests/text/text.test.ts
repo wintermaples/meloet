@@ -170,8 +170,9 @@ describe("source form", () => {
     for (const [k, e] of entries) expect(e.source, k).toMatch(/^(spec:\d|mock:[\w-]+|user|draft|builder)$/);
   });
 
-  it("draft text is only the proposal for the sound pack's 「手を加えたこと」 (before the owner checks it)", () => {
-    expect(entries.filter(([, e]) => e.source === "draft").every(([k]) => k.startsWith("about.changes."))).toBe(true);
+  it("draft text is only the proposals for the sound pack's 「手を加えたこと」 (before the owner checks them)", () => {
+    const proposals = ["about.changes."];
+    expect(entries.filter(([, e]) => e.source === "draft").every(([k]) => proposals.some((p) => k.startsWith(p)))).toBe(true);
   });
 });
 

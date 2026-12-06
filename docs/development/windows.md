@@ -100,8 +100,31 @@ By hand, with a keyboard (not tried yet, as nobody could press keys):
 2. Play: the notes sound and show in the input meter at once; the sustain pedal, the bend and the modulation wheel move the meter's readings; record a few bars and see the notes where they were played; the transport buttons (play, stop, record, the cursor) act as on Linux.
 3. Hold a chord (and the pedal) and pull the cable out while holding: the sound stops, nothing stays lit, meloet keeps running and says the keyboard went; nothing hangs, also when meloet is closed right after. A keyboard with two ports (the Keystation's second is 「MIDIIN2 (…)」) goes once: no keyboard named after its second port shows for a moment.
 4. Plug it in again: the same name comes back, and the keys sound again without a restart; here too no keyboard named after its second port shows first.
-5. With meloet running, open the keyboard in another program too (a DAW, a browser page with Web MIDI): both hear the keys. Then start meloet while the other program has it open: the keyboard shows in meloet too. Where Windows lets one program alone open a port (without Windows MIDI Services), meloet does not show a keyboard another program holds until Windows tells of it again (plugged in again).
+5. With meloet running, open the keyboard in another program too (a DAW, a browser page with Web MIDI): both hear the keys. Then start meloet while the other program has it open: the keyboard shows in meloet too. Where Windows lets one program alone open a port (without Windows MIDI Services), meloet does not show a keyboard another program holds until Windows tells of it again (plugged in again); meanwhile the status line says that another app may be using it, and the sound settings say the same under the keyboards.
 6. Two keyboards of the same model: both show (the second with 「（address）」 after its name), and both are heard.
+
+#### Why a keyboard is not heard
+
+When a keyboard is plugged in and does not show, meloet says what it can tell of the reason: the status line says the first while no keyboard is heard (in place of 「鍵盤をさがしています…」), unless it is an old MIDI driver, and the sound settings list them all under the keyboards ([`architecture.md`](../architecture.md) 5, "Why a keyboard is not heard"; spec 7 A-37). It reads what Windows lets any user read, with no administrator rights. It tells apart:
+
+- **A keyboard whose port cannot be opened.** Its port is there, and every try to open it failed. Without Windows MIDI Services (the service `midisrv` not running), only one program at a time can open a port, so meloet adds that another app may be using it.
+- **A device the PC cannot run.** A device of the sound and MIDI class (the MEDIA class, as Device Manager's 「サウンド、ビデオ、およびゲーム コントローラー」) is plugged in, Windows gives it a problem code (Device Manager's yellow mark: code 10, 43 …), and no keyboard of it is heard. Its name and its driver's name and maker are said.
+- **An old MIDI driver.** A MIDI driver of the old kind (WinMM, a `.drv` file such as KORG's or an old M-Audio one) is listed in `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32` (the values `midi`, `midi1` … `midi9` that are not Windows' own `wdmaud.drv` or `wdmaud2.drv`). Programs of the old kind load it, and it is known to keep keyboards from showing; meloet names it by its file's description and company, in the sound settings only. It never takes the status line: every third-party WinMM driver (a virtual MIDI cable, a soft synth) is one, and a PC with one would never say 「鍵盤をさがしています…」.
+
+What it cannot tell, and why:
+
+- **Which program holds a port.** Windows does not say which process has a MIDI port open without administrator rights; with Windows MIDI Services no program holds one alone anyway (tried here: a port open in another process, through WinRT and through WinMM as a DAW opens it, still opened in meloet).
+- **A device with no driver.** A device Windows has no driver for at all has no class yet (code 28), so it cannot be told from any other unknown device.
+- **A device that works but gives no port.** A device of the sound class whose maker's driver gives no WinRT port is not told: a working audio interface looks the same.
+
+Tried here (Windows 11 build 26300, Windows MIDI Services running, an M-Audio Keystation 49 MK3): the devices, their problem codes and drivers, the `Drivers32` list (only Windows' own drivers here) and the state of `midisrv` read without administrator rights; a port held by another process opened in meloet too, and nothing was said. Not tried: a device with a problem code, an old driver installed, and Windows without Windows MIDI Services (stopping the service needs administrator rights).
+
+By hand (not tried yet):
+
+1. An old vendor driver: on a PC with an old KORG USB-MIDI driver (or another `.drv` in `Drivers32`), start meloet with no keyboard heard: the status line still says 「鍵盤をさがしています…」, and the sound settings name the driver and its maker under the keyboards.
+2. A DAW holding the port without Windows MIDI Services (Windows 10, or `midisrv` stopped): open the keyboard in the DAW, then start meloet: the status line says the keyboard may be in use by another app; close the DAW and plug the keyboard in again: it shows.
+3. A device with a problem code: disable the keyboard's device in Device Manager (code 22) or plug in one whose driver fails: the status line and the settings name the device and its driver; enable it again: the line goes within a second.
+4. With a keyboard heard and another one in trouble: the status line speaks of the heard one; only the settings list the trouble.
 
 ### Plugins
 

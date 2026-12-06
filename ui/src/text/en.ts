@@ -935,6 +935,13 @@ export const enTexts: Record<TextKey, EnText> = {
   "status.scale": "{scale} %",
   "zoom.heading": "Scale",
   "status.searchingKeyboard": "Looking for a keyboard…",
+  "keyboardTrouble.cannotOpen": "{keyboard} was found but could not be used. Try plugging it in again.",
+  "keyboardTrouble.heldByApp":
+    "{keyboard} was found but could not be used. Another app may be using it. Close that app, then plug the keyboard in again.",
+  "keyboardTrouble.notWorking": "{device} is connected, but the PC cannot run it. Plug it in again, or restart the PC.",
+  "keyboardTrouble.notWorkingDriver": "{device} is connected, but the PC cannot run it (driver: {driver}). Plug it in again, or restart the PC.",
+  "keyboardTrouble.oldDriver": "An old kind of MIDI driver, {driver}, is installed. It may be why a keyboard does not show.",
+  "keyboardTrouble.driver": "{name} ({maker})",
   "status.outputChosen": "Output set to {output}. {track} is armed to record.",
   "status.newSong": "New song · tempo {tempo} · {signature} · {track} armed",
   "status.outputChosenOnly": "Output set to {output}.",

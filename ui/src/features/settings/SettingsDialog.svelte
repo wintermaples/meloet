@@ -24,6 +24,7 @@
   import { PluginPlaces } from "../plugins";
   import ValueField from "../../parts/ValueField.svelte";
   import { keyboardName } from "../../model/keyboardName";
+  import { keyboardTroubleText } from "../../model/keyboardTrouble";
 
   const FIRST_NOTE = 36;
   const LAST_NOTE = 84;
@@ -243,6 +244,9 @@
               {:else}
                 <div class="line"><span class="label">{t("meter.noKeyboard")}</span></div>
               {/if}
+              {#each app.keyboards.trouble as trouble, i (i)}
+                <div class="trouble label" data-test="keyboard-trouble">{keyboardTroubleText(trouble)}</div>
+              {/each}
               <div class="line">
                 <span class="label">{t("settings.keysLight")}</span>
                 <div
@@ -500,6 +504,10 @@
   }
   .line.disabled {
     color: var(--color-gray-7);
+  }
+  /* Why a keyboard may not be heard: a sentence that may be longer than the row, so it wraps. */
+  .trouble {
+    white-space: normal;
   }
   .field {
     flex-shrink: 0;

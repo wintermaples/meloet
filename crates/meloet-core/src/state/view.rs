@@ -116,6 +116,7 @@ impl Model {
                 velocity_fixed: self.velocity_fixed,
                 typed_keys: self.typed_keys(),
                 knob_learning: self.knob_learning_view(),
+                trouble: self.keyboard_trouble_view(),
             },
             outputs: OutputsView {
                 list: self.outputs().iter().map(endpoint_view).collect(),

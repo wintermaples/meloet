@@ -1,5 +1,7 @@
 //! The section `status`: the one notice the status line shows.
 
+use meloet_protocol::KeyboardTroubleView;
+
 use super::*;
 
 impl Model {
@@ -151,7 +153,16 @@ impl Model {
             return Some(m);
         }
         let Some(active) = active else {
-            return Some(StatusMessage::SearchingKeyboard);
+            // An old MIDI driver alone does not take the line: a PC with any third-party WinMM
+            // driver (a virtual cable, a soft synth) would never say it is looking for one.
+            let said = self
+                .keyboard_trouble_view()
+                .into_iter()
+                .find(|t| !matches!(t, KeyboardTroubleView::OldDriver { .. }));
+            return Some(match said {
+                Some(trouble) => StatusMessage::KeyboardTrouble { trouble },
+                None => StatusMessage::SearchingKeyboard,
+            });
         };
         if self.chosen.is_none() {
             return Some(StatusMessage::KeyboardFound {

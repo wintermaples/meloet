@@ -11,12 +11,14 @@ use windows::Devices::Midi::MidiInPort;
 use windows_future::IAsyncOperation;
 
 use super::com::Apartment;
+use super::look::look_aside;
 use super::winrt::{self, Inbox, Key, Listened, Msg, OpenPort, Watcher, close_aside};
 use super::winrt_error;
 use crate::book::{self, Book, Do, Route};
 use crate::gate::Gate;
 use crate::rules::button_of;
-use crate::{Keyboard, MidiError, MidiMessage, MidiOptions, MidiSink};
+use crate::trouble::{PcFacts, troubles};
+use crate::{Keyboard, MidiError, MidiMessage, MidiOptions, MidiSink, Trouble};
 
 /// How long `Ready` waits for the ports that were there at the start to open. One that opens
 /// later comes as plugged in.
@@ -36,6 +38,10 @@ const SETTLE: Duration = Duration::from_millis(200);
 
 /// How long [`list_ports`] waits for Windows' list.
 const LIST_WITHIN: Duration = Duration::from_secs(10);
+
+/// What Windows says of its devices is read again this long after the first change told
+/// (devices come with several changes at once), and at most this often.
+const LOOK_AFTER: Duration = Duration::from_millis(500);
 
 /// The MIDI thread of [`crate::MidiInput`]. Dropping it stops the thread.
 pub(crate) struct Listening {
@@ -121,6 +127,8 @@ fn run(
             return sink;
         }
     };
+    // Only for telling why a keyboard may not show: the keys come without it.
+    let devices = Watcher::start_devices(&inbox).ok();
     let _ = set_up.send(Ok(()));
     let mut listener = Listener {
         book: Book::new(options.clone()),
@@ -132,6 +140,10 @@ fn run(
         open: HashMap::new(),
         last_t_us: 0,
         events: 0,
+        pc: PcFacts::default(),
+        look_at: Some(Instant::now() + LOOK_AFTER),
+        looking: false,
+        told: Vec::new(),
         sink,
     };
     let ended = listener.listen(&rx);
@@ -145,6 +157,7 @@ fn run(
         let _ = opening.operation.Cancel();
     }
     close_aside(open.into_values().map(|o| o.listened).collect());
+    drop(devices);
     drop(watcher);
     // A port that opened and was not taken yet is closed where it is let go of (`OpenPort`).
     drop(rx);
@@ -194,11 +207,20 @@ struct Listener {
     last_t_us: u64,
     /// Key events told so far, for [`MidiOptions::fail_after_events`].
     events: u32,
+    /// What Windows said when it was last read.
+    pc: PcFacts,
+    /// When Windows is read again.
+    look_at: Option<Instant>,
+    /// A reading is going on.
+    looking: bool,
+    /// The last [`MidiMessage::Trouble`] told.
+    told: Vec<Trouble>,
     sink: MidiSink,
 }
 
 impl Listener {
-    /// `Ok` when asked to stop, `Err` with the reason when Windows stopped telling of the ports.
+    /// `Ok` when asked to stop, `Err` with the reason when Windows stopped telling of the ports
+    /// or of the devices.
     fn listen(&mut self, rx: &Receiver<Msg>) -> Result<(), String> {
         let ready_by = Instant::now() + READY_WITHIN;
         loop {
@@ -207,7 +229,8 @@ impl Listener {
                 Some(opening) => Some(opening.give_up_at),
                 None => self.queued.front().map(|q| q.at),
             };
-            let msg = match ready_at.into_iter().chain(next_at).min() {
+            let look_at = self.look_at.filter(|_| !self.looking);
+            let msg = match ready_at.into_iter().chain(next_at).chain(look_at).min() {
                 None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
                 Some(at) => rx.recv_timeout(at.saturating_duration_since(Instant::now())),
             };
@@ -230,15 +253,42 @@ impl Listener {
                 Ok(Msg::Gone(id)) => self.step(|b, o| b.gone(&id, o)),
                 Ok(Msg::Counted) => self.step(|b, o| b.counted(o)),
                 Ok(Msg::Opened { serial, port }) => self.opened(serial, port),
+                Ok(Msg::DevicesChanged) => {
+                    self.look_at
+                        .get_or_insert_with(|| Instant::now() + LOOK_AFTER);
+                }
+                Ok(Msg::Looked(pc)) => {
+                    self.looking = false;
+                    self.pc = pc;
+                    self.tell_troubles();
+                }
                 Ok(Msg::WatcherStopped(reason)) => return Err(reason),
             }
         }
     }
 
+    /// Tells why a keyboard may not show, when that changed since it was last told. Nothing
+    /// before `Ready`.
+    fn tell_troubles(&mut self) {
+        if !self.book.is_ready() {
+            return;
+        }
+        let now = troubles(&self.pc, &self.book.unopened(), &self.book.heard());
+        if now != self.told {
+            self.told.clone_from(&now);
+            (self.sink)(MidiMessage::Trouble(now));
+        }
+    }
+
     /// A time waited for has come: an opening that takes too long is asked for again, a port
-    /// that waited is opened, and `Ready` is told when the openings at the start take too long.
+    /// that waited is opened, `Ready` is told when the openings at the start take too long, and
+    /// Windows is read again.
     fn on_time(&mut self, ready_by: Instant) {
         let now = Instant::now();
+        if !self.looking && self.look_at.is_some_and(|at| at <= now) {
+            self.look_at = None;
+            self.looking = look_aside(&self.inbox);
+        }
         if let Some(opening) = self.opening.take_if(|o| o.give_up_at <= now) {
             let _ = opening.operation.Cancel();
             self.queued.push_front(Queued {
@@ -305,8 +355,14 @@ impl Listener {
         self.step(|b, o| b.opened(&id, ok, o));
     }
 
-    /// Runs a step of the book, does what it asks in order, and starts the next opening.
+    /// Runs a step of the book, does what it asks in order, starts the next opening, and tells
+    /// why a keyboard may not show when that changed.
     fn step(&mut self, step: impl FnOnce(&mut Book, &mut Vec<Do>)) {
+        self.run_step(step);
+        self.tell_troubles();
+    }
+
+    fn run_step(&mut self, step: impl FnOnce(&mut Book, &mut Vec<Do>)) {
         let mut first = Vec::new();
         step(&mut self.book, &mut first);
         let mut todo = VecDeque::from(first);

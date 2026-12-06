@@ -1,4 +1,4 @@
-//! WASAPI: the output of meloet's own, and cpal's host for the input.
+//! WASAPI: the output and the input of meloet's own.
 
-pub(crate) mod host;
+pub(crate) mod input;
 pub(crate) mod output;

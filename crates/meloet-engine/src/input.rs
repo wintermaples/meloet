@@ -19,16 +19,22 @@
 //!
 //! The output's side of the monitor ring is [`InputFeed`]: the engine takes one device
 //! block's worth of frames out of it at every block of its own.
+//!
+//! On Windows the stream is not cpal's but a WASAPI capture of meloet's own
+//! (`windows/input.rs`), which runs at the output's rate whatever rate the endpoint has; the
+//! times it gives the tap are `IAudioCaptureClient::GetBuffer`'s, on the same clock.
 
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
+#[cfg(not(windows))]
 use cpal::traits::{DeviceTrait, StreamTrait};
 use rtrb::{Consumer, Producer, RingBuffer};
 
 /// An input device, by the name the OS gives it: on Linux a PipeWire source's `node.name` (for
-/// example `alsa_input.usb-Focusrite_Scarlett_2i2-00.analog-stereo`).
+/// example `alsa_input.usb-Focusrite_Scarlett_2i2-00.analog-stereo`), on Windows a capture
+/// endpoint's id (`IMMDevice::GetId`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InputTarget {
     pub node_name: String,
@@ -446,6 +452,7 @@ impl fmt::Display for InputError {
 
 impl std::error::Error for InputError {}
 
+#[cfg(not(windows))]
 fn other(e: impl fmt::Display) -> InputError {
     InputError::Other(e.to_string())
 }
@@ -453,6 +460,7 @@ fn other(e: impl fmt::Display) -> InputError {
 /// As the output's: xruns from inside the process callback, the end of the stream from
 /// cpal's main loop. A stream that meloet closes says `DeviceNotAvailable` on the way out;
 /// `closing` keeps that from counting.
+#[cfg(not(windows))]
 fn stream_error_counter(
     meters: Arc<InputMeters>,
     closing: Arc<AtomicBool>,
@@ -476,6 +484,7 @@ impl AudioInput {
     ///
     /// `sample_rate`: the output's, so that both run at one rate. `request_frames` is only a
     /// wish, as the output's; what runs is [`InputMeters::last_frames`].
+    #[cfg(not(windows))]
     pub fn open(
         target: &InputTarget,
         sample_rate: u32,
@@ -534,11 +543,39 @@ impl AudioInput {
             tuner,
         })
     }
+
+    /// On Windows a WASAPI capture stream of meloet's own (`windows/input.rs`) at the output's
+    /// rate, whatever rate the endpoint runs at; its period is the audio engine's, so
+    /// `request_frames` is not asked for. A sink's monitor is not opened.
+    #[cfg(windows)]
+    pub fn open(
+        target: &InputTarget,
+        sample_rate: u32,
+        _request_frames: u32,
+    ) -> Result<RunningInput, InputError> {
+        if target.sink_monitor {
+            return Err(InputError::Other(meloet_os::unsupported().to_string()));
+        }
+        let opened = crate::imp::input::open(&target.node_name, sample_rate)?;
+        Ok(RunningInput {
+            stream: opened.stream,
+            closing: Arc::new(AtomicBool::new(false)),
+            channels: opened.channels,
+            sample_rate,
+            meters: opened.meters,
+            monitor: Some(opened.monitor),
+            record: Some(opened.record),
+            tuner: opened.tuner,
+        })
+    }
 }
 
 /// A running input stream. Dropping it closes the input.
 pub struct RunningInput {
+    #[cfg(not(windows))]
     stream: cpal::Stream,
+    #[cfg(windows)]
+    stream: crate::imp::input::Stream,
     closing: Arc<AtomicBool>,
     channels: u16,
     sample_rate: u32,

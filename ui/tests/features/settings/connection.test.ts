@@ -339,12 +339,12 @@ describe("sound settings", () => {
     ]);
   });
 
-  it("front: outputs that cannot be chosen under the heading (right is「meloet は…」). All vocal inputs disabled. Latency about 53 ms", () => {
+  it("front: outputs that cannot be chosen under the heading (right is「meloet は…」). Latency about 53 ms", () => {
     show(SettingsDialog, withSettings(false));
     const rows = qa('[data-test="endpoint-row"]');
     // 4 outputs, vocal input only「使わない」, 1 keyboard
     expect(rows).toHaveLength(6);
-    expect(rows.map((r) => r.dataset.disabled)).toEqual(["false", "false", "false", "false", "true", "false"]);
+    expect(rows.map((r) => r.dataset.disabled)).toEqual(["false", "false", "false", "false", "false", "false"]);
     expect(text('[data-test="unusable-head"]')).toBe("▸ いまは使えない出口 2 meloet は、PC 全体の設定を変えません");
     expect(rows[4]!.textContent).toContain("使わない");
     expect(rows[5]!.textContent).toContain("この鍵盤");
@@ -375,7 +375,7 @@ describe("sound settings", () => {
     // 4 outputs, vocal inputs 「リアマイクロフォン」 and「使わない」, 1 keyboard
     expect(rows).toHaveLength(7);
     expect(rows[4]!.textContent).toContain("うしろのマイクの穴");
-    expect(rows[4]!.dataset.disabled).toBe("true");
+    expect(rows[4]!.dataset.disabled).toBe("false");
     const heads = qa('[data-test="unusable-head"]');
     expect(heads).toHaveLength(2);
     expect(heads[1]!.textContent!.replace(/\s+/g, " ").trim()).toBe("▸ いまは使えない入口 2");
@@ -386,6 +386,25 @@ describe("sound settings", () => {
     expect(unusable).toEqual([
       "フロントマイクロフォン Ryzen HD Audio Controller さすと、PC がこちらに切りかえます",
       "ライン入力 USB Audio Device PC の設定で、いまは使えません",
+    ]);
+  });
+
+  it("front: the vocal inputs are chosen as on the advanced page. A row sends settingsSelectInput,「使わない」sends null", () => {
+    const state = withSettings(false);
+    state.inputs.list = [
+      endpoint({ id: "{0.0.1.00000000}.{mic}", name: "マイク", device: "Realtek(R) Audio" }),
+      endpoint({ id: "{0.0.1.00000000}.{mic2}", name: "マイク#2", device: "Realtek(R) Audio" }),
+    ];
+    state.inputs.chosen = "{0.0.1.00000000}.{mic}";
+    show(SettingsDialog, state);
+    // 4 outputs, then the vocal inputs 「マイク」, 「マイク#2」 and「使わない」
+    const rows = qa('[data-test="endpoint-row"]').slice(4, 7);
+    expect(rows.map((r) => r.dataset.selected)).toEqual(["true", "false", "false"]);
+    expect(rows[2]!.textContent).toContain("使わない");
+    for (const row of [rows[1], rows[2]]) row!.querySelector<HTMLButtonElement>(".pick")!.click();
+    expect(app.sent).toEqual([
+      { type: "settingsSelectInput", input: "{0.0.1.00000000}.{mic2}" },
+      { type: "settingsSelectInput", input: null },
     ]);
   });
 

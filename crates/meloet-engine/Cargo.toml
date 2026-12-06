@@ -13,23 +13,27 @@ rt-check = []
 dev-hooks = []
 
 [dependencies]
-cpal.workspace = true
 meloet-model.workspace = true
 meloet-os.workspace = true
 meloet-plugin.workspace = true
 rtrb.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+cpal.workspace = true
+
 [target.'cfg(windows)'.dependencies]
-# The output of its own on WASAPI (IAudioClient3's short shared periods); the version and the
-# features cpal's WASAPI host brings already.
+# The output and the input of its own on WASAPI (IAudioClient3's short shared periods); the
+# version cpal's WASAPI host uses.
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
     "Win32_Media_Audio",
     "Win32_Media_KernelStreaming",
     "Win32_Media_Multimedia",
+    "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Threading",
+    "Win32_System_Variant",
 ] }
 
 [dev-dependencies]
@@ -39,3 +43,7 @@ meloet-testkit = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 libc.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+# The tests find the default endpoints through cpal's WASAPI host.
+cpal.workspace = true

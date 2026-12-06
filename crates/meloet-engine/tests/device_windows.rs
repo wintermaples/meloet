@@ -1,5 +1,5 @@
-//! Tests of the WASAPI output. Those that need a real output are ignored: run them with
-//! `-- --ignored`.
+//! Tests of the WASAPI output and input. Those that need a real output are ignored: run them
+//! with `-- --ignored`. The inputs are opened at the output's rate and only listened to.
 //!
 //! The endpoint is `MELOET_TEST_OUTPUT` (an `IMMDevice::GetId`) or else the default output.
 //! They play digital zero only: no instrument, no click, no test tone; the keys they press
@@ -278,9 +278,35 @@ fn the_output_opens_and_closes_many_times() {
     assert_eq!(common::audio_block_counts(), (0, 0));
 }
 
-/// The PC's default input, if it has one, at the output's rate. Nothing is played and nothing
-/// is kept; the PC shows for a moment that the microphone is in use. The loopback of an
-/// output is not opened on Windows.
+/// The capture endpoints that are there, by `IMMDevice::GetId`, with the rate of their mix
+/// format; the default one first.
+fn inputs() -> Vec<(InputTarget, u32)> {
+    let host = cpal::host_from_id(cpal::HostId::Wasapi).expect("the WASAPI host");
+    let default = host
+        .default_input_device()
+        .and_then(|d| d.id().ok())
+        .map(|id| id.id().to_owned());
+    let mut found: Vec<(InputTarget, u32)> = (host.input_devices().expect("the inputs"))
+        .filter_map(|device| {
+            let node_name = device.id().ok()?.id().to_owned();
+            let own_rate = device
+                .default_input_config()
+                .map(|c| c.sample_rate())
+                .unwrap_or_default();
+            let target = InputTarget {
+                node_name,
+                sink_monitor: false,
+            };
+            Some((target, own_rate))
+        })
+        .collect();
+    found.sort_by_key(|(target, _)| Some(&target.node_name) != default.as_ref());
+    found
+}
+
+/// Every input of the PC at the output's rate, whatever rate the input runs at. Nothing is
+/// played and nothing is kept; the PC shows for a moment that the microphone is in use. The
+/// loopback of an output is not opened on Windows.
 #[test]
 #[ignore = "needs a WASAPI output"]
 fn the_real_input_opens_runs_and_closes_without_touching_the_allocator() {
@@ -295,55 +321,56 @@ fn the_real_input_opens_runs_and_closes_without_touching_the_allocator() {
         sink_monitor: true,
     };
     assert!(AudioInput::open(&loopback, rate, 256).is_err());
-
-    let host = cpal::host_from_id(cpal::HostId::Wasapi).expect("the WASAPI host");
-    let Some(device) = host.default_input_device() else {
-        eprintln!("this PC has no input");
-        return;
-    };
-    let own_rate = device
-        .default_input_config()
-        .map(|c| c.sample_rate())
-        .unwrap_or_default();
-    let input = InputTarget {
-        node_name: device.id().expect("the input's id").id().to_owned(),
+    let nowhere = InputTarget {
+        node_name: "{0.0.1.00000000}.{00000000-0000-0000-0000-000000000000}".to_owned(),
         sink_monitor: false,
     };
-    let mut stream = match AudioInput::open(&input, rate, 256) {
-        Ok(stream) => stream,
-        Err(e) => {
-            eprintln!("{input:?} does not open at {rate} Hz (it runs at {own_rate} Hz): {e}");
-            assert_ne!(own_rate, rate, "an input at the output's rate opens");
-            return;
-        }
-    };
-    let in_meters = stream.meters().clone();
-    let mut record = stream.take_record().expect("the record ring");
-    in_meters.set_recording(true);
-    sleep(Duration::from_millis(1_500));
-    let mut into = vec![0.0f32; 8 * 8_192];
-    let (mut blocks, mut frames, mut dropped) = (0u32, 0u64, 0u32);
-    while let Some(block) = record.pop(&mut into) {
-        blocks += 1;
-        frames += u64::from(block.frames);
-        dropped += u32::from(block.dropped);
+    assert!(AudioInput::open(&nowhere, rate, 256).is_err());
+
+    let inputs = inputs();
+    if inputs.is_empty() {
+        eprintln!("this PC has no input");
     }
-    eprintln!(
-        "{input:?}: {} channels at {} Hz, {} frames a block (the output runs {}), the PC says in \
-         {} us and out {} us, {blocks} blocks of {frames} frames in 1.5 s, {dropped} dropped, \
-         {} xruns",
-        stream.channels(),
-        stream.sample_rate(),
-        in_meters.last_frames(),
-        meters.last_frames(),
-        in_meters.delay_us(),
-        meters.out_delay_us(),
-        in_meters.xruns(),
-    );
-    assert!(frames > u64::from(rate), "the input ran");
-    assert_eq!(dropped, 0);
-    assert!(!in_meters.stream_lost());
-    stream.close();
+    for (input, own_rate) in inputs {
+        let mut stream = AudioInput::open(&input, rate, 256).unwrap_or_else(|e| {
+            panic!("{input:?} (its mix format at {own_rate} Hz) does not open at {rate} Hz: {e}")
+        });
+        assert_eq!(stream.sample_rate(), rate);
+        let in_meters = stream.meters().clone();
+        let mut record = stream.take_record().expect("the record ring");
+        in_meters.set_recording(true);
+        let (began, first) = (Instant::now(), in_meters.frames());
+        sleep(Duration::from_millis(1_500));
+        let per_second =
+            (in_meters.frames() - first) as f64 / began.elapsed().as_secs_f64() / f64::from(rate);
+        let mut into = vec![0.0f32; 8 * 8_192];
+        let (mut blocks, mut frames, mut dropped) = (0u32, 0u64, 0u32);
+        while let Some(block) = record.pop(&mut into) {
+            blocks += 1;
+            frames += u64::from(block.frames);
+            dropped += u32::from(block.dropped);
+        }
+        eprintln!(
+            "{input:?}: {} channels at {} Hz (its mix format at {own_rate} Hz), {} frames a \
+             block (the output runs {}), the PC says in {} us and out {} us, {blocks} blocks of \
+             {frames} frames in 1.5 s, {dropped} dropped, {} xruns",
+            stream.channels(),
+            stream.sample_rate(),
+            in_meters.last_frames(),
+            meters.last_frames(),
+            in_meters.delay_us(),
+            meters.out_delay_us(),
+            in_meters.xruns(),
+        );
+        assert!(frames > u64::from(rate), "the input ran");
+        assert!(
+            (per_second - 1.0).abs() < 0.03,
+            "the frames come at the output's rate, not the input's own: {per_second:.3} of it"
+        );
+        assert_eq!(dropped, 0);
+        assert!(!in_meters.stream_lost());
+        stream.close();
+    }
     drop(running);
     assert_eq!(common::audio_block_counts(), (0, 0));
 }
@@ -578,22 +605,13 @@ fn the_latency_measurement_runs_its_way_in_silence_and_hears_nothing() {
     let running = AudioOutput::open(&target, 256, parts.engine).expect("output opens");
     let rate = running.sample_rate();
 
-    let host = cpal::host_from_id(cpal::HostId::Wasapi).expect("the WASAPI host");
-    let Some(device) = host.default_input_device() else {
+    let Some((input, own_rate)) = inputs().into_iter().next() else {
         eprintln!("this PC has no input");
         return;
     };
-    let input = InputTarget {
-        node_name: device.id().expect("the input's id").id().to_owned(),
-        sink_monitor: false,
-    };
-    let mut stream = match AudioInput::open(&input, rate, 256) {
-        Ok(stream) => stream,
-        Err(e) => {
-            eprintln!("{input:?} does not open at {rate} Hz: {e}");
-            return;
-        }
-    };
+    let mut stream = AudioInput::open(&input, rate, 256).unwrap_or_else(|e| {
+        panic!("{input:?} (its mix format at {own_rate} Hz) does not open at {rate} Hz: {e}")
+    });
     let in_meters = stream.meters().clone();
     let channels = usize::from(stream.channels());
     let mut record = stream.take_record().expect("the record ring");

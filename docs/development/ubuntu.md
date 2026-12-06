@@ -11,6 +11,7 @@ sudo apt install build-essential pkg-config curl \
   liblilv-dev libdbus-1-dev
 # Rust (rustup, 1.100) and Node.js (26) on PATH
 cargo install cargo-deny          # used by the license check
+cargo fetch --locked              # the crates of Linux and of Windows: `npm run build` lists them offline
 (cd ui && npm ci)
 ```
 

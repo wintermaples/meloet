@@ -124,6 +124,7 @@ Please write bugs and questions in [GitHub Issues](https://github.com/wintermapl
 How to work on meloet (branches, pull requests, the checks, what belongs in `main`) is in [`CONTRIBUTING.md`](CONTRIBUTING.md). Development is supported on Ubuntu 24.04 or later only:
 
 ```bash
+cargo fetch --locked                       # the crates of every OS; the page's build lists them offline
 (cd ui && npm ci && npm run build)
 cargo build --release -p meloet-plughost   # the plugin host; `-p meloet-app` alone does not build it
 cargo run --release -p meloet-app

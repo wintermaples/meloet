@@ -37,6 +37,7 @@ rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
 rustup default 1.100.0
 cargo install --locked cargo-deny@0.20.2   # used by the license check
 git config core.longpaths true    # worktrees and node_modules make long paths
+cargo fetch --locked              # the crates of Linux and of Windows: `npm run build` lists them offline
 (cd ui && npm ci)
 ```
 
@@ -57,11 +58,7 @@ The versions are those of `.github/workflows/ci.yml` (Rust 1.100.0, Node.js 26.1
 scripts/check-all.sh
 ```
 
-On Windows it runs the screen's checks, formatting, the layers, clippy on every crate and the licenses as on Linux, and leaves out of the Rust tests the crates that wait for their Windows code. The list is at the top of `scripts/check-all.sh` and only shrinks; a crate comes off it in the change that makes its tests pass.
-
-| Crate | Left out of | What it waits for |
-|---|---|---|
-| `meloet-core` | tests | 2 tests: what waits for `meloet-midi`'s sending (`service::outside`: the virtual synth) |
+On Windows it runs the screen's checks, formatting, the layers, clippy on every crate, the Rust tests of every crate and the licenses as on Linux. A crate whose tests wait for its Windows code would be left out of the Rust tests in the list at the top of `scripts/check-all.sh`; that list is empty and only shrinks. Tests that need what Windows does not have yet skip themselves: the two of `meloet-core`'s `service::outside` that send to a virtual synth (`meloet-midi`'s sending and the virtual synth answer "not supported").
 
 The tests of the sound output that need a real output are run by themselves (under [Sound](#sound)). Linux only, for now: `scripts/check-all.sh --devices` and `--release` (`scripts/check-release.sh`), the measuring tools but those under [Measuring](#measuring) (`tools/measure/`, `tools/design/shoot_app.py`), `scripts/build-deb.sh` and `scripts/make-apt-repo.sh`. Its Windows twin is [`scripts/build-windows-installer.sh`](#build-the-installer).
 
@@ -112,7 +109,7 @@ By hand, with a keyboard (not tried yet, as nobody could press keys):
 When a keyboard is plugged in and does not show, meloet says what it can tell of the reason: the status line says the first while no keyboard is heard (in place of 「鍵盤をさがしています…」), unless it is an old MIDI driver, and the sound settings list them all under the keyboards ([`architecture.md`](../architecture.md) 5, "Why a keyboard is not heard"; spec 7 A-37). It reads what Windows lets any user read, with no administrator rights. It tells apart:
 
 - **A keyboard whose port cannot be opened.** Its port is there, and every try to open it failed. Without Windows MIDI Services (the service `midisrv` not running), only one program at a time can open a port, so meloet adds that another app may be using it.
-- **A device the PC cannot run.** A device of the sound and MIDI class (the MEDIA class, as Device Manager's 「サウンド、ビデオ、およびゲーム コントローラー」) is plugged in, Windows gives it a problem code (Device Manager's yellow mark: code 10, 43 …), and no keyboard of it is heard. Its name and its driver's name and maker are said.
+- **A device the PC cannot run.** A device of the sound and MIDI class (the MEDIA class, as Device Manager's 「サウンド、ビデオ、およびゲーム コントローラー」) is plugged in, Windows gives it a problem code (Device Manager's yellow mark: code 10, 43 …), and no keyboard of it is heard. Its name and its driver's name and maker are said. A device the person disabled in Device Manager (code 22) is not: it is off by their choice.
 - **An old MIDI driver.** A MIDI driver of the old kind (WinMM, a `.drv` file such as KORG's or an old M-Audio one) is listed in `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32` (the values `midi`, `midi1` … `midi9` that are not Windows' own `wdmaud.drv` or `wdmaud2.drv`). Programs of the old kind load it, and it is known to keep keyboards from showing; meloet names it by its file's description and company, in the sound settings only. It never takes the status line: every third-party WinMM driver (a virtual MIDI cable, a soft synth) is one, and a PC with one would never say 「鍵盤をさがしています…」.
 
 What it cannot tell, and why:
@@ -127,7 +124,7 @@ By hand (not tried yet):
 
 1. An old vendor driver: on a PC with an old KORG USB-MIDI driver (or another `.drv` in `Drivers32`), start meloet with no keyboard heard: the status line still says 「鍵盤をさがしています…」, and the sound settings name the driver and its maker under the keyboards.
 2. A DAW holding the port without Windows MIDI Services (Windows 10, or `midisrv` stopped): open the keyboard in the DAW, then start meloet: the status line says the keyboard may be in use by another app; close the DAW and plug the keyboard in again: it shows.
-3. A device with a problem code: disable the keyboard's device in Device Manager (code 22) or plug in one whose driver fails: the status line and the settings name the device and its driver; enable it again: the line goes within a second.
+3. A device with a problem code: plug in one whose driver fails: the status line and the settings name the device and its driver; unplug it: the line goes within a second. Disable a device of the sound class in Device Manager (code 22), a keyboard's or another USB one's: nothing is said of it.
 4. With a keyboard heard and another one in trouble: the status line speaks of the heard one; only the settings list the trouble.
 
 ### Plugins
@@ -154,7 +151,7 @@ A `meloet-plughost.exe` of an older build beside `meloet.exe` finds no plugin ([
 The scan never waits for ever ([`architecture.md`](../architecture.md) 20-4 and 20-10, "Scanning on Windows"). Tried here with the same test plugin, which `MELOET_TEST_VST3_FAULT` makes crash, abort, hang or show a box while it is read:
 
 - A crash or an abort ends the scan process at once (24–90 ms), with no box of Windows and no crash report held.
-- A plugin that hangs leaves the scan process waiting after it said which plugin it reads; meloet ends it 30 s after that (`TerminateProcess`) and records the plugin as stopped. The whole core does so with the fake bundles of `meloet-plughost` in `crates/meloet-core/tests/plugin_scan.rs`, which passes here when run by hand (`scripts/check-all.sh` leaves the tests of `meloet-core` out on Windows):
+- A plugin that hangs leaves the scan process waiting after it said which plugin it reads; meloet ends it 30 s after that (`TerminateProcess`) and records the plugin as stopped. The whole core does so with the fake bundles of `meloet-plughost` in `crates/meloet-core/tests/plugin_scan.rs`, which `scripts/check-all.sh` runs; alone:
 
   ```bash
   cargo test -p meloet-core --features dev-hooks --test plugin_scan

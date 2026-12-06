@@ -2,8 +2,9 @@
 # Raise the app version everywhere it is written, then check that the old one is gone.
 #   scripts/bump-version.sh 0.2.0
 # It changes: every crates/*/Cargo.toml, Cargo.lock (workspace members only), NOTICE and the
-# about dialog list (tools/licenses/inventory.mjs write), and the deb name and the version in the
-# docs. It does not commit, tag, push or build the deb.
+# about dialog list (tools/licenses/inventory.mjs write), and the names of the deb and of the
+# Windows installer and the version in the docs. It does not commit, tag, push or build the deb or
+# the installer.
 set -euo pipefail
 
 new="${1:-}"
@@ -42,9 +43,10 @@ cargo update --workspace --offline
 # 3. NOTICE and ui/src/features/help/generated/licenses.json carry the app version.
 node tools/licenses/inventory.mjs write
 
-# 4. The docs that name the deb or the current version.
+# 4. The docs that name the deb, the Windows installer or the current version.
 esc_old="${old//./\\.}"
 sed -i "s/meloet_${esc_old}_amd64\.deb/meloet_${new}_amd64.deb/g" README.md README.ja.md docs/development/ubuntu.md docs/development/install-check.md docs/user/README.ja.md docs/user/README.en.md
+sed -i "s/meloet_${esc_old}_x64-setup\.exe/meloet_${new}_x64-setup.exe/g" docs/development/windows.md
 sed -i "s/いまの版は ${esc_old} です/いまの版は ${new} です/" docs/user/README.ja.md
 sed -i "s/The current version is ${esc_old}\./The current version is ${new}./" docs/user/README.en.md
 
@@ -63,6 +65,7 @@ check ui/src/features/help/generated/licenses.json "\"meloet\": {\"version\":\"$
 for doc in README.md README.ja.md docs/development/ubuntu.md docs/development/install-check.md docs/user/README.ja.md docs/user/README.en.md; do
   check "$doc" "meloet_${old}_amd64"
 done
+check docs/development/windows.md "meloet_${old}_x64-setup"
 check docs/user/README.ja.md "いまの版は $old"
 check docs/user/README.en.md "The current version is $old\."
 if grep -A1 -E '^name = "meloet(-[a-z]+)?"$' Cargo.lock | grep -q "^version = \"$old\"$"; then

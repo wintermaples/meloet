@@ -203,7 +203,7 @@ fn starts_and_stops_twenty_times_without_a_hang_or_a_leak() {
 }
 
 /// With exactly one keyboard plugged in and no other MIDI input port: the keyboard and how
-/// many ports it has. Its ports are opened as serials `1..=ports`.
+/// many ports it has.
 fn the_one_keyboard() -> Option<(Keyboard, u32)> {
     let ports = ports_here();
     let keyboards = list_ports(MidiOptions::default()).expect("the keyboards");
@@ -246,7 +246,9 @@ const PLAY: MidiEvent = MidiEvent::NoteOn {
 };
 
 /// Starts the MIDI thread with the one keyboard there, and gives the serial of its key port.
-/// Every other port of it gives its MCU notes as buttons.
+/// Every other port of it gives its MCU notes as buttons. An opening given up is tried again
+/// under a new serial, so the ports may be open under any of the serials their openings could
+/// have had: each of those is sent the play note, with the serial as its time.
 fn started_with_the_keyboard(
     options: MidiOptions,
 ) -> Option<(Listening, Receiver<MidiMessage>, Keyboard, u32)> {
@@ -260,14 +262,20 @@ fn started_with_the_keyboard(
         rx.recv_timeout(Duration::from_secs(2)),
         Ok(MidiMessage::Outputs(Vec::new()))
     );
+    for serial in 1..=ports * crate::openings::OPEN_TRIES {
+        send_key(&listening, serial, u64::from(serial), PLAY);
+    }
     let mut keys = None;
-    for serial in 1..=ports {
-        send_key(&listening, serial, 1, PLAY);
+    for answer in 0..ports {
         match rx.recv_timeout(Duration::from_secs(2)) {
             Ok(MidiMessage::Event {
-                keyboard: k, event, ..
+                keyboard: k,
+                event,
+                t_us,
+                ..
             }) => {
                 assert_eq!((k, event), (keyboard.id.clone(), PLAY));
+                let serial = u32::try_from(t_us).expect("a serial");
                 assert_eq!(keys.replace(serial), None, "one key port");
             }
             Ok(MidiMessage::Button {
@@ -276,7 +284,7 @@ fn started_with_the_keyboard(
             }) => {
                 assert_eq!((k, button), (keyboard.id.clone(), crate::Button::Play));
             }
-            other => panic!("serial {serial}: {other:?}"),
+            other => panic!("answer {answer} of {ports}: {other:?}"),
         }
     }
     Some((listening, rx, keyboard, keys.expect("a key port")))

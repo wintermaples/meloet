@@ -52,6 +52,11 @@ pub(crate) struct PcFacts {
     pub one_program: bool,
 }
 
+/// The problem code of a device the person turned off (Windows' `CM_PROB_DISABLED`, Device
+/// Manager's code 22): it does not work by their choice, and plugging it in again or a restart
+/// would not change that.
+const DISABLED: u32 = 22;
+
 /// The MIDI drivers of Windows itself that a program loads: the classic one and the one that
 /// goes through Windows MIDI Services.
 const WINDOWS_OWN: [&str; 2] = ["wdmaud.drv", "wdmaud2.drv"];
@@ -69,7 +74,8 @@ pub(crate) fn old_driver_file(entry: &str) -> Option<&str> {
 /// What is told: first the keyboards whose port could not be opened (`unopened`, their
 /// names), then the devices that do not work, then the drivers of the old kind. A device whose
 /// keyboard is heard (its device is in `heard`), or that is part of the PC, is left out: no
-/// keyboard is missing there. The same thing is told once.
+/// keyboard is missing there. So is a device the person turned off. The same thing is told
+/// once.
 pub(crate) fn troubles(pc: &PcFacts, unopened: &[String], heard: &[&str]) -> Vec<Trouble> {
     let mut out: Vec<Trouble> = Vec::new();
     let mut push = |t: Trouble| {
@@ -85,7 +91,7 @@ pub(crate) fn troubles(pc: &PcFacts, unopened: &[String], heard: &[&str]) -> Vec
     }
     for d in &pc.devices {
         let Some(device) = &d.device else { continue };
-        if d.problem != 0 && !heard.contains(&device.as_str()) {
+        if !matches!(d.problem, 0 | DISABLED) && !heard.contains(&device.as_str()) {
             push(Trouble::NotWorking {
                 device: d.name.clone(),
                 driver: d.driver.clone(),
@@ -187,6 +193,24 @@ mod tests {
         };
         assert_eq!(
             troubles(&pc, &[], &["K"]),
+            [Trouble::NotWorking {
+                device: "MPK mini".into(),
+                driver: Some(driver("USB Audio Device", "Microsoft")),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_device_the_person_turned_off_is_left_out() {
+        let pc = PcFacts {
+            devices: vec![
+                device(Some("C"), "USB Camera Audio", 22),
+                device(Some("M"), "MPK mini", 43),
+            ],
+            ..PcFacts::default()
+        };
+        assert_eq!(
+            troubles(&pc, &[], &[]),
             [Trouble::NotWorking {
                 device: "MPK mini".into(),
                 driver: Some(driver("USB Audio Device", "Microsoft")),

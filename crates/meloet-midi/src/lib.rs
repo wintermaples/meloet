@@ -11,7 +11,7 @@
 //! or network work, no lock that another thread may hold for long. A panic in the sink ends the
 //! MIDI thread without a [`MidiMessage::Stopped`].
 //!
-//! When the thread ends on its own (the sequencer gave an error), the last message is
+//! When the thread ends on its own (the OS's MIDI service gave an error), the last message is
 //! [`MidiMessage::Stopped`]. [`MidiInput::into_sink`] then gives the sink back for a new
 //! [`MidiInput::start_boxed`].
 
@@ -155,9 +155,10 @@ pub enum MidiMessage {
         /// The MIDI channel the event came on, 0..=15 (shown as 1..=16).
         channel: u8,
         event: MidiEvent,
-        /// CLOCK_MONOTONIC in microseconds: when the event arrived at the sequencer (its queue
-        /// stamp), or when it was read if the sequencer gave no queue. Never later than the
-        /// read, and never before the time of an earlier event.
+        /// meloet's clock ([`monotonic_us`]): on Linux when the event arrived at the sequencer
+        /// (its queue stamp), or when it was read if the sequencer gave no queue; on Windows when
+        /// the port's handler began with the message. Never later than the read, and never
+        /// before the time of an earlier event.
         t_us: u64,
     },
     Added(Keyboard),

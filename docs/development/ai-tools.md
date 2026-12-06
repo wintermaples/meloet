@@ -129,7 +129,7 @@ One step each. Solo comes with a set but is not part of the step. `deleted_track
 ### `set_plugin_state` (destructive, not idempotent)
 
 - Arguments: the plugin place; `base64` or `file` (absolute path), one of them; at most 64 MiB; an empty state is an error. `base64` is at most 15 MiB of text (a state of about 11 MiB), so that the call fits in one message of the link (16 MiB); a larger state is refused with "give a larger state as `file`".
-- Answer: the write fields (`step` is null) plus `given: {bytes, sha256}` and `now: {bytes, sha256}` (asked of the plugin again). The same state as the song's: "no change". A state the plugin refuses or that stops it: error, the song keeps its state. Only the same plugin in the same format (`vst3` or `lv2`) takes a state.
+- Answer: the write fields (`step` is null) plus `given: {bytes, sha256}` and `now: {bytes, sha256}` (asked of the plugin again). "No change" only when nothing changed in the plugin: the state is the song's, or the song still has what the plugin made of this very state when it was last put in (neither is sent to the plugin), or the plugin took it and goes on saying the song's state (it is asked again for 2 s before that is believed, because some plugins take a state in late; so this answer can take 2 s). After anything else changed the plugin's state (a parameter, its window, another state, undo) the same state is a change with one step. A state the plugin refuses or that stops it: error, the song keeps its state. Only the same plugin in the same format (`vst3` or `lv2`) takes a state.
 
 ### `set_plugin_state_text` (destructive, not idempotent)
 
@@ -146,7 +146,7 @@ One step each. Solo comes with a set but is not part of the step. `deleted_track
 ### `load_preset` (destructive)
 
 - Arguments: the plugin place; `id` (from `list_presets`).
-- Answer: the write fields plus `now: {bytes, sha256}` and `preset`. The same preset again (same id and the song's state unchanged since): `{changed: false, step: null, undo_steps, preset}`.
+- Answer: the write fields plus `now: {bytes, sha256}` and `preset`. The same preset again while the song still has the state the plugin made of it: `{changed: false, step: null, undo_steps, preset}`, and nothing is sent to the plugin. After a parameter was set, the plugin's window changed it, another state or preset went in or an undo took the load back, it is a change again with one step, and undo goes back to what the plugin had before the load. The rules are `set_plugin_state`'s (also for a plugin that takes a state in late).
 
 ### `save_preset` (destructive)
 

@@ -598,6 +598,9 @@ pub enum StateAsk {
     Base,
     /// For the AI link, which reads the state as it is now.
     Read,
+    /// Again after a state the AI link put in, while the plugin may not have taken it in
+    /// yet; the AI link's ticket of the put.
+    Put(u64),
     /// As the person comes into the plugin's window; the number of the visit.
     Entered(u64),
     /// As the visit ends.
@@ -1973,6 +1976,7 @@ impl Model {
         self.play.sync_mix(&mut effects);
         self.mix_match_follow(&mut effects);
         self.play.sync_plugs(&mut effects);
+        self.play.sync_state_puts(&mut effects);
         self.play.sync_windows(&mut effects);
         self.play.sync_panel(&mut effects);
         self.play.sync_sample(&mut effects);

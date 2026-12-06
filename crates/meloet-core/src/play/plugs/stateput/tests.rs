@@ -45,6 +45,25 @@ fn end(r: &mut Rig, ticket: u64) -> AiPutEnd {
     }
 }
 
+/// `us` pass in steps of 10 ms; every answer gets to the rules.
+fn run(r: &mut Rig, us: u64) {
+    r.settle();
+    for _ in 0..us.div_ceil(10_000) {
+        r.pass(10_000);
+        r.settle();
+    }
+}
+
+/// The AI link sets a parameter: one step.
+fn set_param(r: &mut Rig, place: PluginPlace, param: u32, value: f64) {
+    let values = vec![(param, value)];
+    let steps = r.undo_count();
+    let answer = ask(r, AiAsk::SetPluginParams { place, values });
+    assert!(matches!(answer, AiAnswer::Done(_)), "{answer:?}");
+    r.settle();
+    assert_eq!(r.undo_count(), steps + 1);
+}
+
 fn in_song(r: &Rig, place: PluginPlace) -> Arc<[u8]> {
     r.m.play().song().doc.plugin(place).unwrap().state.clone()
 }
@@ -211,15 +230,25 @@ fn a_refused_state_makes_no_step_and_the_plugin_gets_the_songs_state_again() {
     );
 
     // Taken, but passed over: the plugin says the state it had, and that is no step, and no
-    // failure either.
-    let mut skip = b"SKIP".to_vec();
-    skip.resize(24, 0);
-    let ticket = put(&mut r, place, skip.into());
+    // failure either; said once the plugin has had the time to take a state in late.
+    let skip: Arc<[u8]> = {
+        let mut skip = b"SKIP".to_vec();
+        skip.resize(24, 0);
+        skip.into()
+    };
+    let ticket = put(&mut r, place, skip.clone());
     r.settle();
+    assert_eq!(outcome(&r, ticket), AiOutcome::Pending);
+    run(&mut r, LATE_US - 2 * LATE_ASK_US);
+    assert_eq!(outcome(&r, ticket), AiOutcome::Pending);
+    run(&mut r, 3 * LATE_ASK_US);
     assert_eq!(outcome(&r, ticket), AiOutcome::Done(None));
     assert_eq!(end(&mut r, ticket), AiPutEnd::Same);
     assert_eq!(r.undo_count(), steps);
     assert_eq!(in_song(&r, place), first);
+    // The same again is put again: the plugin may have been later than that.
+    put(&mut r, place, skip);
+    run(&mut r, LATE_US + LATE_ASK_US);
 
     // On a plugin the song has "as it starts": what it said it started with goes back.
     r.cmd(Command::Song(SongCommand::Undo));
@@ -469,4 +498,181 @@ fn a_state_whose_track_is_frozen_before_the_plugin_took_it_ends_as_frozen() {
     assert_eq!(in_song(&r, place), was);
     // The plugin has the song's state again.
     assert_eq!(r.host.plugins[&surge], FRESH);
+}
+
+/// A plugin that takes a state in a while after it was given it says its old state right
+/// after the put, which is the song's: that is not "no change". The plugin is asked again,
+/// and the state it says then is the step.
+#[test]
+fn a_plugin_that_takes_a_state_in_late_makes_its_step_when_it_has_it() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    r.host.late_us = 30_000;
+    let preset = state_of([0.0, 0.0, 0.0]);
+    let steps = r.undo_count();
+
+    // On the plugin as it starts: its answer is the state it started with.
+    let ticket = put(&mut r, place, preset.clone());
+    r.settle();
+    assert_eq!(outcome(&r, ticket), AiOutcome::Pending);
+    assert_eq!(r.undo_count(), steps);
+    run(&mut r, 200_000);
+    assert!(matches!(end(&mut r, ticket), AiPutEnd::Step(Some(_))));
+    assert_eq!(in_song(&r, place), preset);
+    assert_eq!(r.undo_count(), steps + 1);
+
+    // A parameter is set, as one step; then the preset again: the song's state is the
+    // parameter's, and so is the plugin's answer right after the put.
+    set_param(&mut r, place, LEVEL, 0.5);
+    let with_param = state_of([0.5, 0.0, 0.0]);
+    assert_eq!(in_song(&r, place), with_param);
+    let ticket = put(&mut r, place, preset.clone());
+    r.settle();
+    assert_eq!(outcome(&r, ticket), AiOutcome::Pending);
+    assert_eq!(
+        ask(&mut r, AiAsk::StatePut { ticket }),
+        AiAnswer::State(AiState::Waiting)
+    );
+    run(&mut r, 200_000);
+    assert_eq!(outcome(&r, ticket), AiOutcome::Done(None));
+    assert!(matches!(end(&mut r, ticket), AiPutEnd::Step(Some(_))));
+    assert_eq!(r.undo_count(), steps + 3);
+    assert_eq!(in_song(&r, place), preset);
+    assert_eq!(r.host.plugins[&surge], [0.0, 0.0, 0.0]);
+    assert_eq!(
+        r.m.play().steps().last(),
+        Some(&StepKind::PluginWindow { place })
+    );
+
+    // Undo goes back to the parameter's value, in the song and in the plugin.
+    r.cmd(Command::Song(SongCommand::Undo));
+    assert_eq!(in_song(&r, place), with_param);
+    assert_eq!(r.host.plugins[&surge], [0.5, 0.0, 0.0]);
+    r.cmd(Command::Song(SongCommand::Redo));
+    assert_eq!(r.host.plugins[&surge], [0.0, 0.0, 0.0]);
+}
+
+/// The plugin makes the state it is given into another (the mode lands on a step). With that
+/// one in the song the same put changes nothing and is not sent; after anything else changed
+/// the plugin's state it is a put and a step again.
+#[test]
+fn the_same_state_again_is_no_put_while_the_song_has_what_the_plugin_made_of_it() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    let given = state_of([0.2, 0.4, 0.0]);
+    let made = state_of([0.2, 0.5, 0.0]);
+    put(&mut r, place, given.clone());
+    r.settle();
+    assert_eq!(in_song(&r, place), made);
+    let steps = r.undo_count();
+
+    let again = |r: &mut Rig| {
+        let state = given.clone();
+        let puts = r.host.states_put;
+        let answer = ask(r, AiAsk::SetPluginState { place, state });
+        (answer, r.host.states_put - puts)
+    };
+    let unchanged = (AiAnswer::Refused(AiRefusal::Unchanged), 0);
+    assert_eq!(again(&mut r), unchanged);
+
+    set_param(&mut r, place, LEVEL, 0.5);
+    let (answer, puts) = again(&mut r);
+    assert!(matches!(answer, AiAnswer::Done(_)), "{answer:?}");
+    assert_eq!(puts, 1);
+    r.settle();
+    assert_eq!(r.undo_count(), steps + 2);
+    assert_eq!(in_song(&r, place), made);
+    assert_eq!(again(&mut r), unchanged);
+
+    // Back at the parameter's step it is a change; forward again it is none.
+    r.cmd(Command::Song(SongCommand::Undo));
+    assert_eq!(r.host.plugins[&surge], [0.5, 0.5, 0.0]);
+    r.cmd(Command::Song(SongCommand::Redo));
+    assert_eq!(again(&mut r), unchanged);
+    r.cmd(Command::Song(SongCommand::Undo));
+    let (answer, puts) = again(&mut r);
+    assert!(matches!(answer, AiAnswer::Done(_)), "{answer:?}");
+    assert_eq!(puts, 1);
+    r.settle();
+    assert_eq!(r.host.plugins[&surge], [0.2, 0.5, 0.0]);
+}
+
+/// A plugin later than meloet waits: the put ends as no change with the song as it was. The
+/// same put again is sent again, and finds what the plugin took in meanwhile.
+#[test]
+fn a_plugin_later_than_the_wait_ends_as_no_change_and_the_put_again_finds_its_state() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    r.host.late_us = 2 * LATE_US;
+    let steps = r.undo_count();
+    let state = state_of([0.9, 1.0, 1.0]);
+
+    let ticket = put(&mut r, place, state.clone());
+    run(&mut r, LATE_US + LATE_ASK_US);
+    assert_eq!(end(&mut r, ticket), AiPutEnd::Same);
+    assert_eq!(r.undo_count(), steps);
+    assert!(in_song(&r, place).is_empty());
+
+    run(&mut r, LATE_US);
+    r.go(Input::Tick);
+    assert_eq!(r.host.plugins[&surge], [0.9, 1.0, 1.0]);
+    let ticket = put(&mut r, place, state.clone());
+    r.settle();
+    assert!(matches!(end(&mut r, ticket), AiPutEnd::Step(Some(_))));
+    assert_eq!(in_song(&r, place), state);
+}
+
+/// An undo while a late plugin is waited for ends the put, with no step.
+#[test]
+fn an_undo_while_a_late_plugin_is_waited_for_ends_the_put() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    put(&mut r, place, state_of([0.75, 0.5, 0.0]));
+    r.settle();
+    let steps = r.undo_count();
+    r.host.late_us = 30_000;
+
+    let ticket = put(&mut r, place, state_of([0.1, 0.0, 0.0]));
+    r.settle();
+    assert_eq!(outcome(&r, ticket), AiOutcome::Pending);
+    r.cmd(Command::Song(SongCommand::Undo));
+    assert_eq!(end(&mut r, ticket), AiPutEnd::Overtaken);
+    run(&mut r, 200_000);
+    assert_eq!(r.undo_count(), steps - 1);
+    assert!(in_song(&r, place).is_empty());
+    assert_eq!(r.host.plugins[&surge], FRESH);
+    assert_eq!(r.m.wake_at_us(), None);
+}
+
+/// A parameter's step and a state's step, taken back and done again in turn: the plugin has
+/// what the song has after each.
+#[test]
+fn steps_of_a_parameter_and_of_a_state_go_back_and_forth_in_the_plugin() {
+    let mut r = Rig::new();
+    let (surge, place) = surge(&mut r);
+    r.settle();
+    let steps = r.undo_count();
+    set_param(&mut r, place, LEVEL, 0.3);
+    let state = state_of([0.9, 1.0, 1.0]);
+    put(&mut r, place, state.clone());
+    r.settle();
+    assert_eq!(r.undo_count(), steps + 2);
+    let has = |r: &Rig| (r.host.plugins[&surge], in_song(r, place));
+
+    assert_eq!(has(&r), ([0.9, 1.0, 1.0], state.clone()));
+    r.cmd(Command::Song(SongCommand::Undo));
+    assert_eq!(has(&r), ([0.3, 0.0, 0.0], state_of([0.3, 0.0, 0.0])));
+    r.cmd(Command::Song(SongCommand::Undo));
+    assert_eq!(has(&r), (FRESH, Arc::from(&[][..])));
+    r.cmd(Command::Song(SongCommand::Redo));
+    assert_eq!(has(&r), ([0.3, 0.0, 0.0], state_of([0.3, 0.0, 0.0])));
+    r.cmd(Command::Song(SongCommand::Redo));
+    assert_eq!(has(&r), ([0.9, 1.0, 1.0], state.clone()));
+    r.settle();
+    assert_eq!(
+        r.undo_count(),
+        steps + 2,
+        "the answers on their way make no step"
+    );
+    assert_eq!(has(&r), ([0.9, 1.0, 1.0], state));
 }

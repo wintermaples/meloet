@@ -8,11 +8,11 @@
 //! says so once. With the `dev-hooks` feature, `MELOET_ENGINE_RT` chooses for tests and
 //! measurements: `off` asks for nothing, `rtkit` asks rtkit even where the limits allow.
 //!
-//! On Windows MMCSS takes a thread only from the thread itself ([`rt::ONLY_ITSELF`]), so
-//! there the thread asks and the helper only says what came of it: the output of its own
-//! before its loop starts ([`raise_this`]), cpal's input thread at its first callback, before
-//! the block (a [`ThreadNote`] asks for it). Each gives its task back before it ends
-//! ([`rt::leave`]).
+//! On Windows MMCSS takes a thread only from the thread itself ([`rt::ONLY_ITSELF`]): the
+//! output's and the input's threads of their own ask before their loops start
+//! ([`raise_this`]), and give their task back before they end ([`rt::leave`]). A
+//! [`ThreadNote`] there has its thread ask at its first callback, before the block; no stream
+//! of meloet uses one on Windows.
 //!
 //! The crew's workers ([`crate::crew`]) get the same priority, one after another
 //! ([`raise_in_turn`]). Through rtkit the process gets a soft `RLIMIT_RTTIME` below the hard
@@ -45,6 +45,7 @@ const ASK: Ask = Ask {
 #[cfg(feature = "dev-hooks")]
 const RT_ENV: &str = "MELOET_ENGINE_RT";
 /// How often the helper looks for the first callback.
+#[cfg_attr(windows, allow(dead_code))]
 const LOOK: Duration = Duration::from_millis(10);
 /// How [`by_limit`] raised a thread, for the log: on Windows it is MMCSS's task.
 const BY_LIMIT: &str = if cfg!(windows) { "MMCSS" } else { "limit" };
@@ -53,12 +54,14 @@ const BY_LIMIT: &str = if cfg!(windows) { "MMCSS" } else { "limit" };
 pub(crate) type Answer = Result<(u32, &'static str), String>;
 
 /// Lives in a stream's callback. [`ThreadNote::note`] once per callback.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) struct ThreadNote {
     noted: Arc<Noted>,
     choice: Choice,
     done: bool,
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 struct Noted {
     /// The callback's thread, once it has run.
     thread: AtomicI32,
@@ -86,6 +89,7 @@ impl ThreadNote {
     /// here, once and never inside the block (asking may wait, and a refusal's text takes
     /// memory).
     #[inline]
+    #[cfg_attr(windows, allow(dead_code))]
     pub(crate) fn note(&mut self) {
         if !self.done {
             self.done = true;
@@ -101,6 +105,7 @@ impl ThreadNote {
 /// Starts the helper for one stream (`what` names it in the log). The helper ends when it
 /// has asked (or, where only the thread itself can ask, has heard what it got), or when the
 /// stream is gone before its first callback.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn ask_for(what: &'static str) -> ThreadNote {
     let noted = Arc::new(Noted {
         thread: AtomicI32::new(0),

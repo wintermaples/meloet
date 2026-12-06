@@ -37,6 +37,8 @@ mod input;
 // Pure, but only the Linux part uses it.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod keyclock;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod openings;
 mod output;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod raw;

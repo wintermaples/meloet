@@ -1195,6 +1195,214 @@ fn a_measurement_that_cannot_be_trusted_says_why() {
     assert!(effects.contains(&Effect::CloseInput));
 }
 
+/// Endpoints as `meloet-devices` lists them on Windows: the stable id is the one the settings
+/// keep, the endpoint id (`IMMDevice::GetId`) the one that is opened; two microphones of one
+/// name are told apart by a number, and an unplugged jack is listed too.
+const WIN_OUT: &str = "{0.0.0.00000000}.{001.{077BF4D2-83AE-44C9-B3D5-3EED3C7A5D48}}";
+const WIN_OUT_NODE: &str = "{0.0.0.00000000}.{60de9254-14ae-4443-860d-1c078f4acf8b}";
+const WIN_MIC: &str = "{0.0.1.00000000}.{001.{8A7C4805-D402-4040-9C25-E505DACDE58F}}";
+const WIN_MIC_NODE: &str = "{0.0.1.00000000}.{6f03d6af-07ab-47b4-afe9-89576da462ef}";
+const WIN_MIC2: &str = "{0.0.1.00000000}.{001.{5D2E0A61-1C4B-4F0E-9A3D-7B1C2E3F4A5B}}";
+const WIN_MIC2_NODE: &str = "{0.0.1.00000000}.{78277634-8074-404a-9138-d6f1e9718993}";
+const WIN_LINE: &str = "{0.0.1.00000000}.{001.{0C9F3B7E-6A2D-4E1B-8F5C-2D4E6A8B0C1D}}";
+const WIN_LINE_NODE: &str = "{0.0.1.00000000}.{a1b2c3d4-0000-4000-8000-00000000000a}";
+
+fn windows_endpoint(
+    (id, node): (&str, &str),
+    name: &str,
+    availability: Availability,
+    channels: Option<u8>,
+) -> Endpoint {
+    Endpoint {
+        name: name.into(),
+        device_description: Some("Realtek(R) Audio".into()),
+        ..endpoint(id, node, availability, channels)
+    }
+}
+
+fn windows_mic() -> Endpoint {
+    windows_endpoint(
+        (WIN_MIC, WIN_MIC_NODE),
+        "マイク",
+        Availability::Yes,
+        Some(2),
+    )
+}
+
+fn windows_mic2() -> Endpoint {
+    windows_endpoint(
+        (WIN_MIC2, WIN_MIC2_NODE),
+        "マイク#2",
+        Availability::Yes,
+        Some(2),
+    )
+}
+
+fn windows_line() -> Endpoint {
+    windows_endpoint(
+        (WIN_LINE, WIN_LINE_NODE),
+        "ライン入力",
+        Availability::No,
+        None,
+    )
+}
+
+fn windows_pc(inputs: Vec<Endpoint>) -> Input {
+    let speakers = windows_endpoint(
+        (WIN_OUT, WIN_OUT_NODE),
+        "スピーカー",
+        Availability::Yes,
+        Some(2),
+    );
+    Input::Devices(DevicesPicture {
+        outputs: vec![speakers],
+        inputs,
+        clock: ClockSettings::default(),
+    })
+}
+
+/// The speakers chosen and open at 44.1 kHz (the microphones' own rate is 48 kHz; the input is
+/// opened at the output's rate all the same).
+fn windows_running(settings: Settings, inputs: Vec<Endpoint>) -> Model {
+    let mut m = Model::new(Settings {
+        output: Some(WIN_OUT.into()),
+        count_in_bars: 0,
+        ..settings
+    });
+    let effects = m.handle(windows_pc(inputs));
+    assert!(
+        effects.contains(&Effect::OpenOutput {
+            node_name: WIN_OUT_NODE.into()
+        }),
+        "{effects:?}"
+    );
+    m.handle(Input::AudioOpened {
+        node_name: WIN_OUT_NODE.into(),
+        sample_rate: 44_100,
+    });
+    m
+}
+
+#[test]
+fn the_inputs_windows_lists_are_chosen_kept_opened_and_measured_with() {
+    let measure = |m: &Model| m.view().workspace.latency_dialog.map(|d| d.measure);
+    let all = || vec![windows_mic(), windows_mic2(), windows_line()];
+    let mut m = windows_running(Settings::default(), all());
+    let inputs = m.view().inputs;
+    let names: Vec<&str> = inputs.list.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["マイク", "マイク#2", "ライン入力"]);
+    assert!(inputs.list.iter().all(|e| e.unusable.is_none()));
+    assert_eq!(
+        inputs.chosen.as_deref(),
+        Some(WIN_MIC),
+        "the first that is plugged in"
+    );
+
+    // Chosen, and saved at once by its stable id.
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::SettingsSelectInput {
+            input: Some(WIN_MIC2.into()),
+        }),
+    );
+    let [Effect::SaveSettings(saved)] = &effects[..] else {
+        panic!("{effects:?}");
+    };
+    assert_eq!(saved.sound.input.as_deref(), Some(WIN_MIC2));
+    assert_eq!(m.view().inputs.chosen.as_deref(), Some(WIN_MIC2));
+
+    // Kept: the next start chooses it again.
+    let mut m = windows_running((**saved).clone(), all());
+    assert_eq!(m.view().inputs.chosen.as_deref(), Some(WIN_MIC2));
+    assert!(!m.view().inputs.open);
+
+    // 「遅れを測る」 opens it by its endpoint id, and measures once it is open.
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::OpenLatencyMeasure),
+    );
+    assert!(
+        effects.contains(&Effect::OpenInput {
+            node_name: WIN_MIC2_NODE.into(),
+            sink_monitor: false
+        }),
+        "{effects:?}"
+    );
+    m.handle(Input::InputOpened {
+        node_name: WIN_MIC2_NODE.into(),
+        channels: 2,
+        sample_rate: 44_100,
+    });
+    assert!(m.view().inputs.open);
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
+    assert_eq!(effects, [Effect::LatencyListen(true), Effect::LatencyClick]);
+    // What the real test hears with the clicks silenced: nothing comes back.
+    for _ in 0..5 {
+        m.handle(Input::LatencyAnswer { x_us: None });
+    }
+    assert_eq!(
+        measure(&m),
+        Some(LatencyMeasure::Failed {
+            reason: LatencyFailure::TooQuiet
+        })
+    );
+
+    // The chosen microphone is taken out (its endpoint leaves the list): the other is used.
+    let effects = m.handle(windows_pc(vec![windows_mic(), windows_line()]));
+    assert_eq!(m.view().inputs.chosen.as_deref(), Some(WIN_MIC));
+    assert!(effects.contains(&Effect::CloseInput), "{effects:?}");
+    assert!(
+        effects.contains(&Effect::OpenInput {
+            node_name: WIN_MIC_NODE.into(),
+            sink_monitor: false
+        }),
+        "{effects:?}"
+    );
+    m.handle(Input::InputOpened {
+        node_name: WIN_MIC_NODE.into(),
+        channels: 2,
+        sample_rate: 44_100,
+    });
+    let effects = cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
+    assert_eq!(effects, [Effect::LatencyListen(true), Effect::LatencyClick]);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StopLatencyMeasure),
+    );
+
+    // It comes back: the one of the settings again.
+    let effects = m.handle(windows_pc(all()));
+    assert_eq!(m.view().inputs.chosen.as_deref(), Some(WIN_MIC2));
+    assert!(
+        effects.contains(&Effect::OpenInput {
+            node_name: WIN_MIC2_NODE.into(),
+            sink_monitor: false
+        }),
+        "{effects:?}"
+    );
+
+    // Only the unplugged jack is left: then, and only then, there is no input.
+    let effects = m.handle(windows_pc(vec![windows_line()]));
+    assert!(effects.contains(&Effect::CloseInput), "{effects:?}");
+    assert_eq!(m.view().inputs.chosen, None);
+    cmd(
+        &mut m,
+        Command::Workspace(WorkspaceCommand::StartLatencyMeasure),
+    );
+    assert_eq!(
+        measure(&m),
+        Some(LatencyMeasure::Failed {
+            reason: LatencyFailure::NoInput
+        })
+    );
+}
+
 #[test]
 fn the_monitor_of_a_sink_can_stand_in_for_the_input() {
     let mut m = Model::new(Settings {

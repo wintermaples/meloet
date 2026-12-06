@@ -1,7 +1,8 @@
-//! The rules of meloet's WASAPI output that need no Windows: which period to ask for, how
-//! much to write at a wake, when a block reaches the DAC, what counts as an underrun, and how
-//! the engine's stereo goes into the endpoint's mix format. The calls themselves are in
-//! `windows/output.rs`; these are here so that their tests run on every OS.
+//! The rules of meloet's WASAPI output and input that need no Windows: which period to ask for,
+//! how much to write at a wake, when a block reaches the DAC, what counts as an underrun, how
+//! the engine's stereo goes into the endpoint's mix format, and when an input's packets were
+//! captured. The calls themselves are in `windows/output.rs` and `windows/input.rs`; these are
+//! here so that their tests run on every OS.
 //!
 //! What they rest on, read on a PC with Windows 11 and IAudioClient3 (mix format float, 2
 //! channels, 48 kHz; periods: default 480, fundamental 32, least 128, most 480):
@@ -309,6 +310,59 @@ fn put(kind: Sample, value: f32, into: &mut [u8]) {
         Sample::I32 => {
             let word = (f64::from(clamped) * 2_147_483_647.0).round() as i32;
             into.copy_from_slice(&word.to_le_bytes());
+        }
+    }
+}
+
+/// The capture times of one input stream's packets, in microseconds of [`meloet_os::clock`].
+///
+/// `IAudioCaptureClient::GetBuffer` says when the first frame of a packet was captured, as the
+/// performance counter in 100 ns. When it gives no time, or flags the time as wrong, the packet
+/// follows the last one that had a time by the frames between them; before any had one, the
+/// packet ends at the wake that read it.
+pub(crate) struct InClock {
+    rate: f64,
+    /// A capture time said, and the frame of the stream it is the time of.
+    anchor: Option<(f64, u64)>,
+    next_frame: u64,
+}
+
+impl InClock {
+    pub(crate) fn new(rate: u32) -> Self {
+        InClock {
+            rate: f64::from(rate.max(1)),
+            anchor: None,
+            next_frame: 0,
+        }
+    }
+
+    /// The capture time of the first frame of the next packet, `frames` long, read at `now_us`;
+    /// `qpc` and `wrong` as GetBuffer gave them.
+    pub(crate) fn packet(&mut self, qpc: u64, wrong: bool, frames: u32, now_us: u64) -> u64 {
+        let at = if qpc != 0 && !wrong {
+            let said = qpc as f64 / 10.0;
+            self.anchor = Some((said, self.next_frame));
+            said
+        } else if let Some((us, frame)) = self.anchor {
+            us + (self.next_frame - frame) as f64 * 1e6 / self.rate
+        } else {
+            now_us as f64 - f64::from(frames) * 1e6 / self.rate
+        };
+        self.next_frame += u64::from(frames);
+        at.max(0.0).round() as u64
+    }
+}
+
+/// The first `kept` channels of the frames of `all` f32 channels in `bytes` (little-endian, at
+/// any alignment), interleaved into `into`: as many frames as both hold. Takes no memory.
+pub(crate) fn first_channels(bytes: &[u8], all: usize, kept: usize, into: &mut [f32]) {
+    let width = all.max(1) * size_of::<f32>();
+    for (frame, out) in bytes
+        .chunks_exact(width)
+        .zip(into.chunks_exact_mut(kept.max(1)))
+    {
+        for (sample, word) in out.iter_mut().zip(frame.as_chunks::<4>().0) {
+            *sample = f32::from_le_bytes(*word);
         }
     }
 }
@@ -681,5 +735,37 @@ mod tests {
             i32::from_le_bytes([out[4], out[5], out[6], out[7]]),
             1_073_741_824
         );
+    }
+
+    #[test]
+    fn a_packet_is_captured_when_getbuffer_says_or_follows_the_last_one_that_said() {
+        let mut clock = InClock::new(48_000);
+        // No time yet: the packet ends at the wake.
+        assert_eq!(clock.packet(0, false, 480, 1_010_000), 1_000_000);
+        // 100 ns of the performance counter.
+        assert_eq!(clock.packet(10_100_000, false, 480, 1_020_500), 1_010_000);
+        // A time flagged as wrong, then none: 480 frames after the last that was said, each.
+        assert_eq!(clock.packet(99, true, 480, 1_030_700), 1_020_000);
+        assert_eq!(clock.packet(0, false, 240, 1_040_000), 1_030_000);
+        assert_eq!(clock.packet(10_350_000, false, 480, 1_050_000), 1_035_000);
+        assert_eq!(clock.packet(0, false, 480, 1_060_000), 1_045_000);
+    }
+
+    #[test]
+    fn the_first_channels_are_taken_from_samples_at_any_alignment() {
+        let frames = [[1.0f32, 2.0, 3.0], [4.0, 5.0, 6.0]];
+        let mut bytes = vec![0xEEu8];
+        for sample in frames.as_flattened() {
+            bytes.extend_from_slice(&sample.to_le_bytes());
+        }
+        let mut into = [0.0f32; 4];
+        first_channels(&bytes[1..], 3, 2, &mut into);
+        assert_eq!(into, [1.0, 2.0, 4.0, 5.0]);
+        let mut all = [0.0f32; 6];
+        first_channels(&bytes[1..], 3, 3, &mut all);
+        assert_eq!(all, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        let mut one = [9.0f32; 3];
+        first_channels(&bytes[1..], 3, 1, &mut one[..2]);
+        assert_eq!(one, [1.0, 4.0, 9.0], "no more frames than both hold");
     }
 }

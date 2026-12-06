@@ -11,10 +11,11 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 use windows_sys::Win32::System::Threading::GetCurrentProcessId;
 
 use super::*;
-use crate::MidiEvent;
 use crate::book::PortFacts;
 use crate::gate::Admit;
+use crate::trouble::troubles;
 use crate::windows::winrt::live::HANDLERS;
+use crate::{MidiEvent, Trouble};
 
 /// The tests here run one at a time, so that the counts of handlers and threads are theirs.
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());

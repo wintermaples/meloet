@@ -2263,6 +2263,16 @@ What Windows says of an output or input (an endpoint of its sound system) is not
 | The sound system's name in the sound settings (「PipeWire ・ 48000 Hz ・ バッファ 256」) | 「WASAPI」 | the owner |
 | 「PC の音のしくみ（PipeWire）が止まりました。…」 and the one while recording (spec 6) | The same texts with （Windows Audio） for （PipeWire）: 「PC の音のしくみ（Windows Audio）が止まりました。曲はそのままです。動きだしたら、自動でつなぎなおします。」, 「PC の音のしくみ（Windows Audio）が止まったので、録音を止めました。そこまでの演奏は テイク {take} に残っています。」 | the owner |
 
+### The inputs of the sound settings' front page
+
+On every OS.
+
+| Where | Reading | Basis |
+|---|---|---|
+| Pressing a row of 「歌の入口」 | Chooses that input at the press, as the advanced page does; it is no draft waiting for 「適用」 (an output is, because changing it interrupts the sound) | the lead's proposal chosen by the owner |
+| 「いまの大きさ」 under the inputs | Stays disabled until the meter there is built | the lead's proposal chosen by the owner |
+| An input that is there but cannot be opened | Says the text of "no input"; no text of its own | the lead's proposal chosen by the owner |
+
 ## A-36 Kontakt instruments
 
 | Where | Reading | Basis |

@@ -228,7 +228,13 @@
             <section>
               <span class="label">{t("settings.voiceInput")}</span>
               {#each inputs as input (input.id)}
-                <EndpointRow look={input.look} selected={input.id === (app.inputs.chosen ?? "")} disabled size="settings" />
+                <EndpointRow
+                  look={input.look}
+                  selected={input.id === (app.inputs.chosen ?? "")}
+                  disabled={false}
+                  size="settings"
+                  onpick={() => send({ type: "settingsSelectInput", input: input.id || null })}
+                />
               {/each}
               <div class="line disabled">
                 <span>{t("settings.level")}</span>

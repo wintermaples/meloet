@@ -206,7 +206,7 @@ impl Drop for Stream {
 }
 
 /// An auto-reset event of our own, closed at the drop.
-struct Event(HANDLE);
+pub(super) struct Event(pub(super) HANDLE);
 
 // SAFETY: an event handle may be set, waited for and closed from any thread; it is closed once,
 // at the drop, when no thread holds the event any more.
@@ -215,14 +215,14 @@ unsafe impl Send for Event {}
 unsafe impl Sync for Event {}
 
 impl Event {
-    fn new() -> Result<Event, String> {
+    pub(super) fn new() -> Result<Event, String> {
         // SAFETY: no attributes and no name; the handle is ours to close.
         unsafe { CreateEventW(None, false, false, None) }
             .map(Event)
             .map_err(|e| format!("CreateEventW: {e}"))
     }
 
-    fn set(&self) {
+    pub(super) fn set(&self) {
         // SAFETY: the handle is open while `self` lives.
         let _ = unsafe { SetEvent(self.0) };
     }
@@ -237,14 +237,14 @@ impl Drop for Event {
 
 /// COM on this thread, from [`Apartment::enter`] until the drop: declared before every COM
 /// object of the thread, so that it is dropped after them.
-struct Apartment {
+pub(super) struct Apartment {
     uninitialize: bool,
 }
 
 impl Apartment {
-    fn enter() -> Result<Apartment, String> {
+    pub(super) fn enter() -> Result<Apartment, String> {
         // SAFETY: no reserved pointer; the drop balances a call that succeeded, on this thread
-        // (the output's own, which nothing else uses).
+        // (the output's or the input's own, which nothing else uses).
         let hr = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         if hr == RPC_E_CHANGED_MODE {
             return Ok(Apartment {
@@ -266,17 +266,17 @@ impl Drop for Apartment {
 }
 
 /// A format COM allocated for us, freed at the drop.
-struct Format(*mut WAVEFORMATEX);
+pub(super) struct Format(pub(super) *mut WAVEFORMATEX);
 
 impl Format {
-    fn take(format: *mut WAVEFORMATEX) -> Result<Format, String> {
+    pub(super) fn take(format: *mut WAVEFORMATEX) -> Result<Format, String> {
         if format.is_null() {
             return Err("the output has no mix format".into());
         }
         Ok(Format(format))
     }
 
-    fn raw(&self) -> RawFormat {
+    pub(super) fn raw(&self) -> RawFormat {
         // SAFETY: the pointer is not null and points at a WAVEFORMATEX (or its extensible form
         // when its tag and size say so) that COM allocated and we own until the drop; both are
         // read unaligned, by value.
@@ -318,7 +318,7 @@ impl Drop for Format {
 }
 
 /// The endpoint or the audio service went away.
-fn is_lost(code: HRESULT) -> bool {
+pub(super) fn is_lost(code: HRESULT) -> bool {
     code == AUDCLNT_E_DEVICE_INVALIDATED
         || code == AUDCLNT_E_SERVICE_NOT_RUNNING
         || code == AUDCLNT_E_RESOURCES_INVALIDATED
@@ -465,7 +465,7 @@ fn open(endpoint: &[u16]) -> Result<Opened, String> {
     }
 }
 
-fn activate(device: &IMMDevice) -> Result<IAudioClient, String> {
+pub(super) fn activate(device: &IMMDevice) -> Result<IAudioClient, String> {
     // SAFETY: activating an audio client opens no stream; it is released at its drop.
     unsafe { device.Activate::<IAudioClient>(CLSCTX_ALL, None) }
         .map_err(|e| format!("IMMDevice::Activate: {e}"))

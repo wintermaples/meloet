@@ -941,6 +941,55 @@ fn the_output_going_away_keeps_what_was_recorded_and_says_so() {
     assert_eq!(m.view().song.undo_count, 1);
 }
 
+/// A stream that ends by itself while the song plays (on Windows when the format of the output
+/// is changed in the PC's settings) stops the song where it was heard. The stream is opened
+/// again by itself, and the song stays stopped there until it is played again.
+#[test]
+fn a_stream_that_ends_by_itself_stops_the_song_which_stays_stopped_when_the_stream_is_back() {
+    let m = &mut ready();
+    m.handle(Input::AudioFrames(Some(256)));
+    assert_eq!(
+        ops(&cmd(m, Command::Transport(TransportCommand::PlayStop))),
+        [EngineOp::Play { from: 0 }]
+    );
+    hear(m, 5_000, 1_500.4, TransportState::Playing, 0);
+    m.set_now(6_000, None);
+    let effects = m.handle(Input::AudioLost);
+    assert!(
+        matches!(
+            effects[..],
+            [Effect::RetryAudio { .. }, Effect::CloseOutput]
+        ),
+        "{effects:?}"
+    );
+    let t = m.view().transport;
+    assert_eq!((t.state, t.position), (TransportState::Stopped, 1_500));
+
+    let effects = m.handle(Input::AudioRetry);
+    assert_eq!(
+        effects,
+        [Effect::OpenOutput {
+            node_name: HP_NODE.into()
+        }]
+    );
+    let effects = m.handle(Input::AudioOpened {
+        node_name: HP_NODE.into(),
+        sample_rate: 48_000,
+    });
+    let o = ops(&effects);
+    assert!(matches!(o[0], EngineOp::Stop { .. }), "{o:?}");
+    assert_eq!(o[1], EngineOp::Locate { tick: 1_500 });
+    assert!(!o.iter().any(|op| matches!(op, EngineOp::Play { .. })));
+    let t = m.view().transport;
+    assert_eq!((t.state, t.position), (TransportState::Stopped, 1_500));
+    assert!(m.view().audio.running);
+
+    assert_eq!(
+        ops(&cmd(m, Command::Transport(TransportCommand::PlayStop))),
+        [EngineOp::Play { from: 1_500 }]
+    );
+}
+
 #[test]
 fn pipewire_going_away_keeps_what_was_recorded() {
     let m = &mut ready();

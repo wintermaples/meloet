@@ -31,16 +31,7 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HRESULT, HSTRING, Interface, PCWSTR};
 
-use crate::pcwindow::Pick;
-
-/// The ending of the files the SF2 window offers.
-const SF2_EXTENSION: &str = "sf2";
-/// The endings of the pictures the window for 「絵」 offers (png or jpg; the file's bytes decide).
-const PICTURE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
-/// The endings of the standard MIDI files the window for 「MIDI を読みこむ…」 offers.
-const MIDI_EXTENSIONS: [&str; 2] = ["mid", "midi"];
-/// The ending of the files the SFZ window offers.
-const SFZ_EXTENSION: &str = "sfz";
+use crate::pcwindow::{Pick, file_type};
 
 #[derive(Debug, PartialEq, Eq)]
 enum Kind {
@@ -80,29 +71,21 @@ fn kind(pick: &Pick) -> Kind {
     }
 }
 
-/// The one kind of file the window offers, as Linux has it: its name and its patterns
-/// (`*.sf2;*.sfz`). Windows compares endings whatever case they are written in.
-fn file_type(pick: &Pick) -> Option<(String, String)> {
-    let endings: Vec<&str> = match pick {
-        Pick::SettingsImport => vec![meloet_core::settings_file::EXTENSION],
-        Pick::SongFile => vec![meloet_songfile::EXTENSION],
-        // Only SF2 files, and SFZ files, can be chosen.
-        Pick::Sf2 => vec![SF2_EXTENSION, SFZ_EXTENSION],
-        Pick::Sfz => vec![SFZ_EXTENSION],
-        // The files that read as audio (spec 3 「読めるファイル」).
-        Pick::Audio { .. } | Pick::Reference => meloet_protocol::AUDIO_EXTENSIONS.to_vec(),
-        Pick::Picture => PICTURE_EXTENSIONS.to_vec(),
-        Pick::Midi => MIDI_EXTENSIONS.to_vec(),
-        Pick::Folder
-        | Pick::PluginPlace
-        | Pick::ExportFolder
-        | Pick::MaterialFolder
-        | Pick::SaveAs { .. }
-        | Pick::ExportFile { .. }
-        | Pick::SettingsExport { .. } => return None,
+/// What the dialog is given of the kind of file `pick` offers: the name in its type box, the
+/// patterns (`*.sf2;*.sfz`) and the ending a save puts on a name typed without one. A save
+/// window with no type leaves its type box empty. Windows compares endings whatever case they
+/// are written in.
+fn dialog_type(pick: &Pick) -> Option<(String, String, Option<&'static str>)> {
+    let file_type = file_type(pick)?;
+    let spec = if file_type.endings.is_empty() {
+        "*.*".to_owned()
+    } else {
+        let patterns: Vec<String> = (file_type.endings.iter())
+            .map(|e| format!("*.{e}"))
+            .collect();
+        patterns.join(";")
     };
-    let patterns: Vec<String> = endings.iter().map(|e| format!("*.{e}")).collect();
-    Some((patterns.join(" "), patterns.join(";")))
+    Some((file_type.name, spec, file_type.default))
 }
 
 /// The dialog's own options (`GetOptions`) with what `kind` needs: only files of the file
@@ -228,7 +211,10 @@ fn show(
     let kind = kind(pick);
     let title = HSTRING::from(title);
     // What the dialog is given lives until it answers.
-    let file_type = file_type(pick).map(|(name, spec)| (HSTRING::from(name), HSTRING::from(spec)));
+    let file_type = dialog_type(pick).map(|(name, spec, default)| {
+        let default = default.map(HSTRING::from);
+        (HSTRING::from(name), HSTRING::from(spec), default)
+    });
     let start = folder.map(|folder| HSTRING::from(shell_path(folder).as_path()));
     // SAFETY: COM calls on the thread that entered COM; every pointer given is a string above,
     // which lives until the dialog is dropped.
@@ -247,12 +233,15 @@ fn show(
         };
         dialog.SetOptions(options(&kind, dialog.GetOptions()?))?;
         dialog.SetTitle(&title)?;
-        if let Some((name, spec)) = &file_type {
+        if let Some((name, spec, default)) = &file_type {
             let types = [COMDLG_FILTERSPEC {
                 pszName: PCWSTR(name.as_ptr()),
                 pszSpec: PCWSTR(spec.as_ptr()),
             }];
             dialog.SetFileTypes(&types)?;
+            if let Some(default) = default {
+                dialog.SetDefaultExtension(default)?;
+            }
         }
         if let Some(start) = &start {
             // A folder the shell does not know leaves the window where it opens by itself.
@@ -407,14 +396,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_window_offers_the_files_linux_offers() {
-        let types = |pick: Pick| file_type(&pick);
-        let both = |name: &str, spec: &str| Some((name.to_string(), spec.to_string()));
-        assert_eq!(types(Pick::SongFile), both("*.meloet", "*.meloet"));
-        assert_eq!(types(Pick::SettingsImport), both("*.json", "*.json"));
-        assert_eq!(types(Pick::Sf2), both("*.sf2 *.sfz", "*.sf2;*.sfz"));
-        assert_eq!(types(Pick::Sfz), both("*.sfz", "*.sfz"));
-        let audio = both(
+    fn each_window_gives_the_dialog_a_named_type() {
+        let types = |pick: Pick| dialog_type(&pick);
+        let open = |name: &str, spec: &str| Some((name.to_string(), spec.to_string(), None));
+        let save = |name: &str, spec: &str, default| {
+            Some((name.to_string(), spec.to_string(), Some(default)))
+        };
+        assert_eq!(types(Pick::SongFile), open("*.meloet", "*.meloet"));
+        assert_eq!(
+            types(Pick::SaveAs { name: "曲".into() }),
+            save("*.meloet", "*.meloet", "meloet")
+        );
+        assert_eq!(types(Pick::SettingsImport), open("*.json", "*.json"));
+        assert_eq!(
+            types(Pick::SettingsExport { name: "a".into() }),
+            save("*.json", "*.json", "json")
+        );
+        assert_eq!(types(Pick::Sf2), open("*.sf2 *.sfz", "*.sf2;*.sfz"));
+        assert_eq!(types(Pick::Sfz), open("*.sfz", "*.sfz"));
+        let audio = open(
             "*.wav *.mp3 *.flac *.ogg *.aif *.aiff *.aifc",
             "*.wav;*.mp3;*.flac;*.ogg;*.aif;*.aiff;*.aifc",
         );
@@ -422,17 +422,18 @@ mod tests {
         assert_eq!(types(Pick::Reference), audio);
         assert_eq!(
             types(Pick::Picture),
-            both("*.png *.jpg *.jpeg", "*.png;*.jpg;*.jpeg")
+            open("*.png *.jpg *.jpeg", "*.png;*.jpg;*.jpeg")
         );
-        assert_eq!(types(Pick::Midi), both("*.mid *.midi", "*.mid;*.midi"));
+        assert_eq!(types(Pick::Midi), open("*.mid *.midi", "*.mid;*.midi"));
+        let export = |name: &str| types(Pick::ExportFile { name: name.into() });
+        assert_eq!(export("曲.flac"), save("*.flac", "*.flac", "flac"));
+        assert_eq!(export("曲.mid"), save("*.mid", "*.mid", "mid"));
+        assert_eq!(export("曲（渡す用）"), open("*.*", "*.*"));
         for pick in [
             Pick::Folder,
             Pick::PluginPlace,
             Pick::ExportFolder,
             Pick::MaterialFolder,
-            Pick::SaveAs { name: "a".into() },
-            Pick::ExportFile { name: "a".into() },
-            Pick::SettingsExport { name: "a".into() },
         ] {
             assert_eq!(types(pick), None);
         }
@@ -570,6 +571,20 @@ mod tests {
         let picked = show(
             &Pick::Audio { many: true },
             "ひらく",
+            Some(folder.as_path()),
+            None,
+        );
+        eprintln!("picked: {picked:?}");
+        assert!(picked.is_ok());
+    }
+
+    #[test]
+    #[ignore = "opens the PC's save window, which a person puts away"]
+    fn a_real_save_window() {
+        let folder = std::env::temp_dir();
+        let picked = show(
+            &Pick::SaveAs { name: "曲".into() },
+            "名前をつけて保存",
             Some(folder.as_path()),
             None,
         );

@@ -31,11 +31,14 @@ FunctionEnd
   !insertmacro UPDATEFILEASSOC
 !macroend
 
-; The template's APP_UNASSOCIATE puts back what .meloet named before (nothing) and keeps the key
-; with its backup value; a key that names nothing goes.
+; The template's APP_UNASSOCIATE writes back what .meloet named before the last install (its
+; backup value), keeps the key, and takes away the class meloet.song. That is nothing, or
+; meloet.song itself when meloet was installed over itself (each install backs up what is
+; there); a key that names nothing or that class goes.
 !macro NSIS_HOOK_POSTUNINSTALL
   ReadRegStr $R0 SHCTX "Software\Classes\.meloet" ""
   ${If} $R0 == ""
+  ${OrIf} $R0 == "meloet.song"
     DeleteRegValue SHCTX "Software\Classes\.meloet" "meloet.song_backup"
     DeleteRegValue SHCTX "Software\Classes\.meloet" ""
     DeleteRegKey /ifempty SHCTX "Software\Classes\.meloet"

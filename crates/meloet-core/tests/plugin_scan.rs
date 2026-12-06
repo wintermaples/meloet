@@ -405,6 +405,52 @@ fn a_place_is_added_and_removed() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// `name` and then what no Unicode text has: a byte that is not UTF-8 on Linux, a surrogate
+/// without its pair on Windows. Both make a name of a folder.
+fn not_unicode(name: &str) -> std::ffi::OsString {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        let mut bytes = name.as_bytes().to_vec();
+        bytes.push(0xFF);
+        std::ffi::OsString::from_vec(bytes)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStringExt;
+        let mut units: Vec<u16> = name.encode_utf16().collect();
+        units.push(0xD800);
+        std::ffi::OsString::from_wide(&units)
+    }
+}
+
+/// A bundle in a folder whose name is no Unicode is read as any other, and so are those after
+/// it. The scan file cannot hold its path: it is left out, and read again at the next start.
+#[test]
+fn a_bundle_whose_path_is_not_unicode_stops_no_other() {
+    let root = temp_dir("not-unicode");
+    bundle(&root.join("vst3").join(not_unicode("a")), "found.vst3");
+    // After it in the order of paths, more than the scan's threads.
+    for n in 0..6 {
+        bundle(&root, &format!("vst3/b{n}/found.vst3"));
+    }
+    let core = Core::start(options(&root));
+    let done = state_when(&core, "the scan ends", |s| {
+        matches!(s.plugins.scan, ScanView::Finished { .. })
+    });
+    let all = ScanView::Finished {
+        added: 14,
+        stopped: 0,
+    };
+    assert_eq!(done.plugins.scan, all);
+    core.stop();
+    let cache = ScanCache::load(&root.join("cache"));
+    assert_eq!(cache.bundles.len(), 6);
+    assert!(cache.bundles.iter().all(|b| b.path.to_str().is_some()));
+    assert_eq!(hosts_running(&root), Vec::<u32>::new());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// A program in `root` that ends at once with code 2 and writes nothing, as a plugin host of
 /// an older build may beside a newer meloet.
 fn foreign_host(root: &Path) -> PathBuf {

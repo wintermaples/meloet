@@ -48,11 +48,15 @@ const ENDING_WAIT: Duration = Duration::from_secs(3);
 
 /// Ends meloet without asking about unsaved changes, as when the PC ends: the recovery file
 /// is written (waiting for it no longer than `ENDING_WAIT`, off the calling thread), then
-/// meloet ends the usual way. A second call meanwhile changes nothing.
+/// meloet ends the usual way. A second call meanwhile changes nothing. From the first call on,
+/// a later meloet gets no answer (`single::First::end`).
 pub(crate) fn end_without_asking(app: &AppHandle, core: Arc<dyn CoreHandle>) {
     static ENDING: AtomicBool = AtomicBool::new(false);
     if ENDING.swap(true, Relaxed) {
         return;
+    }
+    if let Some(first) = app.try_state::<Arc<single::First>>() {
+        first.end();
     }
     let waiting = app.clone();
     let waited = std::thread::Builder::new()
@@ -566,6 +570,9 @@ fn main() {
             frame::window_start_move
         ])
         .setup(move |app| {
+            if let Some(first) = &first {
+                app.manage(first.clone());
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = main_window.set(window.clone());
                 frame::follow(&window);

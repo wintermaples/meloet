@@ -94,7 +94,7 @@ pub fn names(block: &[u8]) -> Option<Names> {
     let list = block.get(start..)?;
     Some(match wide {
         true => Names::Wide(split(
-            (list.chunks_exact(2)).map(|unit| u16::from_le_bytes([unit[0], unit[1]])),
+            (list.as_chunks::<2>().0.iter()).map(|unit| u16::from_le_bytes(*unit)),
         )),
         false => Names::Narrow(split(list.iter().copied())),
     })

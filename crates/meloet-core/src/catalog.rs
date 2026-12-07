@@ -6,10 +6,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use meloet_model::{InstrumentGroup, InstrumentRef, Kept, PluginRef, Sf2Ref, SfzRef};
-use meloet_plugin::scan::EditorKind;
+use meloet_plugin::scan::{BundleRecord, EditorKind};
 use meloet_plugin::{
-    EffectCategory, InstrumentCategory, MergeKey, PluginFormat as Format, PluginInfo, PluginKind,
-    PluginRole, ScanCache,
+    EffectCategory, HostKind, InstrumentCategory, MergeKey, PluginFormat as Format, PluginInfo,
+    PluginKey, PluginKind, PluginRole, ScanCache,
 };
 use meloet_protocol::{
     EffectRef, LibraryView, PluginEffectCategory, PluginFormat, PluginFormatView,
@@ -32,6 +32,8 @@ struct Entry {
     /// In the row's role.
     kind: PluginKind,
     bundle: PathBuf,
+    /// What the bundle was scanned in.
+    host: HostKind,
     /// meloet can open its window.
     window: bool,
     window_kind: PluginWindowKind,
@@ -144,7 +146,7 @@ pub(crate) fn window_kind(editor: EditorKind) -> PluginWindowKind {
     }
 }
 
-fn entry(bundle: &std::path::Path, info: &PluginInfo, kind: PluginKind) -> Entry {
+fn entry(bundle: &BundleRecord, info: &PluginInfo, kind: PluginKind) -> Entry {
     let window_kind = window_kind(info.editor);
     Entry {
         format: info.key.format(),
@@ -152,7 +154,8 @@ fn entry(bundle: &std::path::Path, info: &PluginInfo, kind: PluginKind) -> Entry
         name: info.name.clone(),
         vendor: info.vendor.clone(),
         kind,
-        bundle: bundle.to_path_buf(),
+        bundle: bundle.path.clone(),
+        host: bundle.host,
         window: window_kind == PluginWindowKind::Opens,
         window_kind,
     }
@@ -259,10 +262,18 @@ impl Catalog {
 
     // ---- plugins ----
 
-    /// Takes in what the scan knows now: the rows are made anew.
+    /// Takes in what the scan knows now: the rows are made anew. A plugin found for this OS
+    /// and for Windows (under Wine) with the same key is this OS's only.
     pub fn set_plugins(&mut self, cache: &ScanCache) {
+        let native: BTreeSet<&PluginKey> = (cache.plugins())
+            .filter(|(bundle, _)| bundle.host.is_native())
+            .map(|(_, info)| &info.key)
+            .collect();
         let mut merged: BTreeMap<MergeKey, Vec<Entry>> = BTreeMap::new();
         for (bundle, info) in cache.plugins() {
+            if !bundle.host.is_native() && native.contains(&info.key) {
+                continue;
+            }
             for role in PluginRole::ALL {
                 let Some(kind) = info.kind.as_role(role) else {
                     continue;
@@ -272,7 +283,7 @@ impl Catalog {
                     .or_default();
                 // The same plugin found in two places is one.
                 if !entries.iter().any(|e| e.key == info.key.to_string()) {
-                    entries.push(entry(&bundle.path, info, kind));
+                    entries.push(entry(bundle, info, kind));
                 }
             }
         }
@@ -307,14 +318,17 @@ impl Catalog {
         self.rows.iter().find(|row| row.is(role, key))
     }
 
-    /// Every plugin by its exact key, with the bundle it is loaded from and what the scan
-    /// says of its window.
-    pub fn bundles(&self) -> Vec<(Arc<str>, PathBuf, PluginWindowKind)> {
+    /// Every plugin by its exact key, with the bundle it is loaded from, what the scan says
+    /// of its window and what it sounds in.
+    pub fn bundles(&self) -> crate::exporting::KnownPlugins {
         let mut seen = BTreeSet::new();
         (self.rows.iter())
             .flat_map(|row| &row.entries)
             .filter(|e| seen.insert(e.key.as_str()))
-            .map(|e| (Arc::from(e.key.as_str()), e.bundle.clone(), e.window_kind))
+            .map(|e| {
+                let key = Arc::from(e.key.as_str());
+                (key, e.bundle.clone(), e.window_kind, e.host)
+            })
             .collect()
     }
 

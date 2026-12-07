@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use meloet_engine::{Effect, Instrument, PluginBlock, PluginWatch};
 use meloet_model::{PluginOutputs, PluginPlace};
-use meloet_plugin::{PluginKey, PluginRole};
+use meloet_plugin::{HostKind, PluginKey, PluginRole};
 
 use meloet_engine::{PluginEffect, PluginInstrument};
 
@@ -28,6 +28,8 @@ pub struct ExportPlugin {
     pub name: Arc<str>,
     pub key: PluginKey,
     pub bundle: PathBuf,
+    /// What the bundle was scanned in: what the plugin sounds in.
+    pub host: HostKind,
     /// Everything the plugin says of itself; empty: as it starts.
     pub state: Vec<u8>,
     /// The settings of its output sets, as the song has them.
@@ -172,12 +174,14 @@ pub fn export_seats(
             name,
             key,
             bundle,
+            host,
             state,
             outputs,
         } = plugin;
         let spec = LoadSpec {
             key,
             bundle,
+            host,
             sample_rate: want.sample_rate,
             outputs: match place {
                 PluginPlace::Instrument(_) => output_settings(&outputs),
@@ -234,6 +238,7 @@ mod tests {
                 to_plugin_events: 256,
                 from_plugin_events: 64,
             },
+            wine: None,
         }
     }
 
@@ -263,6 +268,7 @@ mod tests {
                 .parse()
                 .unwrap(),
             bundle: PathBuf::from("/usr/lib/lv2/Surge XT.lv2"),
+            host: HostKind::Native,
             state: Vec::new(),
             outputs: PluginOutputs::default(),
         };

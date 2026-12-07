@@ -67,6 +67,10 @@ pub(crate) fn user_common_files_dir() -> Option<PathBuf> {
     named(&FOLDERID_UserProgramFilesCommon, KF_FLAG_DONT_VERIFY)
 }
 
+pub(crate) fn wine_prefix_dir() -> Option<PathBuf> {
+    None
+}
+
 /// The folder as Windows has it now for this user (moved by the person or by OneDrive
 /// included). `None` when it is not there.
 fn known(id: &GUID) -> Option<PathBuf> {

@@ -43,6 +43,7 @@ fn options() -> HostOptions {
         exe: plughost::exe(),
         env: plughost::fake_env(),
         geometry: DEFAULT_GEOMETRY,
+        wine: None,
     }
 }
 
@@ -122,6 +123,7 @@ impl Rig {
                 name: of.0.to_string().into(),
                 key: of.0.clone(),
                 bundle: of.1.clone(),
+                host: meloet_plugin::HostKind::Native,
                 state,
                 outputs: Default::default(),
             };
@@ -161,6 +163,7 @@ impl Rig {
                     sample_rate: RATE,
                     outputs: Default::default(),
                     role,
+                    host: meloet_plugin::HostKind::Native,
                 };
                 wait(|done| hosts.load(spec, block.clone(), done)).unwrap()
             };

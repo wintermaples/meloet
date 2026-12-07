@@ -15,6 +15,7 @@ use meloet_model::{
     InstrumentGroup, InstrumentRef, PluginChange, PluginOutputs, PluginPlace, PluginRef, StripId,
     TrackId,
 };
+use meloet_plugin::HostKind;
 use meloet_plugin::wire::KeyName;
 use meloet_protocol::{InsertRef, PluginSlotRef, PluginState, PluginWindowKind, StatusMessage};
 
@@ -127,9 +128,9 @@ fn wanted_outputs(spot: Spot, plugin: &PluginRef) -> PluginOutputs {
 pub(super) struct Plugs {
     pub list: Vec<Plug>,
     next: u64,
-    /// Every plugin this PC has, by its exact key, with the bundle it is loaded from and
-    /// what the scan says of its window.
-    known: HashMap<Arc<str>, (PathBuf, PluginWindowKind)>,
+    /// Every plugin this PC has, by its exact key, with the bundle it is loaded from, what
+    /// the scan says of its window and what it sounds in.
+    known: HashMap<Arc<str>, (PathBuf, PluginWindowKind, HostKind)>,
     rate: u32,
     /// The tickets of the song's plugins that stopped, in the order they did.
     stopped: Vec<u64>,
@@ -192,9 +193,9 @@ pub(super) enum Want {
 
 impl Play {
     /// The plugins this PC has. Told at the start and whenever the scan has news.
-    pub fn set_known_plugins(&mut self, known: Vec<(Arc<str>, PathBuf, PluginWindowKind)>) {
+    pub fn set_known_plugins(&mut self, known: crate::exporting::KnownPlugins) {
         self.plugs.known = (known.into_iter())
-            .map(|(key, bundle, window)| (key, (bundle, window)))
+            .map(|(key, bundle, window, host)| (key, (bundle, window, host)))
             .collect();
     }
 
@@ -206,7 +207,7 @@ impl Play {
             .and_then(|spot| self.plugs.at(spot))
             .filter(|plug| &*plug.plugin.key == key)
             .and_then(|plug| plug.window);
-        let scanned = || (self.plugs.known.get(key)).map(|(_, window)| *window);
+        let scanned = || (self.plugs.known.get(key)).map(|(_, window, _)| *window);
         said.or_else(scanned).unwrap_or(PluginWindowKind::None)
     }
 
@@ -243,7 +244,7 @@ impl Play {
 
     /// Whether meloet opens the plugin's window.
     pub(super) fn plug_opens(&self, plug: &Plug) -> bool {
-        let scanned = || (self.plugs.known.get(&*plug.plugin.key)).map(|(_, window)| *window);
+        let scanned = || (self.plugs.known.get(&*plug.plugin.key)).map(|(_, window, _)| *window);
         plug.window.or_else(scanned) == Some(PluginWindowKind::Opens)
     }
 
@@ -467,7 +468,7 @@ impl Play {
             }
         }
         self.drop_plug(spot, effects);
-        let Some((bundle, _)) = self.plugs.known.get(&*plugin.key).cloned() else {
+        let Some((bundle, _, host)) = self.plugs.known.get(&*plugin.key).cloned() else {
             return Want::Missing;
         };
         let ticket = self.plugs.ticket();
@@ -492,6 +493,7 @@ impl Play {
             ticket,
             key: plugin.key.clone(),
             bundle,
+            host,
             state: match from {
                 Some(ticket) => PlugState::Of(ticket),
                 None if plugin.state.is_empty() => PlugState::Fresh,
@@ -770,7 +772,7 @@ impl Play {
             _ if old.plugin.state.is_empty() => PlugState::Fresh,
             _ => PlugState::Bytes(old.plugin.state.clone()),
         };
-        let Some((bundle, _)) = plugs.known.get(&*old.plugin.key).cloned() else {
+        let Some((bundle, _, host)) = plugs.known.get(&*old.plugin.key).cloned() else {
             return;
         };
         let ticket = plugs.ticket();
@@ -791,6 +793,7 @@ impl Play {
             ticket,
             key: old.plugin.key.clone(),
             bundle,
+            host,
             state,
             sample_rate: plugs.rate,
             outputs: plug.told.clone(),

@@ -10,7 +10,12 @@
 //! A child that cannot be started, or that ends, goes quiet or says anything else before its
 //! `Hello` of this meloet's wire version, is no plugin host of this meloet (one of another
 //! build left beside it, one that cannot run here): nothing of its bundle is recorded, and
-//! the bundles left of the job are not taken, as every child would be the same.
+//! the bundles left of the job that it would scan are not taken, as every child of the same
+//! kind would be the same.
+//!
+//! A Windows bundle ([`WineOptions::host_of`]) is scanned by the Windows host process under
+//! Wine, after meloet's prefix is made ready, and its record says so; without Wine it is not
+//! scanned at all, and what was recorded of it before goes (docs/architecture.md 20-17).
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -28,8 +33,10 @@ use meloet_plugin::scan::{
     stopped_name,
 };
 use meloet_plugin::wire::{ScanOutput, WIRE_VERSION, WireError, read_frame};
-use meloet_plugin::{PluginFormat, launch};
+use meloet_plugin::{HostKind, PluginFormat, launch, winpath};
 
+use super::os;
+use super::wine::{self, WineOptions};
 use super::{PluginOptions, ScanJob, ScanNews, ScanWhat};
 
 /// How often a thread that waits for a child looks whether meloet is ending.
@@ -55,6 +62,66 @@ struct Context {
     timeout: Duration,
     stop: Arc<AtomicBool>,
     news: News,
+    wine: Option<WineOptions>,
+}
+
+impl Context {
+    /// What the bundle is scanned in; `None` for a Windows bundle that cannot be: without
+    /// Wine, or with a path Wine has no name for.
+    fn host_of(&self, path: &Path, format: PluginFormat) -> Option<HostKind> {
+        let Some(options) = &self.wine else {
+            return wine::host_of(path, format)
+                .is_native()
+                .then_some(HostKind::Native);
+        };
+        let host = options.host_of(path, format);
+        if host == HostKind::Wine
+            && let Err(e) = winpath::to_windows(path, Some(&options.prefix.join("drive_c")))
+        {
+            eprintln!(
+                "meloet: {} is not scanned: Wine has no name for it ({e})",
+                path.display()
+            );
+            return None;
+        }
+        Some(host)
+    }
+
+    /// The prefix is made ready before the first Windows bundle of a job is scanned; when it
+    /// cannot be, the Windows bundles are left as they were.
+    fn prepare(&self, todo: &mut Vec<Todo>) {
+        if !todo.iter().any(|t| t.host == HostKind::Wine) {
+            return;
+        }
+        let ready = (self.wine.as_ref()).map_or(Err(String::new()), WineOptions::prepare);
+        if ready.is_err() {
+            todo.retain(|t| t.host == HostKind::Native);
+        }
+    }
+
+    /// The program of the children of `host`, for the log.
+    fn exe_of(&self, host: HostKind) -> &Path {
+        match (host, &self.wine) {
+            (HostKind::Wine, Some(options)) => &options.exe,
+            _ => &self.exe,
+        }
+    }
+}
+
+/// The kinds of children found to be no plugin host of this meloet in a job.
+#[derive(Default)]
+struct Unusable {
+    native: AtomicBool,
+    wine: AtomicBool,
+}
+
+impl Unusable {
+    fn of(&self, host: HostKind) -> &AtomicBool {
+        match host {
+            HostKind::Native => &self.native,
+            HostKind::Wine => &self.wine,
+        }
+    }
 }
 
 pub struct Scanner {
@@ -77,6 +144,7 @@ impl Scanner {
             timeout: options.scan_timeout,
             stop: stop.clone(),
             news: Arc::new(news),
+            wine: options.wine.clone(),
         };
         let (tx, rx) = mpsc::channel();
         let scans = std::thread::Builder::new()
@@ -151,6 +219,7 @@ fn write(cache_dir: Option<&Path>, rx: &Receiver<Box<ScanCache>>) {
 struct Todo {
     path: PathBuf,
     format: PluginFormat,
+    host: HostKind,
     stamp: BundleStamp,
     /// Passed over from the first child on.
     skip: Vec<String>,
@@ -164,13 +233,14 @@ struct Todo {
 impl Todo {
     fn fresh(
         path: PathBuf,
-        format: PluginFormat,
+        (format, host): (PluginFormat, HostKind),
         stamp: BundleStamp,
         before: Option<BundleRecord>,
     ) -> Todo {
         Todo {
             path,
             format,
+            host,
             stamp,
             skip: Vec::new(),
             plugins: Vec::new(),
@@ -184,19 +254,30 @@ fn run_job(context: &Context, job: ScanJob) {
     let id = job.id;
     let todo = match job.what {
         ScanWhat::Places { places, all } => {
-            let found = bundles_in(&places);
+            let found: Vec<(PathBuf, (PluginFormat, HostKind))> = bundles_in(&places)
+                .into_iter()
+                .filter_map(|(path, format)| {
+                    let host = context.host_of(&path, format)?;
+                    Some((path, (format, host)))
+                })
+                .collect();
+            let in_places = |b: &&BundleRecord| places.iter().any(|p| b.path.starts_with(p));
+            let without_wine = |b: &&BundleRecord| !b.host.is_native() && context.wine.is_none();
             let gone = job
                 .known
                 .bundles
                 .iter()
-                .filter(|b| places.iter().any(|p| b.path.starts_with(p)))
-                .filter(|b| !found.iter().any(|(path, _)| *path == b.path))
+                .filter(|b| {
+                    (in_places(b) && !found.iter().any(|(path, _)| *path == b.path))
+                        || without_wine(b)
+                })
                 .map(|b| b.path.clone())
                 .collect();
-            let todo: Vec<Todo> = found
+            let mut todo: Vec<Todo> = found
                 .into_iter()
-                .filter_map(|(path, format)| places_todo(path, format, &job.known, all))
+                .filter_map(|(path, kind)| places_todo(path, kind, &job.known, all))
                 .collect();
+            context.prepare(&mut todo);
             (context.news)(ScanNews::Counted {
                 job: id,
                 total: todo.len() as u32,
@@ -205,12 +286,18 @@ fn run_job(context: &Context, job: ScanJob) {
             todo
         }
         ScanWhat::Retry { path, id: plugin } => {
-            retry_todo(path, plugin, &job.known).into_iter().collect()
+            let mut todo: Vec<Todo> = (bundle_format(&path))
+                .and_then(|format| Some((format, context.host_of(&path, format)?)))
+                .and_then(|kind| retry_todo(path, kind, plugin, &job.known))
+                .into_iter()
+                .collect();
+            context.prepare(&mut todo);
+            todo
         }
     };
     let (began, bundles) = (Instant::now(), todo.len());
     let queue = Mutex::new(VecDeque::from(todo));
-    let unusable = AtomicBool::new(false);
+    let unusable = Unusable::default();
     std::thread::scope(|scope| {
         for n in 0..workers() {
             let (queue, unusable) = (&queue, &unusable);
@@ -235,7 +322,10 @@ fn run_job(context: &Context, job: ScanJob) {
     });
     if !context.stop.load(Relaxed) {
         (context.news)(ScanNews::Done { job: id });
-        if bundles > 0 && !unusable.load(Relaxed) {
+        let unusable = [HostKind::Native, HostKind::Wine]
+            .into_iter()
+            .any(|host| unusable.of(host).load(Relaxed));
+        if bundles > 0 && !unusable {
             eprintln!(
                 "meloet: scanned {bundles} plugin bundle(s) in {:.1} s",
                 began.elapsed().as_secs_f64()
@@ -245,16 +335,19 @@ fn run_job(context: &Context, job: ScanJob) {
 }
 
 /// The bundle a thread scans next; none once meloet is ending, when its child would only be
-/// started to be killed, or once a child was no plugin host of this meloet (`unusable`).
+/// started to be killed, and none of a kind once a child of that kind was no plugin host of
+/// this meloet (`unusable`).
 fn next_todo(
     context: &Context,
     queue: &Mutex<VecDeque<Todo>>,
-    unusable: &AtomicBool,
+    unusable: &Unusable,
 ) -> Option<Todo> {
-    if context.stop.load(Relaxed) || unusable.load(Relaxed) {
+    if context.stop.load(Relaxed) {
         return None;
     }
-    queue.lock().unwrap_or_else(|e| e.into_inner()).pop_front()
+    let mut queue = queue.lock().unwrap_or_else(|e| e.into_inner());
+    let at = (queue.iter()).position(|todo| !unusable.of(todo.host).load(Relaxed))?;
+    queue.remove(at)
 }
 
 /// Every bundle in the places, each once, in the order of their paths.
@@ -285,7 +378,12 @@ fn bundles_in(places: &[PathBuf]) -> Vec<(PathBuf, PluginFormat)> {
 }
 
 /// What a scan of places does with one bundle; `None` leaves its record as it is.
-fn places_todo(path: PathBuf, format: PluginFormat, known: &ScanCache, all: bool) -> Option<Todo> {
+fn places_todo(
+    path: PathBuf,
+    kind: (PluginFormat, HostKind),
+    known: &ScanCache,
+    all: bool,
+) -> Option<Todo> {
     let stamp = BundleStamp::read(&path).ok()?;
     let before = known.get(&path).cloned();
     match &before {
@@ -299,16 +397,20 @@ fn places_todo(path: PathBuf, format: PluginFormat, known: &ScanCache, all: bool
             Some(Todo {
                 skip: stopped.iter().filter_map(|s| s.id.clone()).collect(),
                 stopped,
-                ..Todo::fresh(path, format, stamp, before)
+                ..Todo::fresh(path, kind, stamp, before)
             })
         }
-        _ => Some(Todo::fresh(path, format, stamp, before)),
+        _ => Some(Todo::fresh(path, kind, stamp, before)),
     }
 }
 
 /// "もう一度ためす": only the one plugin when the bundle is as it was, else the whole bundle.
-fn retry_todo(path: PathBuf, plugin: Option<String>, known: &ScanCache) -> Option<Todo> {
-    let format = bundle_format(&path)?;
+fn retry_todo(
+    path: PathBuf,
+    kind: (PluginFormat, HostKind),
+    plugin: Option<String>,
+    known: &ScanCache,
+) -> Option<Todo> {
     let stamp = BundleStamp::read(&path).ok()?;
     let before = known.get(&path).cloned();
     match (&before, &plugin) {
@@ -329,10 +431,10 @@ fn retry_todo(path: PathBuf, plugin: Option<String>, known: &ScanCache) -> Optio
                 skip,
                 plugins: b.plugins.clone(),
                 stopped,
-                ..Todo::fresh(path, format, stamp, before)
+                ..Todo::fresh(path, kind, stamp, before)
             })
         }
-        _ => Some(Todo::fresh(path, format, stamp, before)),
+        _ => Some(Todo::fresh(path, kind, stamp, before)),
     }
 }
 
@@ -350,11 +452,12 @@ enum End {
 
 /// Scans the bundle with as many children as it takes. `None` when meloet is ending, or no
 /// child could be started or a child was no plugin host of this meloet (`unusable` is set
-/// then): nothing is known about the bundle then.
-fn scan_bundle(context: &Context, todo: Todo, unusable: &AtomicBool) -> Option<BundleRecord> {
+/// for its kind then): nothing is known about the bundle then.
+fn scan_bundle(context: &Context, todo: Todo, unusable: &Unusable) -> Option<BundleRecord> {
     let Todo {
         path,
         format,
+        host,
         stamp,
         mut skip,
         mut plugins,
@@ -371,10 +474,10 @@ fn scan_bundle(context: &Context, todo: Todo, unusable: &AtomicBool) -> Option<B
         let mut broken = Vec::new();
         let end = run_child(
             context,
-            format,
+            (format, host),
             &path,
             &skip,
-            unusable,
+            unusable.of(host),
             &mut found,
             &mut broken,
         )?;
@@ -414,6 +517,7 @@ fn scan_bundle(context: &Context, todo: Todo, unusable: &AtomicBool) -> Option<B
         stamp,
         plugins,
         stopped,
+        host,
     })
 }
 
@@ -422,14 +526,14 @@ fn scan_bundle(context: &Context, todo: Todo, unusable: &AtomicBool) -> Option<B
 /// of this meloet, which sets `unusable` and is told once.
 fn run_child(
     context: &Context,
-    format: PluginFormat,
+    (format, host): (PluginFormat, HostKind),
     bundle: &Path,
     skip: &[String],
     unusable: &AtomicBool,
     found: &mut Vec<PluginInfo>,
     broken: &mut Vec<(String, Option<String>)>,
 ) -> Option<End> {
-    let Some((mut ours, mut child)) = start_child(context, format, bundle, skip) else {
+    let Some((mut ours, mut child)) = start_child(context, (format, host), bundle, skip) else {
         unusable.store(true, Relaxed);
         return None;
     };
@@ -445,7 +549,7 @@ fn run_child(
                 eprintln!(
                     "meloet: {} is no plugin host of this meloet ({why}; then {ended}); the \
                      plugin scan is given up",
-                    context.exe.display()
+                    context.exe_of(host).display()
                 );
             }
             None
@@ -456,13 +560,20 @@ fn run_child(
 /// A child that scans the bundle, and our end of what it writes to.
 fn start_child(
     context: &Context,
-    format: PluginFormat,
+    (format, host): (PluginFormat, HostKind),
     bundle: &Path,
     skip: &[String],
 ) -> Option<(launch::Channel, Child)> {
     let (ours, theirs) = launch::Channel::pair().ok()?;
-    let mut command =
-        launch::scan_command(&context.exe, format, bundle, skip, &theirs, None).ok()?;
+    let mut command = match (host, &context.wine) {
+        (HostKind::Native, _) => {
+            launch::scan_command(&context.exe, format, bundle, skip, &theirs, None)
+        }
+        (HostKind::Wine, Some(options)) => os::wine::scan_command(options, bundle, skip, &theirs),
+        (HostKind::Wine, None) => return None,
+    }
+    .inspect_err(|e| eprintln!("meloet: cannot scan {}: {e}", bundle.display()))
+    .ok()?;
     // Plugins built on Qt make a Qt application when they are read. Without this they pick
     // a platform that needs a display (X), and abort where there is none. A scan shows no
     // window. The processes plugins sound in are not given this: they do show windows.
@@ -471,7 +582,12 @@ fn start_child(
     // without): without it those plugins say they have no window.
     command.envs(context.env.iter().map(|(name, value)| (name, value)));
     let child = launch::spawn(&mut command)
-        .inspect_err(|e| eprintln!("meloet: cannot start {}: {e}", context.exe.display()))
+        .inspect_err(|e| {
+            eprintln!(
+                "meloet: cannot start {}: {e}",
+                context.exe_of(host).display()
+            )
+        })
         .ok()?;
     // The command holds a copy of the socket: with it open here, the child's end would
     // never read as closed.
@@ -612,6 +728,7 @@ mod tests {
                 stamp: BundleStamp::read(path).unwrap(),
                 plugins: plugins.iter().map(|id| info(id)).collect(),
                 stopped: stops.iter().map(|id| stopped(*id)).collect(),
+                host: HostKind::Native,
             }],
         }
     }
@@ -634,6 +751,7 @@ mod tests {
             scan_timeout: Duration::from_secs(3),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         };
         let (news_tx, news) = mpsc::channel();
         let scanner = Scanner::start(&options, move |n| {
@@ -679,15 +797,15 @@ mod tests {
         let todo = |n: u32| {
             let path = bundle(&root, &format!("b{n}.lv2"));
             let stamp = BundleStamp::read(&path).unwrap();
-            Todo::fresh(path, PluginFormat::Lv2, stamp, None)
+            Todo::fresh(path, (PluginFormat::Lv2, HostKind::Native), stamp, None)
         };
         let queue = Mutex::new((0..4).map(todo).collect::<VecDeque<_>>());
         let context = context(Duration::from_secs(1));
-        let unusable = AtomicBool::new(false);
+        let unusable = Unusable::default();
         assert!(next_todo(&context, &queue, &unusable).is_some());
-        unusable.store(true, Relaxed);
+        unusable.native.store(true, Relaxed);
         assert!(next_todo(&context, &queue, &unusable).is_none());
-        unusable.store(false, Relaxed);
+        unusable.native.store(false, Relaxed);
         assert!(next_todo(&context, &queue, &unusable).is_some());
         context.stop.store(true, Relaxed);
         assert!(next_todo(&context, &queue, &unusable).is_none());
@@ -705,6 +823,7 @@ mod tests {
             timeout,
             stop: Arc::new(AtomicBool::new(false)),
             news: Arc::new(|_| {}),
+            wine: None,
         }
     }
 
@@ -824,7 +943,7 @@ mod tests {
     fn a_scan_passes_over_what_has_not_changed_and_what_stopped() {
         let root = temp_dir("todo");
         let path = bundle(&root, "a.lv2");
-        let lv2 = PluginFormat::Lv2;
+        let lv2 = (PluginFormat::Lv2, HostKind::Native);
         let todo = |known: &ScanCache, all| places_todo(path.clone(), lv2, known, all);
 
         // Not known: all of it.
@@ -856,20 +975,230 @@ mod tests {
         let root = temp_dir("retry");
         let path = bundle(&root, "a.lv2");
         let cache = known(&path, &["urn:a"], &[Some("urn:b"), Some("urn:c")]);
-        let one = retry_todo(path.clone(), Some("urn:b".into()), &cache).unwrap();
+        let lv2 = (PluginFormat::Lv2, HostKind::Native);
+        let one = retry_todo(path.clone(), lv2, Some("urn:b".into()), &cache).unwrap();
         assert_eq!(one.skip, ["urn:a", "urn:c"]);
         assert_eq!(one.plugins.len(), 1);
         assert_eq!(one.stopped, [stopped(Some("urn:c"))]);
 
-        let whole = retry_todo(path.clone(), None, &cache).unwrap();
+        let whole = retry_todo(path.clone(), lv2, None, &cache).unwrap();
         assert!(whole.skip.is_empty() && whole.plugins.is_empty() && whole.stopped.is_empty());
 
         // The bundle changed since: the whole of it.
         std::fs::write(path.join("plugin.so"), [0u8; 17]).unwrap();
-        let changed = retry_todo(path.clone(), Some("urn:b".into()), &cache).unwrap();
+        let changed = retry_todo(path.clone(), lv2, Some("urn:b".into()), &cache).unwrap();
         assert!(changed.skip.is_empty() && changed.plugins.is_empty());
 
-        assert!(retry_todo(root.join("gone.lv2"), None, &cache).is_none());
-        assert!(retry_todo(root.join("a.clap"), None, &cache).is_none());
+        assert!(retry_todo(root.join("gone.lv2"), lv2, None, &cache).is_none());
+    }
+
+    /// What the fake host programs of a test write: a scan of one plugin.
+    #[cfg(target_os = "linux")]
+    fn frames(plugin: PluginInfo) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let hello = ScanOutput::Hello {
+            version: WIRE_VERSION,
+        };
+        for frame in [hello, ScanOutput::Found { plugin }, ScanOutput::Done] {
+            meloet_plugin::wire::write_frame(&mut bytes, &frame, &[]).unwrap();
+        }
+        bytes
+    }
+
+    #[cfg(target_os = "linux")]
+    fn script(path: &Path, text: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(path, text).unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// The news of one job, until it is done.
+    #[cfg(target_os = "linux")]
+    fn job(options: &PluginOptions, places: Vec<PathBuf>, known: ScanCache) -> Vec<ScanNews> {
+        let (news_tx, news) = mpsc::channel();
+        let scanner = Scanner::start(options, move |n| {
+            let _ = news_tx.send(n);
+        });
+        scanner.scan(ScanJob {
+            id: 1,
+            what: ScanWhat::Places { places, all: false },
+            known,
+        });
+        let mut said = Vec::new();
+        loop {
+            let one = news.recv_timeout(Duration::from_secs(20)).unwrap();
+            let done = matches!(one, ScanNews::Done { .. });
+            said.push(one);
+            if done {
+                return said;
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn records(news: &[ScanNews]) -> Vec<BundleRecord> {
+        let mut records: Vec<BundleRecord> = (news.iter())
+            .filter_map(|n| match n {
+                ScanNews::Bundle { record, .. } => Some((**record).clone()),
+                _ => None,
+            })
+            .collect();
+        records.sort_by(|a, b| a.path.cmp(&b.path));
+        records
+    }
+
+    /// A Windows bundle (in meloet's prefix, or with only a Windows library, or a single
+    /// file) is scanned by the Windows host under Wine and recorded so; a bundle for Linux
+    /// beside it by the native host as before. Without Wine the Windows bundles are not
+    /// scanned and their records go. Wine and both hosts are scripts here that write what the
+    /// hosts would.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn windows_bundles_are_scanned_under_wine_and_not_without_it() {
+        let root = temp_dir("wine-scan");
+        let lib = |bundle: &Path, dir: &str| {
+            std::fs::create_dir_all(bundle.join("Contents").join(dir)).unwrap();
+            std::fs::write(bundle.join("Contents").join(dir).join("x.so"), [0u8; 4]).unwrap();
+        };
+        let prefix = root.join("prefix");
+        let prefix_place = prefix.join("drive_c/Program Files/Common Files/VST3");
+        let in_prefix = prefix_place.join("In Prefix.vst3");
+        lib(&in_prefix, "x86_64-win");
+        let place = root.join("vst3");
+        let windows_only = place.join("Windows Only.vst3");
+        lib(&windows_only, "x86_64-win");
+        let single = place.join("Single.vst3");
+        std::fs::write(&single, b"MZ").unwrap();
+        let linux = place.join("Both.vst3");
+        lib(&linux, "x86_64-linux");
+        lib(&linux, "x86_64-win");
+
+        let windows_plugin = PluginInfo {
+            key: "vst3:DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD".parse().unwrap(),
+            ..info("urn:windows")
+        };
+        let linux_plugin = PluginInfo {
+            key: "vst3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".parse().unwrap(),
+            ..info("urn:linux")
+        };
+        std::fs::write(root.join("wine-frames"), frames(windows_plugin.clone())).unwrap();
+        std::fs::write(root.join("native-frames"), frames(linux_plugin.clone())).unwrap();
+        let root_text = root.to_str().unwrap();
+        let wine = root.join("bin").join("wine");
+        std::fs::create_dir_all(wine.parent().unwrap()).unwrap();
+        script(
+            &wine,
+            &format!(
+                "#!/bin/sh\n\
+                 if [ \"$1\" = wineboot ]; then echo \"$WINEARCH\" > '{root_text}/booted'; exit 0; fi\n\
+                 printf '%s|%s\\n' \"$WINEPREFIX\" \"$*\" >> '{root_text}/wine-args'\n\
+                 exec cat '{root_text}/wine-frames'\n"
+            ),
+        );
+        let exe = root.join("native-host");
+        script(
+            &exe,
+            &format!("#!/bin/sh\nexec cat '{root_text}/native-frames'\n"),
+        );
+        let wine_options = WineOptions::new(
+            wine,
+            "wine-11.0".into(),
+            PathBuf::from("/opt/meloet/meloet-plughost.exe"),
+            prefix.clone(),
+        );
+        let mut options = PluginOptions {
+            host_exe: exe,
+            cache_dir: None,
+            usual_places: Vec::new(),
+            scan_timeout: Duration::from_secs(10),
+            child_env: Vec::new(),
+            wait_for_screen: false,
+            wine: Some(wine_options),
+        };
+        let places = vec![prefix_place.clone(), place.clone()];
+
+        let news = job(&options, places.clone(), ScanCache::default());
+        let found = records(&news);
+        let kinds: Vec<(&Path, HostKind, &[PluginInfo])> = (found.iter())
+            .map(|r| (r.path.as_path(), r.host, &r.plugins[..]))
+            .collect();
+        let windows = std::slice::from_ref(&windows_plugin);
+        let linux_one = std::slice::from_ref(&linux_plugin);
+        assert_eq!(
+            kinds,
+            [
+                (in_prefix.as_path(), HostKind::Wine, windows),
+                (linux.as_path(), HostKind::Native, linux_one),
+                (single.as_path(), HostKind::Wine, windows),
+                (windows_only.as_path(), HostKind::Wine, windows),
+            ]
+        );
+        // The prefix was made ready first, for 64 bits, with its places.
+        assert_eq!(
+            std::fs::read_to_string(root.join("booted")).unwrap(),
+            "win64\n"
+        );
+        assert!(prefix.join("meloet-prefix.json").is_file());
+        assert!(prefix_place.is_dir());
+        let mut said: Vec<String> = std::fs::read_to_string(root.join("wine-args"))
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        said.sort();
+        let prefix_text = prefix.to_str().unwrap();
+        let z = |path: &Path| path.to_str().unwrap().replace('/', "\\");
+        let exe_text = r"Z:\opt\meloet\meloet-plughost.exe";
+        assert_eq!(
+            said,
+            [
+                format!(
+                    r"{prefix_text}|{exe_text} scan vst3 C:\Program Files\Common Files\VST3\In Prefix.vst3 --wine"
+                ),
+                format!("{prefix_text}|{exe_text} scan vst3 Z:{} --wine", z(&single)),
+                format!(
+                    "{prefix_text}|{exe_text} scan vst3 Z:{} --wine",
+                    z(&windows_only)
+                ),
+            ]
+        );
+
+        // Without Wine: nothing of Windows is scanned, and its records go.
+        options.wine = None;
+        let mut known = ScanCache::default();
+        for record in found.clone() {
+            known.put(record);
+        }
+        std::fs::remove_file(root.join("wine-args")).unwrap();
+        let news = job(&options, places.clone(), known);
+        let Some(ScanNews::Counted { total, gone, .. }) = news.first() else {
+            panic!("{news:?}");
+        };
+        assert_eq!(*total, 0, "the bundle for Linux has not changed");
+        let mut gone = gone.clone();
+        gone.sort();
+        assert_eq!(
+            gone,
+            [in_prefix.clone(), single.clone(), windows_only.clone()]
+        );
+        assert!(!root.join("wine-args").exists());
+
+        // A Windows host that is none of this meloet's leaves the native scan as it was.
+        std::fs::write(root.join("wine-frames"), []).unwrap();
+        options.wine = (WineOptions::new(
+            root.join("bin").join("wine"),
+            "wine-11.0".into(),
+            PathBuf::from("/opt/meloet/meloet-plughost.exe"),
+            prefix.clone(),
+        ))
+        .into();
+        let news = job(&options, places, ScanCache::default());
+        let found = records(&news);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(
+            (found[0].path.as_path(), found[0].host),
+            (linux.as_path(), HostKind::Native)
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

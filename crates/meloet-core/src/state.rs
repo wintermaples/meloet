@@ -773,6 +773,8 @@ pub enum Effect {
         ticket: u64,
         key: Arc<str>,
         bundle: PathBuf,
+        /// What the bundle was scanned in: what the plugin sounds in.
+        host: meloet_plugin::HostKind,
         state: PlugState,
         sample_rate: u32,
         /// The settings of its output sets from its first block on.

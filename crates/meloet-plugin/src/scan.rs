@@ -12,6 +12,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 
 use crate::category::PluginKind;
+use crate::hostkind::HostKind;
 use crate::key::{PluginFormat, PluginKey};
 
 /// One plugin of a bundle, as the shelf needs it.
@@ -174,6 +175,10 @@ pub struct BundleRecord {
     /// What went on the shelf. May be empty: a bundle with nothing meloet can use.
     pub plugins: Vec<PluginInfo>,
     pub stopped: Vec<StoppedEntry>,
+    /// What it was scanned in, and what its plugins sound in. Left out of the file when
+    /// native, so a record of a scan before Wine reads as native.
+    #[serde(default, skip_serializing_if = "HostKind::is_native")]
+    pub host: HostKind,
 }
 
 impl BundleRecord {
@@ -327,6 +332,7 @@ mod tests {
                     stamp,
                     plugins: vec![surge()],
                     stopped: vec![],
+                    host: HostKind::Native,
                 },
                 BundleRecord {
                     path: "/usr/lib/vst3/ZamComp.vst3".into(),
@@ -334,6 +340,7 @@ mod tests {
                     stamp,
                     plugins: vec![zam],
                     stopped: vec![],
+                    host: HostKind::Native,
                 },
                 BundleRecord {
                     path: "/home/me/.vst3/OldChorus.vst3".into(),
@@ -345,6 +352,7 @@ mod tests {
                         name: "OldChorus".into(),
                         reason: StopReason::TimedOut,
                     }],
+                    host: HostKind::Native,
                 },
                 BundleRecord {
                     path: "/usr/lib/lv2/lsp-plugins.lv2".into(),
@@ -356,6 +364,7 @@ mod tests {
                         name: "LSP Gate".into(),
                         reason: StopReason::Crashed,
                     }],
+                    host: HostKind::Native,
                 },
                 BundleRecord {
                     path: "/usr/lib/vst3/Pianoteq 9.vst3".into(),
@@ -363,6 +372,7 @@ mod tests {
                     stamp,
                     plugins: vec![pianoteq()],
                     stopped: vec![],
+                    host: HostKind::Native,
                 },
             ],
         }
@@ -533,6 +543,47 @@ mod tests {
         assert_eq!(ScanCache::load(&dir), ScanCache::default());
         std::fs::write(dir.join("scan.json"), later.replace("none", "unknown")).unwrap();
         assert_eq!(ScanCache::load(&dir).plugins().count(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_host_kind_is_written_only_for_wine() {
+        let cache = sample();
+        let native = serde_json::to_value(&cache.bundles[1]).unwrap();
+        assert!(native.get("host").is_none(), "{native}");
+
+        // A record from before there was a host kind reads as native.
+        let mut old = native.clone();
+        old.as_object_mut().unwrap().remove("host");
+        let back: BundleRecord = serde_json::from_value(old).unwrap();
+        assert_eq!(back.host, HostKind::Native);
+        assert_eq!(back, cache.bundles[1]);
+
+        let wine = BundleRecord {
+            path:
+                "/home/me/.local/share/meloet/wine/drive_c/Program Files/Common Files/VST3/Zam.vst3"
+                    .into(),
+            host: HostKind::Wine,
+            ..cache.bundles[1].clone()
+        };
+        let json = serde_json::to_value(&wine).unwrap();
+        assert_eq!(json["host"], "wine");
+        assert_eq!(serde_json::from_value::<BundleRecord>(json).unwrap(), wine);
+        let said_native = serde_json::json!("native");
+        assert_eq!(
+            serde_json::from_value::<HostKind>(said_native).unwrap(),
+            HostKind::Native
+        );
+
+        let dir = temp_dir("cache-wine");
+        let mut both = sample();
+        both.put(wine.clone());
+        both.save(&dir).unwrap();
+        assert_eq!(ScanCache::load(&dir), both);
+        assert_eq!(
+            ScanCache::load(&dir).get(&wine.path).unwrap().host,
+            HostKind::Wine
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 

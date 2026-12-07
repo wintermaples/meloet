@@ -105,6 +105,7 @@ fn plugged(runtime: &std::path::Path, places: Vec<PathBuf>, fake: bool) -> (Arc<
                 Vec::new()
             },
             wait_for_screen: false,
+            wine: None,
         }),
         ..offline(runtime)
     }));

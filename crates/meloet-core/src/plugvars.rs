@@ -1,5 +1,6 @@
 //! The variables of this process that the usual plugin places and the home folder shown as
-//! "~" are made from (`meloet_plugin::scan::default_places`, `state::plugins::Plugins::new`).
+//! "~" are made from (`meloet_plugin::scan::default_places`, `state::plugins::Plugins::new`,
+//! the places of meloet's Wine prefix in `plugins::wine`).
 
 use std::ffi::OsString;
 

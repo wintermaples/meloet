@@ -76,6 +76,7 @@ fn know_fakes(root: &Path, stem: &str, fakes: &[(&str, PluginKind)]) {
     };
     let mut cache = ScanCache::default();
     cache.put(BundleRecord {
+        host: meloet_plugin::HostKind::Native,
         stamp: BundleStamp::read(&bundle).unwrap(),
         path: bundle,
         format: PluginFormat::Lv2,
@@ -577,6 +578,7 @@ fn surge_xt_a_visit_to_its_window_is_one_step_and_undo_puts_it_back() {
             scan_timeout: Duration::from_secs(30),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     });
@@ -713,6 +715,7 @@ fn surge_xt_a_jump_over_visits_to_its_window_puts_the_state_of_the_row_back() {
             scan_timeout: Duration::from_secs(30),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     });
@@ -1133,6 +1136,7 @@ fn real_lanes(format: &str) {
             scan_timeout: Duration::from_secs(30),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     });

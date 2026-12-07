@@ -33,8 +33,14 @@
 //! An export has `Hosts` of its own ([`Hosts::start_offline`], docs/architecture.md 22-11):
 //! other processes, started the same way and told that they are for an export, and slots
 //! that wait for every answer.
+//!
+//! A Windows plugin on Linux sounds in the Windows build of the host process under Wine
+//! (docs/architecture.md 20-17, [`LoadSpec::host`]). Plugins with the same key share a process
+//! of the same kind only. Such a process cannot ask for a real-time priority itself: its audio
+//! threads are raised from here after its hello, after each load into it and once a second,
+//! less often while one cannot be raised (none for an export's).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
@@ -55,9 +61,10 @@ use meloet_plugin::wire::{
     FromHost, LoadedPlugin, MAX_BLOB_LEN, Notice, OutputSetting as WireSetting, ParamInfo, Reply,
     Request, ToHost, WIRE_VERSION, frame_start, read_frame,
 };
-use meloet_plugin::{PluginKey, PluginRole};
+use meloet_plugin::{HostKind, PluginKey, PluginRole};
 
-use super::os::control;
+use super::os::{control, wine};
+use super::wine::WineOptions;
 
 /// How often the processes are looked at. A plugin that stopped is told at most this long
 /// after the engine gave up on it.
@@ -67,6 +74,16 @@ pub const WATCH_TICK: Duration = Duration::from_millis(10);
 const ANSWER_WAIT: Duration = Duration::from_secs(5);
 /// Loading reads the plugin's files; big ones take seconds.
 const LOAD_WAIT: Duration = Duration::from_secs(30);
+/// The hello of a host process under Wine may wait for Wine's server to start, and for Wine to
+/// bring its prefix up to date.
+const WINE_HELLO_WAIT: Duration = Duration::from_secs(30);
+/// How often the audio threads of a host process under Wine are looked at again: a thread it
+/// started later, or one that lost its priority, is raised then.
+const PROMOTE_EVERY: Duration = Duration::from_secs(1);
+/// While a thread cannot be raised, the next try waits twice as long as the last, up to this:
+/// rtkit refuses every request of a user, also those of other programs, after 25 in 20 s, and
+/// counts the ones it refused.
+const PROMOTE_EVERY_MOST: Duration = Duration::from_secs(64);
 /// Presets are read from files of their own, a bundle of them the first time it is asked
 /// for (ZynAddSubFX's: 1149 presets).
 const PRESET_WAIT: Duration = Duration::from_secs(15);
@@ -90,6 +107,8 @@ pub struct HostOptions {
     /// Set for every process, on top of meloet's own environment.
     pub env: Vec<(OsString, OsString)>,
     pub geometry: Geometry,
+    /// What runs host processes under Wine; without it a Windows plugin does not load.
+    pub wine: Option<WineOptions>,
 }
 
 /// One plugin, from its load to its unload, whatever process it is in.
@@ -105,6 +124,8 @@ pub struct LoadSpec {
     pub outputs: OutputSettings,
     /// On a track or in an insert slot.
     pub role: PluginRole,
+    /// What its bundle was scanned in ([`meloet_plugin::scan::BundleRecord::host`]).
+    pub host: HostKind,
 }
 
 /// The settings of a plugin's output sets as the plugin host takes them: the level in dB
@@ -591,6 +612,7 @@ impl Drop for Hosts {
 struct Proc {
     id: u64,
     key: PluginKey,
+    host: HostKind,
     child: Child,
     pidfd: PidFd,
     control: Channel,
@@ -609,6 +631,19 @@ struct Proc {
     /// Told as stopped while another process was asked; `watch` takes it off the list
     /// without telling it again. Whether it had ended by itself before it was killed.
     told: Option<bool>,
+    /// Under Wine, and not for an export: its audio threads, raised from here.
+    raising: Option<Raising>,
+}
+
+struct Raising {
+    /// The threads raised to a real-time priority.
+    raised: BTreeSet<i32>,
+    /// When they are looked at again.
+    next: Instant,
+    /// How long after the last time: longer while one cannot be raised.
+    every: Duration,
+    /// A thread that could not be raised was told in the log.
+    unraised_told: bool,
 }
 
 struct Slot {
@@ -1228,16 +1263,35 @@ impl Run {
         }
     }
 
-    fn start_proc(&mut self, key: &PluginKey) -> Result<usize, HostError> {
+    fn start_proc(&mut self, key: &PluginKey, host: HostKind) -> Result<usize, HostError> {
         let start = |e: &dyn std::fmt::Display| HostError::Start(e.to_string());
-        let map = Arc::new(Mapping::create(self.options.geometry).map_err(|e| start(&e))?);
         let (ours, theirs) = Channel::pair().map_err(|e| start(&e))?;
         let log = host_log(self.next);
-        let mut command =
-            launch::host_command(&self.options.exe, &theirs, &map, log.as_ref(), self.offline)
-                .map_err(|e| start(&e))?;
+        let (map, mut command, hello_wait) = match host {
+            HostKind::Native => {
+                let map = Mapping::create(self.options.geometry).map_err(|e| start(&e))?;
+                let exe = &self.options.exe;
+                let mut command =
+                    launch::host_command(exe, &theirs, &map, log.as_ref(), self.offline)
+                        .map_err(|e| start(&e))?;
+                command.envs(self.options.env.iter().map(|(name, value)| (name, value)));
+                (map, command, ANSWER_WAIT)
+            }
+            HostKind::Wine => {
+                let Some(options) = &self.options.wine else {
+                    return Err(start(&"no Wine to run a Windows plugin under"));
+                };
+                options.prepare().map_err(HostError::Start)?;
+                let map = wine::mapping(self.options.geometry).map_err(|e| start(&e))?;
+                let env = &self.options.env;
+                let command =
+                    wine::host_command(options, env, &theirs, &map, log.as_ref(), self.offline)
+                        .map_err(|e| start(&e))?;
+                (map, command, WINE_HELLO_WAIT)
+            }
+        };
+        let map = Arc::new(map);
         drop(log);
-        command.envs(self.options.env.iter().map(|(name, value)| (name, value)));
         let mut child = launch::spawn(&mut command).map_err(|e| start(&e))?;
         drop((command, theirs));
         let pidfd = match PidFd::open(child.id()) {
@@ -1253,6 +1307,7 @@ impl Run {
         self.procs.push(Proc {
             id,
             key: key.clone(),
+            host,
             child,
             pidfd,
             control: ours,
@@ -1263,15 +1318,28 @@ impl Run {
             loading_names: HashMap::new(),
             given_up: false,
             told: None,
+            raising: None,
         });
         let at = self.procs.len() - 1;
         let hello = Request::Hello {
             version: WIRE_VERSION,
         };
-        match self.request(at, hello, &[], ANSWER_WAIT) {
+        match self.request(at, hello, &[], hello_wait) {
             Ok((Reply::Hello { version, offline }, _))
                 if version == WIRE_VERSION && offline == self.offline =>
             {
+                if host == HostKind::Wine {
+                    wine::greeted(&self.procs[at].map);
+                    if !self.offline {
+                        self.procs[at].raising = Some(Raising {
+                            raised: BTreeSet::new(),
+                            next: Instant::now(),
+                            every: PROMOTE_EVERY,
+                            unraised_told: false,
+                        });
+                        self.promote(at);
+                    }
+                }
                 Ok(at)
             }
             answer => {
@@ -1296,13 +1364,14 @@ impl Run {
     ) -> Result<((u64, u32), PluginSlot, Arc<PluginWatch>, LoadedPlugin), HostError> {
         let free = |p: &Proc| {
             p.key == spec.key
+                && p.host == spec.host
                 && !p.given_up
                 && p.told.is_none()
                 && p.places.iter().any(Option::is_none)
         };
         let at = match self.procs.iter().position(free) {
             Some(at) => at,
-            None => self.start_proc(&spec.key)?,
+            None => self.start_proc(&spec.key, spec.host)?,
         };
         let proc = &mut self.procs[at];
         let home = proc.id;
@@ -1346,6 +1415,13 @@ impl Run {
             Ok((end, mut plugin)) => {
                 if let Some(names) = later_names {
                     plugin.key_names = names;
+                }
+                // The process may have started an audio thread for the plugin. While a thread
+                // cannot be raised, only `watch` tries again.
+                if let Some(at) = self.proc_at(home)
+                    && (self.procs[at].raising.as_ref()).is_some_and(|r| r.every == PROMOTE_EVERY)
+                {
+                    self.promote(at);
                 }
                 let (slot, watch) = if self.offline {
                     PluginSlot::for_export(end, block.clone(), plugin.latency)
@@ -1454,8 +1530,51 @@ impl Run {
                 let slots = self.bury(at);
                 (self.news)(HostNews::Stopped { key, slots });
             } else {
+                if (self.procs[at].raising.as_ref()).is_some_and(|r| Instant::now() >= r.next) {
+                    self.promote(at);
+                }
                 at += 1;
             }
+        }
+    }
+
+    /// Raises the audio threads of a host process under Wine that are not real-time yet: Wine
+    /// gives them no real-time priority, and they cannot ask for one (docs/architecture.md
+    /// 20-17). Not the processes of an export, nor native ones, which raise their own.
+    fn promote(&mut self, at: usize) {
+        let proc = &mut self.procs[at];
+        let Some(raising) = &mut proc.raising else {
+            return;
+        };
+        let pid = proc.child.id();
+        let promotion = wine::promote(pid, &mut raising.raised);
+        raising.every = if promotion.failed.is_empty() {
+            PROMOTE_EVERY
+        } else {
+            (raising.every * 2).min(PROMOTE_EVERY_MOST)
+        };
+        raising.next = Instant::now() + raising.every;
+        if !promotion.raised.is_empty() {
+            let raised: Vec<String> = (promotion.raised.iter())
+                .map(|(tid, priority)| format!("{tid} to {priority}"))
+                .collect();
+            eprintln!(
+                "meloet: the audio threads of the host process {pid} of {} under Wine have a \
+                 real-time priority: {}",
+                proc.key,
+                raised.join(", ")
+            );
+        }
+        if !promotion.failed.is_empty() && !std::mem::replace(&mut raising.unraised_told, true) {
+            let failed: Vec<String> = (promotion.failed.iter())
+                .map(|(tid, why)| format!("{tid}: {why}"))
+                .collect();
+            eprintln!(
+                "meloet: audio threads of the host process {pid} of {} under Wine got no \
+                 real-time priority; its sound may break up ({})",
+                proc.key,
+                failed.join("; ")
+            );
         }
     }
 
@@ -1561,6 +1680,7 @@ mod tests {
                 exe: "/nowhere/meloet-plughost".into(),
                 env: Vec::new(),
                 geometry: DEFAULT_GEOMETRY,
+                wine: None,
             },
             offline: false,
             news: Box::new(|_| {}),
@@ -1576,6 +1696,7 @@ mod tests {
             sample_rate: 48_000,
             outputs: settings(-3.0),
             role: PluginRole::Instrument,
+            host: HostKind::Native,
         };
         let id = SlotId(1);
         let slot = Slot {
@@ -1649,6 +1770,138 @@ mod tests {
             .unwrap()
     }
 
+    /// A Windows plugin goes into a host process under Wine, never into the native process of
+    /// the same key, and without Wine it does not load (docs/architecture.md 20-17).
+    #[test]
+    fn a_windows_plugin_without_wine_does_not_load_and_takes_no_native_process() {
+        let key: PluginKey = "vst3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".parse().unwrap();
+        let (ours, theirs) = Channel::pair().unwrap();
+        let child = stand_in();
+        let pid = child.id();
+        let native = Proc {
+            id: 7,
+            key: key.clone(),
+            host: HostKind::Native,
+            pidfd: PidFd::open(pid).unwrap(),
+            child,
+            control: ours,
+            map: Arc::new(Mapping::create(DEFAULT_GEOMETRY).unwrap()),
+            next_request: 1,
+            places: vec![None; DEFAULT_GEOMETRY.slots as usize],
+            state_put: None,
+            loading_names: HashMap::new(),
+            given_up: false,
+            told: None,
+            raising: None,
+        };
+        let mut run = Run {
+            options: HostOptions {
+                exe: "/nowhere/meloet-plughost".into(),
+                env: Vec::new(),
+                geometry: DEFAULT_GEOMETRY,
+                wine: None,
+            },
+            offline: false,
+            news: Box::new(|_| {}),
+            to_front: Box::new(|_| Ok(())),
+            passed: None,
+            procs: vec![native],
+            slots: HashMap::new(),
+            next: 8,
+        };
+        let spec = LoadSpec {
+            key,
+            bundle: "/w/drive_c/Program Files/Common Files/VST3/Surge XT.vst3".into(),
+            sample_rate: 48_000,
+            outputs: OutputSettings::default(),
+            role: PluginRole::Instrument,
+            host: HostKind::Wine,
+        };
+        let (tx, rx) = mpsc::channel();
+        let done = Box::new(move |answer: Result<Loaded, HostError>| {
+            let _ = tx.send(answer.map(|loaded| loaded.id));
+        });
+        let block = Arc::new(PluginBlock::default());
+        run.answer(Ask::Load(spec, StartState::Fresh, block, done));
+        assert!(matches!(rx.recv().unwrap(), Err(HostError::Start(_))));
+        assert_eq!(run.procs.len(), 1, "no process was started");
+        assert!(run.slots.is_empty());
+        let mut asked = [0u8; 1];
+        assert_eq!(
+            theirs.read_now(&mut asked).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock,
+            "the native process was asked nothing"
+        );
+        run.end();
+    }
+
+    /// The audio threads of a process under Wine that cannot be raised are tried again less
+    /// and less often, and told once; ones that can are looked at every second.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn threads_that_cannot_be_raised_are_tried_less_often() {
+        let (ours, _theirs) = Channel::pair().unwrap();
+        let child = stand_in();
+        let pid = child.id();
+        let proc = Proc {
+            id: 7,
+            key: "vst3:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".parse().unwrap(),
+            host: HostKind::Wine,
+            pidfd: PidFd::open(pid).unwrap(),
+            child,
+            control: ours,
+            map: Arc::new(Mapping::create(DEFAULT_GEOMETRY).unwrap()),
+            next_request: 1,
+            places: vec![None; DEFAULT_GEOMETRY.slots as usize],
+            state_put: None,
+            loading_names: HashMap::new(),
+            given_up: false,
+            told: None,
+            raising: Some(Raising {
+                raised: BTreeSet::new(),
+                next: Instant::now(),
+                every: PROMOTE_EVERY,
+                unraised_told: false,
+            }),
+        };
+        let mut run = Run {
+            options: HostOptions {
+                exe: "/nowhere/meloet-plughost".into(),
+                env: Vec::new(),
+                geometry: DEFAULT_GEOMETRY,
+                wine: None,
+            },
+            offline: false,
+            news: Box::new(|_| {}),
+            to_front: Box::new(|_| Ok(())),
+            passed: None,
+            procs: vec![proc],
+            slots: HashMap::new(),
+            next: 8,
+        };
+        let raising = |run: &Run| {
+            let r = run.procs[0].raising.as_ref().unwrap();
+            (r.every, r.unraised_told)
+        };
+        // `sleep` has no audio threads: nothing to raise, nothing failed.
+        let before = Instant::now();
+        run.promote(0);
+        assert_eq!(raising(&run), (PROMOTE_EVERY, false));
+        assert!(run.procs[0].raising.as_ref().unwrap().next >= before + PROMOTE_EVERY);
+
+        // A process whose threads cannot be read stands for one whose threads are refused.
+        run.procs[0].pidfd.kill().unwrap();
+        run.procs[0].child.wait().unwrap();
+        let mut every = Vec::new();
+        for _ in 0..8 {
+            run.promote(0);
+            every.push(raising(&run).0.as_secs());
+        }
+        assert_eq!(every, [2, 4, 8, 16, 32, 64, 64, 64]);
+        assert!(raising(&run).1, "told");
+        run.end();
+    }
+
     #[test]
     fn the_process_of_a_window_asked_for_is_let_to_the_front_before_it_is_asked() {
         use meloet_plugin::wire::write_frame;
@@ -1673,6 +1926,8 @@ mod tests {
             loading_names: HashMap::new(),
             given_up: false,
             told: None,
+            host: HostKind::Native,
+            raising: None,
         };
         let slot = Slot {
             spec: LoadSpec {
@@ -1681,6 +1936,7 @@ mod tests {
                 sample_rate: 48_000,
                 outputs: OutputSettings::default(),
                 role: PluginRole::Effect,
+                host: HostKind::Native,
             },
             home: Some((7, 0)),
             watch: Arc::default(),
@@ -1693,6 +1949,7 @@ mod tests {
                 exe: "/nowhere/meloet-plughost".into(),
                 env: Vec::new(),
                 geometry: DEFAULT_GEOMETRY,
+                wine: None,
             },
             offline: false,
             news: Box::new(|_| {}),
@@ -1798,6 +2055,7 @@ mod tests {
                 exe: "/nowhere/meloet-plughost".into(),
                 env: Vec::new(),
                 geometry: DEFAULT_GEOMETRY,
+                wine: None,
             },
             offline: false,
             news: Box::new(|_| {}),
@@ -1828,6 +2086,7 @@ mod tests {
                 sample_rate: 48_000,
                 outputs: OutputSettings::default(),
                 role: PluginRole::Effect,
+                host: HostKind::Native,
             };
             let slot_of = Slot {
                 spec,
@@ -1852,6 +2111,8 @@ mod tests {
             loading_names: HashMap::new(),
             given_up: false,
             told: None,
+            host: HostKind::Native,
+            raising: None,
         });
         (pid, theirs)
     }

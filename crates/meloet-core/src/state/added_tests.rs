@@ -141,6 +141,58 @@ fn with_surge() -> (Model, u64, PluginSlotRef) {
     (m, ticket, PluginSlotRef::Instrument { track })
 }
 
+/// A plugin is loaded into the kind of host process its bundle was scanned in, and the one of
+/// this OS when the same plugin is there for Windows too (docs/architecture.md 20-17).
+#[test]
+fn a_plugin_is_loaded_into_the_host_its_bundle_was_scanned_in() {
+    use meloet_plugin::{HostKind, InstrumentCategory, PluginKind};
+    let hosts = |effects: &[Effect]| -> Vec<(String, PathBuf, HostKind)> {
+        (effects.iter())
+            .filter_map(|e| match e {
+                Effect::LoadPlugin {
+                    key, bundle, host, ..
+                } => Some((key.to_string(), bundle.clone(), *host)),
+                _ => None,
+            })
+            .collect()
+    };
+    let windows_only = "vst3:DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD";
+    let prefix = "/w/drive_c/Program Files/Common Files/VST3";
+    let mut cache = scanned();
+    for (key, name) in [(SURGE_VST3, "Surge XT"), (windows_only, "Windows Only")] {
+        let synth = PluginKind::Instrument(InstrumentCategory::Synth);
+        let info = crate::catalog::tests::info(key, name, "Surge Synth Team", synth, true);
+        cache.put(meloet_plugin::BundleRecord {
+            host: HostKind::Wine,
+            ..crate::catalog::tests::bundle(&format!("{prefix}/{name}.vst3"), vec![info])
+        });
+    }
+    let mut m = ready().with_plugin_places(vec!["/p/lv2".into(), "/p/vst3".into(), prefix.into()]);
+    m.handle(Input::PluginsStart {
+        cache: Box::new(cache),
+        first: false,
+    });
+    cmd(&mut m, open(ShelfMode::NewTrack));
+    let effects = cmd(&mut m, select(plugin(SURGE_VST3)));
+    assert_eq!(
+        hosts(&effects),
+        [(
+            SURGE_VST3.to_owned(),
+            PathBuf::from("/p/vst3/Surge XT.vst3"),
+            HostKind::Native
+        )]
+    );
+    let effects = cmd(&mut m, select(plugin(windows_only)));
+    assert_eq!(
+        hosts(&effects),
+        [(
+            windows_only.to_owned(),
+            PathBuf::from(format!("{prefix}/Windows Only.vst3")),
+            HostKind::Wine
+        )]
+    );
+}
+
 #[test]
 fn a_plugin_is_read_before_it_is_tried_and_enter_makes_its_track() {
     let mut m = rigged();

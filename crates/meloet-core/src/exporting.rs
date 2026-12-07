@@ -293,7 +293,7 @@ pub struct FolderOut {
 }
 
 /// The plugins this PC has, as the rules are told them (`Catalog::bundles`).
-pub type KnownPlugins = Vec<(Arc<str>, PathBuf, PluginWindowKind)>;
+pub type KnownPlugins = Vec<(Arc<str>, PathBuf, PluginWindowKind, meloet_plugin::HostKind)>;
 
 /// What the rules need to know of the rest of meloet.
 #[derive(Debug, Clone)]

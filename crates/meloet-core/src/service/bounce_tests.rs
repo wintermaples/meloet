@@ -134,6 +134,7 @@ fn surge_xt_a_track_turned_into_audio_sounds_as_it_plays_now() {
             scan_timeout: Duration::from_secs(30),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     });

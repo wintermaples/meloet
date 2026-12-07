@@ -53,6 +53,7 @@ fn options(root: &Path) -> CoreOptions {
             scan_timeout: Duration::from_secs(20),
             child_env: plughost::fake_env(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     }

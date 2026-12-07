@@ -490,6 +490,7 @@ mod tests {
         p.news(counted, 0, effects);
         assert!(p.remove_place("/x", 0, effects));
         let record = BundleRecord {
+            host: meloet_plugin::HostKind::Native,
             path: "/x/y.lv2".into(),
             format: meloet_plugin::PluginFormat::Lv2,
             stamp: meloet_plugin::scan::BundleStamp {

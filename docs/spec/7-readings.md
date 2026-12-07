@@ -261,6 +261,7 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | When nothing has been added later | — | At the bottom of the list, 「あとから入れたもの ・ 0 ［SF2 を足す…］」 | mock F5-SF2Drop |
 | 「ミックスは、はじめ 30 %。」 | F5-ShelfFx (a plugin reverb) | Shown when a reverb or a delay (for plugins, those whose kind is 「リバーブ」 or 「ディレイ」) is put on a track or the master | the developers' reading |
 | Buttons when a plugin stops | Spec 6: 「もう一度読みこむ / 外す」 below the shelf, in the insert slot and on the status line | A box with a red border below the shelf (the form of A-Mixer), and the right-click menu of the insert. The status line has only the text (it can hold only one button) | the developers' reading |
+| The same VST3 (the same class id) installed for Linux and for Windows (run under Wine, architecture 20-17) | — | The shelf has one row, and it is the Linux one. The song stores only `vst3:<class id>`, so a song plays with whichever of the two this PC has | the developers' decision |
 
 ## A-17 Plugin windows, parameters and inserts
 

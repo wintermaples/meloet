@@ -54,6 +54,10 @@ pub(crate) fn user_common_files_dir() -> Option<PathBuf> {
     None
 }
 
+pub(crate) fn wine_prefix_dir() -> Option<PathBuf> {
+    Some(data_dir()?.join("wine"))
+}
+
 fn meloet_in(variable: &str, in_home: &str) -> Option<PathBuf> {
     Some(base(std::env::var_os(variable), home_dir(), in_home)?.join(MELOET))
 }
@@ -119,6 +123,10 @@ mod tests {
         assert_eq!(cache_dir(), expect("XDG_CACHE_HOME", ".cache"));
         assert_eq!(state_dir(), expect("XDG_STATE_HOME", ".local/state"));
         assert_eq!(runtime_dir(), var("XDG_RUNTIME_DIR"));
+        assert_eq!(
+            wine_prefix_dir(),
+            expect("XDG_DATA_HOME", ".local/share").map(|d| d.join("wine"))
+        );
     }
 
     /// The `dirs` crate reads the same variables by the same rule (it only lets a relative

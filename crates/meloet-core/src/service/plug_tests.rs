@@ -43,6 +43,7 @@ pub(super) fn options(root: &Path) -> CoreOptions {
             scan_timeout: Duration::from_secs(20),
             child_env: plughost::fake_env(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     }
@@ -355,6 +356,7 @@ fn surge_xt_sounds_the_same_after_the_song_is_saved_and_opened() {
             scan_timeout: Duration::from_secs(30),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     });
@@ -579,6 +581,7 @@ fn surge_xt_a_duplicated_track_sounds_the_same() {
             scan_timeout: Duration::from_secs(30),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     });

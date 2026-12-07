@@ -1247,6 +1247,7 @@ fn load_plugins(
             name: p.name.clone(),
             key,
             bundle: p.bundle.clone(),
+            host: p.host,
             state,
             outputs: p.outputs.clone(),
         });

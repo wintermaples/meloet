@@ -98,6 +98,7 @@ fn running_with(
             scan_timeout: Duration::from_secs(30),
             child_env: env,
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     }));

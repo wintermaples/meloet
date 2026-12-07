@@ -45,6 +45,7 @@ fn hosts(exe: PathBuf) -> (Hosts, Receiver<HostNews>) {
         exe,
         env: plughost::fake_env(),
         geometry: DEFAULT_GEOMETRY,
+        wine: None,
     };
     let hosts = Hosts::start(options, move |news| {
         let _ = tx.send(news);
@@ -59,6 +60,7 @@ fn load(hosts: &Hosts, parts: &EngineParts, fake: &str) -> Loaded {
         sample_rate: RATE,
         outputs: Default::default(),
         role: PluginRole::Instrument,
+        host: meloet_plugin::HostKind::Native,
     };
     let block = parts.handle.plugin_block().clone();
     wait(|done| hosts.load(spec, block, done)).unwrap()
@@ -267,6 +269,7 @@ fn a_reload_is_at_the_rate_asked_for_and_without_a_state_tried_and_never_read_ba
         exe,
         env,
         geometry: DEFAULT_GEOMETRY,
+        wine: None,
     };
     let hosts = Hosts::start(options, move |news| {
         let _ = tx.send(news);
@@ -286,6 +289,7 @@ fn a_reload_is_at_the_rate_asked_for_and_without_a_state_tried_and_never_read_ba
         sample_rate: RATE,
         outputs: Default::default(),
         role: PluginRole::Instrument,
+        host: meloet_plugin::HostKind::Native,
     };
     let song = StartState::Bytes(vec![1, 1]);
     let loaded = wait(|done| hosts.load_with(spec, song, block.clone(), done)).unwrap();

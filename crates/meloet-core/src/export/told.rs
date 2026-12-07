@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use meloet_model::{Doc, PluginOutputs, PluginPlace, Song, TrackId};
+use meloet_plugin::HostKind;
 use meloet_protocol::PluginSlotRef;
 
 use crate::exporting::KnownPlugins;
@@ -27,6 +28,8 @@ pub struct ToldPlugin {
     pub name: Arc<str>,
     pub key: Arc<str>,
     pub bundle: PathBuf,
+    /// What the bundle was scanned in: what the plugin sounds in.
+    pub host: HostKind,
     /// As the `Doc` has it; empty: as the plugin starts.
     pub state: Arc<[u8]>,
     /// The settings of its output sets, as the `Doc` has them.
@@ -85,10 +88,11 @@ impl Told {
                     ticket,
                     key,
                     bundle,
+                    host,
                     state,
                     outputs,
                     ..
-                } => loads.push((ticket, key, bundle, state, outputs)),
+                } => loads.push((ticket, key, (bundle, host), state, outputs)),
                 _ => {}
             }
         }
@@ -99,7 +103,7 @@ impl Told {
         let places = play.plugin_tickets();
         let skipped: Vec<PluginPlace> = skip.iter().map(|s| Play::slot_place(*s)).collect();
         let plugins: Vec<ToldPlugin> = (loads.into_iter())
-            .filter_map(|(ticket, key, bundle, state, outputs)| {
+            .filter_map(|(ticket, key, (bundle, host), state, outputs)| {
                 let place = places.iter().find(|(_, t)| *t == ticket)?.0;
                 let name = doc.plugin(place).map(|p| p.name.clone())?;
                 (!skipped.contains(&place)).then_some(ToldPlugin {
@@ -108,6 +112,7 @@ impl Told {
                     name,
                     key,
                     bundle,
+                    host,
                     state: match state {
                         PlugState::Bytes(state) => state,
                         PlugState::Fresh | PlugState::Of(_) => Arc::from([]),

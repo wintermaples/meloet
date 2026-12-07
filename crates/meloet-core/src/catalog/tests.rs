@@ -35,6 +35,7 @@ pub(crate) fn info(
 
 pub(crate) fn bundle(path: &str, plugins: Vec<PluginInfo>) -> BundleRecord {
     BundleRecord {
+        host: meloet_plugin::HostKind::Native,
         path: path.into(),
         format: plugins[0].key.format(),
         stamp: BundleStamp {
@@ -392,4 +393,66 @@ fn a_plugin_one_format_says_is_both_is_in_both_lists_by_that_format_only() {
     assert_eq!(formats(piano[0]), [PIANO_LV2]);
     assert!(matches!(piano[1].kind, PluginKindView::Effect(_)));
     assert_eq!(formats(piano[1]), [PIANO_VST3, PIANO_LV2]);
+}
+
+/// A Windows plugin is one more bundle of the shelf; when the same plugin (the same key) is
+/// there for this OS too, only this OS's is on the shelf and loaded (docs/architecture.md
+/// 20-17).
+#[test]
+fn a_windows_plugin_under_wine_gives_way_to_the_same_plugin_of_this_os() {
+    use meloet_plugin::HostKind;
+    let windows = |path: &str, key: &str, name: &str| BundleRecord {
+        host: HostKind::Wine,
+        ..bundle(
+            path,
+            vec![info(
+                key,
+                name,
+                "Surge Synth Team",
+                PluginKind::Instrument(InstrumentCategory::Synth),
+                true,
+            )],
+        )
+    };
+    let prefix = "/home/me/.local/share/meloet/wine/drive_c/Program Files/Common Files/VST3";
+    let mut cache = scanned();
+    // Listed before this OS's: the order of the records does not matter.
+    cache.bundles.insert(
+        0,
+        windows(&format!("{prefix}/Surge XT.vst3"), SURGE_VST3, "Surge XT"),
+    );
+    let only_windows = "vst3:DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD";
+    cache.put(windows(
+        &format!("{prefix}/Windows Only.vst3"),
+        only_windows,
+        "Windows Only",
+    ));
+    let mut catalog = Catalog::new(ShelfSettings::default());
+    catalog.set_plugins(&cache);
+
+    let bundles = catalog.bundles();
+    let of = |key: &str| {
+        let (_, bundle, _, host) = (bundles.iter())
+            .find(|(k, ..)| &**k == key)
+            .unwrap_or_else(|| panic!("no {key}"));
+        (bundle.to_str().unwrap().to_owned(), *host)
+    };
+    assert_eq!(
+        of(SURGE_VST3),
+        ("/p/vst3/Surge XT.vst3".to_owned(), HostKind::Native)
+    );
+    assert_eq!(
+        of(only_windows),
+        (format!("{prefix}/Windows Only.vst3"), HostKind::Wine)
+    );
+    assert_eq!(bundles.len(), 7);
+    let surge = catalog.plugin(SURGE_VST3, PluginRole::Instrument).unwrap();
+    assert_eq!(&*surge.plugin.path, "/p/vst3/Surge XT.vst3");
+
+    // Without this OS's, the Windows one is there.
+    cache.remove(std::path::Path::new("/p/vst3/Surge XT.vst3"));
+    catalog.set_plugins(&cache);
+    let bundles = catalog.bundles();
+    let surge = (bundles.iter()).find(|(k, ..)| &**k == SURGE_VST3).unwrap();
+    assert_eq!(surge.3, HostKind::Wine);
 }

@@ -39,6 +39,7 @@ fn running_with_plugins(name: &str, places: Vec<PathBuf>, env: bool) -> Running 
                 Vec::new()
             },
             wait_for_screen: false,
+            wine: None,
         }),
         ..offline(&runtime)
     };

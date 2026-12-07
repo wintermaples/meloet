@@ -488,6 +488,7 @@ fn plugged(name: &str, places: Vec<PathBuf>, fake: bool) -> (Arc<Core>, Client, 
                 Vec::new()
             },
             wait_for_screen: false,
+            wine: None,
         }),
         ..offline(&runtime)
     }));

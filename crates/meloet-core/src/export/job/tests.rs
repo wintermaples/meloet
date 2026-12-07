@@ -588,11 +588,13 @@ fn a_plugin_that_does_not_load_fails_the_export_by_its_name() {
         Arc::from(key),
         PathBuf::from("/usr/lib/lv2/Surge XT.lv2"),
         PluginWindowKind::Opens,
+        meloet_plugin::HostKind::Native,
     )];
     let hosts = HostOptions {
         exe: PathBuf::from("/nowhere/meloet-plughost"),
         env: Vec::new(),
         geometry: DEFAULT_GEOMETRY,
+        wine: None,
     };
 
     let mut setup = place.setup(place.job(1, &doc, span, ExportTail::Off));

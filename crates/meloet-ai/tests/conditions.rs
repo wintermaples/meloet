@@ -115,6 +115,7 @@ fn live_core(name: &str) -> (Running, Client, String, String) {
             scan_timeout: Duration::from_secs(60),
             child_env: Vec::new(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..offline(&runtime)
     }));

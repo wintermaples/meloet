@@ -3,12 +3,13 @@
 //!
 //! The rules are `crate::state`'s (`state/plugins.rs`): they take intents and the scanner's
 //! news and answer with scans to run. [`scanner`] runs them, one child process for each
-//! bundle. [`hosts`] keeps the processes plugins sound in.
+//! bundle. [`hosts`] keeps the processes plugins sound in. [`wine`]: Windows plugins on Linux.
 
 pub mod export;
 pub mod hosts;
 pub(crate) mod housed;
 pub mod scanner;
+pub mod wine;
 
 #[cfg(target_os = "linux")]
 mod linux;
@@ -25,6 +26,8 @@ use std::time::Duration;
 
 use meloet_plugin::scan::{self, BundleRecord, ScanCache};
 
+pub use wine::WineOptions;
+
 const HOST_EXE: &str = "meloet-plughost";
 
 /// What the core needs to scan for plugins and to run them.
@@ -34,7 +37,8 @@ pub struct PluginOptions {
     pub host_exe: PathBuf,
     /// Where the scan file lives. `None`: nothing is read or written.
     pub cache_dir: Option<PathBuf>,
-    /// The places that are always looked in and cannot be removed.
+    /// The places that are always looked in and cannot be removed. With `wine`, the places of
+    /// its prefix are among them.
     pub usual_places: Vec<PathBuf>,
     /// How long after its last `Probing` a scanning child is given up on.
     pub scan_timeout: Duration,
@@ -45,11 +49,15 @@ pub struct PluginOptions {
     /// children start and end. Under LLDB (VS Code), children started while WebKit loaded its
     /// libraries made LLDB show its own stop in the dynamic loader as a pause.
     pub wait_for_screen: bool,
+    /// What runs Windows plugins under Wine; `None`: Windows bundles are not scanned and
+    /// their plugins do not load (docs/architecture.md 20-17).
+    pub wine: Option<WineOptions>,
 }
 
 impl PluginOptions {
-    /// The host binary beside meloet's own, the usual places of Linux and the cache folder.
-    /// `None` when the binary is not there: meloet then runs without plugins.
+    /// The host binary beside meloet's own, the usual places of Linux and the cache folder,
+    /// and with `MELOET_WINE_HOST=1` Wine ([`WineOptions::from_env`]). `None` when the binary
+    /// is not there: meloet then runs without plugins.
     pub fn from_env() -> Option<PluginOptions> {
         let host_exe = std::env::current_exe()
             .ok()?
@@ -58,13 +66,17 @@ impl PluginOptions {
             eprintln!("meloet: {} is not there; no plugins", host_exe.display());
             return None;
         }
+        let wine = WineOptions::from_env();
+        let mut usual_places = scan::default_places(crate::plugvars::var);
+        usual_places.extend(wine.iter().flat_map(WineOptions::places));
         Some(PluginOptions {
             host_exe,
             cache_dir: scan::cache_dir(),
-            usual_places: scan::default_places(crate::plugvars::var),
+            usual_places,
             scan_timeout: Duration::from_secs(scan::SCAN_TIMEOUT_S),
             child_env: Vec::new(),
             wait_for_screen: true,
+            wine,
         })
     }
 }

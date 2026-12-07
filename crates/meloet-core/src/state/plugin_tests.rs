@@ -40,6 +40,7 @@ fn record(
     stopped: &[(Option<&str>, &str, StopReason)],
 ) -> BundleRecord {
     BundleRecord {
+        host: meloet_plugin::HostKind::Native,
         path: path.into(),
         format: if path.ends_with(".vst3") {
             Format::Vst3

@@ -46,6 +46,7 @@ fn running_with(runtime: &Path, places: Vec<PathBuf>, fake: bool, presets: Prese
                 Vec::new()
             },
             wait_for_screen: false,
+            wine: None,
         }),
         ..offline(runtime)
     }));

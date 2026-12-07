@@ -30,6 +30,7 @@ fn side() -> Side {
         exe: plughost::exe(),
         env: plughost::fake_env(),
         geometry: DEFAULT_GEOMETRY,
+        wine: None,
     };
     let hosts = Hosts::start(options, move |news| {
         let _ = tx.send(news);
@@ -51,6 +52,7 @@ impl Side {
             sample_rate: 48_000,
             outputs: Default::default(),
             role: PluginRole::Instrument,
+            host: meloet_plugin::HostKind::Native,
         };
         let block = self.parts.handle.plugin_block().clone();
         wait(|done| self.hosts.load(spec, block, done)).unwrap()

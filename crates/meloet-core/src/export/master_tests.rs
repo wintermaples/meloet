@@ -254,6 +254,7 @@ fn no_plugin_on_the_master_runs_without_it() {
         Arc::from(key),
         PathBuf::from("/usr/lib/lv2/ZamComp.lv2"),
         PluginWindowKind::Opens,
+        meloet_plugin::HostKind::Native,
     )];
     let on_master = |told: &Told| {
         (told.plugins.iter())
@@ -272,6 +273,7 @@ fn no_plugin_on_the_master_runs_without_it() {
         exe: PathBuf::from("/nowhere/meloet-plughost"),
         env: Vec::new(),
         geometry: DEFAULT_GEOMETRY,
+        wine: None,
     };
     let run = |id: u64, doc: &Doc| {
         let mut job = place.job(id, doc, (0, BAR), ExportTail::Off);

@@ -77,3 +77,10 @@ pub fn common_files_dir() -> Option<PathBuf> {
 pub fn user_common_files_dir() -> Option<PathBuf> {
     crate::imp::dirs::user_common_files_dir()
 }
+
+/// meloet's own Wine prefix, which the Windows plugins it runs under Wine are installed in
+/// (`wine` in [`data_dir`]), whether it is there or not. `None` on Windows, which runs its
+/// plugins without Wine.
+pub fn wine_prefix_dir() -> Option<PathBuf> {
+    crate::imp::dirs::wine_prefix_dir()
+}

@@ -11,6 +11,13 @@
 //! by later runs with the same `wine`. `MELOET_WINE_MEASURE=1` prints the round trips of the
 //! ten thousand blocks.
 //!
+//! The tests that begin with `real_` load a real plugin: `MELOET_WINE_REAL_PLUGIN`, the Linux
+//! path of a VST3 bundle (a folder or a single `.vst3` file), in the prefix
+//! `MELOET_WINE_REAL_PREFIX` (one the person keeps, with the plugin installed and licensed in
+//! it), else in the tests' own prefix. A prefix of the person's is used as it is: nothing here
+//! runs `wineboot` in it or puts anything into it. Without `MELOET_WINE_REAL_PLUGIN` they pass
+//! doing nothing.
+//!
 //! ```text
 //! scripts/build-wine-plughost.sh --features dev-hooks
 //! MELOET_WINE=/usr/bin/wine MELOET_WINE_PLUGHOST_EXE=$PWD/target/x86_64-pc-windows-gnu/debug/meloet-plughost.exe \
@@ -85,12 +92,22 @@ impl Setup {
     }
 }
 
+/// `MELOET_WINE` and `MELOET_WINE_PLUGHOST_EXE` with the prefix `prefix` gives for that `wine`.
+fn wine_launch(prefix: impl FnOnce(&std::ffi::OsStr) -> PathBuf) -> Option<WineLaunch> {
+    let wine = std::env::var_os("MELOET_WINE")?;
+    let exe = std::env::var_os("MELOET_WINE_PLUGHOST_EXE")?;
+    Some(WineLaunch {
+        prefix: prefix(&wine),
+        wine: PathBuf::from(wine),
+        exe: PathBuf::from(exe),
+        env: Vec::new(),
+    })
+}
+
 fn setup() -> Option<&'static Setup> {
     static SETUP: OnceLock<Option<Setup>> = OnceLock::new();
     let setup = SETUP.get_or_init(|| {
-        let wine = std::env::var_os("MELOET_WINE")?;
-        let exe = std::env::var_os("MELOET_WINE_PLUGHOST_EXE")?;
-        let prefix = match std::env::var_os("MELOET_WINE_TEST_PREFIX") {
+        let launch = wine_launch(|wine| match std::env::var_os("MELOET_WINE_TEST_PREFIX") {
             Some(prefix) => PathBuf::from(prefix),
             None => {
                 let name: String = (wine.to_string_lossy().chars())
@@ -98,13 +115,7 @@ fn setup() -> Option<&'static Setup> {
                     .collect();
                 std::env::temp_dir().join(format!("meloet-wine-test-prefix{name}"))
             }
-        };
-        let launch = WineLaunch {
-            wine: PathBuf::from(wine),
-            exe: PathBuf::from(exe),
-            prefix,
-            env: Vec::new(),
-        };
+        })?;
         make_prefix(&launch);
         Some(Setup { launch })
     });
@@ -788,4 +799,267 @@ fn wine_opens_and_closes_a_window() {
     std::thread::sleep(Duration::from_millis(500));
     assert_eq!(host.ask(Request::CloseEditor { slot: 1 }), Reply::Ok);
     assert_eq!(host.ask(Request::Unload { slot: 1 }), Reply::Ok);
+}
+
+/// A real plugin under Wine may take long to load (a sample library) or to be scanned.
+const REAL_LOAD_WAIT: Duration = Duration::from_secs(120);
+const REAL_WAIT: Duration = Duration::from_secs(30);
+/// How long a real instrument is given to sound after its key: one that loads its samples
+/// after it was loaded may be silent at first.
+const REAL_SOUND_WAIT: Duration = Duration::from_secs(3);
+
+/// The real plugin of `MELOET_WINE_REAL_PLUGIN` and the prefix it is used in.
+struct Real {
+    setup: &'static Setup,
+    bundle: PathBuf,
+}
+
+impl Real {
+    fn windows_bundle(&self) -> String {
+        self.setup.windows(&self.bundle)
+    }
+}
+
+fn real() -> Option<Real> {
+    let Some(bundle) = std::env::var_os("MELOET_WINE_REAL_PLUGIN") else {
+        eprintln!("MELOET_WINE_REAL_PLUGIN is not set; nothing tested");
+        return None;
+    };
+    let setup = match std::env::var_os("MELOET_WINE_REAL_PREFIX") {
+        Some(_) => real_prefix()?,
+        None => setup()?,
+    };
+    let bundle = PathBuf::from(bundle);
+    assert!(bundle.exists(), "{} is not there", bundle.display());
+    Some(Real { setup, bundle })
+}
+
+/// The person's own prefix of `MELOET_WINE_REAL_PREFIX`, as it is.
+fn real_prefix() -> Option<&'static Setup> {
+    static REAL: OnceLock<Option<Setup>> = OnceLock::new();
+    let setup = REAL.get_or_init(|| {
+        let prefix = PathBuf::from(std::env::var_os("MELOET_WINE_REAL_PREFIX")?);
+        let launch = wine_launch(|_| prefix)?;
+        assert!(
+            launch.prefix.join("drive_c").is_dir(),
+            "{} is not a Wine prefix",
+            launch.prefix.display()
+        );
+        Some(Setup { launch })
+    });
+    if setup.is_none() {
+        eprintln!("MELOET_WINE or MELOET_WINE_PLUGHOST_EXE is not set; nothing tested");
+    }
+    setup.as_ref()
+}
+
+/// Every plugin the scan process finds in the real plugin's bundle, each printed.
+fn real_scan(real: &Real) -> Vec<PluginInfo> {
+    let (mut ours, theirs) = Channel::pair().unwrap();
+    let mut command =
+        launch::wine_scan_command(&real.setup.launch, &real.bundle, &[], &theirs, None).unwrap();
+    command.env_remove(FAKE);
+    let mut child = Killed(launch::spawn(&mut command).unwrap());
+    drop((command, theirs));
+    ours.set_read_timeout(Some(REAL_LOAD_WAIT)).unwrap();
+    let began = Instant::now();
+    common::hello(&mut ours);
+    let mut frames = Vec::new();
+    while !matches!(
+        frames.last(),
+        Some(ScanOutput::Done | ScanOutput::Broken { .. })
+    ) {
+        match read_frame::<ScanOutput>(&mut ours) {
+            Ok((frame, _)) => frames.push(frame),
+            Err(e) => panic!("{e} after {frames:?}"),
+        }
+    }
+    eprintln!(
+        "the scan of {} said {} frames in {:?}",
+        real.windows_bundle(),
+        frames.len(),
+        began.elapsed()
+    );
+    let mut found = Vec::new();
+    for frame in frames {
+        match frame {
+            ScanOutput::Found { plugin } => {
+                eprintln!(
+                    "found {} {:?} by {:?} (version {:?}): {:?}, editor {:?}, {} in, {} out",
+                    plugin.key,
+                    plugin.name,
+                    plugin.vendor,
+                    plugin.version,
+                    plugin.kind,
+                    plugin.editor,
+                    plugin.audio_inputs,
+                    plugin.audio_outputs
+                );
+                found.push(plugin);
+            }
+            other => eprintln!("{other:?}"),
+        }
+    }
+    let ended = child.wait_for_exit(REAL_WAIT);
+    eprintln!("the scan ended: {ended:?}");
+    found
+}
+
+fn is_instrument(plugin: &PluginInfo) -> bool {
+    matches!(
+        plugin.kind,
+        PluginKind::Instrument(_) | PluginKind::Both { .. }
+    )
+}
+
+/// A host under the real plugin's prefix with the first instrument of its bundle loaded in
+/// slot 0 (else its first plugin, as an effect).
+fn real_loaded(real: &Real) -> (WineHost, EngineEnd, PluginInfo) {
+    let found = real_scan(real);
+    let plugin = (found.iter().find(|p| is_instrument(p)))
+        .or(found.first())
+        .expect("the scan found no plugin")
+        .clone();
+    let instrument = is_instrument(&plugin);
+    let mut host = WineHost::start_with(real.setup, &[]);
+    host.map.forget_wine_dir();
+    host.control.set_read_timeout(Some(REAL_LOAD_WAIT)).unwrap();
+    let began = Instant::now();
+    let loaded = host.load_plugin(0, &plugin.key, &real.windows_bundle(), instrument);
+    let (engine, loaded) = loaded.unwrap_or_else(|e| panic!("{}: {e}", plugin.name));
+    eprintln!(
+        "{} loaded as {} in {:?}: {loaded:?}",
+        plugin.name,
+        if instrument {
+            "an instrument"
+        } else {
+            "an effect"
+        },
+        began.elapsed()
+    );
+    host.control.set_read_timeout(Some(REAL_WAIT)).unwrap();
+    (host, engine, plugin)
+}
+
+#[test]
+#[ignore = "needs Wine, the Windows build of meloet-plughost and a real VST3"]
+fn real_wine_plugin_is_scanned() {
+    let Some(real) = real() else { return };
+    let found = real_scan(&real);
+    assert!(!found.is_empty(), "the scan found no plugin");
+}
+
+#[test]
+#[ignore = "needs Wine, the Windows build of meloet-plughost and a real VST3"]
+fn real_wine_plugin_sounds() {
+    let Some(real) = real() else { return };
+    let (mut host, mut engine, plugin) = real_loaded(&real);
+    let instrument = is_instrument(&plugin);
+    let silence = [0.0f32; 256];
+    for _ in 0..10 {
+        block(&mut engine, &silence, &[]);
+    }
+    // An instrument gets its key; an effect a sine.
+    let sine: Vec<f32> = (0..256)
+        .map(|i| 0.3 * (i as f32 / 48_000.0 * 375.0 * std::f32::consts::TAU).sin())
+        .collect();
+    let input: &[f32] = if instrument { &silence } else { &sine };
+    let key = [ToPlugin::Midi {
+        frame: 0,
+        data: [0x90, 60, 100],
+    }];
+    let began = Instant::now();
+    let mut blocks = 0usize;
+    let mut first_sound = None;
+    let mut most: f32 = 0.0;
+    // At the pace the engine runs them, so a plugin that loads its samples meanwhile has the
+    // time it would have in meloet.
+    while began.elapsed() < REAL_SOUND_WAIT {
+        let events: &[ToPlugin] = if blocks == 0 && instrument { &key } else { &[] };
+        let (left, right) = block(&mut engine, input, events);
+        assert!(left.iter().chain(&right).all(|x| x.is_finite()));
+        let loudest = peak(&left).max(peak(&right));
+        most = most.max(loudest);
+        blocks += 1;
+        if loudest > 1e-4 && first_sound.is_none() {
+            first_sound = Some(blocks);
+        }
+        if first_sound.is_some_and(|at| blocks >= at + 100) {
+            break;
+        }
+        let next = began + BLOCK * blocks as u32;
+        std::thread::sleep(next.saturating_duration_since(Instant::now()));
+    }
+    eprintln!(
+        "{}: the peak is {most} ({:.1} dBFS) after {blocks} blocks; the first sound in block {first_sound:?}",
+        plugin.name,
+        20.0 * most.max(1e-12).log10()
+    );
+    if instrument {
+        let off = [ToPlugin::Midi {
+            frame: 0,
+            data: [0x80, 60, 0],
+        }];
+        block(&mut engine, &silence, &off);
+        for _ in 0..20 {
+            block(&mut engine, &silence, &[]);
+        }
+    }
+    assert!(most > 1e-4, "no sound: the peak is {most}");
+
+    let params = match host.ask(Request::Params { slot: 0 }) {
+        Reply::Params { params } => params,
+        other => panic!("{other:?}"),
+    };
+    eprintln!("{}: {} parameters", plugin.name, params.len());
+    let (reply, state) = host.ask_with(Request::GetState { slot: 0 }, &[]);
+    assert_eq!(reply, Reply::State);
+    eprintln!("{}: a state of {} bytes", plugin.name, state.len());
+    assert_eq!(
+        host.ask_with(Request::SetState { slot: 0 }, &state).0,
+        Reply::Ok
+    );
+    for _ in 0..10 {
+        block(&mut engine, &silence, &[]);
+    }
+    assert_eq!(host.ask(Request::Unload { slot: 0 }), Reply::Ok);
+}
+
+#[test]
+#[ignore = "needs Wine, the Windows build of meloet-plughost, a real VST3 and a display"]
+fn real_wine_plugin_opens_its_window() {
+    let Some(real) = real() else { return };
+    if std::env::var_os("DISPLAY").is_none() {
+        eprintln!("no DISPLAY; nothing tested");
+        return;
+    }
+    let (mut host, mut engine, plugin) = real_loaded(&real);
+    let open = host.ask(Request::OpenEditor {
+        slot: 0,
+        title: format!("{} (meloet tests)", plugin.name),
+    });
+    assert_eq!(
+        open,
+        Reply::Editor {
+            open: EditorOpen::Opening
+        }
+    );
+    let opened = host.wait_for(REAL_WAIT, |notice| {
+        matches!(
+            notice,
+            Notice::EditorOpened { slot: 0, .. } | Notice::EditorFailed { slot: 0, .. }
+        )
+    });
+    let Some(Notice::EditorOpened { width, height, .. }) = opened else {
+        panic!("{opened:?}");
+    };
+    eprintln!("{}: a window of {width}x{height}", plugin.name);
+    assert!(width > 0 && height > 0);
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(2) {
+        block(&mut engine, &[0.0; 256], &[]);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(host.ask(Request::CloseEditor { slot: 0 }), Reply::Ok);
+    assert_eq!(host.ask(Request::Unload { slot: 0 }), Reply::Ok);
 }

@@ -27,7 +27,7 @@ use meloet_model::{
     BuiltinInstrument, InstrumentGroup, InstrumentRef, PluginOutputs, PluginPlace, Song,
 };
 use meloet_plugin::wire::Notice;
-use meloet_plugin::{PluginKey, PluginRole, ScanCache};
+use meloet_plugin::{HostKind, PluginKey, PluginRole, ScanCache};
 use meloet_protocol::{
     Command, Event, HistoryRow, KeysCommand, LiveNotesSnapshot, ParamTable, Snapshot,
     TELEMETRY_NO_VALUE, Telemetry, TransportCommand, TransportReading, TransportState,
@@ -708,6 +708,9 @@ impl Core {
             tx: tx.clone(),
         };
         let plugins = options.plugins.as_ref().map(|plugin_options| {
+            if let Some(wine) = &plugin_options.wine {
+                wine.sweep_stale();
+            }
             let scan_tx = Mutex::new(tx.clone());
             let scanner = Scanner::start(plugin_options, move |news| {
                 let _ = lock(&scan_tx).send(Msg::Scan(news));
@@ -717,18 +720,24 @@ impl Core {
                 exe: plugin_options.host_exe.clone(),
                 env: plugin_options.child_env.clone(),
                 geometry: DEFAULT_GEOMETRY,
+                wine: plugin_options.wine.clone(),
             };
             let hosts = Hosts::start(host_options.clone(), move |news| {
                 let _ = host_tx.send(Msg::Plugins(news));
             });
             let dir = plugin_options.cache_dir.as_deref();
+            let mut cache = dir.map_or_else(ScanCache::default, ScanCache::load);
+            // Without Wine the Windows plugins found before are not offered, as they cannot load.
+            if plugin_options.wine.is_none() {
+                cache.bundles.retain(|bundle| bundle.host.is_native());
+            }
             let (gone_tx, gone_rx) = mpsc::channel();
             PluginSide {
                 scanner,
                 hosts,
                 options: host_options,
                 start: Some(Input::PluginsStart {
-                    cache: Box::new(dir.map_or_else(ScanCache::default, ScanCache::load)),
+                    cache: Box::new(cache),
                     first: !dir.is_some_and(ScanCache::is_saved),
                 }),
                 held: plugin_options.wait_for_screen.then(Vec::new),
@@ -3906,12 +3915,13 @@ impl Worker {
                         ticket,
                         key,
                         bundle,
+                        host,
                         state,
                         sample_rate,
                         outputs,
                         role,
                     } => {
-                        let spec = (bundle, sample_rate, &outputs, role);
+                        let spec = (bundle, host, sample_rate, &outputs, role);
                         if !self.load_plugin(ticket, &key, spec, state) {
                             inputs.push_back(Input::PluginUnreadable { ticket });
                         }
@@ -4346,13 +4356,20 @@ impl Worker {
         side.hosts.preset(id, ask, Box::new(done));
     }
 
-    /// [`Effect::LoadPlugin`]: its bundle, its sample rate, the settings of its output sets
-    /// and its role in `spec`. Returns whether the load was asked for.
+    /// [`Effect::LoadPlugin`]: its bundle and what that sounds in, its sample rate, the
+    /// settings of its output sets and its role in `spec`. Returns whether the load was asked
+    /// for.
     fn load_plugin(
         &self,
         ticket: u64,
         key: &str,
-        (bundle, sample_rate, outputs, role): (PathBuf, u32, &PluginOutputs, PluginRole),
+        (bundle, host, sample_rate, outputs, role): (
+            PathBuf,
+            HostKind,
+            u32,
+            &PluginOutputs,
+            PluginRole,
+        ),
         state: PlugState,
     ) -> bool {
         let (Some(side), Ok(key)) = (&self.plugins, key.parse::<PluginKey>()) else {
@@ -4372,6 +4389,7 @@ impl Worker {
             sample_rate,
             outputs: output_settings(outputs),
             role,
+            host,
         };
         let block = self.audio.handle.plugin_block().clone();
         (side.hosts).load_with(spec, start, block, self.loaded_sink(ticket));

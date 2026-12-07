@@ -42,6 +42,7 @@ fn options() -> HostOptions {
         exe: plughost::exe(),
         env: plughost::fake_env(),
         geometry: DEFAULT_GEOMETRY,
+        wine: None,
     }
 }
 
@@ -55,6 +56,7 @@ fn plugin(place: PluginPlace, fake: &str, state: Vec<u8>) -> ExportPlugin {
         name: fake.into(),
         key: key(fake),
         bundle: "/nowhere/fake.lv2".into(),
+        host: meloet_plugin::HostKind::Native,
         state,
         outputs: Default::default(),
     }
@@ -144,6 +146,7 @@ fn an_export_has_offline_processes_of_its_own_and_they_end_with_the_seats() {
             sample_rate: RATE,
             outputs: Default::default(),
             role: PluginRole::Instrument,
+            host: meloet_plugin::HostKind::Native,
         };
         wait(|done| playing.load(spec, block.clone(), done)).unwrap()
     };
@@ -445,6 +448,7 @@ fn real(place: PluginPlace, plugin: (&str, &str), state: Vec<u8>) -> ExportPlugi
         name: plugin.0.into(),
         key: plugin.0.parse().unwrap(),
         bundle: plugin.1.into(),
+        host: meloet_plugin::HostKind::Native,
         state,
         outputs: Default::default(),
     }
@@ -479,6 +483,7 @@ fn real_plugins_export_fast_while_the_playing_one_sounds() {
         sample_rate: RATE,
         outputs: Default::default(),
         role: PluginRole::Instrument,
+        host: meloet_plugin::HostKind::Native,
     };
     let surge = wait(|done| playing.load(spec, block.clone(), done)).unwrap();
     // A state of its own: much quieter than a Surge XT just made.

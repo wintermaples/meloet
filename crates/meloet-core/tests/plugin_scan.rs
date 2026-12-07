@@ -33,6 +33,7 @@ fn options(root: &Path) -> CoreOptions {
             scan_timeout: TIMEOUT,
             child_env: plughost::fake_env(),
             wait_for_screen: false,
+            wine: None,
         }),
         ..CoreOptions::offline()
     }
@@ -218,6 +219,7 @@ fn the_first_scan_then_only_what_changed_then_everything_again() {
 /// A scan file that says `stopped` stopped in the bundle, as it is on the disk now.
 fn remembered(path: &Path, stopped: &[(Option<&str>, &str)]) -> BundleRecord {
     BundleRecord {
+        host: meloet_plugin::HostKind::Native,
         path: path.into(),
         format: PluginFormat::Lv2,
         stamp: BundleStamp::read(path).unwrap(),

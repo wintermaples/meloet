@@ -59,3 +59,45 @@ sudo apt install ./target/deb/meloet_0.9.0_amd64.deb
 - The tauri-cli is `@tauri-apps/cli` in the devDependencies of `ui`. `meloet-plughost` and `meloet-mcp` are added as `bundle.externalBin` only while the deb is built, and go to `/usr/bin/` in the deb. They are not written in `tauri.conf.json`: there, a normal `cargo build` would overwrite `target/*/meloet-plughost` with an old copy.
 - The steps to test the deb on a real PC are in [`install-check.md`](install-check.md).
 - To raise the version everywhere it is written, use `scripts/bump-version.sh X.Y.Z`.
+
+## Windows plugins through Wine
+
+meloet on Linux can run 64-bit Windows VST3 plugins in its Windows plugin host (`meloet-plughost.exe`) under Wine (architecture 20-17). Wine is not part of meloet: install Wine 11.0 or later yourself, from WineHQ or from the distribution.
+
+```bash
+sudo apt install gcc-mingw-w64-x86-64        # the Windows host is built with mingw-w64
+rustup target add x86_64-pc-windows-gnu
+scripts/build-wine-plughost.sh --features dev-hooks   # meloet-plughost.exe and the test VST3 (test_vst3.dll); prints where they are
+```
+
+`scripts/build-wine-plughost.sh` also fails when the `.exe` or the `.dll` needs a DLL that is not part of Windows (a mingw-w64 runtime). `scripts/check-all.sh` runs clippy on `meloet-plugin` and `meloet-plughost` for `x86_64-pc-windows-gnu` when the target and `x86_64-w64-mingw32-gcc` are there, and says it skipped them otherwise; CI does the same, without Wine.
+
+The tests of the host under Wine (`crates/meloet-plughost/tests/wine.rs`) are ignored, and pass doing nothing unless `MELOET_WINE` and `MELOET_WINE_PLUGHOST_EXE` are set:
+
+```bash
+MELOET_WINE=/usr/bin/wine \
+MELOET_WINE_PLUGHOST_EXE=$PWD/target/x86_64-pc-windows-gnu/debug/meloet-plughost.exe \
+MELOET_WINE_TEST_PREFIX=$HOME/.cache/meloet-wine-test-prefix \
+  cargo test -p meloet-plughost --features dev-hooks --test wine -- --ignored --test-threads 1
+```
+
+- `MELOET_WINE` is the `wine` program to test (for example `/opt/wine-stable/bin/wine` for another version).
+- `MELOET_WINE_TEST_PREFIX` is the Wine prefix of the tests; without it they make one of their own in the temporary folder with `wineboot -u` (10 to 30 seconds the first time) and use it again later. Never point it at `~/.wine` or at meloet's own prefix.
+- `MELOET_WINE_MEASURE=1` prints the round trips of ten thousand blocks.
+
+To try it in the app, start meloet with `MELOET_WINE_HOST=1`. meloet then uses its own Wine prefix, `~/.local/share/meloet/wine` (under `$XDG_DATA_HOME/meloet/wine` if it is set; made the first time), and finds `wine` by `MELOET_WINE`, else on `PATH`. It starts the `.exe` named by `MELOET_WINE_PLUGHOST_EXE`, else the one next to its own program, else `/usr/lib/meloet/wine/meloet-plughost.exe`. Install a Windows plugin into that prefix by running its installer there, then scan again:
+
+```bash
+WINEPREFIX=~/.local/share/meloet/wine wine <Setup.exe>
+MELOET_WINE_HOST=1 MELOET_WINE_PLUGHOST_EXE=$PWD/target/x86_64-pc-windows-gnu/debug/meloet-plughost.exe \
+  cargo run --release -p meloet-app
+```
+
+When the same plugin (the same class id) is installed for Linux too, the shelf offers the Linux one (spec 7-readings A-16).
+
+### Wine versions checked
+
+| Wine | Tests of `tests/wine.rs` | Round trip p99 (16-CPU PC, real-time priority) |
+|---|---|---|
+| 11.0 | 14 of 14 pass | 11 to 15 µs |
+| 12.0-rc1 | 14 of 14 pass | 11 to 15 µs |

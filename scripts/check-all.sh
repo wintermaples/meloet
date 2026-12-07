@@ -64,6 +64,19 @@ step node tools/arch/ui_graph.mjs --self-test
 # the programs as they are handed out, without them.
 step cargo clippy "${built[@]}" --all-targets --features dev-hooks -- -D warnings
 step cargo clippy "${built[@]}" -- -D warnings
+# The plugin host meloet runs under Wine on Linux is the Windows program built with mingw-w64
+# (architecture 20-17, scripts/build-wine-plughost.sh): only looked at here, never run.
+case "$(uname -s)" in
+  Linux)
+    if rustup target list --installed 2>/dev/null | grep -qx x86_64-pc-windows-gnu &&
+      command -v x86_64-w64-mingw32-gcc >/dev/null; then
+      step cargo clippy -p meloet-plugin -p meloet-plughost --all-targets \
+        --target x86_64-pc-windows-gnu -- -D warnings
+    else
+      printf '\n== skipped: the host under Wine (needs rustup target x86_64-pc-windows-gnu and x86_64-w64-mingw32-gcc)\n'
+    fi
+    ;;
+esac
 step cargo test "${tests[@]}" --features dev-hooks
 if [ "$devices" = 1 ]; then
   # One test at a time: tests of our own PipeWire and of real plugins clash side by side.

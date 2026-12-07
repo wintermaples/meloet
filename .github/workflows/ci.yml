@@ -39,6 +39,8 @@ jobs:
         run: scripts/check-main-clean.sh
 
       # swh-lv2: amp-swh, the LV2 plugin the LV2 tests of meloet-plughost load.
+      # gcc-mingw-w64-x86-64 and the target x86_64-pc-windows-gnu: scripts/check-all.sh looks at
+      # the plugin host meloet runs under Wine (only built, never run: no Wine here).
       - name: System packages
         run: |
           sudo apt-get update
@@ -46,12 +48,13 @@ jobs:
             build-essential pkg-config curl \
             libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev \
             libasound2-dev libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev libudev-dev \
-            liblilv-dev libdbus-1-dev swh-lv2
+            liblilv-dev libdbus-1-dev swh-lv2 gcc-mingw-w64-x86-64
 
       - name: Rust
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
           rustup default "$RUST_VERSION"
+          rustup target add x86_64-pc-windows-gnu
           rustc --version
 
       - uses: Swatinem/rust-cache@v2

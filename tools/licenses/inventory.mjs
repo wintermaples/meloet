@@ -12,6 +12,8 @@
 // cargo metadata. Both reads are offline: the sources of every target must be there (`cargo fetch --locked`).
 // A crate made from somebody else's work whose text the crate does not carry (bindings generated from
 // headers) has that text in licenses/upstream.json; it goes into NOTICE and beside the crate's own texts.
+// Objects from outside Rust that the linker puts into the plugin host that runs under Wine (mingw-w64, libgcc) are in
+// licenses/wine-host.json; they go into NOTICE and into the about dialog's list.
 // npm: the packages whose modules or files end up in the bundle that `vite build` writes (the dependencies of
 // ui/package.json that are really used; the fonts come in through CSS).
 import { execFileSync } from "node:child_process";
@@ -31,6 +33,7 @@ export const NOTICE_PATH = "NOTICE";
 export const BINARIES = ["meloet-app", "meloet-plughost", "meloet-mcp"];
 export const UPSTREAM_PATH = join("licenses", "upstream.json");
 export const INSTALLER_PATH = join("licenses", "installer.json");
+export const WINE_HOST_PATH = join("licenses", "wine-host.json");
 
 const TEXT_FILE = /^(licen[cs]e|copying|copyright|notice|unlicense)([-._].*)?$/i;
 const FONT_PACKAGE = /^@fontsource\//;
@@ -107,12 +110,22 @@ export function installerParts(root = ROOT) {
 }
 
 /**
+ * The work of others the linker puts into the Windows plugin host that runs under Wine (mingw-w64's start-up code,
+ * libgcc): [{ title, copyright, license, source, text, also? }], `text` and `also` files under licenses/.
+ */
+export function wineHostParts(root = ROOT) {
+  const path = join(root, WINE_HOST_PATH);
+  if (!existsSync(path)) return [];
+  return JSON.parse(readFileSync(path, "utf8")).wineHost;
+}
+
+/**
  * The name and version of copied source files (`vendored`), read from the title ("Signalsmith Stretch 1.4.0 (...)"):
  * the about dialog shows them as a part of their own, and its full text is keyed by `name@version`.
  */
 export function vendoredPart(u) {
   const m = /^(.+?) v?(\d+(?:\.\d+)+) \(/.exec(u.title);
-  if (!m) throw new Error(`upstream.json: no name and version at the head of the title "${u.title}"`);
+  if (!m) throw new Error(`no name and version at the head of the title "${u.title}"`);
   return { name: m[1], version: m[2] };
 }
 
@@ -271,6 +284,8 @@ export async function makeList(root = ROOT) {
     upstream: upstreamParts(root)
       .filter((u) => u.vendored || rust.some((p) => p.name === u.crate))
       .map((u) => (u.vendored ? { ...u, ...vendoredPart(u) } : u)),
+    // Objects from outside Rust linked into the plugin host that runs under Wine (licenses/wine-host.json).
+    linked: wineHostParts(root).map((p) => ({ ...vendoredPart(p), license: p.license })),
     parts: [
       ...rust.map((p) => ({ kind: "crate", ...strip(p) })),
       ...npm.filter((p) => !FONT_PACKAGE.test(p.name)).map((p) => ({ kind: "npm", ...strip(p) })),
@@ -279,7 +294,7 @@ export async function makeList(root = ROOT) {
 }
 
 /** NOTICE at the top of the repository. Goes out with meloet. */
-export function noticeText(list, installer = []) {
+export function noticeText(list, installer = [], wineHost = []) {
   const out = [];
   const line = (s = "") => out.push(s);
   line("meloet");
@@ -322,6 +337,19 @@ export function noticeText(list, installer = []) {
       line(`  ${u.copyright}`);
       line(`  source: ${u.source}`);
       line(`  license: ${u.license}; the text is in ${u.text}`);
+      line();
+    }
+  }
+  if (wineHost.length) {
+    line("== The Windows plugin host that runs under Wine");
+    line();
+    line("The deb of meloet carries meloet-plughost.exe, built for Windows with mingw-w64; the linker puts these parts into it.");
+    line();
+    for (const p of wineHost) {
+      line(p.title);
+      line(`  ${p.copyright}`);
+      line(`  source: ${p.source}`);
+      line(`  license: ${p.license}; the text is in ${[p.text, p.also].filter(Boolean).join(" and ")}`);
       line();
     }
   }
@@ -413,6 +441,10 @@ export async function makeTexts(root = ROOT) {
     const { name, version } = vendoredPart(u);
     parts[`${name}@${version}`] = [{ file: `${u.text} (${u.title})`, text: keep(readFileSync(join(root, u.text), "utf8")) }];
   }
+  for (const p of wineHostParts(root)) {
+    const { name, version } = vendoredPart(p);
+    parts[`${name}@${version}`] = [p.text, p.also].filter(Boolean).map((f) => ({ file: `${f} (${p.title})`, text: keep(readFileSync(join(root, f), "utf8")) }));
+  }
   return { texts, parts, missing };
 }
 
@@ -429,7 +461,7 @@ export async function stale(root = ROOT) {
   const out = [];
   const same = (path, want) => existsSync(join(root, path)) && readFileSync(join(root, path), "utf8") === want;
   if (!same(LIST_PATH, listJson(list))) out.push(LIST_PATH);
-  if (!same(NOTICE_PATH, noticeText(list, installerParts(root)))) out.push(NOTICE_PATH);
+  if (!same(NOTICE_PATH, noticeText(list, installerParts(root), wineHostParts(root)))) out.push(NOTICE_PATH);
   return out;
 }
 
@@ -439,7 +471,7 @@ async function main(argv) {
     const list = await makeList(ROOT);
     mkdirSync(dirname(join(ROOT, LIST_PATH)), { recursive: true });
     writeFileSync(join(ROOT, LIST_PATH), listJson(list));
-    writeFileSync(join(ROOT, NOTICE_PATH), noticeText(list, installerParts(ROOT)));
+    writeFileSync(join(ROOT, NOTICE_PATH), noticeText(list, installerParts(ROOT), wineHostParts(ROOT)));
     const crates = list.parts.filter((p) => p.kind === "crate").length;
     console.log(`wrote ${NOTICE_PATH} and ${LIST_PATH}: ${crates} crates, ${list.parts.length - crates} npm packages, ${list.fonts.length} fonts, ${list.sounds.length} sound sources`);
   } else if (cmd === "texts" && arg) {

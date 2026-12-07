@@ -145,6 +145,30 @@ if (existsSync(soundsPath)) {
   console.log(`OK  parts inside the Windows installer checked: ${parts.length}`);
 }
 
+// 4d. objects from outside Rust linked into the plugin host that runs under Wine (licenses/wine-host.json):
+// license allowed, texts kept
+{
+  const parts = JSON.parse(readFileSync(join(here, "wine-host.json"), "utf8")).wineHost;
+  // libgcc's start-up and unwinding objects: GPL-3.0-or-later only together with the GCC Runtime Library Exception,
+  // whose text must be kept beside it. mingw-w64's runtime: ZPL-2.1.
+  const GCC_EXCEPTION = "GPL-3.0-or-later WITH GCC-exception-3.1";
+  const wineHostOk = new Set(["ZPL-2.1", GCC_EXCEPTION]);
+  const marks = {
+    "ZPL-2.1": /Zope Public License|ZPL-2\.1/,
+    [GCC_EXCEPTION]: /GCC RUNTIME LIBRARY EXCEPTION\s+Version 3\.1/,
+  };
+  for (const p of parts) {
+    const name = `wine host: ${p.title}`;
+    if (!spdxOk(p.license, wineHostOk)) fail(`${name}: ${p.license}`);
+    const files = [p.text, p.also].filter(Boolean);
+    const kept = files.filter((f) => f.startsWith("licenses/wine-host/") && existsSync(join(root, f)));
+    for (const f of files) if (!kept.includes(f)) fail(`${name}: no license text at ${f}`);
+    const mark = marks[p.license];
+    if (mark && !kept.some((f) => mark.test(readFileSync(join(root, f), "utf8")))) fail(`${name}: no ${p.license} text in ${files.join(", ")}`);
+  }
+  console.log(`OK  parts linked into the plugin host under Wine checked: ${parts.length}`);
+}
+
 // 5. NOTICE and the about dialog's list (tools/licenses/inventory.mjs) still match what ships
 {
   const { stale } = await import("../tools/licenses/inventory.mjs");

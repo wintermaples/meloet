@@ -1,0 +1,24 @@
+{
+  "note": "The work of others that the linker puts into the Windows plugin host that runs under Wine (meloet-plughost.exe in /usr/lib/meloet/wine/ of the deb; scripts/build-wine-plughost.sh, x86_64-pc-windows-gnu, linked by Ubuntu 24.04's gcc-mingw-w64-x86-64 as in packaging/Dockerfile). Its Rust crates are the same as for x86_64-pc-windows-msvc and are in the crate list already. Read from the linker's map (-Wl,-Map) of a release build: the archive members it took. tools/licenses/inventory.mjs puts each entry into NOTICE and into the about dialog's list (name and version from the head of the title); licenses/check.mjs checks its license and that its texts are kept. text and also = copies kept under licenses/wine-host/, byte for byte. checked = date read.",
+  "wineHost": [
+    {
+      "title": "mingw-w64-crt 11.0.1 (the start-up code crt2.o, the members of libmingw32.a, cos, pow, powi, exp2, log2, ldexp, round and trunc of libmingwex.a, and the import libraries of kernel32, ntdll, userenv, ws2_32 and msvcrt)",
+      "copyright": "Copyright 2009-2016 the mingw-w64 project",
+      "license": "ZPL-2.1",
+      "source": "https://sourceforge.net/projects/mingw-w64/files/mingw-w64/mingw-w64-release/ (Ubuntu source package mingw-w64 11.0.1-3build1)",
+      "text": "licenses/wine-host/mingw-w64-copyright.txt",
+      "read": "/usr/share/doc/mingw-w64-x86-64-dev/copyright of the Ubuntu 24.04 package mingw-w64-x86-64-dev 11.0.1-3build1 (sha256 af23297b7d17e8e31817a5d58088de6fdafe34705bb5a7d1d330f08711b31314): ZPL-2.1, with the files of mingw-w64-crt/crt/ and most of mingw-w64-crt/math/ in the public domain; the headers of math/x86/cos.c, math/x86/pow.c and math/powi.c at tag v11.0.1 name ZPL-2.1, the other files the linker took are in the public domain",
+      "checked": "2026-12-07"
+    },
+    {
+      "title": "libgcc 13.2.0 (crtbegin.o, crtend.o, _ctors.o of libgcc.a and unwind-seh.o of libgcc_eh.a, from GCC), with the GCC Runtime Library Exception 3.1",
+      "copyright": "Copyright (C) 1989-2023 Free Software Foundation, Inc.",
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "source": "https://gcc.gnu.org/ (Ubuntu source package gcc-mingw-w64 13.2.0-6ubuntu1+26.1)",
+      "text": "licenses/wine-host/gcc-mingw-w64-copyright.txt",
+      "also": "licenses/wine-host/GPL-3.txt",
+      "read": "/usr/share/doc/gcc-mingw-w64-base/copyright of the Ubuntu 24.04 package gcc-mingw-w64-x86-64-win32 13.2.0-6ubuntu1+26.1 (sha256 a481f772f7a53335f13b32c6c54eb1c8577ce97704edd3757ab7ed4287a8e96a; it holds the text of the GCC Runtime Library Exception 3.1) and /usr/share/common-licenses/GPL-3 of base-files 13ubuntu10.5 (sha256 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986); the headers of libgcc/unwind-seh.c, libgcc/config/i386/cygming-crtbegin.c, cygming-crtend.c and libgcc/libgcc2.c at releases/gcc-13.2.0 name GPL-3.0-or-later with the exception",
+      "checked": "2026-12-07"
+    }
+  ]
+}

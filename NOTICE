@@ -99,6 +99,20 @@ meloet-stretch (Rust): Signalsmith Linear 0.6.4 (C++ headers stft.h and fft.h, k
   source: https://github.com/Signalsmith-Audio/linear
   license: MIT; the text is in licenses/rust/meloet-stretch/SIGNALSMITH-LINEAR-LICENSE.txt
 
+== The Windows plugin host that runs under Wine
+
+The deb of meloet carries meloet-plughost.exe, built for Windows with mingw-w64; the linker puts these parts into it.
+
+mingw-w64-crt 11.0.1 (the start-up code crt2.o, the members of libmingw32.a, cos, pow, powi, exp2, log2, ldexp, round and trunc of libmingwex.a, and the import libraries of kernel32, ntdll, userenv, ws2_32 and msvcrt)
+  Copyright 2009-2016 the mingw-w64 project
+  source: https://sourceforge.net/projects/mingw-w64/files/mingw-w64/mingw-w64-release/ (Ubuntu source package mingw-w64 11.0.1-3build1)
+  license: ZPL-2.1; the text is in licenses/wine-host/mingw-w64-copyright.txt
+
+libgcc 13.2.0 (crtbegin.o, crtend.o, _ctors.o of libgcc.a and unwind-seh.o of libgcc_eh.a, from GCC), with the GCC Runtime Library Exception 3.1
+  Copyright (C) 1989-2023 Free Software Foundation, Inc.
+  source: https://gcc.gnu.org/ (Ubuntu source package gcc-mingw-w64 13.2.0-6ubuntu1+26.1)
+  license: GPL-3.0-or-later WITH GCC-exception-3.1; the text is in licenses/wine-host/gcc-mingw-w64-copyright.txt and licenses/wine-host/GPL-3.txt
+
 == The Windows installer
 
 The installer of meloet for Windows carries these parts; meloet itself does not.

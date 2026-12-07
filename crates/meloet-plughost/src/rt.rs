@@ -11,8 +11,10 @@
 //! Each thread asks for a real-time priority for itself: with `sched_setscheduler` where the
 //! PC's limits allow it (`RLIMIT_RTPRIO`), through rtkit otherwise; on Windows it joins MMCSS's
 //! task "Pro Audio" and leaves it when it ends. Without one it still runs, late whenever the PC
-//! is busy, and the log says so. `MELOET_PLUGHOST_RT` chooses for tests and measurements:
-//! `off` asks for nothing, `rtkit` asks rtkit even where the limits allow.
+//! is busy, and the log says so. Under Wine a thread asks for nothing and counts as real-time:
+//! meloet raises it from outside, found by its name (`plughost-audio-<n>`, a name Wine passes
+//! on to Linux). `MELOET_PLUGHOST_RT` chooses for tests and measurements: `off` asks for
+//! nothing, `rtkit` asks rtkit even where the limits allow.
 //!
 //! In a process for an export the threads ask for no priority: the export waits for every
 //! answer, and its work must not stand ahead of anything a person plays. The whole process
@@ -524,8 +526,20 @@ fn realtime_by_rtkit() -> Result<u32, String> {
     meloet_os::rt::by_rtkit(meloet_os::rt::thread_id(), ASK).map_err(|e| e.to_string())
 }
 
+/// Wine gives a thread no real-time priority, nor MMCSS a priority that counts: meloet raises
+/// the audio threads of a process under Wine from outside, found by their names.
+#[cfg(windows)]
+fn under_wine() -> bool {
+    meloet_plugin::wine::is_wine()
+}
+
+#[cfg(not(windows))]
+fn under_wine() -> bool {
+    false
+}
+
 /// Asks for a real-time priority for this thread, before its loop starts (this may wait for
-/// the bus). True when it got one.
+/// the bus). True when it got one, or under Wine, where meloet gives it one.
 fn realtime() -> bool {
     #[cfg(any(test, feature = "dev-hooks"))]
     let choice = std::env::var(RT_ENV).unwrap_or_default();
@@ -533,6 +547,10 @@ fn realtime() -> bool {
     let choice = String::new();
     let got = match choice.as_str() {
         "off" => Err("switched off".to_string()),
+        _ if under_wine() => {
+            eprintln!("meloet-plughost: audio thread priority comes from meloet (Wine)");
+            return true;
+        }
         "rtkit" => realtime_by_rtkit(),
         _ if cfg!(windows) => realtime_by_limit(),
         _ => realtime_by_limit()

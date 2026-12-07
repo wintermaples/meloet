@@ -11,6 +11,9 @@
 //!   bytes the other end already took, and they would be sent twice.
 //!
 //! One thread at a time uses a channel.
+//!
+//! A host process under Wine gets a Unix socket of meloet's instead of a pipe; its channel is
+//! in `super::wine::channel`.
 
 use std::cell::{Cell, RefCell};
 use std::io;
@@ -34,6 +37,7 @@ use windows_sys::Win32::System::Pipes::{
 use windows_sys::Win32::System::Threading::{CreateEventW, INFINITE, WaitForSingleObject};
 
 use super::security::{UNNAMED, only_this_user};
+use super::wine::channel::Channel as WineChannel;
 use super::{Tag, wait_ms, wide};
 
 /// What the pipe holds each way without a reader.
@@ -114,7 +118,13 @@ impl Drop for FirstByte {
     }
 }
 
-pub(crate) struct Channel {
+/// A channel of a host process: a named pipe, or under Wine meloet's socket.
+pub(crate) enum Channel {
+    Pipe(Pipe),
+    Wine(WineChannel),
+}
+
+pub(crate) struct Pipe {
     pipe: OwnedHandle,
     /// Signalled when the read under way is over; until reset by hand.
     read_over: io::Result<OwnedHandle>,
@@ -127,9 +137,10 @@ pub(crate) struct Channel {
 
 // SAFETY: the pointers in `Out` are to memory the channel owns and to its own event; nothing
 // of it belongs to a thread.
-unsafe impl Send for Channel {}
+unsafe impl Send for Pipe {}
 
-fn event() -> io::Result<OwnedHandle> {
+/// A new event, reset by hand and not signalled.
+pub(crate) fn event() -> io::Result<OwnedHandle> {
     // SAFETY: no name, default security, reset by hand, not signalled; the result is checked.
     let event = unsafe { CreateEventW(UNNAMED, 1, 0, null()) };
     if event.is_null() {
@@ -151,9 +162,9 @@ fn left(until: Option<Instant>) -> Option<Duration> {
     until.map(|until| until.saturating_duration_since(Instant::now()))
 }
 
-impl Channel {
-    fn new(pipe: OwnedHandle) -> Channel {
-        Channel {
+impl Pipe {
+    fn new(pipe: OwnedHandle) -> Pipe {
+        Pipe {
             pipe,
             read_over: event(),
             write_over: event(),
@@ -332,9 +343,44 @@ impl Channel {
         // SAFETY: a live event.
         unsafe { WaitForSingleObject(over, limit.map_or(INFINITE, wait_ms)) == WAIT_OBJECT_0 }
     }
+
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let until = self.read_timeout.get().map(|limit| Instant::now() + limit);
+        loop {
+            match self.read_now(buf) {
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                read => return read,
+            }
+            if !self.readable(left(until)) {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+        }
+    }
+
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let until = (self.write_timeout.get()).map(|limit| Instant::now() + limit);
+        loop {
+            match self.write_now(buf) {
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                written => return written,
+            }
+            if !self.writable(left(until)) {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+        }
+    }
+
+    /// Waits until what was written is in the pipe, the write's time limit at most.
+    fn flush(&mut self) -> io::Result<()> {
+        let limit = self.write_timeout.get();
+        match self.settle(self.out.borrow_mut().as_mut(), limit)? {
+            true => Ok(()),
+            false => Err(io::ErrorKind::TimedOut.into()),
+        }
+    }
 }
 
-impl Drop for Channel {
+impl Drop for Pipe {
     fn drop(&mut self) {
         let out = self.out.get_mut();
         if !out.under_way {
@@ -395,83 +441,99 @@ pub(crate) fn pair() -> io::Result<(Channel, Channel)> {
     }
     // SAFETY: a new handle nobody else owns.
     let second = unsafe { OwnedHandle::from_raw_handle(second) };
-    Ok((Channel::new(first), Channel::new(second)))
+    Ok((
+        Channel::Pipe(Pipe::new(first)),
+        Channel::Pipe(Pipe::new(second)),
+    ))
 }
 
 pub(crate) fn channel_from(pipe: OwnedHandle) -> Channel {
-    Channel::new(pipe)
+    Channel::Pipe(Pipe::new(pipe))
 }
 
+/// The channel of a host process under Wine, made of its standard input.
+pub(crate) fn wine_channel_from(stdin: OwnedHandle) -> Channel {
+    Channel::Wine(WineChannel::from_stdin(stdin))
+}
+
+/// Only a pipe is handed to a child.
 pub(crate) fn copy_of(channel: &Channel) -> io::Result<OwnedHandle> {
-    channel.pipe.try_clone()
+    match channel {
+        Channel::Pipe(pipe) => pipe.pipe.try_clone(),
+        Channel::Wine(_) => Err(io::ErrorKind::Unsupported.into()),
+    }
 }
 
 pub(crate) fn set_read_timeout(channel: &Channel, timeout: Option<Duration>) -> io::Result<()> {
-    channel.read_timeout.set(timeout);
+    match channel {
+        Channel::Pipe(pipe) => pipe.read_timeout.set(timeout),
+        Channel::Wine(wine) => wine.set_read_timeout(timeout),
+    }
     Ok(())
 }
 
 pub(crate) fn set_write_timeout(channel: &Channel, timeout: Option<Duration>) -> io::Result<()> {
-    channel.write_timeout.set(timeout);
+    match channel {
+        Channel::Pipe(pipe) => pipe.write_timeout.set(timeout),
+        Channel::Wine(wine) => wine.set_write_timeout(timeout),
+    }
     Ok(())
 }
 
 pub(crate) fn read(channel: &mut Channel, buf: &mut [u8]) -> io::Result<usize> {
-    let until = channel
-        .read_timeout
-        .get()
-        .map(|limit| Instant::now() + limit);
-    loop {
-        match channel.read_now(buf) {
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
-            read => return read,
-        }
-        if !channel.readable(left(until)) {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
+    match channel {
+        Channel::Pipe(pipe) => pipe.read(buf),
+        Channel::Wine(wine) => wine.read(buf),
     }
 }
 
 pub(crate) fn write(channel: &mut Channel, buf: &[u8]) -> io::Result<usize> {
-    let until = (channel.write_timeout.get()).map(|limit| Instant::now() + limit);
-    loop {
-        match channel.write_now(buf) {
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
-            written => return written,
-        }
-        if !channel.writable(left(until)) {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
+    match channel {
+        Channel::Pipe(pipe) => pipe.write(buf),
+        Channel::Wine(wine) => wine.write(buf),
     }
 }
 
-/// Waits until what was written is in the pipe, the write's time limit at most.
 pub(crate) fn flush(channel: &mut Channel) -> io::Result<()> {
-    let limit = channel.write_timeout.get();
-    match channel.settle(channel.out.borrow_mut().as_mut(), limit)? {
-        true => Ok(()),
-        false => Err(io::ErrorKind::TimedOut.into()),
+    match channel {
+        Channel::Pipe(pipe) => pipe.flush(),
+        Channel::Wine(wine) => wine.flush(),
     }
 }
 
 pub(crate) fn read_now(channel: &Channel, buf: &mut [u8]) -> io::Result<usize> {
-    channel.read_now(buf)
+    match channel {
+        Channel::Pipe(pipe) => pipe.read_now(buf),
+        Channel::Wine(wine) => wine.read_now(buf),
+    }
 }
 
 pub(crate) fn write_now(channel: &Channel, buf: &[u8]) -> io::Result<usize> {
-    channel.write_now(buf)
+    match channel {
+        Channel::Pipe(pipe) => pipe.write_now(buf),
+        Channel::Wine(wine) => wine.write_now(buf),
+    }
 }
 
 pub(crate) fn wait_readable(channel: &Channel, timeout: Duration) -> bool {
-    channel.readable(Some(timeout))
+    match channel {
+        Channel::Pipe(pipe) => pipe.readable(Some(timeout)),
+        Channel::Wine(wine) => wine.readable(Some(timeout)),
+    }
 }
 
 pub(crate) fn wait_readable_with(channel: &Channel, wait: impl FnOnce(HANDLE)) -> bool {
-    channel.readable_by(wait)
+    match channel {
+        Channel::Pipe(pipe) => pipe.readable_by(wait),
+        Channel::Wine(wine) => wine.readable_by(wait),
+    }
 }
 
 pub(crate) fn wait_writable(channel: &Channel, timeout: Duration) -> bool {
-    channel.writable(Some(timeout))
+    match channel {
+        Channel::Pipe(pipe) => pipe.writable(Some(timeout)),
+        Channel::Wine(wine) => wine.writable(Some(timeout)),
+    }
 }
 
 #[cfg(test)]

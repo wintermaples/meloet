@@ -272,6 +272,67 @@ fn the_file_becomes_keys_tracks_with_one_clip_each_as_one_step() {
 }
 
 #[test]
+fn every_note_of_the_file_goes_into_one_clip_of_a_keys_track_as_one_step() {
+    let doc = Doc::new_default();
+    let track = doc.tracks[0].id;
+    let made = import_into(&doc, &band(), track, BAR).unwrap();
+    assert_eq!(
+        made.edit.step,
+        StepKind::ImportMidi {
+            tracks: 0,
+            notes: 5
+        }
+    );
+    assert!(made.tracks.is_empty());
+    let new = &made.edit.doc;
+    assert_eq!(new.tracks.len(), 1);
+    // The file's 100 bpm and 3/4 are not looked at.
+    assert_eq!(new.timeline, doc.timeline);
+    let (t, clip) = new.clip(made.clips[0]).unwrap();
+    assert_eq!(t.id, track);
+    assert_eq!((clip.start, clip.end), (BAR, 2 * BAR));
+    let mut notes: Vec<(u64, u64, u8)> = (clip.active_take().take.notes.iter())
+        .map(|n| (n.start, n.length, n.key))
+        .collect();
+    notes.sort_unstable();
+    // The piano, the bass and the drums together, 480 a quarter note made 1920.
+    let quarter = 1_920;
+    let piano = [(0, quarter, 60), (quarter, quarter, 64)];
+    let drums = [(0, 40, 36), (quarter, 40, 38)];
+    let mut all = vec![(0, 4 * quarter, 36)];
+    all.extend(piano.iter().chain(&drums));
+    all.sort_unstable();
+    assert_eq!(notes, all);
+}
+
+#[test]
+fn a_clip_in_the_way_or_a_vocal_track_take_nothing_in() {
+    let doc = Doc::new_default();
+    let track = doc.tracks[0].id;
+    let (e, _) = notes::create_clip_to(&doc, track, BAR + 1_920, 3 * BAR).unwrap();
+    assert_eq!(
+        import_into(&e.doc, &band(), track, BAR).err(),
+        Some(ImportRefused::Edit(EditError::Overlap))
+    );
+    // From the bar after it, it fits.
+    assert!(import_into(&e.doc, &band(), track, 3 * BAR).is_ok());
+    let (e, vocals) = edit::add_vocal_track(&doc, None, Language::Ja).unwrap();
+    assert_eq!(
+        import_into(&e.doc, &band(), vocals, 0).err(),
+        Some(ImportRefused::Edit(EditError::NotKeys))
+    );
+    let empty = Smf {
+        format: 0,
+        division: 960,
+        tracks: vec![SmfTrack::default()],
+    };
+    assert_eq!(
+        import_into(&doc, &empty, track, 0).err(),
+        Some(ImportRefused::NoNotes)
+    );
+}
+
+#[test]
 fn nothing_goes_in_past_the_track_limit_with_no_notes_or_too_many() {
     let doc = Doc::new_default();
     let file = band();

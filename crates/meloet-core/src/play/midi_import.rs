@@ -1,9 +1,10 @@
 //! A MIDI file brought in from the screen, as one step (docs/architecture.md
-//! 27-5). The edit itself is [`meloet_smf::import::import_edit`].
+//! 27-5, 20-17). The edits themselves are [`meloet_smf::import::import_edit`] and
+//! [`meloet_smf::import::import_into`].
 
-use meloet_model::TempoMap;
+use meloet_model::{EditError, TempoMap, TrackId};
 use meloet_protocol::StatusMessage;
-use meloet_smf::import::{self, ImportRefused};
+use meloet_smf::import::{self, ImportRefused, Imported};
 use meloet_smf::smf::Smf;
 
 use super::{ClipPick, MAX_TRACKS, Play};
@@ -65,6 +66,41 @@ impl Play {
             self.names,
             MAX_TRACKS,
         );
+        self.apply_import(made, name, effects)
+    }
+
+    /// Every note of the file into the keys track `track` as one clip from `origin`, as one
+    /// step, the clip selected; on new keys tracks as [`Play::import_midi`] (keeping the
+    /// song's tempo and meter) when the track is a vocal track or a clip of it is in the way.
+    /// `None` while counting in or recording, or when the track is gone.
+    pub fn import_midi_into(
+        &mut self,
+        file: &Smf,
+        track: TrackId,
+        origin: u64,
+        name: &str,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
+        if self.busy() {
+            return None;
+        }
+        self.doc().track(track)?;
+        match import::import_into(self.doc(), file, track, origin) {
+            Err(ImportRefused::Edit(EditError::Overlap | EditError::NotKeys)) => {
+                self.import_midi(file, origin, false, name, effects)
+            }
+            made => self.apply_import(made, name, effects),
+        }
+    }
+
+    /// The edit made of a file, applied and its clips selected; the notice says what went in
+    /// or why nothing did.
+    fn apply_import(
+        &mut self,
+        made: Result<Imported, ImportRefused>,
+        name: &str,
+        effects: &mut Vec<Effect>,
+    ) -> Option<StatusMessage> {
         let file = name.to_owned();
         let made = match made {
             Ok(made) => made,
@@ -78,7 +114,9 @@ impl Play {
             Err(ImportRefused::NoNotes) => return Some(StatusMessage::MidiNoNotes { file }),
             Err(ImportRefused::Edit(_)) => return Some(StatusMessage::MidiUnreadable { file }),
         };
-        let (tracks, notes) = (made.tracks.len() as u32, made.notes as u32);
+        // Into a track that was there: one track.
+        let tracks = made.tracks.len().max(1) as u32;
+        let notes = made.notes as u32;
         let mut clips = made.clips.clone();
         clips.sort_unstable();
         let pick = ClipPick {

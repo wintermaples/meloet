@@ -214,6 +214,10 @@ const INTENTS: &[(&str, Option<&str>)] = &[
         r#"{"type":"openPluginWindow","slot":{"kind":"instrument","track":1}}"#,
         None,
     ),
+    (
+        r#"{"type":"placePluginDrop","drop":2,"track":null,"tick":7680}"#,
+        None,
+    ),
     // transport
     (r#"{"type":"playStop"}"#, None),
     (r#"{"type":"locate","tick":30720}"#, None),

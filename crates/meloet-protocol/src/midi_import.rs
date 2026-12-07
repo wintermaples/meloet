@@ -109,6 +109,22 @@ mod tests {
     }
 
     #[test]
+    fn a_midi_file_a_plugin_dragged_out_and_where_it_goes() {
+        both_ways(
+            crate::Event::PluginDrop { drop: 4 },
+            json!({"type": "pluginDrop", "drop": 4}),
+        );
+        both_ways(
+            Command::Plugins(crate::PluginsCommand::PlacePluginDrop {
+                drop: 4,
+                track: Some(7),
+                tick: 3840,
+            }),
+            json!({"type": "placePluginDrop", "drop": 4, "track": 7, "tick": 3840}),
+        );
+    }
+
+    #[test]
     fn a_drop_view_of_before_reads_with_no_midi_files() {
         let old = json!({"name": "a.wav", "addable": true, "files": 1, "sf2": 0, "audio": 1});
         let view: FileDropView = serde_json::from_value(old).unwrap();

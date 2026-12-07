@@ -2909,6 +2909,7 @@ impl PluginSide {
                 }
                 Notice::ParamsChanged { .. } => (slot, PluginSaid::ParamsChanged),
                 Notice::KeyNames { names, .. } => (slot, PluginSaid::KeyNames(names)),
+                Notice::FilesDraggedOut { paths, .. } => (slot, PluginSaid::FilesDraggedOut(paths)),
                 Notice::ParamAutomated {
                     id, value, text, ..
                 } => {
@@ -4167,12 +4168,14 @@ impl Worker {
                     Effect::ReadMidi {
                         path,
                         origin,
+                        goes,
                         serial,
                     } => {
                         let (file, too_many) = read_midi(&path);
                         inputs.push_back(Input::MidiRead {
                             name: meloet_smf::import::file_name(&path),
                             origin,
+                            goes,
                             file,
                             too_many,
                             serial,

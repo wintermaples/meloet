@@ -8,7 +8,8 @@ use std::sync::Arc;
 use meloet_model::{AudioSource, ImportPlan, NewAudio, PlayedFrames, TrackId};
 use meloet_protocol::{
     ArrangeCommand, AudioClipState, AudioCommand, Command, DropMode, EffectsCommand,
-    MissingAudioView, ParamsView, SamplerLayout, SelectedClip, SelectedParams, StatusMessage,
+    MissingAudioView, ParamsView, PluginsCommand, SamplerLayout, SelectedClip, SelectedParams,
+    StatusMessage,
 };
 
 use super::{Effect, Model};
@@ -118,6 +119,7 @@ impl Model {
             | Command::Arrange(ArrangeCommand::JoinClips { .. })
             | Command::Arrange(ArrangeCommand::CreateClip { .. })
             | Command::Audio(AudioCommand::DropAudio { .. })
+            | Command::Plugins(PluginsCommand::PlacePluginDrop { .. })
             | Command::Audio(AudioCommand::ImportAudio { .. }) => self.audio.clip_panel = true,
             Command::Effects(EffectsCommand::SelectInsert { .. })
             | Command::Effects(EffectsCommand::SelectInstrument { .. }) => {

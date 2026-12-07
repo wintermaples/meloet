@@ -52,6 +52,7 @@ fn read(m: &mut Model, origin: u64, file: Option<Box<Smf>>) -> Vec<Effect> {
     m.handle(Input::MidiRead {
         name: "song.mid".into(),
         origin,
+        goes: MidiGoes::Asking,
         file,
         too_many: false,
         serial,
@@ -72,6 +73,7 @@ fn the_menu_opens_the_window_and_the_file_chosen_is_read_for_bar_1() {
         [Effect::ReadMidi {
             path,
             origin: 0,
+            goes: MidiGoes::Asking,
             serial: m.play().serial()
         }]
     );
@@ -89,6 +91,7 @@ fn a_file_read_for_the_song_before_does_not_go_into_this_one() {
     m.handle(Input::MidiRead {
         name: "song.mid".into(),
         origin,
+        goes: MidiGoes::Asking,
         file: Some(file(Some(96))),
         too_many: false,
         serial,
@@ -101,6 +104,7 @@ fn a_file_read_for_the_song_before_does_not_go_into_this_one() {
     m.handle(Input::MidiRead {
         name: "song.mid".into(),
         origin,
+        goes: MidiGoes::Asking,
         file: None,
         too_many: false,
         serial,
@@ -252,6 +256,7 @@ fn read_from_disk(m: &mut Model, path: &std::path::Path) {
     m.handle(Input::MidiRead {
         name: meloet_smf::import::file_name(path),
         origin: 0,
+        goes: MidiGoes::Asking,
         file,
         too_many,
         serial,
@@ -328,6 +333,7 @@ fn a_midi_file_dropped_goes_in_at_the_head_of_the_bar() {
         [Effect::ReadMidi {
             path: held[1].clone(),
             origin: 2 * BAR,
+            goes: MidiGoes::Asking,
             serial: m.play().serial()
         }]
     );
@@ -399,4 +405,19 @@ fn nothing_while_recording() {
     let tracks = m.view().song.tracks.len();
     read(&mut m, 0, Some(file(Some(96))));
     assert_eq!(m.view().song.tracks.len(), tracks);
+    // Nor a file a plugin dragged out.
+    let track = m.play().song().doc.tracks[0].id;
+    let place = meloet_model::PluginPlace::Instrument(track);
+    let path = PathBuf::from("/home/me/phrase.mid");
+    let mut effects = Vec::new();
+    (m.play_mut()).plugin_files_dragged_out(place, vec![path], &mut effects);
+    let [Effect::FileEvent(Event::PluginDrop { drop })] = effects[..] else {
+        panic!("{effects:?}")
+    };
+    let placed = meloet_protocol::PluginsCommand::PlacePluginDrop {
+        drop,
+        track: Some(track.0),
+        tick: 0,
+    };
+    assert!(cmd(&mut m, placed).is_empty());
 }

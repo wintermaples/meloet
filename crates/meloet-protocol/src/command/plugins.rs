@@ -110,4 +110,21 @@ pub enum PluginsCommand {
     /// a name that is no name, the name it has, or a category that is not there. Not a
     /// step; works while counting in and recording.
     RenamePluginFavoriteCategory { from: String, to: String },
+    /// The screen's answer to `Event::PluginDrop`: where the pointer was over the window
+    /// right after the MIDI file was let go of. `drop` is that event's; an answer to another
+    /// drop, or one that comes after the drop is let go (`PLUGIN_DROP_KEEP_US` after the
+    /// plugin said it), does nothing, and a drop is answered once. `track`: the keys track
+    /// under the pointer, `None` elsewhere. `tick`: under the pointer (0 when not over the
+    /// arrange); the notes go from the head of its bar. On a keys track they go in as one
+    /// new clip, every note of the file in it; elsewhere, on a vocal track, or where a clip of
+    /// that track is in the way, as a MIDI file dropped on the window (`SongCommand::ImportMidi`:
+    /// new keys tracks). Never with the file's tempo and meter, and never asking about them.
+    /// One step 「MIDI を読みこむ」, the clips made selected, `StatusMessage::MidiImported`
+    /// (or why nothing went in). Nothing for a track that is gone, for two or more MIDI files
+    /// at once, or while counting in or recording.
+    PlacePluginDrop {
+        drop: u32,
+        track: Option<u32>,
+        tick: u64,
+    },
 }

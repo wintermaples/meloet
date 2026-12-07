@@ -290,6 +290,8 @@ pub enum HostNews {
     /// - `KeyNames`: the names the plugin gives its keys changed (a state was put back, or it
     ///   renamed them by itself); those it gave until then came with its `Loaded`
     ///   (`LoadedPlugin::key_names`).
+    /// - `FilesDraggedOut`: the plugin dragged files out of its window, and the person let go
+    ///   of them where nothing took them, outside the host (a host under Wine only).
     ///
     /// The notices about windows never come this way; they are the news above.
     Notice { slot: SlotId, notice: Notice },
@@ -1653,7 +1655,8 @@ fn notice_slot(notice: &Notice) -> u32 {
         | Notice::ParamAutomated { slot, .. }
         | Notice::ParamsChanged { slot }
         | Notice::LatencyChanged { slot, .. }
-        | Notice::KeyNames { slot, .. } => slot,
+        | Notice::KeyNames { slot, .. }
+        | Notice::FilesDraggedOut { slot, .. } => slot,
     }
 }
 

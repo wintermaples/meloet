@@ -20,7 +20,7 @@ use crate::category::PluginRole;
 use crate::key::PluginKey;
 use crate::scan::{EditorKind, PluginInfo};
 
-pub const WIRE_VERSION: u32 = 13;
+pub const WIRE_VERSION: u32 = 14;
 
 /// No message's text is longer than this.
 pub const MAX_TEXT_LEN: usize = 16 << 20;
@@ -438,6 +438,11 @@ pub enum Notice {
         slot: u32,
         names: Option<Vec<KeyName>>,
     },
+    /// The plugin dragged these files out of its window, and the person let go of them
+    /// where no window took them and no window of the host is: over meloet, it may be.
+    /// Paths of meloet's file system. Only a host under Wine tells it (docs/architecture.md
+    /// 20-17).
+    FilesDraggedOut { slot: u32, paths: Vec<PathBuf> },
 }
 
 /// One of the frames the host's `scan` mode writes, in order, until `Done` or `Broken`. A
@@ -771,6 +776,16 @@ mod tests {
             json!({ "kind": "notice", "notice": { "type": "keyNames", "slot": 2, "names": [] } })
         );
         assert_eq!(
+            from(FromHost::Notice {
+                notice: Notice::FilesDraggedOut {
+                    slot: 3,
+                    paths: vec!["/home/me/.wine/drive_c/users/me/Temp/VOGUE 125 bpm.mid".into()],
+                }
+            }),
+            json!({ "kind": "notice", "notice": { "type": "filesDraggedOut", "slot": 3,
+                "paths": ["/home/me/.wine/drive_c/users/me/Temp/VOGUE 125 bpm.mid"] } })
+        );
+        assert_eq!(
             from(FromHost::Reply {
                 id: 7,
                 reply: Reply::Captured {
@@ -1016,6 +1031,14 @@ mod tests {
             Notice::KeyNames {
                 slot: 1,
                 names: None,
+            },
+            Notice::FilesDraggedOut {
+                slot: 1,
+                paths: vec!["/tmp/a.mid".into(), "/tmp/ü b.midi".into()],
+            },
+            Notice::FilesDraggedOut {
+                slot: 1,
+                paths: Vec::new(),
             },
         ];
         for notice in notices {

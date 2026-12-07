@@ -540,6 +540,25 @@ impl Host {
         }
     }
 
+    /// Files plugins dragged out of their windows and let go of outside this process
+    /// (`crate::dragout`), told for the slot of the window each drag began in.
+    fn dragged_out(&mut self, drags: Vec<crate::dragout::DraggedOut>) {
+        for drag in drags {
+            let open = (self.tops.iter().enumerate())
+                .filter_map(|(slot, top)| Some((slot as u32, top.as_ref()?.id)));
+            match drag_slot(open, drag.window) {
+                Some(slot) => self.notices.push(Notice::FilesDraggedOut {
+                    slot,
+                    paths: drag.paths,
+                }),
+                None => eprintln!(
+                    "meloet-plughost: {} file(s) dragged out of a window of no plugin's",
+                    drag.paths.len()
+                ),
+            }
+        }
+    }
+
     /// The idle call of every plugin with a window, when it is time.
     fn idle(&mut self) {
         if self.idled.elapsed() < IDLE {
@@ -1031,6 +1050,17 @@ impl Host {
     }
 }
 
+/// The slot of the window a drag began in, among the windows `open` (slot, window); when
+/// that window is not known or is none of them, the slot of the only window open.
+fn drag_slot(open: impl Iterator<Item = (u32, u32)>, began_in: Option<u32>) -> Option<u32> {
+    let open: Vec<(u32, u32)> = open.collect();
+    let named = open.iter().find(|(_, id)| Some(*id) == began_in);
+    match (named, &open[..]) {
+        (Some(&(slot, _)), _) | (None, &[(slot, _)]) => Some(slot),
+        (None, _) => None,
+    }
+}
+
 /// The slot a request is about.
 fn slot_of(request: &Request) -> Option<u32> {
     match *request {
@@ -1259,6 +1289,7 @@ pub fn run_with(control: Channel, map: Mapping, offline: bool) -> i32 {
         }
         host.open_asked();
         main_loop.turn();
+        host.dragged_out(crate::dragout::take());
         host.window_events(&mut events);
         host.idle();
         host.end_orphans();
@@ -1548,6 +1579,36 @@ mod tests {
         );
         assert!(closed);
         assert_eq!(left.get(), 1);
+    }
+
+    #[test]
+    fn a_drag_out_of_a_window_is_told_for_the_slot_of_that_window() {
+        let mut host = host(Told::default());
+        let drag = |window| crate::dragout::DraggedOut {
+            window,
+            paths: vec!["/tmp/a.mid".into()],
+        };
+        // The window it began in; not known, with only one window open; another window.
+        host.dragged_out(vec![drag(Some(7)), drag(None), drag(Some(9))]);
+        host.tops[0] = None;
+        host.dragged_out(vec![drag(Some(7)), drag(None)]);
+        let notices = std::mem::take(&mut host.notices);
+        end(host);
+        let told = Notice::FilesDraggedOut {
+            slot: 0,
+            paths: vec!["/tmp/a.mid".into()],
+        };
+        assert_eq!(notices, [told.clone(), told.clone(), told]);
+    }
+
+    #[test]
+    fn a_drag_from_an_unknown_window_among_several_is_told_for_none() {
+        let open = || [(0, 7), (3, 11)].into_iter();
+        assert_eq!(drag_slot(open(), Some(11)), Some(3));
+        assert_eq!(drag_slot(open(), Some(7)), Some(0));
+        assert_eq!(drag_slot(open(), Some(9)), None);
+        assert_eq!(drag_slot(open(), None), None);
+        assert_eq!(drag_slot(std::iter::empty(), None), None);
     }
 
     #[test]

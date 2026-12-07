@@ -30,10 +30,12 @@ use crate::plugins::hosts::OutputSet;
 use crate::state::{Effect, PluginAsk, StateAsk};
 
 mod copies;
+mod dragout;
 pub(crate) mod keys;
 mod stateput;
 
 pub(super) use copies::CopyStates;
+pub use dragout::{PLUGIN_DROP_KEEP_US, PluginDrop};
 
 /// The sample rate of the engine before any stream told another.
 const START_RATE: u32 = 48_000;
@@ -140,6 +142,10 @@ pub(super) struct Plugs {
     state_puts: stateput::StatePuts,
     /// A duplicate that waits for the states of the track's plugins.
     copying: copies::Copying,
+    /// The MIDI files a plugin dragged out last (`dragout`).
+    dropped: Option<PluginDrop>,
+    /// Counts the drops of plugins; `PluginDrop::id`.
+    drops: u32,
 }
 
 impl Default for Plugs {
@@ -153,6 +159,8 @@ impl Default for Plugs {
             sample_group: InstrumentGroup::Synth,
             state_puts: stateput::StatePuts::default(),
             copying: copies::Copying::default(),
+            dropped: None,
+            drops: 0,
         }
     }
 }

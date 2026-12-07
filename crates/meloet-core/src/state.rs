@@ -40,6 +40,7 @@ pub(crate) use bounce::{is_alone_job, is_bake_job};
 #[cfg(test)]
 pub(crate) use level::LEVEL_JOBS;
 pub use materials::MaterialTrialNews;
+pub use midi_import::MidiGoes;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -422,10 +423,11 @@ pub enum Input {
     /// The answer to [`Effect::ReadMidi`]: the file's `name` (without its folder), and the
     /// file, `None` when it is no MIDI file meloet reads; `too_many` when that is because it
     /// holds more notes than a read takes (`meloet_smf::import::MAX_READ_NOTES`).
-    /// `serial`: as [`Effect::ReadMidi`] gave it.
+    /// `goes` and `serial`: as [`Effect::ReadMidi`] gave them.
     MidiRead {
         name: String,
         origin: u64,
+        goes: MidiGoes,
         file: Option<Box<meloet_smf::smf::Smf>>,
         too_many: bool,
         serial: u32,
@@ -557,6 +559,10 @@ pub enum PluginSaid {
     WindowTouches {
         touches: u32,
     },
+    /// It dragged these files out of its window, and the person let go of them where
+    /// nothing took them, outside its plugin host: over meloet, it may be. Paths as the plugin
+    /// host says them; they may be gone already (a plugin under Wine only).
+    FilesDraggedOut(Vec<PathBuf>),
 }
 
 /// What is asked of a loaded plugin. Asks of one plugin are answered in the order they
@@ -820,7 +826,8 @@ pub enum Effect {
     /// The PC's open window for an SF2 file. Answer with [`Input::Sf2Picked`].
     PickSf2,
     /// Where files with audio among them are held or were let go of
-    /// (`Event::FileDrag`, `Event::FileDrop`), for the messages Channel.
+    /// (`Event::FileDrag`, `Event::FileDrop`), and MIDI files a plugin dragged out
+    /// (`Event::PluginDrop`), for the messages Channel.
     FileEvent(meloet_protocol::Event),
     /// Read the SF2 file and copy it into meloet's folder, off the core thread. Answer with
     /// [`Input::Sf2Added`] or [`Input::Sf2NotAdded`].
@@ -966,12 +973,13 @@ pub enum Effect {
     ReadSettingsFile(PathBuf),
     /// The PC's open window for a MIDI file. Answer with [`Input::MidiPicked`].
     PickMidi,
-    /// Read the MIDI file at `path` (`meloet_smf::import::read_path`), to go in at `origin`.
-    /// Answer with [`Input::MidiRead`].
+    /// Read the MIDI file at `path` (`meloet_smf::import::read_path`), to go in at `origin`
+    /// as `goes` says. Answer with [`Input::MidiRead`].
     /// `serial`: `Play::serial` of the song the file is read for.
     ReadMidi {
         path: PathBuf,
         origin: u64,
+        goes: MidiGoes,
         serial: u32,
     },
     /// The PC's folder window for a folder of materials. Answer with
@@ -1934,13 +1942,14 @@ impl Model {
             Input::MidiRead {
                 name,
                 origin,
+                goes,
                 file,
                 too_many,
                 serial,
             } => {
                 // Read for a song that is not there any more.
                 if serial == self.play.serial() {
-                    self.midi_read(name, origin, file, too_many, &mut effects);
+                    self.midi_read(name, origin, goes, file, too_many, &mut effects);
                 }
             }
             Input::MaterialFolderPicked(path) => self.material_folder_picked(path, &mut effects),

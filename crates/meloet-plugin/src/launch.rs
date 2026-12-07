@@ -42,6 +42,14 @@ use crate::os;
 /// The argument of `host` that makes the process one for an export.
 pub const OFFLINE: &str = "--offline";
 
+/// The argument that says the process runs under Wine (`crate::wine`). Without Wine under it,
+/// the process ends with 2.
+pub const WINE: &str = "--wine";
+/// With [`WINE`]: the Windows path of the shared memory (`Z:\proc\<pid>\fd\<n>`).
+pub const WINE_MEMORY: &str = "--wine-memory";
+/// With [`WINE`]: the Windows path of the folder of the wakes' FIFOs.
+pub const WINE_WAKES: &str = "--wine-wakes";
+
 /// What this process was handed by its parent ([`take_stdio`]): a file descriptor on Linux,
 /// a handle on Windows.
 pub struct Handle(pub(crate) os::launch::Handle);
@@ -104,6 +112,15 @@ impl Write for Channel {
 impl From<Handle> for Channel {
     fn from(handle: Handle) -> Channel {
         Channel(os::launch::channel_from(handle.0))
+    }
+}
+
+impl Channel {
+    /// The control socket a host process under Wine was handed as its standard input: a
+    /// Unix socket of meloet's, which Wine shows as a file.
+    #[cfg(windows)]
+    pub fn from_wine(handle: Handle) -> Channel {
+        Channel(os::launch::wine_channel_from(handle.0))
     }
 }
 

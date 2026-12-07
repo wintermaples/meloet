@@ -10,6 +10,8 @@
 //! - [`presets`]: where a plugin's presets are and how VST3 and LV2 preset files are read
 //!   and written.
 //! - [`surge`]: Surge XT's patch inside a plugin state, its patch files and its modulation.
+//! - [`winpath`]: a Linux path as Wine names it.
+//! - [`wine`]: Windows plugins on Linux, through meloet's own Windows host process under Wine.
 
 pub mod category;
 pub mod ipc;
@@ -18,6 +20,8 @@ pub mod launch;
 pub mod presets;
 pub mod scan;
 pub mod surge;
+pub mod wine;
+pub mod winpath;
 pub mod wire;
 
 #[cfg(target_os = "linux")]

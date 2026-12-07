@@ -60,6 +60,10 @@ pub(crate) fn hand_file(file: &File) -> io::Result<Stdio> {
     Ok(Stdio::from(file.try_clone()?))
 }
 
+pub(crate) fn wine_channel_from(handle: Handle) -> Channel {
+    channel_from(handle)
+}
+
 pub(crate) fn file_from(handle: Handle) -> File {
     File::from(handle)
 }

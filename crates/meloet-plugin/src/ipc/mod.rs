@@ -218,6 +218,16 @@ struct SlotWords {
 }
 const _: () = assert!(std::mem::size_of::<SlotWords>() == SLOT_WORDS_LEN);
 
+/// The Linux paths a host process under Wine opens ([`Mapping::wine_paths`]).
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone)]
+pub struct WinePaths {
+    /// `/proc/<pid>/fd/<n>` of the memfd.
+    pub memory: std::path::PathBuf,
+    /// The folder of the FIFOs `bell` and `done-<slot>`.
+    pub wakes: std::path::PathBuf,
+}
+
 /// The shared memory, mapped. Shared by the ends of its slots through an `Arc`; unmapped when
 /// the last one goes (never on the audio thread: the engine hands retired things back to the
 /// control side).
@@ -303,6 +313,36 @@ impl Mapping {
         mapping.wakes = Wakes::open(&mapping.memory, geometry.slots)?;
         mapping.geometry = geometry;
         Ok(mapping)
+    }
+
+    /// As [`Mapping::create`], for a host process under Wine (`crate::wine`): the same memfd,
+    /// and wakes through FIFOs in a private folder of their own. The child opens both by the
+    /// paths of [`Mapping::wine_paths`].
+    #[cfg(target_os = "linux")]
+    pub fn create_for_wine(geometry: Geometry) -> Result<Mapping, IpcError> {
+        let _ = geometry;
+        Err(IpcError::Os(std::io::ErrorKind::Unsupported.into()))
+    }
+
+    /// The Linux paths a host process under Wine opens: the memory and the wakes' folder.
+    /// `None` for a mapping not made by [`Mapping::create_for_wine`], and for the folder
+    /// once [`Mapping::forget_wine_dir`] removed it.
+    #[cfg(target_os = "linux")]
+    pub fn wine_paths(&self) -> Option<WinePaths> {
+        None
+    }
+
+    /// Removes the wakes' folder; what was opened from it stays open. Once the host process
+    /// answered its hello, it has opened everything.
+    #[cfg(target_os = "linux")]
+    pub fn forget_wine_dir(&self) {}
+
+    /// In a host process under Wine: maps the memory at the Windows path `memory` and opens
+    /// the wakes in the folder at the Windows path `wakes` ([`Mapping::wine_paths`]).
+    #[cfg(windows)]
+    pub fn attach_wine(memory: &str, wakes: &str) -> Result<Mapping, IpcError> {
+        let _ = (memory, wakes);
+        Err(IpcError::Os(std::io::ErrorKind::Unsupported.into()))
     }
 
     fn map(memory: Memory, len: usize, geometry: Geometry) -> Result<Mapping, IpcError> {

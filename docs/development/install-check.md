@@ -16,6 +16,7 @@ sudo apt install ./meloet_0.9.0_amd64.deb
 
 - [ ] It installs together with the parts it depends on, and ends with no errors.
 - [ ] `ls -l /usr/bin/meloet /usr/bin/meloet-plughost` shows both.
+- [ ] `ls -l /usr/lib/meloet/wine/meloet-plughost.exe` shows it, as `-rw-r--r--` (the Windows plugin host for Wine).
 - [ ] `ls /usr/share/doc/meloet/` has `LICENSE` and `NOTICE`.
 - [ ] 「meloet」 is in the list of apps (the icon is a white 「m」 and a yellow note on a black square with round corners).
 
@@ -60,6 +61,15 @@ First install one VST3 plugin (for example, `sudo apt install surge-xt` may not 
 - [ ] Add the plugin: it plays from the keyboard (an instrument) or changes the sound (an effect).
 - [ ] The plugin window opens.
 - [ ] `ps -ef | grep meloet-plughost` shows the process that runs the plugin.
+- [ ] With no Windows plugin anywhere, `ls ~/.local/share/meloet/wine` finds nothing (meloet makes no Wine prefix), whether Wine is installed or not.
+
+### 5-1. Windows plugins through Wine (only on a PC with Wine 11 or later)
+
+Install Wine 11 or later (for example from WineHQ), then a 64-bit Windows VST3 plugin, with its Windows installer, into meloet's prefix: `WINEPREFIX=~/.local/share/meloet/wine wine <installer.exe>`.
+
+- [ ] Start meloet from the terminal: the plugin is under 「あとから入れたもの」 on the shelf (the first time, the terminal says that Wine made the prefix ready, after tens of seconds).
+- [ ] Add the plugin: it plays or changes the sound, and its window opens as a window of its own.
+- [ ] `ps -ef | grep meloet-plughost.exe` shows the process under Wine.
 
 ## 6. Save and open
 
@@ -86,7 +96,7 @@ Use the song saved in step 6 (`~/ミュージック/meloet/<song name>/<song nam
 sudo apt remove meloet
 ```
 
-- [ ] It ends with no errors. `/usr/bin/meloet` and `/usr/bin/meloet-plughost` are gone.
+- [ ] It ends with no errors. `/usr/bin/meloet`, `/usr/bin/meloet-plughost` and `/usr/lib/meloet/wine/meloet-plughost.exe` are gone.
 - [ ] It is gone from the list of apps.
 - [ ] `ls /usr/share/mime/packages/meloet.xml /usr/share/applications/meloet.desktop` finds neither.
 - [ ] `xdg-mime query filetype <the song file>` no longer prints `application/x-meloet` (a JSON or text type instead), and `xdg-mime query default application/x-meloet` prints nothing.

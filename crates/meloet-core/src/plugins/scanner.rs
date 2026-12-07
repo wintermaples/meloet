@@ -14,8 +14,10 @@
 //! kind would be the same.
 //!
 //! A Windows bundle ([`WineOptions::host_of`]) is scanned by the Windows host process under
-//! Wine, after meloet's prefix is made ready, and its record says so; without Wine it is not
-//! scanned at all, and what was recorded of it before goes (docs/architecture.md 20-17).
+//! Wine, after meloet's prefix is made ready, and its record says so; without a Wine that runs
+//! plugins (none found, switched off, or older than 11.0: [`WineOptions::usable`], asked when
+//! the first Windows bundle is met) it is not scanned at all, and what was recorded of it
+//! before goes (docs/architecture.md 20-17).
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -66,8 +68,8 @@ struct Context {
 }
 
 impl Context {
-    /// What the bundle is scanned in; `None` for a Windows bundle that cannot be: without
-    /// Wine, or with a path Wine has no name for.
+    /// What the bundle is scanned in; `None` for a Windows bundle that cannot be: without a
+    /// Wine that runs plugins, or with a path Wine has no name for.
     fn host_of(&self, path: &Path, format: PluginFormat) -> Option<HostKind> {
         let Some(options) = &self.wine else {
             return wine::host_of(path, format)
@@ -75,16 +77,22 @@ impl Context {
                 .then_some(HostKind::Native);
         };
         let host = options.host_of(path, format);
-        if host == HostKind::Wine
-            && let Err(e) = winpath::to_windows(path, Some(&options.prefix.join("drive_c")))
-        {
-            eprintln!(
-                "meloet: {} is not scanned: Wine has no name for it ({e})",
-                path.display()
-            );
-            return None;
+        if host == HostKind::Wine {
+            options.usable().ok()?;
+            if let Err(e) = winpath::to_windows(path, Some(&options.prefix.join("drive_c"))) {
+                eprintln!(
+                    "meloet: {} is not scanned: Wine has no name for it ({e})",
+                    path.display()
+                );
+                return None;
+            }
         }
         Some(host)
+    }
+
+    /// Whether Windows plugins are scanned and load: there is a Wine that runs them.
+    fn wine_usable(&self) -> bool {
+        (self.wine.as_ref()).is_some_and(|options| options.usable().is_ok())
     }
 
     /// The prefix is made ready before the first Windows bundle of a job is scanned; when it
@@ -262,7 +270,7 @@ fn run_job(context: &Context, job: ScanJob) {
                 })
                 .collect();
             let in_places = |b: &&BundleRecord| places.iter().any(|p| b.path.starts_with(p));
-            let without_wine = |b: &&BundleRecord| !b.host.is_native() && context.wine.is_none();
+            let without_wine = |b: &&BundleRecord| !b.host.is_native() && !context.wine_usable();
             let gone = job
                 .known
                 .bundles
@@ -1049,9 +1057,10 @@ mod tests {
 
     /// A Windows bundle (in meloet's prefix, or with only a Windows library, or a single
     /// file) is scanned by the Windows host under Wine and recorded so; a bundle for Linux
-    /// beside it by the native host as before. Without Wine the Windows bundles are not
-    /// scanned and their records go. Wine and both hosts are scripts here that write what the
-    /// hosts would.
+    /// beside it by the native host as before. Nothing of Wine runs, and no prefix is made,
+    /// while there is no Windows bundle. Without Wine, or with one older than 11.0, the
+    /// Windows bundles are not scanned and their records go. Wine and both hosts are scripts
+    /// here that write what the hosts would.
     #[cfg(target_os = "linux")]
     #[test]
     fn windows_bundles_are_scanned_under_wine_and_not_without_it() {
@@ -1072,6 +1081,9 @@ mod tests {
         let linux = place.join("Both.vst3");
         lib(&linux, "x86_64-linux");
         lib(&linux, "x86_64-win");
+        let linux_place = root.join("linux");
+        let linux_only = linux_place.join("Linux.vst3");
+        lib(&linux_only, "x86_64-linux");
 
         let windows_plugin = PluginInfo {
             key: "vst3:DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD".parse().unwrap(),
@@ -1086,10 +1098,12 @@ mod tests {
         let root_text = root.to_str().unwrap();
         let wine = root.join("bin").join("wine");
         std::fs::create_dir_all(wine.parent().unwrap()).unwrap();
+        std::fs::write(root.join("version"), "wine-11.0\n").unwrap();
         script(
             &wine,
             &format!(
                 "#!/bin/sh\n\
+                 if [ \"$1\" = --version ]; then echo asked >> '{root_text}/asked'; exec cat '{root_text}/version'; fi\n\
                  if [ \"$1\" = wineboot ]; then echo \"$WINEARCH\" > '{root_text}/booted'; exit 0; fi\n\
                  printf '%s|%s\\n' \"$WINEPREFIX\" \"$*\" >> '{root_text}/wine-args'\n\
                  exec cat '{root_text}/wine-frames'\n"
@@ -1100,12 +1114,8 @@ mod tests {
             &exe,
             &format!("#!/bin/sh\nexec cat '{root_text}/native-frames'\n"),
         );
-        let wine_options = WineOptions::new(
-            wine,
-            "wine-11.0".into(),
-            PathBuf::from("/opt/meloet/meloet-plughost.exe"),
-            prefix.clone(),
-        );
+        let host_exe = PathBuf::from("/opt/meloet/meloet-plughost.exe");
+        let wine_options = || WineOptions::new(wine.clone(), host_exe.clone(), prefix.clone());
         let mut options = PluginOptions {
             host_exe: exe,
             cache_dir: None,
@@ -1113,8 +1123,17 @@ mod tests {
             scan_timeout: Duration::from_secs(10),
             child_env: Vec::new(),
             wait_for_screen: false,
-            wine: Some(wine_options),
+            wine: Some(wine_options()),
         };
+
+        let news = job(&options, vec![linux_place.clone()], ScanCache::default());
+        let found = records(&news);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].host, HostKind::Native);
+        for nothing in ["asked", "booted", "wine-args", "prefix/meloet-prefix.json"] {
+            assert!(!root.join(nothing).exists(), "{nothing}");
+        }
+
         let places = vec![prefix_place.clone(), place.clone()];
 
         let news = job(&options, places.clone(), ScanCache::default());
@@ -1133,7 +1152,12 @@ mod tests {
                 (windows_only.as_path(), HostKind::Wine, windows),
             ]
         );
-        // The prefix was made ready first, for 64 bits, with its places.
+        // Wine was asked its version once, and the prefix was made ready first, for 64
+        // bits, with its places.
+        assert_eq!(
+            std::fs::read_to_string(root.join("asked")).unwrap(),
+            "asked\n"
+        );
         assert_eq!(
             std::fs::read_to_string(root.join("booted")).unwrap(),
             "win64\n"
@@ -1183,15 +1207,34 @@ mod tests {
         );
         assert!(!root.join("wine-args").exists());
 
+        // The same with a Wine older than 11.0.
+        std::fs::write(root.join("version"), "wine-10.0 (Staging)\n").unwrap();
+        options.wine = Some(wine_options());
+        let mut known = ScanCache::default();
+        for record in found.clone() {
+            known.put(record);
+        }
+        let news = job(&options, places.clone(), known);
+        let Some(ScanNews::Counted { total, gone, .. }) = news.first() else {
+            panic!("{news:?}");
+        };
+        assert_eq!(*total, 0);
+        let mut gone = gone.clone();
+        gone.sort();
+        assert_eq!(
+            gone,
+            [in_prefix.clone(), single.clone(), windows_only.clone()]
+        );
+        assert!(!root.join("wine-args").exists());
+        assert_eq!(
+            std::fs::read_to_string(root.join("asked")).unwrap(),
+            "asked\nasked\n"
+        );
+
         // A Windows host that is none of this meloet's leaves the native scan as it was.
+        std::fs::write(root.join("version"), "wine-11.0\n").unwrap();
         std::fs::write(root.join("wine-frames"), []).unwrap();
-        options.wine = (WineOptions::new(
-            root.join("bin").join("wine"),
-            "wine-11.0".into(),
-            PathBuf::from("/opt/meloet/meloet-plughost.exe"),
-            prefix.clone(),
-        ))
-        .into();
+        options.wine = Some(wine_options());
         let news = job(&options, places, ScanCache::default());
         let found = records(&news);
         assert_eq!(found.len(), 1, "{found:?}");

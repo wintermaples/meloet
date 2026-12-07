@@ -6,8 +6,11 @@ import { t } from "../../text";
 import generated from "./generated/licenses.json";
 
 export interface Part {
-  /** `vendored`: other people's source copied as it is into a meloet crate (C++ headers and so on). */
-  kind: "crate" | "npm" | "vendored";
+  /**
+   * `vendored`: other people's source copied as it is into a meloet crate (C++ headers and so on).
+   * `linked`: objects from outside Rust that the linker puts into a program (licenses/wine-host.json).
+   */
+  kind: "crate" | "npm" | "vendored" | "linked";
   name: string;
   version: string;
   license: string;
@@ -36,22 +39,30 @@ export interface Upstream {
   version?: string;
   vendored?: unknown;
 }
+/** Objects from outside Rust linked into the plugin host that runs under Wine (mingw-w64, libgcc). */
+export interface Linked {
+  name: string;
+  version: string;
+  license: string;
+}
 export interface LicenseList {
   meloet: { version: string; license: string };
   sounds: SoundCredit[];
   fonts: Font[];
   upstream?: Upstream[];
+  linked?: Linked[];
   parts: Part[];
 }
 
 export const licenseList = generated as LicenseList;
 
-/** All part rows: cargo and npm parts, and copied sources (Signalsmith Stretch and so on). */
+/** All part rows: cargo and npm parts, copied sources (Signalsmith Stretch and so on) and linked objects (mingw-w64 and so on). */
 export function allParts(list: LicenseList): Part[] {
   const vendored: Part[] = (list.upstream ?? []).flatMap((u) =>
     u.vendored && u.name && u.version ? [{ kind: "vendored" as const, name: u.name, version: u.version, license: u.license }] : [],
   );
-  return [...list.parts, ...vendored];
+  const linked: Part[] = (list.linked ?? []).map((p) => ({ kind: "linked" as const, name: p.name, version: p.version, license: p.license }));
+  return [...list.parts, ...vendored, ...linked];
 }
 
 /** The name that links a row and its full text. */

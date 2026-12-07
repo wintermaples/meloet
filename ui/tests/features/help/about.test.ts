@@ -6,6 +6,7 @@ import { fakeState } from "../../../scenes";
 import AboutDialog from "../../../src/features/help/AboutDialog.svelte";
 import { about, aboutBack, closeAbout, openAbout } from "../../../src/state/about.svelte";
 import {
+  allParts,
   forgetTexts,
   fullText,
   licenseGroup,
@@ -148,6 +149,12 @@ describe("the generated list (generated/licenses.json)", () => {
     ]);
     expect(licenseList.parts.some((p) => p.name.startsWith("@fontsource/"))).toBe(false);
     expect(licenseList.parts.length).toBeGreaterThan(100);
+  });
+
+  it("the objects linked into the plugin host under Wine (licenses/wine-host.json) are rows of their own", () => {
+    const wineHost = (JSON.parse(readRepoFile("licenses/wine-host.json")) as { wineHost: { title: string; license: string }[] }).wineHost;
+    const linked = allParts(licenseList).filter((p) => p.kind === "linked");
+    expect(linked.map((p) => [`${p.name} ${p.version}`, p.license])).toEqual(wineHost.map((w) => [/^(\S+ \S+) \(/.exec(w.title)![1], w.license]));
   });
 });
 

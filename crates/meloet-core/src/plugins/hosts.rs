@@ -1265,7 +1265,8 @@ impl Run {
         }
     }
 
-    fn start_proc(&mut self, key: &PluginKey, host: HostKind) -> Result<usize, HostError> {
+    fn start_proc(&mut self, spec: &LoadSpec) -> Result<usize, HostError> {
+        let (key, host) = (&spec.key, spec.host);
         let start = |e: &dyn std::fmt::Display| HostError::Start(e.to_string());
         let (ours, theirs) = Channel::pair().map_err(|e| start(&e))?;
         let log = host_log(self.next);
@@ -1283,6 +1284,11 @@ impl Run {
                 let Some(options) = &self.options.wine else {
                     return Err(start(&"no Wine to run a Windows plugin under"));
                 };
+                // A plugin that is gone (its prefix taken away since it was scanned) neither
+                // asks Wine nor makes the prefix again.
+                if !spec.bundle.exists() {
+                    return Err(start(&format!("{} is not there", spec.bundle.display())));
+                }
                 options.prepare().map_err(HostError::Start)?;
                 let map = wine::mapping(self.options.geometry).map_err(|e| start(&e))?;
                 let env = &self.options.env;
@@ -1373,7 +1379,7 @@ impl Run {
         };
         let at = match self.procs.iter().position(free) {
             Some(at) => at,
-            None => self.start_proc(&spec.key, spec.host)?,
+            None => self.start_proc(spec)?,
         };
         let proc = &mut self.procs[at];
         let home = proc.id;
@@ -1825,10 +1831,32 @@ mod tests {
             let _ = tx.send(answer.map(|loaded| loaded.id));
         });
         let block = Arc::new(PluginBlock::default());
-        run.answer(Ask::Load(spec, StartState::Fresh, block, done));
+        run.answer(Ask::Load(
+            spec.clone(),
+            StartState::Fresh,
+            block.clone(),
+            done,
+        ));
         assert!(matches!(rx.recv().unwrap(), Err(HostError::Start(_))));
         assert_eq!(run.procs.len(), 1, "no process was started");
         assert!(run.slots.is_empty());
+
+        // With Wine, a plugin whose bundle is gone asks Wine nothing and makes no prefix.
+        let prefix = crate::settings::temp_dir("hosts-wine-gone").join("prefix");
+        let wine = WineOptions::new("/nowhere/wine".into(), "/nowhere/x.exe".into(), prefix);
+        run.options.wine = Some(wine.clone());
+        let (tx, rx) = mpsc::channel();
+        let done = Box::new(move |answer: Result<Loaded, HostError>| {
+            let _ = tx.send(answer.map(|loaded| loaded.id));
+        });
+        run.answer(Ask::Load(spec, StartState::Fresh, block, done));
+        let answer = rx.recv().unwrap();
+        assert!(
+            matches!(&answer, Err(HostError::Start(why)) if why.contains("is not there")),
+            "{answer:?}"
+        );
+        assert!(!wine.prefix.exists());
+        assert_eq!(run.procs.len(), 1, "no process was started");
         let mut asked = [0u8; 1];
         assert_eq!(
             theirs.read_now(&mut asked).unwrap_err().kind(),

@@ -4,8 +4,9 @@
 #   scripts/check-release.sh            the page and the release programs without the hooks
 #   scripts/check-release.sh --no-dev   only that (skips the build with the hooks and the page of the
 #                                       fake scenes, which show that the names looked for are the right ones)
-# Builds ui/dist, ui/dist-scenes and target/release/{meloet,meloet-plughost,meloet-mcp}. The build with
-# the hooks comes first, so that both are left as they are handed out.
+# Builds ui/dist, ui/dist-scenes and target/release/{meloet,meloet-plughost,meloet-mcp}, and with
+# mingw-w64 the Windows plugin host of the deb. The build with the hooks comes first, so that both are
+# left as they are handed out.
 set -euo pipefail
 
 dev=1
@@ -22,8 +23,10 @@ target=${CARGO_TARGET_DIR:-$root/target}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# Every MELOET_ name is a hook; the other names are the hooks' own.
+# Every MELOET_ name is a hook but the person's settings for Windows plugins under Wine
+# (docs/architecture.md 20-17), which are taken out first; the other names are the hooks' own.
 rust_names='MELOET_|devhooks|measure_enabled|measure_report|ui_script|key-to-sound\.json|vocal-faults\.log|urn:meloet:fake'
+person_names='MELOET_WINE(_PLUGHOST_EXE|_PREFIX|_HOST)?'
 page_names='MELOET_|measure_enabled|measure_report|ui_script|uiScript|__meloetMeasure|key-to-screen|frame-times|pr-scroll'
 # What the build with the hooks must show, one name from each place.
 rust_must=(MELOET_PIPE MELOET_UI_SCRIPT MELOET_MEASURE_DIR MELOET_STATE_DIR MELOET_ACCEPT_VIRTUAL MELOET_PACK_ORIGIN MELOET_UPDATE_URL MELOET_ENGINE_RT MELOET_ENGINE_WORKERS MELOET_ENGINE_SHARE devhooks measure_report)
@@ -94,15 +97,27 @@ if grep -rnoE "$page_names" ui/dist; then fail "ui/dist has the names above"; fi
 scripts/check-no-scenes.sh ui/dist || fail "ui/dist holds the fake scenes"
 build_programs 0
 for program in meloet meloet-plughost meloet-mcp; do
-  if strings -n 6 "$target/release/$program" | grep -E "$rust_names" | sort | uniq -c; then
+  if strings -n 6 "$target/release/$program" | sed -E "s/$person_names//g" | grep -E "$rust_names" | sort | uniq -c; then
     fail "target/release/$program has the names above"
   fi
 done
+# The Windows plugin host the deb carries (scripts/build-deb.sh), where it can be built here.
+wine_exe="$target/x86_64-pc-windows-gnu/release/meloet-plughost.exe"
+if rustup target list --installed 2>/dev/null | grep -qx x86_64-pc-windows-gnu &&
+  command -v x86_64-w64-mingw32-gcc >/dev/null; then
+  scripts/build-wine-plughost.sh --release >"$work/wine.log" 2>&1 || { cat "$work/wine.log" >&2; exit 1; }
+  if strings -n 6 "$wine_exe" | grep -E "$rust_names" | sort | uniq -c; then
+    fail "$wine_exe has the names above"
+  fi
+else
+  echo "check-release: skipped meloet-plughost.exe (needs rustup target x86_64-pc-windows-gnu and x86_64-w64-mingw32-gcc)"
+  wine_exe=
+fi
 embedded_page
 if ls "$work/embedded/assets" | grep -q '^start-'; then fail "the page inside meloet has the chunk of ui/src/dev"; fi
 if grep -rnoE "$page_names" "$work/embedded"; then fail "the page inside meloet has the names above"; fi
 scripts/check-no-scenes.sh "$work/embedded" || fail "the page inside meloet holds the fake scenes"
-ls -l "$target/release/meloet" "$target/release/meloet-plughost" "$target/release/meloet-mcp"
+ls -l "$target/release/meloet" "$target/release/meloet-plughost" "$target/release/meloet-mcp" ${wine_exe:+"$wine_exe"}
 
 if [ "$failed" = 1 ]; then exit 1; fi
 echo "== the release carries no development hook"

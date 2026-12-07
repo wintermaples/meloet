@@ -1,5 +1,6 @@
 use std::io;
-use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::path::PathBuf;
 use std::process::Stdio;
 
 /// A memfd.
@@ -81,6 +82,17 @@ impl Memory {
 
     pub(crate) fn hand(&self) -> io::Result<Stdio> {
         super::launch::hand(self.0.as_fd())
+    }
+
+    /// The number of the memfd in this process.
+    pub(crate) fn raw_fd(&self) -> RawFd {
+        self.0.as_raw_fd()
+    }
+
+    /// The path any process of this user opens the memfd by, while this one holds it: how
+    /// a host process under Wine, which is handed no descriptor, gets at it.
+    pub(crate) fn proc_path(&self) -> PathBuf {
+        PathBuf::from(format!("/proc/{}/fd/{}", std::process::id(), self.raw_fd()))
     }
 
     #[cfg(test)]

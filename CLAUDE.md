@@ -168,6 +168,8 @@ cargo test -p meloet-ai --test surge -- --ignored --test-threads 1  # Surge XT p
 MELOET_PARAMS_OUTPUT=<output id> cargo test -p meloet-ai --test params -- --ignored  # choices and 50 sets on Surge XT and ZamComp; the sound runs only when MELOET_PARAMS_OUTPUT names an output (=list prints the ids); also effects_of_this_pc
 cargo test -p meloet-ai --release --test analyze -- --ignored --nocapture  # time of analyze_bands and measure_mix (16 bars × 6 tracks)
 cargo test -p meloet-plughost --features dev-hooks --test real_keynames -- --ignored  # also --test real_params, --test presets: the same in the plugin host alone
+scripts/build-wine-plughost.sh [--release] [--features dev-hooks]  # the Windows plugin host and the test VST3 for Wine (x86_64-pc-windows-gnu; needs mingw-w64)
+MELOET_WINE=/usr/bin/wine MELOET_WINE_PLUGHOST_EXE=$PWD/target/x86_64-pc-windows-gnu/debug/meloet-plughost.exe cargo test -p meloet-plughost --features dev-hooks --test wine -- --ignored --test-threads 1  # the host under Wine (architecture 20-17; Wine 11 or later)
 tools/measure/plugin-stop.sh / open-play-save.sh            # tests that stop plugins, tests that save and open
 python3 -I tools/measure/window-rounds.py ...               # plugin windows dozens of times, 15-C hundreds of times
 python3 -I tools/measure/make_song.py ... [--tracks N] [--instruments plugin,sf2,builtin --plugin <name> --sf2 <file> --effect-plugin <name>]  # songs for tests

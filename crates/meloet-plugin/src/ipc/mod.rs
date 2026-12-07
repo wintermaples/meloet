@@ -64,6 +64,8 @@
 //! looks whether anyone sleeps on it. So one of the two always sees the other. What the
 //! sleep and the wake themselves are belongs to the OS (`Wakes`): a futex on the word on
 //! Linux, a semaphore beside the word on Windows, where the rest of the argument is written.
+//! Between meloet on Linux and a host process under Wine it is a byte in a FIFO
+//! ([`Mapping::create_for_wine`]), a token as the semaphore's.
 //!
 //! The engine trusts nothing the host process writes: it keeps the geometry and its own ring
 //! positions in its own memory, and every length and position read from the shared memory is
@@ -218,6 +220,16 @@ struct SlotWords {
 }
 const _: () = assert!(std::mem::size_of::<SlotWords>() == SLOT_WORDS_LEN);
 
+/// The Linux paths a host process under Wine opens ([`Mapping::wine_paths`]).
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone)]
+pub struct WinePaths {
+    /// `/proc/<pid>/fd/<n>` of the memfd.
+    pub memory: std::path::PathBuf,
+    /// The folder of the FIFOs `bell` and `done-<slot>`.
+    pub wakes: std::path::PathBuf,
+}
+
 /// The shared memory, mapped. Shared by the ends of its slots through an `Arc`; unmapped when
 /// the last one goes (never on the audio thread: the engine hands retired things back to the
 /// control side).
@@ -240,11 +252,18 @@ impl Mapping {
     /// Makes the memory, of a size that cannot change, maps it and writes the header.
     /// Every page is touched here, so the audio thread never meets a page for the first time.
     pub fn create(geometry: Geometry) -> Result<Mapping, IpcError> {
+        Mapping::create_with(geometry, Wakes::make)
+    }
+
+    fn create_with(
+        geometry: Geometry,
+        wakes: impl FnOnce(&Memory, u32) -> std::io::Result<Wakes>,
+    ) -> Result<Mapping, IpcError> {
         geometry.validate()?;
         let len = geometry.total_len();
         let memory = Memory::create(len)?;
         let mut mapping = Mapping::map(memory, len, geometry)?;
-        mapping.wakes = Wakes::make(&mapping.memory, geometry.slots)?;
+        mapping.wakes = wakes(&mapping.memory, geometry.slots)?;
         let header = mapping.header();
         header.version.store(IPC_VERSION, Relaxed);
         header.max_frames.store(geometry.max_frames, Relaxed);
@@ -266,7 +285,16 @@ impl Mapping {
     /// Maps memory made by [`Mapping::create`] in another process, and reads the geometry
     /// from its header. Refuses anything whose header and size do not agree.
     pub fn attach(memory: Handle) -> Result<Mapping, IpcError> {
-        let memory = Memory::from_handle(memory.0);
+        Mapping::attach_with(Memory::from_handle(memory.0), |mapping, slots| {
+            Wakes::open(&mapping.memory, slots)
+        })
+    }
+
+    /// `wakes` opens the wakes of the mapping, whose header was found good, for its slots.
+    fn attach_with(
+        memory: Memory,
+        wakes: impl FnOnce(&Mapping, u32) -> std::io::Result<Wakes>,
+    ) -> Result<Mapping, IpcError> {
         let len = memory.len()?;
         if len < HEADER_LEN {
             return Err(IpcError::Header("too small"));
@@ -300,9 +328,47 @@ impl Mapping {
         if geometry.total_len() != len {
             return Err(IpcError::Header("size"));
         }
-        mapping.wakes = Wakes::open(&mapping.memory, geometry.slots)?;
+        mapping.wakes = wakes(&mapping, geometry.slots)?;
         mapping.geometry = geometry;
         Ok(mapping)
+    }
+
+    /// As [`Mapping::create`], for a host process under Wine (`crate::wine`): the same memfd,
+    /// and wakes through FIFOs in a private folder of their own. The child opens both by the
+    /// paths of [`Mapping::wine_paths`].
+    #[cfg(target_os = "linux")]
+    pub fn create_for_wine(geometry: Geometry) -> Result<Mapping, IpcError> {
+        Mapping::create_with(geometry, |_, slots| Wakes::fifo(slots))
+    }
+
+    /// The Linux paths a host process under Wine opens: the memory and the wakes' folder.
+    /// `None` for a mapping not made by [`Mapping::create_for_wine`], and for the folder
+    /// once [`Mapping::forget_wine_dir`] removed it.
+    #[cfg(target_os = "linux")]
+    pub fn wine_paths(&self) -> Option<WinePaths> {
+        Some(WinePaths {
+            wakes: self.wakes.fifo_dir()?,
+            memory: self.memory.proc_path(),
+        })
+    }
+
+    /// Removes the wakes' folder; what was opened from it stays open. Once the host process
+    /// answered its hello, it has opened everything.
+    #[cfg(target_os = "linux")]
+    pub fn forget_wine_dir(&self) {
+        self.wakes.forget_fifo_dir();
+    }
+
+    /// In a host process under Wine: maps the memory at the Windows path `memory` and opens
+    /// the wakes in the folder at the Windows path `wakes` ([`Mapping::wine_paths`]).
+    #[cfg(windows)]
+    pub fn attach_wine(memory: &str, wakes: &str) -> Result<Mapping, IpcError> {
+        Mapping::attach_with(Memory::wine(memory)?, |mapping, slots| {
+            let sleepers: *const AtomicU32 = &mapping.header().plugin_waiting;
+            // SAFETY: the word is in the mapping, which is unmapped only after its wakes are
+            // gone (`Drop`).
+            unsafe { Wakes::wine(wakes, slots, sleepers) }
+        })
     }
 
     fn map(memory: Memory, len: usize, geometry: Geometry) -> Result<Mapping, IpcError> {
@@ -384,6 +450,8 @@ impl Mapping {
 
 impl Drop for Mapping {
     fn drop(&mut self) {
+        // The wakes go first: under Wine a thread of theirs looks at a word of the mapping.
+        self.wakes = Wakes::none();
         // SAFETY: the range was mapped by `map` and nothing refers to it any more.
         unsafe { shm::unmap(self.ptr, self.len) };
     }
@@ -719,5 +787,65 @@ mod shared_tests {
             Mapping::attach(made.memory.handle()),
             Err(IpcError::Geometry("slots"))
         ));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_mapping_for_wine_names_its_memory_and_the_folder_of_its_wakes() {
+        use std::os::unix::fs::{FileExt, FileTypeExt, PermissionsExt};
+
+        let made = Mapping::create_for_wine(geometry()).unwrap();
+        let paths = made.wine_paths().unwrap();
+        // The memory: the very memfd, by a path of this process's descriptors.
+        let fd_dir = format!("/proc/{}/fd", std::process::id());
+        assert_eq!(paths.memory.parent(), Some(std::path::Path::new(&fd_dir)));
+        let memory = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&paths.memory)
+            .unwrap();
+        assert_eq!(memory.metadata().unwrap().len(), made.len() as u64);
+        let mut word = [0u8; 4];
+        memory.read_exact_at(&mut word, 0).unwrap();
+        assert_eq!(u32::from_le_bytes(word), MAGIC);
+        memory.read_exact_at(&mut word, 16).unwrap();
+        assert_eq!(u32::from_le_bytes(word), geometry().slots);
+        memory.write_all_at(&77u32.to_le_bytes(), 32).unwrap();
+        assert_eq!(made.header().bell.load(Relaxed), 77);
+
+        // The wakes: a folder of this user alone with the bell and a FIFO for each slot.
+        let mode = |path: &std::path::Path| {
+            let meta = std::fs::symlink_metadata(path).unwrap();
+            (
+                meta.file_type().is_fifo(),
+                meta.permissions().mode() & 0o777,
+            )
+        };
+        assert_eq!(mode(&paths.wakes), (false, 0o700));
+        let mut names: Vec<_> = std::fs::read_dir(&paths.wakes)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        let slots = (0..geometry().slots).map(|slot| format!("done-{slot}"));
+        let expected: Vec<_> = ["bell".to_string()].into_iter().chain(slots).collect();
+        assert_eq!(names, expected);
+        for name in &names {
+            assert_eq!(mode(&paths.wakes.join(name)), (true, 0o600));
+        }
+
+        // Another mapping has a folder of its own; one for a native host has none.
+        let other = Mapping::create_for_wine(geometry()).unwrap();
+        let others = other.wine_paths().unwrap();
+        assert_ne!(others.wakes, paths.wakes);
+        assert_ne!(others.memory, paths.memory);
+        assert!(Mapping::create(geometry()).unwrap().wine_paths().is_none());
+
+        made.forget_wine_dir();
+        assert!(!paths.wakes.exists());
+        assert!(made.wine_paths().is_none());
+        made.forget_wine_dir();
+        drop(other);
+        assert!(!others.wakes.exists());
     }
 }

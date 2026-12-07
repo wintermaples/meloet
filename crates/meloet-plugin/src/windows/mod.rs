@@ -51,3 +51,4 @@ pub(crate) fn wait_ms(limit: Duration) -> u32 {
     let ms = limit.as_nanos().div_ceil(1_000_000);
     ms.min(u128::from(INFINITE - 1)) as u32
 }
+pub(crate) mod wine;

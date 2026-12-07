@@ -5,3 +5,4 @@ pub(crate) mod presets;
 mod scan;
 pub(crate) mod shm;
 pub(crate) mod wake;
+pub(crate) mod wine;

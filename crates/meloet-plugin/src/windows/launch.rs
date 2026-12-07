@@ -46,7 +46,7 @@ use crate::launch::Handed;
 
 pub(crate) use super::channel::{
     Channel, channel_from, flush, pair, read, read_now, set_read_timeout, set_write_timeout,
-    wait_readable, wait_readable_with, wait_writable, write, write_now,
+    wait_readable, wait_readable_with, wait_writable, wine_channel_from, write, write_now,
 };
 
 /// A handle of this process.
@@ -218,6 +218,16 @@ pub(crate) fn is_socket(handle: &Handle) -> bool {
     }
 }
 
+/// Under Wine: whether `handle` is a Unix socket, as the control channel is. Wine shows a
+/// socket or a FIFO it was handed as a file whose type is a pipe (`get_device_info` of Wine
+/// 11.0's `ntdll`), but not as a named pipe: [`is_socket`] would say no. A console says no.
+pub(crate) fn is_wine_socket(handle: &Handle) -> bool {
+    // SAFETY: a live handle; only its type is asked for.
+    let kind = unsafe { GetFileType(handle.as_raw_handle()) };
+    eprintln!("meloet-plughost: the control channel is a file of type {kind} under Wine");
+    kind == FILE_TYPE_PIPE
+}
+
 /// When a process began, in the 100 ns of a FILETIME.
 fn began(process: HANDLE) -> Option<u64> {
     let mut times = [FILETIME::default(); 4];
@@ -229,7 +239,7 @@ fn began(process: HANDLE) -> Option<u64> {
     Some(u64::from(times[0].dwHighDateTime) << 32 | u64::from(times[0].dwLowDateTime))
 }
 
-fn end_now() -> ! {
+pub(crate) fn end_now() -> ! {
     // SAFETY: ends this process at once, without running what its libraries registered for
     // the end.
     unsafe { TerminateProcess(GetCurrentProcess(), 0) };

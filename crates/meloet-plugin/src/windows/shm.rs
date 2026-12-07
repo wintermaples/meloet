@@ -26,6 +26,7 @@ use windows_sys::Win32::System::Memory::{
 
 use super::Tag;
 use super::security::UNNAMED;
+use super::wine::shm::WineMemory;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -40,8 +41,78 @@ const TAIL_LEN: usize = size_of::<Tail>();
 /// The pages of x86-64 and of ARM64 Windows.
 const PAGE: usize = 4096;
 
+/// The memory of a mapping: a section, or in a host process under Wine the file meloet on
+/// Linux made (`super::wine::shm`).
+pub(crate) enum Memory {
+    Section(Section),
+    Wine(WineMemory),
+}
+
+impl Memory {
+    pub(crate) fn create(len: usize) -> io::Result<Memory> {
+        Section::create(len).map(Memory::Section)
+    }
+
+    pub(crate) fn from_handle(handle: super::launch::Handle) -> Memory {
+        Memory::Section(Section(handle))
+    }
+
+    /// The memory at `path`, a Windows path of Wine for a file of Linux.
+    pub(crate) fn wine(path: &str) -> io::Result<Memory> {
+        WineMemory::open(path).map(Memory::Wine)
+    }
+
+    /// The bytes the mapping's maker asked for.
+    pub(crate) fn len(&self) -> io::Result<usize> {
+        match self {
+            Memory::Section(section) => section.len(),
+            Memory::Wine(file) => file.len(),
+        }
+    }
+
+    /// What the names of this memory's wakes differ by. Only a section has one.
+    pub(crate) fn tag(&self) -> io::Result<Tag> {
+        match self {
+            Memory::Section(section) => section.tag(),
+            Memory::Wine(_) => Err(io::ErrorKind::Unsupported.into()),
+        }
+    }
+
+    pub(crate) fn sealed(&self) -> bool {
+        match self {
+            Memory::Section(section) => section.sealed(),
+            Memory::Wine(file) => file.sealed(),
+        }
+    }
+
+    /// Maps the memory, which must hold `len` bytes. Every page of them is touched here, and
+    /// locked where this process may lock that much.
+    pub(crate) fn map(&self, len: usize) -> io::Result<*mut u8> {
+        match self {
+            Memory::Section(section) => section.map(len),
+            Memory::Wine(file) => file.map(len),
+        }
+    }
+
+    /// For a child's standard output. Only a section is handed on.
+    pub(crate) fn hand(&self) -> io::Result<Stdio> {
+        match self {
+            Memory::Section(section) => section.hand(),
+            Memory::Wine(_) => Err(io::ErrorKind::Unsupported.into()),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn handle(&self) -> crate::launch::Handle {
+        match self {
+            Memory::Section(section) => section.handle(),
+            Memory::Wine(_) => panic!("not a section"),
+        }
+    }
+}
+
 /// A section.
-pub(crate) struct Memory(OwnedHandle);
+pub(crate) struct Section(OwnedHandle);
 
 /// The whole section, mapped until dropped.
 struct View {
@@ -111,9 +182,9 @@ impl Drop for View {
     }
 }
 
-impl Memory {
+impl Section {
     /// A section of `len` bytes and its tail, all zero but the tail.
-    pub(crate) fn create(len: usize) -> io::Result<Memory> {
+    fn create(len: usize) -> io::Result<Section> {
         let whole = len
             .checked_add(TAIL_LEN)
             .ok_or(io::ErrorKind::InvalidInput)? as u64;
@@ -132,7 +203,7 @@ impl Memory {
             return Err(io::Error::last_os_error());
         }
         // SAFETY: a new handle nobody else owns.
-        let memory = Memory(unsafe { OwnedHandle::from_raw_handle(section) });
+        let memory = Section(unsafe { OwnedHandle::from_raw_handle(section) });
         let view = View::of(&memory.0)?;
         let tag = Tag::new();
         // SAFETY: inside the view and aligned (see `read_tail`); nobody else has the section yet.
@@ -147,17 +218,12 @@ impl Memory {
         Ok(memory)
     }
 
-    pub(crate) fn from_handle(handle: super::launch::Handle) -> Memory {
-        Memory(handle)
-    }
-
-    /// The bytes [`Memory::create`] was asked for.
-    pub(crate) fn len(&self) -> io::Result<usize> {
+    /// The bytes [`Section::create`] was asked for.
+    fn len(&self) -> io::Result<usize> {
         Ok(View::of(&self.0)?.read_tail()?.len as usize)
     }
 
-    /// What the names of this memory's wakes differ by.
-    pub(crate) fn tag(&self) -> io::Result<Tag> {
+    fn tag(&self) -> io::Result<Tag> {
         let tail = View::of(&self.0)?.read_tail()?;
         Ok(Tag {
             pid: tail.pid,
@@ -167,36 +233,43 @@ impl Memory {
     }
 
     /// A section never shrinks or grows.
-    pub(crate) fn sealed(&self) -> bool {
+    fn sealed(&self) -> bool {
         true
     }
 
-    /// Maps the section, which must hold `len` bytes. Every page of them is touched here, and
-    /// locked where this process may lock that much.
-    pub(crate) fn map(&self, len: usize) -> io::Result<*mut u8> {
+    fn map(&self, len: usize) -> io::Result<*mut u8> {
         let view = View::of(&self.0)?;
         if len > view.len - TAIL_LEN {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        for at in (0..len).step_by(PAGE) {
-            // A write that changes nothing: the other process may be at this byte already.
-            // SAFETY: inside the view; a byte has no alignment.
-            unsafe { &*view.ptr.add(at).cast::<AtomicU8>() }.fetch_or(0, Relaxed);
-        }
-        // Best effort: more than the working set may hold stays only touched.
-        // SAFETY: the range is inside the view.
-        unsafe { VirtualLock(view.ptr.cast(), len) };
+        // SAFETY: the view is at least `len` bytes long.
+        unsafe { touch_and_lock(view.ptr, len) };
         Ok(view.keep())
     }
 
-    pub(crate) fn hand(&self) -> io::Result<Stdio> {
+    fn hand(&self) -> io::Result<Stdio> {
         Ok(Stdio::from(self.0.try_clone()?))
     }
 
     #[cfg(test)]
-    pub(crate) fn handle(&self) -> crate::launch::Handle {
+    fn handle(&self) -> crate::launch::Handle {
         crate::launch::Handle(self.0.try_clone().unwrap())
     }
+}
+
+/// Touches every page of a view and locks them where this process may lock that much.
+///
+/// # Safety
+/// `ptr` is a view at least `len` bytes long, mapped for writing.
+pub(super) unsafe fn touch_and_lock(ptr: *mut u8, len: usize) {
+    for at in (0..len).step_by(PAGE) {
+        // A write that changes nothing: the other process may be at this byte already.
+        // SAFETY: inside the view; a byte has no alignment.
+        unsafe { &*ptr.add(at).cast::<AtomicU8>() }.fetch_or(0, Relaxed);
+    }
+    // Best effort: more than the working set may hold stays only touched.
+    // SAFETY: the range is inside the view.
+    unsafe { VirtualLock(ptr.cast(), len) };
 }
 
 /// # Safety
@@ -213,7 +286,7 @@ pub(crate) mod test_memory {
 
     /// A section of `len` bytes; one is always sealed.
     pub(crate) fn memfd(len: usize, _sealed: bool) -> crate::launch::Handle {
-        crate::launch::Handle(Memory::create(len).unwrap().0)
+        crate::launch::Handle(Section::create(len).unwrap().0)
     }
 
     /// Writes `bytes` at the start of the memory.
@@ -239,13 +312,13 @@ mod tests {
             PAGE,
             3 * PAGE + 5,
         ] {
-            let made = Memory::create(len).unwrap();
+            let made = Section::create(len).unwrap();
             assert_eq!(made.len().unwrap(), len);
             let view = View::of(&made.0).unwrap();
             assert_eq!(view.len, (len + TAIL_LEN).next_multiple_of(PAGE));
             assert_eq!(view.ptr as usize % 64, 0);
         }
-        let (a, b) = (Memory::create(64).unwrap(), Memory::create(64).unwrap());
+        let (a, b) = (Section::create(64).unwrap(), Section::create(64).unwrap());
         let (a, b) = (a.tag().unwrap(), b.tag().unwrap());
         assert_eq!(a.pid, std::process::id());
         assert_ne!(a.serial, b.serial);
@@ -253,8 +326,8 @@ mod tests {
 
     #[test]
     fn two_views_are_the_same_memory_and_more_than_there_is_is_refused() {
-        let made = Memory::create(5000).unwrap();
-        let other = Memory::from_handle(made.0.try_clone().unwrap());
+        let made = Section::create(5000).unwrap();
+        let other = Section(made.0.try_clone().unwrap());
         let (a, b) = (made.map(5000).unwrap(), other.map(5000).unwrap());
         assert_ne!(a, b);
         // SAFETY: both views are 5000 bytes long.
@@ -271,7 +344,7 @@ mod tests {
 
     #[test]
     fn a_tail_that_says_more_than_the_section_holds_is_refused() {
-        let made = Memory::create(100).unwrap();
+        let made = Section::create(100).unwrap();
         let view = View::of(&made.0).unwrap();
         // SAFETY: inside the view and aligned.
         unsafe { (*view.tail()).len = PAGE as u64 };
@@ -285,7 +358,7 @@ mod tests {
     #[test]
     fn something_that_is_no_section_is_refused() {
         let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
-        let not_memory = Memory::from_handle(OwnedHandle::from(file));
+        let not_memory = Section(OwnedHandle::from(file));
         assert!(not_memory.len().is_err());
         assert!(not_memory.map(64).is_err());
     }

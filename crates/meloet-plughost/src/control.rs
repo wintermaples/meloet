@@ -1171,19 +1171,24 @@ fn keep_newest(notices: &mut Vec<Notice>) {
     }
 }
 
-/// Runs until meloet says `Quit` or the socket closes. The process's exit code.
+/// [`run_with`] the shared memory `memory` handed over.
 pub fn run(control: Channel, memory: Handle, offline: bool) -> i32 {
+    match Mapping::attach(memory) {
+        Ok(map) => run_with(control, map, offline),
+        Err(e) => {
+            eprintln!("meloet-plughost: {e}");
+            2
+        }
+    }
+}
+
+/// Runs until meloet says `Quit` or the socket closes. The process's exit code.
+pub fn run_with(control: Channel, map: Mapping, offline: bool) -> i32 {
     if let Err(e) = control.set_write_timeout(Some(WRITE_WAIT)) {
         eprintln!("meloet-plughost: {e}");
         return 2;
     }
-    let map = match Mapping::attach(memory) {
-        Ok(map) => Arc::new(map),
-        Err(e) => {
-            eprintln!("meloet-plughost: {e}");
-            return 2;
-        }
-    };
+    let map = Arc::new(map);
     let audio = match rt::start(map.clone(), offline) {
         Ok(audio) => audio,
         Err(e) => {

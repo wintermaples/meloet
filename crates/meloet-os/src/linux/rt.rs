@@ -47,51 +47,131 @@ pub(crate) fn revert() -> bool {
     false
 }
 
-pub(crate) fn by_rtkit(thread: Tid, ask: Ask) -> io::Result<u32> {
+const RTKIT: &str = "org.freedesktop.RealtimeKit1";
+
+fn rtkit_error(e: dbus::Error) -> io::Error {
+    io::Error::other(format!("rtkit: {e}"))
+}
+
+/// Asks rtkit over the system bus. `limit` is given rtkit's longest run without sleeping, in
+/// microseconds, and puts a limit in place before the call; `call` makes the call with the
+/// priority rtkit allows.
+fn ask_rtkit(
+    ask: Ask,
+    limit: impl FnOnce(i64) -> io::Result<()>,
+    call: impl FnOnce(
+        &dbus::blocking::Proxy<'_, &dbus::blocking::Connection>,
+        u32,
+    ) -> Result<(), dbus::Error>,
+) -> io::Result<u32> {
     use dbus::blocking::Connection;
     use dbus::blocking::stdintf::org_freedesktop_dbus::Properties;
 
-    const RTKIT: &str = "org.freedesktop.RealtimeKit1";
-    let error = |e: dbus::Error| io::Error::other(format!("rtkit: {e}"));
-    let bus = Connection::new_system().map_err(error)?;
+    let bus = Connection::new_system().map_err(rtkit_error)?;
     let rtkit = bus.with_proxy(
         RTKIT,
         "/org/freedesktop/RealtimeKit1",
         Duration::from_secs(2),
     );
-    let most: i32 = rtkit.get(RTKIT, "MaxRealtimePriority").map_err(error)?;
-    let run_us: i64 = rtkit.get(RTKIT, "RTTimeUSecMax").map_err(error)?;
+    let most: i32 = rtkit
+        .get(RTKIT, "MaxRealtimePriority")
+        .map_err(rtkit_error)?;
+    let run_us: i64 = rtkit.get(RTKIT, "RTTimeUSecMax").map_err(rtkit_error)?;
     let priority = ask.priority.min(most.max(1) as u32);
-    let guarded = ask.guard && guard_rttime();
-    // rtkit refuses a process whose real-time threads may run without end: it wants a limit
-    // on how long one runs without sleeping, no longer than its own. It looks at the hard
-    // limit only; the soft one below it gives the SIGXCPU handler its turn first.
-    // SAFETY: plain calls; `limit` is written by the first before it is read.
+    limit(run_us)?;
+    call(&rtkit, priority).map_err(rtkit_error)?;
+    Ok(priority)
+}
+
+pub(crate) fn by_rtkit(thread: Tid, ask: Ask) -> io::Result<u32> {
+    let limit = |run_us: i64| {
+        let guarded = ask.guard && guard_rttime();
+        // rtkit refuses a process whose real-time threads may run without end: it wants a
+        // limit on how long one runs without sleeping, no longer than its own. It looks at the
+        // hard limit only; the soft one below it gives the SIGXCPU handler its turn first.
+        // SAFETY: plain calls; `limit` is written by the first before it is read.
+        unsafe {
+            let mut limit = libc::rlimit {
+                rlim_cur: 0,
+                rlim_max: 0,
+            };
+            libc::getrlimit(libc::RLIMIT_RTTIME, &mut limit);
+            let most = run_us.max(0) as libc::rlim_t;
+            limit.rlim_max = limit.rlim_max.min(most);
+            let soft = if guarded {
+                limit.rlim_max / 2
+            } else {
+                limit.rlim_max
+            };
+            limit.rlim_cur = limit.rlim_cur.min(soft);
+            if libc::setrlimit(libc::RLIMIT_RTTIME, &limit) != 0 {
+                return Err(io::Error::other(format!(
+                    "RLIMIT_RTTIME: {}",
+                    io::Error::last_os_error()
+                )));
+            }
+        }
+        Ok(())
+    };
+    ask_rtkit(ask, limit, |rtkit, priority| {
+        rtkit.method_call::<(), _, _, _>(RTKIT, "MakeThreadRealtime", (thread as u64, priority))
+    })
+}
+
+pub(crate) fn by_rtkit_of(pid: u32, thread: Tid, ask: Ask) -> io::Result<u32> {
+    ask_rtkit(
+        ask,
+        |_| Ok(()),
+        |rtkit, priority| {
+            rtkit.method_call::<(), _, _, _>(
+                RTKIT,
+                "MakeThreadRealtimeWithPID",
+                (u64::from(pid), thread as u64, priority),
+            )
+        },
+    )
+}
+
+pub(crate) fn limit_rttime_of(pid: u32, us: u64) -> io::Result<()> {
+    let failed = |what: &str| {
+        io::Error::other(format!(
+            "RLIMIT_RTTIME of {pid} ({what}): {}",
+            io::Error::last_os_error()
+        ))
+    };
+    let mut old = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: plain calls; `old` is written by the first before it is read, `new` lives
+    // through the second.
     unsafe {
-        let mut limit = libc::rlimit {
-            rlim_cur: 0,
-            rlim_max: 0,
+        if libc::prlimit(
+            pid as libc::pid_t,
+            libc::RLIMIT_RTTIME,
+            std::ptr::null(),
+            &mut old,
+        ) != 0
+        {
+            return Err(failed("read"));
+        }
+        // Raising a hard limit takes a privilege; a lower one is kept.
+        let us = (us as libc::rlim_t).min(old.rlim_max);
+        let new = libc::rlimit {
+            rlim_cur: us,
+            rlim_max: us,
         };
-        libc::getrlimit(libc::RLIMIT_RTTIME, &mut limit);
-        let most = run_us.max(0) as libc::rlim_t;
-        limit.rlim_max = limit.rlim_max.min(most);
-        let soft = if guarded {
-            limit.rlim_max / 2
-        } else {
-            limit.rlim_max
-        };
-        limit.rlim_cur = limit.rlim_cur.min(soft);
-        if libc::setrlimit(libc::RLIMIT_RTTIME, &limit) != 0 {
-            return Err(io::Error::other(format!(
-                "RLIMIT_RTTIME: {}",
-                io::Error::last_os_error()
-            )));
+        if libc::prlimit(
+            pid as libc::pid_t,
+            libc::RLIMIT_RTTIME,
+            &new,
+            std::ptr::null_mut(),
+        ) != 0
+        {
+            return Err(failed("set"));
         }
     }
-    rtkit
-        .method_call::<(), _, _, _>(RTKIT, "MakeThreadRealtime", (thread as u64, priority))
-        .map_err(error)?;
-    Ok(priority)
+    Ok(())
 }
 
 /// Seats for the SIGXCPU handler: the threads of the process that run at a real-time
@@ -210,6 +290,36 @@ mod tests {
                 Err(e) => eprintln!("this PC's limits give no real-time priority: {e}"),
             }
         }
+    }
+
+    /// Done to a child, which ends right after: the soft and the hard limit are both what was
+    /// asked for.
+    #[test]
+    fn the_run_time_limit_of_another_process_is_set() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("10")
+            .spawn()
+            .unwrap();
+        let set = limit_rttime_of(child.id(), 150_000);
+        let mut now = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        // SAFETY: a plain call; `now` is written by it.
+        let read = unsafe {
+            libc::prlimit(
+                child.id() as libc::pid_t,
+                libc::RLIMIT_RTTIME,
+                std::ptr::null(),
+                &mut now,
+            )
+        };
+        let _ = child.kill();
+        let _ = child.wait();
+        set.unwrap();
+        assert_eq!(read, 0);
+        assert!(now.rlim_max <= 150_000);
+        assert_eq!(now.rlim_cur, now.rlim_max);
     }
 
     #[test]

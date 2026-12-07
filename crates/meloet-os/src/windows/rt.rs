@@ -84,6 +84,14 @@ pub(crate) fn by_rtkit(_: Tid, _: Ask) -> io::Result<u32> {
     Err(crate::unsupported())
 }
 
+pub(crate) fn by_rtkit_of(_: u32, _: Tid, _: Ask) -> io::Result<u32> {
+    Err(crate::unsupported())
+}
+
+pub(crate) fn limit_rttime_of(_: u32, _: u64) -> io::Result<()> {
+    Err(crate::unsupported())
+}
+
 /// No time limit comes with MMCSS: it holds back a thread that keeps the processor by itself,
 /// with nothing a process could catch.
 pub(crate) fn guard_rttime() -> bool {

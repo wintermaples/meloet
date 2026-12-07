@@ -199,6 +199,124 @@ pub fn scan_command(
     finish(command, log)
 }
 
+/// How to start a host process under Wine (`crate::wine`): which `wine`, the Windows build of
+/// `meloet-plughost`, meloet's own prefix, and what to add to the child's environment.
+#[cfg(target_os = "linux")]
+#[derive(Debug, Clone)]
+pub struct WineLaunch {
+    /// The `wine` program.
+    pub wine: std::path::PathBuf,
+    /// `meloet-plughost.exe`, as a Linux path.
+    pub exe: std::path::PathBuf,
+    /// The prefix (`WINEPREFIX`); its `drive_c` is Wine's `C:`.
+    pub prefix: std::path::PathBuf,
+    /// Added to the child's environment after what [`wine_host_command`] sets, so it may
+    /// replace that.
+    pub env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+}
+
+#[cfg(target_os = "linux")]
+impl WineLaunch {
+    /// `path` as the child under Wine names it.
+    fn windows_path(&self, path: &Path) -> io::Result<String> {
+        crate::winpath::to_windows(path, Some(&self.prefix.join("drive_c"))).map_err(|e| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{} has no Windows path: {e}", path.display()),
+            )
+        })
+    }
+
+    fn base(&self, mode: &str) -> io::Result<Command> {
+        let mut command = Command::new(&self.wine);
+        command
+            .arg(self.windows_path(&self.exe)?)
+            .arg(mode)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .env("WINEPREFIX", &self.prefix)
+            .env("WINEDEBUG", "-all")
+            // No dialogs offering Mono and Gecko, no menu entries for what is installed.
+            .env("WINEDLLOVERRIDES", "mscoree,mshtml=;winemenubuilder.exe=d")
+            .env("WINEESYNC", "0")
+            .env("WINEFSYNC", "0");
+        Ok(command)
+    }
+
+    fn finish(&self, mut command: Command, log: Option<&File>) -> io::Result<Command> {
+        if let Some(log) = log {
+            command.arg("--log").stderr(os::launch::hand_file(log)?);
+        }
+        command.envs(self.env.iter().map(|(name, value)| (name, value)));
+        Ok(command)
+    }
+}
+
+/// As [`host_command`], for a host process under Wine:
+///
+/// ```text
+/// <wine> <exe> host --wine --wine-memory <memory> --wine-wakes <folder> [--offline] [--log]
+/// ```
+///
+/// The memory and the wakes' folder are those of [`Mapping::wine_paths`], as Windows paths;
+/// `memory` must come from [`Mapping::create_for_wine`] and still have its folder. The child
+/// gets the control socket as its standard input and the log as its standard error, nothing as
+/// its standard output, and no `--parent`: a Windows process cannot watch a Linux one; it ends
+/// when the control socket closes.
+#[cfg(target_os = "linux")]
+pub fn wine_host_command(
+    wine: &WineLaunch,
+    control: &Channel,
+    memory: &Mapping,
+    log: Option<&File>,
+    offline: bool,
+) -> io::Result<Command> {
+    let paths = memory.wine_paths().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the shared memory is not one for Wine, or its wakes' folder is gone",
+        )
+    })?;
+    let mut command = wine.base("host")?;
+    command
+        .arg(WINE)
+        .arg(WINE_MEMORY)
+        .arg(wine.windows_path(&paths.memory)?)
+        .arg(WINE_WAKES)
+        .arg(wine.windows_path(&paths.wakes)?);
+    if offline {
+        command.arg(OFFLINE);
+    }
+    command.stdin(os::launch::hand_channel(&control.0)?);
+    wine.finish(command, log)
+}
+
+/// As [`scan_command`], for a VST3 bundle scanned under Wine:
+///
+/// ```text
+/// <wine> <exe> scan vst3 <bundle> --wine [--skip <id>]... [--log]
+/// ```
+#[cfg(target_os = "linux")]
+pub fn wine_scan_command(
+    wine: &WineLaunch,
+    bundle: &Path,
+    skip: &[String],
+    out: &Channel,
+    log: Option<&File>,
+) -> io::Result<Command> {
+    let mut command = wine.base("scan")?;
+    command
+        .arg(PluginFormat::Vst3.prefix())
+        .arg(wine.windows_path(bundle)?)
+        .arg(WINE);
+    for id in skip {
+        command.arg("--skip").arg(id);
+    }
+    command.stdout(os::launch::hand_channel(&out.0)?);
+    wine.finish(command, log)
+}
+
 /// Starts `command`, one child at a time in all of meloet. Under LLDB (CodeLLDB 1.12.3 in
 /// VS Code) meloet stayed stopped for good when the scan's threads started children at the
 /// same moment; gdb and no debugger were fine. A start takes about a millisecond.
@@ -294,4 +412,116 @@ pub fn is_socket(handle: &Handle) -> bool {
 /// Ends the process at once if the parent is already gone (it went before this call).
 pub fn die_with_parent(parent: Option<u32>) {
     os::launch::die_with_parent(parent)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::ffi::{OsStr, OsString};
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::ipc::Geometry;
+
+    fn wine() -> WineLaunch {
+        WineLaunch {
+            wine: PathBuf::from("/opt/wine/bin/wine"),
+            exe: PathBuf::from("/usr/lib/meloet/meloet-plughost.exe"),
+            prefix: PathBuf::from("/home/someone/.local/share/meloet/wine"),
+            env: vec![("WINEDEBUG".into(), "err+all".into())],
+        }
+    }
+
+    fn args(command: &Command) -> Vec<&OsStr> {
+        command.get_args().collect()
+    }
+
+    fn env(command: &Command) -> Vec<(OsString, Option<OsString>)> {
+        let mut env: Vec<_> = command
+            .get_envs()
+            .map(|(k, v)| (k.to_owned(), v.map(OsStr::to_owned)))
+            .collect();
+        env.sort();
+        env
+    }
+
+    #[test]
+    fn a_scan_under_wine_names_its_paths_as_windows_does() {
+        let (_ours, theirs) = Channel::pair().unwrap();
+        let log = File::open("/dev/null").unwrap();
+        let bundle = Path::new(
+            "/home/someone/.local/share/meloet/wine/drive_c/Program Files/Common Files/VST3/音 1.vst3",
+        );
+        let skip = ["A".to_string(), "B".to_string()];
+        let command = wine_scan_command(&wine(), bundle, &skip, &theirs, Some(&log)).unwrap();
+        assert_eq!(command.get_program(), "/opt/wine/bin/wine");
+        assert_eq!(
+            args(&command),
+            [
+                r"Z:\usr\lib\meloet\meloet-plughost.exe",
+                "scan",
+                "vst3",
+                r"C:\Program Files\Common Files\VST3\音 1.vst3",
+                "--wine",
+                "--skip",
+                "A",
+                "--skip",
+                "B",
+                "--log",
+            ]
+        );
+        let expected: Vec<(OsString, Option<OsString>)> = vec![
+            ("WINEDEBUG".into(), Some("err+all".into())),
+            (
+                "WINEDLLOVERRIDES".into(),
+                Some("mscoree,mshtml=;winemenubuilder.exe=d".into()),
+            ),
+            ("WINEESYNC".into(), Some("0".into())),
+            ("WINEFSYNC".into(), Some("0".into())),
+            (
+                "WINEPREFIX".into(),
+                Some("/home/someone/.local/share/meloet/wine".into()),
+            ),
+        ];
+        assert_eq!(env(&command), expected);
+    }
+
+    #[test]
+    fn a_scan_under_wine_without_a_log_or_skips() {
+        let (_ours, theirs) = Channel::pair().unwrap();
+        let command =
+            wine_scan_command(&wine(), Path::new("/plugins/a.vst3"), &[], &theirs, None).unwrap();
+        assert_eq!(
+            args(&command),
+            [
+                r"Z:\usr\lib\meloet\meloet-plughost.exe",
+                "scan",
+                "vst3",
+                r"Z:\plugins\a.vst3",
+                "--wine",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_path_without_a_windows_name_is_refused() {
+        let (_ours, theirs) = Channel::pair().unwrap();
+        let error = wine_scan_command(&wine(), Path::new("plugins/a.vst3"), &[], &theirs, None)
+            .unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    }
+
+    #[test]
+    fn a_host_under_wine_needs_memory_made_for_wine() {
+        let geometry = Geometry {
+            max_frames: 64,
+            channels: 2,
+            slots: 1,
+            to_plugin_events: 16,
+            from_plugin_events: 16,
+        };
+        let map = Mapping::create(geometry).unwrap();
+        let (_ours, theirs) = Channel::pair().unwrap();
+        let error = wine_host_command(&wine(), &theirs, &map, None, false).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    }
 }

@@ -67,6 +67,21 @@ pub fn by_rtkit(thread: Tid, ask: Ask) -> io::Result<u32> {
     crate::imp::rt::by_rtkit(thread, ask)
 }
 
+/// Asks rtkit to make `thread` of the process `pid`, another process of this user, real-time;
+/// the priority it got. rtkit refuses unless the process has a hard `RLIMIT_RTTIME` no longer
+/// than its own: set it first ([`limit_rttime_of`]). [`Ask::guard`] means nothing here: the
+/// SIGXCPU guard is a process's own.
+pub fn by_rtkit_of(pid: u32, thread: Tid, ask: Ask) -> io::Result<u32> {
+    crate::imp::rt::by_rtkit_of(pid, thread, ask)
+}
+
+/// Sets both the soft and the hard `RLIMIT_RTTIME` of the process `pid` to `us`
+/// microseconds, so that a real-time thread of it that runs that long without sleeping is
+/// ended without a SIGXCPU first (for a process whose handling of SIGXCPU is not known).
+pub fn limit_rttime_of(pid: u32, us: u64) -> io::Result<()> {
+    crate::imp::rt::limit_rttime_of(pid, us)
+}
+
 /// Puts the SIGXCPU handler in place, once; false when the process already does something
 /// else with SIGXCPU (then the soft limit stays at the hard one), or the OS has no such
 /// thing.

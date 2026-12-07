@@ -250,6 +250,7 @@ fn answers_only(said: &PluginSaid) -> bool {
             | PluginSaid::ParamsChanged
             | PluginSaid::Params { .. }
             | PluginSaid::KeyNames(_)
+            | PluginSaid::FilesDraggedOut(_)
             | PluginSaid::Texts { .. }
             | PluginSaid::State {
                 ask: StateAsk::Read,

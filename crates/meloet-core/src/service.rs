@@ -2909,6 +2909,7 @@ impl PluginSide {
                 }
                 Notice::ParamsChanged { .. } => (slot, PluginSaid::ParamsChanged),
                 Notice::KeyNames { names, .. } => (slot, PluginSaid::KeyNames(names)),
+                Notice::FilesDraggedOut { paths, .. } => (slot, PluginSaid::FilesDraggedOut(paths)),
                 Notice::ParamAutomated {
                     id, value, text, ..
                 } => {

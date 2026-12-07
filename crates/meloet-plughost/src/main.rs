@@ -12,6 +12,7 @@
 //! built is compiled. On Windows only VST3 is read (LV2 answers that it is not supported).
 
 mod control;
+mod dragout;
 mod formats;
 mod rt;
 mod rtcheck;
@@ -96,6 +97,9 @@ fn host_under_wine(args: &[OsString], control: Option<launch::Handle>) -> i32 {
             return 2;
         }
     };
+    if !offline {
+        os::dragout::install();
+    }
     control::run_with(Channel::from_wine(control), map, offline)
 }
 

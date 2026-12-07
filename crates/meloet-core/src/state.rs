@@ -557,6 +557,10 @@ pub enum PluginSaid {
     WindowTouches {
         touches: u32,
     },
+    /// It dragged these files out of its window, and the person let go of them where
+    /// nothing took them, outside its plugin host: over meloet, it may be. Paths as the plugin
+    /// host says them; they may be gone already (a plugin under Wine only).
+    FilesDraggedOut(Vec<PathBuf>),
 }
 
 /// What is asked of a loaded plugin. Asks of one plugin are answered in the order they

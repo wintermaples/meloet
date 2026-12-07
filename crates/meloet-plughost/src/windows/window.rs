@@ -72,7 +72,8 @@ pub fn hwnd(id: u32) -> HWND {
     id as i32 as isize as HWND
 }
 
-fn id_of(window: HWND) -> u32 {
+/// The number of the window `window`.
+pub fn id_of(window: HWND) -> u32 {
     window as isize as u32
 }
 

@@ -173,6 +173,17 @@ export function dropTarget(v: View, d: LaneDims, tracks: readonly TrackView[], x
 }
 
 /**
+ * Where the notes a plugin dragged out go when let go of at (x, y) (pluginDrop.ts): the keys track of the row under it
+ * (null over a vocal track, a band or below the rows: new tracks) and the head of the bar under it (`barTick`).
+ */
+export function notesTarget(v: View, d: LaneDims, tracks: readonly TrackView[], x: number, y: number, barTick: (tick: number) => number): { track: number | null; tick: number } {
+  const tick = Math.max(0, barTick(Math.max(0, xToTick(v, x))));
+  const row = trackRowAt(d, y);
+  const under = row >= 0 ? tracks[row] : undefined;
+  return { track: under && under.kind.kind === "keys" ? under.id : null, tick };
+}
+
+/**
  * The box of the gray.7 frame where it goes. The length is not known yet, so it is `ticks` wide (one bar, for example). `rows` is the number of tracks.
  * A new track (`target.row === rows`) is just below the last track block (`tracksBottom`: its row, band and lanes; `ArrangeRows.tracksHeight`),
  * at the normal row height. Without `tracksBottom`, just below the last row.

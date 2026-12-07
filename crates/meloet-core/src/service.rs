@@ -4168,12 +4168,14 @@ impl Worker {
                     Effect::ReadMidi {
                         path,
                         origin,
+                        goes,
                         serial,
                     } => {
                         let (file, too_many) = read_midi(&path);
                         inputs.push_back(Input::MidiRead {
                             name: meloet_smf::import::file_name(&path),
                             origin,
+                            goes,
                             file,
                             too_many,
                             serial,

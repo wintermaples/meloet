@@ -1,6 +1,7 @@
 <!-- The frame where audio files will go while they are dragged in (spec 3 (29-A): 「持ってきている間、入る所に gray.7 の枠」, mock F7-AudioDrop).
      Laid over the arrange clip area (.lanes). Inside the frame, the name of the first file (with several, 「… ほか 7」).
-     The length is not known yet, so it is two bars wide (128 px in the mock). Registers the page place → drop target function with fileDrag (the same function on drop). -->
+     The length is not known yet, so it is two bars wide (128 px in the mock). Registers the page place → drop target function with fileDrag (the same function on drop),
+     and the one for the notes a plugin dragged out with pluginDrop (no frame). -->
 <script lang="ts">
   import type { DropMode, TrackView } from "../../bridge";
   import { current } from "../../state/app.svelte";
@@ -8,8 +9,9 @@
   import type { TempoMap } from "../../time/tempoMap";
   import { nearestBeatTick } from "../../time/bars";
   import { type LaneDims, type View } from "../../geom/lanes";
-  import { dropFrameBox, dropTarget, type DropTarget } from "./audioClipGeom";
-  import { dropFramed, dropModeFor, fileDrag, midiDropTarget, setDropArea, setDropResolver } from "./fileDrag.svelte";
+  import { dropFrameBox, dropTarget, notesTarget, type DropTarget } from "./audioClipGeom";
+  import { dropFramed, dropModeFor, fileDrag, midiDropTarget, overDropArea, setDropArea, setDropResolver } from "./fileDrag.svelte";
+  import { setNotesResolver, type NotesPlace } from "./pluginDrop";
   import { materialDrag } from "../shelf";
   import { TICKS_PER_QUARTER } from "../../time/ticks";
 
@@ -34,7 +36,15 @@
     return mode === "separate" ? { ...target, track: null, row: tracks.length } : target;
   }
 
+  /** Page place → where the notes a plugin dragged out go; null outside the visible clip area. */
+  function notesAt(pageX: number, pageY: number): NotesPlace | null {
+    if (!root || !overDropArea(pageX, pageY)) return null;
+    const r = root.getBoundingClientRect();
+    return notesTarget(view, dims, tracks, pageX - r.left, pageY - r.top, (tick) => map.meterAt(tick).barTick);
+  }
+
   $effect(() => setDropResolver((x, y, mode) => targetAt(x, y, mode)));
+  $effect(() => setNotesResolver((x, y) => notesAt(x, y)));
   $effect(() => setDropArea(() => (root ? (root.closest("[data-gl-clip]") ?? root).getBoundingClientRect() : null)));
   $effect(() => {
     if (!drop) fileDrag.at = null;

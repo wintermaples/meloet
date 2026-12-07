@@ -85,6 +85,9 @@ impl Model {
             PluginsCommand::RenamePluginFavoriteCategory { from, to } => {
                 (self.play).rename_favorite_category(&from, &to, effects);
             }
+            PluginsCommand::PlacePluginDrop { drop, track, tick } => {
+                self.place_plugin_drop(drop, track, tick, effects);
+            }
         }
     }
 }

@@ -242,6 +242,7 @@ fn midi_read(m: &mut Model) -> Input {
     Input::MidiRead {
         name: "song.mid".into(),
         origin: 0,
+        goes: crate::state::MidiGoes::Asking,
         file: Some(Box::new(Smf {
             format: 1,
             division: 480,

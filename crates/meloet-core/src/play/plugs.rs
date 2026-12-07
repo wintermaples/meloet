@@ -144,6 +144,8 @@ pub(super) struct Plugs {
     copying: copies::Copying,
     /// The MIDI files a plugin dragged out last (`dragout`).
     dropped: Option<PluginDrop>,
+    /// Counts the drops of plugins; `PluginDrop::id`.
+    drops: u32,
 }
 
 impl Default for Plugs {
@@ -158,6 +160,7 @@ impl Default for Plugs {
             state_puts: stateput::StatePuts::default(),
             copying: copies::Copying::default(),
             dropped: None,
+            drops: 0,
         }
     }
 }

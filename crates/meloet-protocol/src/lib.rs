@@ -248,7 +248,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 49;
+pub const PROTOCOL_VERSION: u32 = 50;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3214,6 +3214,16 @@ pub enum Event {
         drop: u32,
         x: i32,
         y: i32,
+    },
+    /// A plugin dragged a MIDI file out of its window and the person let go of it outside the
+    /// plugin's host, where nothing took it: over meloet's window, it may be (a plugin under
+    /// Wine, which cannot say where over meloet that was). Rust keeps the file for a while
+    /// and waits for `PluginsCommand::PlacePluginDrop` with this `drop`. The window gets the
+    /// pointer back right after the button went up over it, so the screen takes the place
+    /// of a pointer event that came just before or comes soon after, and answers nothing
+    /// when none comes (it was let go of elsewhere).
+    PluginDrop {
+        drop: u32,
     },
 }
 

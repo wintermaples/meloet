@@ -670,8 +670,8 @@ pub enum StepKind {
         folder: FolderId,
         muted: bool,
     },
-    /// 「MIDI を読みこむ」: `tracks` keys tracks made, holding `notes` notes; the song's tempo
-    /// and meter may have changed too.
+    /// 「MIDI を読みこむ」: `tracks` keys tracks made (0: one clip went into a track that was
+    /// there), holding `notes` notes; the song's tempo and meter may have changed too.
     ImportMidi {
         tracks: usize,
         notes: usize,

@@ -915,7 +915,9 @@ impl Play {
             } => return self.favorite_state_said(ticket, serial, state, effects),
             PluginSaid::State { ask, state } => self.state_said(ticket, ask, state, effects),
             PluginSaid::KeyNames(names) => self.plug_key_names_said(ticket, names),
-            PluginSaid::FilesDraggedOut(paths) => self.plug_files_dragged_out(ticket, paths),
+            PluginSaid::FilesDraggedOut(paths) => {
+                self.plug_files_dragged_out(ticket, paths, effects);
+            }
             PluginSaid::StatePut(put) => self.state_put_said(ticket, put, effects),
             PluginSaid::TextRead { param, read } => {
                 return self.text_read(ticket, param, read, effects);

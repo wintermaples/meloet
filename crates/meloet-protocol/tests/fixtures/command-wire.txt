@@ -188,6 +188,7 @@
 { "type": "pasteLyrics", tick: number, text: string, }
 { "type": "pasteNotes", at: number, }
 { "type": "placeMaterial", material: number, at: MaterialPlace | null, }
+{ "type": "placePluginDrop", drop: number, track: number | null, tick: number, }
 { "type": "placeProgression", take: number | null, notes: Array<NoteAt>, chords: Array<ChordAt>, }
 { "type": "placeTrack", track: number, to: number, folder: number | null, }
 { "type": "playEarCopy", on: boolean, }

@@ -1,7 +1,8 @@
 //! Bringing a standard MIDI file into the song (docs/architecture.md 27-5).
-//! The screen's 「MIDI を読みこむ」 makes a keys track for each part of the file; the AI
-//! link's `import_midi` puts notes into a track it names. Both read the file with
-//! [`read_path`] and place its notes with [`placed`].
+//! The screen's 「MIDI を読みこむ」 makes a keys track for each part of the file, or puts a
+//! file a plugin dragged out into one keys track ([`import_into`], 20-17); the AI link's
+//! `import_midi` puts notes into a track it names. All read the file with [`read_path`] and
+//! place its notes with [`placed`].
 
 use std::fmt;
 use std::io::Read;
@@ -375,10 +376,11 @@ pub enum ImportRefused {
     Edit(EditError),
 }
 
-/// What [`import_edit`] made.
+/// What [`import_edit`] or [`import_into`] made.
 #[derive(Debug, Clone)]
 pub struct Imported {
     pub edit: Edit,
+    /// The tracks made (none for [`import_into`]).
     pub tracks: Vec<TrackId>,
     pub clips: Vec<meloet_model::ClipId>,
     pub notes: usize,
@@ -411,18 +413,7 @@ pub fn import_edit(
     let mut clips = Vec::new();
     let mut written = 0;
     for part in &parts {
-        let notes: Vec<Note> = (part.notes.iter())
-            .map(|n| (placed(n, file.division, origin), n))
-            .filter(|((start, _), _)| *start < MAX_TICK)
-            .map(|((start, length), n)| Note {
-                start,
-                length: length.min(MAX_TICK - start),
-                key: n.key.min(127),
-                velocity: n.velocity.clamp(1, 127),
-                from: None,
-                made: meloet_model::Made::New,
-            })
-            .collect();
+        let notes = song_notes(&part.notes, file.division, origin);
         let Some(end) = notes.iter().map(|n| n.start + n.length).max() else {
             continue;
         };
@@ -463,6 +454,62 @@ pub fn import_edit(
         clips,
         notes: written,
     })
+}
+
+/// Every note of the file, of all its tracks and channels, into the keys track `track` as one
+/// step: one new clip from `origin` (the head of a bar) to the end of the bar of the last
+/// note's end. The song's tempo and meter stay as they are; the file's are not looked at.
+/// `Edit(Overlap)` when a clip of the track is in the way, `Edit(NotKeys)` on a vocal track.
+pub fn import_into(
+    doc: &Doc,
+    file: &Smf,
+    track: TrackId,
+    origin: u64,
+) -> Result<Imported, ImportRefused> {
+    let count: usize = file.tracks.iter().map(|t| t.notes.len()).sum();
+    if count > MAX_IMPORT_NOTES {
+        return Err(ImportRefused::TooManyNotes);
+    }
+    let mut all: Vec<SmfNote> = (file.tracks.iter())
+        .flat_map(|t| t.notes.iter().copied())
+        .collect();
+    all.sort_by_key(|n| (n.start, n.key));
+    let notes = song_notes(&all, file.division, origin);
+    let Some(end) = notes.iter().map(|n| n.start + n.length).max() else {
+        return Err(ImportRefused::NoNotes);
+    };
+    let end = (TempoMap::new(&doc.timeline).bar_at_or_after(end)).clamp(origin + 1, MAX_TICK);
+    let (e, clip) = notes::create_clip_to(doc, track, origin, end).map_err(ImportRefused::Edit)?;
+    let (edited, _) = notes::write_notes_told(&e.doc, WriteAt::Clip(clip), &notes)
+        .map_err(ImportRefused::Edit)?;
+    Ok(Imported {
+        edit: Edit {
+            doc: edited.edit.doc,
+            step: StepKind::ImportMidi {
+                tracks: 0,
+                notes: notes.len(),
+            },
+        },
+        tracks: Vec::new(),
+        clips: vec![clip],
+        notes: notes.len(),
+    })
+}
+
+/// The notes of the file that start inside the song, as notes of the song from `origin`.
+fn song_notes(notes: &[SmfNote], division: u16, origin: u64) -> Vec<Note> {
+    (notes.iter())
+        .map(|n| (placed(n, division, origin), n))
+        .filter(|((start, _), _)| *start < MAX_TICK)
+        .map(|((start, length), n)| Note {
+            start,
+            length: length.min(MAX_TICK - start),
+            key: n.key.min(127),
+            velocity: n.velocity.clamp(1, 127),
+            from: None,
+            made: meloet_model::Made::New,
+        })
+        .collect()
 }
 
 /// `name`, or with the smallest number from 2 that no other track has ("Piano 2").

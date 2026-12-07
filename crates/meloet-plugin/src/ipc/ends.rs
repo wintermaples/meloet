@@ -325,6 +325,9 @@ impl EngineEnd {
             return;
         }
         let words = self.map.slot_words(self.base);
+        // Wakes left for answers that were seen without a sleep are in the way of the host
+        // where they pile up (`Wakes::drain_done`); none can be for the block asked now.
+        self.map.wakes.drain_done(self.slot);
         // 0 is "nothing asked yet".
         self.seq = self.seq.wrapping_add(1).max(1);
         words.frames.store(self.frames, Relaxed);
@@ -1210,5 +1213,181 @@ mod tests {
         assert!(monotonic_ns() - began < SOON);
         assert_ne!(bell.count(), seen);
         ringer.join().unwrap();
+    }
+
+    /// A host process under Wine, played by a thread: the plugin's end of the slot for what
+    /// crosses the memory, and the wakes as that host makes them. It opens the FIFOs by
+    /// their paths, sleeps by reading a byte of the bell and wakes by writing one into the
+    /// slot's `done`: when the engine says it sleeps, or with `always` after every answer
+    /// (more tokens than a host leaves). Doubles the input, `late` after it took the block.
+    #[cfg(target_os = "linux")]
+    fn wine_host(
+        map: Arc<Mapping>,
+        slot: u32,
+        quit: Arc<AtomicBool>,
+        late: Duration,
+        always: bool,
+    ) -> std::thread::JoinHandle<u32> {
+        use std::io::{Read, Write};
+
+        let wakes = map.wine_paths().unwrap().wakes;
+        let mut bell = std::fs::File::open(wakes.join("bell")).unwrap();
+        let mut done = std::fs::OpenOptions::new()
+            .write(true)
+            .open(wakes.join(format!("done-{slot}")))
+            .unwrap();
+        std::thread::spawn(move || {
+            let mut end = PluginEnd::new(map.clone(), slot).unwrap();
+            let header = map.header();
+            let mut buffer = [0.0f32; 256];
+            let mut blocks = 0;
+            while !quit.load(SeqCst) {
+                let seen = header.bell.load(SeqCst);
+                let Some(block) = end.take_request() else {
+                    header.plugin_waiting.fetch_add(1, SeqCst);
+                    if header.bell.load(SeqCst) == seen {
+                        bell.read_exact(&mut [0]).unwrap();
+                    }
+                    header.plugin_waiting.fetch_sub(1, SeqCst);
+                    continue;
+                };
+                std::thread::sleep(late);
+                for channel in 0..2 {
+                    end.read_input(channel, &mut buffer[..block.frames]);
+                    for x in &mut buffer[..block.frames] {
+                        *x *= 2.0;
+                    }
+                    end.write_output(channel, &buffer[..block.frames]);
+                }
+                blocks += 1;
+                end.finish();
+                let words = map.slot_words(map.slot_base(slot).unwrap());
+                if always || words.engine_waiting.load(SeqCst) != 0 {
+                    done.write_all(&[1]).unwrap();
+                }
+            }
+            blocks
+        })
+    }
+
+    #[cfg(target_os = "linux")]
+    fn queued_done(map: &Mapping, slot: u32) -> usize {
+        map.wakes.as_fifo().unwrap().queued_done(slot)
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn blocks_go_round_with_a_host_woken_through_fifos() {
+        let map = Arc::new(Mapping::create_for_wine(geometry()).unwrap());
+        let mut engine = EngineEnd::new(map.clone(), 1).unwrap();
+        let quit = Arc::new(AtomicBool::new(false));
+        let host = wine_host(map.clone(), 1, quit.clone(), Duration::ZERO, false);
+        // The host opened everything: the folder is no longer needed.
+        map.forget_wine_dir();
+
+        let mut out = [0.0f32; 256];
+        let mut most = 0;
+        for block in 0..3000u32 {
+            let frames = 1 + (block as usize * 37) % 256;
+            assert!(engine.begin(frames));
+            let input: Vec<f32> = (0..frames)
+                .map(|i| block as f32 + i as f32 * 0.001)
+                .collect();
+            engine.write_input(0, &input);
+            engine.write_input(1, &input);
+            // Now and then the host is asleep on the bell when the block is asked.
+            if block % 50 == 0 {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            most = most.max(queued_done(&map, 1));
+            engine.submit();
+            assert!(engine.wait(deadline()), "block {block}");
+            for channel in 0..2 {
+                out.fill(9.0);
+                engine.read_output(channel, &mut out);
+                for (i, x) in out.iter().enumerate() {
+                    let expected = if i < frames { input[i] * 2.0 } else { 0.0 };
+                    assert_eq!(*x, expected, "block {block} frame {i}");
+                }
+            }
+        }
+        // A block leaves one token at most, and the one before may still be on its way.
+        assert!(most <= 2, "{most}");
+        // Nothing of the other slots was touched.
+        assert_eq!(queued_done(&map, 0) + queued_done(&map, 2), 0);
+
+        quit.store(true, SeqCst);
+        Bell::new(map).ring();
+        assert_eq!(host.join().unwrap(), 3000);
+    }
+
+    /// The engine comes for each answer when it is there already and never sleeps, so no
+    /// sleep takes the tokens away: only the look before each block does.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn tokens_nobody_slept_for_do_not_pile_up() {
+        let map = Arc::new(Mapping::create_for_wine(geometry()).unwrap());
+        let mut engine = EngineEnd::new(map.clone(), 2).unwrap();
+        let quit = Arc::new(AtomicBool::new(false));
+        let host = wine_host(map.clone(), 2, quit.clone(), Duration::ZERO, true);
+        let words = map.slot_words(map.slot_base(2).unwrap());
+
+        let mut most = 0;
+        for block in 1..=500u32 {
+            assert!(engine.begin(64));
+            engine.submit();
+            let began = monotonic_ns();
+            while words.done.load(SeqCst) != words.request.load(SeqCst) {
+                assert!(monotonic_ns() - began < SOON, "block {block}");
+                std::thread::yield_now();
+            }
+            assert!(engine.wait(deadline()));
+            most = most.max(queued_done(&map, 2));
+        }
+        assert!(most <= 2, "{most}");
+
+        quit.store(true, SeqCst);
+        Bell::new(map.clone()).ring();
+        assert_eq!(host.join().unwrap(), 500);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn tokens_do_not_pile_up_while_the_answers_come_after_the_time_limit() {
+        let map = Arc::new(Mapping::create_for_wine(geometry()).unwrap());
+        let mut engine = EngineEnd::new(map.clone(), 0).unwrap();
+        let quit = Arc::new(AtomicBool::new(false));
+        let late = Duration::from_micros(400);
+        let host = wine_host(map.clone(), 0, quit.clone(), late, true);
+        let words = map.slot_words(map.slot_base(0).unwrap());
+
+        let (mut asked, mut in_time, mut most) = (0u32, 0u32, 0);
+        let began = monotonic_ns();
+        while asked < 300 {
+            assert!(monotonic_ns() - began < 20 * SOON, "{asked}");
+            if engine.begin(64) {
+                engine.submit();
+                asked += 1;
+                // A host that is seen at work on the block is late, never taken for gone,
+                // however busy the PC is.
+                while words.taken.load(SeqCst) != words.request.load(SeqCst) {
+                    assert!(monotonic_ns() - began < 20 * SOON, "{asked}");
+                    std::thread::yield_now();
+                }
+                in_time += u32::from(engine.wait(monotonic_ns() + 100_000));
+            } else {
+                engine.await_overdue(monotonic_ns() + 100_000);
+            }
+            assert!(!engine.stopped());
+            most = most.max(queued_done(&map, 0));
+        }
+        // Some came in time all the same where the PC kept the engine's thread waiting.
+        assert!(in_time < asked, "{in_time}");
+        // Every answer left a token, and the engine slept for next to none of them.
+        assert!(most <= 2, "{most}");
+
+        quit.store(true, SeqCst);
+        Bell::new(map).ring();
+        assert!(host.join().unwrap() >= 299);
     }
 }

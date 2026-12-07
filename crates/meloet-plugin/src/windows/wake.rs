@@ -28,6 +28,9 @@
 //! own beside the semaphore, which ends within about half a millisecond of its time; the
 //! bell's sleeps, which are only looks whether the process should end, wait in whole ticks.
 //!
+//! A host process under Wine has FIFOs of meloet on Linux in the semaphores' place
+//! (`super::wine::wake`): a byte in one is a token, and the argument above is theirs too.
+//!
 //! Nothing here takes memory or waits on a lock after the wakes are made: a wake is one
 //! system call (`ReleaseSemaphore`), a sleep for an answer two (`SetWaitableTimer`,
 //! `WaitForMultipleObjects`).
@@ -51,6 +54,7 @@ use windows_sys::Win32::System::Threading::{
 
 use super::security::{UNNAMED, only_this_user};
 use super::shm::Memory;
+use super::wine::wake::WineFifoWakes;
 use super::{wait_ms, wide};
 
 /// The most sleepers one ring for all of them wakes; more wake at their time limits. The
@@ -66,9 +70,106 @@ struct SlotWake {
     timer: Option<OwnedHandle>,
 }
 
-pub(crate) struct Wakes {
+pub(crate) struct SemaphoreWakes {
     bell: Option<OwnedHandle>,
     slots: Box<[SlotWake]>,
+}
+
+/// The wakes of a mapping: the semaphores of this file, or in a host process under Wine the
+/// FIFOs of meloet on Linux (`super::wine::wake`).
+pub(crate) enum Wakes {
+    Semaphores(SemaphoreWakes),
+    Fifo(WineFifoWakes),
+}
+
+impl Wakes {
+    /// Of a mapping whose slots are not known yet: nothing sleeps or wakes through it.
+    pub(crate) fn none() -> Wakes {
+        Wakes::Semaphores(SemaphoreWakes::none())
+    }
+
+    /// Makes the semaphores of `memory`, which this process made.
+    pub(crate) fn make(memory: &Memory, slots: u32) -> io::Result<Wakes> {
+        SemaphoreWakes::with(memory, slots, true).map(Wakes::Semaphores)
+    }
+
+    /// Opens the semaphores of `memory`, which its maker holds as long as the mapping.
+    pub(crate) fn open(memory: &Memory, slots: u32) -> io::Result<Wakes> {
+        SemaphoreWakes::with(memory, slots, false).map(Wakes::Semaphores)
+    }
+
+    /// Opens the wakes meloet on Linux made, in the folder at the Windows path `dir`.
+    ///
+    /// # Safety
+    /// `sleepers`, the mapping's count of sleepers on the bell, is valid until what this
+    /// returns is dropped.
+    pub(crate) unsafe fn wine(
+        dir: &str,
+        slots: u32,
+        sleepers: *const AtomicU32,
+    ) -> io::Result<Wakes> {
+        // SAFETY: as the caller says.
+        unsafe { WineFifoWakes::open(dir, slots, sleepers) }.map(Wakes::Fifo)
+    }
+
+    /// Sleeps while `word`, a slot's `done`, holds `expected`, for `timeout_ns` at most. One
+    /// thread at a slot at a time.
+    #[inline]
+    pub(crate) fn wait_done(
+        &self,
+        slot: u32,
+        word: &AtomicU32,
+        expected: u32,
+        timeout_ns: u64,
+    ) -> Wait {
+        match self {
+            Wakes::Semaphores(wakes) => wakes.wait_done(slot, word, expected, timeout_ns),
+            Wakes::Fifo(wakes) => wakes.wait_done(slot, word, expected, timeout_ns),
+        }
+    }
+
+    /// Takes away the wakes of a slot's `done` that nobody slept for. Nothing to do here: a
+    /// slot's semaphore holds one token at most, and the FIFOs are emptied by meloet on Linux.
+    #[inline]
+    pub(crate) fn drain_done(&self, _slot: u32) {}
+
+    /// Wakes the thread that sleeps on a slot's `done`, or the next sleep there.
+    #[inline]
+    pub(crate) fn wake_done(&self, slot: u32, word: &AtomicU32) {
+        match self {
+            Wakes::Semaphores(wakes) => wakes.wake_done(slot, word),
+            Wakes::Fifo(wakes) => wakes.wake_done(slot, word),
+        }
+    }
+
+    /// Sleeps while `word`, the bell, holds `expected`, for `timeout_ns` at most (in whole
+    /// ticks of the system's timer; under Wine until the bell is rung, which it is about
+    /// ten times a second while anyone sleeps). Any number of threads.
+    #[inline]
+    pub(crate) fn wait_bell(&self, word: &AtomicU32, expected: u32, timeout_ns: u64) -> Wait {
+        match self {
+            Wakes::Semaphores(wakes) => wakes.wait_bell(word, expected, timeout_ns),
+            Wakes::Fifo(wakes) => wakes.wait_bell(word, expected, timeout_ns),
+        }
+    }
+
+    /// Wakes one thread that sleeps on the bell.
+    #[inline]
+    pub(crate) fn wake_bell(&self, word: &AtomicU32) {
+        match self {
+            Wakes::Semaphores(wakes) => wakes.wake_bell(word),
+            Wakes::Fifo(wakes) => wakes.wake_bell(word),
+        }
+    }
+
+    /// Wakes the `sleeping` threads that sleep on the bell.
+    #[inline]
+    pub(crate) fn wake_bell_all(&self, word: &AtomicU32, sleeping: u32) {
+        match self {
+            Wakes::Semaphores(wakes) => wakes.wake_bell_all(word, sleeping),
+            Wakes::Fifo(wakes) => wakes.wake_bell_all(word, sleeping),
+        }
+    }
 }
 
 enum Ended {
@@ -77,26 +178,15 @@ enum Ended {
     Failed,
 }
 
-impl Wakes {
-    /// Of a mapping whose slots are not known yet: nothing sleeps or wakes through it.
-    pub(crate) fn none() -> Wakes {
-        Wakes {
+impl SemaphoreWakes {
+    fn none() -> SemaphoreWakes {
+        SemaphoreWakes {
             bell: None,
             slots: Box::default(),
         }
     }
 
-    /// Makes the semaphores of `memory`, which this process made.
-    pub(crate) fn make(memory: &Memory, slots: u32) -> io::Result<Wakes> {
-        Wakes::with(memory, slots, true)
-    }
-
-    /// Opens the semaphores of `memory`, which its maker holds as long as the mapping.
-    pub(crate) fn open(memory: &Memory, slots: u32) -> io::Result<Wakes> {
-        Wakes::with(memory, slots, false)
-    }
-
-    fn with(memory: &Memory, slots: u32, make: bool) -> io::Result<Wakes> {
+    fn with(memory: &Memory, slots: u32, make: bool) -> io::Result<SemaphoreWakes> {
         let tag = memory.tag()?.text();
         let semaphore = |name: String, most: i32| {
             let name = format!("Local\\{tag}-{name}");
@@ -106,7 +196,7 @@ impl Wakes {
                 opened(&name)
             }
         };
-        Ok(Wakes {
+        Ok(SemaphoreWakes {
             bell: Some(semaphore("bell".into(), i32::MAX)?),
             slots: (0..slots)
                 .map(|slot| {
@@ -119,15 +209,7 @@ impl Wakes {
         })
     }
 
-    /// Sleeps while `word`, a slot's `done`, holds `expected`, for `timeout_ns` at most. One
-    /// thread at a slot at a time.
-    pub(crate) fn wait_done(
-        &self,
-        slot: u32,
-        word: &AtomicU32,
-        expected: u32,
-        timeout_ns: u64,
-    ) -> Wait {
+    fn wait_done(&self, slot: u32, word: &AtomicU32, expected: u32, timeout_ns: u64) -> Wait {
         if word.load(SeqCst) != expected {
             return Wait::NotEqual;
         }
@@ -154,17 +236,14 @@ impl Wakes {
         }
     }
 
-    /// Wakes the thread that sleeps on a slot's `done`, or the next sleep there.
     #[inline]
-    pub(crate) fn wake_done(&self, slot: u32, _word: &AtomicU32) {
+    fn wake_done(&self, slot: u32, _word: &AtomicU32) {
         if let Some(wake) = self.slots.get(slot as usize) {
             release(&wake.done, 1);
         }
     }
 
-    /// Sleeps while `word`, the bell, holds `expected`, for `timeout_ns` at most (in whole
-    /// ticks of the system's timer). Any number of threads.
-    pub(crate) fn wait_bell(&self, word: &AtomicU32, expected: u32, timeout_ns: u64) -> Wait {
+    fn wait_bell(&self, word: &AtomicU32, expected: u32, timeout_ns: u64) -> Wait {
         if word.load(SeqCst) != expected {
             return Wait::NotEqual;
         }
@@ -183,16 +262,14 @@ impl Wakes {
         }
     }
 
-    /// Wakes one thread that sleeps on the bell.
     #[inline]
-    pub(crate) fn wake_bell(&self, _word: &AtomicU32) {
+    fn wake_bell(&self, _word: &AtomicU32) {
         if let Some(bell) = &self.bell {
             release(bell, 1);
         }
     }
 
-    /// Wakes the `sleeping` threads that sleep on the bell.
-    pub(crate) fn wake_bell_all(&self, _word: &AtomicU32, sleeping: u32) {
+    fn wake_bell_all(&self, _word: &AtomicU32, sleeping: u32) {
         if let Some(bell) = &self.bell {
             release(bell, sleeping.min(ALL_AT_MOST) as i32);
         }

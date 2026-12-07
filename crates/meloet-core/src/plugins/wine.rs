@@ -23,6 +23,9 @@ const WINE_VAR: &str = "MELOET_WINE";
 /// The Windows build of `meloet-plughost`, in place of the one beside meloet.
 const EXE_VAR: &str = "MELOET_WINE_PLUGHOST_EXE";
 const EXE: &str = "meloet-plughost.exe";
+/// For development: a prefix the person made and keeps, in place of meloet's own. meloet
+/// neither makes it nor updates it nor writes into it.
+const PREFIX_VAR: &str = "MELOET_WINE_PREFIX";
 /// The oldest Wine meloet runs plugins under, (major, minor).
 const OLDEST: (u32, u32) = (11, 0);
 /// In the prefix: which Wine made it ready last.
@@ -47,8 +50,11 @@ pub struct WineOptions {
     pub version: String,
     /// The Windows build of `meloet-plughost`.
     pub exe: PathBuf,
-    /// meloet's own prefix (`meloet_os::dirs::wine_prefix_dir`).
+    /// meloet's own prefix (`meloet_os::dirs::wine_prefix_dir`), or the person's
+    /// (`MELOET_WINE_PREFIX`).
     pub prefix: PathBuf,
+    /// Whether the prefix is meloet's own, which meloet makes and keeps up to date.
+    own: bool,
     ready: Arc<Mutex<Option<Result<(), String>>>>,
 }
 
@@ -73,8 +79,15 @@ impl WineOptions {
             version,
             exe,
             prefix,
+            own: true,
             ready: Arc::default(),
         }
+    }
+
+    /// The same, in a prefix the person keeps: used as it is.
+    pub fn in_kept_prefix(mut self) -> WineOptions {
+        self.own = false;
+        self
     }
 
     /// Only with `MELOET_WINE_HOST=1`, on Linux: the `wine` of `MELOET_WINE`, else the one on
@@ -124,6 +137,9 @@ impl WineOptions {
                 meloet.display()
             )
         })?;
+        if let Some(kept) = var(PREFIX_VAR).filter(|p| !p.is_empty()) {
+            return Ok(WineOptions::new(wine, version, exe, PathBuf::from(kept)).in_kept_prefix());
+        }
         let prefix = meloet_os::dirs::wine_prefix_dir().ok_or("no folder for meloet's prefix")?;
         Ok(WineOptions::new(wine, version, exe, prefix))
     }
@@ -192,6 +208,13 @@ impl WineOptions {
     }
 
     fn make_ready(&self) -> Result<(), String> {
+        if !self.own {
+            if !self.drive_c().is_dir() {
+                return Err(format!("{} has no drive_c", self.prefix.display()));
+            }
+            self.start_server(false);
+            return Ok(());
+        }
         let marked = std::fs::read(self.prefix.join(MARKER))
             .ok()
             .and_then(|text| serde_json::from_slice::<Marker>(&text).ok());
@@ -635,6 +658,47 @@ mod tests {
     /// marker are made, and the Wine server of this Wine is started to stay, once the one
     /// `wineboot` began has ended; a clone or a second call does nothing more; another Wine
     /// brings the prefix up to it.
+    /// A prefix the person keeps (`MELOET_WINE_PREFIX`) is never booted or written to; one
+    /// without `drive_c` is not used.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_kept_prefix_is_used_as_it_is() {
+        let root = temp_dir("wine-kept");
+        let said = root.join("said");
+        let bin = root.join("bin");
+        let said_text = said.display();
+        for name in ["wine", "wineserver"] {
+            script(
+                &bin.join(name),
+                &format!("#!/bin/sh\necho \"{name} $*\" >> '{said_text}'\nexit 2\n"),
+            );
+        }
+        let kept = |prefix: PathBuf| {
+            WineOptions::new(bin.join("wine"), "wine-12.0".into(), EXE.into(), prefix)
+                .in_kept_prefix()
+        };
+
+        let bare = root.join("bare");
+        std::fs::create_dir_all(&bare).unwrap();
+        assert!(kept(bare.clone()).prepare().is_err());
+        assert!(
+            !said.exists(),
+            "nothing was run for a prefix without drive_c"
+        );
+
+        let prefix = root.join("prefix");
+        std::fs::create_dir_all(prefix.join("drive_c")).unwrap();
+        assert_eq!(kept(prefix.clone()).prepare(), Ok(()));
+        let lines = std::fs::read_to_string(&said).unwrap();
+        assert_eq!(lines.lines().collect::<Vec<_>>(), ["wineserver -p30"]);
+        assert!(!prefix.join(MARKER).exists());
+        assert_eq!(
+            std::fs::read_dir(prefix.join("drive_c")).unwrap().count(),
+            0,
+            "no folder was made in it"
+        );
+    }
+
     #[cfg(target_os = "linux")]
     #[test]
     fn the_prefix_is_made_ready_once_for_each_wine() {

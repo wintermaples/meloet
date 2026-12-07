@@ -93,6 +93,8 @@ MELOET_WINE_HOST=1 MELOET_WINE_PLUGHOST_EXE=$PWD/target/x86_64-pc-windows-gnu/de
   cargo run --release -p meloet-app
 ```
 
+To try plugins already installed in a prefix of your own (`~/.wine`, with their licences), set `MELOET_WINE_PREFIX` to it: meloet then uses that prefix as it is, without `wineboot`, and writes nothing into it. Its Wine server must be of the same Wine as `MELOET_WINE`.
+
 When the same plugin (the same class id) is installed for Linux too, the shelf offers the Linux one (spec 7-readings A-16).
 
 ### Wine versions checked

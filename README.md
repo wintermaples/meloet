@@ -76,6 +76,25 @@ The full list, with where each thing is on the screen and its key: [What you can
 - All keys: "Help" ▸ "Key list" in meloet, or [`docs/spec/4-keys.md`](docs/spec/4-keys.md).
 - Keyboards, the sound pack, plugins and what to do when there is no sound: the [user guide](docs/user/README.en.md).
 
+## Windows plugins (VST3) through Wine
+
+meloet can also use 64-bit Windows VST3 plugins, through Wine.
+
+1. Install Wine 11 or later yourself (for example from [WineHQ](https://www.winehq.org/)). meloet does not install Wine; it uses the `wine` on your `PATH`.
+2. Run the plugin's Windows installer in meloet's own Wine prefix:
+
+   ```bash
+   WINEPREFIX=~/.local/share/meloet/wine wine <installer.exe>
+   ```
+
+3. Start meloet again. It finds the plugin and puts it on the shelf under "Added later". (If meloet's prefix was already there when meloet started, "Scan again" finds it too.)
+
+- To use plugins already installed in a Wine prefix of your own (such as `~/.wine`), start meloet with `MELOET_WINE_PREFIX=$HOME/.wine meloet`. meloet then uses that prefix as it is and writes nothing into it.
+- Even with Wine installed, meloet does not start Wine until it finds a Windows plugin. To turn this off, start meloet with `MELOET_WINE_HOST=0 meloet`.
+- Only 64-bit VST3 plugins work. A plugin's window opens as a window of its own.
+- You can drag notes out of a plugin's window into meloet: they go into the keys track where you let go of the mouse button.
+- Some plugins load only while their maker's app is running. For example, UJAM plugins (such as Virtual Pianist VOGUE) load only while UJAM App is running.
+
 ## AI link
 
 AI apps that speak MCP (such as Claude Code and Claude Desktop) can use the running meloet. The AI can:

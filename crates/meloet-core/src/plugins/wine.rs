@@ -1,23 +1,24 @@
 //! Windows plugins on Linux, through meloet's own Windows host process under Wine
-//! (docs/architecture.md 20-17): whether meloet runs them ([`WineOptions::from_env`]), meloet's
-//! own prefix and the places of Windows in it, and which bundles are Windows bundles.
+//! (docs/architecture.md 20-17): whether meloet runs them ([`WineOptions::from_env`],
+//! [`WineOptions::usable`]), meloet's own prefix and the places of Windows in it, and which
+//! bundles are Windows bundles.
 //!
-//! Wine is the person's; meloet only starts it. Every program of it is started with
-//! `meloet_plugin::launch::spawn`, and waited for on the scanner's or the hosts' thread.
+//! Wine is the person's; meloet only starts it, and only once a Windows plugin is there to scan
+//! or to load. Every program of it is started with `meloet_plugin::launch::spawn`, and waited
+//! for on the scanner's or the hosts' thread.
 
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use meloet_plugin::{HostKind, PluginFormat, launch};
 use serde::{Deserialize, Serialize};
 
-/// Only with this set to `1` does meloet run Windows plugins (the owner's gate while the Wine
-/// host is new).
-const GATE: &str = "MELOET_WINE_HOST";
+/// With this set to `0`, meloet runs no Windows plugins and looks for no Wine.
+const SWITCH: &str = "MELOET_WINE_HOST";
 /// The `wine` program, in place of the one on `PATH`.
 const WINE_VAR: &str = "MELOET_WINE";
 /// The Windows build of `meloet-plughost`, in place of the one beside meloet.
@@ -41,13 +42,12 @@ const SERVER_STAYS: &str = "-p30";
 /// The program folder of each Windows user, inside the user's folder.
 const USER_VST3: [&str; 5] = ["AppData", "Local", "Programs", "Common", "VST3"];
 
-/// What runs Windows plugins under Wine. Clones share whether the prefix was made ready.
+/// What runs Windows plugins under Wine. Clones share what `wine --version` said and whether
+/// the prefix was made ready.
 #[derive(Debug, Clone)]
 pub struct WineOptions {
     /// The `wine` program.
     pub wine: PathBuf,
-    /// What `wine --version` said (`wine-11.0`).
-    pub version: String,
     /// The Windows build of `meloet-plughost`.
     pub exe: PathBuf,
     /// meloet's own prefix (`meloet_os::dirs::wine_prefix_dir`), or the person's
@@ -55,6 +55,8 @@ pub struct WineOptions {
     pub prefix: PathBuf,
     /// Whether the prefix is meloet's own, which meloet makes and keeps up to date.
     own: bool,
+    /// What `wine --version` said (`wine-11.0`), once it was asked ([`WineOptions::usable`]).
+    version: Arc<OnceLock<Result<String, String>>>,
     ready: Arc<Mutex<Option<Result<(), String>>>>,
 }
 
@@ -73,13 +75,15 @@ pub(crate) struct Promotion {
 }
 
 impl WineOptions {
-    pub fn new(wine: PathBuf, version: String, exe: PathBuf, prefix: PathBuf) -> WineOptions {
+    /// Windows plugins under `wine`, with the Windows host `exe`, in meloet's own prefix
+    /// `prefix`. Whether that Wine runs them is asked of it the first time it matters.
+    pub fn new(wine: PathBuf, exe: PathBuf, prefix: PathBuf) -> WineOptions {
         WineOptions {
             wine,
-            version,
             exe,
             prefix,
             own: true,
+            version: Arc::default(),
             ready: Arc::default(),
         }
     }
@@ -90,30 +94,36 @@ impl WineOptions {
         self
     }
 
-    /// Only with `MELOET_WINE_HOST=1`, on Linux: the `wine` of `MELOET_WINE`, else the one on
-    /// `PATH`, when it is Wine 11.0 or later; the Windows host of `MELOET_WINE_PLUGHOST_EXE`,
-    /// else `meloet-plughost.exe` beside meloet, else in `../lib/meloet/wine/` of meloet's
-    /// folder; and meloet's prefix. `None` when one of them is missing, which goes to the log.
-    /// Runs `wine --version`.
+    /// The same, as if `wine --version` had said `version` and it was new enough.
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn said(self, version: &str) -> WineOptions {
+        let _ = self.version.set(Ok(version.to_owned()));
+        self
+    }
+
+    /// On Linux, unless `MELOET_WINE_HOST=0`: the `wine` of `MELOET_WINE`, else the one on
+    /// `PATH`; the Windows host of `MELOET_WINE_PLUGHOST_EXE`, else `meloet-plughost.exe`
+    /// beside meloet, else in `../lib/meloet/wine/` of meloet's folder; and the prefix of
+    /// `MELOET_WINE_PREFIX`, else meloet's own. `None` when one of them is missing, which goes
+    /// to the log. Only looks at files: nothing of Wine runs, and the prefix is not made,
+    /// before a Windows plugin is there ([`WineOptions::usable`], [`WineOptions::prepare`]).
     pub fn from_env() -> Option<WineOptions> {
         WineOptions::from_vars(|name| std::env::var_os(name))
     }
 
     fn from_vars(var: impl Fn(&str) -> Option<OsString>) -> Option<WineOptions> {
-        if var(GATE).is_none_or(|gate| gate != "1") {
+        if !cfg!(target_os = "linux") {
             return None;
         }
-        let found = if cfg!(target_os = "linux") {
-            WineOptions::find(var)
-        } else {
-            Err("Windows plugins run under Wine on Linux only".into())
-        };
-        match found {
+        if var(SWITCH).is_some_and(|switch| switch == "0") {
+            eprintln!("meloet: no Windows plugins under Wine: {SWITCH}=0");
+            return None;
+        }
+        match WineOptions::find(var) {
             Ok(wine) => {
                 eprintln!(
-                    "meloet: Windows plugins run under {} ({}) with {} in the prefix {}",
+                    "meloet: Windows plugins can run under {} with {} in the prefix {}",
                     wine.wine.display(),
-                    wine.version,
                     wine.exe.display(),
                     wine.prefix.display()
                 );
@@ -129,7 +139,9 @@ impl WineOptions {
     fn find(var: impl Fn(&str) -> Option<OsString>) -> Result<WineOptions, String> {
         let wine = find_wine(var(WINE_VAR), var("PATH"))
             .ok_or("no wine: neither MELOET_WINE nor a wine on PATH")?;
-        let version = version_of(&wine)?;
+        if !wine.is_file() {
+            return Err(format!("{} is not there", wine.display()));
+        }
         let meloet = std::env::current_exe().map_err(|e| format!("meloet's own path: {e}"))?;
         let exe = find_exe(var(EXE_VAR), &meloet).ok_or_else(|| {
             format!(
@@ -137,11 +149,38 @@ impl WineOptions {
                 meloet.display()
             )
         })?;
+        if !exe.is_file() {
+            return Err(format!("{} is not there", exe.display()));
+        }
         if let Some(kept) = var(PREFIX_VAR).filter(|p| !p.is_empty()) {
-            return Ok(WineOptions::new(wine, version, exe, PathBuf::from(kept)).in_kept_prefix());
+            return Ok(WineOptions::new(wine, exe, PathBuf::from(kept)).in_kept_prefix());
         }
         let prefix = meloet_os::dirs::wine_prefix_dir().ok_or("no folder for meloet's prefix")?;
-        Ok(WineOptions::new(wine, version, exe, prefix))
+        Ok(WineOptions::new(wine, exe, prefix))
+    }
+
+    /// Whether this `wine` runs Windows plugins, with what it said it is (`wine-11.0`): Wine
+    /// 11.0 or later. `wine --version` is run the first time this is asked, which is when a
+    /// Windows bundle is met in a scan or a Windows plugin is loaded: on the scanner's or the
+    /// hosts' thread, never the core thread. Every later call, of a clone too, answers as the
+    /// first did; the answer goes to the log once.
+    pub fn usable(&self) -> Result<&str, String> {
+        let said = self.version.get_or_init(|| {
+            let said = version_of(&self.wine);
+            match &said {
+                Ok(version) => eprintln!("meloet: Windows plugins run under {version}"),
+                Err(why) => eprintln!("meloet: no Windows plugins under Wine: {why}"),
+            }
+            said
+        });
+        said.as_deref().map_err(Clone::clone)
+    }
+
+    /// Whether the prefix is there: made by meloet before, or by the installer of a plugin run
+    /// in it (Wine makes a prefix that is not there). Its places are looked in only then
+    /// (`PluginOptions::from_env`).
+    pub fn prefix_is_there(&self) -> bool {
+        self.drive_c().is_dir()
     }
 
     fn drive_c(&self) -> PathBuf {
@@ -185,18 +224,20 @@ impl WineOptions {
         }
     }
 
-    /// Makes the prefix ready for scans and host processes, the first time in a run: made, or
-    /// brought up to this Wine, with `wineboot -u` when meloet did not make it with this
-    /// Wine (tens of seconds); its VST3 folders made; and its Wine server started to stay
-    /// a while. Waits for all that: for the scanner's thread and the hosts' thread, never the
-    /// core thread. Every later call answers as the first did; a failure is told once in the
-    /// log.
+    /// Makes the prefix ready for scans and host processes, the first time in a run that a
+    /// Windows bundle is to be scanned or a Windows plugin loaded, once this Wine is found
+    /// [`usable`](WineOptions::usable): made, or brought up to this Wine, with `wineboot -u`
+    /// when meloet did not make it with this Wine (tens of seconds); its VST3 folders made;
+    /// and its Wine server started to stay a while. Waits for all that: for the scanner's
+    /// thread and the hosts' thread, never the core thread. Every later call answers as the
+    /// first did; a failure is told once in the log.
     pub fn prepare(&self) -> Result<(), String> {
+        let version = self.usable()?.to_owned();
         let mut ready = self.ready.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(done) = &*ready {
             return done.clone();
         }
-        let done = self.make_ready();
+        let done = self.make_ready(&version);
         if let Err(why) = &done {
             eprintln!(
                 "meloet: the Wine prefix {} is not ready: {why}",
@@ -207,7 +248,7 @@ impl WineOptions {
         done
     }
 
-    fn make_ready(&self) -> Result<(), String> {
+    fn make_ready(&self, version: &str) -> Result<(), String> {
         if !self.own {
             if !self.drive_c().is_dir() {
                 return Err(format!("{} has no drive_c", self.prefix.display()));
@@ -218,7 +259,7 @@ impl WineOptions {
         let marked = std::fs::read(self.prefix.join(MARKER))
             .ok()
             .and_then(|text| serde_json::from_slice::<Marker>(&text).ok());
-        let boot = marked.is_none_or(|m| m.wine != self.version) || !self.drive_c().is_dir();
+        let boot = marked.is_none_or(|m| m.wine != version) || !self.drive_c().is_dir();
         if boot {
             let began = Instant::now();
             std::fs::create_dir_all(&self.prefix)
@@ -232,8 +273,7 @@ impl WineOptions {
                 return Err(format!("wineboot -u: {status}"));
             }
             eprintln!(
-                "meloet: {} made the Wine prefix {} ready in {:.1} s",
-                self.version,
+                "meloet: {version} made the Wine prefix {} ready in {:.1} s",
                 self.prefix.display(),
                 began.elapsed().as_secs_f64()
             );
@@ -242,7 +282,7 @@ impl WineOptions {
             std::fs::create_dir_all(&place).map_err(|e| format!("{}: {e}", place.display()))?;
         }
         let marker = serde_json::to_vec(&Marker {
-            wine: self.version.clone(),
+            wine: version.to_owned(),
         })
         .map_err(|e| e.to_string())?;
         meloet_os::fs::write_whole(&self.prefix.join(MARKER), &marker)
@@ -525,7 +565,7 @@ mod tests {
 
         // Everything VST3 in meloet's prefix is of Windows.
         let prefix = root.join("prefix");
-        let options = WineOptions::new("wine".into(), "wine-11.0".into(), EXE.into(), prefix);
+        let options = WineOptions::new("wine".into(), EXE.into(), prefix);
         let in_prefix = options.places()[0].join("Any.vst3");
         assert_eq!(options.host_of(&in_prefix, vst3), HostKind::Wine);
         assert_eq!(
@@ -539,7 +579,7 @@ mod tests {
     #[test]
     fn the_places_are_the_common_folder_and_each_users_own() {
         let root = temp_dir("wine-places");
-        let options = WineOptions::new("wine".into(), "wine-11.0".into(), EXE.into(), root.clone());
+        let options = WineOptions::new("wine".into(), EXE.into(), root.clone());
         let common = root.join("drive_c/Program Files/Common Files/VST3");
         let own = |user: &str| {
             root.join(format!(
@@ -600,12 +640,14 @@ mod tests {
         assert_eq!(find_exe(None, &meloet), Some(bin.join(EXE)));
     }
 
-    /// Without `MELOET_WINE_HOST=1` nothing of Wine is looked for, not even `wine --version`;
-    /// with it, a Wine older than 11.0 or no Windows host is none.
+    /// Wine and the Windows host are only looked for, unless `MELOET_WINE_HOST=0`: nothing of
+    /// Wine runs before `usable` is first asked, which runs `wine --version` once for every
+    /// clone; a Wine older than 11.0 is found but not usable; with no Windows host, or no
+    /// `wine` there, there is none.
     #[cfg(target_os = "linux")]
     #[test]
-    fn wine_runs_plugins_only_with_its_gate_and_a_new_enough_wine() {
-        let root = temp_dir("wine-gate");
+    fn wine_is_found_unless_switched_off_and_asked_its_version_only_when_needed() {
+        let root = temp_dir("wine-switch");
         let asked = root.join("asked");
         let wine = |name: &str, version: &str| {
             let path = root.join(name).join("wine");
@@ -618,40 +660,66 @@ mod tests {
         };
         let new = wine("new", "wine-11.0");
         let old = wine("old", "'wine-10.0 (Staging)'");
-        let exe = root.join(EXE).into_os_string();
-        let vars = |gate: Option<&str>, wine: &OsString, exe: Option<&OsString>| {
-            let gate = gate.map(OsString::from);
+        let exe = root.join(EXE);
+        std::fs::write(&exe, b"MZ").unwrap();
+        let exe = exe.into_os_string();
+        let vars = |switch: Option<&str>, wine: &OsString, exe: Option<&OsString>| {
+            let switch = switch.map(OsString::from);
             let wine = wine.clone();
             let exe = exe.cloned();
             move |name: &str| match name {
-                GATE => gate.clone(),
+                SWITCH => switch.clone(),
                 WINE_VAR => Some(wine.clone()),
                 EXE_VAR => exe.clone(),
                 _ => None,
             }
         };
-        for gate in [None, Some(""), Some("0"), Some("yes")] {
-            assert!(WineOptions::from_vars(vars(gate, &new, Some(&exe))).is_none());
-        }
-        assert!(!asked.exists(), "no wine was run without the gate");
-
-        let found = WineOptions::from_vars(vars(Some("1"), &new, Some(&exe)));
+        assert!(WineOptions::from_vars(vars(Some("0"), &new, Some(&exe))).is_none());
         let prefix = meloet_os::dirs::wine_prefix_dir();
-        assert_eq!(
-            found.map(|w| (w.wine, w.version, w.exe, w.prefix)),
-            prefix.map(|prefix| (
-                new.clone().into(),
-                "wine-11.0".into(),
-                exe.clone().into(),
+        for switch in [None, Some(""), Some("1"), Some("yes")] {
+            let found = WineOptions::from_vars(vars(switch, &new, Some(&exe)));
+            assert_eq!(
+                found.map(|w| (w.wine, w.exe, w.prefix, w.own)),
                 prefix
-            ))
-        );
+                    .clone()
+                    .map(|prefix| (new.clone().into(), exe.clone().into(), prefix, true)),
+                "{switch:?}"
+            );
+        }
+        assert!(!asked.exists(), "no wine was run to find it");
+
+        let found = WineOptions::from_vars(vars(None, &new, Some(&exe))).unwrap();
+        assert_eq!(found.usable(), Ok("wine-11.0"));
+        assert_eq!(found.clone().usable(), Ok("wine-11.0"));
         assert_eq!(std::fs::read_to_string(&asked).unwrap(), "--version\n");
-        assert!(WineOptions::from_vars(vars(Some("1"), &old, Some(&exe))).is_none());
+
+        let old = WineOptions::from_vars(vars(None, &old, Some(&exe))).unwrap();
+        let too_old = old.usable();
+        assert!(
+            too_old
+                .as_ref()
+                .is_err_and(|why| why.contains("older than Wine 11.0")),
+            "{too_old:?}"
+        );
+        assert_eq!(old.prepare(), too_old.map(|_| ()), "nothing is made for it");
+
         // meloet's own folder in the tests holds no Windows host.
-        assert!(WineOptions::from_vars(vars(Some("1"), &new, None)).is_none());
+        assert!(WineOptions::from_vars(vars(None, &new, None)).is_none());
+        let gone = root.join("gone.exe").into_os_string();
+        assert!(WineOptions::from_vars(vars(None, &new, Some(&gone))).is_none());
         let missing = root.join("none").join("wine").into_os_string();
-        assert!(WineOptions::from_vars(vars(Some("1"), &missing, Some(&exe))).is_none());
+        assert!(WineOptions::from_vars(vars(None, &missing, Some(&exe))).is_none());
+
+        let kept = root.join("kept");
+        let with_kept = |name: &str| match name {
+            PREFIX_VAR => Some(kept.clone().into_os_string()),
+            name => vars(None, &new, Some(&exe))(name),
+        };
+        let found = WineOptions::from_vars(with_kept).unwrap();
+        assert_eq!((found.prefix.as_path(), found.own), (kept.as_path(), false));
+        assert!(!found.prefix_is_there());
+        std::fs::create_dir_all(kept.join("drive_c")).unwrap();
+        assert!(found.prefix_is_there());
     }
 
     /// The prefix is made with `wineboot -u` for 64 bits once for a Wine; its places and its
@@ -674,8 +742,9 @@ mod tests {
             );
         }
         let kept = |prefix: PathBuf| {
-            WineOptions::new(bin.join("wine"), "wine-12.0".into(), EXE.into(), prefix)
+            WineOptions::new(bin.join("wine"), EXE.into(), prefix)
                 .in_kept_prefix()
+                .said("wine-12.0")
         };
 
         let bare = root.join("bare");
@@ -719,12 +788,8 @@ mod tests {
             &bin.join("wineserver"),
             &format!("#!/bin/sh\necho \"wineserver $* $WINEPREFIX\" >> '{said_text}'\nexit 2\n"),
         );
-        let options = WineOptions::new(
-            bin.join("wine"),
-            "wine-11.0".into(),
-            EXE.into(),
-            prefix.clone(),
-        );
+        let options =
+            WineOptions::new(bin.join("wine"), EXE.into(), prefix.clone()).said("wine-11.0");
         let p = prefix.display();
         let overrides = "mscoree,mshtml=;winemenubuilder.exe=d";
         let boot = format!("wine wineboot -u win64|{p}|-all|{overrides}");
@@ -751,21 +816,13 @@ mod tests {
         assert_eq!(lines().len(), 3, "a clone shares that it is ready");
 
         // The next run of meloet with the same Wine only starts the server.
-        let again = WineOptions::new(
-            bin.join("wine"),
-            "wine-11.0".into(),
-            EXE.into(),
-            prefix.clone(),
-        );
+        let again =
+            WineOptions::new(bin.join("wine"), EXE.into(), prefix.clone()).said("wine-11.0");
         assert_eq!(again.prepare(), Ok(()));
         assert_eq!(&lines()[3..], std::slice::from_ref(&server));
 
-        let newer = WineOptions::new(
-            bin.join("wine"),
-            "wine-12.0".into(),
-            EXE.into(),
-            prefix.clone(),
-        );
+        let newer =
+            WineOptions::new(bin.join("wine"), EXE.into(), prefix.clone()).said("wine-12.0");
         assert_eq!(newer.prepare(), Ok(()));
         assert_eq!(lines()[4..], [boot, wait, server]);
         let marker: Marker =
@@ -785,7 +842,7 @@ mod tests {
             &wine,
             &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexit 3\n", said.display()),
         );
-        let options = WineOptions::new(wine, "wine-11.0".into(), EXE.into(), root.join("prefix"));
+        let options = WineOptions::new(wine, EXE.into(), root.join("prefix")).said("wine-11.0");
         let first = options.prepare();
         assert!(
             first.as_ref().is_err_and(|why| why.contains("wineboot")),
@@ -802,7 +859,6 @@ mod tests {
     fn wines_programs_get_the_environment_of_the_hosts() {
         let options = WineOptions::new(
             "/usr/bin/wine".into(),
-            "wine-11.0".into(),
             "/x/meloet-plughost.exe".into(),
             "/home/u/.local/share/meloet/wine".into(),
         );

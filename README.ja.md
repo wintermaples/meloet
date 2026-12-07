@@ -76,6 +76,25 @@
 - キーの一覧: meloet の「ヘルプ」▸「キーの一覧」、または [`docs/spec/4-keys.md`](docs/spec/4-keys.md)（英語）
 - 鍵盤、音の素材の包み、プラグイン、音が出ないときのこと: [利用者向けの案内](docs/user/README.ja.md)
 
+## Windows のプラグイン（Wine で動かす）
+
+64 ビットの Windows 用の VST3 プラグインも、Wine を通して使えます。
+
+1. Wine 11 以降を自分で入れます（[WineHQ](https://www.winehq.org/) からなど）。meloet は Wine を入れません。`PATH` にある `wine` を使います。
+2. プラグインの Windows 用のインストーラーを、meloet 用の Wine の置き場（プレフィックス）で動かします。
+
+   ```bash
+   WINEPREFIX=~/.local/share/meloet/wine wine <インストーラー.exe>
+   ```
+
+3. meloet を起動しなおします。プラグインが見つかり、棚の「あとから入れたもの」にならびます（meloet を起動したときに、この置き場がもうあったなら、「もう一度スキャン」でも見つかります）。
+
+- 自分の Wine のプレフィックス（`~/.wine` など）にもう入れてあるプラグインを使うときは、`MELOET_WINE_PREFIX=$HOME/.wine meloet` と打って起動します。meloet はそのプレフィックスをそのまま使い、中に何も書きこみません。
+- Wine が入っていても、Windows 用のプラグインが見つかるまで、meloet は Wine を動かしません。使わないようにするときは、`MELOET_WINE_HOST=0 meloet` と打って起動します。
+- 使えるのは 64 ビットの VST3 だけです。プラグインの窓は、meloet とは別の窓でひらきます。
+- プラグインの窓から、ノートを meloet へドラッグできます。マウスのボタンを離した所の鍵盤のトラックに入ります。
+- メーカーのアプリが動いている間だけ読みこめるプラグインもあります。たとえば UJAM のプラグイン（Virtual Pianist VOGUE など）は、UJAM App が動いている間だけ読みこめます。
+
 ## AI との連携
 
 MCP という約束で話せる AI のアプリ（Claude Code や Claude Desktop など）から、動いている meloet を使えます。AI にできることは次のとおりです。

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Makes the deb of meloet in an Ubuntu 24.04 container (packaging/Dockerfile) and puts it in
 # target/deb/. Builds `-p meloet-app`, `-p meloet-plughost` and `-p meloet-mcp` only, with no
-# features beyond the default ones.
+# features beyond the default ones, and the Windows plugin host that runs under Wine
+# (scripts/build-wine-plughost.sh), which goes to /usr/lib/meloet/wine/meloet-plughost.exe.
 #
 #   scripts/build-deb.sh
 #
@@ -53,12 +54,21 @@ docker run --rm --user "$(id -u):$(id -g)" \
     (cd ui && npm ci --no-audit --no-fund && npm run build)
     cargo build --release --locked -p meloet-plughost
     cargo build --release --locked -p meloet-mcp
+    scripts/build-wine-plughost.sh --release --locked
     cp /work/target/release/meloet-plughost "/work/bin/meloet-plughost-$triple"
     cp /work/target/release/meloet-mcp "/work/bin/meloet-mcp-$triple"
+    # Wine runs it as a file it reads: it is no program of Linux, so it is not executable.
+    install -m 0644 /work/target/x86_64-pc-windows-gnu/release/meloet-plughost.exe /work/bin/meloet-plughost.exe
     rm -rf /work/target/release/bundle/deb
     cd crates/meloet-app
-    ../../ui/node_modules/.bin/tauri build --bundles deb \
-      --config "{\"bundle\":{\"externalBin\":[\"/work/bin/meloet-plughost\",\"/work/bin/meloet-mcp\"]}}" -- --locked
+    ../../ui/node_modules/.bin/tauri build --bundles deb --config "{
+      \"bundle\": {
+        \"externalBin\": [\"/work/bin/meloet-plughost\", \"/work/bin/meloet-mcp\"],
+        \"linux\": {\"deb\": {\"files\": {
+          \"/usr/lib/meloet/wine/meloet-plughost.exe\": \"/work/bin/meloet-plughost.exe\"
+        }}}
+      }
+    }" -- --locked
   '
 
 rm -f "$out"/*.deb

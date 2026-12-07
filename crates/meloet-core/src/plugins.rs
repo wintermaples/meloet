@@ -37,8 +37,8 @@ pub struct PluginOptions {
     pub host_exe: PathBuf,
     /// Where the scan file lives. `None`: nothing is read or written.
     pub cache_dir: Option<PathBuf>,
-    /// The places that are always looked in and cannot be removed. With `wine`, the places of
-    /// its prefix are among them.
+    /// The places that are always looked in and cannot be removed. With `wine` and its prefix
+    /// there, the places of the prefix are among them.
     pub usual_places: Vec<PathBuf>,
     /// How long after its last `Probing` a scanning child is given up on.
     pub scan_timeout: Duration,
@@ -56,8 +56,8 @@ pub struct PluginOptions {
 
 impl PluginOptions {
     /// The host binary beside meloet's own, the usual places of Linux and the cache folder,
-    /// and with `MELOET_WINE_HOST=1` Wine ([`WineOptions::from_env`]). `None` when the binary
-    /// is not there: meloet then runs without plugins.
+    /// and Wine when it is there ([`WineOptions::from_env`]). `None` when the binary is not
+    /// there: meloet then runs without plugins.
     pub fn from_env() -> Option<PluginOptions> {
         let host_exe = std::env::current_exe()
             .ok()?
@@ -68,7 +68,10 @@ impl PluginOptions {
         }
         let wine = WineOptions::from_env();
         let mut usual_places = scan::default_places(crate::plugvars::var);
-        usual_places.extend(wine.iter().flat_map(WineOptions::places));
+        // Not before the prefix is there, so that a PC with Wine and no Windows plugin lists
+        // no places of a prefix it has not got (docs/architecture.md 20-17).
+        let prefix = wine.iter().filter(|wine| wine.prefix_is_there());
+        usual_places.extend(prefix.flat_map(WineOptions::places));
         Some(PluginOptions {
             host_exe,
             cache_dir: scan::cache_dir(),

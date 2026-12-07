@@ -24,6 +24,7 @@ meloet は、MIDI 鍵盤を買ったばかりの人のための DAW です。こ
 | `/usr/bin/meloet` | meloet 本体 |
 | `/usr/bin/meloet-plughost` | プラグインを動かす係（meloet が自分で起こします。じかに起動する物ではありません） |
 | `/usr/bin/meloet-mcp` | AI のアプリと meloet をつなぐ橋（AI のアプリが起こします。じかに起動する物ではありません。「AI とつなぐ」を見てください） |
+| `/usr/lib/meloet/wine/meloet-plughost.exe` | Windows 用のプラグインを Wine の上で動かす係（「Windows のプラグイン」を見てください） |
 | `/usr/share/applications/meloet.desktop` | アプリの一覧に出すための物 |
 | `/usr/share/doc/meloet/` | ライセンス（`LICENSE`、MPL-2.0）と、使っている部品の帰属表示（`NOTICE`） |
 
@@ -57,6 +58,25 @@ meloet は VST3 と LV2 のプラグインを読みます。次の場所を、�
 ほかの場所にあるときは、「音の設定…」▸「くわしい設定」の「プラグインの場所」で、「場所を足す…」を押して足せます。
 
 プラグインは meloet とは別のプロセス（`meloet-plughost`）で動きます。プラグインが止まっても、meloet と曲は無事です。
+
+### Windows のプラグイン（Wine で動かす）
+
+64 ビットの Windows 用の VST3 プラグインも、Wine を通して使えます。
+
+1. Wine 11 以降を自分で入れます（[WineHQ](https://www.winehq.org/) からなど）。meloet は Wine を入れません。`PATH` にある `wine` を使います。
+2. プラグインの Windows 用のインストーラーを、meloet 用の Wine の置き場（プレフィックス）で動かします。置き場は `~/.local/share/meloet/wine` です（`XDG_DATA_HOME` を決めていれば、その下の `meloet/wine`）。
+
+   ```bash
+   WINEPREFIX=~/.local/share/meloet/wine wine <インストーラー.exe>
+   ```
+
+3. meloet を起動しなおします。プラグインが見つかり、棚の「あとから入れたもの」にならびます（meloet を起動したときに、この置き場がもうあったなら、「もう一度スキャン」でも見つかります）。
+
+- 自分の Wine のプレフィックス（`~/.wine` など）にもう入れてあるプラグインを使うときは、`MELOET_WINE_PREFIX=$HOME/.wine meloet` と打って起動します。meloet はそのプレフィックスをそのまま使い、中に何も書きこみません。
+- Wine が入っていても、Windows 用のプラグインが見つかるまで、meloet は Wine を動かしません。使わないようにするときは、`MELOET_WINE_HOST=0 meloet` と打って起動します。
+- 使えるのは 64 ビットの VST3 だけです。プラグインの窓は、meloet とは別の窓でひらきます。
+- プラグインの窓から、ノートを meloet へドラッグできます。マウスのボタンを離した所の鍵盤のトラックに入ります。
+- メーカーのアプリが動いている間だけ読みこめるプラグインもあります。たとえば UJAM のプラグイン（Virtual Pianist VOGUE など）は、UJAM App が動いている間だけ読みこめます。
 
 ## できること
 
@@ -169,6 +189,7 @@ meloet の本体と `meloet-plughost` が消えます。次の物は、あなた
 | `~/.config/meloet/` | 設定（音の出口、拡大率、足したプラグインの場所など）、自分で残したエフェクトのプリセット、プラグインのお気に入り、雛形、型、新しい版を最後に見た日 |
 | `~/.local/share/meloet/sounds/` | 音の素材の包み（約 240 MB） |
 | `~/.local/share/meloet/sf2/` | 足した SF2 と SFZ の写し |
+| `~/.local/share/meloet/wine/` | meloet 用の Wine の置き場と、そこに入れた Windows 用のプラグイン（Windows 用のプラグインを使ったときだけ） |
 | `~/.local/state/meloet/` | なおすためのファイル（保存していない変更）、最近ひらいた曲の一覧 |
 | `~/.cache/meloet/` | プラグインのスキャンの記録、波形などの、作りなおせる物 |
 

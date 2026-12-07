@@ -90,6 +90,8 @@ The `MELOET_*` variables below exist **only in development builds** (`cargo buil
 
 `JSC_useGenerationalGC` is not a hook: meloet sets it to 0 at start in every build (so the web process memory does not keep growing). A value set from outside wins.
 
+`MELOET_WINE`, `MELOET_WINE_HOST`, `MELOET_WINE_PREFIX` and `MELOET_WINE_PLUGHOST_EXE` are not hooks either: every build on Linux reads them, for Windows plugins under Wine ([`ubuntu.md`](ubuntu.md), "Windows plugins through Wine").
+
 The full list of tools (latency, long recording, screenshots, mocks, plugins, export, …) is in "Common commands" in [`CLAUDE.md`](../../CLAUDE.md).
 
 ## Documents

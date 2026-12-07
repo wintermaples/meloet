@@ -24,6 +24,7 @@ What is installed:
 | `/usr/bin/meloet` | meloet itself |
 | `/usr/bin/meloet-plughost` | Runs plugins (meloet starts it itself; you do not start it directly) |
 | `/usr/bin/meloet-mcp` | The bridge between AI apps and meloet (the AI app starts it; you do not start it directly. See "Link to AI") |
+| `/usr/lib/meloet/wine/meloet-plughost.exe` | Runs Windows plugins under Wine (see "Windows plugins") |
 | `/usr/share/applications/meloet.desktop` | Puts meloet in the list of apps |
 | `/usr/share/doc/meloet/` | The license (`LICENSE`, MPL-2.0) and the credits of the parts it uses (`NOTICE`) |
 
@@ -57,6 +58,25 @@ meloet reads VST3 and LV2 plugins. After the first start it scans these places a
 For plugins in other places, press "Add a place…" in "Plugin places" of "Sound settings…" ▸ "Advanced settings".
 
 Plugins run in a process apart from meloet (`meloet-plughost`). If a plugin stops, meloet and your song are safe.
+
+### Windows plugins (VST3) through Wine
+
+meloet can also use 64-bit Windows VST3 plugins, through Wine.
+
+1. Install Wine 11 or later yourself (for example from [WineHQ](https://www.winehq.org/)). meloet does not install Wine; it uses the `wine` on your `PATH`.
+2. Run the plugin's Windows installer in meloet's own Wine prefix. The prefix is `~/.local/share/meloet/wine` (or `meloet/wine` under `XDG_DATA_HOME` if you set it).
+
+   ```bash
+   WINEPREFIX=~/.local/share/meloet/wine wine <installer.exe>
+   ```
+
+3. Start meloet again. It finds the plugin and puts it on the shelf under "Added later". (If meloet's prefix was already there when meloet started, "Scan again" finds it too.)
+
+- To use plugins already installed in a Wine prefix of your own (such as `~/.wine`), start meloet with `MELOET_WINE_PREFIX=$HOME/.wine meloet`. meloet then uses that prefix as it is and writes nothing into it.
+- Even with Wine installed, meloet does not start Wine until it finds a Windows plugin. To turn this off, start meloet with `MELOET_WINE_HOST=0 meloet`.
+- Only 64-bit VST3 plugins work. A plugin's window opens as a window of its own.
+- You can drag notes out of a plugin's window into meloet: they go into the keys track where you let go of the mouse button.
+- Some plugins load only while their maker's app is running. For example, UJAM plugins (such as Virtual Pianist VOGUE) load only while UJAM App is running.
 
 ## What you can do
 
@@ -169,6 +189,7 @@ meloet itself and `meloet-plughost` are removed. These stay in your home folder.
 | `~/.config/meloet/` | Settings (output, scale, plugin places you added and so on), your own effect presets, plugin favorites, templates, macros, the day it last looked for a new version |
 | `~/.local/share/meloet/sounds/` | The sound pack (about 240 MB) |
 | `~/.local/share/meloet/sf2/` | Copies of the SF2 and SFZ files you added |
+| `~/.local/share/meloet/wine/` | meloet's Wine prefix and the Windows plugins you installed in it (only if you used Windows plugins) |
 | `~/.local/state/meloet/` | The recovery file (changes not saved), the list of recent songs |
 | `~/.cache/meloet/` | Plugin scan records, waveforms and other things that can be made again |
 

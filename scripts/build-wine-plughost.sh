@@ -4,7 +4,7 @@
 # x86_64-pc-windows-gnu (mingw-w64), and checks that they need no DLL a Windows PC (or a Wine
 # prefix) does not have: no runtime of mingw-w64 may be left to load at run time.
 #
-#   scripts/build-wine-plughost.sh [--release] [--features <list>]
+#   scripts/build-wine-plughost.sh [--release] [--locked] [--features <list>]
 #
 # Needs `rustup target add x86_64-pc-windows-gnu` and mingw-w64 (gcc-mingw-w64-x86-64, which
 # brings x86_64-w64-mingw32-objdump). Builds into $CARGO_TARGET_DIR (default target/) and prints
@@ -22,6 +22,7 @@ args=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --release) profile=release; args+=(--release) ;;
+    --locked) args+=(--locked) ;;
     --features)
       [ $# -ge 2 ] || { echo "build-wine-plughost: --features needs a list" >&2; exit 2; }
       args+=(--features "$2"); shift ;;

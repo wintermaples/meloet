@@ -3,6 +3,8 @@
 //! ```text
 //! meloet-plughost host [--offline] --parent <pid> [--log]
 //! meloet-plughost scan <vst3|lv2> <bundle> [--skip <id>]... --parent <pid> [--log]
+//! meloet-plughost.exe host --wine --wine-memory <path> --wine-wakes <path> [--offline] [--log]
+//! meloet-plughost.exe scan vst3 <bundle> --wine [--skip <id>]... [--log]
 //! ```
 //!
 //! The process gets what it is handed as its standard ones: `host` the control socket as
@@ -22,6 +24,15 @@
 //! parent besides.
 //!
 //! A `scan` and a `host --offline` run at a low priority ([`low_priority`]).
+//!
+//! With [`WINE`] the process is the Windows program that meloet on Linux starts under Wine
+//! (`crate::wine`), and ends with 2 when it does not run under Wine. It gets no `--parent`:
+//! a process id of Linux means nothing to Windows. Its control socket still comes as standard
+//! input, a Unix socket of meloet's that Wine shows as a file and that the process reads and
+//! writes with threads of its own (`Channel::from_wine`, `is_wine_socket`); the process
+//! ends a second after that socket closes, in place of [`die_with_parent`]. The shared memory
+//! and the wakes are not handed over but opened by their Windows paths ([`WINE_MEMORY`],
+//! [`WINE_WAKES`]), and standard output is not used.
 //!
 //! `host` answers [`crate::wire`] requests on the control socket and runs plugins in the
 //! slots of the shared memory until the socket closes. `scan` writes frames of
@@ -287,6 +298,13 @@ pub fn take_stdio(log: bool) -> Handed {
 /// Whether `handle` is a socket.
 pub fn is_socket(handle: &Handle) -> bool {
     os::launch::is_socket(&handle.0)
+}
+
+/// Under Wine ([`WINE`]): whether `handle` is a Unix socket, as Wine shows one. The standard
+/// error (the log) is told what Wine said the handle is.
+#[cfg(windows)]
+pub fn is_wine_socket(handle: &Handle) -> bool {
+    os::launch::is_wine_socket(&handle.0)
 }
 
 /// In the child: be killed when the thread that started this process ends (on Windows: when

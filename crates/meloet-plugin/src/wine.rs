@@ -8,7 +8,7 @@
 //! Wine side) and the real-time priority of the child's audio threads (given by meloet).
 //!
 //! - On Linux (meloet's side): [`promote_audio_threads`], [`sweep_stale`].
-//! - On Windows (the child's side): [`is_wine`].
+//! - On Windows (the child's side): [`is_wine`], [`wine_version`].
 
 #[cfg(target_os = "linux")]
 pub use crate::linux::wine::fifo::sweep_stale;
@@ -16,4 +16,4 @@ pub use crate::linux::wine::fifo::sweep_stale;
 pub use crate::linux::wine::rt::{Promoted, promote_audio_threads};
 
 #[cfg(windows)]
-pub use crate::windows::wine::is_wine;
+pub use crate::windows::wine::{is_wine, wine_version};

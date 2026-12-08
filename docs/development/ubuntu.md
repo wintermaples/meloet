@@ -51,7 +51,7 @@ The scene names are in `ui/scenes/fake.ts`. Add `&theme=light` (or another theme
 
 ```bash
 MELOET_DOCKER_SG=1 scripts/build-deb.sh   # needs docker; puts the deb in target/deb/
-sudo apt install ./target/deb/meloet_0.10.0_amd64.deb
+sudo apt install ./target/deb/meloet_0.10.1_amd64.deb
 ```
 
 - `scripts/build-deb.sh` builds in an Ubuntu 24.04 container (`packaging/Dockerfile`). It copies the files git knows (committed, changed, and new files that are not ignored) to `target/deb-work/src` and builds `-p meloet-app`, `-p meloet-plughost` and `-p meloet-mcp` only, with the default features, and the Windows plugin host for Wine with `scripts/build-wine-plughost.sh --release` (the container has mingw-w64 and the `x86_64-pc-windows-gnu` target). The deb carries it at `/usr/lib/meloet/wine/meloet-plughost.exe` (mode 0644: Wine reads it, and it is no program of Linux); Wine itself is not a dependency.

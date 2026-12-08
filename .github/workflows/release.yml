@@ -53,6 +53,7 @@ jobs:
           if [[ -f "$IMAGE_TAR" ]]; then
             zstd -dc "$IMAGE_TAR" | docker load
           else
+            mkdir -p target
             docker build -t meloet-deb-build packaging
             docker save meloet-deb-build | zstd -T0 -3 -o "$IMAGE_TAR"
           fi

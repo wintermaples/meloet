@@ -76,7 +76,7 @@ meloet は VST3 と LV2 のプラグインを読みます。次の場所を、�
 - Wine が入っていても、Windows 用のプラグインが見つかるまで、meloet は Wine を動かしません。使わないようにするときは、`MELOET_WINE_HOST=0 meloet` と打って起動します。
 - 使えるのは 64 ビットの VST3 だけです。プラグインの窓は、meloet とは別の窓でひらきます。
 - プラグインの窓から、ノートを meloet へドラッグできます。マウスのボタンを離した所の鍵盤のトラックに入ります。
-- メーカーのアプリが動いている間だけ読みこめるプラグインもあります。たとえば UJAM のプラグイン（Virtual Pianist VOGUE など）は、UJAM App が動いている間だけ読みこめます。
+- メーカーのアプリが動いている間だけ読みこめるプラグインもあります。たとえば UJAM のプラグイン（Virtual Pianist VOGUE など）は、UJAM App が動いている間だけ読みこめます。UJAM App を meloet の置き場に入れる手順は、[UJAM App を meloet の Wine で動かす手順](ujam-wine.ja.md)にあります。
 
 ## できること
 

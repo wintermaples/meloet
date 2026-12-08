@@ -76,7 +76,7 @@ meloet can also use 64-bit Windows VST3 plugins, through Wine.
 - Even with Wine installed, meloet does not start Wine until it finds a Windows plugin. To turn this off, start meloet with `MELOET_WINE_HOST=0 meloet`.
 - Only 64-bit VST3 plugins work. A plugin's window opens as a window of its own.
 - You can drag notes out of a plugin's window into meloet: they go into the keys track where you let go of the mouse button.
-- Some plugins load only while their maker's app is running. For example, UJAM plugins (such as Virtual Pianist VOGUE) load only while UJAM App is running.
+- Some plugins load only while their maker's app is running. For example, UJAM plugins (such as Virtual Pianist VOGUE) load only while UJAM App is running. How to install UJAM App into meloet's prefix is in [Running UJAM App in meloet's Wine](ujam-wine.en.md).
 
 ## What you can do
 

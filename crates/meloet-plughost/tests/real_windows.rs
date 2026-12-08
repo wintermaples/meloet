@@ -195,7 +195,12 @@ fn look(x: &X, plugin: Plugin) {
     let mut host = Host::start_with(GEOMETRY, &[]);
     let pid = host.child.0.id();
     let (mut engine, editor) = load(&mut host, 0, plugin);
-    assert_eq!(editor, EditorKind::X11, "{}", plugin.0);
+    // A VST3 plugin's view is made only when its window opens.
+    let kind = match plugin.1.starts_with("vst3:") {
+        true => EditorKind::Unknown,
+        false => EditorKind::X11,
+    };
+    assert_eq!(editor, kind, "{}", plugin.0);
     play(&mut engine, 8);
 
     let (list, list_time) = params(&mut host, 0);

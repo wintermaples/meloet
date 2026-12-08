@@ -374,7 +374,8 @@ impl Instance {
         }
     }
 
-    /// Asks for the view without attaching it anywhere, so no window appears.
+    /// Asks for the view without attaching it anywhere, so no window appears. Only for the
+    /// scan: its process never runs the plugin and is soon gone.
     fn editor(&self) -> EditorKind {
         let Some(controller) = &self.controller else {
             return EditorKind::None;
@@ -667,7 +668,12 @@ pub fn load(
         latency: instance.latency.load(Relaxed),
         audio_inputs: in_channels as u32,
         audio_outputs: out_channels as u32,
-        editor: instance.editor(),
+        // No view is made to ask: a plugin may start work in `createView` that a view let go
+        // of at once, never attached, races with. `open_editor` asks when the window opens.
+        editor: match instance.controller {
+            Some(_) => EditorKind::Unknown,
+            None => EditorKind::None,
+        },
         // VST3 has no word for it.
         live: false,
         outputs: list,

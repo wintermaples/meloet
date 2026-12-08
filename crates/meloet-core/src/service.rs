@@ -3171,13 +3171,14 @@ impl Worker {
                                 None => (loaded.id, 0),
                             };
                             side.ids.insert(ticket, which);
-                            let said = PluginSaid::Editor(crate::catalog::window_kind(
-                                loaded.plugin.editor,
-                            ));
+                            let window = crate::catalog::loaded_window_kind(loaded.plugin.editor);
                             let sets = PluginSaid::Outputs(loaded.plugin.outputs.clone());
                             let names = PluginSaid::KeyNames(loaded.plugin.key_names.clone());
                             side.ready.insert(ticket, loaded);
-                            self.handle(Input::PluginSaid { ticket, said });
+                            if let Some(window) = window {
+                                let said = PluginSaid::Editor(window);
+                                self.handle(Input::PluginSaid { ticket, said });
+                            }
                             self.handle(Input::PluginSaid { ticket, said: sets });
                             self.handle(Input::PluginSaid {
                                 ticket,

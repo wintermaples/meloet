@@ -379,7 +379,7 @@ fn moduleinfo_spares_reading_the_library_and_a_stale_one_does_not_hold_loading_b
     let (_, loaded) = host
         .load_plugin(1, &key(), bundle.to_str().unwrap())
         .unwrap();
-    assert_eq!(loaded.editor, EditorKind::X11);
+    assert_eq!(loaded.editor, EditorKind::Unknown);
 }
 
 #[test]
@@ -391,11 +391,12 @@ fn a_single_file_in_a_long_path_is_loaded_and_halves_its_input() {
     std::fs::copy(library(), &file).unwrap();
     assert!(file.as_os_str().encode_wide().count() > 300);
 
-    let mut host = Host::start_with(GEOMETRY, &[]);
+    let log = dir.join("plugin.log");
+    let mut host = Host::start_with(GEOMETRY, &[(LOG, log.to_str().unwrap())]);
     let (mut engine, loaded) = host.load_plugin(0, &key(), file.to_str().unwrap()).unwrap();
     assert_eq!(
         (loaded.audio_inputs, loaded.audio_outputs, loaded.editor),
-        (2, 2, EditorKind::X11)
+        (2, 2, EditorKind::Unknown)
     );
     let mut out = (Vec::new(), Vec::new());
     for _ in 0..4 {
@@ -408,6 +409,9 @@ fn a_single_file_in_a_long_path_is_loaded_and_halves_its_input() {
     );
     // The host still answers: nothing the plugin printed reached the channel.
     assert_eq!(host.ask(Request::Unload { slot: 0 }), Reply::Ok);
+    // Its view is made only for its window.
+    let text = logged(&log, "createInstance");
+    assert!(!text.lines().any(|l| l == "createView"), "{text}");
 }
 
 /// The visible top-level window of the process `pid` with the title `title`.

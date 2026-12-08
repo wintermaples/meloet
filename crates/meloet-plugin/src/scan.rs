@@ -43,8 +43,8 @@ pub enum EditorKind {
     /// Has no window: the parameter list is all there is.
     None,
     /// Not known: the scan took the plugin from what its bundle says of it (VST3's
-    /// `moduleinfo.json`) without loading it. Only a scan says this; a loaded plugin says
-    /// what it has.
+    /// `moduleinfo.json`) without loading it, or a loaded VST3 plugin with a controller,
+    /// whose view is made only when its window opens.
     Unknown,
 }
 

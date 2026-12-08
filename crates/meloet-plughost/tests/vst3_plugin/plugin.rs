@@ -428,6 +428,7 @@ impl IEditControllerTrait for Plugin {
         if name.is_null() || unsafe { CStr::from_ptr(name) } != c"editor" {
             return null_mut();
         }
+        log("createView");
         View::make()
     }
 }

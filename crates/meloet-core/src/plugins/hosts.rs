@@ -517,8 +517,9 @@ impl Hosts {
     }
 
     /// Opens the plugin's window, headed `title`, or brings it to the front when it is open
-    /// (or being opened). Only a plugin whose `Loaded::plugin.editor` is `EditorKind::X11`
-    /// has a window to open; for the others `Opening` is followed by `WindowFailed`.
+    /// (or being opened). Only a plugin whose `Loaded::plugin.editor` is `EditorKind::X11`,
+    /// or `EditorKind::Unknown` with a view that goes into the window, has a window to open;
+    /// for the others `Opening` is followed by `WindowFailed`.
     ///
     /// Answered on the hosts' thread as soon as the process has heard it, a millisecond or
     /// so: `Opening` means the window is being made now, and

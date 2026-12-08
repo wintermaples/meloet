@@ -1,0 +1,199 @@
+# Builds what is handed out: the deb (scripts/build-deb.sh) and the Windows installer
+# (scripts/build-windows-installer.sh).
+# - A tag vX.Y.Z: both, then a draft Release with them and SHA256SUMS. The owner publishes it.
+# - A push to main: both, kept as the run's artifacts. These runs fill the caches: a tag's run
+#   reads the caches of main, but what it saves itself no later run can read.
+# - By hand (workflow_dispatch): both, kept as the run's artifacts.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
+
+env:
+  # The versions of packaging/Dockerfile and docs/development/ubuntu.md (as in ci.yml).
+  RUST_VERSION: 1.100.0
+  NODE_VERSION: 26.13.1
+  CARGO_TERM_COLOR: always
+  SAVE_CACHE: ${{ github.ref == 'refs/heads/main' }}
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      IMAGE_TAR: ${{ github.workspace }}/target/deb-image.tar.zst
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v7
+
+      # The container image (packaging/Dockerfile): built again only when the Dockerfile changes.
+      - name: Restore the image
+        id: image
+        uses: actions/cache/restore@v6
+        with:
+          path: target/deb-image.tar.zst
+          key: deb-image-${{ hashFiles('packaging/Dockerfile') }}
+
+      - name: Build or load the image
+        run: |
+          if [[ -f "$IMAGE_TAR" ]]; then
+            zstd -dc "$IMAGE_TAR" | docker load
+          else
+            mkdir -p target
+            docker build -t meloet-deb-build packaging
+            docker save meloet-deb-build | zstd -T0 -3 -o "$IMAGE_TAR"
+          fi
+          ls -l "$IMAGE_TAR"
+
+      - name: Save the image
+        if: env.SAVE_CACHE == 'true' && steps.image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: target/deb-image.tar.zst
+          key: ${{ steps.image.outputs.cache-primary-key }}
+
+      # The container's cargo home, npm cache and target dir (target/deb-work).
+      - name: Restore the build
+        id: build
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            target/deb-work/cargo
+            target/deb-work/npm-cache
+            target/deb-work/target
+          key: deb-build-${{ hashFiles('packaging/Dockerfile', 'Cargo.lock', 'ui/package-lock.json') }}
+          restore-keys: deb-build-
+
+      - name: scripts/build-deb.sh
+        run: MELOET_DEB_IMAGE_READY=1 scripts/build-deb.sh
+
+      # Keep the dependencies only: meloet's own crates are built again every time.
+      - name: Trim the build before saving
+        if: env.SAVE_CACHE == 'true' && steps.build.outputs.cache-hit != 'true'
+        run: |
+          w=target/deb-work
+          rm -rf "$w/cargo/registry/src" "$w/target/release/bundle"
+          find "$w/target" -mindepth 3 -maxdepth 4 \
+            \( -path '*/deps/*meloet*' -o -path '*/.fingerprint/meloet*' -o -path '*/build/meloet*' \) \
+            -exec rm -rf {} +
+          du -sh "$w/cargo" "$w/npm-cache" "$w/target"
+
+      - name: Save the build
+        if: env.SAVE_CACHE == 'true' && steps.build.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            target/deb-work/cargo
+            target/deb-work/npm-cache
+            target/deb-work/target
+          key: ${{ steps.build.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deb
+          path: target/deb/*.deb
+          if-no-files-found: error
+
+  windows-installer:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: git settings
+        run: git config --global core.longpaths true
+
+      - uses: actions/checkout@v7
+
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+          rustc --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ env.SAVE_CACHE == 'true' }}
+
+      # NSIS and its plugin, which the bundler fetches the first time.
+      - uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/tauri
+          key: tauri-nsis-${{ hashFiles('ui/package-lock.json') }}
+          restore-keys: tauri-nsis-
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: npm ci
+        working-directory: ui
+        run: npm ci
+
+      # As in ci.yml: the UI build lists the crates with `cargo metadata --offline`, and the license
+      # texts of crates that ship none come from the spdx crate's source.
+      - name: cargo fetch
+        run: |
+          cargo fetch --locked
+          mkdir -p "$RUNNER_TEMP/spdx/src" && touch "$RUNNER_TEMP/spdx/src/lib.rs"
+          printf '[package]\nname = "spdx-texts"\nversion = "0.0.0"\nedition = "2021"\n[dependencies]\nspdx = "=0.13.4"\n[workspace]\n' > "$RUNNER_TEMP/spdx/Cargo.toml"
+          cargo fetch --manifest-path "$RUNNER_TEMP/spdx/Cargo.toml"
+
+      - name: scripts/build-windows-installer.sh
+        run: scripts/build-windows-installer.sh
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: target/windows-installer/*.exe
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [deb, windows-installer]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Draft the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          cd out
+          deb="meloet_${version}_amd64.deb"
+          exe="meloet_${version}_x64-setup.exe"
+          # The tag must name the version the files were built as.
+          ls -l
+          [[ -f "$deb" && -f "$exe" ]] || { echo "no $deb and $exe for the tag $TAG" >&2; exit 1; }
+          sha256sum "$deb" "$exe" > SHA256SUMS
+          {
+            echo "Ubuntu 24.04 deb. sha256: $(sha256sum "$deb" | cut -d' ' -f1)"
+            echo
+            echo "Windows installer. sha256: $(sha256sum "$exe" | cut -d' ' -f1)"
+          } > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "meloet $version" --notes-file notes.md "$deb" "$exe" SHA256SUMS

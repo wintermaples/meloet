@@ -13,6 +13,8 @@
 # MELOET_DEB_IMAGE: the name of the image (default meloet-deb-build).
 # MELOET_DOCKER_SG=1: run docker through `sg docker` (a user who is in the docker group only
 # for the moment).
+# MELOET_DEB_IMAGE_READY=1: use the image as it is, without building it first (the release
+# workflow loads it from its cache).
 set -euo pipefail
 
 docker() {
@@ -32,7 +34,7 @@ image="${MELOET_DEB_IMAGE:-meloet-deb-build}"
 work="$root/target/deb-work"
 out="$root/target/deb"
 
-docker build -t "$image" "$root/packaging"
+[[ "${MELOET_DEB_IMAGE_READY:-}" == 1 ]] || docker build -t "$image" "$root/packaging"
 
 rm -rf "$work/src"
 mkdir -p "$work/src" "$work/home" "$work/bin" "$out"

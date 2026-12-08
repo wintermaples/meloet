@@ -295,7 +295,7 @@ scripts/build-windows-installer.sh   # puts meloet_<version>_x64-setup.exe in ta
 To try it without the pages:
 
 ```powershell
-.\target\windows-installer\meloet_0.9.0_x64-setup.exe /S     # installs for this user, no pages, no UAC
+.\target\windows-installer\meloet_0.10.0_x64-setup.exe /S     # installs for this user, no pages, no UAC
 & "$env:LOCALAPPDATA\Programs\meloet\uninstall.exe" /S       # uninstalls (returns at once; the work goes on behind)
 ```
 

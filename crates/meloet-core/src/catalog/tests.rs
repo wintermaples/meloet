@@ -456,3 +456,15 @@ fn a_windows_plugin_under_wine_gives_way_to_the_same_plugin_of_this_os() {
     let surge = (bundles.iter()).find(|(k, ..)| &**k == SURGE_VST3).unwrap();
     assert_eq!(surge.3, HostKind::Wine);
 }
+
+#[test]
+fn a_loaded_plugin_that_does_not_know_its_window_leaves_the_scans_word() {
+    use EditorKind::{None as NoWindow, Unknown, Unsupported, X11};
+    assert_eq!(loaded_window_kind(Unknown), None);
+    assert_eq!(loaded_window_kind(X11), Some(PluginWindowKind::Opens));
+    assert_eq!(
+        loaded_window_kind(Unsupported),
+        Some(PluginWindowKind::NotYet)
+    );
+    assert_eq!(loaded_window_kind(NoWindow), Some(PluginWindowKind::None));
+}

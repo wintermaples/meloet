@@ -73,7 +73,8 @@ pub(super) struct Plug {
     /// It is in the engine. A plugin that became ready under a trial waits until the trial
     /// is over.
     pub placed: bool,
-    /// What window it has, as the plugin itself said when it was loaded.
+    /// What window it has, as the plugin itself said when it was loaded (a VST3 plugin does
+    /// not say).
     window: Option<PluginWindowKind>,
     /// What the plugin said its state was while the song had it "as it starts" (an empty
     /// state): taking a step back to that puts this state back, in place of loading the
@@ -208,8 +209,8 @@ impl Play {
     }
 
     /// Whether the plugin at `place` has a window of its own that meloet opens: as the
-    /// plugin said when it was loaded, before that as the scan found it. One this PC does
-    /// not have counts as having none.
+    /// plugin said when it was loaded, else as the scan found it. One this PC does not have
+    /// counts as having none.
     pub(super) fn window_kind(&self, place: PluginPlace, key: &str) -> PluginWindowKind {
         let said = (self.spot_of(place))
             .and_then(|spot| self.plugs.at(spot))

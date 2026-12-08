@@ -136,14 +136,20 @@ fn is_other(kind: PluginKind) -> bool {
     )
 }
 
-/// What meloet does with a plugin's window. One the scan did not load (`Unknown`) is taken as
-/// one that opens until it is loaded and says.
+/// What meloet does with a plugin's window, as the scan found it. One the scan did not load
+/// (`Unknown`) is taken as one that opens.
 pub(crate) fn window_kind(editor: EditorKind) -> PluginWindowKind {
     match editor {
         EditorKind::X11 | EditorKind::Unknown => PluginWindowKind::Opens,
         EditorKind::Unsupported => PluginWindowKind::NotYet,
         EditorKind::None => PluginWindowKind::None,
     }
+}
+
+/// What a loaded plugin says of its window; nothing when it does not know (a VST3 plugin
+/// finds it only when its window opens), and then the scan's word stands.
+pub(crate) fn loaded_window_kind(editor: EditorKind) -> Option<PluginWindowKind> {
+    (editor != EditorKind::Unknown).then(|| window_kind(editor))
 }
 
 fn entry(bundle: &BundleRecord, info: &PluginInfo, kind: PluginKind) -> Entry {

@@ -54,6 +54,8 @@ const BUDGET_NS: u64 = 4_000_000;
 /// The test VST3's class id ("meloet-test-vst3") and its name.
 const TEST_VST3_ID: &str = "6D656C6F65742D746573742D76737433";
 const TEST_VST3_NAME: &str = "Täst ウィンドウ";
+/// Names the file the test VST3 writes a line to for each call of the host it notes.
+const TEST_VST3_LOG: &str = "MELOET_TEST_VST3_LOG";
 /// Set in the test process that plays meloet for
 /// `wine_host_ends_when_its_parent_dies_without_closing`: the file it writes its host's pid to.
 const PARENT_OUT: &str = "MELOET_WINE_TEST_PARENT_OUT";
@@ -732,12 +734,13 @@ fn wine_loads_the_test_vst3_and_sounds() {
     if setup.test_vst3().is_none() {
         return;
     }
-    let mut host = WineHost::start_with(setup, &[]);
+    let log = temp_dir("wine-load").join("plugin.log");
+    let mut host = WineHost::start_with(setup, &[(TEST_VST3_LOG, &setup.windows(&log))]);
     host.map.forget_wine_dir();
     let (mut engine, loaded) = load_test_vst3(setup, &mut host, 0);
     assert_eq!(
         (loaded.audio_inputs, loaded.audio_outputs, loaded.editor),
-        (2, 2, EditorKind::X11)
+        (2, 2, EditorKind::Unknown)
     );
     let mut out = (Vec::new(), Vec::new());
     for _ in 0..4 {
@@ -760,6 +763,10 @@ fn wine_loads_the_test_vst3_and_sounds() {
         other => panic!("{other:?}"),
     }
     assert_eq!(host.ask(Request::Unload { slot: 0 }), Reply::Ok);
+    // Its view is made only for its window.
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(text.lines().any(|l| l == "createInstance"), "{text}");
+    assert!(!text.lines().any(|l| l == "createView"), "{text}");
 }
 
 #[test]

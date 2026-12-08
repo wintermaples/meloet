@@ -267,7 +267,8 @@ pub struct LoadedPlugin {
     pub latency: u32,
     pub audio_inputs: u32,
     pub audio_outputs: u32,
-    /// Whether it has a window, and whether meloet can open it.
+    /// Whether it has a window, and whether meloet can open it; `Unknown` for a VST3 plugin
+    /// with a controller (found when the window is opened).
     pub editor: EditorKind,
     /// It says it cannot run faster than it plays (LV2 `lv2:isLive`).
     pub live: bool,

@@ -8,7 +8,7 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, chore/release-workflow]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ env:
   RUST_VERSION: 1.100.0
   NODE_VERSION: 26.13.1
   CARGO_TERM_COLOR: always
-  SAVE_CACHE: ${{ github.ref == 'refs/heads/main' }}
+  SAVE_CACHE: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/chore/release-workflow' }}
 
 jobs:
   deb:

@@ -2,9 +2,32 @@
 
 meloet is a DAW for people who have just bought a MIDI keyboard. This document guides you from installing meloet, through using it, to removing it (documents for developers are in `docs/development/`). The Japanese version, [README.ja.md](README.ja.md), is the source; this one follows it.
 
-The current version is 0.10.1. It runs on Ubuntu 24.04 and 26.04. The screen must be at least 1280 × 720 (1600 × 900 at the 125 % scale).
+The current version is 0.10.1. It is a public alpha. It runs on Windows 11 (x64) and on Ubuntu 24.04 and 26.04 (amd64). The screen must be at least 1280 × 720 (1600 × 900 at the 125 % scale).
 
 ## Installing
+
+### Windows
+
+1. Download `meloet_0.10.1_x64-setup.exe` from the GitHub Releases page.
+2. Open the downloaded file. The installer is not signed yet, so Windows may say "Windows protected your PC". Then press "More info", then "Run anyway".
+3. Follow the installer. meloet is installed for the current user only, and needs no administrator rights. On the last page you can choose to put a shortcut on the desktop.
+4. "meloet" appears in the Start menu. Opening a `.meloet` file opens it in meloet.
+
+What is installed (Windows):
+
+| Place | What it is |
+|---|---|
+| `%LOCALAPPDATA%\Programs\meloet\meloet.exe` | meloet itself |
+| `%LOCALAPPDATA%\Programs\meloet\meloet-plughost.exe` | Runs plugins (meloet starts it itself) |
+| `%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe` | The bridge between AI apps and meloet (see "Link to AI") |
+| `%LOCALAPPDATA%\Programs\meloet\LICENSE.txt`, `NOTICE.txt` | The license (MPL-2.0) and the credits of the parts it uses |
+
+On Windows, meloet cannot do these yet:
+
+- Send MIDI to outside devices (such as a hardware synth): playing "Outside devices" from the shelf and "Send MIDI clock" work on Ubuntu only for now.
+- LV2 plugins. On Windows meloet reads VST3.
+
+### Ubuntu
 
 1. Download `meloet_0.10.1_amd64.deb` from the GitHub Releases page.
 2. Open a terminal where the downloaded file is, and type:
@@ -17,7 +40,7 @@ The current version is 0.10.1. It runs on Ubuntu 24.04 and 26.04. The screen mus
 
 3. "meloet" appears in the list of apps. Typing `meloet` in a terminal starts it too.
 
-What is installed:
+What is installed (Ubuntu):
 
 | Place | What it is |
 |---|---|
@@ -42,7 +65,7 @@ Of the 31 sounds that come with meloet, 26 such as the grand piano are not insid
 - At the start meloet says "Fetch the sound pack (about 240 MB)". Press "Fetch" to start. Press "Later" and it asks again at the next start.
 - You can play the keyboard while it fetches. Sounds not fetched yet play with a sine wave instead. Each sound plays for real as soon as it is here (the grand piano comes first).
 - If the internet connection breaks partway, what was fetched is kept. Next time it goes on from there.
-- It is kept in `~/.local/share/meloet/sounds/` (or `meloet/sounds/` under `XDG_DATA_HOME` if you set it).
+- It is kept in `%LOCALAPPDATA%\meloet\sounds\` on Windows, and in `~/.local/share/meloet/sounds/` on Ubuntu (or `meloet/sounds/` under `XDG_DATA_HOME` if you set it).
 - meloet looks for a newer pack at most once a day. It reads only one catalog file and sends nothing such as your name.
 - meloet connects to the internet only to fetch the sound pack and to see whether a new version is out (see [New version notice](#new-version-notice)).
 
@@ -52,14 +75,17 @@ meloet reads VST3 and LV2 plugins. After the first start it scans these places a
 
 | Format | Places |
 |---|---|
-| VST3 | `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3` |
-| LV2 | `~/.lv2`, `/usr/lib/lv2`, `/usr/local/lib/lv2` (and the places in `LV2_PATH`) |
+| VST3 (Windows) | `%LOCALAPPDATA%\Programs\Common\VST3`, `C:\Program Files\Common Files\VST3` |
+| VST3 (Ubuntu) | `~/.vst3`, `/usr/lib/vst3`, `/usr/local/lib/vst3` |
+| LV2 (Ubuntu only) | `~/.lv2`, `/usr/lib/lv2`, `/usr/local/lib/lv2` (and the places in `LV2_PATH`) |
 
 For plugins in other places, press "Add a place…" in "Plugin places" of "Sound settings…" ▸ "Advanced settings".
 
 Plugins run in a process apart from meloet (`meloet-plughost`). If a plugin stops, meloet and your song are safe.
 
 ### Windows plugins (VST3) through Wine
+
+An experimental feature, on Ubuntu only. meloet on Windows reads Windows VST3 plugins directly and does not need this.
 
 meloet can also use 64-bit Windows VST3 plugins, through Wine.
 
@@ -86,11 +112,11 @@ If you forget a key, use "Help" ▸ "Key list". Type "Loop" or "Ctrl" in the box
 
 ## New version notice
 
-When a new version is out, the status line tells you while meloet is stopped (at most once a day; only meloet's version is sent). Turn it off with "Check for updates" in "Advanced settings". Installing it is done by hand (download the deb and install it as in [Installing](#installing)).
+When a new version is out, the status line tells you while meloet is stopped (at most once a day; only meloet's version is sent). Turn it off with "Check for updates" in "Advanced settings". Installing it is done by hand (download the deb or the installer and install it as in [Installing](#installing)).
 
 ## Link to AI
 
-You can let AI apps (such as Claude Code or Claude Desktop, which speak the MCP protocol) use the running meloet. What the AI can do:
+An experimental feature. You can let AI apps (such as Claude Code or Claude Desktop, which speak the MCP protocol) use the running meloet. What the AI can do:
 
 - Read the song and give advice.
 - When asked, write in the song (notes, mixer, effects, sounds, automation, tracks and clips, save, open, export). Each thing it writes can be undone one step at a time. Several changes can also be made into one step.
@@ -109,7 +135,7 @@ Turn on "Link to AI" in "Sound settings…" ▸ "Advanced settings". It is off a
 - On the right, the state of the door shows: "Closed" (off), "Waiting" (on, no AI connected yet), "Connected".
 - Turning it off closes the door, and a connected AI is cut off too.
 - meloet remembers on / off (it is not in the song).
-- Audio files exported for the AI go into a temporary folder only the same user can read (`/tmp/meloet-ai-<user number>`), and are deleted after an hour, when "Link to AI" is turned off, or when meloet ends. The AI (Claude) does not hear the sound with ears; the AI app reads the file with its own program.
+- Audio files exported for the AI go into a temporary folder only the same user can read (`/tmp/meloet-ai-<user number>` on Ubuntu, `meloet-ai-<number>` in your user's temporary folder on Windows), and are deleted after an hour, when "Link to AI" is turned off, or when meloet ends. The AI (Claude) does not hear the sound with ears; the AI app reads the file with its own program.
 - While there are changes not saved, the AI does not open a song or make a new song.
 - AI apps may send what they read of the song (notes, tempo and so on) to the servers of the company that makes the app. For what is sent and how it is used, see the rules of that app.
 
@@ -149,19 +175,20 @@ While the AI makes changes together (usually only a moment), your own actions wa
 
 - If the status line says "Out: not yet", no output has been chosen. Choose one in "Sound settings" (Ctrl+,).
 - If nothing is plugged into the chosen output, the status line says so. Plug in headphones or speakers, or choose another output.
-- Check that PipeWire is running. Type `systemctl --user status pipewire wireplumber` in a terminal; if both say `active (running)`, it is running. If not, install them with `sudo apt install pipewire wireplumber` and log in again.
+- On Ubuntu, check that PipeWire is running. Type `systemctl --user status pipewire wireplumber` in a terminal; if both say `active (running)`, it is running. If not, install them with `sudo apt install pipewire wireplumber` and log in again.
 - Also check the mutes of the tracks and the master, and where the faders are.
 
 ### The keyboard does not show
 
 - Try plugging the USB cable in again.
-- Type `aconnect -l` in a terminal and see whether the keyboard's name shows (`aconnect` is in `alsa-utils`). If it does not show there either, the PC has not found the keyboard. Try another USB port or another cable.
+- On Ubuntu, type `aconnect -l` in a terminal and see whether the keyboard's name shows (`aconnect` is in `alsa-utils`). If it does not show there either, the PC has not found the keyboard. Try another USB port or another cable.
+- On Windows, when a keyboard is found but cannot be used, "Sound settings" says why under the keyboards (another app may be using it, a device the PC cannot run, and so on).
 - Some keyboards have a power switch, or a switch for the USB MIDI mode. See the keyboard's manual.
 
 ### The sound pack cannot be fetched
 
 - If it says it is not connected to the internet, press "Again" once connected. What was fetched is kept.
-- If it says the disk is full, make the space it asks for on the disk where `~/.local/share` is.
+- If it says the disk is full, make the space it asks for on the disk where the sound pack is kept (`%LOCALAPPDATA%` on Windows, `~/.local/share` on Ubuntu).
 - If it says the sound pack came broken, wait a while and try again.
 
 ### Long paths (Windows)
@@ -174,9 +201,29 @@ reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t 
 
 ### Seeing what happens (the log)
 
-meloet writes what happens when something goes wrong to the terminal. Start it by typing `meloet` in a terminal, not from the list of apps, and it shows there. When you tell us about a problem, please copy those lines.
+meloet writes out what happens when something goes wrong. When you tell us about a problem, please copy those lines.
+
+- On Ubuntu, start it by typing `meloet` in a terminal, not from the list of apps, and it shows there.
+- On Windows, close meloet, then start it by typing this in the Command Prompt. It is written to `meloet.log` on your desktop.
+
+  ```bat
+  "%LOCALAPPDATA%\Programs\meloet\meloet.exe" 2> "%USERPROFILE%\Desktop\meloet.log"
+  ```
 
 ## Removing meloet
+
+### Windows
+
+Remove meloet in Settings ▸ Apps ▸ Installed apps. These stay. If you do not need them, delete them by hand.
+
+| Place | What it is |
+|---|---|
+| `%APPDATA%\meloet` | Settings, your own presets, templates and so on |
+| `%LOCALAPPDATA%\meloet` | The sound pack, copies of the SF2 and SFZ files you added, the recovery file, things that can be made again |
+
+The songs you made (at first `meloet` in your Music folder) stay when meloet is removed.
+
+### Ubuntu
 
 ```bash
 sudo apt remove meloet

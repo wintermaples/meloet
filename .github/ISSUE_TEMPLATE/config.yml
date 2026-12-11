@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/wintermaples/meloet/blob/main/docs/user/README.en.md
+    about: How to use meloet, from the first keyboard to export.

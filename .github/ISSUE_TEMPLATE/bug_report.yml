@@ -1,0 +1,78 @@
+name: Bug report
+description: Something in meloet does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for writing this. If the problem is with one plugin (it does not load, its window does not open, its sound is wrong), please use "Plugin problem" instead.
+  - type: input
+    id: version
+    attributes:
+      label: meloet version
+      description: Shown in "Help" ▸ "About meloet".
+      placeholder: "0.10.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Ubuntu 24.04
+        - Ubuntu 26.04
+        - Other Linux
+        - Windows
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw or heard. Screenshots or a short recording help.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen again
+      placeholder: |
+        1. Open a new song
+        2. Add a track with the grand piano
+        3. Press record and play a few keys
+        4. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: how-often
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once so far
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: The MIDI keyboard, the audio output (built-in, USB interface, Bluetooth …) and any plugins in the song, if they may matter.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Start meloet from a terminal by typing `meloet`, make the problem happen, and paste the text it prints there.
+      render: text
+  - type: checkboxes
+    id: song-safe
+    attributes:
+      label: Your song
+      options:
+        - label: I lost work or a song file no longer opens because of this.

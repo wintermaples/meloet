@@ -43,7 +43,7 @@ A list of what meloet can do, one line for each thing, grouped the way the scree
 | Replace the instrument | Right-click the sound's name on the track head ▸ "Replace instrument…" | |
 | Use SF2 and SFZ files as sounds | "Add SF2…", "Add SFZ…" in the shelf, or drop the file on meloet's window | |
 | Make a sound from an audio file | "Make from an audio file…" in the shelf, right-click an audio clip ▸ "Make a sound of it" | |
-| Play a connected outside device | "Outside devices" in the shelf. "Port", "Channel", "Send early" in the "Parameters" panel | |
+| Play a connected outside device (Ubuntu only) | "Outside devices" in the shelf. "Port", "Channel", "Send early" in the "Parameters" panel | |
 | Choose which keyboard a track takes | The ▾ by the keyboard name on the track head, right-click the head ▸ "Keyboard to take" | |
 | Turn a plugin track into audio and stop its plugins (freeze) | ❄ on the track head ("Freeze"). Press it again to undo | |
 | Turn a keys track into an audio track | Right-click the track head ▸ "Turn this track into audio", right-click clips ▸ "Turn into audio clips" | |
@@ -195,7 +195,7 @@ A list of what meloet can do, one line for each thing, grouped the way the scree
 
 | What you can do | Where on the screen | Key |
 |---|---|---|
-| Use VST3 and LV2 plugins | "Added later" in the shelf | |
+| Use VST3 and LV2 plugins (LV2 on Ubuntu only) | "Added later" in the shelf | |
 | Add places to look for plugins; look again | "Plugin places" in "Sound settings…" ▸ "Advanced settings" ("Add a place…", "Scan again") | |
 | Open a plugin's window | "Open window" in the "Parameters" panel, "Windows {count}" in the status line | |
 | Keep a plugin with its settings as a favorite | Right-click a plugin ▸ "Keep as a favorite with its settings…" | |
@@ -232,7 +232,7 @@ How to connect an AI app, and what to know before you do, is in "Link to AI" of 
 | What you can do | Where on the screen | Key |
 |---|---|---|
 | Choose the output, the inputs and the keyboard | "File" ▸ "Sound settings…" ("Output", "Vocal input", "Keyboard") | Ctrl , |
-| Set the buffer, the sample rate and the record format; send MIDI clock | "Sound settings…" ▸ "Advanced settings" | |
+| Set the buffer, the sample rate and the record format; send MIDI clock (Ubuntu only) | "Sound settings…" ▸ "Advanced settings" | |
 | Measure the recording latency and correct it | "Measure latency…" in "Advanced settings" | |
 | Export the settings to a file; import them | "Export settings…", "Import settings…" | |
 | Look for new versions (on or off) | "Check for updates" in "Advanced settings" | |

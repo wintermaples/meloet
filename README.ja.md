@@ -13,16 +13,34 @@
 
 <p align="center"><img src="docs/images/readme-app.png" width="800" alt="meloet の画面: 曲のアレンジとピアノロール"></p>
 
+> [!NOTE]
+> meloet はいま、パブリックアルファです。Windows 11（x64）と Ubuntu 24.04 ・ 26.04（amd64）で動きます。まだ変わる所があり、不具合も残っています。大事な曲は、写しを残しておいてください。
+
 ## インストール
 
 ### サポート環境
 
-- Ubuntu 24.04 か 26.04（amd64）。音は PipeWire を通して出します。
+- Windows 11（x64）、または Ubuntu 24.04 か 26.04（amd64）。Ubuntu では、音は PipeWire を通して出します。
 - 1280 × 720 以上の大きさの画面（拡大率 125 % のときは 1600 × 900 以上）。
 - USB の MIDI 鍵盤。鍵盤がなくても、パソコンの文字のキーで弾いたり、マウスでノートを書いたりできます。
 - はじめの 1 回は音の素材の包み（約 240 MB）を取るために、インターネットにつながっている必要があります。
 
-### deb を入れる
+### Windows: インストーラーを入れる
+
+1. [Releases のページ](https://github.com/wintermaples/meloet/releases)から `meloet_0.10.1_x64-setup.exe` を取ります。
+2. 取ったファイルをひらきます。インストーラーには、まだ署名がありません。そのため Windows が「Windows によって PC が保護されました」と出すことがあります。そのときは「詳細情報」を押してから「実行」を押します。ブラウザが、ファイルを残す前にたずねることもあります。
+3. インストーラーの言うとおりに進めます。meloet はいまのユーザーのためだけに入ります（`%LOCALAPPDATA%\Programs\meloet`）。管理者の権限は要りません。
+4. スタートメニューの「meloet」から起動します。はじめて起動すると、音の素材の包みを取るかを聞かれます（Ubuntu と同じです）。
+
+消すときは、「設定」▸「アプリ」▸「インストールされているアプリ」で meloet を消します。作った曲、設定（`%APPDATA%\meloet`）、音の素材の包み（`%LOCALAPPDATA%\meloet`）は残ります。
+
+### Windows でまだできないこと
+
+- 外の機械（シンセサイザーなど）へ MIDI を送ること。棚の「外の機械」で鳴らすことと、「MIDI クロックを送る」は、いまは Ubuntu だけです。
+- LV2 のプラグイン。Windows で読めるのは VST3 です。
+- 下の「Windows のプラグイン（Wine で動かす）」は、Ubuntu で Windows 用のプラグインを使うための物です。Windows では、VST3 のプラグインをそのまま読みます。
+
+### Ubuntu: deb を入れる
 
 1. [Releases のページ](https://github.com/wintermaples/meloet/releases)から `meloet_0.10.1_amd64.deb` を取ります。まだ deb が置かれていないときは、自分で作れます（[deb を作る](docs/development/ubuntu.md#build-the-deb)、英語）。
 2. 端末をひらき、取ったファイルのある場所で、次を打ちます。
@@ -78,7 +96,7 @@
 
 ## Windows のプラグイン（Wine で動かす）
 
-64 ビットの Windows 用の VST3 プラグインも、Wine を通して使えます。
+Ubuntu だけの、試験的な機能です。Ubuntu の meloet で、64 ビットの Windows 用の VST3 プラグインも、Wine を通して使えます。
 
 1. Wine 11 以降を自分で入れます（[WineHQ](https://www.winehq.org/) からなど）。meloet は Wine を入れません。`PATH` にある `wine` を使います。
 2. プラグインの Windows 用のインストーラーを、meloet 用の Wine の置き場（プレフィックス）で動かします。
@@ -97,7 +115,7 @@
 
 ## AI との連携
 
-MCP という約束で話せる AI のアプリ（Claude Code や Claude Desktop など）から、動いている meloet を使えます。AI にできることは次のとおりです。
+試験的な機能です。MCP という約束で話せる AI のアプリ（Claude Code や Claude Desktop など）から、動いている meloet を使えます。AI にできることは次のとおりです。
 
 - 曲を読んで、助言する。
 - 頼まれたら、曲に書く（ノート、クリップ、トラック、ミキサー、エフェクト、プラグインの設定とプリセット、オートメーション、テンポ、マーカー、コード、歌詞、保存 ・ ひらく ・ 書き出し）。書いた物は取り消しの履歴に 1 手ずつ出るので、取り消せます。
@@ -121,11 +139,17 @@ MCP という約束で話せる AI のアプリ（Claude Code や Claude Desktop
    {"mcpServers": {"meloet": {"command": "/usr/bin/meloet-mcp"}}}
    ```
 
+   Windows では、橋は `%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe` です。Claude Code では、コマンドプロンプトで次を 1 回打ちます。
+
+   ```bat
+   claude mcp add --transport stdio --scope user meloet -- "%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe"
+   ```
+
 ### 使う前に読んでください
 
 - AI は自分の音楽を作るための道具として使ってください。AI だけで作った音楽はおすすめしません。meloet は、あなたが音楽を作るための道具です。AI には助言や、手間のかかる直しを任せてください。
 - 曲のデータは外に送られます。AI が曲から読んだ物（ノート、テンポ、ミキサーの設定、書き出した音から測った数など）は、AI のアプリを通して、その AI を動かしている会社のサーバーに送られます。何が送られ、どう使われるかは、AI のアプリの決まりによります。それでよいときだけ、AI との連携をオンにしてください。
-- AI のために書き出した音のファイルは、同じユーザーだけが読める一時フォルダ（`/tmp/meloet-ai-<ユーザーの番号>`）に置かれます。1 時間たつか、「AI とつなぐ」をオフにするか、meloet を終えると消えます。
+- AI のために書き出した音のファイルは、同じユーザーだけが読める一時フォルダ（Ubuntu では `/tmp/meloet-ai-<ユーザーの番号>`、Windows ではユーザーの一時フォルダの中の `meloet-ai-<番号>`）に置かれます。1 時間たつか、「AI とつなぐ」をオフにするか、meloet を終えると消えます。
 - 録音中と書き出し中は、AI は曲を変えられません。保存していない変更があるときは、AI は別の曲をひらきません。
 
 くわしくは[利用者向けの案内](docs/user/README.ja.md#ai-とつなぐ)の「AI とつなぐ」にあります。
@@ -134,13 +158,17 @@ MCP という約束で話せる AI のアプリ（Claude Code や Claude Desktop
 
 不具合や質問は、[GitHub の Issues](https://github.com/wintermaples/meloet/issues) に書いてください。次のことを書いてもらえると助かります。
 
-- meloet の版（「ヘルプ」▸「meloet について」）と、Ubuntu の版
+- meloet の版（「ヘルプ」▸「meloet について」）と、Windows か Ubuntu の版
 - したこと、そうなると思っていたこと、実際に起きたこと
-- ログ: 端末で `meloet` と打って起動し、そこに出た文を写してください。
+- ログ: Ubuntu では、端末で `meloet` と打って起動し、そこに出た文を写してください。Windows では、meloet を閉じてから、コマンドプロンプトで次を打って起動します。デスクトップの `meloet.log` に書かれるので、それを添えてください。
+
+  ```bat
+  "%LOCALAPPDATA%\Programs\meloet\meloet.exe" 2> "%USERPROFILE%\Desktop\meloet.log"
+  ```
 
 ## 開発に参加する
 
-meloet の作りかたの決まり（ブランチ、プルリクエスト、確かめかた、`main` に入れる物）は [`CONTRIBUTING.md`](CONTRIBUTING.md)（英語）にあります。開発できる環境は Ubuntu 24.04 以降だけです。
+meloet の作りかたの決まり（ブランチ、プルリクエスト、確かめかた、`main` に入れる物）は [`CONTRIBUTING.md`](CONTRIBUTING.md)（英語）にあります。開発できる環境は Ubuntu 24.04 以降と Windows 11 です。下は Ubuntu の場合です。Windows は [`docs/development/windows.md`](docs/development/windows.md)（英語）を見てください。
 
 ```bash
 cargo fetch --locked                       # どの OS のクレートも取っておきます。画面のビルドがネットなしで一覧を作ります

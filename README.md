@@ -13,16 +13,34 @@
 
 <p align="center"><img src="docs/images/readme-app.png" width="800" alt="meloet: the arrange and the piano roll of a song"></p>
 
+> [!NOTE]
+> meloet is a public alpha. It runs on Windows 11 (x64) and Ubuntu 24.04 and 26.04 (amd64). Things will still change, and there are bugs left. Please keep copies of songs that matter to you.
+
 ## Install
 
 ### Supported environment
 
-- Ubuntu 24.04 or 26.04 (amd64), with PipeWire for sound.
+- Windows 11 (x64), or Ubuntu 24.04 or 26.04 (amd64). On Ubuntu the sound goes through PipeWire.
 - A screen of at least 1280 × 720 (1600 × 900 at the 125 % scale).
 - A USB MIDI keyboard. Without one, you can play with the letter keys of the PC, or write notes with the mouse.
 - An internet connection the first time, to download the sound pack (about 240 MB).
 
-### Install the deb
+### Windows: install with the installer
+
+1. Download `meloet_0.10.1_x64-setup.exe` from the [Releases page](https://github.com/wintermaples/meloet/releases).
+2. Open the downloaded file. The installer is not signed yet, so Windows may say "Windows protected your PC". Then press "More info", then "Run anyway". Your browser may also ask before it keeps the file.
+3. Follow the installer. meloet is installed for the current user only (`%LOCALAPPDATA%\Programs\meloet`), and needs no administrator rights.
+4. Start "meloet" from the Start menu. On the first start, meloet asks to download the sound pack, as on Ubuntu.
+
+To remove meloet, remove it in Settings ▸ Apps ▸ Installed apps. Your songs, settings (`%APPDATA%\meloet`) and the sound pack (`%LOCALAPPDATA%\meloet`) stay.
+
+### What does not work on Windows yet
+
+- Sending MIDI to outside devices (such as a hardware synth): playing "Outside devices" from the shelf and "Send MIDI clock" work on Ubuntu only for now.
+- LV2 plugins. On Windows meloet reads VST3.
+- "Windows plugins (VST3) through Wine" below is for using Windows plugins on Ubuntu. On Windows, meloet reads VST3 plugins directly.
+
+### Ubuntu: install the deb
 
 1. Download `meloet_0.10.1_amd64.deb` from the [Releases page](https://github.com/wintermaples/meloet/releases). If there is no deb there yet, you can build one yourself ([Build the deb](docs/development/ubuntu.md#build-the-deb)).
 2. Open a terminal where the file is, and type:
@@ -78,7 +96,7 @@ The full list, with where each thing is on the screen and its key: [What you can
 
 ## Windows plugins (VST3) through Wine
 
-meloet can also use 64-bit Windows VST3 plugins, through Wine.
+An experimental feature, on Ubuntu only. meloet on Ubuntu can also use 64-bit Windows VST3 plugins, through Wine.
 
 1. Install Wine 11 or later yourself (for example from [WineHQ](https://www.winehq.org/)). meloet does not install Wine; it uses the `wine` on your `PATH`.
 2. Run the plugin's Windows installer in meloet's own Wine prefix:
@@ -97,7 +115,7 @@ meloet can also use 64-bit Windows VST3 plugins, through Wine.
 
 ## AI link
 
-AI apps that speak MCP (such as Claude Code and Claude Desktop) can use the running meloet. The AI can:
+An experimental feature. AI apps that speak MCP (such as Claude Code and Claude Desktop) can use the running meloet. The AI can:
 
 - read the song and give advice;
 - write to the song when you ask (notes, clips, tracks, mixer, effects, plugin settings and presets, automation, tempo, markers, chords, lyrics, save, open, export). Each change is one step in the undo history, so you can undo it;
@@ -121,11 +139,17 @@ You can show the AI the part you chose ("Edit" ▸ "Show to the AI…"), and hea
    {"mcpServers": {"meloet": {"command": "/usr/bin/meloet-mcp"}}}
    ```
 
+   On Windows the bridge is `%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe`. For Claude Code, type this once in the Command Prompt:
+
+   ```bat
+   claude mcp add --transport stdio --scope user meloet -- "%LOCALAPPDATA%\Programs\meloet\meloet-mcp.exe"
+   ```
+
 ### Please read before using it
 
 - **Use the AI as a tool for your own music.** We do not recommend music made by the AI alone. meloet is a tool for you to make music; use the AI for advice and for edits that take a lot of work.
 - **Your music data is sent.** What the AI reads from your song (notes, tempo, mixer settings, numbers from exported audio, …) is sent through the AI app to the servers of the company that runs the AI. What is sent and how it is used depends on the terms of that AI app. Turn the AI link on only if that is fine with you.
-- Audio files exported for the AI are put in a temporary folder that only your user can read (`/tmp/meloet-ai-<user number>`). They are deleted after one hour, when you turn the AI link off, or when meloet ends.
+- Audio files exported for the AI are put in a temporary folder that only your user can read (`/tmp/meloet-ai-<user number>` on Ubuntu, `meloet-ai-<number>` in your user's temporary folder on Windows). They are deleted after one hour, when you turn the AI link off, or when meloet ends.
 - The AI cannot change the song while you are recording or exporting, and it does not open another song while there are unsaved changes.
 
 Details: "Link to AI" in the [user guide](docs/user/README.en.md#link-to-ai).
@@ -134,13 +158,17 @@ Details: "Link to AI" in the [user guide](docs/user/README.en.md#link-to-ai).
 
 Please write bugs and questions in [GitHub Issues](https://github.com/wintermaples/meloet/issues). It helps if you include:
 
-- the version of meloet ("Help" ▸ "About meloet") and of Ubuntu;
+- the version of meloet ("Help" ▸ "About meloet") and of Windows or Ubuntu;
 - what you did, what you expected, and what happened;
-- the log: start meloet from a terminal by typing `meloet`, and copy the text it prints there.
+- the log. On Ubuntu, start meloet from a terminal by typing `meloet`, and copy the text it prints there. On Windows, close meloet, then start it by typing this in the Command Prompt; the log is written to `meloet.log` on your desktop:
+
+  ```bat
+  "%LOCALAPPDATA%\Programs\meloet\meloet.exe" 2> "%USERPROFILE%\Desktop\meloet.log"
+  ```
 
 ## Contributing
 
-How to work on meloet (branches, pull requests, the checks, what belongs in `main`) is in [`CONTRIBUTING.md`](CONTRIBUTING.md). Development is supported on Ubuntu 24.04 or later only:
+How to work on meloet (branches, pull requests, the checks, what belongs in `main`) is in [`CONTRIBUTING.md`](CONTRIBUTING.md). Development is supported on Ubuntu 24.04 or later and on Windows 11. Below is Ubuntu; for Windows see [`docs/development/windows.md`](docs/development/windows.md):
 
 ```bash
 cargo fetch --locked                       # the crates of every OS; the page's build lists them offline

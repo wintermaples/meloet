@@ -7,7 +7,7 @@ This folder is for people who build and change meloet. For people who use it, se
 | OS | State | Guide |
 |---|---|---|
 | Ubuntu 24.04 or later (amd64) | Supported | [`ubuntu.md`](ubuntu.md) |
-| Windows 11 (x64) | The development setup and the checks; meloet starts there but is not ready for use (keyboards are heard, nothing is sent to MIDI ports yet, the sound output was not tried) | [`windows.md`](windows.md) |
+| Windows 11 (x64) | Supported (nothing is sent to MIDI ports yet; no LV2, no Wine host) | [`windows.md`](windows.md) |
 | Mac | Not yet | — |
 
 The guide for each OS covers the setup, running meloet, the browser-only screen, VS Code and building what is handed out: the deb on Ubuntu (`scripts/build-deb.sh`), the installer on Windows (`scripts/build-windows-installer.sh`). The rest of this page is the same on every OS.

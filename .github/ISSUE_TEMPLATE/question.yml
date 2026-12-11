@@ -1,0 +1,21 @@
+name: Question
+description: Ask how to do something in meloet.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [user guide](https://github.com/wintermaples/meloet/blob/main/docs/user/README.en.md) may already have the answer.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you want to do, and what you have tried.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: meloet version
+      description: Shown in "Help" ▸ "About meloet".
+      placeholder: "0.10.1"

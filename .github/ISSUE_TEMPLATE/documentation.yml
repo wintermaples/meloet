@@ -1,0 +1,23 @@
+name: Documentation
+description: Something in the README, the user guide or the developer documents is wrong, missing or hard to follow.
+labels: ["documentation"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The file or link, and the section.
+      placeholder: docs/user/README.en.md, "Link to AI"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested text
+      description: Optional.

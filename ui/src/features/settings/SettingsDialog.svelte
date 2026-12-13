@@ -21,7 +21,7 @@
   import { msText } from "../../model/format";
   import { tidy } from "../../model/valueClamp";
   import { openContextMenu, type MenuEntry } from "../../parts/menu/contextMenuState.svelte";
-  import { PluginPlaces } from "../plugins";
+  import { PluginPlaces, StartupCommands } from "../plugins";
   import ValueField from "../../parts/ValueField.svelte";
   import { keyboardName } from "../../model/keyboardName";
   import { keyboardTroubleText } from "../../model/keyboardTrouble";
@@ -73,6 +73,9 @@
     if (l.used === "manual") return t("latency.ms", { ms });
     return t("settings.latencyReported", { ms });
   });
+
+  /** The startup commands' box is unfolded (screen only). */
+  let startupOpen = $state(false);
 
   /** 「手で決める…」: the number in the latency alignment row becomes an input box in place (spec 3 94-19; core keeps it within 0–500 ms). */
   let typingLatency = $state(false);
@@ -377,6 +380,14 @@
               </div>
               {#if app.plugins.placesOpen}
                 <PluginPlaces plugins={app.plugins} />
+              {/if}
+              <!-- Startup commands (no mock): the same row and box as 「プラグインの場所」; only the screen holds "open". -->
+              <div class="row" data-test="settings-startup">
+                <span class="strong name">{t("startup.title")}</span>
+                <Button test="settings-startup-open" on={startupOpen} onclick={() => (startupOpen = !startupOpen)}>{t("button.openPlaces")}</Button>
+              </div>
+              {#if startupOpen}
+                <StartupCommands plugins={app.plugins} open={startupOpen} ontoggle={() => (startupOpen = !startupOpen)} />
               {/if}
               <!-- AI link (mock P10-AiLink B): a choice mark, and on the right the state of the port (the plugged-in mark). -->
               <div class="row" data-test="settings-ai">

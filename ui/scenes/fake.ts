@@ -2687,6 +2687,31 @@ SCENES.startupCommands = {
   },
   meters: QUIET,
 };
+// Startup commands (no mock): right after start, the scan and 「5 Surge XT」 wait about 8 s more for the commands.
+SCENES.startupWait = {
+  setup(s) {
+    surgeSong(s, "loading");
+    s.plugins.wineUsable = true;
+    s.plugins.startupCommands = FAKE_STARTUP_COMMANDS.map((c) => ({ ...structuredClone(c), state: { kind: "running" } }));
+    s.plugins.startupWaitUntilUs = 8_000_000;
+  },
+  meters: QUIET,
+};
+// Startup commands (no mock) in 「音の設定 ▸ くわしい設定」: the two of the scene startupCommands and one that could not
+// start. tools/design/shoot_ui.py opens their box (the screen keeps it).
+SCENES.startupSettings = {
+  setup(s) {
+    settings(s);
+    s.workspace.settings = { draftOutput: HEADPHONES.id, advancedOpen: true };
+    s.plugins.wineUsable = true;
+    s.plugins.startupCommands = [
+      ...FAKE_STARTUP_COMMANDS.map((c) => structuredClone(c)),
+      { id: 3, line: "~/bin/dongle-agent --quiet", wine: false, waitS: 0, state: { kind: "startFailed", reason: "No such file or directory" } },
+    ];
+  },
+  meters: QUIET,
+  scrollToEnd: true,
+};
 // No mock in the repository: the plugins kept with their settings, before the starred rows of 「お気に入り」, under
 // their category headings in the order made and 「カテゴリなし」 last; 「古いシンセ」 is of a plugin this PC does not have. 「太いベース」 is
 // tried for a new track. tools/design/shoot_ui.py presses 「お気に入り」 (the screen keeps it) and opens 「設定ごとお気に入りに…」 of

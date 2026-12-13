@@ -4203,6 +4203,30 @@ export const texts = {
   "window.maximize": e("最大化", "user"),
   "window.restore": e("元に戻す", "user"),
   "window.close": e("閉じる", "user"),
+  // The shelf's instrument list: the line over the plugin kinds under 「あとから入れたもの」, with 「もう一度スキャン」 on its right.
+  "shelf.plugins": e("プラグイン", "builder"),
+  // 「音の設定 ▸ くわしい設定」: programs meloet starts when it starts and ends when it ends (startup commands).
+  "startup.title": e("起動時のコマンド", "builder"),
+  "startup.note": e("meloet といっしょに動き、meloet を閉じると終わります。起動のときのスキャンは、いちばん長い待ち時間だけ待ちます。", "builder"),
+  "startup.line": e("コマンド", "builder"),
+  "startup.linux": e("Linux", "builder"),
+  "startup.wine": e("Windows（Wine）", "builder"),
+  "startup.wait": e("待つ", "builder"),
+  "startup.waitUnit": e("秒", "builder"),
+  "startup.notStarted": e("まだ動かしていません", "builder"),
+  "startup.running": e("動いています", "builder"),
+  "startup.ended": e("終わりました（コード {code}）", "builder", { code: "1" }),
+  "startup.endedNoCode": e("終わりました", "builder"),
+  "startup.startFailed": e("動かせませんでした ・ {reason}", "builder", { reason: "No such file or directory" }),
+  "startup.unsupported": e("この PC では動かせません", "builder"),
+  "button.runNow": e("今すぐ動かす", "builder"),
+  "button.addStartup": e("足す", "builder"),
+  // The status line: what is still loading (the song's plugins, the scan, the wait for the startup commands), and its list.
+  "loading.button": e("読みこみ中", "builder"),
+  "loading.startupButton": e("起動時のコマンド {count}", "builder", { count: "2" }),
+  "loading.heading": e("読みこみのようす", "builder"),
+  "loading.plugins": e("読みこみ中のプラグイン", "builder"),
+  "loading.wait": e("起動時のコマンドを待っています ・ あと {seconds} 秒", "builder", { seconds: "8" }),
 } as const satisfies Record<string, Entry>;
 
 export type TextKey = keyof typeof texts;

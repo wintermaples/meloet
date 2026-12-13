@@ -3,7 +3,7 @@
 
 import { fold, type FoldStep } from "../../parts/fit";
 
-export const STATUS_RIGHT_ORDER = ["inputs", "output", "buffer"] as const;
+export const STATUS_RIGHT_ORDER = ["inputs", "output", "loading", "buffer"] as const;
 export type StatusRightPart = (typeof STATUS_RIGHT_ORDER)[number];
 export type StatusRightShown = Record<StatusRightPart, boolean>;
 
@@ -21,12 +21,12 @@ export interface StatusFitInput {
 }
 
 /**
- * Which right-side parts to show. Hides input → output → buffer, in this order. The scale is never removed.
+ * Which right-side parts to show. Hides input → output → 「読みこみ中」 → buffer, in this order. The scale is never removed.
  * If it still does not fit, the screen cuts the end of the left text with 「…」.
  */
 export function statusFit({ available, gap, left, right, scale }: StatusFitInput): StatusRightShown {
   // Left, gap, growing space, gap, each right part and gap ..., scale.
-  const widths = { base: left + 2 * gap + scale, inputs: 0, output: 0, buffer: 0 };
+  const widths = { base: left + 2 * gap + scale, inputs: 0, output: 0, loading: 0, buffer: 0 };
   const order: FoldStep<StatusRightPart>[] = [];
   for (const part of STATUS_RIGHT_ORDER) {
     if (right[part] === undefined) continue;
@@ -35,5 +35,5 @@ export function statusFit({ available, gap, left, right, scale }: StatusFitInput
   }
   const { shown } = fold(order, available, widths, {}, 0);
   // A part that is not in the row is not in the order, and never hidden.
-  return { inputs: shown.inputs !== false, output: shown.output !== false, buffer: shown.buffer !== false };
+  return { inputs: shown.inputs !== false, output: shown.output !== false, loading: shown.loading !== false, buffer: shown.buffer !== false };
 }

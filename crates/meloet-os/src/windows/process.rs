@@ -38,6 +38,14 @@ pub(crate) fn let_to_front(pid: u32) -> std::io::Result<()> {
     }
 }
 
+pub(crate) fn signal_group(_: u32, _: bool) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+pub(crate) fn wait_ended(_: u32) -> std::io::Result<crate::process::Ended> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -81,12 +89,4 @@ mod tests {
         // The System process, which this user may not be allowed to look at.
         assert!(!is_gone(4));
     }
-}
-
-pub(crate) fn signal_group(_: u32, _: bool) -> std::io::Result<()> {
-    Err(std::io::ErrorKind::Unsupported.into())
-}
-
-pub(crate) fn wait_ended(_: u32) -> std::io::Result<crate::process::Ended> {
-    Err(std::io::ErrorKind::Unsupported.into())
 }

@@ -62,6 +62,7 @@ export { LYRIC_CHARS_MAX, LYRIC_LAST_BARS } from "./types";
 export { SECTION_ORDER_MAX } from "./types";
 export { OUTSIDE_EARLY_MAX_MS } from "./types";
 export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./types";
+export { STARTUP_WAIT_MAX_S } from "./types";
 export { MONITOR_BRIGHTNESS_MAX_DB, MONITOR_REVERB_MAX } from "./types";
 export { VOICE_PRESETS, VOICE_STRENGTH_DEFAULT, VOICE_STRENGTH_MAX } from "./types";
 export { MATERIAL_FOLDERS_MAX, MATERIAL_TRIAL_MAX_S, MATERIALS_MAX } from "./types";

@@ -42,6 +42,7 @@ import { reduceSections } from "../fakeSections";
 import { reduceShortcuts } from "../fakeShortcuts";
 import { reduceKey } from "../fakeSidechain";
 import { reduceClips27, reducePack } from "../fakeSoundPack";
+import { reduceStartupCommands } from "../fakeStartupCommands";
 import { reduceTakeCompare } from "../fakeTakeCompare";
 import { reduceTakeTable } from "../fakeTakeTable";
 import { reduceTemplates } from "../fakeTemplates";
@@ -137,6 +138,10 @@ export function pack(s: Sent): Answer | null {
 
 export function pluginFavorites(s: Sent): Answer | null {
   return listed(reduceP11(s.state, s.command));
+}
+
+export function startupCommands(s: Sent): Answer | null {
+  return listed(reduceStartupCommands(s.state, s.command));
 }
 
 export function templates(s: Sent): Answer | null {

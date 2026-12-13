@@ -3,7 +3,7 @@
 
 import type { PluginsCommand } from "../../src/bridge/generated/PluginsCommand";
 import type { Routes } from "./index";
-import { pluginFavorites } from "./steps";
+import { pluginFavorites, startupCommands } from "./steps";
 
 export const pluginsRoutes: Routes<PluginsCommand> = {
   keepPluginFavorite: [pluginFavorites],
@@ -12,4 +12,8 @@ export const pluginsRoutes: Routes<PluginsCommand> = {
   setPluginFavoriteCategory: [pluginFavorites],
   deletePluginFavorite: [pluginFavorites],
   renamePluginFavoriteCategory: [pluginFavorites],
+  addStartupCommand: [startupCommands],
+  setStartupCommand: [startupCommands],
+  removeStartupCommand: [startupCommands],
+  runStartupCommand: [startupCommands],
 };

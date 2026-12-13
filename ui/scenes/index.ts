@@ -39,6 +39,7 @@ export { fakeSection, reduceSections } from "./fakeSections";
 export { reduceShortcuts } from "./fakeShortcuts";
 export { fakeKeyChoices } from "./fakeSidechain";
 export { advancePack, fakeClipsPanel, FETCH_ORDER, reduceClips27, reducePack } from "./fakeSoundPack";
+export { FAKE_STARTUP_COMMANDS, reduceStartupCommands } from "./fakeStartupCommands";
 export { fakeCompare, fakeTakeIds, R8_CLIP, R8_TAKES, r8Takes } from "./fakeTakeCompare";
 export { fakeTableFollows, fakeTakeOver, reduceTakeTable } from "./fakeTakeTable";
 export { fakeTemplate, reduceTemplates } from "./fakeTemplates";

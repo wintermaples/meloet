@@ -88,6 +88,10 @@ impl Model {
             PluginsCommand::PlacePluginDrop { drop, track, tick } => {
                 self.place_plugin_drop(drop, track, tick, effects);
             }
+            PluginsCommand::AddStartupCommand { .. }
+            | PluginsCommand::SetStartupCommand { .. }
+            | PluginsCommand::RemoveStartupCommand { .. }
+            | PluginsCommand::RunStartupCommand { .. } => {}
         }
     }
 }

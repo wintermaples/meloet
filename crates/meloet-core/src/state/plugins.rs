@@ -416,6 +416,9 @@ impl Plugins {
                 .collect(),
             stopped_open: self.stopped_open,
             places_open: self.places_open,
+            startup_commands: Vec::new(),
+            wine_usable: false,
+            startup_wait_until_us: None,
         }
     }
 }

@@ -95,6 +95,7 @@ import { fakeEvenLine, fakeWords } from "./fakeLevel";
 import { FAKE_VOICE_NONE, fakeVoice, reduceVoicePreset } from "./fakeVoicePreset";
 import { fakeMuteSet, withMuteSets, type FakeMuteSet } from "./fakeMuteSets";
 import { fakeFavorite, forgetPickedFavorite } from "./fakePluginFavorites";
+import { FAKE_STARTUP_COMMANDS } from "./fakeStartupCommands";
 import { fakeKeyChoices } from "./fakeSidechain";
 import { fakeFolder } from "./fakeFolders";
 import { r14M1Song } from "./fakeRouting";
@@ -510,6 +511,9 @@ export function fakePlugins(): PluginsView {
     places: ["~/.lv2", "/usr/lib/lv2", "/usr/local/lib/lv2", "~/.vst3", "/usr/lib/vst3", "/usr/local/lib/vst3"].map((p) => place(p)),
     stoppedOpen: false,
     placesOpen: false,
+    startupCommands: [],
+    wineUsable: false,
+    startupWaitUntilUs: null,
   };
 }
 
@@ -2671,6 +2675,17 @@ SCENES.pluginAudition = {
   bands: ["shelf"],
   after: (s) => (s.status.message = { id: "auditionNewTrackSound", sound: { kind: "plugin", name: "Surge XT" } }),
   meters: { ...QUIET, ...playingKeys },
+};
+// Startup commands (the owner; no mock): a Windows app under Wine still running and a Linux command that ended with
+// code 1. The wait they made is over: the scan at start is under way, and 「5 Surge XT」 of the song is still read.
+SCENES.startupCommands = {
+  setup(s) {
+    surgeSong(s, "loading");
+    s.plugins.scan = { state: "running", done: 37, total: 112 };
+    s.plugins.wineUsable = true;
+    s.plugins.startupCommands = FAKE_STARTUP_COMMANDS.map((c) => structuredClone(c));
+  },
+  meters: QUIET,
 };
 // No mock in the repository: the plugins kept with their settings, before the starred rows of 「お気に入り」, under
 // their category headings in the order made and 「カテゴリなし」 last; 「古いシンセ」 is of a plugin this PC does not have. 「太いベース」 is

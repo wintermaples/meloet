@@ -69,6 +69,7 @@ mod settings_file;
 mod sfz;
 mod shortcuts;
 mod sidechain;
+mod startup_commands;
 mod take;
 mod take_compare;
 mod taketable;
@@ -218,6 +219,7 @@ pub use sections::{
 pub use sfz::{SFZ_SKIPPED_SHOWN, SfzProblem, SfzView};
 pub use shortcuts::{SHORTCUT_ID_MAX, SHORTCUT_KEY_MAX, SHORTCUTS_MAX, Shortcut};
 pub use sidechain::KeyChoice;
+pub use startup_commands::{STARTUP_WAIT_MAX_S, StartupCommandState, StartupCommandView};
 pub use take::{
     TAKE_CONTROL_LEN, TAKE_HEADER_LEN, TAKE_KIND, TAKE_NO_FROM, TAKE_NOTE_LEN, TAKE_VERSION,
     TakeControl, TakeControlValue, TakeError, TakeNote, TakeNotes,
@@ -248,7 +250,7 @@ pub use vocal::{
     VocalInput, VocalRecordingView, VocalRef,
 };
 
-pub const PROTOCOL_VERSION: u32 = 50;
+pub const PROTOCOL_VERSION: u32 = 51;
 
 /// A note of `NotesCommand::AddNotesAt`. `start` is a song position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -517,6 +519,15 @@ pub struct PluginsView {
     pub stopped_open: bool,
     /// 「プラグインの場所」 in the advanced part of the sound settings is unfolded.
     pub places_open: bool,
+    /// The startup commands of the settings, in the order they were added.
+    pub startup_commands: Vec<StartupCommandView>,
+    /// meloet has a Wine it can run Windows programs with, so a startup command may be
+    /// `StartupCommandView::wine`. False on Windows.
+    pub wine_usable: bool,
+    /// The scan at start and loading the song's plugins at start wait for the startup
+    /// commands until this time (CLOCK_MONOTONIC µs; the screen counts on its own clock from
+    /// `HelloReply::mono_us`, with no message per second). `None`: nothing waits for them.
+    pub startup_wait_until_us: Option<u64>,
 }
 
 /// The strip under the shelf.

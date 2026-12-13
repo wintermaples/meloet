@@ -329,6 +329,10 @@ export type { StrumFrom } from "./generated/StrumFrom";
 export type { PluginFavoriteView } from "./generated/PluginFavoriteView";
 export type { PluginFavoritesView } from "./generated/PluginFavoritesView";
 export { PLUGIN_FAVORITE_CATEGORY_MAX, PLUGIN_FAVORITE_NAME_MAX } from "./generated/pluginFavorites";
+// Startup commands: programs meloet starts when it starts and ends when it ends.
+export type { StartupCommandState } from "./generated/StartupCommandState";
+export type { StartupCommandView } from "./generated/StartupCommandView";
+export { STARTUP_WAIT_MAX_S } from "./generated/startupCommands";
 // Keyboard knobs.
 export type { KnobTarget } from "./generated/KnobTarget";
 export type { KnobTieName } from "./generated/KnobTieName";

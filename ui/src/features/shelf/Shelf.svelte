@@ -628,6 +628,8 @@
             {:else}
               <Button disabled={busy} onclick={() => send({ type: "addSf2" })} test="shelf-add-sf2">{t("button.addSf2")}</Button>
             {/if}
+          {:else if e.id === "section:plugins"}
+            <Button onclick={() => send({ type: "rescanPlugins" })} test="shelf-rescan">{t("button.rescan")}</Button>
           {:else if e.id === "section:song"}
             <Button disabled={busy} onclick={() => send({ type: "makeSamplerFromFile", layout: "keys" })} test="shelf-sampler-from-file"
               >{t("button.samplerFromFile")}</Button

@@ -1,5 +1,5 @@
 <!-- The status line (the bottom row of mock F-Connect1 to 3, F-BufferFixed, F-Zoom, the scene windowOpen).
-     The right side is output, inputs, 「窓 N ▾」 (not shown when there are no plugin windows; pressing it opens a list above), buffer, scale. -->
+     The right side is output, inputs, 「読みこみ中 ▾」 (while plugins load, a scan runs or the start waits, and while there are startup commands), 「窓 N ▾」 (not shown when there are no plugin windows; pressing it opens a list above), buffer, scale. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { clockOffsetUs, keyIsDown, type Command, type PluginWindowView, type SongDialogKind, type StatusMessage, type TrackRef } from "../../bridge";
@@ -31,6 +31,8 @@
   import { statusFit, type StatusRightShown } from "./statusFit";
   import { shownTick } from "../../time/position";
   import ZoomMenu from "./ZoomMenu.svelte";
+  import LoadingMenu from "./LoadingMenu.svelte";
+  import { loadingPlugins, somethingLoading } from "../../model/loading";
   import { overdubClipName } from "../../model/clipEdits";
   import { keyboardName as nameOfKeyboard } from "../../model/keyboardName";
 
@@ -408,6 +410,48 @@
     };
   });
 
+  // ---- 「読みこみ中 ▾」 and the list above it (only the screen holds "open") ----
+
+  const loading = $derived(loadingPlugins(app.song));
+  const busy = $derived(somethingLoading(app.song, app.plugins));
+  const loadingShown = $derived(busy || app.plugins.startupCommands.length > 0);
+  let loadingOpen = $state(false);
+  let loadingButton = $state<HTMLButtonElement>();
+  let loadingPopup = $state<HTMLElement>();
+  let loadingAnchor = $state({ right: 0, bottom: 0 });
+  $effect(() => {
+    if (!loadingShown || !fit.loading) loadingOpen = false;
+  });
+  function placeLoading(): void {
+    if (!loadingButton) return;
+    const r = loadingButton.getBoundingClientRect();
+    const top = row?.getBoundingClientRect().top ?? r.top;
+    loadingAnchor = { right: window.innerWidth - r.right, bottom: window.innerHeight - top };
+  }
+  function closeLoading(): void {
+    const hadFocus = loadingPopup?.contains(document.activeElement) ?? false;
+    loadingOpen = false;
+    if (hadFocus) loadingButton?.focus();
+  }
+  $effect(() => {
+    if (!loadingOpen) return;
+    placeLoading();
+    window.addEventListener("resize", placeLoading);
+    const close = () => closeLoading();
+    const forget = menuOpened(close);
+    const onDown = (ev: PointerEvent) => {
+      const target = ev.target as Node | null;
+      if (target && (loadingPopup?.contains(target) || loadingButton?.contains(target))) return;
+      close();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => {
+      forget();
+      window.removeEventListener("resize", placeLoading);
+      document.removeEventListener("pointerdown", onDown, true);
+    };
+  });
+
   const outputName = $derived(app.outputs.list.find((o) => o.id === app.outputs.chosen)?.name ?? null);
   const keyboardName = $derived.by(() => {
     const active = app.keyboards.inputStopped ? undefined : app.keyboards.list.find((k) => k.id === app.keyboards.active);
@@ -468,20 +512,21 @@
   // Fitting the right side: measure the uncut widths with a hidden copy (ruler).
   let row = $state<HTMLElement>();
   let ruler = $state<HTMLElement>();
-  let fit = $state<StatusRightShown>({ inputs: true, output: true, buffer: true });
+  let fit = $state<StatusRightShown>({ inputs: true, output: true, loading: true, buffer: true });
 
   function measure(): void {
     if (!row || !ruler) return;
     const style = getComputedStyle(row);
     const gap = parseFloat(style.columnGap) || 0;
     if (open) place();
+    if (loadingOpen) placeLoading();
     const available = row.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
     const width = (part: string) => ruler!.querySelector<HTMLElement>(`[data-part="${part}"]`)?.offsetWidth;
     fit = statusFit({
       available,
       gap,
       left: width("left") ?? 0,
-      right: { inputs: width("inputs"), output: width("output"), buffer: width("buffer") },
+      right: { inputs: width("inputs"), output: width("output"), loading: loadingShown ? width("loading") : undefined, buffer: width("buffer") },
       // 「窓」 is never removed either, like the scale.
       scale: (width("scale") ?? 0) + (windows.length > 0 ? (width("windows") ?? 0) + gap : 0),
     });
@@ -494,7 +539,7 @@
     return () => observer.disconnect();
   });
   $effect(() => {
-    void [badge, message, exporting, packShown, packAsk, outputName, keyboardName, actual, requested, scale, windows.length];
+    void [badge, message, exporting, packShown, packAsk, outputName, keyboardName, actual, requested, scale, windows.length, loadingShown, busy];
     measure();
   });
 </script>
@@ -573,6 +618,7 @@
     {/each}
   {/if}
 {/snippet}
+{#snippet loadingLabel()}<span>{busy ? t("loading.button") : t("loading.startupButton", { count: app.plugins.startupCommands.length })}</span>▾{/snippet}
 {#snippet windowsLabel()}<WindowMark /><span class="m-num">{t("windows.button", { count: windows.length })}</span>▾{/snippet}
 {#snippet zoom()}<span class="m-num rate">{t("status.scale", { scale })}</span>▾{/snippet}
 
@@ -580,6 +626,11 @@
   {#if open}
     <div class="popup" style:right="{anchor.right}px" style:bottom="{anchor.bottom}px" use:toBody bind:this={popup}>
       <ZoomMenu {scale} {unfit} {platform} onpick={pick} />
+    </div>
+  {/if}
+  {#if loadingOpen}
+    <div class="popup windows" style:right="{loadingAnchor.right}px" style:bottom="{loadingAnchor.bottom}px" use:toBody bind:this={loadingPopup}>
+      <LoadingMenu plugins={app.plugins} {loading} placeOf={slotName} />
     </div>
   {/if}
   {#if windowsOpen}
@@ -592,6 +643,19 @@
     <span class="m-spacer"></span>
     {#if fit.output}<span class="m-lbl" data-test="status-output">{@render output()}</span>{/if}
     {#if fit.inputs}<span class="m-lbl" data-test="status-inputs">{@render inputs()}</span>{/if}
+    {#if loadingShown && fit.loading}
+      <button
+        class="m-plain zoom"
+        class:open={loadingOpen}
+        class:busy
+        aria-label={t("loading.heading")}
+        aria-haspopup="dialog"
+        aria-expanded={loadingOpen}
+        data-test="status-loading"
+        bind:this={loadingButton}
+        onclick={() => (loadingOpen = !loadingOpen)}>{@render loadingLabel()}</button
+      >
+    {/if}
     {#if windows.length > 0}
       <button
         class="m-plain zoom"
@@ -622,6 +686,7 @@
     <span class="group" data-part="left">{@render left()}</span>
     <span class="m-lbl" data-part="output">{@render output()}</span>
     <span class="m-lbl" data-part="inputs">{@render inputs()}</span>
+    {#if loadingShown}<span class="zoom wide" data-part="loading">{@render loadingLabel()}</span>{/if}
     {#if actual !== null}<span class="m-lbl" data-part="buffer">{@render buffer()}</span>{/if}
     <span class="zoom wide" data-part="windows">{@render windowsLabel()}</span>
     <span class="zoom wide" data-part="scale">{@render zoom()}</span>
@@ -724,6 +789,9 @@
     white-space: nowrap;
   }
   .rate {
+    color: var(--color-gray-10);
+  }
+  button.zoom.busy {
     color: var(--color-gray-10);
   }
   button.zoom:hover {

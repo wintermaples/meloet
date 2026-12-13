@@ -213,21 +213,21 @@ describe("how the right side of the status line hides (spec 3)", () => {
   const all = 820;
 
   it("fits: show all", () => {
-    expect(statusFit({ ...base, available: all })).toEqual({ inputs: true, output: true, buffer: true });
+    expect(statusFit({ ...base, available: all })).toEqual({ inputs: true, output: true, loading: true, buffer: true });
   });
 
   it("hides input → output → buffer in that order", () => {
-    expect(statusFit({ ...base, available: all - 1 })).toEqual({ inputs: false, output: true, buffer: true });
-    expect(statusFit({ ...base, available: all - 156 })).toEqual({ inputs: false, output: true, buffer: true });
-    expect(statusFit({ ...base, available: all - 157 })).toEqual({ inputs: false, output: false, buffer: true });
-    expect(statusFit({ ...base, available: all - 332 - 1 })).toEqual({ inputs: false, output: false, buffer: false });
-    expect(statusFit({ ...base, available: 10 })).toEqual({ inputs: false, output: false, buffer: false });
+    expect(statusFit({ ...base, available: all - 1 })).toEqual({ inputs: false, output: true, loading: true, buffer: true });
+    expect(statusFit({ ...base, available: all - 156 })).toEqual({ inputs: false, output: true, loading: true, buffer: true });
+    expect(statusFit({ ...base, available: all - 157 })).toEqual({ inputs: false, output: false, loading: true, buffer: true });
+    expect(statusFit({ ...base, available: all - 332 - 1 })).toEqual({ inputs: false, output: false, loading: true, buffer: false });
+    expect(statusFit({ ...base, available: 10 })).toEqual({ inputs: false, output: false, loading: true, buffer: false });
   });
 
   it("when the buffer is not shown (sound not running), input → output", () => {
     const noBuffer = { ...base, right: { output: 160, inputs: 140 } };
-    expect(statusFit({ ...noBuffer, available: all - 96 })).toEqual({ inputs: true, output: true, buffer: true });
-    expect(statusFit({ ...noBuffer, available: all - 97 })).toEqual({ inputs: false, output: true, buffer: true });
+    expect(statusFit({ ...noBuffer, available: all - 96 })).toEqual({ inputs: true, output: true, loading: true, buffer: true });
+    expect(statusFit({ ...noBuffer, available: all - 97 })).toEqual({ inputs: false, output: true, loading: true, buffer: true });
   });
 
   describe("on screen (with the width measuring replaced)", () => {

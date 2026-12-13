@@ -541,11 +541,12 @@ describe("「AI とつなぐ」in advanced settings (B of mock P10-AiLink)", () 
   const port = () => q('[data-test="settings-ai-port"]')!;
   const mark = () => port().querySelector(".port-mark");
 
-  it("the row under「プラグインの場所」. Name, choice mark and on/off, the port state on the right, two sentences of explanation below", () => {
+  it("the row under「プラグインの場所」 and 「起動時のコマンド」. Name, choice mark and on/off, the port state on the right, two sentences of explanation below", () => {
     show(SettingsDialog, scene("aiLinkOff"));
     const rows = [...target.querySelectorAll('[data-test="settings-adv"] > .row')];
     const places = rows.findIndex((r) => r.querySelector('[data-test="settings-places"]'));
-    expect(rows[places + 1]).toBe(row());
+    expect(rows[places + 1]!.getAttribute("data-test")).toBe("settings-startup");
+    expect(rows[places + 2]).toBe(row());
     expect(text(row().querySelector(".name"))).toBe("AI とつなぐ");
     expect(text(q('[data-test="settings-ai-link"]'))).toBe("オフ");
     expect(q('[data-test="settings-ai-link"]')!.getAttribute("aria-checked")).toBe("false");

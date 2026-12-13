@@ -26,6 +26,7 @@ mod reference;
 mod settings_file;
 mod sfz;
 mod songs;
+mod startup;
 mod ties;
 mod typed;
 mod unadd;
@@ -248,6 +249,10 @@ pub enum Input {
     },
     /// What the scanner says about a scan asked for with [`Effect::ScanPlugins`].
     PluginScan(ScanNews),
+    /// meloet starts: before anything else, the startup commands start.
+    StartupBegin,
+    /// What became of a start asked for with [`Effect::StartStartupCommand`].
+    Startup(crate::startup::StartupNews),
     /// The answer to [`Effect::PickPluginPlace`]; `None` when the window was put away.
     PluginPlacePicked(Option<PathBuf>),
     /// An answer to [`Effect::LoadPlugin`] and to [`Effect::ReloadPlugin`]: the plugin is
@@ -766,6 +771,18 @@ pub enum Effect {
     /// Run this scan off the core thread. Answer with [`Input::PluginScan`], ending with
     /// `ScanNews::Done`.
     ScanPlugins(Box<ScanJob>),
+    /// Start the startup command `id` (`crate::startup::Startup::start`); `run` numbers this
+    /// start. Answer with [`Input::Startup`] when it could not start or when it ended.
+    StartStartupCommand {
+        id: u32,
+        run: u32,
+        line: String,
+        wine: bool,
+    },
+    /// Stop what the startup command `id` started, as at meloet's end.
+    StopStartupCommand {
+        id: u32,
+    },
     /// Write the scan file, off the core thread.
     SavePluginScan(Box<ScanCache>),
     /// The PC's folder window for a place to look for plugins in. Answer with
@@ -1125,6 +1142,7 @@ pub struct Model {
     /// The starred instruments of the shelf. A meloet setting too.
     favorites: Vec<BuiltinInstrument>,
     plugins: Plugins,
+    startup: startup::Startup,
     catalog: Catalog,
     /// `Plugins::rows_rev` when the catalog last took in what the scan knows.
     rows_seen: u64,
@@ -1305,6 +1323,7 @@ impl Model {
             knobs: ties::Knobs::default(),
             favorites: settings.favorites,
             plugins: Plugins::new(crate::plugvars::var, settings.plugin_places),
+            startup: startup::Startup::new(settings.startup_commands),
             catalog: Catalog::new(settings.shelf),
             rows_seen: 0,
             file_drop: None,
@@ -1400,6 +1419,12 @@ impl Model {
     /// environment gives.
     pub fn with_plugin_places(mut self, usual: Vec<PathBuf>) -> Model {
         self.plugins.set_usual(usual);
+        self
+    }
+
+    /// The Wine of the plugin hosts, which runs the startup commands of Windows.
+    pub fn with_wine(mut self, wine: Option<crate::plugins::WineOptions>) -> Model {
+        self.startup.set_wine(wine);
         self
     }
 
@@ -1617,6 +1642,8 @@ impl Model {
             Input::PluginsStart { cache, first } => {
                 self.plugins.start(*cache, first, &mut effects);
             }
+            Input::StartupBegin => self.startup.begin(self.now_us, &mut effects),
+            Input::Startup(news) => self.startup.news(news),
             Input::PluginScan(news) => {
                 if let Some(n) = self.plugins.news(news, self.now_us, &mut effects) {
                     self.notice = Some(n);
@@ -2080,6 +2107,10 @@ impl Model {
         if tone_on.is_some() && tone_on == self.wanted {
             effects.push(Effect::TestTone);
         }
+        let play = &self.play;
+        (self.startup).follow(self.now_us, &mut effects, |ticket| {
+            play.plugin_waits(ticket)
+        });
         effects
     }
 
@@ -2581,6 +2612,7 @@ impl Model {
             eq_spectrum: self.eq_spectrum,
             midi_clock: self.outside.clock.clone(),
             render_threads: self.render_threads,
+            startup_commands: self.startup.settings(),
         })
     }
 
@@ -2609,10 +2641,15 @@ impl Model {
             .flatten()
             .min(),
         };
-        [self.play.wake_at_us(), waits, self.material_wake_us()]
-            .into_iter()
-            .flatten()
-            .min()
+        [
+            self.play.wake_at_us(),
+            waits,
+            self.material_wake_us(),
+            self.startup.wait_until_us(),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// A sample plays: [`Input::Tick`] is wanted now and then, to end it.
@@ -2817,6 +2854,8 @@ mod sfz_tests;
 mod shortcuts_tests;
 #[cfg(test)]
 mod speed;
+#[cfg(test)]
+mod startup_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

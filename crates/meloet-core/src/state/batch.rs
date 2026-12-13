@@ -148,6 +148,8 @@ fn hold_of(input: &Input) -> Hold {
         | Input::SoundLoaded(_)
         | Input::SoundUnreadable(_)
         | Input::PluginsStart { .. }
+        | Input::StartupBegin
+        | Input::Startup(_)
         | Input::PluginScan(_)
         | Input::PluginPlacePicked(_)
         | Input::PluginLoaded { .. }

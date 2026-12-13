@@ -82,3 +82,11 @@ mod tests {
         assert!(!is_gone(4));
     }
 }
+
+pub(crate) fn signal_group(_: u32, _: bool) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+pub(crate) fn wait_ended(_: u32) -> std::io::Result<crate::process::Ended> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}

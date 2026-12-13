@@ -673,9 +673,21 @@ impl Core {
             model = model.with_input_stand_in(&sink);
         }
         model.set_uid_seed(recovery::now_ms() ^ u64::from(std::process::id()) << 40);
+        let wine = options.plugins.as_ref().and_then(|p| p.wine.clone());
         if let Some(plugin_options) = &options.plugins {
             model = model.with_plugin_places(plugin_options.usual_places.clone());
         }
+        model = model.with_wine(wine.clone());
+        let startup = {
+            let tx = Mutex::new(tx.clone());
+            let startup_options = crate::startup::StartupOptions {
+                state_dir: options.state_dir.clone(),
+                wine,
+            };
+            crate::startup::Startup::new(startup_options, move |news| {
+                let _ = lock(&tx).send(Msg::Input(Input::Startup(news), None));
+            })
+        };
         let hub = Arc::new(Hub::new(model.view()));
         let parts = Engine::new(EngineConfig {
             sample_rate: 48_000,
@@ -833,6 +845,7 @@ impl Core {
                 devices,
                 audio_retry_at: None,
                 plugins,
+                startup: Some(startup),
                 ai_switch: None,
                 ai_jobs: 0,
                 held_replies: VecDeque::new(),
@@ -2755,6 +2768,8 @@ struct Worker {
     devices: Option<DevicesState>,
     audio_retry_at: Option<Instant>,
     plugins: Option<PluginSide>,
+    /// The programs started with meloet (`crate::startup`); taken when the core ends.
+    startup: Option<crate::startup::Startup>,
     input: input::InputSide,
     /// Shared with the read-ahead thread (22-8) and with the thread of the audio files.
     audio_store: Arc<AudioStore>,
@@ -2947,6 +2962,8 @@ impl PluginSide {
 
 impl Worker {
     fn run(mut self, rx: Receiver<Msg>) {
+        // Before the song of the recovery file asks for its plugins.
+        self.handle(Input::StartupBegin);
         let names = crate::language::names(self.model.language());
         match (self.state_dir.as_deref()).and_then(|dir| recovery_start(dir, names)) {
             Some(start) => {
@@ -3346,6 +3363,7 @@ impl Worker {
         self.audio.close(&self.shared.stream);
         self.exports.end();
         drop(self.plugins.take());
+        drop(self.startup.take());
         // What the AI link still waits for gets no answer now, rather than never.
         drop(rx);
         drop(self.ai_switch.take());
@@ -3900,6 +3918,21 @@ impl Worker {
                                 Some(held) => held.push(*job),
                                 None => plugins.scanner.scan(*job),
                             }
+                        }
+                    }
+                    Effect::StartStartupCommand {
+                        id,
+                        run,
+                        line,
+                        wine,
+                    } => {
+                        if let Some(startup) = &mut self.startup {
+                            startup.start(id, run, line, wine);
+                        }
+                    }
+                    Effect::StopStartupCommand { id } => {
+                        if let Some(startup) = &mut self.startup {
+                            startup.stop(id);
                         }
                     }
                     Effect::SavePluginScan(cache) => {

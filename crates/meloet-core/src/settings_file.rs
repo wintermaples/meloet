@@ -5,8 +5,9 @@
 //! "presets": {…}, "templates": {…}}`. Each of the four is what `settings.json`,
 //! `plugin-favorites.json`, `presets.json` and `templates.json` hold, without
 //! their `version`. `settings` leaves out what names a device of
-//! this PC (the output and the input chosen, and the latencies measured with them, and the
-//! threads that render the tracks) and the sound pack's fetch. A field this meloet does not know (one a newer meloet wrote) is not
+//! this PC (the output and the input chosen, and the latencies measured with them, the
+//! threads that render the tracks, and the programs started with meloet) and the sound pack's
+//! fetch. A field this meloet does not know (one a newer meloet wrote) is not
 //! read; a part the file does not have leaves that part as it is.
 
 use std::path::Path;
@@ -26,9 +27,9 @@ pub const FILE_NAME: &str = "meloet-settings.json";
 const MARK: &str = "settings";
 const VERSION: u32 = 1;
 
-/// The fields of `settings.json` that are not written: they name a device of this PC, or
-/// are the sound pack's fetch.
-const LEFT_OUT: [&str; 8] = [
+/// The fields of `settings.json` that are not written: they name a device or a program of
+/// this PC, or are the sound pack's fetch.
+const LEFT_OUT: [&str; 9] = [
     "version",
     "output",
     "output_name",
@@ -37,6 +38,7 @@ const LEFT_OUT: [&str; 8] = [
     "measured_latency_2",
     "pack_fetch",
     "render_threads",
+    "startup_commands",
 ];
 
 /// What a settings file holds, each part when the file has it.

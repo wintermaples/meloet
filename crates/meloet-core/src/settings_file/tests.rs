@@ -32,6 +32,11 @@ pub(crate) fn mine() -> Settings {
         pack_fetch: true,
         tuner: true,
         render_threads: crate::render_threads::RenderThreads::Count(3),
+        startup_commands: vec![crate::settings::StartupCommand {
+            line: "license-helper".into(),
+            wine: false,
+            wait_s: 5,
+        }],
         ..Settings::default()
     };
     s.lyrics.lane = true;
@@ -96,6 +101,7 @@ fn without_this_pc(mut s: Settings) -> Settings {
     s.sound.measured = d.sound.measured;
     s.pack_fetch = d.pack_fetch;
     s.render_threads = d.render_threads;
+    s.startup_commands = d.startup_commands;
     s
 }
 
@@ -116,6 +122,7 @@ fn what_is_written_reads_back_without_the_devices_of_this_pc() {
         "pack_fetch",
         "measured",
         "render_threads",
+        "license-helper",
     ] {
         assert!(!text.contains(left_out), "{left_out} in {text}");
     }

@@ -95,9 +95,10 @@ pub struct ScanJob {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScanWhat {
-    /// Every bundle in these places whose files changed since `known`, and with `all` the
-    /// unchanged ones too. A plugin, or a bundle, that stopped a scan and has not changed is
-    /// passed over either way.
+    /// Every bundle in these places whose files changed since `known`, and with `all`
+    /// (「もう一度スキャン」) the unchanged ones too, with the plugins and the bundles that
+    /// stopped a scan before. Without `all`, a plugin or a bundle that stopped a scan and has
+    /// not changed is passed over.
     Places { places: Vec<PathBuf>, all: bool },
     /// One stopped plugin of a bundle again, or with no `id` the whole bundle.
     Retry { path: PathBuf, id: Option<String> },

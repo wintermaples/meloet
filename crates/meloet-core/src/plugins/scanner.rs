@@ -394,20 +394,10 @@ fn places_todo(
 ) -> Option<Todo> {
     let stamp = BundleStamp::read(&path).ok()?;
     let before = known.get(&path).cloned();
+    // An unchanged bundle is looked at again only with `all`, and then as a whole: what
+    // stopped in it is tried again too, and recorded again only if it stops again.
     match &before {
-        Some(b) if b.stamp == stamp => {
-            // Unchanged. What stopped in it is passed over (spec 3, Y13); with a bundle
-            // that stopped as a whole, that is all of it.
-            if !all || b.stopped.iter().any(|s| s.id.is_none()) {
-                return None;
-            }
-            let stopped = b.stopped.clone();
-            Some(Todo {
-                skip: stopped.iter().filter_map(|s| s.id.clone()).collect(),
-                stopped,
-                ..Todo::fresh(path, kind, stamp, before)
-            })
-        }
+        Some(b) if b.stamp == stamp && !all => None,
         _ => Some(Todo::fresh(path, kind, stamp, before)),
     }
 }
@@ -948,7 +938,7 @@ mod tests {
     }
 
     #[test]
-    fn a_scan_passes_over_what_has_not_changed_and_what_stopped() {
+    fn a_scan_passes_over_what_has_not_changed_and_what_stopped_but_a_full_one() {
         let root = temp_dir("todo");
         let path = bundle(&root, "a.lv2");
         let lv2 = (PluginFormat::Lv2, HostKind::Native);
@@ -958,18 +948,19 @@ mod tests {
         let fresh = todo(&ScanCache::default(), false).unwrap();
         assert!(fresh.skip.is_empty() && fresh.stopped.is_empty() && fresh.before.is_none());
 
-        // Unchanged: left alone, and with "もう一度スキャン" read again but for what stopped.
+        // Unchanged: left alone, and with "もう一度スキャン" read again as a whole, what
+        // stopped too; it is in the record again only if it stops again.
         let cache = known(&path, &["urn:a"], &[Some("urn:b")]);
         assert!(todo(&cache, false).is_none());
         let again = todo(&cache, true).unwrap();
-        assert_eq!(again.skip, ["urn:b"]);
-        assert_eq!(again.stopped, [stopped(Some("urn:b"))]);
-        assert!(again.plugins.is_empty());
+        assert!(again.skip.is_empty() && again.stopped.is_empty() && again.plugins.is_empty());
+        assert_eq!(again.before, cache.get(&path).cloned());
 
-        // A bundle that stopped as a whole is not read at all.
+        // A bundle that stopped as a whole: the same.
         let cache = known(&path, &[], &[None]);
         assert!(todo(&cache, false).is_none());
-        assert!(todo(&cache, true).is_none());
+        let again = todo(&cache, true).unwrap();
+        assert!(again.skip.is_empty() && again.stopped.is_empty() && again.plugins.is_empty());
 
         // Changed: all of it, whatever stopped before; the old record gives the names.
         std::fs::write(path.join("plugin.so"), [0u8; 17]).unwrap();

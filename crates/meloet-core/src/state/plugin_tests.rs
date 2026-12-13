@@ -524,3 +524,37 @@ fn the_dialog_and_the_places_heading() {
     assert!(view.workspace.settings.is_some_and(|s| s.advanced_open));
     assert_eq!(view.status.message, Some(StatusMessage::SettingsOpen));
 }
+
+/// 「もう一度スキャン」 reads what stopped a scan too: a plugin that is read now leaves the
+/// list of the stopped ones, one that stops again stays in it.
+#[test]
+fn scan_again_tries_what_stopped_and_keeps_only_what_stops_again() {
+    let (mut m, _) = scanned();
+    assert_eq!(m.view().plugins.stopped.len(), 2);
+    let again = jobs(&cmd(
+        &mut m,
+        Command::Plugins(PluginsCommand::RescanPlugins),
+    ))[0]
+        .id;
+    counted(&mut m, again, 3);
+    let read_now = record("/p/lv2/mixed.lv2", &["urn:c", "urn:d", "urn:e"], &[]);
+    bundle(&mut m, again, read_now);
+    let stops_again = record(
+        "/p/vst3/Old.vst3",
+        &[],
+        &[(None, "Old", StopReason::Crashed)],
+    );
+    bundle(&mut m, again, stops_again);
+    news(&mut m, ScanNews::Done { job: again });
+    let stopped = m.view().plugins.stopped;
+    assert_eq!(stopped.len(), 1);
+    assert_eq!(stopped[0].name, "Old");
+    assert_eq!(stopped[0].reason, ScanStopReason::Crashed);
+    assert_eq!(
+        status(&m),
+        Some(StatusMessage::ScanFinished {
+            added: 5,
+            stopped: 1
+        })
+    );
+}

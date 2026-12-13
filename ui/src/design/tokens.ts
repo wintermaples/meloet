@@ -40,6 +40,7 @@ export const colors = {
   "color.row.white": "#212121",
   "color.row.black": "#1A1A1A",
   "color.row.out": "#000000",
+  "color.row.chord": "#15293B",
   "color.line.bar": "#686868",
   "color.line.beat": "#4E4E4E",
   "color.line.grid": "#2C2C2C",

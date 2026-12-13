@@ -1,7 +1,7 @@
 // Keys and rows in every theme (the owner, user): white keys and their rows are lighter than black keys and
 // theirs; rows that cannot be written are row.out alone (user); the meter colors are the same in every theme,
 // on meter grounds of their own; lines have color names of their own (line.*). Sakura and lime share everything but the
-// accent, rec and track colors with dark and light (user).
+// accent, rec, track colors and the hues of row.chord and of the light themes' row.out with dark and light (user).
 import { afterEach, describe, expect, it } from "vitest";
 import * as G from "../../src/features/pianoroll/geom";
 import * as Notes from "../../src/model/notes";
@@ -27,6 +27,7 @@ const KEYS: readonly ColorName[] = [
   "color.row.white",
   "color.row.black",
   "color.row.out",
+  "color.row.chord",
 ];
 
 describe("the key and row colors", () => {
@@ -42,7 +43,12 @@ describe("the key and row colors", () => {
       for (const name of Object.keys(before) as ColorName[]) expect(palettes[id][name], `${id} ${name}`).toBe(palettes[id][before[name]!]);
     }
     expect([colors["color.key.white"], colors["color.key.black"], colors["color.key.meter.white"]]).toEqual(["#383838", "#000000", "#252525"]);
-    expect([colors["color.row.white"], colors["color.row.black"], colors["color.row.out"]]).toEqual(["#212121", "#1A1A1A", "#000000"]);
+    expect([colors["color.row.white"], colors["color.row.black"], colors["color.row.out"], colors["color.row.chord"]]).toEqual([
+      "#212121",
+      "#1A1A1A",
+      "#000000",
+      "#15293B",
+    ]);
   });
 
   it("in every theme a white key is lighter than a black key, a white-key row than a black-key row, and rows that cannot be written are the darkest", () => {
@@ -53,6 +59,12 @@ describe("the key and row colors", () => {
       expect(l("color.key.meter.white"), id).toBeGreaterThan(l("color.key.meter.black"));
       expect(l("color.row.white"), id).toBeGreaterThan(l("color.row.black"));
       expect(l("color.row.black"), id).toBeGreaterThan(l("color.row.out"));
+    }
+  });
+
+  it("row.chord carries a hue in every theme, row.out in the light themes (user)", () => {
+    for (const id of THEME_IDS) {
+      for (const n of id.endsWith("Light") || id === "light" ? (["color.row.out", "color.row.chord"] as const) : (["color.row.chord"] as const)) expect(new Set(hexToRgb(palettes[id][n])).size, `${id} ${n}`).toBeGreaterThan(1);
     }
   });
 
@@ -70,7 +82,8 @@ const LIGHT: readonly ThemeId[] = ["light", "pinkLight", "mintLight"];
 
 describe("sakura and lime (user)", () => {
   // Only these follow the accent; everything else is that of dark or light.
-  const OWN = (n: string) => n.startsWith("color.accent") || n.startsWith("color.track.") || n === "color.rec" || n === "color.meter.clip";
+  const OWN = (n: string) =>
+    n.startsWith("color.accent") || n.startsWith("color.track.") || n === "color.rec" || n === "color.meter.clip" || n === "color.row.out" || n === "color.row.chord";
 
   it("pinkDark and mintDark have the grounds, text, lines, keys and rows of dark; pinkLight and mintLight those of light", () => {
     for (const [id, base] of [["pinkDark", "dark"], ["mintDark", "dark"], ["pinkLight", "light"], ["mintLight", "light"]] as [ThemeId, ThemeId][]) {
@@ -108,7 +121,7 @@ describe("sakura and lime (user)", () => {
   it("on the rows of the piano roll, bar lines are stronger than beat lines, and beat lines than the fine grid lines, in every theme", () => {
     for (const id of THEME_IDS) {
       const p = palettes[id];
-      for (const row of ["color.row.white", "color.row.black", "color.row.out"] as const) {
+      for (const row of ["color.row.white", "color.row.black", "color.row.out", "color.row.chord"] as const) {
         expect(ratio(p["color.line.bar"], p[row]), `${id} ${row}`).toBeGreaterThan(ratio(p["color.line.beat"], p[row]));
         expect(ratio(p["color.line.beat"], p[row]), `${id} ${row}`).toBeGreaterThan(ratio(p["color.line.grid"], p[row]));
       }

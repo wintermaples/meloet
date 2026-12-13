@@ -176,6 +176,12 @@ impl WineOptions {
         said.as_deref().map_err(Clone::clone)
     }
 
+    /// Whether this `wine` may run Windows programs as far as is known without running it:
+    /// true until [`WineOptions::usable`] was asked and said no.
+    pub fn seems_usable(&self) -> bool {
+        self.version.get().is_none_or(Result::is_ok)
+    }
+
     /// Whether the prefix is there: made by meloet before, or by the installer of a plugin run
     /// in it (Wine makes a prefix that is not there). Its places are looked in only then
     /// (`PluginOptions::from_env`).
@@ -348,7 +354,7 @@ impl WineOptions {
         }
     }
 
-    fn env(&self) -> [(&'static str, OsString); 5] {
+    pub(crate) fn env(&self) -> [(&'static str, OsString); 5] {
         [
             ("WINEPREFIX", self.prefix.clone().into_os_string()),
             ("WINEDEBUG", "-all".into()),

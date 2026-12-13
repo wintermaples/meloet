@@ -6,7 +6,7 @@ use meloet_model::BuiltinInstrument;
 use meloet_model::effects::EffectKind as ModelEffect;
 use meloet_protocol::{
     CLICK_VOLUME_MAX_DB, CLICK_VOLUME_MIN_DB, ClickSound, ClickWhen, DEFAULT_FIXED_VELOCITY,
-    EffectKind, EffectRef, Language, RecordFormat, SoundRef, Theme,
+    EffectKind, EffectRef, Language, RecordFormat, STARTUP_WAIT_MAX_S, SoundRef, Theme,
 };
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +75,36 @@ pub struct Settings {
     pub midi_clock: Option<MidiClockSetting>,
     /// The threads that render the tracks (only in the file, not on the screen).
     pub render_threads: crate::render_threads::RenderThreads,
+    /// The programs meloet starts when it starts, in the order they were added
+    /// (docs/architecture.md 20-18).
+    pub startup_commands: Vec<StartupCommand>,
+}
+
+/// A startup command as the settings keep it (`meloet_protocol::StartupCommandView` without
+/// its id and state).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartupCommand {
+    /// Not empty, without white space at its ends.
+    pub line: String,
+    /// A Windows command line, run under Wine.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wine: bool,
+    /// 0..=`STARTUP_WAIT_MAX_S`.
+    #[serde(default)]
+    pub wait_s: u32,
+}
+
+impl StartupCommand {
+    /// `None` for a line that is empty once the white space at its ends is taken away;
+    /// a wait longer than `STARTUP_WAIT_MAX_S` is that.
+    pub fn new(line: &str, wine: bool, wait_s: u32) -> Option<StartupCommand> {
+        let line = line.trim();
+        (!line.is_empty()).then(|| StartupCommand {
+            line: line.to_owned(),
+            wine,
+            wait_s: wait_s.min(STARTUP_WAIT_MAX_S),
+        })
+    }
 }
 
 /// The port of the PC's MIDI the clock goes to, by its id, and its name when it was chosen
@@ -287,6 +317,7 @@ impl Default for Settings {
             eq_spectrum: true,
             midi_clock: None,
             render_threads: Default::default(),
+            startup_commands: Vec::new(),
         }
     }
 }
@@ -402,6 +433,8 @@ struct OnDisk {
     /// `"off"` or a number of threads; missing, or something else: auto.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     render_threads: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    startup_commands: Vec<StartupCommand>,
 }
 
 fn is_true(on: &bool) -> bool {
@@ -644,6 +677,9 @@ fn from_disk(mut disk: OnDisk) -> Settings {
             }
             places
         },
+        startup_commands: (disk.startup_commands.iter())
+            .filter_map(|c| StartupCommand::new(&c.line, c.wine, c.wait_s))
+            .collect(),
     }
 }
 
@@ -768,6 +804,7 @@ fn to_disk(settings: &Settings) -> OnDisk {
         midi_clock_port: settings.midi_clock.as_ref().map(|c| c.port.clone()),
         midi_clock_name: settings.midi_clock.as_ref().map(|c| c.name.clone()),
         render_threads: settings.render_threads.to_disk(),
+        startup_commands: settings.startup_commands.clone(),
     }
 }
 
@@ -930,6 +967,18 @@ mod tests {
                 name: "TR-8S".into(),
             }),
             render_threads: crate::render_threads::RenderThreads::Count(3),
+            startup_commands: vec![
+                StartupCommand {
+                    line: "license-helper --quiet".into(),
+                    wine: false,
+                    wait_s: 0,
+                },
+                StartupCommand {
+                    line: r#""C:\Program Files\UJAM\UJAM\UJAM.exe" --disable-gpu"#.into(),
+                    wine: true,
+                    wait_s: 10,
+                },
+            ],
         };
         let mut again = settings.sound.clone();
         again.keep_measured(MeasuredLatency {
@@ -972,11 +1021,69 @@ mod tests {
             json["output"],
             "alsa_card.pci-0000_0c_00.6:analog-output-headphones"
         );
+        assert_eq!(
+            json["startup_commands"],
+            serde_json::json!([
+                {"line": "license-helper --quiet", "wait_s": 0},
+                {"line": r#""C:\Program Files\UJAM\UJAM\UJAM.exe" --disable-gpu"#, "wine": true, "wait_s": 10},
+            ])
+        );
 
         save(&dir, &Settings::default()).unwrap();
         let text = std::fs::read_to_string(dir.join("settings.json")).unwrap();
         assert!(text.contains("\"output\": null"), "{text}");
+        assert!(!text.contains("startup_commands"), "{text}");
         assert_eq!(load(&dir), Settings::default());
+    }
+
+    /// A file from before the startup commands has none; lines that are empty are left out,
+    /// and a wait is at most `STARTUP_WAIT_MAX_S`.
+    #[test]
+    fn startup_commands_read_as_far_as_they_make_sense() {
+        let dir = temp_dir("settings-startup");
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version": 1, "output": null, "metronome": true}"#,
+        )
+        .unwrap();
+        let read = load(&dir);
+        assert!(read.metronome);
+        assert!(read.startup_commands.is_empty());
+
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version": 1, "output": null, "startup_commands": [
+                {"line": "  a  ", "wait_s": 500},
+                {"line": "   "},
+                {"line": "b", "wine": true}
+            ]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            load(&dir).startup_commands,
+            [
+                StartupCommand {
+                    line: "a".into(),
+                    wine: false,
+                    wait_s: STARTUP_WAIT_MAX_S,
+                },
+                StartupCommand {
+                    line: "b".into(),
+                    wine: true,
+                    wait_s: 0,
+                },
+            ]
+        );
+
+        // A list that does not read takes its default alone.
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"version": 1, "output": null, "metronome": true, "startup_commands": [{"wine": true}]}"#,
+        )
+        .unwrap();
+        let read = load(&dir);
+        assert!(read.metronome);
+        assert!(read.startup_commands.is_empty());
     }
 
     #[test]
@@ -1064,6 +1171,7 @@ mod tests {
                 eq_spectrum: true,
                 midi_clock: None,
                 render_threads: crate::render_threads::RenderThreads::Auto,
+                startup_commands: Vec::new(),
             }
         );
     }

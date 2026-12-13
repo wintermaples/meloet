@@ -83,10 +83,10 @@ export interface ShelfHeading {
   addSfz?: boolean;
 }
 
-/** The 「あとから入れたもの ・ 1」 row, 「この曲の音色 ・ 2」 and 「外の機械 ・ 1」. */
+/** The 「あとから入れたもの ・ 1」 row, 「この曲の音色 ・ 2」 and 「外の機械 ・ 1」; in the instrument list, 「プラグイン ・ 3」 over the plugin kinds. */
 export interface ShelfSection {
   kind: "section";
-  id: "section:added" | "section:song" | "section:outside";
+  id: "section:added" | "section:song" | "section:outside" | "section:plugins";
   label: string;
 }
 
@@ -371,6 +371,10 @@ export function shelfModel(
   }
   const categories = role === "instrument" ? PLUGIN_INSTRUMENT_CATEGORIES : PLUGIN_EFFECT_CATEGORIES;
   addedTotal += plugins.length;
+  // The instrument list has 「SF2 を足す…」 on the 「あとから入れたもの」 row, so its 「もう一度スキャン」 is on a line of its own over
+  // the plugin kinds; with nothing added later, the plain form stays as it was.
+  const pluginLine = entries.length;
+  const pluginsShownBefore = addedShown;
   for (const category of categories) {
     const all = plugins.filter((r) => r.kind.category === category);
     if (all.length === 0) continue;
@@ -394,6 +398,11 @@ export function shelfModel(
       });
     addedShown += items.length;
     group({ id: `c:${role}:${category}`, label, depth: 0, sf2: false }, items, all.length);
+  }
+  const pluginsShown = addedShown - pluginsShownBefore;
+  if (list === "instruments" && hasAdded && (pluginsShown > 0 || (!searching && !look.favoritesOnly))) {
+    const label = t("shelf.sectionCount", { name: t("shelf.plugins"), count: count(pluginsShown, plugins.length) });
+    entries.splice(pluginLine, 0, { kind: "section", id: "section:plugins", label });
   }
   addedEntries.push(...entries.splice(keep));
   shown += addedShown;

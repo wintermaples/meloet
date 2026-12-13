@@ -192,7 +192,9 @@ impl Plugins {
         effects.push(Effect::SavePluginScan(Box::new(self.cache.clone())));
     }
 
-    /// `RescanPlugins`. Does nothing while a scan that shows its count runs or waits.
+    /// `RescanPlugins`: every bundle of every place, also the ones that did not change and
+    /// what stopped a scan before. Does nothing while a scan that shows its count runs or
+    /// waits.
     pub fn rescan(&mut self, effects: &mut Vec<Effect>) {
         if self.jobs.iter().any(Job::counted) {
             return;
@@ -416,6 +418,10 @@ impl Plugins {
                 .collect(),
             stopped_open: self.stopped_open,
             places_open: self.places_open,
+            // The startup commands' (`Model::view`).
+            startup_commands: Vec::new(),
+            wine_usable: false,
+            startup_wait_until_us: None,
         }
     }
 }

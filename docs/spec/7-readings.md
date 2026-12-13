@@ -263,6 +263,10 @@ In the "Basis" column: "spec 3" is chapter 3 of this spec; "mock Main" is a mock
 | Buttons when a plugin stops | Spec 6: 「もう一度読みこむ / 外す」 below the shelf, in the insert slot and on the status line | A box with a red border below the shelf (the form of A-Mixer), and the right-click menu of the insert. The status line has only the text (it can hold only one button) | the developers' reading |
 | The same VST3 (the same class id) installed for Linux and for Windows (run under Wine, architecture 20-17) | — | The shelf has one row, and it is the Linux one. The song stores only `vst3:<class id>`, so a song plays with whichever of the two this PC has | the developers' decision |
 | The VST3 folders of meloet's Wine prefix in 「プラグインの場所」 (architecture 20-17) | Spec 3 Y13 lists the usual places of Linux | They are usual places too (「ふつうの場所」), listed only when a `wine` and the Windows plugin host are found and the prefix is there when meloet starts; a PC that merely has Wine lists none | the developers' decision |
+| What 「もう一度スキャン」 checks | Spec 3 Y13: things that stopped are skipped from the next scan on | 「もう一度スキャン」 checks everything again, things that stopped included (a plugin that needs a license app may stop only because the app was not up yet). The scan at start and adding a place still skip them, so 「次のスキャンからは、とばします。」 stays true of the scans meloet starts by itself | user |
+| 「もう一度スキャン」 on the instrument list | The row above (only 「SF2 を足す…」 fits there) | The instrument list has 「もう一度スキャン」 too, placed where width 320 allows | user |
+| Commands started with meloet | — | In 「音の設定 ▸ くわしい設定」, after 「プラグインの場所」: commands meloet starts as its children when it starts and stops when it ends, each a Linux command or a Windows program in meloet's Wine prefix, with a wait; the scan at start and loading the song's plugins wait for the longest wait | user |
+| What is still loading | — | An item in the status line while plugins of the song load, a scan runs, the scan waits for the commands started with meloet, or such commands are registered; pressing it lists them | user |
 
 ## A-17 Plugin windows, parameters and inserts
 

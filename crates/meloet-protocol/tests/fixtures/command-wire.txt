@@ -19,6 +19,7 @@
 { "type": "addReturn" }
 { "type": "addSf2" }
 { "type": "addSfz" }
+{ "type": "addStartupCommand", line: string, wine: boolean, waitS: number, }
 { "type": "addTempoPoint", tick: number, bpm: number, }
 { "type": "addTrackFromTemplate", id: number, }
 { "type": "addVocalTrack" }
@@ -221,6 +222,7 @@
 { "type": "removePluginPlace", path: string, }
 { "type": "removeReference" }
 { "type": "removeReturn", bus: SendBus, }
+{ "type": "removeStartupCommand", id: number, }
 { "type": "renameClip", clip: number, name: string, }
 { "type": "renameFolder", folder: number, name: string, }
 { "type": "renameMarker", id: number, name: string, }
@@ -241,6 +243,7 @@
 { "type": "retryStoppedPlugin", path: string, id: string | null, }
 { "type": "reverseClips", clips: Array<number>, }
 { "type": "runMacro", name: string, }
+{ "type": "runStartupCommand", id: number, }
 { "type": "saveMixSnapshot", name: string, overwrite: boolean, }
 { "type": "saveMuteSet", name: string, overwrite: boolean, }
 { "type": "savePreset", insert: InsertRef, name: string, }
@@ -333,6 +336,7 @@
 { "type": "setSingGuide", guide: GuideChoice, }
 { "type": "setSoundKnob", track: number, instrument: InstrumentKind, knob: SoundKnob, value: number, commit: boolean, }
 { "type": "setSpectrum", on: boolean, }
+{ "type": "setStartupCommand", id: number, line: string, wine: boolean, waitS: number, }
 { "type": "setStepInput", on: boolean, }
 { "type": "setTallTrack", track: number | null, }
 { "type": "setTempo", bpm: number, }

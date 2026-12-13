@@ -190,7 +190,8 @@ fn the_first_scan_then_only_what_changed_then_everything_again() {
     assert_eq!(cache.plugins().count(), 6);
     assert!(cache.get(&root.join("vst3/broken.vst3")).is_none());
 
-    // A third start at which nothing changed says nothing; then "もう一度スキャン".
+    // A third start at which nothing changed says nothing; then "もう一度スキャン", which
+    // reads what stopped again too: each of them stops again.
     let core = Core::start(options(&root));
     std::thread::sleep(Duration::from_millis(300));
     let quiet = core.snapshot().state;
@@ -233,6 +234,65 @@ fn remembered(path: &Path, stopped: &[(Option<&str>, &str)]) -> BundleRecord {
             })
             .collect(),
     }
+}
+
+/// 「もう一度スキャン」 reads what stopped a scan before, which the scan at start passes over:
+/// what reads now leaves the list of the stopped plugins, what stops again stays in it.
+#[test]
+fn scan_again_reads_what_stopped_too() {
+    let root = temp_dir("rescan-stopped");
+    let found = bundle(&root, "lv2/found.lv2");
+    let whole = bundle(&root, "lv2/sub/found.lv2");
+    let mixed = bundle(&root, "lv2/mixed.lv2");
+    let cache = ScanCache {
+        bundles: vec![
+            remembered(&found, &[(Some("urn:meloet:fake:sine"), "Old Sine")]),
+            remembered(&whole, &[(None, "found")]),
+            remembered(
+                &mixed,
+                &[
+                    (Some("urn:meloet:fake:b"), "Fake B"),
+                    (Some("urn:meloet:fake:c"), "Fake C"),
+                ],
+            ),
+        ],
+    };
+    cache.save(&root.join("cache")).unwrap();
+    let core = Core::start(options(&root));
+    std::thread::sleep(Duration::from_millis(300));
+    let before = core.snapshot().state.plugins;
+    assert_eq!(before.stopped.len(), 4, "passed over at start");
+
+    core.send(Command::Plugins(PluginsCommand::RescanPlugins));
+    let done = state_when(&core, "the scan ends", |s| {
+        matches!(s.plugins.scan, ScanView::Finished { .. })
+    });
+    assert_eq!(
+        done.plugins.scan,
+        ScanView::Finished {
+            added: 6,
+            stopped: 1
+        }
+    );
+    let b = stopped(&done.plugins, "mixed.lv2", Some("urn:meloet:fake:b"));
+    assert_eq!(b.name, "Fake B");
+    core.stop();
+
+    let cache = ScanCache::load(&root.join("cache"));
+    assert_eq!(
+        names(&cache),
+        [
+            "found: Fake Pass",
+            "found: Fake Pass",
+            "found: Fake Sine",
+            "found: Fake Sine",
+            "mixed: Fake A",
+            "mixed: Fake C"
+        ]
+    );
+    assert_eq!(cache.stopped().count(), 1);
+    assert_eq!(hosts_running(&root), Vec::<u32>::new());
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

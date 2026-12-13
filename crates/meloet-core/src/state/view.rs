@@ -2,7 +2,9 @@
 //! builders that belong to no feature are in `view/`, one file per section, group of
 //! sections or part of a section; a feature's own are with it (`state/<feature>.rs`, `play/`).
 
-use meloet_protocol::{ArrangeView, KeyboardsView, OutputsView, StatusView, WorkspaceView};
+use meloet_protocol::{
+    ArrangeView, KeyboardsView, OutputsView, PluginsView, StatusView, WorkspaceView,
+};
 
 use super::*;
 
@@ -106,7 +108,12 @@ impl Model {
             shelf: self.shelf_view(&library),
             library,
             params: self.params_view(),
-            plugins: self.plugins.view(),
+            plugins: PluginsView {
+                startup_commands: self.startup.view(),
+                wine_usable: self.startup.wine_usable(),
+                startup_wait_until_us: self.startup.wait_until_us(),
+                ..self.plugins.view()
+            },
             windows: self.play.windows_view(),
             keyboards: KeyboardsView {
                 list: self.keyboard_views(),

@@ -218,6 +218,10 @@ const INTENTS: &[(&str, Option<&str>)] = &[
         r#"{"type":"placePluginDrop","drop":2,"track":null,"tick":7680}"#,
         None,
     ),
+    (
+        r#"{"type":"setStartupCommand","id":1,"line":"license-helper","wine":false,"waitS":5}"#,
+        None,
+    ),
     // transport
     (r#"{"type":"playStop"}"#, None),
     (r#"{"type":"locate","tick":30720}"#, None),

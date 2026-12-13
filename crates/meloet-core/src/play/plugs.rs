@@ -612,6 +612,11 @@ impl Play {
         }
     }
 
+    /// Whether the plugin of `ticket` waits for its first load ([`Effect::LoadPlugin`]).
+    pub fn plugin_waits(&self, ticket: u64) -> bool {
+        (self.plugs.of(ticket)).is_some_and(|p| p.phase == Phase::Loading)
+    }
+
     pub(super) fn plug_loading(&self, spot: Spot) -> bool {
         (self.plugs.at(spot)).is_some_and(|p| matches!(p.phase, Phase::Loading | Phase::Reloading))
     }

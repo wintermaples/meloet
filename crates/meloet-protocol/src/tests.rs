@@ -633,6 +633,15 @@ pub(super) fn sample_state() -> AppState {
             ],
             stopped_open: false,
             places_open: false,
+            startup_commands: vec![StartupCommandView {
+                id: 1,
+                line: "license-helper".into(),
+                wine: false,
+                wait_s: 5,
+                state: StartupCommandState::Ended { code: Some(1) },
+            }],
+            wine_usable: true,
+            startup_wait_until_us: Some(12_000_000),
         },
         inputs: InputsView {
             open: false,
@@ -2758,6 +2767,10 @@ fn plugins_json_shape() {
             ],
             "stoppedOpen": false,
             "placesOpen": false,
+            "startupCommands": [{"id": 1, "line": "license-helper", "wine": false, "waitS": 5,
+                                 "state": {"kind": "ended", "code": 1}}],
+            "wineUsable": true,
+            "startupWaitUntilUs": 12_000_000,
         })
     );
     for (scan, json) in [

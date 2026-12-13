@@ -48,6 +48,7 @@ mod service;
 pub mod settings;
 pub mod settings_file;
 pub mod shortcuts;
+pub mod startup;
 pub mod state;
 pub mod templates;
 pub mod tooloud;

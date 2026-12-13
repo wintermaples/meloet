@@ -12,8 +12,9 @@ use crate::PluginSlotRef;
 )]
 pub enum PluginsCommand {
     /// "もう一度スキャン" (right of the shelf's heading 「あとから入れたもの」, and under the plugin
-    /// places): every bundle of every place is looked at again. Plugins that stopped a scan
-    /// before are passed over (spec 3 Y13); `RetryStoppedPlugin` tries one of them again.
+    /// places): every bundle of every place is looked at again, the plugins that stopped a
+    /// scan before included (user); the scan at start passes those over.
+    /// `RetryStoppedPlugin` tries one of them again.
     /// While it runs, `PluginsView::scan` counts; does nothing while a counted scan runs.
     RescanPlugins,
     /// "もう一度ためす" on a row of the dialog 「スキャンで止まったプラグイン」: that one plugin
@@ -127,4 +128,25 @@ pub enum PluginsCommand {
         track: Option<u32>,
         tick: u64,
     },
+    // The startup commands (`PluginsView::startup_commands`). They are settings of the PC,
+    // not of the song: none of these is a step. `line`, `wine` and `wait_s` are those of
+    // `StartupCommandView`.
+    /// A startup command joins the end of the list with an id of its own.
+    AddStartupCommand {
+        line: String,
+        wine: bool,
+        wait_s: u32,
+    },
+    /// The startup command `id` takes these values. Nothing for an id the list does not have.
+    SetStartupCommand {
+        id: u32,
+        line: String,
+        wine: bool,
+        wait_s: u32,
+    },
+    /// The startup command `id` leaves the list. Nothing for an id the list does not have.
+    RemoveStartupCommand { id: u32 },
+    /// Starts the startup command `id` now when it is not running, so that a command can be
+    /// tried without starting meloet again. Nothing for an id the list does not have.
+    RunStartupCommand { id: u32 },
 }

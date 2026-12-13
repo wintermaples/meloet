@@ -88,6 +88,27 @@ impl Model {
             PluginsCommand::PlacePluginDrop { drop, track, tick } => {
                 self.place_plugin_drop(drop, track, tick, effects);
             }
+            PluginsCommand::AddStartupCommand { line, wine, wait_s } => {
+                if self.startup.add(&line, wine, wait_s) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            PluginsCommand::SetStartupCommand {
+                id,
+                line,
+                wine,
+                wait_s,
+            } => {
+                if self.startup.set(id, &line, wine, wait_s) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            PluginsCommand::RemoveStartupCommand { id } => {
+                if self.startup.remove(id, effects) {
+                    effects.push(Effect::SaveSettings(self.settings()));
+                }
+            }
+            PluginsCommand::RunStartupCommand { id } => self.startup.run(id, effects),
         }
     }
 }

@@ -1209,6 +1209,12 @@ CLICKS = {
     "shelfPlugins": ("shelfPlugins", ('[data-test="shelf-effects"]', '[data-group="c:effect:reverb"]')),
     "pluginLoading": ("pluginLoading", '[data-group="c:instrument:synth"]'),
     "pluginAudition": ("pluginAudition", '[data-group="c:instrument:synth"]'),
+    # Startup commands (no mock): the list of 「読みこみ中」 on the status line, and their box in the advanced sound settings.
+    # 「プラグイン ・ 165 ［もう一度スキャン］」 over the plugin kinds of the instrument list (the effect list has it on 「あとから入れたもの」).
+    "shelfPluginsInstruments": ("shelfPlugins", '[data-test="shelf-instruments"]'),
+    "startupCommandsList": ("startupCommands", '[data-test="status-loading"]'),
+    "startupWaitList": ("startupWait", '[data-test="status-loading"]'),
+    "startupSettingsOpen": ("startupSettings", ('[data-test="settings-startup-open"]', "js:" + SCROLL_TO_ROW % '[data-test="startup-add-line"]')),
     "pluginUnreadable": ("pluginUnreadable", '[data-group="c:instrument:synth"]'),
     "paramSearch": ("paramSearch", "js:" + TYPE_PARAM_SEARCH % "cutoff"),
     "paramKnobsSearch": ("paramMany6", "js:" + TYPE_PARAM_SEARCH % "cc 1|"),

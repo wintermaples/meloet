@@ -1,6 +1,6 @@
 # 1 List of values
 
-Colors are called by name. The grays are 11 steps in which R, G and B are the same number; no other gray is used, in any theme (user; see “Themes”). The keys and rows of the keyboards and the piano roll have names of their own (`color.key.*`, `color.row.*`): in the dark themes they are grays of the 11 steps, in the light themes some of them lie between the steps (user). Lines (`color.line.*`) and the grounds of meters (`color.meter.ground`, `color.meter.ground.mic`) have names of their own too (user): the lines lie between the steps, at values chosen by eye (they are not checked for contrast, user; see “Contrast”). Color is painted only on places that have a meaning (marks, notes, on buttons); large faces stay gray.
+Colors are called by name. The grays are 11 steps in which R, G and B are the same number; no other gray is used, in any theme (user; see “Themes”). The keys and rows of the keyboards and the piano roll have names of their own (`color.key.*`, `color.row.*`): in the dark themes they are grays of the 11 steps, in the light themes some of them lie between the steps (user); `color.row.chord` carries a hue in every theme, and `color.row.out` a faint hue in the light themes (user). Lines (`color.line.*`) and the grounds of meters (`color.meter.ground`, `color.meter.ground.mic`) have names of their own too (user): the lines lie between the steps, at values chosen by eye (they are not checked for contrast, user; see “Contrast”). Color is painted only on places that have a meaning (marks, notes, on buttons); large faces stay gray.
 
 ## Colors
 
@@ -40,6 +40,7 @@ Colors are called by name. The grays are 11 steps in which R, G and B are the sa
 |  | `color.row.white` | `#212121` | 33 | White-key rows of the piano roll. Drum rows, in turns with row.black |
 |  | `color.row.black` | `#1A1A1A` | 26 | Black-key rows of the piano roll. Drum rows, in turns with row.white |
 |  | `color.row.out` | `#000000` | 0 | Rows that cannot be written while scale lock is on, with nothing more drawn on them (chapter 2, “Note”; user) |
+|  | `color.row.chord` | `#15293B` |  | The ground of the rows lit by the chord lane: the rows of the notes of the chord sounding there (chapter 3; user) |
 |  | `color.line.bar` | `#686868` | 104 | Bar lines (piano roll, drum rows, CC lanes; the arrange when beat lines are shown too) |
 |  | `color.line.beat` | `#4E4E4E` | 78 | Beat lines; the bar lines of the arrange when they are shown alone |
 |  | `color.line.grid` | `#2C2C2C` | 44 | Fine grid lines (1/16 and finer), on the drum rows too |
@@ -56,7 +57,7 @@ The line and meter ground names were added (user, the owner's choice 「B plan 2
 
 There are 6 themes: 「ダーク」 `dark`, 「ライト」 `light`, 「桜 ・ ダーク」 `pinkDark`, 「桜 ・ ライト」 `pinkLight`, 「ライム ・ ダーク」 `mintDark`, 「ライム ・ ライト」 `mintLight` (user; the pink and mint themes became sakura and lime, and their names changed, user; the ids stay, so saved settings keep working). Every theme gives a value to every color name above, and the names keep their role in every theme: the themes differ only in values, never in what is drawn where. In the light themes the brightness runs the other way: gray.0 is the lightest ground and gray.10 the darkest text, so gray.0 to gray.4 are still the grounds from the back to the front and gray.7 to gray.10 still the text from weak to strong. No theme uses brownish colors (user, 「茶色っぽい色はNG(特にライトモード)」).
 
-- Sakura and lime (user): their grounds, text grays, lines, keys and rows are exactly those of `dark` (`pinkDark`, `mintDark`) and `light` (`pinkLight`, `mintLight`), with no tint. Only the accent, and what must change with it, is theirs: a soft, slightly cool cherry-blossom pink and a fresh yellow-green lime.
+- Sakura and lime (user): their grounds, text grays, lines, keys and rows are exactly those of `dark` (`pinkDark`, `mintDark`) and `light` (`pinkLight`, `mintLight`), with no tint. Only the accent, and what must change with it (the hue of `color.row.chord`, and of `color.row.out` in the light themes, see “Keys and rows”), is theirs: a soft, slightly cool cherry-blossom pink and a fresh yellow-green lime.
 - `color.accent` is the bright accent, for fills and thick marks. It is the same in the dark and light theme of a pair: yellow-orange in dark, a clear blue in light, the same sakura pink in pinkDark and pinkLight, the same lime in mintDark and mintLight (user: the owner does not want a deep rose or a deep leaf green in the light themes).
 - `color.accent.ink` is the accent as text, thin lines and small marks. Where the bright accent already reaches the contrast of text, it is the same value (dark, light, pinkDark, mintDark); in pinkLight and mintLight it is a deep rose and a deep green that reach it on the light grounds. A bright accent fill on a light ground always has an accent.ink border, frame or mark next to it, so that the thing is seen (see “Contrast”).
 - `color.accent.fg` is the text on an accent fill: black in the dark themes, gray.10 in pinkLight and mintLight, white in light (on the blue).
@@ -64,7 +65,7 @@ There are 6 themes: 「ダーク」 `dark`, 「ライト」 `light`, 「桜 ・ 
 - Track colors: in the dark themes cyan, sky blue, blue, violet and pink; in the light themes teal, sky blue, violet, magenta and green, dark enough for the light grounds (no orange, which turns brown there). Where a track color would look like the accent, it is changed for another hue: track.5 is apricot in pinkDark, track.4 blue in pinkLight, track.5 blue in mintLight (user).
 - `color.tip.bg` is gray.10 and `color.tip.fg` is gray.0 in every theme, so the term tip is always the opposite of the screen.
 - `color.meter.ok` and `color.meter.hot` are the same in every theme (user). In the light themes the meters lie on a dark ground: `color.meter.ground` and `color.meter.ground.mic` are gray.9 of the theme there (user). In the dark themes they are gray.0 and gray.4. `color.meter.clip` and `color.meter.peak` are rec and gray.10 of the theme in the dark themes, and the dark values of rec and gray.10 in the light themes.
-- Keys and rows (user): in every theme a white key is lighter than a black key and a white-key row lighter than a black-key row, as on a real keyboard, and the rows that cannot be written are the darkest rows. In the light themes the white keys and the white-key rows are gray.0, the black keys gray.6, the black-key rows lie between gray.0 and gray.1, and the rows that cannot be written lie between gray.3 and gray.4.
+- Keys and rows (user): in every theme a white key is lighter than a black key and a white-key row lighter than a black-key row, as on a real keyboard, and the rows that cannot be written are the darkest rows. In the light themes the white keys and the white-key rows are gray.0, the black keys gray.6, and the black-key rows lie between gray.0 and gray.1. The rows lit by the chord lane (`color.row.chord`) take a hue apart from the theme's accent (user): blue in `dark`, yellow in `light`, green in the sakura themes, violet in the lime themes. In the light themes the rows that cannot be written have a faint hue of their own (user): reddish gray in `light` and `mintLight`, bluish gray in `pinkLight`; in the dark themes they stay gray.0, as a hue there would bring them too near the black-key rows (“Contrast”, fill).
 - Lines: beat lines are stronger than before (user). Lines are not checked for contrast any more; their values are chosen by eye, bar lines the strongest.
 - Values are in `ui/src/design/themes.ts`; `dark` is `colors` of `ui/src/design/tokens.ts`.
 
@@ -104,7 +105,8 @@ There are 6 themes: 「ダーク」 `dark`, 「ライト」 `light`, 「桜 ・ 
 | `color.key.meter.black` | `#000000` | `#B0B0B0` | `#000000` | `#B0B0B0` | `#000000` | `#B0B0B0` |
 | `color.row.white` | `#212121` | `#FFFFFF` | `#212121` | `#FFFFFF` | `#212121` | `#FFFFFF` |
 | `color.row.black` | `#1A1A1A` | `#F5F5F5` | `#1A1A1A` | `#F5F5F5` | `#1A1A1A` | `#F5F5F5` |
-| `color.row.out` | `#000000` | `#DDDDDD` | `#000000` | `#DDDDDD` | `#000000` | `#DDDDDD` |
+| `color.row.out` | `#000000` | `#E6D7DC` | `#000000` | `#D7DBE8` | `#000000` | `#E6D7DC` |
+| `color.row.chord` | `#15293B` | `#FFE9A8` | `#0F2C29` | `#CDEFE0` | `#2B204B` | `#E6DDFA` |
 | `color.line.bar` | `#686868` | `#8A8A8A` | `#686868` | `#8A8A8A` | `#686868` | `#8A8A8A` |
 | `color.line.beat` | `#4E4E4E` | `#AAAAAA` | `#4E4E4E` | `#AAAAAA` | `#4E4E4E` | `#AAAAAA` |
 | `color.line.grid` | `#2C2C2C` | `#D6D6D6` | `#2C2C2C` | `#D6D6D6` | `#2C2C2C` | `#D6D6D6` |
@@ -123,7 +125,7 @@ The themes no longer aim at WCAG 2 AA (user, the owner's request: 「WCAG AA は
 | state | 3 | The on color against the off color of the same mark, where only color shows the change: accent.ink against gray.6 (the border of an on button) and gray.5 (M, S toggles), rec against gray.5 (●), gray.10 against gray.7 (star, plugged-in mark), accent.ink against the white and black keys (the mark of a pressed key) |
 | disabled | 2 | Text of 「使えない」 (disabled) parts |
 | fill | 1.2 | Large neighbouring fills that carry a meaning: the rows that can be written (row.white, row.black) against the rows outside the scale (row.out) while scale lock is on |
-| faint | 1.08 | The faintest decoration: neighbouring fills (white-key and black-key rows, white and black keys, panels and bands) |
+| faint | 1.08 | The faintest decoration: neighbouring fills (white-key and black-key rows, the rows lit by the chord lane (row.chord) against them, white and black keys, panels and bands) |
 | line | — | Lines, borders and dividers (`color.line.*`, gray.6 button and clip borders, line.thin): not checked (user). Listed so that they stay in sight |
 
 - Text sizes are all under the WCAG large size (18.66 px bold, 24 px); body text uses 4.5 and weak text 3.

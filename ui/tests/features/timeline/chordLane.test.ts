@@ -153,7 +153,7 @@ describe("the cells of the lane and the rows the piano roll lights", () => {
     const e7 = chordRows([{ id: 3, tick: 0, end: BAR, chord: name(4, "seventh") }], 0, BAR);
     const locked = chordRowRects(g, 12, e7, { ...scale, lock: true }, null).map((r) => r.key);
     expect(locked).toEqual([71, 64, 62]);
-    expect(CHORD_ROW).toBe("color.gray.4");
+    expect(CHORD_ROW).toBe("color.row.chord");
   });
 });
 

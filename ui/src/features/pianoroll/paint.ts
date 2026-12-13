@@ -80,8 +80,8 @@ const FRAME: ColorName = "color.gray.7";
 export const ROW_HIGHLIGHT: ColorName = "color.gray.5";
 /** The highlighted row of the drum name column, whose rows are gray.5 already (its name is gray.10 there). */
 export const DRUM_NAME_HIGHLIGHT: ColorName = "color.gray.6";
-/** The ground of a row whose note is in the chord sounding there: lighter than the rows, darker than the highlighted one. */
-export const CHORD_ROW: ColorName = "color.gray.4";
+/** The ground of a row whose note is in the chord sounding there: a hue apart from the theme's accent (user). */
+export const CHORD_ROW: ColorName = "color.row.chord";
 
 /**
  * The lit parts of the rows: for each chord that reaches into the view, the rows of its notes over its span. Not the highlighted row,

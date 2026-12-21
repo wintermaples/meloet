@@ -511,6 +511,34 @@ fn a_bundle_whose_path_is_not_unicode_stops_no_other() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// On Windows both forms of a Windows VST3 plugin, a bundle folder with only a Windows library
+/// and a single file, are read by meloet's own plugin host.
+#[cfg(windows)]
+#[test]
+fn windows_vst3_bundles_are_scanned_without_wine() {
+    let root = temp_dir("windows-vst3");
+    let folder = root.join("vst3/maker/found.vst3");
+    let library = folder.join("Contents/x86_64-win");
+    std::fs::create_dir_all(&library).unwrap();
+    std::fs::write(library.join("found.vst3"), b"MZ").unwrap();
+    let single = root.join("vst3/found.vst3");
+    std::fs::write(&single, b"MZ").unwrap();
+    let core = Core::start(options(&root));
+    let done = state_when(&core, "the scan ends", |s| {
+        matches!(s.plugins.scan, ScanView::Finished { .. })
+    });
+    let all = ScanView::Finished {
+        added: 4,
+        stopped: 0,
+    };
+    assert_eq!(done.plugins.scan, all);
+    core.stop();
+    let cache = ScanCache::load(&root.join("cache"));
+    assert_eq!(cache.bundles.len(), 2);
+    assert!(cache.bundles.iter().all(|b| b.host.is_native()));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 /// A program in `root` that ends at once with code 2 and writes nothing, as a plugin host of
 /// an older build may beside a newer meloet.
 fn foreign_host(root: &Path) -> PathBuf {

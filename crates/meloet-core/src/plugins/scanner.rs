@@ -17,7 +17,8 @@
 //! Wine, after meloet's prefix is made ready, and its record says so; without a Wine that runs
 //! plugins (none found, switched off, or older than 11.0: [`WineOptions::usable`], asked when
 //! the first Windows bundle is met) it is not scanned at all, and what was recorded of it
-//! before goes (docs/architecture.md 20-17).
+//! before goes (docs/architecture.md 20-17). That is on Linux: on Windows every bundle is
+//! scanned by meloet's own host process.
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -69,8 +70,12 @@ struct Context {
 
 impl Context {
     /// What the bundle is scanned in; `None` for a Windows bundle that cannot be: without a
-    /// Wine that runs plugins, or with a path Wine has no name for.
+    /// Wine that runs plugins, or with a path Wine has no name for. On Windows every bundle
+    /// is native.
     fn host_of(&self, path: &Path, format: PluginFormat) -> Option<HostKind> {
+        if cfg!(windows) {
+            return Some(HostKind::Native);
+        }
         let Some(options) = &self.wine else {
             return wine::host_of(path, format)
                 .is_native()

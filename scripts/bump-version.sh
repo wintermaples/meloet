@@ -3,8 +3,8 @@
 #   scripts/bump-version.sh 0.2.0
 # It changes: every crates/*/Cargo.toml, Cargo.lock (workspace members only), NOTICE and the
 # about dialog list (tools/licenses/inventory.mjs write), and the names of the deb and of the
-# Windows installer and the version in the docs. It does not commit, tag, push or build the deb or
-# the installer.
+# Windows installer and the version in the docs and the issue forms. It does not commit, tag,
+# push or build the deb or the installer.
 set -euo pipefail
 
 new="${1:-}"
@@ -49,6 +49,7 @@ sed -i "s/meloet_${esc_old}_amd64\.deb/meloet_${new}_amd64.deb/g" README.md READ
 sed -i "s/meloet_${esc_old}_x64-setup\.exe/meloet_${new}_x64-setup.exe/g" README.md README.ja.md docs/development/windows.md docs/user/README.ja.md docs/user/README.en.md
 sed -i "s/いまの版は ${esc_old} です/いまの版は ${new} です/" docs/user/README.ja.md
 sed -i "s/The current version is ${esc_old}\./The current version is ${new}./" docs/user/README.en.md
+sed -i "s/^\( *placeholder: \)\"${esc_old}\"$/\1\"${new}\"/" .github/ISSUE_TEMPLATE/*.yml
 
 # 5. Nothing that names the current version may still say the old one.
 left=0
@@ -70,6 +71,7 @@ for doc in README.md README.ja.md docs/development/windows.md docs/user/README.j
 done
 check docs/user/README.ja.md "いまの版は $old"
 check docs/user/README.en.md "The current version is $old\."
+for form in .github/ISSUE_TEMPLATE/*.yml; do check "$form" "placeholder: \"$old\""; done
 if grep -A1 -E '^name = "meloet(-[a-z]+)?"$' Cargo.lock | grep -q "^version = \"$old\"$"; then
   echo "  ^ Cargo.lock still has a workspace member at $old" >&2
   left=1

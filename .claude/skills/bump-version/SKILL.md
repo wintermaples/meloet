@@ -13,6 +13,7 @@ The version is written in many places. Do not edit them by hand: `scripts/bump-v
 - `Cargo.lock`, workspace members only (`cargo update --workspace --offline`).
 - `NOTICE` (line 2) and `ui/src/features/help/generated/licenses.json` (shown in 「meloet について」), rebuilt with `node tools/licenses/inventory.mjs write`.
 - The deb name and the current version in `README.md`, `README.ja.md`, `docs/development/ubuntu.md`, `docs/development/install-check.md`, `docs/user/README.ja.md` and `docs/user/README.en.md`; the Windows installer's name in `docs/development/windows.md`.
+- The example in the "meloet version" field of the issue forms (`.github/ISSUE_TEMPLATE/*.yml`).
 - The app version also reaches the song files (`"app": "meloet X.Y.Z"`) and the sound pack download's user agent through `CARGO_PKG_VERSION`; nothing to edit there.
 - Left as they are on purpose: the note on the first shipped version in `docs/architecture.md` 23, examples in docs, and fake data in `ui/tests/`.
 
@@ -20,7 +21,7 @@ The version is written in many places. Do not edit them by hand: `scripts/bump-v
 
 1. Do this last, after all other work of the round is merged into `main`, and with no helper running.
 2. `source scripts/env.sh`, then `scripts/bump-version.sh X.Y.Z`. It stops with an error if any place still says the old version; fix that place (or the script, if a new place appeared) and run it again.
-3. Look at `git diff --stat`: about 23 files, each with only the version lines changed. Both READMEs (`README.md` and `README.ja.md`) must be in the list, with the deb name in the install steps changed; `grep -n "meloet_X.Y.Z_amd64" README.md README.ja.md` shows two lines in each.
+3. Look at `git diff --stat`: about 34 files, each with only the version lines changed. Both READMEs (`README.md` and `README.ja.md`) must be in the list, with the deb name in the install steps changed; `grep -n "meloet_X.Y.Z_amd64" README.md README.ja.md` shows two lines in each.
 4. If a new place that names the version was added in this round, add it to `scripts/bump-version.sh` (both the change and the check) and to the list above. Look at the READMEs every time: they are the first thing users read, and a version written in a new way there (a version line, a badge, a link to a Release) must follow too. The English and Japanese READMEs are kept in step, so a place added to one is added to the other.
 5. `scripts/check-all.sh --release` must pass.
 6. Commit: `Version X.Y.Z` (small, on its own).

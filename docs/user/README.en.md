@@ -2,13 +2,13 @@
 
 meloet is a DAW for people who have just bought a MIDI keyboard. This document guides you from installing meloet, through using it, to removing it (documents for developers are in `docs/development/`). The Japanese version, [README.ja.md](README.ja.md), is the source; this one follows it.
 
-The current version is 0.10.1. It is a public alpha. It runs on Windows 11 (x64) and on Ubuntu 24.04 and 26.04 (amd64). The screen must be at least 1280 × 720 (1600 × 900 at the 125 % scale).
+The current version is 0.11.0. It is a public alpha. It runs on Windows 11 (x64) and on Ubuntu 24.04 and 26.04 (amd64). The screen must be at least 1280 × 720 (1600 × 900 at the 125 % scale).
 
 ## Installing
 
 ### Windows
 
-1. Download `meloet_0.10.1_x64-setup.exe` from the GitHub Releases page.
+1. Download `meloet_0.11.0_x64-setup.exe` from the GitHub Releases page.
 2. Open the downloaded file. The installer is not signed yet, so Windows may say "Windows protected your PC". Then press "More info", then "Run anyway".
 3. Follow the installer. meloet is installed for the current user only, and needs no administrator rights. On the last page you can choose to put a shortcut on the desktop.
 4. "meloet" appears in the Start menu. Opening a `.meloet` file opens it in meloet.
@@ -29,11 +29,11 @@ On Windows, meloet cannot do these yet:
 
 ### Ubuntu
 
-1. Download `meloet_0.10.1_amd64.deb` from the GitHub Releases page.
+1. Download `meloet_0.11.0_amd64.deb` from the GitHub Releases page.
 2. Open a terminal where the downloaded file is, and type:
 
    ```bash
-   sudo apt install ./meloet_0.10.1_amd64.deb
+   sudo apt install ./meloet_0.11.0_amd64.deb
    ```
 
    Do not forget the `./`. The parts meloet uses (WebKitGTK, ALSA, PipeWire and so on) are installed with it.

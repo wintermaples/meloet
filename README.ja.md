@@ -27,7 +27,7 @@
 
 ### Windows: インストーラーを入れる
 
-1. [Releases のページ](https://github.com/wintermaples/meloet/releases)から `meloet_0.10.1_x64-setup.exe` を取ります。
+1. [Releases のページ](https://github.com/wintermaples/meloet/releases)から `meloet_0.11.0_x64-setup.exe` を取ります。
 2. 取ったファイルをひらきます。インストーラーには、まだ署名がありません。そのため Windows が「Windows によって PC が保護されました」と出すことがあります。そのときは「詳細情報」を押してから「実行」を押します。ブラウザが、ファイルを残す前にたずねることもあります。
 3. インストーラーの言うとおりに進めます。meloet はいまのユーザーのためだけに入ります（`%LOCALAPPDATA%\Programs\meloet`）。管理者の権限は要りません。
 4. スタートメニューの「meloet」から起動します。はじめて起動すると、音の素材の包みを取るかを聞かれます（Ubuntu と同じです）。
@@ -42,11 +42,11 @@
 
 ### Ubuntu: deb を入れる
 
-1. [Releases のページ](https://github.com/wintermaples/meloet/releases)から `meloet_0.10.1_amd64.deb` を取ります。まだ deb が置かれていないときは、自分で作れます（[deb を作る](docs/development/ubuntu.md#build-the-deb)、英語）。
+1. [Releases のページ](https://github.com/wintermaples/meloet/releases)から `meloet_0.11.0_amd64.deb` を取ります。まだ deb が置かれていないときは、自分で作れます（[deb を作る](docs/development/ubuntu.md#build-the-deb)、英語）。
 2. 端末をひらき、取ったファイルのある場所で、次を打ちます。
 
    ```bash
-   sudo apt install ./meloet_0.10.1_amd64.deb
+   sudo apt install ./meloet_0.11.0_amd64.deb
    ```
 
    `./` を忘れないでください。meloet が使う部品（WebKitGTK、ALSA、PipeWire など）も、いっしょに入ります。

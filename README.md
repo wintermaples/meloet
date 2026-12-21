@@ -27,7 +27,7 @@
 
 ### Windows: install with the installer
 
-1. Download `meloet_0.10.1_x64-setup.exe` from the [Releases page](https://github.com/wintermaples/meloet/releases).
+1. Download `meloet_0.11.0_x64-setup.exe` from the [Releases page](https://github.com/wintermaples/meloet/releases).
 2. Open the downloaded file. The installer is not signed yet, so Windows may say "Windows protected your PC". Then press "More info", then "Run anyway". Your browser may also ask before it keeps the file.
 3. Follow the installer. meloet is installed for the current user only (`%LOCALAPPDATA%\Programs\meloet`), and needs no administrator rights.
 4. Start "meloet" from the Start menu. On the first start, meloet asks to download the sound pack, as on Ubuntu.
@@ -42,11 +42,11 @@ To remove meloet, remove it in Settings ▸ Apps ▸ Installed apps. Your songs,
 
 ### Ubuntu: install the deb
 
-1. Download `meloet_0.10.1_amd64.deb` from the [Releases page](https://github.com/wintermaples/meloet/releases). If there is no deb there yet, you can build one yourself ([Build the deb](docs/development/ubuntu.md#build-the-deb)).
+1. Download `meloet_0.11.0_amd64.deb` from the [Releases page](https://github.com/wintermaples/meloet/releases). If there is no deb there yet, you can build one yourself ([Build the deb](docs/development/ubuntu.md#build-the-deb)).
 2. Open a terminal where the file is, and type:
 
    ```bash
-   sudo apt install ./meloet_0.10.1_amd64.deb
+   sudo apt install ./meloet_0.11.0_amd64.deb
    ```
 
    Do not forget `./`. The parts meloet needs (WebKitGTK, ALSA, PipeWire, …) are installed with it.

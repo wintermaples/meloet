@@ -31,4 +31,4 @@ body:
     attributes:
       label: meloet version
       description: Shown in "Help" ▸ "About meloet".
-      placeholder: "0.10.1"
+      placeholder: "0.11.0"
